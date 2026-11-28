@@ -129,6 +129,9 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
     var focusRange: TextRange?
     var selectionStart: UInt64?
     var selection: ((UInt64, UInt64, ReaderSelectionAction) -> Void)?
+    var stepListeningSentence: ((ListeningSwipeAction) -> Void)?
+    var listeningSwipeSensitivity = ListeningSwipeSensitivity.standard
+    lazy var listeningSwipe = UIPanGestureRecognizer(target: self, action: #selector(swipedListeningSentence(_:)))
     var coverTitle: String?
     var coverInformation: ReaderCoverInformation?
     var showBookDetails: () -> Void = {}
@@ -161,6 +164,10 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         }
         // Wait for a possible second tap without stealing native word selection.
         singleTap.require(toFail: doubleTap)
+        listeningSwipe.delegate = self
+        listeningSwipe.maximumNumberOfTouches = 1
+        listeningSwipe.isEnabled = false
+        readingSurface.addGestureRecognizer(listeningSwipe)
         backNavigation.canBegin = { [weak self] in
             guard let self, allowsBackGesture,
                   selectionStart == nil, !rebuilding, !pageTransitioning else { return false }

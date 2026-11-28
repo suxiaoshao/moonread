@@ -15,6 +15,7 @@ import AVFoundation
         case noteChanged(NoteEditorModel?)
         case showVoices(Bool)
         case startListening, pauseListening, stopListening
+        case listenFromSelection(UInt64), stepListeningSentence(ListeningSwipeAction)
         case startAutomatic, pauseAutomatic, showAutomaticControls, endAutomatic
         case systemRequest, sourceChanged, backgrounded
         case encode(String?)
@@ -24,6 +25,7 @@ import AVFoundation
         case remote(ListeningSession, ListeningCommand)
         case startAutomaticAfterRelease(Bool)
         case rate(Float), timer(Int), chooseVoice(AVSpeechSynthesisVoice), previewVoice(AVSpeechSynthesisVoice)
+        case listeningSwipeEnabled(Bool), listeningSwipeSensitivity(ListeningSwipeSensitivity)
         case finishedBrowse(ReaderActionContext)
         case nativeConfirmed(ReaderHostToken), nativeDismissed(ReaderHostToken), nativeClose(ReaderHostToken)
     }
@@ -147,6 +149,22 @@ import AVFoundation
             sampleNativePresentation()
             player.start()
             if player.active, render.expanded { collapse() }
+        case .listenFromSelection(let offset):
+            guard let reader, reader.opening.phase == .reading, !reader.navigating else { return }
+            reader.selectionStart = nil
+            sampleNativePresentation()
+            guard listeningAdmission == .allowed else { return }
+            let player = reader.selectListening()
+            tools.stopSearch()
+            reader.clearBrowse(keepingHistory: true)
+            player.start(at: offset)
+            publish(.accessory(.listening(player), .hidden))
+        case .stepListeningSentence(let action):
+            switch action {
+            case .begin, .step: sampleNativePresentation()
+            default: break
+            }
+            reader?.activeListening?.updateSentenceSwipe(action)
         case .pauseListening:
             reader?.pauseListening()
         case .stopListening:
@@ -205,6 +223,8 @@ import AVFoundation
             if !player.active, render.compact == .listening { hideAccessory() }
         case .rate(let rate): reader?.activeListening?.setRate(rate)
         case .timer(let minutes): reader?.activeListening?.setTimer(minutes)
+        case .listeningSwipeEnabled(let enabled): reader?.activeListening?.setSwipeEnabled(enabled)
+        case .listeningSwipeSensitivity(let sensitivity): reader?.activeListening?.setSwipeSensitivity(sensitivity)
         case .chooseVoice(let voice): reader?.activeListening?.selectVoice(voice)
         case .previewVoice(let voice): reader?.activeListening?.preview(voice)
         case .finishedBrowse(let source):

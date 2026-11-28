@@ -15,6 +15,8 @@ struct ReaderListeningContent: View {
     let stop: () -> Void
     let updateRate: (Float) -> Void
     let updateTimer: (Int) -> Void
+    let updateSwipeEnabled: (Bool) -> Void
+    let updateSwipeSensitivity: (ListeningSwipeSensitivity) -> Void
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var body: some View {
@@ -54,6 +56,26 @@ struct ReaderListeningContent: View {
                 } label: { Text(timerLabel(session.timerMinutes)) }
                 .accessibilityIdentifier("listeningTimer")
             }
+            Toggle("滑动切句", isOn: Binding(get: { session.swipeEnabled }, set: updateSwipeEnabled))
+                .accessibilityIdentifier("listeningSwipeEnabled")
+            if session.swipeEnabled {
+                HStack {
+                    Text("灵敏度切换")
+                    Spacer()
+                    Menu {
+                        ForEach([ListeningSwipeSensitivity.gentle, .standard, .sensitive], id: \.self) { sensitivity in
+                            Button { updateSwipeSensitivity(sensitivity) } label: {
+                                if sensitivity == session.swipeSensitivity {
+                                    Label(sensitivityLabel(sensitivity), systemImage: "checkmark")
+                                } else { Text(sensitivityLabel(sensitivity)) }
+                            }
+                        }
+                    } label: { Text(sensitivityLabel(session.swipeSensitivity)) }
+                    .accessibilityLabel("灵敏度切换")
+                    .accessibilityValue(sensitivityLabel(session.swipeSensitivity))
+                    .accessibilityIdentifier("listeningSwipeSensitivity")
+                }
+            }
             if let notice = session.notice { Text(notice).font(.footnote).foregroundStyle(Color(uiColor: theme.secondary)) }
             if session.phase == .preparing { ProgressView("正在准备听书") }
             if session.phase == .idle {
@@ -86,6 +108,13 @@ struct ReaderListeningContent: View {
     }
     private func timerLabel(_ minutes: Int) -> String {
         minutes == 0 ? String(localized: "不定时") : String(localized: "\(minutes) 分钟后结束")
+    }
+    private func sensitivityLabel(_ sensitivity: ListeningSwipeSensitivity) -> String {
+        switch sensitivity {
+        case .gentle: String(localized: "轻缓")
+        case .standard: String(localized: "标准")
+        case .sensitive: String(localized: "灵敏")
+        }
     }
 }
 

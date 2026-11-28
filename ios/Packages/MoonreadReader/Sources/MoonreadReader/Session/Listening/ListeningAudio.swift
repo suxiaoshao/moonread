@@ -18,6 +18,7 @@ struct ListeningMetadata {
     var event: ((ListeningAudioEvent) -> Void)? { get set }
     func activate() throws
     func speak(id: UUID, text: String, voice: String, rate: Float)
+    func discardUtterances()
     func silence()
     func publish(_ metadata: ListeningMetadata, playing: Bool)
     func finish()
@@ -54,7 +55,12 @@ struct ListeningMetadata {
         { [weak owner] note in
             let event: ListeningAudioEvent
             switch kind {
-            case .inactive: event = .interrupted
+            case .inactive:
+                if #available(iOS 27, *),
+                   (note.userInfo?[AVAudioSession.deactivationContextKey] as? AVAudioSession.DeactivationContext)?.source == .app {
+                    return
+                }
+                event = .interrupted
             case .interruption:
                 guard (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue else { return }
                 event = .interrupted
@@ -76,6 +82,7 @@ struct ListeningMetadata {
         synthesizer.delegate = self; synthesizer.usesApplicationAudioSession = true
     }
     func activate() throws {
+        guard !active else { return }
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playback, mode: .spokenAudio)
         try session.setActive(true)
@@ -89,8 +96,17 @@ struct ListeningMetadata {
         items[ObjectIdentifier(item)] = id
         synthesizer.speak(item)
     }
+    func discardUtterances() {
+        guard !items.isEmpty else { return }
+        items.removeAll()
+        // A native stop can complete after the new sentence is queued.
+        synthesizer.delegate = nil
+        synthesizer.stopSpeaking(at: .immediate)
+        synthesizer = AVSpeechSynthesizer()
+        configureSynthesizer()
+    }
     func silence() {
-        items.removeAll(); synthesizer.stopSpeaking(at: .immediate)
+        discardUtterances()
         if active {
             active = false
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
@@ -135,9 +151,16 @@ struct ListeningMetadata {
         commands.removeAll()
         if publishesMedia { MPNowPlayingInfoCenter.default().nowPlayingInfo = nil; publishesMedia = false }
     }
+    private struct UtteranceIdentity: @unchecked Sendable {
+        // Retain the object until lookup so its address cannot be reused by a new utterance.
+        private let utterance: AVSpeechUtterance
+        nonisolated init(_ utterance: AVSpeechUtterance) { self.utterance = utterance }
+        var object: ObjectIdentifier { ObjectIdentifier(utterance) }
+    }
     private nonisolated func send(_ utterance: AVSpeechUtterance, event: @escaping @MainActor (UUID) -> ListeningAudioEvent) {
-        let object = ObjectIdentifier(utterance)
+        let identity = UtteranceIdentity(utterance)
         Task { @MainActor [weak self] in
+            let object = identity.object
             guard let self, let id = items[object] else { return }
             let value = event(id)
             if case .finished = value { items[object] = nil }

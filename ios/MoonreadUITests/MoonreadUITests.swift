@@ -540,12 +540,45 @@ import XCTest
     ready(app.staticTexts["暂无笔记"])
   }
 
+  func testListeningFromSelectionKeepsFollowingOnVerticalSwipes() {
+    launch(["--ui-test-smoke-restored"])
+    shelf()
+    open()
+    let text = body()
+    let middle = text.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.36))
+    middle.press(forDuration: 1)
+    let listen = ready(element("从此处开始听"))
+    snapshot("听书-长按菜单")
+    listen.tap()
+    let playback = ready(app.buttons["compactListeningPlayback"])
+    waitUntil { playback.label == "暂停" }
+    let upper = text.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.22))
+    let lower = text.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.53))
+    for (start, end) in [(lower, upper), (upper, lower), (lower, upper), (upper, lower)] {
+      start.press(forDuration: 0.08, thenDragTo: end)
+      XCTAssertFalse(app.buttons["returnToSpeech"].exists)
+      XCTAssertEqual(playback.label, "暂停")
+    }
+    snapshot("听书-上下滑切句")
+    ready(app.buttons["展开听书控制"]).tap()
+    let sensitivityLabel = ready(app.staticTexts["灵敏度切换"])
+    let sensitivity = ready(app.buttons["listeningSwipeSensitivity"])
+    XCTAssertLessThan(sensitivityLabel.frame.midX, sensitivity.frame.midX)
+    sensitivity.tap()
+    ready(app.buttons["灵敏"]).tap()
+    waitUntil { sensitivity.value as? String == "灵敏" }
+    snapshot("听书-灵敏度切换")
+  }
+
   func testU23ReturnToSpeechKeepsFooterInteractive() {
     app.launchEnvironment["MOONREAD_READER_EVENTS"] = "1"
     launch(["--ui-test-smoke-restored"])
     shelf()
     open()
     controls()
+    app.buttons["readingSettings"].tap()
+    ready(app.buttons["modePages"]).tap()
+    ready(app.textViews["pageText"])
     app.buttons["readerMore"].tap()
     ready(app.buttons["openListening"]).tap()
     ready(app.buttons["startListening"]).tap()
@@ -568,8 +601,8 @@ import XCTest
     for label in ["暂停", "继续"] {
       if label == "继续" { playback.tap() }
       waitUntil { playback.label == label }
-      text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
-        .press(forDuration: 0.08, thenDragTo: text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22)))
+      text.coordinate(withNormalizedOffset: CGVector(dx: 0.78, dy: 0.4))
+        .press(forDuration: 0.08, thenDragTo: text.coordinate(withNormalizedOffset: CGVector(dx: 0.22, dy: 0.4)))
       ready(back).tap()
       XCTAssertTrue(back.waitForNonExistence(timeout: 8))
       XCTAssertEqual(playback.label, label)

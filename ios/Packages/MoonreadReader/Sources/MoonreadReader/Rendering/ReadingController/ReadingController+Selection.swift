@@ -170,6 +170,18 @@ extension ReadingController {
                 UIAccessibilityCustomAction(name: String(localized: "结束自动阅读")) { [weak self] _ in self?.endAutomaticReading(); return true }
             ])
         }
+        if stepListeningSentence != nil {
+            text.accessibilityCustomActions?.append(contentsOf: [
+                UIAccessibilityCustomAction(name: String(localized: "上一句")) { [weak self] _ in
+                    guard let step = self?.stepListeningSentence else { return false }
+                    step(.step(.init(direction: .previous, count: 1))); return true
+                },
+                UIAccessibilityCustomAction(name: String(localized: "下一句")) { [weak self] _ in
+                    guard let step = self?.stepListeningSentence else { return false }
+                    step(.step(.init(direction: .next, count: 1))); return true
+                }
+            ])
+        }
         if settings?.mode == .pages {
             text.accessibilityCustomActions?.append(contentsOf: [
                 UIAccessibilityCustomAction(name: Self.pageActionNames[0]) { [weak self] _ in
@@ -225,6 +237,7 @@ extension ReadingController {
         return selectionMenu(suggestedActions: suggestedActions) { [weak self, weak textView] kind in
             textView?.selectedRange = NSRange(location: range.location, length: 0)
             textView?.resignFirstResponder()
+            if kind == .listen { self?.retainedSelection = nil }
             self?.selection?(full.0, full.1, kind)
         }
     }
@@ -233,7 +246,8 @@ extension ReadingController {
         func action(_ title: String, _ symbol: String, _ kind: ReaderSelectionAction) -> UIAction {
             UIAction(title: title, image: UIImage(systemName: symbol)) { _ in perform(kind) }
         }
-        let primary = [action(String(localized: "标注"), "highlighter", .highlight),
+        let primary = [action(String(localized: "从此处开始听"), "headphones", .listen),
+                       action(String(localized: "标注"), "highlighter", .highlight),
                        action(String(localized: "拷贝"), "doc.on.doc", .copy),
                        action(String(localized: "全文搜索"), "magnifyingglass", .search),
                        action(String(localized: "分享摘录"), "square.and.arrow.up", .shareExcerpt)]

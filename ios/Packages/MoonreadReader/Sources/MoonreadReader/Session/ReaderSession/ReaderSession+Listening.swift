@@ -20,7 +20,7 @@ extension ReaderSession {
 
     func followListeningPosition() {
         guard let listening = activeListening, !isLeaving, listeningUIActive, listening.active, listeningOwnsPosition, listening.following == .following,
-              let cursor = listening.cursor, let id = readingID else { return }
+              let cursor = listening.displayCursor, let id = readingID else { return }
         if let heading = listening.currentChapter { chapter = heading }
         if let window, cursor.unit.startUtf8 >= window.start, cursor.unit.endUtf8 <= window.end { return }
         guard listeningWindowTask == nil else { return }
@@ -30,21 +30,23 @@ extension ReaderSession {
             guard let self else { return }
             defer { listeningWindowTask = nil }
             do {
-                while !isLeaving, listeningUIActive, listening.active, listeningOwnsPosition, listening.following == .following, let current = listening.cursor {
+                while !isLeaving, listeningUIActive, listening.active, listeningOwnsPosition, listening.following == .following, let current = listening.displayCursor {
                     if let window, current.unit.startUtf8 >= window.start, current.unit.endUtf8 <= window.end { break }
                     let frame = try await service.frame(id, offset: current.unit.startUtf8)
                     try Task.checkCancellation()
                     guard currentNavigation(follow), activeListening === listening, listeningUIActive, readingID == id, listening.active, listeningOwnsPosition, listening.following == .following else { return }
+                    guard listening.displayCursor?.unit == current.unit else { continue }
                     let next = ReadingWindow(frame: frame)
                     guard current.unit.startUtf8 >= next.start, current.unit.endUtf8 <= next.end else {
-                        listening.pause(message: String(localized: "这部分正文还未准备好")); return
+                        if listening.swipePreview == nil { listening.pause(message: String(localized: "这部分正文还未准备好")) }
+                        return
                     }
                     snapshot = frame.snapshot; window = next
                     displayAnchor = frame.projectionAnchor; surface = .body(SourceAnchor(current.unit.startUtf8))
                     refreshAnnotations()
                 }
             } catch is CancellationError { }
-            catch { listening.pause(message: ReaderMessages.error(error)) }
+            catch { if listening.swipePreview == nil { listening.pause(message: ReaderMessages.error(error)) } }
         }
     }
 
@@ -124,6 +126,8 @@ extension ReaderSession {
                 offset: anchor, indent: settings?.indent ?? .original, title: snapshot.book.title, chapter: chapter?.title ?? "")
         }, read: { context, offset, beginning in
             try await provider.next(bookID: context.bookID, offset: offset, paragraphStart: beginning, indent: context.indent)
+        }, readPrevious: { context, offset in
+            try await provider.previous(bookID: context.bookID, before: offset, indent: context.indent)
         }, position: { [weak self] offset in
             guard let self, !isLeaving else { return }
             commitListeningPosition(offset)

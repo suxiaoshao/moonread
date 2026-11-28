@@ -20,6 +20,18 @@ enum ListeningAdmission: Equatable {
     case blocked(Reason)
 }
 
+enum ListeningSwipeSensitivity: String {
+    case gentle, standard, sensitive
+
+    var pointsPerSentence: CGFloat {
+        switch self {
+        case .gentle: 120
+        case .standard: 80
+        case .sensitive: 48
+        }
+    }
+}
+
 /// One reading opening owns one synthesizer. There is no independent listening
 /// position: safe native ranges are committed through ReaderSession's existing position service/flush.
 @MainActor @Observable final class ListeningSession {
@@ -34,13 +46,18 @@ enum ListeningAdmission: Equatable {
     private(set) var previewing = false
     private(set) var ownsPosition = false
     private(set) var cursor: ListeningCursor?
+    private(set) var swipePreview: ListeningCursor?
+    var displayCursor: ListeningCursor? { swipePreview ?? cursor }
     private(set) var rate: Float
+    private(set) var swipeEnabled: Bool
+    private(set) var swipeSensitivity: ListeningSwipeSensitivity
     private(set) var voiceID: String?
     private(set) var voiceLanguage: String?
     private(set) var timerMinutes = 0
     private(set) var deadline: Date?
     var running: Bool { phase == .playing || phase == .preparing }
     var active: Bool { phase != .idle }
+    var canStepSentence: Bool { phase == .playing && following == .following && cursor != nil }
     var voice: AVSpeechSynthesisVoice? { voiceID.flatMap(AVSpeechSynthesisVoice.init(identifier:)) }
     static var voices: [AVSpeechSynthesisVoice] { AVSpeechSynthesisVoice.speechVoices().filter { !$0.voiceTraits.contains(.isPersonalVoice) } }
     private var permission: ListeningAdmission {
@@ -49,6 +66,7 @@ enum ListeningAdmission: Equatable {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let context: () -> ListeningContext?
     @ObservationIgnored private let read: (ListeningContext, UInt64, Bool) async throws -> ListeningRead
+    @ObservationIgnored private let readPrevious: (ListeningContext, UInt64) async throws -> SpeechSegment?
     @ObservationIgnored private let position: (UInt64) -> Void
     @ObservationIgnored private let cursorChanged: () -> Void
     @ObservationIgnored private let ended: (UInt64, Bool) -> Void
@@ -68,6 +86,14 @@ enum ListeningAdmission: Equatable {
     @ObservationIgnored private var nextOffset: UInt64 = 0
     @ObservationIgnored private var endOfText = false
     @ObservationIgnored private var preparation: Task<Void, Never>?
+    @ObservationIgnored private var sentenceSeek: Task<Void, Never>?
+    private struct SentenceSwipe {
+        let origin: SourceSpan
+        var step: ListeningSentenceStep?
+        var target: SpeechSegment?
+        var commits = false
+    }
+    @ObservationIgnored private var sentenceSwipe: SentenceSwipe?
     @ObservationIgnored private var timer: Task<Void, Never>?
     @ObservationIgnored private var lastCheckpoint: TimeInterval = 0
     @ObservationIgnored private var previewID: UUID?
@@ -77,6 +103,7 @@ enum ListeningAdmission: Equatable {
     init(defaults: UserDefaults = .standard,
          context: @escaping () -> ListeningContext?,
          read: @escaping (ListeningContext, UInt64, Bool) async throws -> ListeningRead,
+         readPrevious: @escaping (ListeningContext, UInt64) async throws -> SpeechSegment? = { _, _ in nil },
          position: @escaping (UInt64) -> Void, flush: @escaping () -> Void,
          readabilityChanged: @escaping () -> Void, admission: @escaping () -> ListeningAdmission,
          willStart: @escaping () -> Void = {},
@@ -84,12 +111,15 @@ enum ListeningAdmission: Equatable {
          cursorChanged: @escaping () -> Void = {}, ended: @escaping (UInt64, Bool) -> Void = { _,_ in },
          voiceAvailable: @escaping (String) -> Bool = { id in ListeningSession.voices.contains { $0.identifier == id } },
          audio: @escaping () -> any ListeningAudio = { SystemListeningAudio() }) {
-        self.defaults = defaults; self.context = context; self.read = read
+        self.defaults = defaults; self.context = context; self.read = read; self.readPrevious = readPrevious
         self.position = position; self.flush = flush; self.readabilityChanged = readabilityChanged; self.admission = admission; self.command = command
         self.cursorChanged = cursorChanged; self.ended = ended
         makeAudio = audio; self.voiceAvailable = voiceAvailable; self.willStart = willStart
         let stored = defaults.object(forKey: "Moonread.listening.rate") as? NSNumber
         rate = min(AVSpeechUtteranceMaximumSpeechRate, max(AVSpeechUtteranceMinimumSpeechRate, stored?.floatValue ?? AVSpeechUtteranceDefaultSpeechRate))
+        swipeEnabled = defaults.object(forKey: "Moonread.listening.swipeEnabled") as? Bool ?? true
+        swipeSensitivity = defaults.string(forKey: "Moonread.listening.swipeSensitivity")
+            .flatMap(ListeningSwipeSensitivity.init(rawValue:)) ?? .standard
         voiceID = defaults.string(forKey: "Moonread.listening.voice")
         voiceLanguage = defaults.string(forKey: "Moonread.listening.language")
         if voiceID == nil || !voiceAvailable(voiceID!) {
@@ -123,8 +153,8 @@ enum ListeningAdmission: Equatable {
     }
     #endif
 
-    func start() {
-        guard !running else { return }
+    func start(at selectedOffset: UInt64? = nil) {
+        guard !running || selectedOffset != nil else { return }
         guard let voiceID, voiceAvailable(voiceID) else {
             notice = String(localized: "声音不可用，请重新选择系统声音。"); return
         }
@@ -132,28 +162,149 @@ enum ListeningAdmission: Equatable {
         willStart()
         guard let context = context() else { notice = String(localized: "这部分正文还未准备好"); return }
         let beginning = phase == .idle || !ownsPosition
-        cancelQueue(); native?.silence()
+        cancelQueue(); native?.discardUtterances()
         source = context; title = context.title
-        if beginning { chapter = context.chapter }
+        if beginning || selectedOffset != nil { chapter = context.chapter }
         cursor = nil
-        let offset = beginning ? context.offset : (safeOffset ?? context.offset)
+        let offset = selectedOffset ?? (beginning ? context.offset : (safeOffset ?? context.offset))
         safeOffset = offset; publishedOffset = nil; nextOffset = offset; endOfText = false
-        if beginning { following = .following }
+        if beginning || selectedOffset != nil { following = .following }
         ownsPosition = true; notice = nil; phase = .preparing; previewing = false; previewID = nil
         if beginning { deadline = timerMinutes == 0 ? nil : Date().addingTimeInterval(Double(timerMinutes) * 60) }
         readabilityChanged()
         beginTimer()
-        prepare(paragraphStart: beginning)
+        prepare(paragraphStart: beginning && selectedOffset == nil)
     }
-    private func prepare(paragraphStart: Bool = false) {
+
+    func updateSentenceSwipe(_ action: ListeningSwipeAction) {
+        switch action {
+        case .cancel:
+            clearSentenceSwipe(restoringHighlight: true)
+        case .begin:
+            clearSentenceSwipe(restoringHighlight: true)
+            if canStepSentence, swipeEnabled, permission == .allowed, let cursor {
+                sentenceSwipe = SentenceSwipe(origin: cursor.sentence)
+            }
+        case .preview(let step):
+            guard sentenceSwipe != nil else { return }
+            seekSentenceSwipe(step, commit: false)
+        case .finish(let step):
+            seekSentenceSwipe(step, commit: true)
+        case .step(let step):
+            clearSentenceSwipe(restoringHighlight: true)
+            seekSentenceSwipe(step, commit: true)
+        }
+    }
+
+    private func seekSentenceSwipe(_ step: ListeningSentenceStep?, commit: Bool) {
+        guard canStepSentence, swipeEnabled, permission == .allowed, let source, let cursor else {
+            clearSentenceSwipe(restoringHighlight: true); return
+        }
+        guard let step, step.count > 0 else {
+            let origin = sentenceSwipe?.origin
+            clearSentenceSwipe(restoringHighlight: true)
+            if !commit, let origin { sentenceSwipe = SentenceSwipe(origin: origin) }
+            return
+        }
+        var swipe = sentenceSwipe ?? SentenceSwipe(origin: cursor.sentence)
+        if commit, let target = swipe.target {
+            // Commit the sentence the reader saw, even if a later preview is in flight.
+            playSentence(target)
+            return
+        }
+        if swipe.step == step, sentenceSeek != nil {
+            swipe.commits = commit
+            sentenceSwipe = swipe
+            return
+        }
+        if swipe.step == step && !commit { return }
+        sentenceSeek?.cancel()
+        swipe.step = step
+        swipe.commits = commit
+        sentenceSwipe = swipe
+        let origin = swipe.origin
+        let generation = generation
+        sentenceSeek = Task { [weak self] in
+            guard let self else { return }
+            defer { if !Task.isCancelled && self.generation == generation { sentenceSeek = nil } }
+            do {
+                var target: SpeechSegment?
+                for _ in 0..<step.count {
+                    let segment: SpeechSegment?
+                    switch step.direction {
+                    case .previous: segment = try await readPrevious(source, target?.start ?? origin.startUtf8)
+                    case .next: segment = try await read(source, target?.end ?? origin.endUtf8, false).segment
+                    }
+                    guard !Task.isCancelled, self.generation == generation, canStepSentence, permission == .allowed else { return }
+                    guard let segment else { break }
+                    if let expected = source.readingKey, let actual = segment.readingKey, expected != actual {
+                        end(message: String(localized: "正文已变化，请重新打开小说。"), savePosition: false); return
+                    }
+                    target = segment
+                }
+                guard let target else {
+                    if sentenceSwipe?.commits == true { clearSentenceSwipe(restoringHighlight: true) }
+                    else {
+                        sentenceSwipe?.target = nil
+                        if swipePreview != nil { swipePreview = nil; cursorChanged() }
+                    }
+                    return
+                }
+                if sentenceSwipe?.commits == true { playSentence(target) }
+                else {
+                    sentenceSwipe?.target = target
+                    swipePreview = sentenceCursor(target)
+                    cursorChanged()
+                }
+            } catch is CancellationError { }
+            catch {
+                if !Task.isCancelled && self.generation == generation {
+                    clearSentenceSwipe(restoringHighlight: true)
+                    notice = ReaderMessages.error(error)
+                }
+            }
+        }
+    }
+
+    private func sentenceCursor(_ segment: SpeechSegment) -> ListeningCursor {
+        let size = segment.text.text.first?.utf16.count ?? 0
+        let sentence = SourceSpan(startUtf8: segment.start, endUtf8: segment.end)
+        let unit = segment.sourceRange(NSRange(location: 0, length: size))
+            ?? SourceSpan(startUtf8: segment.start, endUtf8: segment.start)
+        return ListeningCursor(sentence: sentence, unit: unit)
+    }
+
+    private func playSentence(_ target: SpeechSegment) {
+        // An active audio session must survive replacement of its queue.
+        sentenceSeek = nil
+        cancelQueue(); native?.discardUtterances()
+        cursor = sentenceCursor(target)
+        nextOffset = target.start; endOfText = false; phase = .preparing; notice = nil
+        cursorChanged()
+        prepare(firstSegment: target)
+    }
+
+    private func clearSentenceSwipe(restoringHighlight: Bool = false) {
+        sentenceSeek?.cancel(); sentenceSeek = nil
+        sentenceSwipe = nil
+        if swipePreview != nil {
+            swipePreview = nil
+            if restoringHighlight { cursorChanged() }
+        }
+    }
+
+    private func prepare(paragraphStart: Bool = false, firstSegment: SpeechSegment? = nil) {
         guard preparation == nil, running, let source, !endOfText, queue.count < 2 else { return }
         let generation = generation
         preparation = Task { [weak self] in
             guard let self else { return }
             var first = paragraphStart
+            var prepared = firstSegment
             do {
                 while running, queue.count < 2, !endOfText {
-                    let result = try await read(source, nextOffset, first)
+                    let result = if let prepared { ListeningRead(segment: prepared, atEnd: false) }
+                        else { try await read(source, nextOffset, first) }
+                    prepared = nil
                     guard self.generation == generation, !Task.isCancelled, running else { return }
                     first = false
                     guard let segment = result.segment else {
@@ -207,7 +358,7 @@ enum ListeningAdmission: Equatable {
     func userNavigated() {
         if previewing { pause() }
         guard ownsPosition else { return }
-        if active { following = .detached }
+        if active { following = .detached; clearSentenceSwipe() }
         else { ownsPosition = false; safeOffset = nil; publishedOffset = nil }
     }
     func returnToSpeech() {
@@ -227,6 +378,15 @@ enum ListeningAdmission: Equatable {
         if let segment = queue.first { safeOffset = segment.start }
         pause(message: active ? String(localized: "已调整，将从当前片段继续。") : nil)
         rate = value; defaults.set(value, forKey: "Moonread.listening.rate")
+    }
+    func setSwipeEnabled(_ enabled: Bool) {
+        swipeEnabled = enabled
+        defaults.set(enabled, forKey: "Moonread.listening.swipeEnabled")
+        if !enabled { clearSentenceSwipe(restoringHighlight: true) }
+    }
+    func setSwipeSensitivity(_ sensitivity: ListeningSwipeSensitivity) {
+        swipeSensitivity = sensitivity
+        defaults.set(sensitivity.rawValue, forKey: "Moonread.listening.swipeSensitivity")
     }
     func selectVoice(_ voice: AVSpeechSynthesisVoice) {
         guard voice.identifier != voiceID else { return }
@@ -252,6 +412,7 @@ enum ListeningAdmission: Equatable {
     func stopPreview() { if previewing { pause() } }
     private func cancelQueue() {
         generation &+= 1; preparation?.cancel(); preparation = nil; queue.removeAll()
+        clearSentenceSwipe()
     }
     private func checkpoint() {
         guard ownsPosition, let safeOffset, publishedOffset != safeOffset else { return }
@@ -333,11 +494,8 @@ enum ListeningAdmission: Equatable {
             safeOffset = segment.start
             currentChapter = segment.chapter
             if let chapter = segment.chapter { updateChapter(chapter.title) }
-            let length = segment.text.text.first?.utf16.count ?? 0
-            if let unit = segment.sourceRange(NSRange(location: 0, length: length)) {
-                cursor = ListeningCursor(sentence: SourceSpan(startUtf8: segment.start, endUtf8: segment.end), unit: unit)
-                cursorChanged()
-            }
+            cursor = sentenceCursor(segment)
+            cursorChanged()
         case .range(let id, let range):
             guard running, let segment = queue.first, segment.id == id, let unit = segment.sourceRange(range) else { return }
             cursor = ListeningCursor(sentence: SourceSpan(startUtf8: segment.start, endUtf8: segment.end), unit: unit)

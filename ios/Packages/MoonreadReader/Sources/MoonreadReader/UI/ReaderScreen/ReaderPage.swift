@@ -112,7 +112,9 @@ public struct ReaderPage: View {
                             showAutomaticControls: { sendTool(.showAutomaticControls) },
                             endAutomaticReading: { sendTool(.endAutomatic) },
                             didSelectText: host.didSelectText, annotationWitness: host.annotationWitness, readingSelectionChanged: { if $0 { sendTool(.selectionChanged) } },
-                            listening: listening, listeningUIActive: listeningBodyVisible, autoReading: automatic, viewportAccess: session.viewportAccess,
+                            listening: listening, listeningUIActive: listeningBodyVisible,
+                            stepListeningSentence: { toolSession.send(.stepListeningSentence($0)) },
+                            autoReading: automatic, viewportAccess: session.viewportAccess,
                             annotations: session.annotations, bookmarkPositions: session.bookmarkPositions, focusRange: session.focusRange,
                             selectionStart: session.selectionStart, selection: selectText,
                             annotationsTapped: { sendTool(.open(.annotations($0))) },
@@ -793,6 +795,7 @@ public struct ReaderPage: View {
     }
 
     private func selectText(start: UInt64, end: UInt64, action: ReaderSelectionAction) {
+        if action == .listen { sendTool(.listenFromSelection(start)); return }
         if action != .shareExcerpt { session.beganReadingInteraction() }
         guard action == .search || action == .copy || action == .shareExcerpt else { session.selectText(start: start, end: end, action: action); return }
         guard !session.isLeaving, let id = session.readingID else { return }
@@ -902,7 +905,9 @@ public struct ReaderPage: View {
             close: { sendTool(expanded ? .collapse : .hideAccessory, from: context) },
             start: { sendTool(.startListening, from: context) },
             pause: { sendTool(.pauseListening, from: context) }, stop: { sendTool(.stopListening, from: context) },
-            updateRate: { sendTool(.rate($0), from: context) }, updateTimer: { sendTool(.timer($0), from: context) })
+            updateRate: { sendTool(.rate($0), from: context) }, updateTimer: { sendTool(.timer($0), from: context) },
+            updateSwipeEnabled: { sendTool(.listeningSwipeEnabled($0), from: context) },
+            updateSwipeSensitivity: { sendTool(.listeningSwipeSensitivity($0), from: context) })
     }
 
     private func requestAutomaticStart() {

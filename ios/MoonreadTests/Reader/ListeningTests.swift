@@ -55,6 +55,89 @@ import UIKit
         XCTAssertFalse(ListeningVoicesView.matches("中文", name: "Synthetic", language: "fr-FR"))
     }
 
+    func testStartsAtSelectionAndStepsUsingSentenceBoundaries() async throws {
+        let raw = "First sentence. Second sentence. Third sentence."
+        let end = UInt64(raw.utf8.count)
+        let selected = UInt64("First sentence. Second ".utf8.count)
+        let third = UInt64("First sentence. Second sentence. ".utf8.count)
+        let window = ReadingWindow.preview(chunks: [.init(index: 0, startUtf8: 0, endUtf8: end, text: raw)], trailing: .end)
+        let suite = "ListeningTest.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("synthetic", forKey: "Moonread.listening.voice")
+        let audio = FakeListeningAudio()
+        let session = ListeningSession(defaults: defaults, context: {
+            ListeningContext(bookID: "fixture", readingKey: nil, generation: 1, offset: 0, indent: .original, title: "Synthetic", chapter: "")
+        }, read: { _, offset, paragraphStart in
+            XCTAssertFalse(paragraphStart)
+            let segment = ListeningTextProvider.segment(in: window, at: offset, paragraphStart: paragraphStart, indent: .original, identity: nil)
+            return ListeningRead(segment: segment, atEnd: offset >= end)
+        }, readPrevious: { _, offset in
+            ListeningTextProvider.previousSegment(in: window, before: offset, indent: .original, identity: nil)
+        }, position: { _ in }, flush: {}, readabilityChanged: {}, admission: { .allowed },
+           voiceAvailable: { _ in true }, audio: { audio })
+        defer { session.end() }
+        let controller = ReadingController()
+        controller.stepListeningSentence = session.updateSentenceSwipe
+
+        let started = expectation(description: "Audio queued at selection")
+        started.expectedFulfillmentCount = 2
+        audio.enqueued = { started.fulfill() }
+        session.start(at: selected)
+        await fulfillment(of: [started], timeout: 3)
+        let selectedItem = try XCTUnwrap(audio.items.first)
+        audio.event?(.began(selectedItem.id))
+        XCTAssertEqual(session.cursor?.sentence.startUtf8, selected)
+
+        let steppedNext = expectation(description: "Next sentence queued")
+        audio.enqueued = { steppedNext.fulfill() }
+        controller.swipedListeningSentence(ListeningTestSwipe(verticalTranslation: 80))
+        await fulfillment(of: [steppedNext], timeout: 3)
+        let next = try XCTUnwrap(audio.items.first)
+        audio.event?(.began(next.id))
+        XCTAssertEqual(session.cursor?.sentence.startUtf8, third)
+        audio.event?(.range(selectedItem.id, NSRange(location: 0, length: 1)))
+        XCTAssertEqual(session.safeOffset, third, "Discard callbacks from the queue replaced by a swipe")
+
+        XCTAssertTrue(session.swipeEnabled)
+        XCTAssertEqual(session.swipeSensitivity, .standard)
+        session.setSwipeSensitivity(.sensitive)
+        XCTAssertEqual(defaults.string(forKey: "Moonread.listening.swipeSensitivity"), "sensitive")
+        controller.listeningSwipeSensitivity = session.swipeSensitivity
+        let steppedBack = expectation(description: "Two sentences back at higher sensitivity")
+        steppedBack.expectedFulfillmentCount = 2
+        audio.enqueued = { steppedBack.fulfill() }
+        controller.swipedListeningSentence(ListeningTestSwipe(verticalTranslation: -80))
+        await fulfillment(of: [steppedBack], timeout: 3)
+        let previous = try XCTUnwrap(audio.items.first)
+        audio.event?(.began(previous.id))
+        XCTAssertEqual(session.cursor?.sentence.startUtf8, 0)
+
+        controller.listeningSwipeSensitivity = .standard
+        controller.swipedListeningSentence(ListeningTestSwipe(verticalTranslation: 80, state: .began))
+        await awaitState { session.swipePreview?.sentence.startUtf8 == UInt64("First sentence. ".utf8.count) }
+        XCTAssertEqual(session.cursor?.sentence.startUtf8, 0)
+        XCTAssertEqual(audio.items.first?.id, previous.id)
+        controller.swipedListeningSentence(ListeningTestSwipe(verticalTranslation: 300, state: .changed))
+        await awaitState { session.swipePreview?.sentence.startUtf8 == third }
+        XCTAssertEqual(session.cursor?.sentence.startUtf8, 0)
+        let steppedToEnd = expectation(description: "Long swipe stops at the last sentence")
+        audio.enqueued = { steppedToEnd.fulfill() }
+        controller.swipedListeningSentence(ListeningTestSwipe(verticalTranslation: 300))
+        await fulfillment(of: [steppedToEnd], timeout: 3)
+        let last = try XCTUnwrap(audio.items.first)
+        audio.event?(.began(last.id))
+        XCTAssertEqual(session.cursor?.sentence.startUtf8, third)
+        XCTAssertNil(session.swipePreview)
+        XCTAssertEqual(audio.items.count, 1, "Only the destination sentence is queued at the end")
+        XCTAssertEqual(session.phase, .playing)
+        XCTAssertEqual(audio.deactivations, 0, "Sentence changes must keep the system audio session active")
+        session.setSwipeEnabled(false)
+        XCTAssertFalse(defaults.bool(forKey: "Moonread.listening.swipeEnabled"))
+        session.pause()
+        XCTAssertEqual(audio.deactivations, 1)
+    }
+
     func testQueueIsBoundedManualBrowsingDetachesAndReturnDoesNotReplay() async throws {
         let suite = "ListeningTest.\(UUID())", defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -437,9 +520,11 @@ import UIKit
     var items: [Item] = []
     var enqueued: (() -> Void)?
     var finished = false
+    private(set) var deactivations = 0
     func activate() throws { finished = false }
     func speak(id: UUID, text: String, voice: String, rate: Float) { items.append(Item(id: id, text: text)); enqueued?() }
-    func silence() { items.removeAll() }
+    func discardUtterances() { items.removeAll() }
+    func silence() { discardUtterances(); deactivations += 1 }
     func publish(_ metadata: ListeningMetadata, playing: Bool) { }
     func finish() { silence(); finished = true }
 }
@@ -450,4 +535,24 @@ import UIKit
     override var isBeingPresented: Bool { mounting }
     override var isBeingDismissed: Bool { true }
     override var presentedViewController: UIViewController? { modal }
+}
+
+@MainActor private final class ListeningTestSwipe: UIPanGestureRecognizer {
+    private let verticalTranslation: CGFloat
+    private let panState: UIGestureRecognizer.State
+
+    init(verticalTranslation: CGFloat, state: UIGestureRecognizer.State = .ended) {
+        self.verticalTranslation = verticalTranslation
+        panState = state
+        super.init(target: nil, action: nil)
+    }
+
+    override var state: UIGestureRecognizer.State {
+        get { panState }
+        set {}
+    }
+
+    override func translation(in view: UIView?) -> CGPoint {
+        CGPoint(x: 0, y: verticalTranslation)
+    }
 }

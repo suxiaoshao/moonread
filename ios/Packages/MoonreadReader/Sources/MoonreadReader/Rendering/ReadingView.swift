@@ -31,6 +31,7 @@ struct ReadingView: UIViewControllerRepresentable {
     var readingSelectionChanged: (Bool) -> Void = { _ in }
     var listening: ListeningSession?
     var listeningUIActive = true
+    var stepListeningSentence: (ListeningSwipeAction) -> Void = { _ in }
     var autoReading: ReaderAutoReading?
     var viewportAccess: ReadingViewportAccess?
     var annotations: [ReaderMark] = []
@@ -112,7 +113,10 @@ struct ReadingView: UIViewControllerRepresentable {
                              compactHeaderHeight: compactHeaderHeight,
                              controlsVisible: controlsVisible, toggleControls: toggleControls,
                              readingBegan: readingBegan, changed: positionChanged)
-        controller.updateListening(cursor: listeningUIActive && listening?.running == true ? listening?.cursor : nil,
+        let listensToSwipes = listeningUIActive && listening?.canStepSentence == true && listening?.swipeEnabled == true
+        controller.listeningSwipeSensitivity = listening?.swipeSensitivity ?? .standard
+        controller.updateListeningGestures(listensToSwipes ? stepListeningSentence : nil)
+        controller.updateListening(cursor: listeningUIActive && listening?.running == true ? listening?.displayCursor : nil,
             following: listeningUIActive && listening?.following == .following)
         controller.updateAutomaticReadingEdge()
     }

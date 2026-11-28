@@ -24,6 +24,21 @@ struct ListeningCursor: Equatable, Sendable {
     let sentence: SourceSpan
     let unit: SourceSpan
 }
+enum ListeningSentenceDirection { case previous, next }
+
+struct ListeningSentenceStep: Equatable {
+    let direction: ListeningSentenceDirection
+    let count: Int
+}
+
+enum ListeningSwipeAction {
+    case begin
+    case preview(ListeningSentenceStep?)
+    case finish(ListeningSentenceStep?)
+    case cancel
+    case step(ListeningSentenceStep)
+}
+
 struct ListeningRead: Sendable {
     let segment: SpeechSegment?
     let atEnd: Bool
@@ -62,13 +77,61 @@ actor ListeningTextProvider {
         }
     }
 
+    func previous(bookID: String, before offset: UInt64, indent: ReadingIndent) async throws -> SpeechSegment? {
+        guard offset > 0 else { return nil }
+        let initial: ReadingFrame?
+        if self.bookID == bookID, let window, window.start < offset, offset <= window.end {
+            initial = nil
+        } else {
+            initial = try await service.frame(bookID, offset: offset)
+        }
+        try Task.checkCancellation()
+        var previousWindow = initial.map(ReadingWindow.init(frame:)) ?? window
+        var key = initial?.snapshot.book.readingKey ?? identity
+        while let current = previousWindow, current.status == .ready || current.status == .end {
+            try Task.checkCancellation()
+            if let segment = Self.previousSegment(in: current, before: offset, indent: indent, identity: key) {
+                var result = segment
+                result.chapter = try await service.chapter(bookID: bookID, offset: result.start)
+                return result
+            }
+            guard let cursor = current.previousCursor else { break }
+            let frame = try await service.extensionFrame(bookID, cursor: cursor, direction: .backward, retaining: nil)
+            guard frame.sourceStart < current.start else { break }
+            previousWindow = ReadingWindow(frame: frame)
+            key = frame.snapshot.book.readingKey
+        }
+        return nil
+    }
+
+    static func previousSegment(in window: ReadingWindow, before offset: UInt64,
+                                indent: ReadingIndent, identity: ReadingKey?) -> SpeechSegment? {
+        guard window.start < offset else { return nil }
+        let projection = ReadingText(window, indent: indent)
+        var position = window.start
+        var previous: SpeechSegment?
+        while position < min(offset, window.end),
+              let segment = segment(in: projection, at: position, paragraphStart: false, identity: identity),
+              segment.end <= offset {
+            previous = segment
+            position = segment.end
+        }
+        return previous
+    }
+
     static func segment(in window: ReadingWindow, at offset: UInt64, paragraphStart: Bool,
                         indent: ReadingIndent, identity: ReadingKey?) -> SpeechSegment? {
         let projection = ReadingText(window, indent: indent)
         var source = max(offset, window.start)
         if paragraphStart, let paragraph = window.paragraphs.last(where: { $0.startUtf8 <= source && source < $0.endUtf8 }),
            !paragraph.continuation { source = paragraph.startUtf8 }
-        guard source <= window.end, let display = projection.coordinates.displayPoint(Int(source - window.start)) else { return nil }
+        return segment(in: projection, at: source, paragraphStart: paragraphStart, identity: identity)
+    }
+
+    private static func segment(in projection: ReadingText, at offset: UInt64,
+                                paragraphStart: Bool, identity: ReadingKey?) -> SpeechSegment? {
+        guard offset <= projection.sourceEnd,
+              let display = projection.coordinates.displayPoint(Int(offset - projection.sourceStart)) else { return nil }
         let text = projection.text as NSString
         var cursor = display
         var range: NSRange?
