@@ -154,13 +154,13 @@ Swift 在阅读器边界读取公开的原生 modal 呈现关系，和当前 Swi
 
 Swift 上报正文可见性、实际交互、场景状态、单调时间和墙上时间；Rust 负责闲置、切片、跨午夜、覆盖与聚合；用户库持久化事实。每秒采样可见 UTF-8 范围，正文交互最多每秒 4 次通知且不重复解析视口；每 15 秒输出一个不可变片段，暂停/离开及时结算。稳定片段 ID 保证重试不翻倍。强退只保留已落盘记录，不把下次打开前的间隔算作阅读。
 
-片段保存在用户库 `reading_fact` 表，包含正文身份、会话、连续访问 `visit_id`、设备、UTC 起止、发生地自然日/时区、正式或查阅类型、可见范围停留证据。SHA 完成前按临时身份保存，正文完成后从设备存储转入 SHA 正式用户存储。覆盖查询根据连续范围和 3 秒门槛派生，不把原始可见范围直接作为已读。
+新片段由 Swift 的片段写入器保存到用户库 `usr.reading_segment`。统计继续记录正文身份、会话、连续访问 `visit_id`、设备、UTC 起止、发生地自然日与时区、正式或查阅类型和可见范围停留证据。SHA 完成前按临时身份保存，正文完成后从设备存储转入 SHA 正式用户存储。覆盖查询根据连续范围和 3 秒门槛派生，不把原始可见范围直接作为已读。旧版 `usr.reading_fact` 继续参与历史查询，App 的旧事实采集写入入口只在 DEBUG 下生成兼容样例。
 
 阅读记录设置用独立 generation 阻断清理前的迟到写入；统计写入按顺序每批只尝试一次，失败就丢弃该批并在统计页提示错误，不重试、不补写；批次完成或失败后释放 lease，没有队列上限对计时的影响。导出和删除只需 drain 等待当前写入结束。数据库版本统一见[数据结构](../data/README.md)，后续持久化变更须带版本与迁移测试，不能清空统计代替升级；外部及云目录原件不随迁移改写。真实设备的锁屏/长时性能、辅助功能及跨设备验证边界见[验证记录](../engineering/verification.md)。
 
 计时平台依据：[ScenePhase](https://developer.apple.com/documentation/swiftui/scenephase)、[失活时暂停与保存](https://developer.apple.com/documentation/uikit/uiscenedelegate/scenewillresignactive(_:))、[ContinuousClock](https://developer.apple.com/documentation/swift/continuousclock)。Apple Books 提供阅读分钟和目标功能，但[公开说明](https://support.apple.com/guide/iphone/set-reading-goals-iph6013e96f4/ios)没有公布可照搬的闲置算法。
 
-统计片段和计时器只携带书籍身份，不携带书名。保存时由 Rust 根据身份读取书籍标题并写入历史记录；暂停、恢复或清理后重建计时器沿用同一规则。
+Swift 在创建片段记录主体时，凭有效的阅读 lease 查询阅读时书名。该快照随片段批次写入历史记录。暂停、恢复或清理后重建计时器沿用同一规则。实现见 [App 统计入口](../../../ios/Moonread/Statistics/ReadingStatistics.swift)和[片段写入器](../../../ios/Packages/MoonreadData/Sources/MoonreadData/ReadingSegmentRows.swift)。
 
 经过时长使用单调时钟、日期使用墙钟。ContinuousClock 在睡眠期间仍前进，失活时必须结算，恢复建立新基准；系统时间变化只重新锚定展示时间，不改已累计时长。强退仅保留成功落盘记录，正常存储条件下最多损失一个15秒检查点，不承诺任意失败零丢失；迟到回调仍按闲置截止时间截断。测试注入时钟，避免用真实长等待验证状态机。
 

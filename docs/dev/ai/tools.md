@@ -206,11 +206,11 @@ search_cover 在执行期间暂存本次候选／图片，不提前发布结果�
 
 ## 业务接口边界
 
-包内 `AIReadingToolActions` 定义读取操作和工具注册，App 的 `AIReadingTools` 实现授权查询、业务结果投影与准备。运行器接收结构化工具错误，正文错误映射留在访问正文的宿主。封面来源的网页解析使用独立 `moonread-ai-cover` crate。
+MoonreadAI 的 `AIReadingTools` actor 负责工具参数、引用解析、调用和结果装配，工具注册由 `AIReadingToolDefinitions.swift` 提供。App 在 `AppDataService+AIReading.swift` 装配 `AIReadingAccess`，注入授权读取和正文准备等宿主能力。运行器接收结构化工具错误，正文错误映射留在访问正文的宿主。封面来源的网页解析使用独立 `moonread-ai-cover` crate。
 
-已实现稳定引用解析、组合查询与结果分页、按 SHA 取正文/批注、无正式阅读副作用的共享准备租约、批注冲突摘要和结构化来源输出。页面校验工具结果中的来源引用并打开只读原文预览，不改变正式阅读位置。准备完成前不能伪造完整书籍身份。Swift 工具经 AppDataService 调用 Rust 最终投影，不直接重新读取数据库。
+已实现稳定引用解析、组合查询与结果分页、按 SHA 取正文/批注、无正式阅读副作用的共享准备租约、批注冲突摘要和结构化来源输出。页面校验工具结果中的来源引用并打开只读原文预览，不改变正式阅读位置。准备完成前不能伪造完整书籍身份。每个工具通过宿主能力调用既有查询和计算规则，各查询所用的 Rust 计算由对应工具单独说明。
 
-来源：当前 `ios/Moonread/Data/AppDataService.swift`、`ios/Moonread/Data/UserData/UserDataService.swift`、`ios/Moonread/Library/Sources/LibraryService.swift`、`ios/Moonread/Books/BookMetadata.swift`、`ios/Moonread/Statistics/ReadingStatistics.swift`；`crates/moonread-core/src/library/tools/`、`library/bookshelf/mod.rs`、`reading/book_details.rs`、`user/statistics/mod.rs`。UTF-8、搜索截断、日期归档等均按本轮源码核对；工具命名和业务封装是月读实施设计，不冒充底层已存在 API。
+实现见 [AIReadingTools.swift](../../../ios/Packages/MoonreadAI/Sources/MoonreadAI/Tools/Reading/AIReadingTools.swift)、[AIReadingToolDefinitions.swift](../../../ios/Packages/MoonreadAI/Sources/MoonreadAI/Tools/Reading/AIReadingToolDefinitions.swift)和 [AppDataService+AIReading.swift](../../../ios/Moonread/AI/Tools/Reading/AppDataService+AIReading.swift)。
 
 ### 参数与结果的可发现性
 

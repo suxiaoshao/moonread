@@ -52,7 +52,7 @@ AI 会话与附件只在本机 SwiftData，不进 CloudKit；模块移动继续�
 
 ### 原生工具的服务配置
 
-对话模型选择与工具服务选择各自保存，不共用用途分支。`AIToolServiceView` 先按 `AINativeCapabilities.supportsConnection` 展示已实现的官方通道，再按具体模型路由提供原生模型菜单。`AIConnectionService.setPurpose` 校验并保存连接和模型；执行器在调用前再次解析路由。关闭页面不保存，停用显式清空；未配置或无效配置不替换成其他账户。ChatGPT 不提供图片生成；OpenAI API hosted 图片生成的执行模型与实际绘图模型分开表达。
+对话模型与工具用途分别保存。AI 设置通过 [AIModelPickerButton(purpose:)](../../../ios/Packages/MoonreadAI/Sources/MoonreadAI/UI/Settings/AIModelPicker.swift) 打开对应工具的模型列表，按连接分组显示该用途支持的模型，并保留当前选择供查看。`AIConnectionService.setPurpose` 在点选时校验并保存连接和模型，点“不使用”显式清空用途。执行器在调用前再次解析路由，未配置或无效配置不会自动换用其他账户。ChatGPT 不提供图片生成。OpenAI API hosted 图片生成的执行模型和实际绘图模型分开表达。
 
 ## 快捷任务与业务提案
 
@@ -64,7 +64,7 @@ AI 会话与附件只在本机 SwiftData，不进 CloudKit；模块移动继续�
 
 停用只限制新选择。默认、对话、搜索、生图的当前值继续显示“未启用”且可用；运行和历史不变。执行器的 `model/purposeSelection` 不能加停用过滤而拒绝已有选择。修改当前模型的思考档位不视为重新选择。真正缺失或能力不匹配仍报错，不换账户。目录刷新仅在默认 modelID 为空时选第一个已启用文本模型，没有则留空。
 
-共用列表采用原生 `.searchable`，匹配名称、ID、连接名并按连接分组；用途页面先选服务，再进入单连接搜索列表。编辑目录即时保存开关，批量只作用于全部或当前搜索结果。`AIConnectionService` 仍是唯一配置 owner。[AIModelSelectionTarget](../../../ios/Packages/MoonreadAI/Sources/MoonreadAI/Agent/AIModelSelection.swift) 支持 defaults/conversation/session，任务与对话共读 `AIAgentHead.selection`。
+共用模型列表采用原生 `.searchable`，可跨连接匹配名称、ID 和连接名，结果仍按连接分组。[AIModelAvailability.reason](../../../ios/Packages/MoonreadAI/Sources/MoonreadAI/UI/Settings/AIModelAvailability.swift) 为停用等不可用项提供行内原因。编辑目录即时保存开关，批量只作用于全部或当前搜索结果。`AIConnectionService` 仍是唯一配置 owner。[AIModelSelectionTarget](../../../ios/Packages/MoonreadAI/Sources/MoonreadAI/Agent/AIModelSelection.swift) 支持 defaults/conversation/session，任务与对话共读 `AIAgentHead.selection`。
 
 ### 统一持久会话
 

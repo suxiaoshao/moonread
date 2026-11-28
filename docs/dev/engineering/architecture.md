@@ -40,7 +40,7 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 | 阅读设置当前值、连续修改与串行保存 | Swift `MoonreadReader/Preferences/ReaderSettingsStore.swift`，App 级可观察环境对象 | `ReaderSession` 和设置页共用同一实例，不持有可写副本或各自排队；`AppDataService` 仍负责既有 UserDefaults 编解码和持久化，Rust 校验范围不变 | 单一 owner |
 | 纹理偏好本机保存/回滚 | Swift `UserThemes` / `ThemeStore` | 原 UserDefaults key，缺 key 与已有坏数据分开；不可读不能被默认覆盖；不改 Palette、CloudKit 或备份 | 平台边界 |
 | 正文几何、叶页分组、活动叶及原文选区恢复 | Swift `MoonreadReader/Rendering/ReadingController` / `PageController` / `ReadingViewport` | 原生字体度量与硬件保留区归平台；一个 pager、一份统计输入，源范围用 Rust UTF-8 坐标。`ReadingContainerRegions` 单源拆分保留区；`ReadingTypography.prepare` 单源装配 `PreparedReadingText`（映射、富文本与当次版本），分页/滚动/预览只消费及派生配套结果，不新增缓存；TextCoordinates 和 Rust 语义不变。正文占满本阅读窗口，sheet/键盘/工具路径不参与几何，不为工具让位；真实窗口或排版改变才按锚点排版。宽>高且每叶满足最小行宽自动双页，保留无效 canvas 与转场检查；几何变化不写阅读事实。正文滚动文本已有固定头部，创建时关闭系统额外顶部滚动边缘模糊，避免交互返回取消残层遮挡首行 | 平台排版 |
-| 阅读呈现意图与原生占用 | Swift `MoonreadReader/UI/ReaderScreen/ReaderPage.swift` 保存阅读状态、生命周期与原生呈现，`ReaderScreen+Content.swift` / `+Controls.swift` 只组合原内容；`ReaderPresentationState` / `ReaderPresentationProjection` / `ReaderPresentationHost`；`ReaderToolSession` 保留编辑对象引用，批注权威仍为 `ReaderSession` | selection、有类型 path、exposure 与栏显隐单源；所有尺寸用同一手机工具 sheet/原生任务导航，无 inspector、容量投影或手画页头。完整设置/详情直接绑定同一逻辑路径并在来源栈 push，原生 sheet 释放后交接；系统返回直接生效，不等待原生完成或校验工具代次。工具 sheet 的 opening/token/代次仍隔离旧回调，退出内容仅保留渲染引用。阅读模块在原生返回手势资格通过后临时显示自身导航栏与状态栏并完成公开布局，转场期间由离场阅读页持续声明导航栏；完成或取消时清除临时状态，取消保留原工具状态；源页不设置恢复条件。系统子模态保留父链，窗口变化不改路径/草稿或写偏好 | 单一 owner |
+| 阅读呈现意图与原生占用 | Swift `MoonreadReader/UI/ReaderScreen/ReaderPage.swift` 保存阅读状态、生命周期与原生呈现，`ReaderScreen+Content.swift` / `+Controls.swift` 只组合原内容；[ReaderToolSession](../../../ios/Packages/MoonreadReader/Sources/MoonreadReader/UI/Presentation/ReaderToolSession.swift) 持有 `intent` 和编辑对象引用，产生 `ReaderRenderSnapshot` 供 `ReaderPage` 消费，`ReaderPresentationHost` 处理原生占用，批注权威仍为 `ReaderSession` | selection、有类型 path、exposure 与栏显隐单源；所有尺寸用同一手机工具 sheet/原生任务导航，无 inspector、容量投影或手画页头。完整设置/详情直接绑定同一逻辑路径并在来源栈 push，原生 sheet 释放后交接；系统返回直接生效，不等待原生完成或校验工具代次。工具 sheet 的 opening/token/代次仍隔离旧回调，退出内容仅保留渲染引用。阅读模块在原生返回手势资格通过后临时显示自身导航栏与状态栏并完成公开布局，转场期间由离场阅读页持续声明导航栏；完成或取消时清除临时状态，取消保留原工具状态；源页不设置恢复条件。系统子模态保留父链，窗口变化不改路径/草稿或写偏好 | 单一 owner |
 | 系统通知进入界面隔离域 | Swift `Shared/Concurrency/MainActorNotifications.swift` | 非隔离 Sendable 接收入口先安全接住通知，带载荷时在原队列提取 Sendable 值（如 keys/reset）后再调用 MainActor 客户端（后台异步切主、已在主线程即时交付；Combine 则先 receive(on:)）；不可依赖继承 MainActor 的回调体内再检查线程。已有显式主队列 onReceive 与 actor 内 AsyncSequence 维持原交付；锁保护的同步缓存不迁到主线程 | 平台线程边界 |
 | App 标签、导航栈、搜索与设置会话 | Swift `AppShellModel` | 根视图绑定外壳状态，书架和系统入口通过同一模型提交导航 | 单源 |
 | 书架状态、来源导航与文件任务协调 | Swift `Library/LibraryModel/LibraryModel.swift` 及 `+Navigation.swift` / `+Discovery.swift` / `+Reload.swift` / `+Imports.swift` / `+FileWork.swift` | 同一 MainActor model、同一存储和 generation；书架点击直接提交阅读目标，同一位置的快速连点不叠加阅读页；FileWork 统一拥有执行、等决定、等开书与结束四个阶段，任务与文件选择器各自保持原资源寿命 | 单一 owner |
@@ -116,7 +116,7 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 | 字数定义与 UTF-8 前缀累计字数 | Rust `reading/text_count.rs` | 导入和覆盖对已校验切片计非空白 Unicode 标量，目录扫描在原有单趟扫描中调用同一谓词。手动修章由 Swift `UserValueRows` 校验与读取原行及旧块首累计值，一次调用 Rust 得到标题、正文起点的累计值 | 沿用存量块计数与正文坐标 |
 | 字节位置→进度比例、百分比跳转 | Swift `MoonreadData/ReadingProgress.swift`；反向定位由 `ReaderOpeningRead.location` 执行 | 进度使用同一正文 SHA 的规范化 UTF-8 位置和长度。界面百分比格式和阅读位置附件取比例，跳转面板、系统目录和 AI `getBook` 取百分数；用户跳转仍校验 0…100 并贴齐 UTF-8 标量边界 | 只读换算，原始位置仍按 SHA 保存 |
 | 有效章节/位置归属 | Swift `ReaderChapterRead.headingSQL`；`IndexTasks` 持有自动章节重建 | 导航、书架和统计使用同一有效章节边界；批注对排序后的偏移批量取前驱，搜索计算接收冻结标题，折叠目录按可见行定位 | 共享有效章节查询 |
-| 文件目录类别、平台书架来源 | Swift `LibraryService` 与 `IndexSources` | 平台协调真实树和授权；Swift writer 对已准入扫描做一次事务，并保留失败范围最后清单 | 页面条目形状留 2c |
+| 文件目录类别、平台书架来源 | Swift `AppDataService` 的 [LibraryService.swift](../../../ios/Moonread/Library/Sources/LibraryService.swift) 扩展与 `IndexSources` | 平台协调真实树和授权；Swift writer 对已准入扫描做一次事务，并保留失败范围最后清单 | 页面条目形状留 2c |
 | 正文准备、目录覆盖与笔记选择 | Swift `IndexImport`、`IndexTasks`、`AppDataService` 与 `ReaderToolsModel` | 保留已提交前缀，提交失败丢弃 Rust 后继并从字节零重验；Swift 持有章节暂存，验证原正文再原子发布 | 窗口、覆盖等有效页面读法留 2c |
 | 资料状态与统计范围 | Rust `reading/book_details.rs`，Swift `BookInformationModel` / `MoonreadStatistics.StatisticsModel` | 资料可无正文，未识别文件保留同一查询入口；详情来源沿指定文件，记录回退只在目标身份的文件中按目录阅读顺序选，不重复取资料和章；统计按目标和日期范围加载，首屏与累计详情独立，缓存按输入版本复用 | 同一身份查询链 |
 | 数据管理操作与全量索引 | Swift `DataManagementModel` / `FullIndexController` | 列表加载与备份或删除分开；索引阶段与后台 runner 资源分开，暂停可先于 runner 退出。沿用已发布索引意图和备份编码 | 现有服务及资源 |
@@ -130,7 +130,7 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 | v2 统计总览、书目、时段和 Widget 固定读 | Swift `StatisticsHistoryRead`；Apollo 生成结果类型 | 期间总时长、日历和书目读 `reading_day`，按记录的自然日精确归并 UInt64；作者页按当前作品确认正文键批量选取同一总览，纳入已验证旧键并复用书目、总时长和正式阅读顺序；每书只定点补历史标题、作者与封面引用。时段从两种 current 读取起止、结算时长、类型 ID、首位置与历史标题。未知事实标不完整，相交未知清除阻止出数；覆盖仍由 Rust 计算 | 快捷指令仅取日量 |
 | 有效阅读日 | Swift `MoonreadDataTypes/StatisticsDays.swift::activeDayCount` | 在已筛选的日记录中按当地 day ID 对正结算时长的日期去重；App 统计和 AI 用总览的日记录，邀评复用同一规则并独立读取全书全期日量 | 单书累计日数与 Widget 连续日沿用各自查询 |
 | 章节结构与覆盖加载 | Swift `ReaderChapterQuery.swift` / `ReaderToolsModel`，Rust `user/statistics/coverage.rs` | 目录结构先发布，不取事实。当前消费者只读目标书有效头、曝光文本与端点块；Rust 解码并裁去清除前缀，按连续停留算字节覆盖，再映射至非空白字符前缀。账户、正文边界或选中头变化时淘汰旧计算；兼容性阻断不显示 0%。离开后释放覆盖 | 无派生范围表或跨请求缓存 |
-| 目录/临时跳转与正式续读保存 | Swift `ReaderSession`、`ReaderToolsModel` / Rust `ReadingFrame` | 目录断 visit 并 enqueue，不等统计 writer drain、不预读笔记；跳转 frame/章节标题在 Rust 同一读取事务中返回并一起发布；临时原点只在会话内存，原已接受保存走现有 saveTask；明确采用浏览位置或同步进度共用位置交还，结束听书后提交新位置，旧 flush 不得回写旧位置 | 不改正式位置格式 |
+| 目录/临时跳转与正式续读保存 | Swift `ReaderSession`、`ReaderToolsModel`、[ReaderWindowRead](../../../ios/Packages/MoonreadData/Sources/MoonreadData/ReaderWindowRead.swift)，交换值为 `ReadingFrame` | 目录断 visit 并 enqueue，不等统计 writer drain、不预读笔记；Swift 数据层在同次读取中装配快照、目标章节标题与窗口正文，阅读会话一起发布。Rust 的坐标与计算规则保持独立；临时原点只在会话内存，原已接受保存走现有 saveTask；明确采用浏览位置或同步进度共用位置交还，结束听书后提交新位置，旧 flush 不得回写旧位置 | 不改正式位置格式 |
 | 统计范围、观察与时段展示 | Swift `MoonreadStatistics.StatisticsModel`、`StatisticsSpan` | 同池观察按用途选列并合并已通知更新；保留上一范围并明示日期，不把旧数当新范围。账户变化和相交未知清除撤下旧数。单书先发布期间统计，再用同一快照复核期间并补齐累计、最近七个有记录日的时段。展示按原相邻条件合段，用类型和记录 ID 作行身份、用结算时长 checked 相加 | 每页独立观察，关闭页面取消读取；日界、时区和回前台重核参数 |
 | Widget 统计摘要与连续日 | Swift `StatisticsHistoryRead.widget`；`SystemWidgetPublishing` 管日期窗口与发布 | 读已结算的自然日；今天无正时长则截至昨天，沿日期索引查到断日，不限七天。扩展只消费快照 | 独立调度和统计文件；不重建书目 |
 | 同步位置领先阈值、有效章节与百分比 | Swift `ReaderOpeningRead.resume` | 用共用进度比例和有效章节查询一次裁决；会话持有本机基线与提示状态。见[同步设计](../data/sync.md#13-同步进度与编码) | 单源 |
@@ -142,7 +142,7 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 | 笔记快照与可读导出 | Swift `NoteDocument.swift`、批注当前头、定点章节和正文长度读取 | 三入口共用摘录/出处与 TXT/Markdown 输出；快照不压缩候选，未知记录按范围阻止不完整导出；出处只取选中正文位置和可证的完整字节数 | 不增同步格式 |
 | 用户备份 envelope、非事实恢复、对象级删除 | Swift `UserDataBackup.swift`、`ReadingDataManagement.swift`；同步删除状态由 `CloudTransportRows` 和 `CloudCallbackJournal` 持有 | 归档核验和字节准备先于写事务；恢复以候选及附件为输入，通过各领域同事务更新 current。封面附件只按合并后的候选引用入库，导出的封面取自实际导出的候选。只读预览复用各领域裁决，按正文 SHA 聚合差异并单列全局记录，无待恢复内容就跳过写事务。预览与写事务共用历史 ID 删除检查。同 ID 待发删除须先确认，再完整拉取本区后才放行 | 导出从同一用户库快照读取可携带的候选、附件及历史；无法完整编码时明确阻止导出 |
 | 受保护来源的 bookmark 解析、安全作用域、协调读取与物理路径边界 | Swift `Data/Sources/ProtectedFileAccess.swift` | 开书、导入、索引、恢复和备份共用；沿用 `.withoutUI` 与可解析的陈旧书签，不增加拒绝条件；作用域覆盖各阶段，accessor 内不等待 actor | 平台边界 |
-| 本机来源下载可用性与目录发布 | Swift `AppDataService.prepareSourceFile`、`LibraryService`、`IndexSources` | 协调访问成功后只改同位置现有行；旧源准入复核及通知由服务负责 | 唯一索引 writer |
+| 本机来源下载可用性与目录发布 | Swift `AppDataService.prepareSourceFile`、`AppDataService` 的 [LibraryService.swift](../../../ios/Moonread/Library/Sources/LibraryService.swift) 扩展、`IndexSources` | 协调访问成功后只改同位置现有行；旧源准入复核及通知由服务负责 | 唯一索引 writer |
 | 正文缓存清理准入 | Swift `CacheManagement.swift`、`ReaderIndex` | 盘点读取缓存索引。打开的阅读请求先按正常退出流程保存并释放 lease。执行时复核当前活动持有者、缓存目标和导入任务 | 只操作派生正文 |
 | 存储盘点与数据库维护 | Swift `StorageManagement`、`DataSession` 和 `CloudSyncCoordinator` | 文件按容器归类、去重，删除资格由各数据所有者给出；手动整理只操作当前附加用户库，排除在途同步。附件回收与同字节封面复用归 `UserValueRows`。提交后由缓存清理与封面加载器移除闲置读出副本，盘点时核对共用目录对应的各本机库 | 不改变持久化格式 |
 
@@ -158,14 +158,14 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 | 目录 / 入口 | 职责 |
 | --- | --- |
 | `core.rs`、`error.rs` | 正文交换值、共享错误与已发布导入错误格式 |
-| `library/` | `bookshelf/` 分查询、mutations、source、full_index（及原 SQL）和测试；order 保留独立入口；`tools/mod.rs` 保存原 DTO/导出，text 处理文本范围与段落，search 持有搜索对象和状态，catalogue 装配章节及内部共享查询 |
+| `library/` | `bookshelf/` 定义书架与文件的交换值，保留标签归组、全量索引相关类型、解码迁移、资料交换和系统书目投影。`order.rs` 提供排序规则。`tools/mod.rs` 定义阅读工具的交换值并导出 `search_compute.rs` 的搜索扫描计算 |
 | `identity/` | content 阅读键与文件关联、source 原件探测/解码策略、sha |
-| `reading/` | `input/` 汇集 ingest 事务正文导入与 text 解码/分块；chapters 扫描、navigation、layout、cover_page、book_details 保留独立入口 |
-| `reading/progressive/` | 任务类型与状态入口；tasks 生命周期、stream 前缀分块、recovery 恢复/回收、query 不可变读取、原有测试 |
-| `user/` | `reading_fact.rs` 负责阅读事实载荷校验和编解码，`projection.rs` 编解码排版设置与书籍元信息；`statistics/` 保留计时/聚合入口和 coverage；`themes/` 中 models、preferences、textures、palettes、resolve 分别保留类型、偏好迁移、正式图案、配色/对比度及校验解析，父模块重导出原 API；v2 用户表是阅读事实权威 |
-| `storage/` | 原 schema.sql、migrations、validation、rows 正文缓存 SQL 行映射；`maintenance/` 汇集 backup_archive 与 cache_management，父模块重导出原 API |
+| `reading/` | `compute.rs` 提供流式导入步进、源文件哈希与章节扫描等计算接口，`input/` 提供文本解码与分块。章节识别、导航、排版、详情与窗口载荷计算各有独立入口 |
+| `reading/progressive/` | `mod.rs` 定义正文准备状态、快照、窗口和导入相关的交换值。Swift 数据层管理任务、已提交前缀读取和回收 |
+| `user/` | `reading_fact.rs` 负责阅读事实载荷校验和编解码，`projection.rs` 编解码排版设置与书籍元信息。`statistics/` 保留计时、聚合和覆盖等计算。`themes/` 保留类型、偏好迁移、正式图案、配色、对比度和校验解析，父模块重导出原 API |
+| `storage/` | `validation.rs` 提供数据校验，`maintenance/` 保留备份归档、限额和缓存清理计算 |
 
-SQL 内容、迁移顺序和调用时序保持原样；仅按新目录调整 `include_str!` 路径。章节和渐进准备的既有测试随实现移动，不复制测试或规则。
+正文和用户库的 SQL 资源位于 [MoonreadData/Resources](../../../ios/Packages/MoonreadData/Sources/MoonreadData/Resources)，库版本和迁移由 [DataSchema.swift](../../../ios/Packages/MoonreadData/Sources/MoonreadData/DataSchema.swift) 管理。导入任务调用 Rust 步进后由 [IndexImport.swift](../../../ios/Packages/MoonreadData/Sources/MoonreadData/IndexImport.swift) 提交事务。
 
 ## Swift 源码目录
 
@@ -174,7 +174,7 @@ SQL 内容、迁移顺序和调用时序保持原样；仅按新目录调整 `in
 | 目录 | 文件职责与保留边界 |
 | --- | --- |
 | `App` | 应用入口和 `MoonreadDelegate`；App 继续持有同一个 `CloudStore` |
-| `Library` | `LibraryModel/` 中 `LibraryModel.swift` 保留原存储和初始化，Navigation/Discovery/Reload/Imports/FileWork 同类型扩展分职责；`LibraryRoutes.swift` 保留原路由与首页快照值；`Browsing/` 保存首页、全部小说、文件夹、最近阅读及行/原生集合；`FileOperations/` 保存文件动作、drop 与独立 `LibraryExport.swift` 暂存生命周期，`Search/` 保存查询/筛选/排序，`Sources/` 保存真实目录、云文件与协调访问，`LibraryDirectoryObserver.swift` 只承载原文件呈现回调，`Indexing/` 和 `Recovery/` 保存索引/恢复及各自本地化；管理页保持入口，状态/绑定及层级不变；封面由 `Books/BookMetadata.swift` 的 `BookCoverView` 接入既有图片加载器；`Fixtures/LibraryUIFixtures.swift`、`LibraryStoreShotFixtures.swift` 与 `StoreScreenshotFixture.swift` 汇集 DEBUG/测试合成输入，target membership、隔离目录及初始化顺序不变 |
+| `Library` | `LibraryModel/` 中 `LibraryModel.swift` 保留原存储和初始化，Navigation/Discovery/Reload/Imports/FileWork 同类型扩展分职责；`LibraryRoutes.swift` 保留原路由与首页快照值；`Browsing/` 保存首页、全部小说、文件夹、最近阅读及行/原生集合；`FileOperations/` 保存文件动作与 drop，其中 [LibraryActions.swift](../../../ios/Moonread/Library/FileOperations/LibraryActions.swift) 选择系统导出页，[LibraryExportPicker](../../../ios/Packages/MoonreadLibrary/Sources/MoonreadLibrary/LibraryFileTaskViews.swift) 承载导出界面，[ShareFiles](../../../ios/Packages/MoonreadDesign/Sources/MoonreadDesign/ShareFiles.swift) 管理临时副本的生存期，`Search/` 保存查询/筛选/排序，`Sources/` 保存真实目录、云文件与协调访问，`LibraryDirectoryObserver.swift` 只承载原文件呈现回调，`Indexing/` 和 `Recovery/` 保存索引/恢复及各自本地化；管理页保持入口，状态/绑定及层级不变；封面由 `Books/BookMetadata.swift` 的 `BookCoverView` 接入既有图片加载器；`Fixtures/LibraryUIFixtures.swift`、`LibraryStoreShotFixtures.swift` 与 `StoreScreenshotFixture.swift` 汇集 DEBUG/测试合成输入，target membership、隔离目录及初始化顺序不变 |
 | `MoonreadReader/Session` | `ReaderSession/` 中 `ReaderSession.swift` 保留原存储、init、open/leave；Loading、Position、Preparation、Browsing、Continuation、Annotations 为同一类型的领域扩展，完整保留现有会话 owner；`Opening/` 汇集开书协调与已有诊断入口，ReaderAutoReading 保持会话级入口 |
 | `MoonreadReader/UI` | `ReaderScreen/` 中 `ReaderPage` 持有阅读状态、会话生命周期和原生呈现协调；Content/Controls 扩展使用同一页面状态。App 的 `ReaderScreen` 把现有来源导航和外部目的地接给 `ReaderPage`；`Presentation/` 汇集原生呈现、来源导航及工具会话；`Controls/` 保存顶部提示、附件内容与更多操作，`Chapters/`、`Notes/` 保存目录与笔记，`Tools/` 保存工具 model/标签，`Search/` 保存完整原生搜索页和紧凑续搜入口；目录在 `Chapters/` 使用系统 List/DisclosureGroup/searchable 和独立惰性行，读取同一轻量快照；偏移 ID 由 ForEach 提供，仅当前章可见性回写页面；原意图路径、绑定和视图层级不变 |
 | `MoonreadReader/Rendering` | `ReadingView` 是 SwiftUI 适配入口；`ReadingController/` 汇集原控制器及 Pages/Scroll/Navigation/Selection 扩展，`Pages/` 保存叶页/扉页控制器，`Text/` 保存排版装配、坐标、原生正文与背景；ReadingPagination、ReadingViewport 和设备控制保留原入口/owner |
