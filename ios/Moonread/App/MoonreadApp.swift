@@ -326,7 +326,7 @@ struct MoonreadApp: App {
                     await runtime.load()
                     try await runtime.seedStoreShotRecap(fixture)
                     library.shell.selectedTab = .conversations
-                case .widget: break
+                case .widget, .txtImport: break
                 default:
                     let fixture = try StoreShotFixture.localized(StoreShotCapture.requested!.language)
                     guard let entry = try await library.service.libraryEntries(LibraryLocation(shelfID: "builtin"))

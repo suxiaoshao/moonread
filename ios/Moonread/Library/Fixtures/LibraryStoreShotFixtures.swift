@@ -27,6 +27,25 @@ extension AppDataService {
         if capture.paged { settings.mode = .pages }
         try saveSettings(settings)
         guard !sourceDefaults.bool(forKey: "StoreShots.seeded") else { return }
+        if scene == .txtImport {
+            // Files exposes Documents through the real On My iPhone provider.
+            // Open only this dedicated synthetic folder in the system picker.
+            let url = URL.documentsDirectory.appendingPathComponent(f.importDemoFolder, isDirectory: true)
+            let files = FileManager.default
+            try files.createDirectory(at: url, withIntermediateDirectories: true)
+            for (name, book) in zip(f.importDemoNames, f.books) {
+                let file = url.appendingPathComponent(name)
+                let contents = Data(book.text.utf8)
+                if files.fileExists(atPath: file.path) {
+                    guard try Data(contentsOf: file) == contents else { throw LibraryFileError.invalidDestination }
+                } else {
+                    try contents.write(to: file, options: .withoutOverwriting)
+                }
+            }
+            guard Set(try files.contentsOfDirectory(atPath: url.path)) == Set(f.importDemoNames) else {
+                throw LibraryFileError.invalidDestination
+            }
+        }
         for folder in f.folders { try FileManager.default.createDirectory(at: root.appendingPathComponent(folder), withIntermediateDirectories: true) }
         for (index, book) in books.enumerated() {
             let parent = index == 3 || index == 4 ? root.appendingPathComponent(f.folders[0]) : (index == 5 ? root.appendingPathComponent(f.folders[1]) : root)
