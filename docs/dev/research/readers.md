@@ -116,7 +116,7 @@ Readest 所用 Foliate JS 的 [`#preloadNext` / `#loadAdjacentSection`](https://
 | 缓存与备份 | Readest 的 `CacheManagerWindow.tsx`、`BackupWindow.tsx` 分别提供缓存清理与备份/恢复；这些能力不意味着月读需要新增同样的管理中心 |
 | 书库笔记整理 | [KOReader 书库动作](https://github.com/koreader/koreader/blob/1f780ac65ff20f67a997a502828d62a66e1fb488/frontend/apps/filemanager/filemanagercollection.lua#L1739)可从所选文件浏览书签、调用批注导出 |
 
-月读的实际目录结构、正文 SHA 与文件分层继续按自己的数据约定设计，不能把参考应用的虚拟收藏模型直接套入真实文件树。差距及建议顺序见[书架扩展候选](../roadmap.md#书架扩展候选)。
+月读的实际目录结构、正文 SHA 与文件分层继续按自己的数据约定设计，不能把参考应用的虚拟收藏模型直接套入真实文件树。差距及建议顺序见[书架与数据源候选](../roadmap.md#书架与数据源候选)。
 
 ### 书籍与容器的视觉区分
 

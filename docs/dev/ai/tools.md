@@ -133,7 +133,7 @@
 
 与现有统计页一致：日期按阅读发生地保存的 local_day，不接受一个 timezone 来悄悄重排历史。环境工具的当前时区只用于解释“今天”等相对日期。多设备同时阅读如实累计，不做时间重叠去重；阅读时长不能断言喜好，覆盖率是估算。summary、分页总计由业务层算，不从当前一页让模型相加。时段使用已结算的时长；结果带 `incomplete: true` 时，只代表当前可理解的记录，不能把缺失数据当作零。
 
-[AIReadingTools](../../../ios/Moonread/AI/Tools/Reading/AIReadingTools.swift) 解释日期、视图与分页参数，并分派到目录或[统计查询](../../../ios/Moonread/Data/Queries/StatisticsQuery.swift)。章节覆盖和原文缺失分别表示。
+[AIReadingTools](../../../ios/Packages/MoonreadAI/Sources/MoonreadAI/Tools/Reading/AIReadingTools.swift) 解释日期、视图与分页参数，并分派到目录或[统计查询](../../../ios/Moonread/Data/Queries/StatisticsQuery.swift)。章节覆盖和原文缺失分别表示。
 
 ### 10. `get_current_time` — 当前时间与语言
 
@@ -206,11 +206,11 @@ search_cover 在执行期间暂存本次候选／图片，不提前发布结果�
 
 ## 业务接口边界
 
-包内 `AIReadingToolActions` 定义读取操作和工具注册，App 的 `AIReadingTools` 实现授权查询、业务结果投影与准备。运行器接收结构化工具错误，正文错误映射留在访问正文的宿主。封面来源的网页解析使用独立 `moonread-ai-cover` crate。
+MoonreadAI 的 `AIReadingTools` actor 负责工具参数、引用解析、调用和结果装配，工具注册由 `AIReadingToolDefinitions.swift` 提供。App 在 `AppDataService+AIReading.swift` 装配 `AIReadingAccess`，注入授权读取和正文准备等宿主能力。运行器接收结构化工具错误，正文错误映射留在访问正文的宿主。封面来源的网页解析使用独立 `moonread-ai-cover` crate。
 
-已实现稳定引用解析、组合查询与结果分页、按 SHA 取正文/批注、无正式阅读副作用的共享准备租约、批注冲突摘要和结构化来源输出。页面校验工具结果中的来源引用并打开只读原文预览，不改变正式阅读位置。准备完成前不能伪造完整书籍身份。Swift 工具经 AppDataService 调用 Rust 最终投影，不直接重新读取数据库。
+已实现稳定引用解析、组合查询与结果分页、按 SHA 取正文/批注、无正式阅读副作用的共享准备租约、批注冲突摘要和结构化来源输出。页面校验工具结果中的来源引用并打开只读原文预览，不改变正式阅读位置。准备完成前不能伪造完整书籍身份。每个工具通过宿主能力调用既有查询和计算规则，各查询所用的 Rust 计算由对应工具单独说明。
 
-来源：当前 `ios/Moonread/Data/AppDataService.swift`、`ios/Moonread/Data/UserData/UserDataService.swift`、`ios/Moonread/Library/Sources/LibraryService.swift`、`ios/Moonread/Books/BookMetadata.swift`、`ios/Moonread/Statistics/ReadingStatistics.swift`；`crates/moonread-core/src/library/tools/`、`library/bookshelf/mod.rs`、`reading/book_details.rs`、`user/statistics/mod.rs`。UTF-8、搜索截断、日期归档等均按本轮源码核对；工具命名和业务封装是月读实施设计，不冒充底层已存在 API。
+实现见 [AIReadingTools.swift](../../../ios/Packages/MoonreadAI/Sources/MoonreadAI/Tools/Reading/AIReadingTools.swift)、[AIReadingToolDefinitions.swift](../../../ios/Packages/MoonreadAI/Sources/MoonreadAI/Tools/Reading/AIReadingToolDefinitions.swift)和 [AppDataService+AIReading.swift](../../../ios/Moonread/AI/Tools/Reading/AppDataService+AIReading.swift)。
 
 ### 参数与结果的可发现性
 

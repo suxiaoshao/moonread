@@ -55,7 +55,7 @@ SwiftPM 的共享仓库缓存放在 `build/DerivedData/SwiftPMPackageCache`，�
 - Actions 允许范围设为全部允许；仍强制引用固定到完整 SHA，默认 token 只读，不允许其创建或批准 PR。当前工作流只使用 GitHub 官方 Actions 和 Nix 安装 action。
 - 启用 Dependabot 漏洞提醒与安全更新；Cargo 和 Actions 的常规版本更新每周向当前 `release/x.y` 提出 PR，同类兼容更新分组，不自动合并；每次新开版本分支同步修改两个 `target-branch`（当前配置 `release/1.10`）。Dependabot 安全更新 PR 总是开到默认分支 `main`，不受 `target-branch` 控制；收到后先把 base 改成当前 `release/x.y`，按版本分支流程修复、验证和发布，不提前把 App 修复合入 main。紧急漏洞走上述 hotfix 流程，在补丁上线后再普通 merge 回 main 并同步当前 release。Nix 输入由维护者显式更新锁文件并验证。
 
-`main` 的 App 代码始终对应 App Store 最新发布版本，目前为 1.8。1.9 已提审，正在等待审核。开发改动（含官网和文档）进入当前 `release/1.10`，正式发布后普通 merge 到 `main` 并打 tag（如 `v1.1`），线上 hotfix 按上述发布流程处理。[TestFlight 工作流](development.md#testflight-手动-ci)从待打包的受保护版本分支运行，工作流改动通过 PR 合入该分支。完整流程见[分支与协作](development.md#分支与协作)。
+`main` 的 App 代码始终对应 App Store 最新发布版本。开发改动（含官网和文档）进入[当前开发版本分支](../README.md)，正式发布后普通 merge 到 `main` 并打 tag（如 `v1.1`），线上 hotfix 按上述发布流程处理。[TestFlight 工作流](development.md#testflight-手动-ci)从待打包的受保护版本分支运行，工作流改动通过 PR 合入该分支。完整流程见[分支与协作](development.md#分支与协作)。
 
 仓库规则集[「版本分支保护」](https://github.com/suxiaoshao/moonread/rulesets/27823660)作用于 `main`、`release/*` 和 `hotfix/*`。合入须走 PR 并满足 `Rust and iOS tests` 必需检查，禁止强推和删除。管理员保留绕过权限。旧的单独分支保护规则已移除。
 

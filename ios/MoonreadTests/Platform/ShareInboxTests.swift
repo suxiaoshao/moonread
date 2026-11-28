@@ -172,7 +172,6 @@ final class ShareInboxTests: ShareInboxFixture {
     XCTAssertEqual(try Data(contentsOf: books.appendingPathComponent("second.txt")), bytes)
     XCTAssertFalse(FileManager.default.fileExists(atPath: draft.directory.path))
     XCTAssertTrue(try inbox.scan().batches.isEmpty)
-    XCTAssertNotNil(model.sharedImportResult)
     XCTAssertTrue(model.sharedImportResult?.contains("skip.pdf") == true)
     XCTAssertFalse(
       model.shell.libraryPath.contains { $0.isReader }, "Multiple input files do not open a reader")

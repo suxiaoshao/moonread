@@ -98,8 +98,6 @@ import UIKit
         }
         return ceil(value.view.boundingSize(for: max(1, width)).height)
     }
-    public var sizingCount: Int { measuring.count }
-    public var retainedCount: Int { retained.count }
 }
 
 /// Speech follows the same parsed nodes as rendering, including the streaming tail.
