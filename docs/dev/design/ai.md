@@ -150,7 +150,7 @@ StoreKit `Storefront.current` 提供启动查询，`Storefront.updates` 持续�
 
 ## 快捷任务与业务结果
 
-2026-10-05 已实现。存储与所有权由[内部分层](../ai/architecture.md)定义，工具参数见[工具契约](../ai/tools.md)；本节记录实际产品行为。界面位于 `ios/Moonread/AI/UI`：`AITaskSheet`（两阶段页）、`AIQuickTaskEntry`（任务入口）、`AIQuickTaskResult`、`AIMetadataReviewView`、`AICoverTaskView`、`AIOrganizationView`、`AIResultCard`。
+2026-10-05 已实现。存储与所有权由[内部分层](../ai/architecture.md)定义，工具参数见[工具契约](../ai/tools.md)；本节记录实际产品行为。App 在 [AIQuickTaskEntry.swift](../../../ios/Moonread/AI/UI/Tasks/AIQuickTaskEntry.swift) 提供 `AIQuickTaskSheet` 入口。MoonreadAI 的 [AIQuickTaskSheetContent.swift](../../../ios/Packages/MoonreadAI/Sources/MoonreadAI/UI/Tasks/AIQuickTaskSheetContent.swift) 组织两阶段的任务内容，[AITaskSheet.swift](../../../ios/Packages/MoonreadAI/Sources/MoonreadAI/UI/Tasks/AITaskSheet.swift) 提供开始前的设置和共用任务标题。
 
 ### 通用任务页
 

@@ -15,9 +15,6 @@ public struct AIQuickTaskRequest: Identifiable {
     public var title: LocalizedStringKey {
         switch family { case .metadata: "完善资料"; case .cover: "封面"; case .organization: "整理"; case .statistics: "分析阅读" }
     }
-    public var runningLabel: LocalizedStringKey {
-        switch family { case .metadata: "正在完善"; case .cover: "正在处理封面"; case .organization: "正在整理"; case .statistics: "正在分析" }
-    }
 
     public init(family: Family, origin: AITaskOrigin, object: AITaskObject, attachments: [AIReadingAttachment]) {
         self.family = family; self.origin = origin; self.object = object; self.attachments = attachments

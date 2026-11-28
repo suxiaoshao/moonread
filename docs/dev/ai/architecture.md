@@ -64,7 +64,7 @@ AI 会话与附件只在本机 SwiftData，不进 CloudKit；模块移动继续�
 
 停用只限制新选择。默认、对话、搜索、生图的当前值继续显示“未启用”且可用；运行和历史不变。执行器的 `model/purposeSelection` 不能加停用过滤而拒绝已有选择。修改当前模型的思考档位不视为重新选择。真正缺失或能力不匹配仍报错，不换账户。目录刷新仅在默认 modelID 为空时选第一个已启用文本模型，没有则留空。
 
-共用列表采用原生 `.searchable`，匹配名称、ID、连接名并按连接分组；用途页面先选服务，再进入单连接搜索列表。编辑目录即时保存开关，批量只作用于全部或当前搜索结果。`AIConnectionService` 仍是唯一配置 owner。[AIModelSelectionTarget](../../../ios/Moonread/AI/Agent/AIModelSelection.swift) 支持 defaults/conversation/session，任务与对话共读 `AIAgentHead.selection`。
+共用列表采用原生 `.searchable`，匹配名称、ID、连接名并按连接分组；用途页面先选服务，再进入单连接搜索列表。编辑目录即时保存开关，批量只作用于全部或当前搜索结果。`AIConnectionService` 仍是唯一配置 owner。[AIModelSelectionTarget](../../../ios/Packages/MoonreadAI/Sources/MoonreadAI/Agent/AIModelSelection.swift) 支持 defaults/conversation/session，任务与对话共读 `AIAgentHead.selection`。
 
 ### 统一持久会话
 

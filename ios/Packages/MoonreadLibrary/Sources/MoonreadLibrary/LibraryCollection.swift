@@ -189,7 +189,6 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
             }
         }
 
-        private static let headerKind = UICollectionView.elementKindSectionHeader
         private var configuration: LibraryCollectionViewport?
         private var entriesByID: [String: LibraryEntry] = [:]
         private var sectionsByID: [Section: LibraryCollectionSection] = [:]
@@ -210,7 +209,7 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
             collectionView.allowsMultipleSelectionDuringEditing = true
             collectionView.alwaysBounceVertical = true
             collectionView.register(FileCell.self, forCellWithReuseIdentifier: "file")
-            collectionView.register(UICollectionViewListCell.self, forSupplementaryViewOfKind: Self.headerKind, withReuseIdentifier: "header")
+            collectionView.register(UICollectionViewListCell.self, forSupplementaryViewOfKind: LibraryCollectionLayout.headerKind, withReuseIdentifier: "header")
             source = DataSource(collectionView: collectionView) { [weak self] collection, path, item in
                 let cell = collection.dequeueReusableCell(withReuseIdentifier: "file", for: path)
                 self?.configure(cell, item: item)
@@ -325,8 +324,8 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
                     }
                 }
             }
-            for path in collectionView.indexPathsForVisibleSupplementaryElements(ofKind: Self.headerKind) {
-                if let header = collectionView.supplementaryView(forElementKind: Self.headerKind, at: path) {
+            for path in collectionView.indexPathsForVisibleSupplementaryElements(ofKind: LibraryCollectionLayout.headerKind) {
+                if let header = collectionView.supplementaryView(forElementKind: LibraryCollectionLayout.headerKind, at: path) {
                     configureHeader(header, at: path)
                 }
             }
@@ -454,78 +453,31 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
         private func makeSection(_ index: Int, environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection? {
             guard let config = configuration, let id = source.sectionIdentifier(for: index),
                   let content = sectionsByID[id] else { return nil }
-            let section: NSCollectionLayoutSection
-            switch content.content {
-            case .rows:
-                let height: NSCollectionLayoutDimension = .estimated(LayoutTokens.hit)
-                let item = NSCollectionLayoutItem(layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: height))
-                section = NSCollectionLayoutSection(group: .vertical(layoutSize: item.layoutSize, subitems: [item]))
-            case .files(_, let format) where format.usesGrid(config.layout):
-                let indexWidth: CGFloat = config.letters.isEmpty ? 0 : 20
-                section = gridSection(environment, indexWidth: indexWidth)
-                section.contentInsets.trailing = indexWidth
-            case .files:
-                return listSection(environment, theme: config.theme, hasHeader: content.header != nil)
+            return LibraryCollectionLayout.section(
+                for: content, layout: config.layout, environment: environment,
+                canvas: config.theme.canvas, indexWidth: config.letters.isEmpty ? 0 : 20
+            ) { [weak self] path in
+                self?.trailingSwipeActions(at: path)
             }
-            if content.header != nil {
-                section.boundarySupplementaryItems = [
-                    .init(layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .estimated(32)),
-                          elementKind: Self.headerKind, alignment: .top)
-                ]
-            }
-            return section
         }
 
-        private func listSection(_ environment: NSCollectionLayoutEnvironment, theme: ThemeSurface,
-                                 hasHeader: Bool) -> NSCollectionLayoutSection {
-            var list = UICollectionLayoutListConfiguration(appearance: .plain)
-            list.backgroundColor = theme.canvas
-            list.headerTopPadding = 0
-            if hasHeader { list.headerMode = .supplementary }
-            list.trailingSwipeActionsConfigurationProvider = { [weak self] path in
-                guard let self, let config = configuration, let folder = config.content.folder,
-                      !folder.editing.isEditing, !folder.disabled, let entry = entry(at: path) else { return nil }
-                let delete = UIContextualAction(style: .destructive, title: String(localized: "删除")) { _, _, completion in
-                    config.content.delete(entry); completion(true)
-                }
-                delete.image = UIImage(systemName: "trash")
-                delete.backgroundColor = config.theme.destructive
-                let actions = UISwipeActionsConfiguration(actions: [delete]); actions.performsFirstActionWithFullSwipe = false
-                return actions
+        private func trailingSwipeActions(at path: IndexPath) -> UISwipeActionsConfiguration? {
+            guard let config = configuration, let folder = config.content.folder,
+                  !folder.editing.isEditing, !folder.disabled, let entry = entry(at: path) else { return nil }
+            let delete = UIContextualAction(style: .destructive, title: String(localized: "删除")) { _, _, completion in
+                config.content.delete(entry); completion(true)
             }
-            let section = NSCollectionLayoutSection.list(using: list, layoutEnvironment: environment)
-            section.contentInsetsReference = .safeArea
-            section.supplementaryContentInsetsReference = .safeArea
-            for header in section.boundarySupplementaryItems { header.pinToVisibleBounds = false }
-            return section
-        }
-
-        private func gridSection(_ environment: NSCollectionLayoutEnvironment, indexWidth: CGFloat) -> NSCollectionLayoutSection {
-            let width = max(1, environment.container.effectiveContentSize.width - indexWidth)
-            let minimum = UIFontMetrics(forTextStyle: .body).scaledValue(for: 96, compatibleWith: environment.traitCollection)
-            let gap = LibraryCollectionSection.gridSpacing
-            let columns = max(1, Int((width + gap) / (minimum + gap)))
-            let tileWidth = (width - CGFloat(columns - 1) * gap) / CGFloat(columns)
-            let estimate = tileWidth / 0.7 + LayoutTokens.hit
-            let item = NSCollectionLayoutItem(layoutSize: .init(
-                widthDimension: .absolute(tileWidth), heightDimension: .uniformAcrossSiblings(estimate: estimate)
-            ))
-            let group = NSCollectionLayoutGroup.horizontal(
-                layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .estimated(estimate)),
-                repeatingSubitem: item, count: columns
-            )
-            group.interItemSpacing = .fixed(gap)
-            let section = NSCollectionLayoutSection(group: group)
-            // The footer already contributes part of the spacing below each row.
-            section.interGroupSpacing = gap - LibraryCollectionSection.gridFooterSpacing
-            return section
+            delete.image = UIImage(systemName: "trash")
+            delete.backgroundColor = config.theme.destructive
+            let actions = UISwipeActionsConfiguration(actions: [delete]); actions.performsFirstActionWithFullSwipe = false
+            return actions
         }
 
         func jump(to letter: String) {
             guard let section = source.snapshot().indexOfSection(.name(letter)),
                   source.snapshot().numberOfItems(inSection: .name(letter)) > 0 else { return }
             let path = IndexPath(item: 0, section: section)
-            if let frame = collectionView.collectionViewLayout.layoutAttributesForSupplementaryView(ofKind: Self.headerKind, at: path)?.frame {
+            if let frame = collectionView.collectionViewLayout.layoutAttributesForSupplementaryView(ofKind: LibraryCollectionLayout.headerKind, at: path)?.frame {
                 let end = max(-collectionView.adjustedContentInset.top, collectionView.contentSize.height - collectionView.bounds.height + collectionView.adjustedContentInset.bottom)
                 collectionView.setContentOffset(CGPoint(x: collectionView.contentOffset.x, y: min(end, frame.minY - collectionView.adjustedContentInset.top)), animated: false)
             } else {

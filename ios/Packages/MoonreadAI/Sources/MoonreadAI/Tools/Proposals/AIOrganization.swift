@@ -107,7 +107,6 @@ public struct AIOrganizationTreeItem: Codable, Identifiable, Sendable {
     public var executing = false
     public var results: [AIFileExecutionResult] { nodes.compactMap(\.result) }
     public var pendingCount: Int { nodes.filter { $0.result?.stage != .completed }.count }
-    public var includedCount: Int { nodes.filter { $0.included }.count }
     @ObservationIgnored private let host: AIProposalHost
     @ObservationIgnored private let references: AIReadingReferences
     @ObservationIgnored private let scope: LibraryLocation
