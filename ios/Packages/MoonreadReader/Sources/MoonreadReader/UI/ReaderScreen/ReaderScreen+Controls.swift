@@ -29,7 +29,7 @@ extension ReaderPage {
     }
 
     @ViewBuilder var continuationControl: some View {
-        if let message = readerSession.continuationMessage {
+        if readerSession.settingsStore.continuationStyle == .compact, let message = readerSession.continuationMessage {
             if readerSession.continuationCollapsed {
                 Button("同步进度") { readerSession.expandContinuation() }
                     .font(.footnote).buttonStyle(.plain)

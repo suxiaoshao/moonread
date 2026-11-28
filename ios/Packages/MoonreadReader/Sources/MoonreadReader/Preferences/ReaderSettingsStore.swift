@@ -2,9 +2,20 @@ import MoonreadDataTypes
 import MoonreadCoreBindings
 import SwiftUI
 
+public enum ReadingContinuationStyle: String {
+    case compact
+    case prominent
+}
+
 /// App-wide reader preferences. Views and reading sessions never keep writable copies.
 @MainActor @Observable
 public final class ReaderSettingsStore {
+
+    @ObservationIgnored private let persistContinuationStyle: (ReadingContinuationStyle) -> Void
+
+    public var continuationStyle: ReadingContinuationStyle {
+        didSet { persistContinuationStyle(continuationStyle) }
+    }
 
     public private(set) var value: ReaderSettings?
     public var error: String?
@@ -16,7 +27,12 @@ public final class ReaderSettingsStore {
     private var pending: ReaderSettings?
     private var writeTask: Task<Void, Never>?
 
-    public init(read: @escaping () throws -> ReaderSettings, persist: @escaping (ReaderSettings) async throws -> Void) {
+    public init(continuationStyle: ReadingContinuationStyle = .compact,
+                persistContinuationStyle: @escaping (ReadingContinuationStyle) -> Void = { _ in },
+                read: @escaping () throws -> ReaderSettings,
+                persist: @escaping (ReaderSettings) async throws -> Void) {
+        self.continuationStyle = continuationStyle
+        self.persistContinuationStyle = persistContinuationStyle
         self.read = read
         self.persist = persist
     }

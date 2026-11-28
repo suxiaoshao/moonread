@@ -517,9 +517,18 @@ public struct ReaderPage: View {
     @State private var excerptShare: NoteSharePayload?
     @State private var sharingExcerpt = false
     @State private var choosingAnnotations = false
+    @State private var dismissedContinuationToken: String?
     @Environment(\.systemReadingRouter) private var systemReadingRouter
     public var body: some View {
         sourceReader
+        .onChange(of: session.settingsStore.continuationStyle) { _, _ in
+            dismissedContinuationToken = nil
+            session.updateContinuationPresentation()
+        }
+        .onChange(of: session.continuation?.token) { _, _ in
+            dismissedContinuationToken = nil
+        }
+        .background { continuationAlert }
         .onChange(of: isLibrary) { old, new in
             if old && !new { tools.finishNoteSelection() }
         }
@@ -528,6 +537,46 @@ public struct ReaderPage: View {
         .alert("阅读遇到问题", isPresented: readingErrorPresented) {
             Button("知道了", role: .cancel) { session.error = nil }
         } message: { Text(session.error ?? "") }
+    }
+
+    private var continuationAlertAllowed: Bool {
+        session.settingsStore.continuationStyle == .prominent
+            && session.opening.phase == .reading && readerNativeReady && scenePhase == .active
+            && !sheetPresented && desiredPresentation == .none && !sharingExcerpt
+            && session.selectionStart == nil && !session.navigating && session.error == nil
+            && systemReadingRouter?.presentsConfirmation(active: true, editor: false) != true
+    }
+
+    private var continuationAlert: some View {
+        let token = session.continuation?.token
+        let presented = Binding(get: {
+            token != nil && token != dismissedContinuationToken && continuationAlertAllowed
+        }, set: { shown in
+            // A temporarily unavailable reader can present the same candidate when it returns.
+            if !shown, session.continuation?.token == token, continuationAlertAllowed {
+                dismissedContinuationToken = token
+            }
+        })
+        return Color.clear
+            .allowsHitTesting(false)
+            .alert("同步进度", isPresented: presented, presenting: session.continuationMessage) { _ in
+                Button("跳过去") {
+                    guard session.continuation?.token == token else { return }
+                    dismissedContinuationToken = token
+                    Task {
+                        guard session.continuation?.token == token else { return }
+                        await session.acceptSyncedContinuation()
+                        // A failed jump can be retried after the reading error is dismissed.
+                        if session.continuation?.token == token { dismissedContinuationToken = nil }
+                    }
+                }.accessibilityIdentifier("acceptSyncedProgress")
+                Button("留在这里", role: .cancel) {
+                    guard session.continuation?.token == token else { return }
+                    session.stayAtLocalPosition()
+                }.accessibilityIdentifier("stayAtLocalProgress")
+            } message: { message in
+                Text(verbatim: message)
+            }
     }
 
     /// Where the Moon may appear at all: reading this book, with no task, panel or search on top.

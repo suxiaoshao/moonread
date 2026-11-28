@@ -117,15 +117,23 @@ struct ReadingSettingsControls: View {
 private struct ReaderControlsForm: View {
     @Binding var settings: ReaderSettings
     var bottomContentInset: CGFloat = 0
+    @Environment(ReaderSettingsStore.self) private var readerSettings
     @Environment(\.theme) private var theme
     private func binding<Value>(_ key: WritableKeyPath<ReaderSettings, Value>) -> Binding<Value> {
         Binding(get: { settings[keyPath: key] }, set: { value in var next = settings; next[keyPath: key] = value; settings = next })
     }
     var body: some View {
+        @Bindable var readerSettings = readerSettings
         Form {
             Section("阅读方式") {
                 ReadingModePicker(mode: settings.mode) { var value = settings; value.mode = $0; settings = value }
                     .equatable().pickerStyle(.segmented).accessibilityIdentifier("readingMode")
+            }.listRowBackground(Color(uiColor: theme.surface))
+            Section {
+                Picker("同步进度提示", selection: $readerSettings.continuationStyle) {
+                    Text("简约").tag(ReadingContinuationStyle.compact)
+                    Text("醒目").tag(ReadingContinuationStyle.prominent)
+                }.accessibilityIdentifier("readingContinuationStyle")
             }.listRowBackground(Color(uiColor: theme.surface))
             Section("屏幕") {
                 Picker("屏幕方向", selection: binding(\.orientation)) {

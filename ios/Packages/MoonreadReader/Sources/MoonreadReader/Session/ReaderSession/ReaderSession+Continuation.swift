@@ -27,6 +27,13 @@ extension ReaderSession {
         guard !continuationSuppressed, !isLeaving, candidate.contentSHA == book?.readingKey.formalSHA256,
               candidate.location.offsetUtf8 > anchor, seenContinuationTokens.insert(candidate.token).inserted else { return }
         clearContinuation(); continuation = candidate
+        updateContinuationPresentation()
+    }
+    func updateContinuationPresentation() {
+        continuationTimer?.cancel(); continuationTimer = nil
+        guard let candidate = continuation else { return }
+        continuationCollapsed = false
+        guard settingsStore.continuationStyle == .compact else { return }
         continuationTimer = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(8)) } catch { return }
             guard self?.continuation?.token == candidate.token, !UIAccessibility.isVoiceOverRunning else { return }
