@@ -1,4 +1,4 @@
-[简体中文](README.md)
+[简体中文](README.md) · [繁體中文](CHANGELOG.zh-Hant.md)
 
 <div align="center">
   <img src="docs/site/static/icon.png" alt="Moonread icon" width="88" height="88">

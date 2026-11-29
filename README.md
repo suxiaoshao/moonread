@@ -1,4 +1,4 @@
-[English](README.en.md)
+[繁體中文](CHANGELOG.zh-Hant.md) · [English](README.en.md)
 
 <div align="center">
   <img src="docs/site/static/icon.png" alt="月读图标" width="88" height="88">

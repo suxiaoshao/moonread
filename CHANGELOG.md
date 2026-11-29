@@ -1,6 +1,6 @@
 # 版本更新
 
-[English](CHANGELOG.en.md) · [返回 README](README.md)
+[繁體中文](CHANGELOG.zh-Hant.md) · [English](CHANGELOG.en.md) · [返回 README](README.md)
 
 自 1.0.1 起，版本说明沿用 App Store「此版本的新增内容」定稿。
 

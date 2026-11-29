@@ -1,6 +1,6 @@
 # Changelog
 
-[简体中文](CHANGELOG.md) · [Back to README](README.en.md)
+[简体中文](CHANGELOG.md) · [繁體中文](CHANGELOG.zh-Hant.md) · [Back to README](README.en.md)
 
 Starting with 1.0.1, entries use the finalized App Store “What’s New” notes.
 
