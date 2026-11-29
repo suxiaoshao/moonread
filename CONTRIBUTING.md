@@ -2,6 +2,12 @@
 
 月读优先保护真实文件、阅读位置和连续阅读体验。开始前阅读[项目约定](AGENTS.md)、[产品方向](docs/dev/product.md)与[开发文档入口](docs/dev/README.md)；待讨论计划不是实现授权。问题或改动应说明用户场景、期望行为和验证范围，不附小说原文、凭据或个人签名信息。
 
+## 外部贡献
+
+- 新功能、交互调整或设置项变化，请先用[「功能与体验建议」issue 模板](https://github.com/suxiaoshao/moonread/issues/new?template=feature.yml)说明遇到的场景和想解决的问题。维护者确认方向和目标版本后，再实现并提交 PR。未经讨论的功能 PR 可能会先转为 issue 讨论。
+- 明确的 bug 修复、错字修正和文档链接修复可以直接提交 PR。
+- PR 请关联对应的 issue，并以[开发文档入口](docs/dev/README.md)列出的当前开发分支为目标。已提审的版本分支不再接收功能改动。
+
 ## 环境与运行
 
 需要 macOS、Xcode 27 和启用 flakes 的 Nix。App 最低 iOS/iPadOS 18；Nix 管理 Rust、targets 和开发工具，本机 Xcode 提供 SDK、签名和运行。Linux 可开发 Rust 核心，不构建 iOS App。
