@@ -10,6 +10,7 @@ enum StoreShotScene: String, CaseIterable {
     case listening = "R15"
     case resumeHome = "R16", librarySearch = "R17", backupReview = "R19"
     case homeEditor = "R20", storageOverview = "R21", author = "R22"
+    case txtImport = "R29"
     static func scene(for capture: StoreShotCapture) -> Self? {
         switch capture.scene {
         case "M01", "M02": .backup
@@ -60,6 +61,7 @@ struct StoreShotCapture: Codable {
         case .homeEditor: "StoreShotFixture/1.9-scenes"
         case .librarySearch: "StoreShotFixture/1.9-fixed-recency"
         case .annotation, .backupReview: "StoreShotFixture/1.8"
+        case .txtImport: "StoreShotFixture/1.10-txt-import"
         default: "StoreShotFixture/1.4-v1"
         }
     }
@@ -76,6 +78,12 @@ struct StoreShotBook: Decodable { let title: String; let text: String }
 struct StoreShotFixture: Decodable {
     let language: String; let author: String; let folders: [String]; let books: [StoreShotBook]
     let notes: [[String]]; let bookmark: String; let progressChapters: [String]; let mainChapters: [String]
+
+    var importDemoFolder: String { language == "en" ? "TXT File Samples" : "TXT 文件示例" }
+    var importDemoNames: [String] {
+        (language == "en" ? ["Tide Notes", "Post Office", "Roof Echoes"] : ["潮汐手记", "微光邮局", "屋檐回声"])
+            .map { $0 + ".txt" }
+    }
 
     func books(for scene: StoreShotScene?) -> [StoreShotBook] {
         guard let scene, scene.usesExpandedLibrary else { return books }

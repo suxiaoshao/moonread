@@ -99,6 +99,8 @@ import UIKit
                 settled(save)
             case .backupReview:
                 settled(ready(app.buttons["confirmImportReadingBackup"], timeout: 40))
+            case .txtImport:
+                photographTXTImport(f)
             case .annotation:
                 readableBody()
                 let text = body()
@@ -144,6 +146,57 @@ import UIKit
         if capture.scene != "R04" { XCTAssertFalse(app.alerts.firstMatch.exists, "Unexpected alert is not a valid scene") }
         try exchange(["kind": "photo", "capture": try object(capture)])
     }
+    private func photographTXTImport(_ fixture: StoreShotFixture) {
+        let english = language == "en"
+        ready(app.buttons["shelf-builtin"], timeout: 40)
+        ready(app.buttons["libraryActions"]).tap()
+        ready(app.buttons[english ? "Import Books" : "导入小说"]).tap()
+
+        let browse = ready(app.buttons[english ? "Browse" : "浏览"].firstMatch, timeout: 20)
+        let phone = english ? "On My iPhone" : "我的iPhone"
+        let title = fixture.importDemoFolder
+        let heading = app.navigationBars.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title + ",")).firstMatch
+        let files = fixture.importDemoNames.map { app.collectionViews.staticTexts[$0].firstMatch }
+        if !heading.exists { browse.tap() }
+        // The picker remembers the most recent location across launches.
+        for _ in 0..<8 {
+            if heading.exists { break }
+            if let next = [title, "Moonread", "月读", phone].map(pickerItem)
+                .first(where: { $0.exists && $0.isHittable }) {
+                next.tap()
+                continue
+            }
+            let back = app.navigationBars.buttons["DOC.navBarButton.backInHistory"].firstMatch
+            guard back.exists && back.isEnabled else { break }
+            back.tap()
+        }
+        ready(heading)
+        if !files[0].exists {
+            let options = app.navigationBars.buttons.matching(NSPredicate(
+                format: "identifier BEGINSWITH %@", "DOC.itemCollectionMenuButton"
+            )).firstMatch
+            ready(options).tap()
+            ready(app.buttons[english ? "View Options" : "显示选项"].firstMatch).tap()
+            let row = ready(app.switches["Show All Filename Extensions"])
+            let showExtensions = ready(row.switches.firstMatch)
+            if showExtensions.value as? String != "1" {
+                showExtensions.tap()
+            }
+            waitUntil(message: "The file picker should show filename extensions") {
+                showExtensions.value as? String == "1"
+            }
+            ready(app.navigationBars.buttons[english ? "Done" : "完成"].firstMatch).tap()
+        }
+        for file in files {
+            settled(ready(file))
+        }
+        XCTAssertTrue(browse.exists, "The file picker must match the capture language")
+    }
+
+    private func pickerItem(_ label: String) -> XCUIElement {
+        app.collectionViews.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", label, label + ",")).firstMatch
+    }
     private func homeWidget(fixture: StoreShotFixture) throws {
         // Prepare a real medium Continue Reading widget once in the simulator's
         // Home Screen. SpringBoard's editing animations never become idle on
@@ -170,7 +223,8 @@ import UIKit
     private func element(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
     private func file(_ title: String) -> XCUIElement { app.buttons["library-file-" + title].firstMatch }
     @discardableResult private func ready(_ element: XCUIElement, timeout: TimeInterval = 10) -> XCUIElement {
-        XCTAssertTrue(element.waitForExistence(timeout: timeout)); return element
+        XCTAssertTrue(element.waitForExistence(timeout: timeout), "Missing \(element)")
+        return element
     }
     private func body() -> XCUIElement {
         ready(app.textViews.matching(NSPredicate(format: "identifier IN %@", ["scrollText", "pageText"])).firstMatch)
