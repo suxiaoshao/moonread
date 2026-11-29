@@ -2,7 +2,7 @@
 
 [简体中文](CHANGELOG.md) · [Back to README](README.en.md)
 
-These entries use the finalized App Store “What’s New” notes.
+Starting with 1.0.1, entries use the finalized App Store “What’s New” notes.
 
 ## 1.10
 
@@ -103,3 +103,7 @@ Fixed a crash that could occur in some situations.
 
 - Better table of contents detection for Chinese novels: more heading styles (話, 講, 幕, 篇, 部, 本), traditional and formal numerals, and traditional special headings are now recognized, while ordinary sentences are less likely to be mistaken for chapters. For books you already added, use Rescan Contents from the contents list; your manual edits are kept.
 - New “Rate Moonread” in Settings. If Moonread is useful to you, a rating on the App Store helps a lot.
+
+## 1.0
+
+Initial release.
