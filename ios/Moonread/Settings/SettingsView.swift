@@ -47,10 +47,7 @@ struct SettingsView: View {
 
     var body: some View {
         SettingsHome(
-            selectedTask: Binding(get: { navigation.selectedTask }, set: { value in
-                if let value { navigation.select(value) }
-                else { navigation.selectedTask = nil }
-            }),
+            selectedTask: taskSelection,
             values: SettingsMenuValues(
                 readerMode: readerSettings.value.map { String(localized: $0.mode == .scroll ? "上下滚动" : "左右分页") },
                 recording: navigation.recording,
@@ -61,8 +58,7 @@ struct SettingsView: View {
                 aiAvailable: ai.availability.isAvailable,
                 aiConnectionCount: ai.connectionCount,
                 appMode: themes.snapshot.preferences.appMode,
-                writeReview: AppLinks.writeReview,
-                showsDeveloperTools: showsDeveloperTools
+                writeReview: AppLinks.writeReview
             ),
             aiEnabled: Binding(get: { ai.availability.isEnabled }, set: { ai.availability.setEnabled($0) }),
             loadStorage: { await navigation.storage.loadOverview() }
@@ -86,6 +82,10 @@ struct SettingsView: View {
                     .accessibilityIdentifier("readerTestOrigin")
             }
             #endif
+        } additionalSections: {
+            #if MOONREAD_INTERNAL_TOOLS
+            SettingsDeveloperSection(selection: taskSelection)
+            #endif
         }
         .sheet(item: $navigation.paletteDraft) { PaletteEditor(draft: $0) }
         .task {
@@ -102,14 +102,34 @@ struct SettingsView: View {
         } message: { Text(navigation.error ?? readerSettings.error ?? "") }
     }
 
-    private var showsDeveloperTools: Bool {
-        #if MOONREAD_INTERNAL_TOOLS
-        true
-        #else
-        false
-        #endif
+    private var taskSelection: Binding<SettingsTask?> {
+        Binding(get: { navigation.selectedTask }, set: { value in
+            if let value { navigation.select(value) }
+            else { navigation.selectedTask = nil }
+        })
     }
 }
+
+#if MOONREAD_INTERNAL_TOOLS
+private struct SettingsDeveloperSection: View {
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.theme) private var theme
+    @Binding var selection: SettingsTask?
+
+    var body: some View {
+        Section {
+            SettingsTaskLink(.metadataCleanup, selection: $selection) {
+                SettingsEntry(title: .init("清理小说资料", table: "DeveloperTools"),
+                              symbol: "wrench.and.screwdriver",
+                              summary: String(localized: "导入测试", table: "DeveloperTools"),
+                              selected: sizeClass == .regular && selection == .metadataCleanup)
+            }.accessibilityIdentifier("moonreadInternalMetadataCleanup")
+        } header: { Text("开发者", tableName: "DeveloperTools") }
+            .listRowBackground(sizeClass == .regular ? nil : Color(uiColor: theme.surface))
+            .listRowSeparatorTint(Color(uiColor: theme.separator))
+    }
+}
+#endif
 
 #if DEBUG
 /// A second entry point exercises pop-one semantics without adding a product feature.
