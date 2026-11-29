@@ -27,8 +27,8 @@ final class SourceFileAccess: @unchecked Sendable {
     private func checkCancellation() throws {
         if lock.withLock({ cancelled }) { throw CancellationError() }
     }
-    func prepare() async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+    func prepare() async throws -> SourceCopyAvailability {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<SourceCopyAvailability, Error>) in
             DispatchQueue.global(qos: .userInitiated).async { [self] in
                 continuation.resume(with: Result {
                     try checkCancellation()
@@ -58,10 +58,11 @@ final class SourceFileAccess: @unchecked Sendable {
                             // Opening a handle verifies accessibility without loading the novel.
                             let handle = try FileHandle(forReadingFrom: url)
                             try handle.close()
+                            return SourceCopyAvailability(try url.resourceValues(forKeys: SourceCopyAvailability.keys))
                         }
                     }
                     try checkCancellation()
-                    try result.get()
+                    return try result.get()
                 })
             }
         }

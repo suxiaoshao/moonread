@@ -57,35 +57,53 @@ public struct FullIndexView: View {
         }
     }
     let indexStatus: Status
+    let inventoryRevision: Int
     let progress: (IdentityInventory?) -> (indexed: Int, total: Int)?
     let action: (IdentityInventory?, Bool) -> FullIndexSheetAction
     let effectiveCloud: (Bool) -> Bool
     let stop: () -> Void
     let startIndex: (Bool, [SourceFileSnapshot]?) -> Void
+    let prepare: () async throws -> Void
     let load: () async throws -> IdentityInventory
     let describeError: (Error) -> String
 
-    public init(shelfID: String, status: Status, progress: @escaping (IdentityInventory?) -> (indexed: Int, total: Int)?,
+    public init(shelfID: String, status: Status, inventoryRevision: Int,
+                progress: @escaping (IdentityInventory?) -> (indexed: Int, total: Int)?,
                 action: @escaping (IdentityInventory?, Bool) -> FullIndexSheetAction, includeCloud: @escaping (Bool) -> Bool,
                 stop: @escaping () -> Void, start: @escaping (Bool, [SourceFileSnapshot]?) -> Void,
+                prepare: @escaping () async throws -> Void,
                 load: @escaping () async throws -> IdentityInventory, describeError: @escaping (Error) -> String,
                 openFailure: @escaping (String) -> Void) {
-        self.shelfID = shelfID; self.indexStatus = status; self.progress = progress
+        self.shelfID = shelfID; self.indexStatus = status; self.inventoryRevision = inventoryRevision
+        self.progress = progress
         self.action = action; self.effectiveCloud = includeCloud; self.stop = stop; self.startIndex = start
-        self.load = load; self.describeError = describeError; self.openFailure = openFailure
+        self.prepare = prepare; self.load = load; self.describeError = describeError; self.openFailure = openFailure
     }
     let shelfID: String
     let openFailure: (String) -> Void
     @State private var inventory: IdentityInventory?
     @State private var includeCloud = false
     @State private var loadError: String?
+    @State private var checkedDirectory = false
+    @State private var retryCount = 0
     @Environment(\.dismiss) private var dismiss
     @ScaledMetric(relativeTo: .largeTitle) private var indexedSize = 38.0
     @ScaledMetric(relativeTo: .title) private var totalSize = 28.0
     @ScaledMetric(relativeTo: .body) private var unitSize = 17.0
     private var active: Bool { indexStatus.shelfID == shelfID && indexStatus.running }
-    private var failures: [IndexFailure] { indexStatus.failures.filter { $0.file.shelfId == shelfID } }
+    private var failures: [IndexFailure] {
+        guard let inventory else { return [] }
+        let pending = inventory.admittedPending
+        return indexStatus.failures.filter { failure in pending.contains { failure.matches($0) } }
+    }
     private var counts: (indexed: Int, total: Int)? { progress(inventory) }
+    private struct InventoryRequest: Equatable {
+        let revision: Int?
+        let retry: Int
+    }
+    private var inventoryRequest: InventoryRequest {
+        .init(revision: checkedDirectory ? inventoryRevision : nil, retry: retryCount)
+    }
     public var body: some View {
         NavigationStack {
             GeometryReader { geometry in
@@ -99,7 +117,7 @@ public struct FullIndexView: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 Toggle(isOn: Binding(get: { effectiveCloud(includeCloud) },
                                                      set: { if !active { includeCloud = $0 } })) {
-                                    Text("包含未下载的 iCloud 文件", tableName: "FullIndex")
+                                    Text("包含需要下载或更新的 iCloud 文件", tableName: "FullIndex")
                                 }.disabled(active)
                                     .accessibilityIdentifier("fullIndexIncludeCloud")
                                 Text("\(cloud.count) 本，已知下载量 \(ByteCountFormatter.string(fromByteCount: Int64(clamping: inventory.cloudBytes), countStyle: .file))", tableName: "FullIndex").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
@@ -144,7 +162,7 @@ public struct FullIndexView: View {
                     .padding(.horizontal, 20).padding(.vertical).background(Color(uiColor: theme.canvas))
             }
             .toolbar { ToolbarItem(placement: .confirmationAction) { SystemToolbarButton("关闭", role: .close) { dismiss() }.accessibilityIdentifier("closeFullIndex") } }
-            .task(id: indexStatus.running) { await loadInventory() }
+            .task(id: inventoryRequest) { await loadInventory() }
         }.presentationSizing(.form)
     }
     private var ownsTask: Bool { indexStatus.shelfID == shelfID }
@@ -168,7 +186,7 @@ public struct FullIndexView: View {
                 .foregroundStyle(Color(uiColor: theme.accent)).accessibilityHidden(true)
             if let loadError {
                 Label(loadError, systemImage: "exclamationmark.circle").foregroundStyle(Color(uiColor: theme.destructive))
-                Button { Task { await loadInventory() } } label: { Text("重试", tableName: "FullIndex") }
+                Button { retryCount += 1 } label: { Text("重试", tableName: "FullIndex") }
                     .buttonStyle(.bordered).accessibilityIdentifier("fullIndexLoadError")
             } else if let counts {
                 Text(statusTitle, tableName: "FullIndex").font(.title3.weight(.semibold))
@@ -226,7 +244,15 @@ public struct FullIndexView: View {
     }
     private func start() { startIndex(includeCloud, inventory?.pending) }
     private func loadInventory() async {
-        do { inventory = try await load(); loadError = nil }
-        catch { loadError = describeError(error) }
+        do {
+            if !checkedDirectory { try await prepare() }
+            let current = try await load()
+            try Task.checkCancellation()
+            inventory = current
+            loadError = nil
+            checkedDirectory = true
+        } catch {
+            if !Task.isCancelled { loadError = describeError(error) }
+        }
     }
 }
