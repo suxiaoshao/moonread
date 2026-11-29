@@ -8,7 +8,7 @@ public enum SettingsTask: Hashable {
 }
 
 /// Settings owns the menu and its layout. The host supplies summaries and destinations.
-public struct SettingsHome<Detail: View, DebugOrigin: View>: View {
+public struct SettingsHome<Detail: View, DebugOrigin: View, AdditionalSections: View>: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.theme) private var theme
     @Binding private var selectedTask: SettingsTask?
@@ -17,11 +17,13 @@ public struct SettingsHome<Detail: View, DebugOrigin: View>: View {
     private let loadStorage: () async -> Void
     private let detail: () -> Detail
     private let debugOrigin: () -> DebugOrigin
+    private let additionalSections: () -> AdditionalSections
 
     public init(
         selectedTask: Binding<SettingsTask?>, values: SettingsMenuValues, aiEnabled: Binding<Bool>,
         loadStorage: @escaping () async -> Void, @ViewBuilder detail: @escaping () -> Detail,
-        @ViewBuilder debugOrigin: @escaping () -> DebugOrigin
+        @ViewBuilder debugOrigin: @escaping () -> DebugOrigin,
+        @ViewBuilder additionalSections: @escaping () -> AdditionalSections
     ) {
         _selectedTask = selectedTask
         self.values = values
@@ -29,6 +31,7 @@ public struct SettingsHome<Detail: View, DebugOrigin: View>: View {
         self.loadStorage = loadStorage
         self.detail = detail
         self.debugOrigin = debugOrigin
+        self.additionalSections = additionalSections
     }
 
     public var body: some View {
@@ -51,24 +54,8 @@ public struct SettingsHome<Detail: View, DebugOrigin: View>: View {
         if sizeClass == .regular { settingsList.listStyle(.sidebar) }
         else { settingsList.listStyle(.insetGrouped).themedPage() }
     }
-    @ViewBuilder private func settingsLink<Label: View>(_ task: SettingsTask, @ViewBuilder label: () -> Label) -> some View {
-        if sizeClass == .regular {
-            let selected = selectedTask == task
-            Button {
-                selectedTask = task
-            } label: {
-                label()
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(selected ? Color(uiColor: theme.accentSurface) : .clear, in: .rect(cornerRadius: 10))
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(selected ? .isSelected : [])
-        } else {
-            NavigationLink(value: task, label: label).tag(task)
-        }
+    private func settingsLink<Label: View>(_ task: SettingsTask, @ViewBuilder label: () -> Label) -> some View {
+        SettingsTaskLink(task, selection: $selectedTask, label: label)
     }
     private var settingsList: some View {
         List(selection: sizeClass == .regular ? nil : $selectedTask) {
@@ -158,18 +145,7 @@ public struct SettingsHome<Detail: View, DebugOrigin: View>: View {
                     }.accessibilityIdentifier("tipJarSettings")
                 }.listRowBackground(sizeClass == .regular ? nil : Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))
             }
-            if values.showsDeveloperTools {
-                Section {
-                    settingsLink(.metadataCleanup) {
-                        SettingsEntry(title: .init("清理小说资料", table: "DeveloperTools"),
-                                      symbol: "wrench.and.screwdriver",
-                                      summary: String(localized: "导入测试", table: "DeveloperTools"),
-                                      selected: sizeClass == .regular && selectedTask == .metadataCleanup)
-                    }.accessibilityIdentifier("moonreadInternalMetadataCleanup")
-                } header: { Text("开发者", tableName: "DeveloperTools") }
-                    .listRowBackground(sizeClass == .regular ? nil : Color(uiColor: theme.surface))
-                    .listRowSeparatorTint(Color(uiColor: theme.separator))
-            }
+            additionalSections()
         }
         .scrollContentBackground(.hidden)
         .background(Color(uiColor: theme.canvas))
@@ -193,15 +169,58 @@ public struct SettingsHome<Detail: View, DebugOrigin: View>: View {
 
 }
 
+/// Uses a navigation link in the compact list and selects the detail in the wide sidebar.
+public struct SettingsTaskLink<Label: View>: View {
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.theme) private var theme
+    @Binding private var selection: SettingsTask?
+    private let task: SettingsTask
+    private let label: Label
+
+    public init(_ task: SettingsTask, selection: Binding<SettingsTask?>, @ViewBuilder label: () -> Label) {
+        self.task = task
+        _selection = selection
+        self.label = label()
+    }
+
+    public var body: some View {
+        if sizeClass == .regular {
+            let selected = selection == task
+            Button {
+                selection = task
+            } label: {
+                label
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(selected ? Color(uiColor: theme.accentSurface) : .clear, in: .rect(cornerRadius: 10))
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+        } else {
+            NavigationLink(value: task) { label }.tag(task)
+        }
+    }
+}
+
 /// Label shared by the compact settings list and the wide sidebar.
-private struct SettingsEntry: View {
-    let title: LocalizedStringResource
-    let symbol: String
-    let summary: String
-    var selected = false
+public struct SettingsEntry: View {
+    private let title: LocalizedStringResource
+    private let symbol: String
+    private let summary: String
+    private let selected: Bool
     @Environment(\.theme) private var theme
     @ScaledMetric(relativeTo: .body) private var iconSize = 20.0
-    var body: some View {
+
+    public init(title: LocalizedStringResource, symbol: String, summary: String, selected: Bool = false) {
+        self.title = title
+        self.symbol = symbol
+        self.summary = summary
+        self.selected = selected
+    }
+
+    public var body: some View {
         HStack(spacing: 12) {
             Image(systemName: symbol).font(.system(size: iconSize))
                 .frame(width: iconSize + 6).foregroundStyle(Color(uiColor: selected ? theme.ink : theme.secondary))
@@ -224,12 +243,11 @@ public struct SettingsMenuValues {
     let aiConnectionCount: Int
     let appMode: AppAppearanceMode
     let writeReview: URL
-    let showsDeveloperTools: Bool
 
     public init(
         readerMode: String?, recording: Bool?, shelfCount: Int, storage: String, cloud: String?,
         aiRegionMessage: String?, aiAvailable: Bool, aiConnectionCount: Int, appMode: AppAppearanceMode,
-        writeReview: URL, showsDeveloperTools: Bool
+        writeReview: URL
     ) {
         self.readerMode = readerMode
         self.recording = recording
@@ -241,6 +259,5 @@ public struct SettingsMenuValues {
         self.aiConnectionCount = aiConnectionCount
         self.appMode = appMode
         self.writeReview = writeReview
-        self.showsDeveloperTools = showsDeveloperTools
     }
 }
