@@ -5,10 +5,27 @@ import MoonreadCoreBindings
 import Foundation
 import OSLog
 
+enum SourceCopyAvailability: Error {
+    case current, stale, missing, unknown
+
+    static let keys: Set<URLResourceKey> = [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]
+
+    init(_ values: URLResourceValues) {
+        if values.isUbiquitousItem != true { self = .current; return }
+        switch values.ubiquitousItemDownloadingStatus {
+        case .current: self = .current
+        case .downloaded: self = .stale
+        case .notDownloaded: self = .missing
+        default: self = .unknown
+        }
+    }
+}
+
 struct RawSourceIdentity: Sendable {
     let sha: String
     let size: UInt64
     let modified: Date?
+    let availability: SourceCopyAvailability
     var modifiedMilliseconds: Int64 { Int64((modified?.timeIntervalSince1970 ?? 0) * 1000) }
 }
 
@@ -27,26 +44,36 @@ final class SourceDecodingRead: @unchecked Sendable {
             try await access.readAsync(at: file, body)
         } onCancel: { self.cancel() }
     }
-    func hash(at file: URL) async throws -> RawSourceIdentity {
+    func hash(at file: URL, currentCopyOnly: Bool = false) async throws -> RawSourceIdentity {
         try await coordinate(at: file) { [self] coordinatedURL in
             var url = coordinatedURL
-            let before = try url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey, .isSymbolicLinkKey])
+            let keys = SourceCopyAvailability.keys.union([.fileSizeKey, .contentModificationDateKey, .isRegularFileKey, .isSymbolicLinkKey])
+            let before = try url.resourceValues(forKeys: keys)
             guard before.isRegularFile == true, before.isSymbolicLink != true else { throw LibraryFileError.invalidDestination }
+            let initial = SourceCopyAvailability(before)
+            if currentCopyOnly && initial != .current { throw initial }
             let raw = try probe.rawSha256(filePath: url.path)
             url.removeAllCachedResourceValues()
-            let after = try url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+            let after = try url.resourceValues(forKeys: keys)
             guard before.fileSize == after.fileSize, before.contentModificationDate == after.contentModificationDate else { throw ReaderError.SourceChanged }
-            return RawSourceIdentity(sha: raw, size: UInt64(after.fileSize ?? 0), modified: after.contentModificationDate)
+            let availability = SourceCopyAvailability(after)
+            if currentCopyOnly && availability != .current { throw availability }
+            return RawSourceIdentity(sha: raw, size: UInt64(after.fileSize ?? 0), modified: after.contentModificationDate, availability: availability)
         }
     }
-    func identify(at file: URL, raw: RawSourceIdentity, decoding: String) async throws -> SourceTextIdentity {
+    func identify(at file: URL, raw: RawSourceIdentity, decoding: String, currentCopyOnly: Bool = false) async throws -> SourceTextIdentity {
         try await coordinate(at: file) { [self] coordinatedURL in
             var url = coordinatedURL
-            let before = try url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+            let keys = SourceCopyAvailability.keys.union([.fileSizeKey, .contentModificationDateKey])
+            let before = try url.resourceValues(forKeys: keys)
+            let initial = SourceCopyAvailability(before)
+            if currentCopyOnly && initial != .current { throw initial }
             guard before.fileSize.map(UInt64.init) == raw.size, before.contentModificationDate == raw.modified else { throw ReaderError.SourceChanged }
             let identity = try probe.identify(filePath: url.path, decoding: decoding)
             url.removeAllCachedResourceValues()
-            let after = try url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+            let after = try url.resourceValues(forKeys: keys)
+            let availability = SourceCopyAvailability(after)
+            if currentCopyOnly && availability != .current { throw availability }
             guard identity.rawSha256 == raw.sha, identity.sourceBytes == raw.size,
                   before.fileSize == after.fileSize, before.contentModificationDate == after.contentModificationDate else { throw ReaderError.SourceChanged }
             return identity

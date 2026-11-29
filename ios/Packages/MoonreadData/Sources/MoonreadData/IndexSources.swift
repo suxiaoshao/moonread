@@ -2,6 +2,22 @@ import MoonreadCoreBindings
 import Foundation
 import GRDB
 
+/// Source metadata verified inside coordinated access. The earlier scan can
+/// describe a different version at the same path.
+public struct OpenedSourceVersion: Sendable {
+    public let file: SourceFileSnapshot
+    public let size: UInt64
+    public let modified: Int64
+    public let bookmark: Data
+
+    public init(file: SourceFileSnapshot, size: UInt64, modified: Int64, bookmark: Data) {
+        self.file = file
+        self.size = size
+        self.modified = modified
+        self.bookmark = bookmark
+    }
+}
+
 extension ReaderIndex {
     public func saveLibraryShelf(id: String, name: String, bookmark: Data, location: String, builtin: Bool) throws {
         guard !id.isEmpty, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -42,7 +58,8 @@ extension ReaderIndex {
 
     /// Keep file rows for matching paths and kinds so their import drafts
     /// remain attached. Failed paths retain their old rows and descendants.
-    public func scanLibraryShelfPartial(shelfId: String, items: [ScannedLibraryItem], failedPaths: [String]) throws {
+    public func scanLibraryShelfPartial(shelfId: String, items: [ScannedLibraryItem], failedPaths: [String],
+                                        staleCloudPaths: Set<Data> = []) throws {
         for path in failedPaths { try Self.validate(path, allowRoot: true) }
         var seen = Set<Data>()
         for item in items {
@@ -67,9 +84,13 @@ extension ReaderIndex {
             let delete = try db.makeStatement(sql: "DELETE FROM main.library_files WHERE id=?")
             for item in merged {
                 let (parent, name) = Self.split(item.relativePath)
-                if let previous = remaining.removeValue(forKey: Data(item.relativePath.utf8)) {
+                let path = Data(item.relativePath.utf8)
+                if let previous = remaining.removeValue(forKey: path) {
                     let id: String = previous["id"]
                     if (previous["directory"] as Bool) == item.directory {
+                        if !item.directory && (staleCloudPaths.contains(path) || item.size != previous["size"] || item.modified != previous["modified"]) {
+                            try db.execute(sql: "DELETE FROM main.library_identities WHERE file_id=?", arguments: [id])
+                        }
                         try db.execute(sql: """
                             UPDATE main.library_files SET parent_path=?,name=?,size=?,modified=?,needs_download=?
                             WHERE id=?
@@ -296,17 +317,56 @@ extension ReaderIndex {
         }
     }
 
-    public func publishSourceIdentity(file: SourceFileSnapshot, identity: SourceTextIdentity) throws -> Bool {
-        let policy = try normalizeSourceDecoding(decoding: file.decoding)
-        _ = try parseSha256(value: identity.rawSha256)
-        _ = try parseSha256(value: identity.contentSha256)
-        guard identity.sourceBytes == file.size, file.size <= UInt64(Int64.max),
-              identity.utf8Bytes <= UInt64(Int64.max), identity.charCount <= UInt64(Int64.max) else { throw ReaderError.InvalidSettings }
+    public func publishSourceIdentity(file: SourceFileSnapshot, identity: SourceTextIdentity,
+                                      decoding: String? = nil, bookmark: Data? = nil) throws -> Bool {
+        let policy = try normalizeSourceDecoding(decoding: decoding ?? file.decoding)
         return try write { db in
-            guard try Bool.fetchOne(db, sql: """
-                SELECT EXISTS(SELECT 1 FROM main.library_files WHERE id=? AND shelf_id=? AND relative_path=?
-                    AND directory=0 AND size=? AND modified=? AND decoding=?)
-                """, arguments: [file.id,file.shelfId,file.relativePath,file.size,file.modified,policy]) == true else { return false }
+            try Self.writeSourceIdentity(db, file: file, size: file.size, modified: file.modified,
+                                         key: .init(rawSha256: identity.rawSha256, decoding: policy),
+                                         identity: identity, bookmark: bookmark)
+        }
+    }
+
+    static func sourceVersionMatches(_ db: Database, file: SourceFileSnapshot, bookmark: Data?) throws -> Bool {
+        try Bool.fetchOne(db, sql: """
+            SELECT EXISTS(SELECT 1 FROM main.library_files f JOIN main.library_shelves s ON s.id=f.shelf_id
+              WHERE f.id=? AND f.shelf_id=? AND f.relative_path=? AND f.directory=0 AND f.size=? AND f.modified=?
+                AND f.decoding=? AND f.needs_download=? AND f.book_id IS ? AND (? IS NULL OR s.bookmark=?))
+            """, arguments: [file.id,file.shelfId,file.relativePath,file.size,file.modified,file.decoding,
+                             file.needsDownload,file.bookId,bookmark,bookmark]) == true
+    }
+
+    public func markSourceCopyStale(file: SourceFileSnapshot, bookmark: Data) throws -> Bool {
+        try write { db in
+            guard try Self.sourceVersionMatches(db, file: file, bookmark: bookmark) else { return false }
+            try db.execute(sql: "DELETE FROM main.library_identities WHERE file_id=?", arguments: [file.id])
+            let removed = db.changesCount > 0
+            try db.execute(sql: "UPDATE main.library_files SET needs_download=1 WHERE id=? AND needs_download=0",
+                           arguments: [file.id])
+            return removed || db.changesCount > 0
+        }
+    }
+
+    /// Both indexing and completed reading imports commit here. If an older
+    /// import lacks exact source statistics, a conflicting old map is still retired.
+    static func writeSourceIdentity(_ db: Database, file: SourceFileSnapshot, size: UInt64, modified: Int64,
+                                    key: SourceContentKey, identity: SourceTextIdentity?, bookmark: Data?) throws -> Bool {
+        guard try sourceVersionMatches(db, file: file, bookmark: bookmark) else { return false }
+        guard size <= UInt64(Int64.max) else { throw ReaderError.InvalidSettings }
+        let policy = key.decoding
+        let fileChanged = size != file.size || modified != file.modified || policy != file.decoding || file.needsDownload
+        if fileChanged {
+            try db.execute(sql: """
+                UPDATE main.library_files SET size=?,modified=?,decoding=?,needs_download=0 WHERE id=?
+                """, arguments: [size,modified,policy,file.id])
+        }
+        if let identity {
+            _ = try parseSha256(value: identity.rawSha256)
+            _ = try parseSha256(value: identity.contentSha256)
+            guard identity.rawSha256 == key.rawSha256, identity.sourceBytes == size,
+                  identity.utf8Bytes <= UInt64(Int64.max), identity.charCount <= UInt64(Int64.max) else {
+                throw ReaderError.InvalidSettings
+            }
             try db.execute(sql: """
                 INSERT INTO main.source_identities VALUES(?,?,?,?,?,?)
                 ON CONFLICT(raw_sha256,decoding) DO UPDATE SET content_sha256=excluded.content_sha256,
@@ -315,9 +375,14 @@ extension ReaderIndex {
             try db.execute(sql: """
                 INSERT INTO main.library_identities VALUES(?,?,?,?,?) ON CONFLICT(file_id) DO UPDATE SET
                   raw_sha256=excluded.raw_sha256,decoding=excluded.decoding,indexed_size=excluded.indexed_size,indexed_modified=excluded.indexed_modified
-                """, arguments: [file.id,identity.rawSha256,policy,file.size,file.modified])
+                """, arguments: [file.id,identity.rawSha256,policy,size,modified])
             return true
         }
+        try db.execute(sql: """
+            DELETE FROM main.library_identities WHERE file_id=?
+                AND (raw_sha256<>? OR decoding<>? OR indexed_size<>? OR indexed_modified<>?)
+            """, arguments: [file.id,key.rawSha256,policy,size,modified])
+        return fileChanged || db.changesCount > 0
     }
 
     private static let pending = """
