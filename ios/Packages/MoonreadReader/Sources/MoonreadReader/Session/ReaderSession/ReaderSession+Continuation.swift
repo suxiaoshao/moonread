@@ -11,8 +11,11 @@ extension ReaderSession {
         if let chapter = location.chapter { return String(localized: "已同步到\(chapter.title)（约 \(percentage)%）") }
         return String(localized: "已同步到约 \(percentage)%")
     }
-    func collapseContinuation() { continuationCollapsed = true }
-    func expandContinuation() { continuationCollapsed = false }
+    func collapseContinuation() {
+        guard continuation != nil, !continuationCollapsed else { return }
+        continuationCollapsed = true
+        continuationTimer?.cancel(); continuationTimer = nil
+    }
     func stayAtLocalPosition() { continuationSuppressed = true; clearContinuation() }
     func invalidateSyncedContinuation() { continuationRefresh = UUID(); continuationSuppressed = true; clearContinuation() }
     func clearContinuation() {
@@ -46,16 +49,19 @@ extension ReaderSession {
         do {
             let context = try await readContinuation(id, anchor)
             guard current(id, attempt: attempt), refresh == continuationRefresh else { return }
+            // A local save can replace the sync winner without resolving the
+            // candidate the reader was already offered for this opening.
             if let candidate = context.candidate { presentContinuation(candidate) }
-            else { clearContinuation() }
         } catch is CancellationError { }
         catch {
             guard current(id, attempt: attempt), refresh == continuationRefresh else { return }
-            clearContinuation(); reportAutomaticReadingError(error)
+            if error is UserSyncCompatibilityError { clearContinuation() }
+            reportAutomaticReadingError(error)
         }
     }
-    func acceptSyncedContinuation() async {
-        guard !isLeaving, !navigating, let id = readingID, let candidate = continuation else { return }
+    @discardableResult
+    func acceptSyncedContinuation() async -> Bool {
+        guard !isLeaving, !navigating, let id = readingID, let candidate = continuation else { return false }
         let attempt = opening.request?.id
         let request = beginNavigation(.positionAdoption)
         activity.breakVisit()
@@ -63,14 +69,14 @@ extension ReaderSession {
         do {
             let frame = try await service.frame(id, offset: candidate.location.offsetUtf8)
             guard currentNavigation(request), current(id, attempt: attempt), continuation?.token == candidate.token,
-                  frame.snapshot.book.readingKey.formalSHA256 == candidate.contentSHA else { return }
+                  frame.snapshot.book.readingKey.formalSHA256 == candidate.contentSHA else { return false }
             let target = frame.projectionAnchor ?? candidate.location.offsetUtf8
             let previous = (anchor, history, chapter?.title ?? book?.title ?? "")
             let toolContext = toolsSession.render.context
             let wasListening = listeningOwnsPosition || activeListening?.active == true
             guard try await adoptReadingPosition(target, bookID: id, request: request,
                 expectedConfiguration: candidate.configuration, whileCurrent: { continuation?.token == candidate.token })
-            else { return }
+            else { return false }
             snapshot = frame.snapshot; window = ReadingWindow(frame: frame)
             displayAnchor = target; surface = .body(SourceAnchor(target))
             navigation = ReadingNavigation(placement: .start); navigationRevision += 1
@@ -80,8 +86,10 @@ extension ReaderSession {
             clearBrowse(keepingHistory: true)
             refreshChapter(at: target, bookID: id); refreshAnnotations(); clearContinuation()
             if wasListening, toolsSession.render.compact == .listening { toolsSession.send(.finishedBrowse(toolContext)) }
+            return true
         } catch {
             if currentNavigation(request), !(error is CancellationError) { self.error = ReaderMessages.error(error) }
+            return false
         }
     }
 
