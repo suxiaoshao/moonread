@@ -3,7 +3,9 @@
 :root { color-scheme:dark;--bg:#191c21;--paper:#22262c;--ink:#e7e0d5;--muted:#b5b0a8;--line:#393d42;--accent:#e6bca1;--sky:#101922;--sky2:#1b2732;--sky3:#222a31 }
 }
 * {box-sizing:border-box}
-body {margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans)}
+html, body {background:var(--sky)}
+body {margin:0;min-height:100vh;display:flex;flex-direction:column;color:var(--ink);font:16px/1.6 var(--sans)}
+.site-content {background:var(--bg);flex:1}
 a {color:inherit;text-underline-offset:5px}
 button, select, input {font:inherit}
 button, select {min-height:42px}
@@ -19,7 +21,7 @@ button:disabled, select:disabled {opacity:.5;cursor:default}
 .topnav {position:relative;display:flex;align-items:center;justify-content:space-between;height:88px;border-bottom:1px solid #ffffff16}
 .brand {display:flex;flex-shrink:0;white-space:nowrap;align-items:center;gap:11px;text-decoration:none;letter-spacing:.1em;font-size:19px}
 .brand img {width:33px;height:33px;border-radius:8px}
-.navlinks {display:flex;align-items:center;gap:28px;font-size:13px;color:#d8d9da}
+.navlinks {display:flex;flex-wrap:wrap;align-items:center;gap:28px;font-size:13px;color:#d8d9da}
 .navlinks a {text-decoration:none;padding:10px 0}
 .navlinks a:hover {color:#fff}
 .hero {position:relative;display:grid;grid-template-columns:1.05fr 1fr;gap:80px;align-items:start;min-height:690px;padding-top:54px;padding-bottom:100px}
@@ -92,11 +94,12 @@ details p {font:16px/1.9 var(--serif);color:var(--muted);margin:0 0 20px}
 }
 @media (max-width:760px) {
 .wrap {width:calc(100% - 40px)}
-.topnav {height:72px}
-.brand {font-size:16px}
+.topnav {height:72px;gap:16px}
+.brand {font-size:16px;gap:8px;letter-spacing:0}
 .brand img {width:28px;height:28px}
-.navlinks {gap:16px;font-size:12px}
-.nav-features {display:none}
+.navlinks {flex-wrap:nowrap;gap:8px;white-space:nowrap}
+.navlinks > a {display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0 6px}
+.navlinks > a:not(.lang, .github-nav), .github-nav span {display:none}
 .hero {grid-template-columns:1fr;gap:24px;min-height:0;padding-top:18px;padding-bottom:54px}
 .hero-copy {padding-top:7px;text-align:center}
 .hero .eyebrow {font-size:9px}
@@ -155,7 +158,6 @@ a {transition:color .18s ease,box-shadow .18s ease}
 .footer {font-size:13px}
 .legal {font-size:12px}
 .hero .download-note {font-size:12px}
-.navlinks {font-size:13px}
 }
 @media(prefers-reduced-motion:reduce) {
 *, *::before, *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
@@ -172,10 +174,6 @@ a {transition:color .18s ease,box-shadow .18s ease}
 }
 .github-nav {display:inline-flex;align-items:center;gap:5px}
 .github-nav svg {width:16px;height:16px;fill:currentColor;flex-shrink:0}
-@media (max-width:700px) {
-.navlinks {gap:12px}
-.github-nav {gap:4px}
-}
 
 /* Document layouts share the same canvas and navigation as the home page. */
 {% if config.extra.reading_preview | default(value=false) %}{% include "reader-preview-style.html" %}{% endif %}
@@ -218,9 +216,7 @@ a {transition:color .18s ease,box-shadow .18s ease}
 .doc-toc ol {list-style:none;padding:0;margin:0}
 .skip-link {position:absolute;left:16px;top:-100px;z-index:2;padding:12px;background:var(--bg);color:var(--ink)}
 .skip-link:focus {top:8px}
-.navlinks {flex-wrap:wrap}
 .navlinks [aria-current=page] {color:#fff;text-decoration:underline}
-@media(max-width:400px) {.topnav {gap:14px;height:auto;min-height:72px;padding-block:12px}.navlinks {gap:10px}.brand {letter-spacing:0;gap:6px}.brand img {width:24px;height:24px}.github-nav span {display:none}}
 
 /* Device galleries. Image orientation follows the source capture. */
 .hero {grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px;padding-bottom:72px;align-items:center}
