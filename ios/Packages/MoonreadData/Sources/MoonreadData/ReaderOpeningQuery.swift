@@ -104,13 +104,18 @@ public enum ReaderOpeningRead {
         let key = body.sha
         guard (try? parseSha256(value: key)) != nil, body.bytes > 0,
               try isComplete(db, body: body),
-              let local = try LocalReadingRows.resume(db, book: key), let localToken = local.token,
-              let winner = try Row.fetchOne(db, sql: """
+              let local = try LocalReadingRows.resume(db, book: key), let localToken = local.token else { return nil }
+        guard let winner = try Row.fetchOne(db, sql: """
                 SELECT p.offset,p.token FROM usr.formal_position_current r JOIN usr.position_candidate p
                     ON p.partition=r.position_partition AND p.record_id=r.position_id
                 WHERE r.book_key=?
                 """, arguments: [key]),
-              let winningOffset = UInt64(winner["offset"] as String) else { return nil }
+              let winningOffset = UInt64(winner["offset"] as String) else {
+            // No formal winner also covers quarantined positions. Signal
+            // that case so the opening can invalidate a retained suggestion.
+            _ = try ReadingPositionRows.position(db, book: key, partition: 0)
+            return nil
+        }
         let token: String = winner["token"]
         let target = min(winningOffset, body.bytes), localOffset = currentOffset ?? local.offset
         guard token != localToken, target > localOffset else { return nil }

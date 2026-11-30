@@ -28,21 +28,14 @@ extension ReaderPage {
             perform: { sendTool($0, from: context) })
     }
 
-    @ViewBuilder var continuationControl: some View {
-        if let message = readerSession.continuationMessage {
-            if readerSession.continuationCollapsed {
-                Button("同步进度") { readerSession.expandContinuation() }
-                    .font(.footnote).buttonStyle(.plain)
-                    .foregroundStyle(Color(uiColor: theme.accent))
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(Color(uiColor: theme.surface), in: .capsule)
-                    .accessibilityIdentifier("showSyncedProgress")
-            } else {
-                ReadingContinuationBanner(message: message, busy: readerSession.navigating,
-                    accept: { Task { await readerSession.acceptSyncedContinuation() } },
-                    stay: { readerSession.stayAtLocalPosition() })
+    func continuationContent(_ message: String, from context: ReaderActionContext? = nil) -> some View {
+        ReadingContinuationContent(message: message, busy: readerSession.navigating, accept: {
+            Task {
+                if await readerSession.acceptSyncedContinuation(), let context {
+                    sendTool(.hideChrome, from: context)
+                }
             }
-        }
+        }, stay: { readerSession.stayAtLocalPosition() })
     }
 
     func bottomControls(_ snapshot: ReaderRenderSnapshot, height: CGFloat) -> some View {

@@ -24,7 +24,6 @@ extension ReaderSession {
         displayAnchor = nil
         surface = .body(SourceAnchor(min(offset, book.byteCount)))
         if userInitiated && browseOrigin == nil { hasLocalReadingInteraction = true }
-        if let continuation, anchor >= continuation.location.offsetUtf8 { clearContinuation() }
         refreshChapter(at: anchor, bookID: id)
         guard browseOrigin == nil else { return }
         saveTask?.cancel()

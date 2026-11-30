@@ -13,6 +13,41 @@ import XCTest
 @testable import Moonread
 
 final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
+  @MainActor func testSyncedContinuationSurvivesLocalPositionSaveUntilAdopted() async throws {
+    let (root, service, _, rows, book, _, suite) = try singleBookFixture()
+    defer {
+      try? FileManager.default.removeItem(at: root)
+      UserDefaults.standard.removePersistentDomain(forName: suite)
+    }
+    let origin = UInt64("第一章 合成甲\n".utf8.count)
+    let target = UInt64("第一章 合成甲\n春风吹过合成的书页。\n".utf8.count)
+    let moved = target + UInt64("第".utf8.count)
+    try await service.writePosition(book.id, offset: origin, at: 100)
+    try rows.seedPosition(book.fixtureSHA256, offset: target, time: 200, token: "backup")
+
+    let session = ReaderSession(service: service)
+    await session.open(.book(book.id))
+    await awaitState { session.continuation != nil }
+    XCTAssertEqual(session.anchor, origin)
+    XCTAssertEqual(session.continuation?.location.offsetUtf8, target)
+
+    session.beganReadingInteraction()
+    session.moved(to: moved, settled: true, userInitiated: false)
+    await session.saveTask?.value
+    let saved = try await service.snapshot(book.id)
+    XCTAssertEqual(saved.book.positionUtf8, moved)
+    let context = try await service.readingResumeContext(book.id, currentOffset: origin)
+    XCTAssertNil(context.candidate)
+    await session.refreshSyncedContinuation()
+    XCTAssertEqual(session.continuation?.token, "backup")
+
+    await session.acceptSyncedContinuation()
+    XCTAssertNil(session.continuation)
+    let adopted = try await service.snapshot(book.id)
+    XCTAssertEqual(adopted.book.positionUtf8, target)
+    await session.leave().value
+  }
+
   // S317: 预览取消恢复正式位置，明确继续才提交；一次预览事务覆盖书签/重开，不为入口复制整套。
   @MainActor func testPreviewCancelContinueBookmarkAndImmediateReopenUseFormalPosition()
     async throws

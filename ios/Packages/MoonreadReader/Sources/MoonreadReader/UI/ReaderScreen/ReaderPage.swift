@@ -156,6 +156,7 @@ public struct ReaderPage: View {
                             readingBegan: {
                                 sendTool(.endAutomatic)
                                 session.beganReadingInteraction()
+                                session.collapseContinuation()
                                 if controlsVisible { sendTool(.hideChrome) }
                             },
                             positionChanged: { offset, end in
@@ -274,8 +275,13 @@ public struct ReaderPage: View {
         presentedReader
         .overlay(alignment: .bottom) {
             if !controlsVisible, taskID == nil, rendered.sourcePage == nil, !session.isLeaving,
-               session.opening.phase == .reading, !session.continuationCollapsed {
-                continuationControl.padding(.horizontal, 16).padding(.bottom, 24)
+               session.opening.phase == .reading, !session.continuationCollapsed,
+               let message = session.continuationMessage {
+                continuationContent(message)
+                    .padding(10)
+                    .background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 14))
+                    .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Color(uiColor: theme.separator), lineWidth: 0.5) }
+                    .padding(.horizontal, 16).padding(.bottom, 24)
             }
         }
         .allowsHitTesting(!session.isLeaving)
@@ -385,6 +391,9 @@ public struct ReaderPage: View {
         }
         .onChange(of: controlsVisible) { _, visible in
             if visible { session.refreshBookmark(); host.didShowControls() }
+        }
+        .onChange(of: controlsVisible ? session.continuation?.token : nil) { _, token in
+            if token != nil { session.collapseContinuation() }
         }
         .onChange(of: session.chapterDraft?.id) { _, id in
             if id != nil, let draft = session.chapterDraft {
@@ -843,7 +852,6 @@ public struct ReaderPage: View {
     private func bottomDock(_ snapshot: ReaderRenderSnapshot) -> some View {
         let context = snapshot.context
         return VStack(spacing: LayoutTokens.compact) {
-            if snapshot.controls, !session.isLeaving { continuationControl }
             if host.showsSelectionTip, snapshot.controls {
                 host.selectionTip().accessibilityIdentifier("readerSelectionTip")
             }
@@ -869,10 +877,16 @@ public struct ReaderPage: View {
             case .browse:
                 browsePanel(snapshot)
             case .progress:
-                ReaderProgressControls(session: session) { offset in navigate(offset, from: context) }
-                if session.history.entries.count > 1 {
-                    Button("跳转历史", systemImage: "clock") { sendTool(.open(.history), from: context) }
-                        .accessibilityIdentifier("showReadingHistory")
+                if snapshot.controls, !session.isLeaving, let message = session.continuationMessage {
+                    continuationContent(message, from: context)
+                        .padding(.horizontal, LayoutTokens.page)
+                        .padding(.top, LayoutTokens.page + LayoutTokens.compact)
+                } else {
+                    ReaderProgressControls(session: session) { offset in navigate(offset, from: context) }
+                    if session.history.entries.count > 1 {
+                        Button("跳转历史", systemImage: "clock") { sendTool(.open(.history), from: context) }
+                            .accessibilityIdentifier("showReadingHistory")
+                    }
                 }
             case .none:
                 EmptyView()
