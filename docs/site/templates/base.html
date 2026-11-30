@@ -6,7 +6,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#0f1736">
+<meta name="theme-color" content="#202b3e" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101922" media="(prefers-color-scheme: dark)">
 <meta name="apple-itunes-app" content="app-id=6823849812">
 <title>{% block title %}{{ item.title }}{% endblock %}</title>
 <meta name="description" content="{% block description %}{{ config.extra.lede | default(value=config.description) }}{% endblock %}">
@@ -57,6 +58,7 @@ try {
   </div>
   {% block sky %}{% endblock %}
 </header>
+<div class="site-content">
 <main class="wrap {% block main_class %}{% endblock main_class %}" id="main-content">
 {% block content %}{% endblock %}
 </main>
@@ -72,5 +74,6 @@ try {
   </div>
   <p class="legal">Apple, the Apple logo, iPhone, and iPad are trademarks of Apple Inc., registered in the U.S. and other countries and regions. App Store is a service mark of Apple Inc.</p>
 </footer>
+</div>
 </body>
 </html>
