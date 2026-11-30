@@ -176,6 +176,8 @@ public final class ReaderSession {
 
     let activity: ReadingActivityRecorder
     var browseState: ReaderBrowseState = .reading(emptyReadingHistory())
+    // An unrecorded repositioning can leave the reader away from the selected visit.
+    var historyFollowsPosition = true
     var browseOrigin: UInt64? { browseState.preview?.origin }
     var browseViewport: ReadingViewport? { browseState.preview?.viewport }
     var focusRange: TextRange? { browseState.preview?.focus }
@@ -184,8 +186,12 @@ public final class ReaderSession {
         set { browseState.history = newValue }
     }
 
-    func clearBrowse(keepingHistory: Bool = false) {
-        browseState = .reading(keepingHistory ? history : emptyReadingHistory())
+    func finishBrowse() {
+        browseState = .reading(history)
+    }
+    func resetBrowse() {
+        browseState = .reading(emptyReadingHistory())
+        historyFollowsPosition = true
     }
     func clearSearchFocus() {
         guard var preview = browseState.preview else { return }
@@ -488,7 +494,7 @@ public final class ReaderSession {
     func clearTransientState() {
         // Keep the presented panel's content stable until its dismissal ends.
         // The exit flag hides reader overlays immediately and blocks late work.
-        clearBrowse()
+        resetBrowse()
         selectionStart = nil; editor = nil; navigation = nil
         chapterDraft = nil
     }
@@ -515,7 +521,7 @@ public final class ReaderSession {
 
     @discardableResult
     func synchronizeHistory() {
-        guard !showingCover else { return }
+        guard !showingCover, historyFollowsPosition else { return }
         history = updateHistoryPosition(history: history, offsetUtf8: anchor, title: chapter?.title ?? book?.title ?? "")
     }
 

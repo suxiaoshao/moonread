@@ -13,6 +13,24 @@ import XCTest
 @testable import Moonread
 
 final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
+  func testHistoryExcerptsDistinguishNearbyOffsetsAndSkipHeading() {
+    let heading = "第一章 合成\n"
+    let first = "雨水打在窗上。\n"
+    let second = "灯火落在纸上。"
+    let start = UInt64(heading.utf8.count)
+    let next = start + UInt64(first.utf8.count)
+    let end = next + UInt64(second.utf8.count)
+    let chunks = [TextChunk(index: 0, startUtf8: 0, endUtf8: end, text: heading + first + second)]
+    let paragraphs: [ReadingParagraph] = [
+      .init(startUtf8: 0, endUtf8: start, kind: .heading, continuation: false, indented: false),
+      .init(startUtf8: start, endUtf8: next, kind: .body, continuation: false, indented: false),
+      .init(startUtf8: next, endUtf8: end, kind: .body, continuation: false, indented: false),
+    ]
+    XCTAssertEqual(ReadingHistoryExcerpt.text(from: 0, chunks: chunks, paragraphs: paragraphs), first.trimmingCharacters(in: .newlines))
+    XCTAssertEqual(ReadingHistoryExcerpt.text(from: next, chunks: chunks, paragraphs: paragraphs), second)
+    XCTAssertNil(ReadingHistoryExcerpt.text(from: end, chunks: chunks, paragraphs: paragraphs))
+  }
+
   @MainActor func testSyncedContinuationSurvivesLocalPositionSaveUntilAdopted() async throws {
     let (root, service, _, rows, book, _, suite) = try singleBookFixture()
     defer {
@@ -31,6 +49,10 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
     XCTAssertEqual(session.anchor, origin)
     XCTAssertEqual(session.continuation?.location.offsetUtf8, target)
 
+    let previewTarget = origin + 3
+    session.browse(to: previewTarget)
+    await awaitState { !session.navigating }
+    await session.returnFromBrowse()
     session.beganReadingInteraction()
     session.moved(to: moved, settled: true, userInitiated: false)
     await session.saveTask?.value
@@ -43,6 +65,7 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
 
     await session.acceptSyncedContinuation()
     XCTAssertNil(session.continuation)
+    XCTAssertEqual(session.history.entries.map(\.offsetUtf8), [origin, previewTarget, moved, target])
     let adopted = try await service.snapshot(book.id)
     XCTAssertEqual(adopted.book.positionUtf8, target)
     await session.leave().value
@@ -83,17 +106,25 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
     await session.returnFromBrowse()
     XCTAssertEqual(session.anchor, origin)
     XCTAssertNil(session.browseOrigin)
-    session.browse(to: target)
+    session.synchronizeHistory()
+    XCTAssertEqual(session.history.entries.map(\.offsetUtf8), [origin, target])
+    let nextTarget = target + 6
+    session.browse(to: nextTarget)
     await awaitState { !session.navigating }
+    XCTAssertEqual(session.history.entries.map(\.offsetUtf8), [origin, target, nextTarget])
     let continuing = Task { await session.continueReading() }
     await gate.release()
     await continuing.value
     XCTAssertNil(session.browseOrigin)
+    XCTAssertEqual(session.history.entries.map(\.offsetUtf8), [origin, target, nextTarget])
     await session.leave().value
+    session.clearTransientState()
+    XCTAssertTrue(session.history.entries.isEmpty)
     let reopened = ReaderSession(service: service)
     await reopened.open(.book(book.id))
     await awaitState { reopened.window != nil }
-    XCTAssertEqual(reopened.anchor, target)
+    XCTAssertEqual(reopened.anchor, nextTarget)
+    XCTAssertTrue(reopened.history.entries.isEmpty)
     await reopened.leave().value
     let previewOnly = ReaderSession(service: service)
     await previewOnly.open(.book(other.id))

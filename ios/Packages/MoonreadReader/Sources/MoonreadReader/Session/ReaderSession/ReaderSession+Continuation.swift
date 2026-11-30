@@ -71,7 +71,7 @@ extension ReaderSession {
             guard currentNavigation(request), current(id, attempt: attempt), continuation?.token == candidate.token,
                   frame.snapshot.book.readingKey.formalSHA256 == candidate.contentSHA else { return false }
             let target = frame.projectionAnchor ?? candidate.location.offsetUtf8
-            let previous = (anchor, history, chapter?.title ?? book?.title ?? "")
+            let previous = (offset: showingCover ? nil : anchor, title: chapter?.title ?? book?.title ?? "")
             let toolContext = toolsSession.render.context
             let wasListening = listeningOwnsPosition || activeListening?.active == true
             guard try await adoptReadingPosition(target, bookID: id, request: request,
@@ -80,10 +80,9 @@ extension ReaderSession {
             snapshot = frame.snapshot; window = ReadingWindow(frame: frame)
             displayAnchor = target; surface = .body(SourceAnchor(target))
             navigation = ReadingNavigation(placement: .start); navigationRevision += 1
-            history = visitReadingPosition(history: previous.1, fromUtf8: previous.0,
-                fromTitle: previous.2, toUtf8: target,
-                toTitle: candidate.location.chapter?.title ?? book?.title ?? "")
-            clearBrowse(keepingHistory: true)
+            recordHistoryJump(from: previous.offset, title: previous.title, to: target,
+                              targetTitle: candidate.location.chapter?.title ?? book?.title ?? "")
+            finishBrowse()
             refreshChapter(at: target, bookID: id); refreshAnnotations(); clearContinuation()
             if wasListening, toolsSession.render.compact == .listening { toolsSession.send(.finishedBrowse(toolContext)) }
             return true

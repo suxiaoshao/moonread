@@ -72,6 +72,7 @@ extension ReaderPage {
         let context = snapshot.context
         return ReaderMoreContent(session: readerSession,
             openLibrary: { sendTool(.open(.library(.listing($0))), from: context) },
+            openHistory: { sendTool(.open(.history), from: context) },
             showDetails: { openBookDetails(from: context) },
             automaticReading: { sendTool(.openAutomatic, from: context) },
             listening: { sendTool(.openListening, from: context) },

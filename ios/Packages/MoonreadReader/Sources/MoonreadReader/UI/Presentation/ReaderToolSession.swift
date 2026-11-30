@@ -106,9 +106,14 @@ import AVFoundation
                 open(.quick(tool), returnTo: .init(chrome: .visible))
             }
         case .open(let route):
-            var resume = ReaderReturnContext()
-            if case .library = route, case .quick(.more) = render.visit?.route {
+            let resume: ReaderReturnContext
+            switch (route, render.visit?.route) {
+            case (.library, .quick(.more)), (.history, .quick(.more)):
                 resume = .init(target: .more, chrome: .visible)
+            case (.history, _):
+                resume = .init(chrome: render.controls ? .visible : .hidden)
+            default:
+                resume = .init()
             }
             open(route, returnTo: resume)
         case .openSearch:
