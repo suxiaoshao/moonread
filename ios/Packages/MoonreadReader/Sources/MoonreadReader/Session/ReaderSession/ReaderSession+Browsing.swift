@@ -76,6 +76,28 @@ enum ReaderBrowseState {
 }
 
 extension ReaderSession {
+    func recordHistoryJump(from offset: UInt64?, title: String, to target: UInt64, targetTitle: String) {
+        var previous = history
+        let cursor = Int(previous.cursor)
+        var departure = offset ?? target
+        var departureTitle = offset == nil ? targetTitle : title
+        if !historyFollowsPosition, previous.entries.indices.contains(cursor) {
+            if offset == target { return }
+            let selected = previous.entries[cursor]
+            if let offset, !previous.entries.prefix(cursor + 1).contains(where: { $0.offsetUtf8 == offset }) {
+                // Preserve a return point for this jump without replacing the previous landing.
+                previous = visitReadingPosition(history: previous, fromUtf8: selected.offsetUtf8, fromTitle: selected.title,
+                                                toUtf8: offset, toTitle: title)
+            } else {
+                departure = selected.offsetUtf8
+                departureTitle = selected.title
+            }
+        }
+        history = visitReadingPosition(history: previous, fromUtf8: departure, fromTitle: departureTitle,
+                                       toUtf8: target, toTitle: targetTitle)
+        historyFollowsPosition = true
+    }
+
     func browse(to start: UInt64, end: UInt64? = nil, placement: ReadingTargetPlacement = .context,
                 bottomObstruction: CGFloat = 0, restoring: ReadingViewport? = nil, historyID: String? = nil) {
         let target = ReaderReadingTarget(start: start, end: end, placement: placement,
@@ -111,11 +133,18 @@ extension ReaderSession {
                 guard currentNavigation(request) else { return }
                 let target = min(start, frame.snapshot.book.byteCount)
                 let heading = frame.chapter
-                if let historyID {
-                    history = try selectReadingHistory(history: updateHistoryPosition(history: history, offsetUtf8: leaving, title: leavingTitle), id: historyID)
-                } else if restoring == nil && !leavingWasCover && placement != .cover {
-                    history = visitReadingPosition(history: history, fromUtf8: leaving, fromTitle: leavingTitle,
-                                                   toUtf8: target, toTitle: heading?.title ?? book?.title ?? "")
+                if case .returnToPreview = intent {
+                    if leaving != target { historyFollowsPosition = false }
+                } else if let historyID {
+                    let updated = historyFollowsPosition && !leavingWasCover
+                        ? updateHistoryPosition(history: history, offsetUtf8: leaving, title: leavingTitle) : history
+                    history = try selectReadingHistory(history: updated, id: historyID)
+                    historyFollowsPosition = true
+                } else if placement == .cover {
+                    historyFollowsPosition = false
+                } else if restoring == nil {
+                    recordHistoryJump(from: leavingWasCover ? nil : leaving, title: leavingTitle, to: target,
+                                      targetTitle: heading?.title ?? book?.title ?? "")
                 }
                 snapshot = frame.snapshot
                 windowTask?.cancel(); windowTask = nil
@@ -139,7 +168,7 @@ extension ReaderSession {
         toolsSession.send(.navigate(.returnToPreview(target)))
         let revision = navigationGeneration
         await navigationTask?.value
-        if !isLeaving, revision == navigationGeneration, !navigating, anchor == original { clearBrowse() }
+        if !isLeaving, revision == navigationGeneration, !navigating, anchor == original { finishBrowse() }
     }
 
     func continueReading() async {
@@ -149,7 +178,7 @@ extension ReaderSession {
         defer { finishNavigation(request) }
         do {
             guard try await adoptReadingPosition(position, bookID: id, request: request) else { return }
-            clearBrowse(); navigation = nil
+            finishBrowse(); navigation = nil
         } catch { if currentNavigation(request) { self.error = ReaderMessages.error(error) } }
     }
 

@@ -4347,6 +4347,7 @@
     "%@ 字 · %llu 章": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "%1$@ characters · %2$llu chapters"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "%1$@ 字 · %2$llu 章"}}}},
     "%llu 字": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "%llu characters"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "%llu 字"}}}},
     "正文字数": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Character Count"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正文字數"}}}},
+    "阅读位置 %lld": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Reading position %lld"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "閱讀位置 %lld"}}}},
     "阅读位置暂不可用": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Reading position unavailable"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "閱讀位置暫不可用"}}}},
     "阅读统计暂不可用": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Reading statistics unavailable"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "閱讀統計暫不可用"}}}},
     "这段时间暂无阅读记录": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "No reading recorded in this period"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "這段時間暫無閱讀記錄"}}}},

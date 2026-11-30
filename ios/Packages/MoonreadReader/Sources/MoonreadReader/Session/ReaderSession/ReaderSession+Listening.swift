@@ -81,7 +81,8 @@ extension ReaderSession {
     }
 
     private func clearListeningBrowse(at offset: UInt64) {
-        clearBrowse()
+        if browseOrigin != nil, anchor != offset { historyFollowsPosition = false }
+        finishBrowse()
         surface = .body(SourceAnchor(offset)); displayAnchor = nil
     }
 
@@ -139,7 +140,7 @@ extension ReaderSession {
         }, willStart: { [weak self] in
             guard let self else { return }
             saveTask?.cancel()
-            if activeListening?.active != true || !listeningOwnsPosition { clearBrowse(keepingHistory: true) }
+            if activeListening?.active != true || !listeningOwnsPosition { finishBrowse() }
         }, command: { [weak self] player, command in
             self?.toolsSession.send(.remote(player, command))
         }, cursorChanged: { [weak self] in self?.followListeningPosition() },

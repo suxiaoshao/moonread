@@ -883,10 +883,6 @@ public struct ReaderPage: View {
                         .padding(.top, LayoutTokens.page + LayoutTokens.compact)
                 } else {
                     ReaderProgressControls(session: session) { offset in navigate(offset, from: context) }
-                    if session.history.entries.count > 1 {
-                        Button("跳转历史", systemImage: "clock") { sendTool(.open(.history), from: context) }
-                            .accessibilityIdentifier("showReadingHistory")
-                    }
                 }
             case .none:
                 EmptyView()
