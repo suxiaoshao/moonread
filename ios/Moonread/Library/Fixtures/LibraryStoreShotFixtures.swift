@@ -1,3 +1,8 @@
+import MoonreadReader
+import MoonreadData
+import MoonreadLibrary
+import MoonreadDataTypes
+import MoonreadCoreBindings
 import Foundation
 
 #if DEBUG
@@ -22,6 +27,25 @@ extension AppDataService {
         if capture.paged { settings.mode = .pages }
         try saveSettings(settings)
         guard !sourceDefaults.bool(forKey: "StoreShots.seeded") else { return }
+        if scene == .txtImport {
+            // Files exposes Documents through the real On My iPhone provider.
+            // Open only this dedicated synthetic folder in the system picker.
+            let url = URL.documentsDirectory.appendingPathComponent(f.importDemoFolder, isDirectory: true)
+            let files = FileManager.default
+            try files.createDirectory(at: url, withIntermediateDirectories: true)
+            for (name, book) in zip(f.importDemoNames, f.books) {
+                let file = url.appendingPathComponent(name)
+                let contents = Data(book.text.utf8)
+                if files.fileExists(atPath: file.path) {
+                    guard try Data(contentsOf: file) == contents else { throw LibraryFileError.invalidDestination }
+                } else {
+                    try contents.write(to: file, options: .withoutOverwriting)
+                }
+            }
+            guard Set(try files.contentsOfDirectory(atPath: url.path)) == Set(f.importDemoNames) else {
+                throw LibraryFileError.invalidDestination
+            }
+        }
         for folder in f.folders { try FileManager.default.createDirectory(at: root.appendingPathComponent(folder), withIntermediateDirectories: true) }
         for (index, book) in books.enumerated() {
             let parent = index == 3 || index == 4 ? root.appendingPathComponent(f.folders[0]) : (index == 5 ? root.appendingPathComponent(f.folders[1]) : root)
@@ -253,14 +277,10 @@ extension StoreShotFixture {
     }
 }
 
-extension ReaderSession {
-    func showStoreShotListening() {
-        guard StoreShotScene.requested == .listening, let capture = StoreShotCapture.requested,
-              let fixture = try? StoreShotFixture.localized(capture.language), book?.title == fixture.books.first?.title,
-              let cue = try? fixture.listeningCue(), let window,
-              cue.sentence.lowerBound >= window.start, cue.sentence.upperBound <= window.end else { return }
-        toolsSession.send(.openListening)
-        activeListening?.showStoreShot(sentence: .init(startUtf8: cue.sentence.lowerBound, endUtf8: cue.sentence.upperBound))
-    }
+@MainActor func showStoreShotListening(in session: ReaderSession) {
+    guard StoreShotScene.requested == .listening, let capture = StoreShotCapture.requested,
+          let fixture = try? StoreShotFixture.localized(capture.language), session.book?.title == fixture.books.first?.title,
+          let cue = try? fixture.listeningCue() else { return }
+    session.showListeningFixture(sentence: .init(startUtf8: cue.sentence.lowerBound, endUtf8: cue.sentence.upperBound))
 }
 #endif

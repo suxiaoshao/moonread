@@ -22,7 +22,7 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_TARGET_DIR: ${{ github.workspace }}/target
   # One trusted writer; update explicitly when the active release changes.
-  CI_CACHE_WRITE_REF: refs/heads/release/1.10
+  CI_CACHE_WRITE_REF: refs/heads/release/1.11
 
 jobs:
   changes:
@@ -58,8 +58,9 @@ jobs:
                   os.environ['BASE_SHA'] + '...' + os.environ['HEAD_SHA'], '--',
               ]).split(b'\0')
           github = any(path.startswith(b'.github/') for path in paths)
-          rust = any(path.startswith(b'crates/') or
-                     (b'/' not in path and path.startswith((b'Cargo.', b'flake.')))
+          rust = any(path.startswith((b'crates/', b'.cargo/')) or
+                     (b'/' not in path and path.startswith((b'Cargo.', b'flake.'))) or
+                     path in (b'.gitattributes', b'rust-toolchain', b'rust-toolchain.toml')
                      for path in paths)
           site_inputs = (
               b'crates/moonread-core/src/reading/layout.rs',
@@ -95,7 +96,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - name: Scan committed history for secrets
         run: nix develop --no-update-lock-file -c gitleaks git --redact --no-banner --log-opts=HEAD .
 
@@ -109,7 +110,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - name: Check workflow syntax
         run: nix develop --no-update-lock-file -c actionlint
 
@@ -123,7 +124,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - name: Check generated reader preview data
         run: nix develop --no-update-lock-file -c cargo run --locked -p moonread-core --bin site-theme-data -- --check
       - name: Build site
@@ -176,12 +177,12 @@ jobs:
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write('udid=' + matches[0] + '\n')
           PY
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - name: Identify the single cache environment and current inputs
         id: cache-key
         env:
           ENV_INPUTS: ${{ hashFiles('flake.nix', 'flake.lock', 'Cargo.lock', 'ios/**/Package.resolved') }}
-          SOURCE_INPUTS: ${{ hashFiles('ios/**', 'crates/**', 'assets/icon/**', '.cargo/**', 'Cargo.toml', 'Cargo.lock', 'flake.nix', 'flake.lock', '.github/workflows/ci.yml') }}
+          SOURCE_INPUTS: ${{ hashFiles('ios/**', 'crates/**', 'assets/icon/**', '.cargo/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain*', 'flake.nix', 'flake.lock', '.gitattributes', 'docs/site/static/schema/moonread-metadata-v1.schema.json', 'docs/site/static/skills/moonread-metadata/examples/**', '.github/workflows/ci.yml', '.github/scripts/cargo-cache.py') }}
         run: |
           python3 - <<'PY'
           import hashlib, json, os, pathlib, subprocess
@@ -216,10 +217,15 @@ jobs:
             ~/.cargo/git
             target
             build/DerivedData
-            build/ios/Generated/Debug
             ${{ steps.cache-key.outputs.nix-inputs }}
           key: ${{ steps.cache-key.outputs.key }}
           restore-keys: ${{ steps.cache-key.outputs.prefix }}
+      - name: Restore Cargo source mtimes and identify verified UniFFI inputs
+        id: cargo-cache
+        if: ${{ steps.restore-macos.outputs.cache-matched-key != '' }}
+        env:
+          MATCHED_KEY: ${{ steps.restore-macos.outputs.cache-matched-key }}
+        run: python3 .github/scripts/cargo-cache.py restore "$MATCHED_KEY"
       - name: Prepare the current locked Nix environment
         run: |
           start=$SECONDS
@@ -270,6 +276,7 @@ jobs:
         id: ios-build
         env:
           SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
+          MOONREAD_CI_SKIP_UNIFFI_CHECK: ${{ github.event_name == 'pull_request' && needs.changes.result == 'success' && needs.changes.outputs.rust == 'false' && steps.cargo-cache.outputs.uniffi-verified == 'true' && 'YES' || 'NO' }}
         run: |
           # Remove only old launch manifests. The current build must create its own.
           python3 - <<'PY'
@@ -316,7 +323,7 @@ jobs:
           python3 - <<'PY'
           import json, os, pathlib, subprocess
           paths = [pathlib.Path.home() / '.cargo/registry', pathlib.Path.home() / '.cargo/git',
-                   pathlib.Path('target'), pathlib.Path('build/DerivedData'), pathlib.Path('build/ios/Generated/Debug'),
+                   pathlib.Path('target'), pathlib.Path('build/DerivedData'),
                    pathlib.Path(os.environ['NIX_INPUTS'])]
           sizes = {str(p): int(subprocess.check_output(['du', '-sk', str(p)], text=True).split()[0]) * 1024
                    if p.exists() else 0 for p in paths}
@@ -336,9 +343,16 @@ jobs:
           if not allowed:
               print('::warning::Nix input cache exceeds its 1.5 GiB expanded budget; do not publish this generation.')
           PY
+      - name: Record the checked Cargo and UniFFI inputs for this cache
+        id: cache-inputs
+        if: ${{ needs.changes.outputs.cache-writer == 'true' && steps.rust-test.outcome == 'success' && steps.cache-budget.outputs.allowed == 'true' && steps.restore-macos.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        env:
+          CACHE_KEY: ${{ steps.cache-key.outputs.key }}
+        run: python3 .github/scripts/cargo-cache.py record "$CACHE_KEY"
       - name: Save the single current-release cache
         id: save-macos
-        if: ${{ needs.changes.outputs.cache-writer == 'true' && steps.rust-test.outcome == 'success' && steps.cache-budget.outputs.allowed == 'true' && steps.restore-macos.outputs.cache-hit != 'true' }}
+        if: ${{ steps.cache-inputs.outcome == 'success' }}
         continue-on-error: true
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -347,7 +361,6 @@ jobs:
             ~/.cargo/git
             target
             build/DerivedData
-            build/ios/Generated/Debug
             ${{ steps.cache-key.outputs.nix-inputs }}
           key: ${{ steps.cache-key.outputs.key }}
       - name: Identify the cache candidate for trusted post-save verification
