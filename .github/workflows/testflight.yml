@@ -105,6 +105,7 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: read
+      actions: read
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       # Each source project's Rust build phase owns its output path (legacy
@@ -547,6 +548,7 @@ jobs:
               if (info['CFBundleShortVersionString'], info['CFBundleVersion']) != (meta['version'], meta['build']):
                   raise SystemExit('Archive versions differ from committed settings.')
           PY
+          touch "$private/archive-validated"
           run_xcode export -exportArchive -archivePath "$private/Moonread.xcarchive" -exportPath "$private/export" \
             -exportOptionsPlist "$private/export.plist" "${auth[@]}"
           set_stage audit
@@ -652,6 +654,42 @@ jobs:
           (root / 'archive.sha256').write_text(archive_hash())
           print(f'IPA audit passed: {meta["version"]} ({meta["build"]}).')
           PY
+      - name: Record Release package size
+        if: ${{ always() && !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          private="$RUNNER_TEMP/testflight-private"
+          test -f "$private/archive-validated" || exit 0
+          history="$private/size-baseline"
+          baseline="$history/size.json"
+          if runs=$(gh run list --workflow testflight.yml --event workflow_dispatch \
+              --status success --limit 20 --json databaseId,headSha | python3 -c '
+          import json, os, sys
+          for run in json.load(sys.stdin):
+              if run["headSha"] != os.environ["EXPECTED_SHA"]:
+                  print(run["databaseId"])
+          '); then
+            while IFS= read -r run; do
+              [[ "$run" =~ ^[0-9]+$ ]] || continue
+              candidate="$history/$run"
+              gh run download "$run" --name testflight-sanitized-summary --dir "$candidate" \
+                >/dev/null 2>&1 || continue
+              if test -f "$candidate/size.json"; then
+                baseline="$candidate/size.json"
+                printf '\n[Package size comparison run](%s/%s/actions/runs/%s)\n' \
+                  "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$run" >> "$GITHUB_STEP_SUMMARY"
+                break
+              fi
+            done <<< "$runs"
+          fi
+          python3 .github/scripts/testflight-size.py \
+            --app "$private/Moonread.xcarchive/Products/Applications/Moonread.app" \
+            --export "$private/export" --sha "$EXPECTED_SHA" \
+            --baseline "$baseline" \
+            --out "$RUNNER_TEMP/testflight-public/size.json" --summary "$GITHUB_STEP_SUMMARY"
       - name: Explicitly authorized upload of the same archive
         if: ${{ inputs.mode == 'upload' }}
         env:
@@ -735,6 +773,7 @@ jobs:
             ${{ runner.temp }}/testflight-public/audit.json
             ${{ runner.temp }}/testflight-public/processing.json
             ${{ runner.temp }}/testflight-public/failure.json
+            ${{ runner.temp }}/testflight-public/size.json
           if-no-files-found: ignore
           retention-days: 7
       - name: Summarize and remove private signing material
