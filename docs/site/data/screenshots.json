@@ -8096,6 +8096,182 @@
           ]
         }
       }
+    },
+    "en/F/R29/dark": {
+      "cropped": false,
+      "width": 1350,
+      "height": 2760,
+      "variants": [
+        {
+          "path": "images/screenshots/en/F/R29-dark-480.webp",
+          "width": 480,
+          "height": 981,
+          "bytes": 20560
+        },
+        {
+          "path": "images/screenshots/en/F/R29-dark-960.webp",
+          "width": 960,
+          "height": 1963,
+          "bytes": 52640
+        },
+        {
+          "path": "images/screenshots/en/F/R29-dark-1350.webp",
+          "width": 1350,
+          "height": 2760,
+          "bytes": 96772
+        }
+      ],
+      "source": {
+        "id": "R29-F-en-dark",
+        "origin": "1.10",
+        "sha256": "715e5baf90af38baf6f0e7e1beeadf02da2289da7c2c8eef3753f64b79da67de",
+        "frame": {
+          "file": "iphone18pro.png",
+          "sha256": "cb7b20a551c4fd63e794e1dd08ab0096816a12e72d38503f36a242550f07264c",
+          "screen": [
+            72,
+            69,
+            1206,
+            2622
+          ],
+          "canvas": [
+            1350,
+            2760
+          ]
+        }
+      }
+    },
+    "en/F/R29/light": {
+      "cropped": false,
+      "width": 1350,
+      "height": 2760,
+      "variants": [
+        {
+          "path": "images/screenshots/en/F/R29-light-480.webp",
+          "width": 480,
+          "height": 981,
+          "bytes": 21692
+        },
+        {
+          "path": "images/screenshots/en/F/R29-light-960.webp",
+          "width": 960,
+          "height": 1963,
+          "bytes": 54946
+        },
+        {
+          "path": "images/screenshots/en/F/R29-light-1350.webp",
+          "width": 1350,
+          "height": 2760,
+          "bytes": 102706
+        }
+      ],
+      "source": {
+        "id": "R29-F-en-light",
+        "origin": "1.10",
+        "sha256": "615762b8f8b88e259933b5549c3a2fedc1d99dba86ab461ba44484f605f1eff8",
+        "frame": {
+          "file": "iphone18pro.png",
+          "sha256": "cb7b20a551c4fd63e794e1dd08ab0096816a12e72d38503f36a242550f07264c",
+          "screen": [
+            72,
+            69,
+            1206,
+            2622
+          ],
+          "canvas": [
+            1350,
+            2760
+          ]
+        }
+      }
+    },
+    "zh/F/R29/dark": {
+      "cropped": false,
+      "width": 1350,
+      "height": 2760,
+      "variants": [
+        {
+          "path": "images/screenshots/zh/F/R29-dark-480.webp",
+          "width": 480,
+          "height": 981,
+          "bytes": 21034
+        },
+        {
+          "path": "images/screenshots/zh/F/R29-dark-960.webp",
+          "width": 960,
+          "height": 1963,
+          "bytes": 53740
+        },
+        {
+          "path": "images/screenshots/zh/F/R29-dark-1350.webp",
+          "width": 1350,
+          "height": 2760,
+          "bytes": 97870
+        }
+      ],
+      "source": {
+        "id": "R29-F-zh-Hans-dark",
+        "origin": "1.10",
+        "sha256": "ba6de898a88a1980cb55fa946a6374848d90529ef29ba82cda40b7e62cb830fd",
+        "frame": {
+          "file": "iphone18pro.png",
+          "sha256": "cb7b20a551c4fd63e794e1dd08ab0096816a12e72d38503f36a242550f07264c",
+          "screen": [
+            72,
+            69,
+            1206,
+            2622
+          ],
+          "canvas": [
+            1350,
+            2760
+          ]
+        }
+      }
+    },
+    "zh/F/R29/light": {
+      "cropped": false,
+      "width": 1350,
+      "height": 2760,
+      "variants": [
+        {
+          "path": "images/screenshots/zh/F/R29-light-480.webp",
+          "width": 480,
+          "height": 981,
+          "bytes": 22108
+        },
+        {
+          "path": "images/screenshots/zh/F/R29-light-960.webp",
+          "width": 960,
+          "height": 1963,
+          "bytes": 55684
+        },
+        {
+          "path": "images/screenshots/zh/F/R29-light-1350.webp",
+          "width": 1350,
+          "height": 2760,
+          "bytes": 104632
+        }
+      ],
+      "source": {
+        "id": "R29-F-zh-Hans-light",
+        "origin": "1.10",
+        "sha256": "1eb7ddfd199918f97a295f5d268e6c8a868d87391a2b943a7040b23306e30bd3",
+        "frame": {
+          "file": "iphone18pro.png",
+          "sha256": "cb7b20a551c4fd63e794e1dd08ab0096816a12e72d38503f36a242550f07264c",
+          "screen": [
+            72,
+            69,
+            1206,
+            2622
+          ],
+          "canvas": [
+            1350,
+            2760
+          ]
+        }
+      }
     }
   }
 }

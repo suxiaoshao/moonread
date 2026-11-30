@@ -1,7 +1,10 @@
+@testable import MoonreadReader
 @testable import MoonreadAI
+import MoonreadCoreBindings
 import AISDKProvider
 import AISDKProviderUtils
 import SwiftData
+import Observation
 import UIKit
 import XCTest
 
@@ -98,7 +101,12 @@ final class AIProposalTests: BookAIFixture {
     }
     XCTAssertEqual(review.fields.first(where: { $0.kind == .tags })?.selectedTags, ["add"])
     XCTAssertEqual(registry.metadataChangeCount(value.id, review), 2)
+    // The review page reads review(id); an edit must notify it, or the selection stays stale on screen.
+    final class Fired: @unchecked Sendable { var value = false }
+    let notified = Fired()
+    withObservationTracking { _ = registry.review(value.id) } onChange: { notified.value = true }
     registry.editMetadata(value.id, kind: .synopsis, text: "Edited synopsis")
+    XCTAssertTrue(notified.value, "Editing a suggestion must invalidate views observing its review")
     registry.editMetadata(value.id, kind: .synopsis, selected: false)
     registry.editMetadata(value.id, kind: .tags, tag: "add")
     guard case .metadata(let deselected) = registry.review(value.id)?.body else {
@@ -246,6 +254,46 @@ final class AIProposalTests: BookAIFixture {
     XCTAssertTrue(model.canApply)
   }
 
+  // #378: 已保存对话里的旧工具名启动时一次性改成新名，参数和结果不动，只跑一次。
+  func testSavedConversationToolNamesMigrateOnce() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = directory.appendingPathComponent("ai-\(UUID().uuidString).store")
+    let marker = "Moonread.ai.toolNames." + store.lastPathComponent
+    defer { UserDefaults.standard.removeObject(forKey: marker) }
+    let owner = UUID().uuidString
+    do {
+      let repository = try await AIRepository.open(url: store)
+      try await repository.create(.init(id: owner, title: "Old", listed: false))
+      let output: JSONValue = .object(["status": .string("ok"), "data": .object(["text": .string("原文")])])
+      try await append(entry(output, name: "rg", sequence: 0), repository: repository, owner: owner)
+      try await append(entry(output, name: "get_mark", sequence: 1), repository: repository, owner: owner)
+      let flat: JSONValue = .object(["filter": .object([
+        "nodes": .array([.object(["kind": .string("group"), "relation": .string("all")]),
+                         .object(["kind": .string("tag"), "parent": .number(0), "relation": .string("any"), "values": .array([.string("推理")])])]),
+        "sorts": .array([.object(["field": .string("recent"), "descending": .bool(true)])])])])
+      let call = AIAgentEntry(sequence: 2, turn: "turn-2", provider: "fixture", model: "fixture", message: .object([
+        "role": .string("assistant"), "content": .array([.object([
+          "type": .string("tool-call"), "toolCallId": .string("old-filter"), "toolName": .string("query_books_by_filter"), "input": flat])])]))
+      try await append(call, repository: repository, owner: owner)
+    }
+    UserDefaults.standard.removeObject(forKey: marker)  // as if the old store came from 1.9
+    let migrated = try await AIRepository.open(url: store)
+    let names = try await migrated.history(owner, limit: nil).flatMap { entry in
+      (entry.message.object["content"]?.array ?? []).compactMap { $0.object["toolName"]?.string }
+    }
+    XCTAssertEqual(names, ["search_text", "list_marks", "find_books"])
+    let input = try await migrated.history(owner, limit: nil).last?.message.object["content"]?.array?.first?.object["input"]
+    XCTAssertEqual(input?.object["filter"]?.object["match"], .string("all"), "Old flat filters are rewritten to the nested form")
+    XCTAssertEqual(input?.object["filter"]?.object["rules"]?.array?.first?.object["tags"], .array([.string("推理")]))
+    XCTAssertEqual(input?.object["sorts"]?.array?.first?.object["field"], .string("recent"))
+    let text = try await migrated.history(owner, limit: nil).first?.message.object["content"]?.array?.first?
+      .object["output"]?.object["value"]?.object["data"]?.object["text"]
+    XCTAssertEqual(text, .string("原文"), "Outputs are kept as saved")
+    XCTAssertEqual(UserDefaults.standard.integer(forKey: marker), AIToolNameMigration.version)
+  }
+
   // S104: 笔记建议未确认不写入，重开丢弃草稿并进入同一业务编辑入口。
   func testNoteReviewReopenDiscardsDraftAndUsesSharedEditorOnce() async throws {
     let (root, reader, book, _, _) = try await fixture()
@@ -270,6 +318,9 @@ final class AIProposalTests: BookAIFixture {
       return XCTFail("Missing note review")
     }
     XCTAssertEqual(review.draft, "Original suggestion")
+    XCTAssertNil(result.notePreview)
+    let originalExcerpt = try await reader.textRange(book.id, start: 0, end: 9).text
+    XCTAssertEqual(review.preview?.excerpt, originalExcerpt)
     let unchanged = try await reader.annotations(book.id, start: 0, end: 9)
     XCTAssertTrue(unchanged.isEmpty)
     let baseline = try await reader.prepareAnnotation(book.id, start: 0, end: 9)
@@ -297,6 +348,81 @@ final class AIProposalTests: BookAIFixture {
     XCTAssertEqual(marks.count, 1)
     XCTAssertEqual(marks.first?.note, "Confirmed edit")
     XCTAssertNotNil(registry.feedback[result.id])
+    guard case .note(let savedReview) = registry.review(result.id)?.body else {
+      return XCTFail("Missing saved note review")
+    }
+    XCTAssertEqual(savedReview.status, .saved)
+    XCTAssertEqual(AINoteReviewCounts([savedReview]).selected, 0)
+  }
+
+  func testAppendedNoteSuggestionLoadsWithoutResettingExistingReview() async throws {
+    let (root, reader, book, _, _) = try await fixture()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let owner = UUID().uuidString
+    let registry = AIProposalRegistry(reader: reader)
+    registry.canEdit = { $0 == owner }
+    let bookRef = AIReadingTools.bookRef(book.fixtureSHA256)
+    func suggestion(_ proposal: AINoteProposal, sequence: Int) -> AINoteSuggestion {
+      let id = proposal.proposalRef
+      let result = AIResultValue(
+        id: id, sessionID: owner, entryID: id, callID: id, turn: "same-turn",
+        sequence: sequence, body: .note(proposal))
+      return .init(result: result, proposal: proposal)
+    }
+    let first = suggestion(.init(
+      proposalRef: "note", bookRef: bookRef, kind: .note,
+      startUtf8: 0, endUtf8: 9, note: "Original suggestion"), sequence: 0)
+    let second = suggestion(.init(
+      proposalRef: "bookmark", bookRef: bookRef, kind: .bookmark,
+      startUtf8: 15, endUtf8: 15, note: ""), sequence: 1)
+
+    await registry.openNewNoteReviews([first])
+    registry.editNote(first.id, text: "Edited draft", selected: false)
+    XCTAssertNil(registry.review(second.id))
+    await registry.openNewNoteReviews([first, second])
+
+    guard case .note(let original) = registry.review(first.id)?.body,
+          case .note(let appended) = registry.review(second.id)?.body else {
+      return XCTFail("Missing note reviews")
+    }
+    XCTAssertEqual(original.draft, "Edited draft")
+    XCTAssertFalse(original.selected)
+    let counts = AINoteReviewCounts([original, appended])
+    XCTAssertEqual(counts.pending, 2)
+    XCTAssertEqual(counts.selected, 1)
+  }
+
+  func testLegacyNotePreviewUsesSuggestionChapterInsteadOfReadingPosition() async throws {
+    let firstHeading = "第一章 月\n\n"
+    let firstChapter = firstHeading + "甲乙丙丁。\n\n"
+    let secondHeading = "第二章 岸\n\n"
+    let (root, reader, book, _, _) = try await fixture(text: firstChapter + secondHeading + "戊己庚辛。\n")
+    defer { try? FileManager.default.removeItem(at: root) }
+    let start = UInt64(firstHeading.utf8.count)
+    let current = UInt64((firstChapter + secondHeading).utf8.count)
+    try await reader.savePosition(bookID: book.id, offset: current)
+    let details = try await reader.details(bookID: book.id)
+    XCTAssertEqual(details.currentChapter, "第二章 岸")
+
+    let repository = try await AIRepository.open(inMemory: true)
+    let owner = UUID().uuidString
+    let registry = await registry(repository, reader: reader, owner: owner)
+    let proposal = AINoteProposal(
+      proposalRef: "bookmark", bookRef: AIReadingTools.bookRef(book.fixtureSHA256), kind: .bookmark,
+      startUtf8: start, endUtf8: start, note: "")
+    let legacy = entry(
+      try AIAgentEntry.json(AIToolResponse(data: AIProposalSnapshot.notes(proposal))),
+      name: "propose_bookmark")
+    let result = try XCTUnwrap(AICommittedResultDecoder.results(legacy, sessionID: owner).first)
+    XCTAssertNil(result.notePreview)
+    let preview = try await registry.legacyNotePreview(proposal)
+    XCTAssertEqual(preview.chapter, "第一章 月")
+
+    await registry.openResult(result)
+    guard case .note(let review) = registry.review(result.id)?.body else {
+      return XCTFail("Missing note review")
+    }
+    XCTAssertEqual(review.preview, preview)
   }
 
   // S109: 封面审核选择取消不保存，重开同一候选仍可明确应用。

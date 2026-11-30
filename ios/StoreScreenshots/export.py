@@ -97,10 +97,12 @@ DIMENSIONS = {'iphone-medium': (1206, 2622), 'ipad-13': (2064, 2752),
               'duo-outer': (1398, 2034), 'duo-inner': (2853, 2007)}
 SCENES = [f'R{i:02}' for i in range(1, 14)] + ['R15', 'R16', 'R17', 'R19', 'R20', 'R21', 'R22']
 METADATA_SCENES = ['M01', 'M02']
+IPHONE_WEBSITE_SCENES = METADATA_SCENES + ['R29']
 VERSIONED_GALLERY_SCENES = {
     '1.7': {'R10', *METADATA_SCENES},
     '1.8': {'R08', 'R10', 'R16', 'R17', 'R19'},
     '1.9': {'R05', 'R07', 'R10', 'R11', 'R16', 'R17', 'R20', 'R21', 'R22'},
+    '1.10': {'R29'},
 }
 PAGES = ['book-details', 'reader-settings', 'settings', 'library-home', 'reader']
 LANGUAGES = ['zh-Hans', 'zh-Hant', 'en']
@@ -167,10 +169,10 @@ def csv(name, default=''):
 
 
 def validate(item):
-    if item['scene'] not in SCENES + METADATA_SCENES + PAGES or item['language'] not in LANGUAGES:
+    if item['scene'] not in SCENES + IPHONE_WEBSITE_SCENES + PAGES or item['language'] not in LANGUAGES:
         raise ValueError('Invalid scene/language')
-    if item['scene'] in METADATA_SCENES and (item['group'] != 'iphone-medium' or item['language'] == 'zh-Hant'):
-        raise ValueError('Metadata website scenes require iPhone and a website language')
+    if item['scene'] in IPHONE_WEBSITE_SCENES and (item['group'] != 'iphone-medium' or item['language'] == 'zh-Hant'):
+        raise ValueError('This website scene requires iPhone and a website language')
     if item['group'] not in DIMENSIONS or item['appearance'] not in ('light', 'dark') or item['systemAppearance'] not in ('light', 'dark'):
         raise ValueError('Invalid device/appearance')
     if item['orientation'] not in ('portrait', 'landscape', 'current'):
@@ -188,6 +190,10 @@ def validate(item):
             raise ValueError('R15 requires its canonical device/language/appearance ID')
         item['rawPath'] = item.get('rawPath', raw_path(item))
         item['consumers'] = LISTENING_CONSUMERS
+    if item['scene'] == 'R29':
+        if item['id'] != f"R29-F-{item['language']}-{item['appearance']}" or item['orientation'] != 'portrait':
+            raise ValueError('R29 requires its canonical iPhone portrait capture ID')
+        item['consumers'] = ['website']
     path = raw_path(item)
     if item.get('rawPath', path) != path:
         raise ValueError('Capture path differs from canonical scene/device/language/appearance path')
@@ -232,7 +238,9 @@ def make_plan(root, group):
                     capture_group = group
                     if scene == 'R15' and group == 'ipad-13':
                         capture_group = 'ipad-landscape' if orientation == 'landscape' else 'ipad-portrait'
-                    identity = listening_id(capture_group, language, appearance) if scene == 'R15' else f'{scene}-{group}-{language}-{appearance}'
+                    identity = listening_id(capture_group, language, appearance) if scene == 'R15' else (
+                        f'R29-F-{language}-{appearance}' if scene == 'R29' else f'{scene}-{group}-{language}-{appearance}'
+                    )
                     rows.append(validate(dict(id=identity, scene=scene, group=capture_group,
                         language=language, appearance=appearance, systemAppearance=appearance,
                         appPalette=option('STORE_SCREENSHOT_APP_PALETTE', app), readerPalette=option('STORE_SCREENSHOT_READER_PALETTE', reader),
@@ -250,7 +258,13 @@ def capture(root):
     config = json.loads((state / 'session.json').read_text())
     uid, seen, active = config['device'], set(), None
     desktop_language = None
+    original_locale = None
     gate = None
+    defaults = ('xcrun', 'simctl', 'spawn', uid, 'defaults')
+    def system_languages():
+        value = run(*defaults, 'read', 'NSGlobalDomain', 'AppleLanguages')
+        return re.findall(r'[A-Za-z]+(?:-[A-Za-z0-9-]+)*', value)
+
     try:
         while not (state / 'stop').exists():
             try:
@@ -274,9 +288,23 @@ def capture(root):
                     raise ValueError('Request was not part of the prepared plan')
                 run('xcrun', 'simctl', 'ui', uid, 'appearance', item['systemAppearance'])
                 desktop_language = None
-                if item['scene'] == 'R04':
-                    languages = run('xcrun', 'simctl', 'spawn', uid, 'defaults', 'read', 'NSGlobalDomain', 'AppleLanguages')
-                    desktop_language = re.findall(r'[A-Za-z]+(?:-[A-Za-z0-9]+)*', languages)[0]
+                if item['scene'] == 'R29':
+                    languages = system_languages()
+                    locale = run(*defaults, 'read', 'NSGlobalDomain', 'AppleLocale')
+                    if original_locale is None:
+                        original_locale = languages, locale
+                    language = item['language']
+                    target_locale = 'en_US' if language == 'en' else 'zh_CN'
+                    if languages[0] != language:
+                        desired = [language] + [value for value in languages if value != language]
+                        run(*defaults, 'write', 'NSGlobalDomain', 'AppleLanguages', '-array', *desired)
+                    if locale != target_locale:
+                        run(*defaults, 'write', 'NSGlobalDomain', 'AppleLocale', target_locale)
+                    desktop_language = system_languages()[0]
+                    if desktop_language != language:
+                        raise ValueError(f"R29 could not select simulator language {language}")
+                elif item['scene'] == 'R04':
+                    desktop_language = system_languages()[0]
                     if not desktop_language.startswith(item['language']):
                         raise ValueError(f"R04 needs system language {item['language']}; current {desktop_language}. Change it in simulator Settings first.")
                 active = item
@@ -335,6 +363,12 @@ def capture(root):
             gate.mkdir(parents=True, exist_ok=True)
             (gate / 'error.txt').write_text(str(error))
         raise
+    finally:
+        if original_locale is not None:
+            languages, locale = original_locale
+            run(*defaults, 'write', 'NSGlobalDomain', 'AppleLanguages', '-array', *languages)
+            run(*defaults, 'write', 'NSGlobalDomain', 'AppleLocale', locale)
+            print('Restored simulator language and locale', flush=True)
 
 
 def prepare(root, device, group, version):

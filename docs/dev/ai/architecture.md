@@ -43,15 +43,16 @@ AI 会话与附件只在本机 SwiftData，不进 CloudKit；模块移动继续�
 ## 单一数据归属
 
 - 连接显式保存 providerID、providerName、wireProtocol、authMethod 与计费方式；预设创建完整连接，自定义连接也必须完整填写。不保留早期 Codex 默认对象、kind 分类及覆盖字段。
-- 当前会话的模型选择仅存在 AgentHead.selection。ConversationRecord 保存标题、阅读关联和任务分类；界面从会话头读取连接、模型和思考档位。已经启动的请求保留当次选择快照，后续切换只影响下一请求。
+- 当前会话的模型选择仅存在 AgentHead.selection。ConversationRecord 保存标题、自动拟题资格、阅读关联和任务分类。标题写入与首轮转换由 `AIRepository` 负责。已经启动的请求保留当次选择快照，后续切换只影响下一请求。会话服务收到已提交的首轮完成事件后才发起[标题请求](providers.md#通用请求与回放边界)。
 - AIContext 只保存对话与正文 SHA、书名、章节的关联。入口的 AIEntryContext 携带本次阅读附件，附件进入输入草稿并随用户消息保存；可移除的输入附件不写入会话头或固定上下文。
-- 删除未使用的 AIAttachmentRecord；后续 schema 变更需版本迁移并验证历史读写。
+- `AIConversationSchemaV1` 冻结 1.9 的 Conversation、Head、Entry、Asset 四实体，`AIConversationSchemaV2` 只加可空的 `allowsAutomaticTitle`。升级后仓储一次性整理名称等于关联书名的旧阅读对话，有已保存首问则从首问取标题，无首问用「新对话」。损坏历史保留原名并记录存储诊断。仓储保持原库路径、附件关系、历史与排序时间。
+- 会话库兼容范围仅包括从 1.9 向前升级。使用 1.9 打开已升级的库会丢失标题锁定标志，降级后再升级不受支持。
 
 `AINativeExecutor` 按默认用途解析连接并复用 SDK 原生工具；`AINativeTools` 只定义应用工具参数和调度。每个工具有独立可取消传输，连接服务登记取消句柄，移除/退出连接能停止不同聊天模型委托的请求。`AIAssetRecord` 保存会话资产，`AIImageStore` 只准备私有图片值并按 owner/ref 读取，工具历史只携带范围内引用，页面不拥有生成任务。
 
 ### 原生工具的服务配置
 
-对话模型选择与工具服务选择各自保存，不共用用途分支。`AIToolServiceView` 先按 `AINativeCapabilities.supportsConnection` 展示已实现的官方通道，再按具体模型路由提供原生模型菜单。`AIConnectionService.setPurpose` 校验并保存连接和模型；执行器在调用前再次解析路由。关闭页面不保存，停用显式清空；未配置或无效配置不替换成其他账户。ChatGPT 不提供图片生成；OpenAI API hosted 图片生成的执行模型与实际绘图模型分开表达。
+对话模型与工具用途分别保存。AI 设置通过 [AIModelPickerButton(purpose:)](../../../ios/Packages/MoonreadAI/Sources/MoonreadAI/UI/Settings/AIModelPicker.swift) 打开对应工具的模型列表，按连接分组显示该用途支持的模型，并保留当前选择供查看。`AIConnectionService.setPurpose` 在点选时校验并保存连接和模型，点“不使用”显式清空用途。执行器在调用前再次解析路由，未配置或无效配置不会自动换用其他账户。ChatGPT 不提供图片生成。OpenAI API hosted 图片生成的执行模型和实际绘图模型分开表达。
 
 ## 快捷任务与业务提案
 
@@ -63,7 +64,7 @@ AI 会话与附件只在本机 SwiftData，不进 CloudKit；模块移动继续�
 
 停用只限制新选择。默认、对话、搜索、生图的当前值继续显示“未启用”且可用；运行和历史不变。执行器的 `model/purposeSelection` 不能加停用过滤而拒绝已有选择。修改当前模型的思考档位不视为重新选择。真正缺失或能力不匹配仍报错，不换账户。目录刷新仅在默认 modelID 为空时选第一个已启用文本模型，没有则留空。
 
-共用列表采用原生 `.searchable`，匹配名称、ID、连接名并按连接分组；用途页面先选服务，再进入单连接搜索列表。编辑目录即时保存开关，批量只作用于全部或当前搜索结果。`AIConnectionService` 仍是唯一配置 owner。[AIModelSelectionTarget](../../../ios/Moonread/AI/Agent/AIModelSelection.swift) 支持 defaults/conversation/session，任务与对话共读 `AIAgentHead.selection`。
+共用模型列表采用原生 `.searchable`，可跨连接匹配名称、ID 和连接名，结果仍按连接分组。[AIModelAvailability.reason](../../../ios/Packages/MoonreadAI/Sources/MoonreadAI/UI/Settings/AIModelAvailability.swift) 为停用等不可用项提供行内原因。编辑目录即时保存开关，批量只作用于全部或当前搜索结果。`AIConnectionService` 仍是唯一配置 owner。[AIModelSelectionTarget](../../../ios/Packages/MoonreadAI/Sources/MoonreadAI/Agent/AIModelSelection.swift) 支持 defaults/conversation/session，任务与对话共读 `AIAgentHead.selection`。
 
 ### 统一持久会话
 
@@ -109,11 +110,11 @@ listed/unlisted 会话采用同一删除入口。实际业务应用或批注 Don
 
 原生 OpenAI/ChatGPT/Google/xAI 来源统一由 AIWebSource factory 产生 `web:SHA256(UTF8 exact URL)`，供应商 citation ID 不作应用引用。保留签名 query；相同 ref 合并时优先首个非空标题，最后才使用 host。hash 正确不代表授权：提案／UI 只解析同 owner 成功 committed 工具来源。
 
-find_cover 的即时原生来源列表以精确 sourceRef+URL 配对授权此次下载；结果、来源、候选一起成为 canonical 成功历史后才授权其他操作。只允许授权搜索来源及从该页面本地提取的一层显式图片，不猜 URL、不递归抓取。`AIImageOrigin` 为 web/generated/currentCover/unknown；缺少实际 producer 证据保持 unknown。
+search_cover 的即时原生来源列表以精确 sourceRef+URL 配对授权此次下载；结果、来源、候选一起成为 canonical 成功历史后才授权其他操作。只允许授权搜索来源及从该页面本地提取的一层显式图片，不猜 URL、不递归抓取。`AIImageOrigin` 为 web/generated/currentCover/unknown；缺少实际 producer 证据保持 unknown。
 
-下载使用普通 ephemeral URLSession/ATS／默认系统信任和 routing；不带供应商凭证、cookies 或应用 DNS/IP 策略。没有后缀、MIME 白名单、50 MiB header／stream／makeCover 输入门槛，也不在早期前缀识别失败时拒绝。完整响应下载到系统暂存文件后，以完成的 ImageIO 解码判断可用性；find_cover 对非图片来源可本地提取一层页面声明图片；完整下载不等于给模型读取网页正文。缩略图与用户封面输出下采样政策保留，工具适配使用实际资产 MIME，不猜测格式。未实施真实供应商或设备网络验收。
+下载使用普通 ephemeral URLSession/ATS／默认系统信任和 routing；不带供应商凭证、cookies 或应用 DNS/IP 策略。没有后缀、MIME 白名单、50 MiB header／stream／makeCover 输入门槛，也不在早期前缀识别失败时拒绝。完整响应下载到系统暂存文件后，以完成的 ImageIO 解码判断可用性；search_cover 对非图片来源可本地提取一层页面声明图片；完整下载不等于给模型读取网页正文。缩略图与用户封面输出下采样政策保留，工具适配使用实际资产 MIME，不猜测格式。未实施真实供应商或设备网络验收。
 
-封面提取和 Referer、限额、解码与取消的现行规则见[封面来源页面图片提取](cover-fetch.md)。未新增通用图片 MIME、后缀或字节数门槛；find_cover 的尺寸启发式不扩展到生图。
+封面提取和 Referer、限额、解码与取消的现行规则见[封面来源页面图片提取](cover-fetch.md)。未新增通用图片 MIME、后缀或字节数门槛；search_cover 的尺寸启发式不扩展到生图。
 
 ### 组织操作
 
@@ -125,7 +126,7 @@ canonical 结果保存原始 scopeRef 和提案内容；本次复核读取棚架
 
 统一会话、资产与结果应用的真实运行证据集中在[验证记录](../engineering/verification.md)，不以旧架构的通过记录代替当前实现。
 
-`rg` 的 partial 表示覆盖不完整，已返回命中的来源仍有效；来源解析仅对 rg 接受 partial，保留既有 owner、范围和 sourceRef 完整性校验。文本/网页来源及图片来源的历史查询按实际操作需要执行，不在启动恢复卡片。
+`search_text` 的 partial 表示覆盖不完整，已返回命中的来源仍有效；来源解析仅对 search_text 接受 partial，保留既有 owner、范围和 sourceRef 完整性校验。文本/网页来源及图片来源的历史查询按实际操作需要执行，不在启动恢复卡片。
 
 ## 消息投影与呈现
 

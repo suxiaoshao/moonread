@@ -1,4 +1,8 @@
+import MoonreadDataTypes
+@testable import MoonreadReader
+import MoonreadLibrary
 @testable import MoonreadAI
+import MoonreadCoreBindings
 import AISDKProvider
 import AISDKProviderUtils
 import Litext
@@ -122,6 +126,66 @@ final class AIConversationProjectionAgentRuntimeTests: AgentRuntimeFixture {
 }
 
 final class AIToolHistoryPresentationTests: XCTestCase {
+  func testSingleToolAndReasoningStayInSeparateRows() {
+    let blocks = AIProcessBlock.project([
+      .init(id: "reasoning", kind: .reasoning),
+      .init(id: "tool", kind: .tool),
+    ])
+
+    XCTAssertEqual(blocks.map { $0.items.map(\.id) }, [["reasoning"], ["tool"]])
+  }
+
+  func testOnlyConsecutiveToolsAreGroupedAcrossReasoningAndMessages() {
+    let blocks = AIProcessBlock.project([
+      .init(id: "first", kind: .tool), .init(id: "second", kind: .tool),
+      .init(id: "reasoning", kind: .reasoning), .init(id: "another-reasoning", kind: .reasoning),
+      .init(id: "third", kind: .tool), .init(id: "fourth", kind: .tool),
+      .init(id: "reply", kind: .text), .init(id: "fifth", kind: .tool),
+      .init(id: "follow-up", kind: .input), .init(id: "sixth", kind: .tool),
+      .init(id: "seventh", kind: .tool),
+    ])
+
+    XCTAssertEqual(blocks.map { $0.items.map(\.id) }, [
+      ["first", "second"], ["reasoning"], ["another-reasoning"], ["third", "fourth"],
+      ["reply"], ["fifth"], ["follow-up"], ["sixth", "seventh"],
+    ])
+  }
+
+  func testNotesGroupAtFirstSuggestionAndCountOnlyPendingSelections() {
+    func result(_ id: String, _ turn: String, _ body: AIResultValue.Body) -> AIResultValue {
+      .init(id: id, sessionID: "session", entryID: id, callID: id, turn: turn, sequence: 0, body: body)
+    }
+    let note: AIResultValue.Body = .note(.init(proposalRef: "note", bookRef: "b:fixture",
+      kind: .note, startUtf8: 0, endUtf8: 1, note: "Comment"))
+    let bookmark: AIResultValue.Body = .note(.init(proposalRef: "bookmark", bookRef: "b:fixture",
+      kind: .bookmark, startUtf8: 0, endUtf8: 0, note: ""))
+    var turn = AIConversationTurn(id: "turn")
+    turn.results = [
+      result("books", turn.id, .bookList([])), result("note", turn.id, note),
+      result("metadata", turn.id, .metadata(.init(proposalRef: "meta", bookRef: "b:fixture"))),
+      result("bookmark", turn.id, bookmark),
+    ]
+    let rows = AIMessageRow.project(turn, active: false, confirmations: [], expanded: false)
+    XCTAssertEqual(rows.map(\.id), ["result/books", "turn/note-suggestions", "result/metadata"])
+    guard rows.indices.contains(1), case .noteSuggestions(let group) = rows[1].content else {
+      return XCTFail("Missing note group")
+    }
+    XCTAssertEqual(group.map(\.id), ["note", "bookmark"])
+
+    var next = AIConversationTurn(id: "next")
+    next.results = [result("next-note", next.id, note)]
+    XCTAssertEqual(AIMessageRow.project(next, active: false, confirmations: [], expanded: false).map(\.id),
+                   ["next/note-suggestions"])
+
+    let counts = AINoteReviewCounts([
+      .init(draft: "selected"), .init(draft: "unselected", selected: false),
+      .init(draft: "", status: .existingBookmark), .init(draft: "", status: .saved),
+      .init(draft: "", status: .unavailable("Unavailable")),
+    ])
+    XCTAssertEqual(counts.pending, 2)
+    XCTAssertEqual(counts.selected, 1)
+  }
+
   @MainActor func testStoredMarkResultsWithRetiredFieldsDecodeAndOpen() async throws {
     let stored = [
       #"{"markRef":"old-mark","deleted":true}"#,
@@ -131,11 +195,13 @@ final class AIToolHistoryPresentationTests: XCTestCase {
       let bytes = Data(json.utf8)
       XCTAssertNoThrow(try JSONDecoder().decode(AIMarkResult.self, from: bytes))
       let payload = try JSONDecoder().decode(JSONValue.self, from: bytes)
-      let item = AIProcessItem(id: "mark", kind: .tool, name: "get_mark",
+      let item = AIProcessItem(id: "mark", kind: .tool, name: "list_marks",
         output: .object(["status": .string("ok"), "data": payload]))
       let detail = AIToolResultDetails(item: item, outcome: .completed, hasReplyResult: false)
       XCTAssertTrue(detail.opensDetail)
-      _ = AIToolDetailView(item: item, result: detail, conversationID: nil).body
+      _ = AIToolDetailView(item: item, result: detail, conversationID: nil) { _ in
+        AnyView(EmptyView())
+      }.body
     }
   }
 
@@ -146,13 +212,13 @@ final class AIToolHistoryPresentationTests: XCTestCase {
       #"{"status":"ok","data":{"bookRef":"b","outlineComplete":true,"items":[{"chapterRef":"chapter","title":"Earlier chapter","level":1,"range":{"startUtf8":0,"endUtf8":10},"wordCount":2,"countComplete":true}]}}"#.utf8))
     let readInput: JSONValue = .object(["bookRef": .string("b"), "chapterRef": .string("chapter"),
                                        "maxBytes": .number(99), "cursor": .string("hidden")])
-    let search = AIProcessItem(id: "search", kind: .tool, name: "search_books", output: bookOutput,
+    let search = AIProcessItem(id: "search", kind: .tool, name: "find_books", output: bookOutput,
                                callSequence: 1, resultSequence: 2)
-    let chapters = AIProcessItem(id: "chapters", kind: .tool, name: "get_chapters", output: chapterOutput,
+    let chapters = AIProcessItem(id: "chapters", kind: .tool, name: "list_chapters", output: chapterOutput,
                                  callSequence: 3, resultSequence: 5)
-    let parallel = AIProcessItem(id: "parallel", kind: .tool, name: "read", input: readInput,
+    let parallel = AIProcessItem(id: "parallel", kind: .tool, name: "read_text", input: readInput,
                                  callSequence: 3)
-    let later = AIProcessItem(id: "later", kind: .tool, name: "read", input: readInput, callSequence: 6)
+    let later = AIProcessItem(id: "later", kind: .tool, name: "read_text", input: readInput, callSequence: 6)
     let names = AIToolRequestNames.preceding([search, chapters, parallel, later])
     let request = { (item: AIProcessItem, names: AIToolRequestNames) in
       AIToolResultDetails(item: item, outcome: .completed, hasReplyResult: false, names: names).request.map(\.text)
@@ -166,7 +232,7 @@ final class AIToolHistoryPresentationTests: XCTestCase {
   func testChapterResultKeepsZeroWordChapterAndOmitsVolumeCount() throws {
     let output = try JSONDecoder().decode(JSONValue.self, from: Data(
       #"{"status":"ok","data":{"bookRef":"b","outlineComplete":true,"items":[{"chapterRef":"vol","title":"Volume","level":0,"range":{"startUtf8":0,"endUtf8":10},"wordCount":0,"countComplete":true},{"chapterRef":"ch","parentChapterRef":"vol","title":"Chapter","level":1,"range":{"startUtf8":1,"endUtf8":10},"wordCount":0,"countComplete":true}]},"page":{"complete":false}}"#.utf8))
-    let item = AIProcessItem(id: "chapters", kind: .tool, name: "get_chapters",
+    let item = AIProcessItem(id: "chapters", kind: .tool, name: "list_chapters",
                              input: .object(["limit": .number(2)]), output: output)
     let detail = AIToolResultDetails(item: item, outcome: .completed, hasReplyResult: false)
     let rows = try XCTUnwrap(detail.sections.first).rows
@@ -187,7 +253,7 @@ final class AIToolHistoryPresentationTests: XCTestCase {
         "range":{"startUtf8":1,"endUtf8":2},"sourceRef":"s"}],"coverage":[\(coverage)],"truncated":true},
         "page":{"complete":false}}
       """
-      let item = AIProcessItem(id: "rg", kind: .tool, name: "rg",
+      let item = AIProcessItem(id: "search_text", kind: .tool, name: "search_text",
         input: .object(["query": .string("text"), "bookRefs": .array([.string("a"), .string("b")])]),
         output: try JSONDecoder().decode(JSONValue.self, from: Data(saved.utf8)))
       return AIToolResultDetails(item: item, outcome: .completed, hasReplyResult: false)
@@ -231,7 +297,7 @@ final class AIToolHistoryPresentationTests: XCTestCase {
       "range": .object(["startUtf8": .number(0), "endUtf8": .number(Double(text.utf8.count))]),
       "text": .string(text)
     ])])
-    let item = AIProcessItem(id: "read", kind: .tool, name: "read", output: output)
+    let item = AIProcessItem(id: "read_text", kind: .tool, name: "read_text", output: output)
     let detail = AIToolResultDetails(item: item, outcome: .completed, hasReplyResult: false)
     XCTAssertEqual(detail.state, .available)
     XCTAssertEqual(detail.sections.flatMap(\.rows).map(\.text), [text])
@@ -302,6 +368,88 @@ final class AIConversationProjectionAIReadingMoonTests: AIReadingMoonFixture {
 }
 
 final class AIConversationProjectionConversationTests: ConversationFixture {
+  func testCompletedTurnAutomaticallyCollapsesItsProcessAndKeepsTheReply() throws {
+    let (conversation, entry) = runningProcessTurn()
+    XCTAssertEqual(processToggle(in: conversation), true)
+    XCTAssertTrue(hasReasoning(in: conversation))
+    let reply = try XCTUnwrap(conversation.messageRows.first { $0.nativeText != nil })
+
+    setProcessOutcome(.completed, for: conversation, entry: entry)
+
+    XCTAssertEqual(processToggle(in: conversation), false)
+    XCTAssertFalse(hasReasoning(in: conversation))
+    XCTAssertEqual(conversation.messageRows.first { $0.nativeText != nil }?.id, reply.id)
+  }
+
+  func testCompletedTurnKeepsAnExplicitProcessChoiceUntilReopened() {
+    for expanded in [false, true] {
+      let (conversation, entry) = runningProcessTurn()
+      conversation.toggleProcessItem(.turn(entry.turn))
+      XCTAssertEqual(processToggle(in: conversation), false)
+      if expanded { conversation.toggleProcessItem(.turn(entry.turn)) }
+      XCTAssertEqual(processToggle(in: conversation), expanded)
+
+      setProcessOutcome(.completed, for: conversation, entry: entry)
+
+      XCTAssertEqual(processToggle(in: conversation), expanded)
+      XCTAssertEqual(hasReasoning(in: conversation), expanded)
+      conversation.beginMessagePresentation()
+      XCTAssertEqual(processToggle(in: conversation), false)
+    }
+  }
+
+  func testFailureStopAndConfirmationKeepTheProcessVisible() {
+    for outcome in [AIAgentStatus.failed, .stopped, .waitingConfirmation] {
+      let (conversation, entry) = runningProcessTurn()
+      conversation.toggleProcessItem(.turn(entry.turn))
+      XCTAssertFalse(hasReasoning(in: conversation))
+
+      setProcessOutcome(outcome, for: conversation, entry: entry)
+
+      XCTAssertTrue(hasReasoning(in: conversation), outcome.rawValue)
+      XCTAssertNil(processToggle(in: conversation), outcome.rawValue)
+    }
+  }
+
+  private func runningProcessTurn() -> (AIConversation, AIAgentEntry) {
+    let conversation = AIConversation(.init(id: "conversation", title: "Process"))
+    let entry = AIAgentEntry(
+      sequence: 0, turn: "turn", provider: "fixture", model: "fixture",
+      message: .object(["role": .string("assistant"), "content": .object(["parts": .array([
+        .object(["type": .string("reasoning"), "text": .string("Check the source")]),
+        .object(["type": .string("text"), "text": .string("Answer")]),
+        .object(["type": .string("tool-call"), "toolCallId": .string("call"),
+                 "toolName": .string("search_text"), "input": .object([:])]),
+      ])])]))
+    conversation.head.currentTurn = entry.turn
+    conversation.head.status = .running
+    conversation.running = true
+    conversation.mergeEntries([entry])
+    return (conversation, entry)
+  }
+
+  private func setProcessOutcome(_ outcome: AIAgentStatus, for conversation: AIConversation, entry: AIAgentEntry) {
+    var entry = entry
+    entry.outcome = outcome
+    conversation.head.status = outcome
+    conversation.running = outcome == .waitingConfirmation
+    conversation.mergeEntries([entry])
+  }
+
+  private func processToggle(in conversation: AIConversation) -> Bool? {
+    for row in conversation.messageRows {
+      if case .processToggle(let expanded, _) = row.content { return expanded }
+    }
+    return nil
+  }
+
+  private func hasReasoning(in conversation: AIConversation) -> Bool {
+    conversation.messageRows.contains { row in
+      guard case .block(let block, _, _) = row.content else { return false }
+      return block.items.contains { $0.kind == .reasoning }
+    }
+  }
+
   // S164: 会话搜索只命中可见消息并打开正确历史页，不读未授权私有准备。
   func testConversationSearchMatchesVisibleMessagesAndOpensHistoryWindows() async throws {
     let (service, _, connection, suite) = try await fixture()
@@ -421,10 +569,10 @@ final class AIConversationProjectionConversationTests: ConversationFixture {
 
   // S239: 流式显示单调追加且不拆 Unicode，结束 flush 不丢尾字；固定事件序列，不验证逐帧追赶速度。
   func testStreamDisplayPreservesGraphemesAndFlushesBoundaries() {
-    func row(_ text: String, status: AIAgentStatus = .running) -> AIMessageRow {
-      .init(
+    func row(_ text: String, status: AIAgentStatus = .running) -> AIMessageViewportRow {
+      AIMessageRow(
         id: "text", turnID: "turn",
-        content: .block(.init(items: [.init(id: "text", kind: .text, text: text)]), status))
+        content: .block(.init(items: [.init(id: "text", kind: .text, text: text)]), status)).viewportRow
     }
     let buffer = AIStreamDisplayBuffer()
     let text = "你好👨‍👩‍👧‍👦e\u{301}结束"

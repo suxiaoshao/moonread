@@ -31,7 +31,7 @@
 {% set zh = section.lang == "zh" %}
 <section class="section story" id="features" data-gallery>
 <div class="story-copy"><h2 class="section-title">{% if zh %}一页，调成喜欢的样子。{% else %}Make the page feel right.{% endif %}</h2>
-<p>{% if zh %}调整字体、字号、行距与段间距，也可以导入自己的字体。翻页慢读，或在滚动模式下开启自动阅读。{% else %}Adjust fonts, text size, line spacing, and paragraph spacing—or import your own fonts. Turn pages at your pace, or let the text scroll.{% endif %}</p>
+<p>{% if zh %}调整字体、字号、行距与段间距，也可以导入自己的字体。几套配色各配一种纸面纹理，挑一套顺眼的。翻页慢读，或在滚动模式下开启自动阅读。{% else %}Adjust fonts, text size, line spacing, and paragraph spacing—or import your own fonts. Each color palette comes with its own paper texture. Turn pages at your pace, or let the text scroll.{% endif %}</p>
 <p class="story-note">{% if zh %}宽屏可双页阅读；滚动模式始终单栏。{% else %}Read two pages on wide screens; scrolling stays in one column.{% endif %}</p>
 <div class="scene-choice" hidden role="group" aria-label="{% if zh %}阅读画面{% else %}Reading screenshots{% endif %}"><button type="button" data-scene="R02" aria-pressed="true">{% if zh %}阅读设置{% else %}Typography{% endif %}</button><button type="button" data-scene="R01" aria-pressed="false">{% if zh %}正文{% else %}Reading{% endif %}</button></div></div>
 {{ <screenshot scene="R02" lang={section.lang} label={section.extra.typography_alt} /> }}
@@ -41,19 +41,32 @@
 <p>{% if zh %}让月读把你的 TXT 读给你听，锁屏后也能继续。想边听边看时，当前句子会高亮，跟着声音读下去。{% else %}Have Moonread read your TXT books aloud, even with the screen locked. When you want to follow along, each sentence is highlighted as it is read.{% endif %}</p></div>
 {{ <screenshot scene="R15" lang={section.lang} label={section.extra.listening_alt} /> }}
 </section>
+<section class="section story" id="notes" data-gallery>
+<div class="story-copy"><h2 class="section-title">{% if zh %}画下的句子，都还在。{% else %}Keep the lines that stay with you.{% endif %}</h2>
+<p>{% if zh %}读到喜欢的句子，选中后画线，也可以写下批注。下次读到画线的地方，轻点一下就能看到当时的想法。{% else %}Highlight a passage and add a note. When you come back to it, tap the highlight to see what you wrote.{% endif %}</p>
+<p>{% if zh %}所有笔记按书汇总，可以导出成 Markdown，也可以把摘录连同出处分享出去。{% else %}Notes are gathered by book. Export them as Markdown, or share an excerpt along with where it came from.{% endif %}</p></div>
+{{ <screenshot scene="R06" lang={section.lang} label={section.extra.notes_alt} /> }}
+</section>
 <section class="section story reverse" data-gallery>
 <div class="story-copy"><h2 class="section-title">{% if zh %}换个地方，接着这一段。{% else %}Pick up the story wherever you are.{% endif %}</h2>
-<p>{% if zh %}从小组件、快捷指令或 Siri 回到书中。开启 iCloud 同步后，“我的书架”里的文件与阅读记录分别同步；收到更靠后的进度时，由你决定是否跳过去。{% else %}Return with a widget, Shortcuts, or Siri. With iCloud sync enabled, files in My Library and reading records sync separately. When a later position arrives, you choose whether to jump there.{% endif %}</p>
+<p>{% if zh %}从桌面或锁屏小组件、控制中心、聚焦搜索、快捷指令或 Siri 回到书中。开启 iCloud 同步后，“我的书架”里的文件与阅读记录分别同步；收到更靠后的进度时，由你决定是否跳过去。{% else %}Return from a Home Screen or Lock Screen widget, Control Center, Spotlight, Shortcuts, or Siri. With iCloud sync enabled, files in My Library and reading records sync separately. When a later position arrives, you choose whether to jump there.{% endif %}</p>
 <div class="scene-choice" hidden role="group" aria-label="{% if zh %}续读画面{% else %}Continue reading screenshots{% endif %}"><button type="button" data-scene="R04" aria-pressed="true">{% if zh %}桌面续读{% else %}Widgets{% endif %}</button><button type="button" data-scene="R03" aria-pressed="false">{% if zh %}跨设备进度{% else %}Synced progress{% endif %}</button></div></div>
 {{ <screenshot scene="R04" lang={section.lang} label={section.extra.widget_alt} /> }}
 </section>
-<section class="section story" id="library" data-gallery>
+<section class="section story" id="import">
+<div class="story-copy"><h2 class="section-title">{% if zh %}你的 TXT，放进来就能读。{% else %}Bring your own TXT files.{% endif %}</h2>
+<p>{% if zh %}从「文件」里挑一本或几本导入；在别的 App 收到的书，点分享选月读，就会放进“我的书架”。{% else %}Import one or more books from Files. When a book arrives in another app, share it to Moonread and it lands in My Library.{% endif %}</p>
+<p>{% if zh %}书本来就按文件夹收好了？把整个文件夹添加为书架，子文件夹照原样一层层打开。{% else %}Already keep your books in folders? Add a folder as a shelf and open its subfolders just as they are.{% endif %}</p>
+<p class="story-note">{% if zh %}书多时，在书架的「更多」里建立索引，读过的书会接回之前的进度。{% else %}For a big shelf, build an index from More to bring back your progress in books you’ve already read.{% endif %}</p></div>
+{{ <screenshot scene="R29" lang={section.lang} label={section.extra.import_alt} phone_only={true} /> }}
+</section>
+<section class="section story reverse" id="library" data-gallery>
 <div class="story-copy"><h2 class="section-title">{% if zh %}自己的书，自己整理。{% else %}Your books, your way.{% endif %}</h2>
 <p>{% if zh %}按封面浏览自己的书，书名和阅读进度就在封面下。切到列表可以查看文件来源，也可以把常用的标签和阅读状态筛选存成虚拟书架。{% else %}Browse your books by cover, with titles and reading progress underneath. Switch to a list to see where a file lives, or save a tag and reading-status filter as a virtual shelf.{% endif %}</p>
 <p>{% if zh %}首页区块可以重新排序或隐藏。想腾点空间时，到设置里查看各类内容的占用。点小说详情里的作者名，就能找到书库中同一位作者的其他作品。{% else %}Reorder or hide sections on Home. See what takes up space in Settings. Tap an author’s name in a book’s details to find their other works in your library.{% endif %}</p>
-<p class="story-note">{% if zh %}喜欢的句子可以高亮，点一下回看批注。阅读统计可以按 7 天、月、年或全部查看。{% else %}Tap a highlight to revisit your note, or look back at your reading stats for the week, month, year, or all time.{% endif %}</p>
+<p class="story-note">{% if zh %}阅读统计可以按 7 天、月、年或全部查看。{% else %}Look back at your reading stats for the week, month, year, or all time.{% endif %}</p>
 <p class="story-note"><a href="{{ get_url(path='@/metadata-format.md', lang=section.lang) }}">{% if zh %}在 App 外整理作者、标签与封面：了解小说信息导入导出 →{% else %}Edit authors, tags and covers outside the app: how metadata import and export work →{% endif %}</a></p>
-<div class="scene-choice" hidden role="group" aria-label="{% if zh %}书籍与记录画面{% else %}Books and records screenshots{% endif %}"><button type="button" data-scene="R05" aria-pressed="true">{% if zh %}书架网格{% else %}Shelf grid{% endif %}</button><button type="button" data-scene="R16" aria-pressed="false">{% if zh %}继续阅读{% else %}Continue Reading{% endif %}</button><button type="button" data-scene="R17" aria-pressed="false">{% if zh %}找书{% else %}Find Books{% endif %}</button><button type="button" data-scene="R06" aria-pressed="false">{% if zh %}笔记{% else %}Notes{% endif %}</button><button type="button" data-scene="R07" aria-pressed="false">{% if zh %}统计{% else %}Statistics{% endif %}</button><button type="button" data-scene="R10" aria-pressed="false">{% if zh %}备份{% else %}Backup{% endif %}</button></div></div>
+<div class="scene-choice" hidden role="group" aria-label="{% if zh %}书籍与记录画面{% else %}Books and records screenshots{% endif %}"><button type="button" data-scene="R05" aria-pressed="true">{% if zh %}书架网格{% else %}Shelf grid{% endif %}</button><button type="button" data-scene="R16" aria-pressed="false">{% if zh %}继续阅读{% else %}Continue Reading{% endif %}</button><button type="button" data-scene="R17" aria-pressed="false">{% if zh %}找书{% else %}Find Books{% endif %}</button><button type="button" data-scene="R07" aria-pressed="false">{% if zh %}统计{% else %}Statistics{% endif %}</button><button type="button" data-scene="R10" aria-pressed="false">{% if zh %}备份{% else %}Backup{% endif %}</button></div></div>
 {{ <screenshot scene="R05" lang={section.lang} label={section.extra.library_alt} /> }}
 </section>
 <div class="rule" aria-hidden="true">☾</div>
@@ -92,7 +105,7 @@
 </details>
 <details>
 <summary>{% if zh %}小说信息和阅读数据备份有什么区别？{% else %}How do metadata files differ from reading-data backups?{% endif %}</summary>
-<p>{% if zh %}小说信息清单用于整理作者、标签、简介和封面。阅读数据备份保存进度、书签、批注与统计。导入备份前可以预览哪些书会更新；确认后可以继续读书，稍后回来看结果。{% else %}Metadata files help you edit authors, tags, descriptions, and covers. Reading-data backups keep positions, bookmarks, notes, and statistics. Preview which books will change, then return to reading while the backup imports.{% endif %}</p>
+<p>{% if zh %}小说信息清单用于整理作者、标签、简介和封面。阅读数据备份保存进度、书签、批注与统计，也可以交给快捷指令定期自动备份。导入备份前可以预览哪些书会更新；确认后可以继续读书，稍后回来看结果。{% else %}Metadata files help you edit authors, tags, descriptions, and covers. Reading-data backups keep positions, bookmarks, notes, and statistics, and Shortcuts can make them on a schedule. Preview which books will change, then return to reading while the backup imports.{% endif %}</p>
 {{ <screenshot scene="R19" lang={section.lang} label={section.extra.backup_preview_alt} phone_only={true} /> }}
 </details>
 <details>

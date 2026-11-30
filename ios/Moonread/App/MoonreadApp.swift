@@ -1,49 +1,15 @@
+import MoonreadSettings
+import MoonreadReader
+import MoonreadDesign
+import MoonreadData
+import MoonreadLibrary
+import MoonreadDataTypes
+import MoonreadCoreBindings
 import MoonreadAI
 import SwiftUI
 import CoreSpotlight
 import UIKit
 import CloudKit
-
-@MainActor @Observable final class AIHost {
-    private let defaults: UserDefaults
-    let availability: AIAvailability
-    private(set) var runtime: AIService?
-
-    init() {
-        defaults = AIAvailability.applicationDefaults
-        availability = AIAvailability(defaults: defaults)
-    }
-
-    func activate() -> AIService? {
-        guard availability.isAvailable else { return nil }
-        if let runtime { return runtime }
-        let service = AIService(defaults: defaults, availability: availability)
-        runtime = service
-        return service
-    }
-
-    var connectionCount: Int {
-        runtime?.providers.connections.count ?? AIConnectionService.storedConnections(defaults).count
-    }
-}
-
-struct AIEntry<Content: View>: View {
-    @Environment(AIHost.self) private var host
-    var active = true
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        Group {
-            if host.availability.isAvailable {
-                if let runtime = host.runtime { content().environment(runtime) }
-                else if active { ProgressView() }
-            }
-        }
-        .task(id: active && host.availability.isAvailable) {
-            if active { _ = host.activate() }
-        }
-    }
-}
 
 @main
 struct MoonreadApp: App {
@@ -52,7 +18,9 @@ struct MoonreadApp: App {
     @State private var themes = ThemeStore()
     @State private var readerSettings = ReaderSettingsStore.shared
     @State private var cloud = CloudStore()
-    @State private var ai = AIHost()
+    @State private var ai = AIHost { defaults, availability in
+        makeAppAIService(defaults: defaults, availability: availability)
+    }
     @State private var tipJar = TipJar()
     private enum Startup {
         case preparing, failed(String), ready
@@ -189,6 +157,7 @@ struct MoonreadApp: App {
     private var indexedAppContent: some View {
         MoonreadRoot(library: library, themes: themes, defersIntroduction: showsUpgradeNotice)
             .environment(cloud).environment(ai).environment(tipJar).environment(readerSettings)
+            .metadataCoverPresentation()
             .task { await tipJar.listenForTransactions() }
             .task {
                 library.startCloudDiscovery()
@@ -357,7 +326,7 @@ struct MoonreadApp: App {
                     await runtime.load()
                     try await runtime.seedStoreShotRecap(fixture)
                     library.shell.selectedTab = .conversations
-                case .widget: break
+                case .widget, .txtImport: break
                 default:
                     let fixture = try StoreShotFixture.localized(StoreShotCapture.requested!.language)
                     guard let entry = try await library.service.libraryEntries(LibraryLocation(shelfID: "builtin"))
@@ -685,25 +654,7 @@ private struct MoonLaunchCover: View {
 
 
 /// Acquire synchronously on the background transition; release after saving or system expiration.
-@MainActor enum BackgroundSave {
-    static func perform(name: String, operation: @escaping @MainActor () async -> Void) {
-        let assertion = Assertion(name: name)
-        Task { defer { assertion.end() }; await operation() }
-    }
-    @MainActor private final class Assertion {
-        private var identifier = UIBackgroundTaskIdentifier.invalid
-        init(name: String) {
-            identifier = UIApplication.shared.beginBackgroundTask(withName: name) { @Sendable [weak self] in
-                Task { @MainActor [weak self] in self?.end() }
-            }
-        }
-        func end() {
-            guard identifier != .invalid else { return }
-            let active = identifier; identifier = .invalid
-            UIApplication.shared.endBackgroundTask(active)
-        }
-    }
-}
+
 
 /// One owner per source stack: selection replaces tabs; reading keeps them hidden.
 private struct LibrarySourceTabVisibility: ViewModifier {

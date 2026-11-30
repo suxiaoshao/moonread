@@ -28,22 +28,22 @@
 
 ## 数据契约
 
-实现位于 `crates/moonread-core/src/reading/progressive/`；SQLite 的 `import_jobs` 和 `import_chapters` 保存正文准备状态与自动章节；人工目录覆盖独立保存。schema 版本见[当前存储](../data/README.md#当前实际存储)。每个文件的任务描述携带自身根授权与相对路径，不再依赖一个全局目录授权。发布后格式变化通过逐级迁移处理，保留既有任务与来源授权。
+Rust 的[流式文本处理](../../../crates/moonread-core/src/reading/compute.rs)负责解码、分块、识别章节与计算正文身份。Swift 的 [IndexImport](../../../ios/Packages/MoonreadData/Sources/MoonreadData/IndexImport.swift) 管理任务、读取恢复所需的已提交前缀，调用 Rust 步进并在事务中提交结果。索引库的 `import_jobs` 和 `import_chapters` 分别保存任务状态与暂存的自动章节，人工目录覆盖独立保存。schema 版本见[当前存储](../data/README.md#当前实际存储)。每个文件的任务描述携带自身根授权与相对路径。发布后格式变化通过逐级迁移处理，保留既有任务与来源授权。
 
 | 类型/字段 | 当前含义 |
 | --- | --- |
 | `ImportControl` | 稳定书籍/任务 ID、代次和独立原子取消标记 |
 | `ReadingSnapshot.book` | 当前可用文本的元数据；`byteCount`、`chunkCount` 在完成前表示已提交前缀 |
-| `hasStarted` | Rust 根据正式阅读活动判断是否从正文续读，区分封面与正文位置 0；隐藏最近阅读不重置此状态 |
+| `hasStarted` | Swift 数据层根据正式阅读活动判断是否从正文续读，区分封面与正文位置 0；隐藏最近阅读不重置此状态 |
 | `generation` | 每次继续准备递增，旧 worker 不能发布到新代次 |
 | `phase` | `Preparing / Importing / Finalizing / Complete / Paused / Failed` |
 | `canRead` | 已有可见正文；与是否完成分开表达 |
 | `sourceBytesRead / sourceByteCount` | 源文件处理进度，与规范 UTF-8 位置区分 |
-| `ReadingFrame` | 同一个短读事务内取得快照、邻近正文块及 `isEndOfBook` |
+| `ReadingFrame` | 由 Swift 数据层在同一个短读事务内取得快照、邻近正文块及 `isEndOfBook` |
 
 新任务提前分配 UUID；内部 `pending:` 内容标识不会作为 SHA 暴露。完成后新内容原地成为正式书籍；若 SHA 已存在，任务映射到正式书籍，当前阅读会话 ID 保持稳定。`isEndOfBook` 只有在完成且窗口包含真正尾部时才成立。
 
-任务有明确的持有期：Swift 阅读会话持有 `ReadingLease`，后台 worker 也独立持有任务。两者均释放后，Rust 在事务中把文件引用转到正式内容，删除已完成的临时别名及任务行；正式正文、SHA 阅读数据不删除。首次导入产生的正式书籍只删除任务行。任务完成和会话释放只回收当前已转正且无 lease 的任务；全局 pending 恢复与 reclaim 在本地首页建立后启动一次，不放在首次阅读查询中。恢复前 pending 仍可查询，用户数据转正成功后才回收。
+Swift 阅读会话持有 `ReadingLease`，后台 worker 也独立持有任务。两者均释放且用户数据转正后，`AppDataService.reclaimReleasedImport` 交给 `IndexImport` 在 Swift 数据层事务中回收，将文件引用转到正式内容并删除已完成的临时别名和任务行。首次导入产生的正式书籍只删除任务行，正式正文和 SHA 阅读数据继续保留。任务完成和会话释放只回收当前已转正且无 lease 的任务。全局 pending 恢复与回收在本地首页建立后启动一次，首次阅读查询可照常读取仍待转正的 pending 内容。
 
 本机来源描述 `import_origin` 和当前草稿指针 `file_import_draft` 随任务事务写入，回收任务时级联清理。1.6 升级提交后清除对应旧 Defaults 键，若退出发生在两者之间，下次只补清理。暂停、失败任务及尚未完成用户数据归属的任务保留，不能当作无用缓存删除。阅读页上方打开设置不会结束阅读持有期。 用户选择的解码策略通过 `source-decoding/<rawSHA>` 保存，任务描述冻结实际采用的策略；回收后重新打开由同一同步 resolver 按原始 SHA 读取选择，文件行只描述缓存策略。
 
