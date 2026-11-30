@@ -861,7 +861,8 @@ public struct ReaderPage: View {
                     if listening.active {
                         ReaderListeningCompact(session: listening, expand: { sendTool(.expand, from: context) },
                             resume: { sendTool(.startListening, from: context) },
-                            pause: { sendTool(.pauseListening, from: context) }, stop: { sendTool(.stopListening, from: context) }) {
+                            pause: { sendTool(.pauseListening, from: context) }, stop: { sendTool(.stopListening, from: context) },
+                            skip: { sendTool(.skipListening($0), from: context) }) {
                                 listeningPositionActions(snapshot)
                             }
                     } else { listeningContent(listening, snapshot: snapshot, expanded: false) }

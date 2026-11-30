@@ -117,6 +117,111 @@ import UIKit
         XCTAssertTrue(audio.finished)
     }
 
+    func testPreviousSentenceUsesSourceBeforeAnUnheardMidSentenceStart() async throws {
+        let (root, service, core, _, _, _, suite) = try singleBookFixture()
+        defer { try? FileManager.default.removeItem(at: root); UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let firstHeading = "第一章 合成\n"
+        let first = firstHeading + String(repeating: "甲", count: 650) + "。\n"
+        let separator = String(repeating: " \n", count: 40_000)
+        let second = "第二章 合成\n这是当前句的后半。\n"
+        let file = root.appendingPathComponent("listening-skip.txt")
+        try (first + separator + second).write(to: file, atomically: true, encoding: .utf8)
+        let book = try importBookFixture(core, filePath: file.path, title: "Synthetic")
+        let lease = try await service.openReading(book.id, diagnostic: nil)
+        defer { Task { await service.releaseReading(lease.id) } }
+        let provider = ListeningTextProvider(service: service)
+        let middle = UInt64((first + separator + "第二章 合成\n这是").utf8.count)
+        let reading = try await provider.next(bookID: lease.id, offset: middle, paragraphStart: false, indent: .smart)
+        let spoken = try XCTUnwrap(reading.segment)
+        let heading = try await provider.adjacent(.backward, to: spoken, bookID: lease.id, indent: .smart)
+        let headingUnit = try XCTUnwrap(heading.segment)
+        XCTAssertEqual(headingUnit.start, UInt64((first + separator).utf8.count))
+        let previous = try await provider.adjacent(.backward, to: headingUnit, bookID: lease.id, indent: .smart)
+        let previousUnit = try XCTUnwrap(previous.segment)
+        XCTAssertEqual(previousUnit.start, UInt64(firstHeading.utf8.count + 500 * "甲".utf8.count))
+        let firstPart = try await provider.adjacent(.backward, to: previousUnit, bookID: lease.id, indent: .smart)
+        XCTAssertEqual(firstPart.segment?.start, UInt64(firstHeading.utf8.count))
+    }
+
+    func testSentenceSkipAccumulatesDuringResolutionAndKeepsAudioSession() async throws {
+        let suite = "ListeningSkip.\(UUID())", defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("synthetic", forKey: "Moonread.listening.voice")
+        let audio = FakeListeningAudio()
+        let labels = ["甲。", "乙。", "丙。", "丁。", "戊。"]
+        let step = UInt64(labels[0].utf8.count)
+        func unit(_ index: Int) -> ListeningRead {
+            guard labels.indices.contains(index) else { return ListeningRead(segment: nil, atEnd: true) }
+            return ListeningRead(segment: SpeechSegment(text: ReadingText(text: labels[index], sourceStart: UInt64(index) * step),
+                readingKey: nil, atBookStart: index == 0, atBookEnd: index == labels.count - 1), atEnd: false)
+        }
+        var directions: [ReadingDirection] = []
+        let entered = expectation(description: "held skip started")
+        let returned = expectation(description: "held skip returned after cancellation")
+        let gate = SourceReadinessGate(entered: entered)
+        var holdSkip = false
+        func expectQueue(_ description: String) -> XCTestExpectation {
+            let ready = expectation(description: description)
+            audio.enqueued = { [weak audio] in if audio?.items.count == 2 { ready.fulfill() } }
+            return ready
+        }
+        let session = ListeningSession(defaults: defaults, context: {
+            ListeningContext(bookID: "fixture", readingKey: nil, generation: 1, offset: 0, indent: .original, title: "", chapter: "")
+        }, read: { _, offset, _ in unit(Int(offset / step)) },
+        adjacent: { _, direction, segment in
+            directions.append(direction)
+            if holdSkip {
+                await gate.wait()
+                returned.fulfill()
+            }
+            return unit(Int(segment.start / step) + (direction == .forward ? 1 : -1))
+        }, position: { _ in }, flush: {}, readabilityChanged: {}, admission: { .allowed }, voiceAvailable: { _ in true }, audio: { audio })
+        session.setTimer(15)
+        let initial = expectQueue("initial speech queue")
+        session.start()
+        await fulfillment(of: [initial], timeout: 2)
+        let old = try XCTUnwrap(audio.items.first)
+        let deadline = session.deadline
+        audio.event?(.began(old.id))
+        XCTAssertFalse(session.canSkip(.backward))
+        session.userNavigated()
+        let skipped = expectQueue("settled skip queue")
+        session.skip(.forward)
+        session.skip(.forward)
+        session.skip(.forward)
+        session.skip(.backward)
+        await fulfillment(of: [skipped], timeout: 2)
+        XCTAssertEqual(audio.items.first?.text, labels[2])
+        XCTAssertEqual(directions, [.forward, .forward, .forward, .backward])
+        XCTAssertEqual(Array(audio.spoken.dropFirst(2)).first, labels[2])
+        XCTAssertEqual(audio.deactivations, 0)
+        XCTAssertEqual(session.safeOffset, 2 * step)
+        XCTAssertEqual(session.following, .detached)
+        XCTAssertEqual(session.deadline, deadline)
+        audio.event?(.range(old.id, NSRange(location: 0, length: 1)))
+        XCTAssertEqual(session.safeOffset, 2 * step)
+
+        session.pause()
+        session.skip(.backward)
+        await awaitState { session.safeOffset == step }
+        XCTAssertEqual(session.phase, .paused)
+        XCTAssertTrue(audio.items.isEmpty)
+
+        let resumed = expectQueue("resumed speech queue")
+        session.start()
+        await fulfillment(of: [resumed], timeout: 2)
+        holdSkip = true
+        session.skip(.forward)
+        await fulfillment(of: [entered], timeout: 2)
+        audio.event?(.interrupted)
+        await gate.release()
+        await fulfillment(of: [returned], timeout: 2)
+        XCTAssertEqual(session.phase, .paused)
+        XCTAssertEqual(session.safeOffset, step)
+        XCTAssertTrue(audio.items.isEmpty)
+        session.end()
+    }
+
     func testReaderCheckpointsKeepAudioAnchorAcrossBrowsingWindowsAndStop() async throws {
         let (root, service, core, _, _, _, suite) = try singleBookFixture()
         defer { try? FileManager.default.removeItem(at:root); UserDefaults.standard.removePersistentDomain(forName:suite) }
@@ -437,9 +542,14 @@ import UIKit
     var items: [Item] = []
     var enqueued: (() -> Void)?
     var finished = false
+    var deactivations = 0
+    var spoken: [String] = []
     func activate() throws { finished = false }
-    func speak(id: UUID, text: String, voice: String, rate: Float) { items.append(Item(id: id, text: text)); enqueued?() }
-    func silence() { items.removeAll() }
+    func speak(id: UUID, text: String, voice: String, rate: Float) {
+        items.append(Item(id: id, text: text)); spoken.append(text); enqueued?()
+    }
+    func discardUtterances() { items.removeAll() }
+    func silence() { discardUtterances(); deactivations += 1 }
     func publish(_ metadata: ListeningMetadata, playing: Bool) { }
     func finish() { silence(); finished = true }
 }

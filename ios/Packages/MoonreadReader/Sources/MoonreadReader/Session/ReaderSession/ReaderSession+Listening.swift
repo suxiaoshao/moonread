@@ -125,6 +125,8 @@ extension ReaderSession {
                 offset: anchor, indent: settings?.indent ?? .original, title: snapshot.book.title, chapter: chapter?.title ?? "")
         }, read: { context, offset, beginning in
             try await provider.next(bookID: context.bookID, offset: offset, paragraphStart: beginning, indent: context.indent)
+        }, adjacent: { context, direction, current in
+            try await provider.adjacent(direction, to: current, bookID: context.bookID, indent: context.indent)
         }, position: { [weak self] offset in
             guard let self, !isLeaving else { return }
             commitListeningPosition(offset)
