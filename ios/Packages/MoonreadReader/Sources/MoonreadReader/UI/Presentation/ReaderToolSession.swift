@@ -15,6 +15,7 @@ import AVFoundation
         case noteChanged(NoteEditorModel?)
         case showVoices(Bool)
         case startListening, pauseListening, stopListening
+        case skipListening(ReadingDirection)
         case startAutomatic, pauseAutomatic, showAutomaticControls, endAutomatic
         case systemRequest, sourceChanged, backgrounded
         case encode(String?)
@@ -154,6 +155,9 @@ import AVFoundation
             if player.active, render.expanded { collapse() }
         case .pauseListening:
             reader?.pauseListening()
+        case .skipListening(let direction):
+            sampleNativePresentation()
+            reader?.activeListening?.skip(direction)
         case .stopListening:
             reader?.stopListening()
             if render.compact == .listening { hideAccessory() }

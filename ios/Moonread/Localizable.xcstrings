@@ -5025,6 +5025,8 @@
     "前往": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Go"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "前往"}}}},
     "上一章": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Previous chapter"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "上一章"}}}},
     "下一章": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Next chapter"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "下一章"}}}},
+    "上一句": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Previous sentence"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "上一句"}}}},
+    "下一句": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Next sentence"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "下一句"}}}},
     "返回上个位置": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Go back"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "返回上個位置"}}}},
     "前进": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Go forward"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "前進"}}}},
     "跳转历史": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Jump History"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "跳轉歷史"}}}},

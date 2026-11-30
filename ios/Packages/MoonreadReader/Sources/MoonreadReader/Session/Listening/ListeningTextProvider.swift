@@ -9,6 +9,8 @@ struct SpeechSegment: Sendable {
     let text: ReadingText
     let readingKey: ReadingKey?
     var chapter: ChapterInfo? = nil
+    var atBookStart = false
+    var atBookEnd = false
     var start: UInt64 { text.firstVisibleOffset ?? text.sourceStart }
     var end: UInt64 { text.sourceEnd }
     func sourceRange(_ range: NSRange) -> SourceSpan? {
@@ -34,9 +36,17 @@ actor ListeningTextProvider {
     private var window: ReadingWindow?
     private var bookID: String?
     private var identity: ReadingKey?
+    private var projection: (indent: ReadingIndent, text: ReadingText)?
     init(service: any ReaderDataAccess) { self.service = service }
 
     func next(bookID: String, offset: UInt64, paragraphStart: Bool, indent: ReadingIndent) async throws -> ListeningRead {
+        let result = try await readUnit(bookID: bookID, offset: offset, paragraphStart: paragraphStart, indent: indent)
+        guard let segment = result.segment else { return result }
+        // Read chapter metadata once per queued unit, never from a word callback.
+        return try await resolved(segment, bookID: bookID)
+    }
+
+    private func readUnit(bookID: String, offset: UInt64, paragraphStart: Bool, indent: ReadingIndent) async throws -> ListeningRead {
         var offset = offset
         while true {
             try Task.checkCancellation()
@@ -44,14 +54,18 @@ actor ListeningTextProvider {
                 let frame = try await service.frame(bookID, offset: offset)
                 try Task.checkCancellation()
                 window = ReadingWindow(frame: frame); self.bookID = bookID; identity = frame.snapshot.book.readingKey
+                projection = nil
             }
             guard let window, window.status == .ready || window.status == .end else {
                 return ListeningRead(segment: nil, atEnd: window?.isEndOfBook == true)
             }
-            if var segment = Self.segment(in: window, at: offset, paragraphStart: paragraphStart, indent: indent, identity: identity) {
-                // Resolve ahead with the bounded speech unit, never from a word
-                // callback or from the user's independently browsed chapter.
-                segment.chapter = try await service.chapter(bookID: bookID, offset: segment.start)
+            let text: ReadingText
+            if let projection, projection.indent == indent { text = projection.text }
+            else {
+                text = ReadingText(window, indent: indent)
+                projection = (indent, text)
+            }
+            if let segment = Self.segment(in: text, window: window, at: offset, paragraphStart: paragraphStart, identity: identity) {
                 return ListeningRead(segment: segment, atEnd: false)
             }
             if window.isEndOfBook { return ListeningRead(segment: nil, atEnd: true) }
@@ -62,9 +76,91 @@ actor ListeningTextProvider {
         }
     }
 
+    func adjacent(_ direction: ReadingDirection, to current: SpeechSegment, bookID: String,
+                  indent: ReadingIndent) async throws -> ListeningRead {
+        if direction == .forward {
+            if current.atBookEnd { return ListeningRead(segment: nil, atEnd: true) }
+            return try await next(bookID: bookID, offset: current.end, paragraphStart: false, indent: indent)
+        }
+        if current.atBookStart || current.start == 0 { return ListeningRead(segment: nil, atEnd: true) }
+        return try await previous(bookID: bookID, before: current.start, indent: indent)
+    }
+
+    private func previous(bookID: String, before offset: UInt64, indent: ReadingIndent) async throws -> ListeningRead {
+        // Walk by source windows until the candidate has a real paragraph start.
+        // Replaying the shared splitter from there also handles starts in the
+        // middle of a sentence and capped speech units in long paragraphs.
+        var probe = offset - 1
+        var limit = offset
+        var replayLimit: UInt64?
+        while true {
+            let frame = try await service.extensionFrame(bookID, cursor: probe, direction: .backward, retaining: nil)
+            try Task.checkCancellation()
+            let window = ReadingWindow(frame: frame)
+            if window.status == .beginning { break }
+            guard window.status == .ready || window.status == .end else {
+                return ListeningRead(segment: nil, atEnd: false)
+            }
+            let projection = ReadingText(window, indent: indent)
+            for paragraph in window.paragraphs.reversed() {
+                guard paragraph.startUtf8 < limit, paragraph.kind != .blank else { continue }
+                if paragraph.continuation {
+                    replayLimit = replayLimit ?? limit
+                    break
+                }
+                if let end = replayLimit {
+                    if let candidate = try await replay(bookID: bookID, from: paragraph.startUtf8, before: end, indent: indent) {
+                        return try await resolved(candidate, bookID: bookID)
+                    }
+                    replayLimit = nil
+                    limit = paragraph.startUtf8
+                    continue
+                }
+                var cursor = paragraph.startUtf8
+                var candidate: SpeechSegment?
+                while cursor < min(limit, paragraph.endUtf8),
+                      let segment = Self.segment(in: projection, window: window, at: cursor,
+                                                 paragraphStart: false, identity: frame.snapshot.book.readingKey),
+                      segment.end > cursor, segment.end <= limit, segment.start < paragraph.endUtf8 {
+                    candidate = segment
+                    cursor = segment.end
+                }
+                if let candidate { return try await resolved(candidate, bookID: bookID) }
+            }
+            guard let previous = window.previousCursor, previous < probe else { break }
+            limit = min(limit, window.start)
+            probe = previous
+        }
+        return ListeningRead(segment: nil, atEnd: true)
+    }
+
+    private func replay(bookID: String, from start: UInt64, before end: UInt64,
+                        indent: ReadingIndent) async throws -> SpeechSegment? {
+        var cursor = start
+        var candidate: SpeechSegment?
+        while cursor < end {
+            let result = try await readUnit(bookID: bookID, offset: cursor, paragraphStart: false, indent: indent)
+            guard let segment = result.segment, segment.end > cursor, segment.end <= end else { break }
+            candidate = segment
+            cursor = segment.end
+        }
+        return candidate
+    }
+
+    private func resolved(_ unit: SpeechSegment, bookID: String) async throws -> ListeningRead {
+        var segment = unit
+        segment.chapter = try await service.chapter(bookID: bookID, offset: segment.start)
+        return ListeningRead(segment: segment, atEnd: false)
+    }
+
     static func segment(in window: ReadingWindow, at offset: UInt64, paragraphStart: Bool,
                         indent: ReadingIndent, identity: ReadingKey?) -> SpeechSegment? {
-        let projection = ReadingText(window, indent: indent)
+        segment(in: ReadingText(window, indent: indent), window: window, at: offset,
+                paragraphStart: paragraphStart, identity: identity)
+    }
+
+    private static func segment(in projection: ReadingText, window: ReadingWindow, at offset: UInt64,
+                                paragraphStart: Bool, identity: ReadingKey?) -> SpeechSegment? {
         var source = max(offset, window.start)
         if paragraphStart, let paragraph = window.paragraphs.last(where: { $0.startUtf8 <= source && source < $0.endUtf8 }),
            !paragraph.continuation { source = paragraph.startUtf8 }
@@ -99,6 +195,12 @@ actor ListeningTextProvider {
         range.length = NSRange(candidate.lowerBound..<end, in: projection.text).length
         let slice = projection.slice(range)
         guard slice.firstVisibleOffset != nil, slice.sourceEnd > offset || paragraphStart else { return nil }
-        return SpeechSegment(text: slice, readingKey: identity)
+        let nonWhitespace = CharacterSet.whitespacesAndNewlines.inverted
+        let startsBook = window.isStartOfBook && text.rangeOfCharacter(from: nonWhitespace,
+            range: NSRange(location: 0, length: range.location)).location == NSNotFound
+        let tail = NSMaxRange(range)
+        let endsBook = window.isEndOfBook && text.rangeOfCharacter(from: nonWhitespace,
+            range: NSRange(location: tail, length: text.length - tail)).location == NSNotFound
+        return SpeechSegment(text: slice, readingKey: identity, atBookStart: startsBook, atBookEnd: endsBook)
     }
 }

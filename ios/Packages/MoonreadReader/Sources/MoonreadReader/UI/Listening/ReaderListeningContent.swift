@@ -1,4 +1,5 @@
 import MoonreadDesign
+import MoonreadCoreBindings
 import AVFoundation
 import SwiftUI
 
@@ -167,8 +168,14 @@ struct ReaderListeningCompact<PositionActions: View>: View {
     let resume: () -> Void
     let pause: () -> Void
     let stop: () -> Void
+    let skip: (ReadingDirection) -> Void
     @ViewBuilder let positionActions: () -> PositionActions
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .subheadline) private var statusWidth = 110.0
+    @State private var stacksControls = false
+    // The floating compact sheet can scale its content below its layout size.
+    private let controlSize = LayoutTokens.hit + LayoutTokens.compact
     var body: some View {
         VStack(alignment: .leading, spacing: LayoutTokens.compact) {
             controls
@@ -179,20 +186,61 @@ struct ReaderListeningCompact<PositionActions: View>: View {
         .accessibilityElement(children: .contain).accessibilityIdentifier("listeningCompact")
     }
     private var controls: some View {
-        HStack(spacing: LayoutTokens.control) {
-            Button(action: expand) {
+        let stacked = stacksControls || dynamicTypeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: LayoutTokens.compact))
+            : AnyLayout(HStackLayout(spacing: LayoutTokens.compact))
+        let minimumWidth = statusWidth + 4 * controlSize + 4 * LayoutTokens.compact
+        return layout {
+            status
+            playbackControls(stacked: stacked)
+        }
+        .frame(maxWidth: .infinity)
+        .onGeometryChange(for: Bool.self) { $0.size.width < minimumWidth } action: { stacksControls = $0 }
+        .foregroundStyle(Color(uiColor: theme.ink))
+    }
+
+    private var status: some View {
+        Button(action: expand) {
+            HStack(spacing: LayoutTokens.compact) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(session.phase == .preparing ? "正在准备听书" : session.running ? "正在朗读" : "已暂停").font(.subheadline.weight(.semibold))
-                    if !session.chapter.isEmpty { Text(session.chapter).font(.caption).foregroundStyle(Color(uiColor: theme.secondary)).lineLimit(1) }
-                }.frame(maxWidth: .infinity, minHeight: LayoutTokens.hit, alignment: .leading).contentShape(.rect)
-            }.buttonStyle(.plain).accessibilityLabel("展开听书控制")
-            if session.phase == .preparing { ProgressView() }
+                    Text(session.phase == .preparing ? "正在准备听书" : session.running ? "正在朗读" : "已暂停")
+                        .font(.subheadline.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !session.chapter.isEmpty {
+                        Text(session.chapter).font(.caption).foregroundStyle(Color(uiColor: theme.secondary)).lineLimit(1)
+                    }
+                }
+                if session.phase == .preparing { ProgressView() }
+            }
+            .frame(maxWidth: .infinity, minHeight: controlSize, alignment: .leading).contentShape(.rect)
+        }.buttonStyle(.plain).accessibilityLabel("展开听书控制")
+    }
+
+    private func playbackControls(stacked: Bool) -> some View {
+        HStack(spacing: stacked ? 0 : LayoutTokens.compact) {
+            skipButton("上一句", symbol: "backward.end.fill", direction: .backward)
             Button { if session.running { pause() } else { resume() } } label: {
-                Image(systemName: session.running ? "pause.fill" : "play.fill").frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit)
-            }.accessibilityLabel(session.running ? "暂停" : "继续").accessibilityIdentifier("compactListeningPlayback")
-            SystemToolbarButton("结束听书", role: .close, action: stop)
-                .labelStyle(.iconOnly).frame(width: LayoutTokens.hit, height: LayoutTokens.hit)
+                controlLabel(session.running ? "暂停" : "继续", symbol: session.running ? "pause.fill" : "play.fill")
+            }.accessibilityIdentifier("compactListeningPlayback")
+            skipButton("下一句", symbol: "forward.end.fill", direction: .forward)
+            Button(role: closeRole, action: stop) { controlLabel("结束听书", symbol: "xmark") }
                 .tint(Color(uiColor: theme.ink)).accessibilityIdentifier("stopListening")
-        }.foregroundStyle(Color(uiColor: theme.ink))
+        }
+    }
+
+    private var closeRole: ButtonRole? {
+        if #available(iOS 26.0, *) { return .close }
+        return nil
+    }
+
+    private func controlLabel(_ title: LocalizedStringKey, symbol: String) -> some View {
+        Label(title, systemImage: symbol).labelStyle(.iconOnly)
+            .frame(width: controlSize, height: controlSize).contentShape(.rect)
+    }
+
+    private func skipButton(_ title: LocalizedStringKey, symbol: String, direction: ReadingDirection) -> some View {
+        Button { skip(direction) } label: { controlLabel(title, symbol: symbol) }
+        .disabled(!session.canSkip(direction))
+        .accessibilityIdentifier(direction == .backward ? "listeningPreviousSentence" : "listeningNextSentence")
     }
 }

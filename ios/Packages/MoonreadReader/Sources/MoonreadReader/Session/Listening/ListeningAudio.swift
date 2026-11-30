@@ -18,6 +18,7 @@ struct ListeningMetadata {
     var event: ((ListeningAudioEvent) -> Void)? { get set }
     func activate() throws
     func speak(id: UUID, text: String, voice: String, rate: Float)
+    func discardUtterances()
     func silence()
     func publish(_ metadata: ListeningMetadata, playing: Bool)
     func finish()
@@ -76,6 +77,7 @@ struct ListeningMetadata {
         synthesizer.delegate = self; synthesizer.usesApplicationAudioSession = true
     }
     func activate() throws {
+        guard !active else { return }
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playback, mode: .spokenAudio)
         try session.setActive(true)
@@ -89,8 +91,11 @@ struct ListeningMetadata {
         items[ObjectIdentifier(item)] = id
         synthesizer.speak(item)
     }
-    func silence() {
+    func discardUtterances() {
         items.removeAll(); synthesizer.stopSpeaking(at: .immediate)
+    }
+    func silence() {
+        discardUtterances()
         if active {
             active = false
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
