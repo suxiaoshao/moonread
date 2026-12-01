@@ -27,15 +27,6 @@ struct LibraryScanSnapshot: Sendable {
     var staleCloudPaths: Set<Data> = []
 }
 
-extension Collection where Element == LibraryEntry {
-    var displayedMetadataKeys: Set<String> {
-        Set(flatMap { entry in
-            [entry.readingKey].compactMap { $0 } +
-                (entry.folderRow?.coverPreviews.compactMap { $0.readingKey?.storageKey } ?? [])
-        })
-    }
-}
-
 extension AppDataService {
     func libraryEntry(_ id: String) async throws -> LibraryEntry {
         try await fixedReaderRead { index in
@@ -269,7 +260,8 @@ extension AppDataService {
     }
 
     func prepareIndexScan(_ id: String) async throws {
-        while true {
+        // A scan can be superseded or finish after the bookmark resolves elsewhere.
+        for _ in 0..<3 {
             try Task.checkCancellation()
             if let scan = libraryScanTasks[id], libraryScans[id] == scan.id {
                 do {
@@ -279,6 +271,8 @@ extension AppDataService {
                 return
             }
         }
+        try Task.checkCancellation()
+        throw LibraryFileError.fileWorkBusy
     }
 
     private func performLibraryScan(_ id: String, request: UUID) async throws -> Bool {

@@ -4,10 +4,10 @@ import MoonreadCoreBindings
 /// Fixed card reads share current position, alias, chapter and metadata
 /// rules. Callers supply only their file scope and whether card fields are
 /// needed. Bind parameters and predicate fragments are internal SQL constants.
-public enum LibraryCardSQL {
+enum LibraryCardSQL {
     /// Use verified identities and body links to narrow before resolving the
     /// record; the caller rechecks the effective SHA after resolving.
-    public static let recordFileIDs = """
+    static let recordFileIDs = """
         SELECT file_id AS id FROM main.valid_indexed_identities WHERE content_sha256=?1
         UNION SELECT f.id FROM main.books b JOIN main.library_files f ON f.book_id=b.id
           WHERE b.content_sha256=?1 AND f.directory=0
@@ -16,11 +16,11 @@ public enum LibraryCardSQL {
           WHERE b.content_sha256=?1 AND f.directory=0
         """
 
-    public static func preferredOrder(_ candidate: String, file: String) -> String {
+    static func preferredOrder(_ candidate: String, file: String) -> String {
         "coalesce(\(candidate)=\(file),0) DESC,\(file)"
     }
 
-    public static func fileIdentities(scopeParameter: String, includeNames: Bool) -> String {
+    static func fileIdentities(scopeParameter: String, includeNames: Bool) -> String {
         """
         files AS MATERIALIZED (
             SELECT f.id\(includeNames ? ",f.name,f.modified" : ""),
@@ -37,13 +37,13 @@ public enum LibraryCardSQL {
         """
     }
 
-    public static func currentFiles(scopeParameter: String, includeCardPosition: Bool) -> String {
+    static func currentFiles(scopeParameter: String, includeCardPosition: Bool) -> String {
         fileIdentities(scopeParameter: scopeParameter, includeNames: includeCardPosition)
             + ", " + currentPositions(scopeParameter: scopeParameter, includeCardPosition: includeCardPosition)
     }
 
     /// The caller declares identity_keys(book_key) for the fixed scope.
-    public static func currentPositions(scopeParameter: String, includeCardPosition: Bool) -> String {
+    static func currentPositions(scopeParameter: String, includeCardPosition: Bool) -> String {
         """
         aliases AS MATERIALIZED (
             \(ReadingIdentitySQL.verifiedReadingAliasPairs(scopeParameter: scopeParameter))
@@ -73,7 +73,7 @@ public enum LibraryCardSQL {
         """
     }
 
-    public static let columns = """
+    static let columns = """
         p.offset AS position,coalesce(l.bytes,body.byte_count,0) AS byte_count,
                coalesce(coalesce(pref.file_id,source_pref.file_id)=c.id,0) AS preferred,
                CASE WHEN p.offset IS NOT NULL THEN
@@ -85,7 +85,7 @@ public enum LibraryCardSQL {
                cover.format AS cover_format,cover.width AS cover_width,cover.height AS cover_height
         """
 
-    public static func joins(onlyWhen condition: String? = nil) -> String {
+    static func joins(onlyWhen condition: String? = nil) -> String {
         let detailPredicate = condition.map { $0 + " AND " } ?? ""
         return """
         LEFT JOIN main.books body ON \(detailPredicate)body.id=f.body_id

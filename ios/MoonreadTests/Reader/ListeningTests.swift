@@ -182,7 +182,7 @@ import UIKit
         audio.event?(.began(firstItem.id))
         XCTAssertEqual(player.safeOffset, firstStart)
         XCTAssertEqual(player.timerMinutes, 15)
-        let deadline = try XCTUnwrap(player.deadline)
+        let deadline = try XCTUnwrap(player.timerDeadline)
 
         let longStart = firstStart + UInt64(second.utf8.count)
         let restarted = expectation(description: "long sentence queued from its beginning")
@@ -200,7 +200,7 @@ import UIKit
         XCTAssertLessThanOrEqual(newItem.text.utf16.count, 500)
         XCTAssertTrue(long.hasPrefix(newItem.text))
         XCTAssertEqual(player.following, .following)
-        XCTAssertEqual(player.deadline, deadline)
+        XCTAssertEqual(player.timerDeadline, deadline)
         audio.event?(.began(newItem.id))
         audio.event?(.range(firstItem.id, NSRange(location: 0, length: 1)))
         XCTAssertEqual(player.safeOffset, longStart)
@@ -249,7 +249,7 @@ import UIKit
         session.start()
         await fulfillment(of: [initial], timeout: 2)
         let old = try XCTUnwrap(audio.items.first)
-        let deadline = session.deadline
+        let deadline = session.timerDeadline
         audio.event?(.began(old.id))
         XCTAssertFalse(session.canSkip(.backward))
         session.userNavigated()
@@ -265,7 +265,7 @@ import UIKit
         XCTAssertEqual(audio.deactivations, 0)
         XCTAssertEqual(session.safeOffset, 2 * step)
         XCTAssertEqual(session.following, .detached)
-        XCTAssertEqual(session.deadline, deadline)
+        XCTAssertEqual(session.timerDeadline, deadline)
         audio.event?(.range(old.id, NSRange(location: 0, length: 1)))
         XCTAssertEqual(session.safeOffset, 2 * step)
 
@@ -576,7 +576,7 @@ import UIKit
         let count = requests
         session.tick()
         XCTAssertEqual(requests, count, "An ended interruption never restarts speech")
-        let deadline = try XCTUnwrap(session.deadline)
+        let deadline = try XCTUnwrap(session.timerDeadline)
         session.tick(now: deadline)
         XCTAssertEqual(session.phase, .idle, "The deadline still expires while paused")
         XCTAssertTrue(audio.finished)
