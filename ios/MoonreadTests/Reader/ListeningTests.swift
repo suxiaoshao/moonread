@@ -2,6 +2,7 @@
 @testable import MoonreadData
 import MoonreadCoreBindings
 import AVFoundation
+import Synchronization
 import XCTest
 import UIKit
 @testable import Moonread
@@ -534,17 +535,156 @@ import UIKit
         await fulfillment(of: [reset], timeout: 2)
         system.finish()
     }
+
+    func testAudioSessionActivationWaitsForPriorDeactivation() async throws {
+        let operations = Mutex<[String]>([])
+        let deactivating = expectation(description: "system deactivation started")
+        let submitted = expectation(description: "new activation requested")
+        let release = DispatchSemaphore(value: 0)
+        defer { release.signal() }
+        let audioSession = ListeningAudioSessionQueue(activate: {
+            XCTAssertFalse(Thread.isMainThread)
+            operations.withLock { $0.append("activate") }
+        }, deactivate: {
+            XCTAssertFalse(Thread.isMainThread)
+            operations.withLock { $0.append("deactivate begin") }
+            deactivating.fulfill()
+            _ = release.wait(timeout: .now() + 3)
+            operations.withLock { $0.append("deactivate end") }
+        })
+        let old = UUID(), current = UUID()
+        try await audioSession.activate(old)
+        audioSession.deactivate(old)
+        await fulfillment(of: [deactivating], timeout: 2)
+        let activation = Task {
+            submitted.fulfill()
+            try await audioSession.activate(current)
+        }
+        await fulfillment(of: [submitted], timeout: 2)
+        XCTAssertTrue(audioSession.owns(current))
+        XCTAssertFalse(audioSession.acceptsCommands(from: old))
+        audioSession.deactivate(old)
+        XCTAssertTrue(audioSession.owns(current))
+        XCTAssertEqual(operations.withLock { $0 }, ["activate", "deactivate begin"])
+        release.signal()
+        try await activation.value
+        XCTAssertEqual(operations.withLock { $0 }, ["activate", "deactivate begin", "deactivate end", "activate"])
+    }
+
+    func testStopWhileActivatingDropsOldSpeechAndRemoteCommandsAfterReopen() async throws {
+        let old = FakeListeningAudio(), current = FakeListeningAudio()
+        let entered = expectation(description: "old activation began")
+        let returned = expectation(description: "old activation returned")
+        let gate = SourceReadinessGate(entered: entered)
+        old.activation = {
+            await gate.wait()
+            returned.fulfill()
+        }
+        let currentSpeaking = expectation(description: "new opening speaking")
+        current.enqueued = { [weak current] in if current?.items.count == 1 { currentSpeaking.fulfill() } }
+        var audio: FakeListeningAudio = old
+        let session = try syntheticActivationSession { audio }
+        session.start()
+        await fulfillment(of: [entered], timeout: 2)
+        let staleEvent = try XCTUnwrap(old.event)
+        XCTAssertEqual(session.phase, .preparing)
+        session.end()
+        XCTAssertEqual(session.phase, .idle)
+        XCTAssertTrue(old.finished)
+        XCTAssertNil(old.event)
+        staleEvent(.command(.play))
+        XCTAssertEqual(session.phase, .idle)
+
+        audio = current
+        session.start()
+        await fulfillment(of: [currentSpeaking], timeout: 2)
+        staleEvent(.command(.stop))
+        staleEvent(.reset)
+        await gate.release()
+        await fulfillment(of: [returned], timeout: 2)
+        await Task.yield()
+        XCTAssertTrue(old.spoken.isEmpty)
+        XCTAssertEqual(session.phase, .playing)
+        XCTAssertFalse(current.finished)
+        session.end()
+    }
+
+    func testPreviewReplacesPendingResumeAndLatePreviewCannotStopReading() async throws {
+        let audio = FakeListeningAudio()
+        let session = try syntheticActivationSession { audio }
+        let firstEntered = expectation(description: "first activation began")
+        let firstReturned = expectation(description: "first activation returned")
+        let first = SourceReadinessGate(entered: firstEntered)
+        audio.activation = {
+            await first.wait()
+            firstReturned.fulfill()
+        }
+        session.start()
+        await fulfillment(of: [firstEntered], timeout: 2)
+        session.pause()
+        XCTAssertEqual(session.phase, .paused)
+
+        let resumedEntered = expectation(description: "resumed activation began")
+        let resumedReturned = expectation(description: "resumed activation returned")
+        let resumed = SourceReadinessGate(entered: resumedEntered)
+        audio.activation = {
+            await resumed.wait()
+            resumedReturned.fulfill()
+        }
+        session.start()
+        await fulfillment(of: [resumedEntered], timeout: 2)
+        let previewSpeaking = expectation(description: "only preview spoke")
+        audio.activation = nil
+        audio.enqueued = { previewSpeaking.fulfill() }
+        session.preview(try XCTUnwrap(AVSpeechSynthesisVoice(language: "en-US")))
+        await fulfillment(of: [previewSpeaking], timeout: 2)
+        let preview = try XCTUnwrap(audio.items.first)
+        await first.release()
+        await resumed.release()
+        await fulfillment(of: [firstReturned, resumedReturned], timeout: 2)
+        await Task.yield()
+        XCTAssertEqual(audio.spoken, [preview.text])
+        XCTAssertTrue(session.previewing)
+        XCTAssertEqual(session.phase, .paused)
+
+        let reading = expectation(description: "book resumes after preview")
+        audio.enqueued = { [weak audio] in if audio?.items.count == 1 { reading.fulfill() } }
+        session.start()
+        await fulfillment(of: [reading], timeout: 2)
+        audio.event?(.finished(preview.id))
+        XCTAssertEqual(session.phase, .playing)
+        XCTAssertFalse(session.previewing)
+        XCTAssertFalse(audio.items.isEmpty)
+        session.end()
+    }
+
+    private func syntheticActivationSession(audio: @escaping () -> any ListeningAudio) throws -> ListeningSession {
+        let suite = "ListeningActivation.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        defaults.set("synthetic", forKey: "Moonread.listening.voice")
+        return ListeningSession(defaults: defaults, context: {
+            ListeningContext(bookID: "fixture", readingKey: nil, generation: 1, offset: 0, indent: .original,
+                title: "Synthetic", chapter: "")
+        }, read: { _, offset, _ in
+            ListeningRead(segment: SpeechSegment(text: ReadingText(text: "原创。", sourceStart: offset), readingKey: nil), atEnd: false)
+        }, position: { _ in }, flush: {}, readabilityChanged: {}, admission: { .allowed }, voiceAvailable: { _ in true }, audio: audio)
+    }
 }
 
 @MainActor private final class FakeListeningAudio: ListeningAudio {
     struct Item { let id: UUID; let text: String }
     var event: ((ListeningAudioEvent) -> Void)?
+    var activation: (() async throws -> Void)?
     var items: [Item] = []
     var enqueued: (() -> Void)?
     var finished = false
     var deactivations = 0
     var spoken: [String] = []
-    func activate() throws { finished = false }
+    func activate() async throws {
+        finished = false
+        try await activation?()
+    }
     func speak(id: UUID, text: String, voice: String, rate: Float) {
         items.append(Item(id: id, text: text)); spoken.append(text); enqueued?()
     }

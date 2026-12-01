@@ -265,6 +265,7 @@ struct ReaderBottomPanel<Compact: View, Footer: View, Details: View, TaskContent
 }
 
 private let listeningHandoff: CGFloat = 28
+private let listeningHandoffDeadband: CGFloat = 4
 
 private struct PanelMeasurement: Equatable {
     var content: CGFloat = 0
@@ -384,17 +385,22 @@ private struct ReaderSheetConfiguration: UIViewControllerRepresentable {
         private var listeningHeight: CGFloat = 0
         private var displayLink: CADisplayLink?
         private var lastListeningVisibility: Bool?
+        private var maximumDetentHeight: CGFloat?
         private var listeningStartResize: (id: UUID, height: CGFloat)?
         private var revealedListeningStart: UUID?
         private lazy var compact = UISheetPresentationController.Detent.custom(identifier: Self.compactID) { [weak self] context in
-            min(self?.resolverHeight ?? 220, context.maximumDetentValue)
+            let maximumHeight = context.maximumDetentValue
+            self?.maximumDetentHeight = maximumHeight
+            return min(self?.resolverHeight ?? 220, maximumHeight)
         }
         private lazy var annotation = UISheetPresentationController.Detent.custom(identifier: Self.annotationID) { [weak self] context in
             min(self?.resolverHeight ?? 220, context.maximumDetentValue * 0.82)
         }
         private lazy var listening = UISheetPresentationController.Detent.custom(identifier: Self.listeningID) { [weak self] context in
             guard let self else { return nil }
-            return min(max(resolverHeight + 52, listeningHeight), context.maximumDetentValue)
+            let maximumHeight = context.maximumDetentValue
+            maximumDetentHeight = maximumHeight
+            return min(max(resolverHeight + 52, listeningHeight), maximumHeight)
         }
         private enum Mode: Equatable { case compact, expandable, listening, voices, task, resizableTask, annotationDetails }
 
@@ -452,9 +458,13 @@ private struct ReaderSheetConfiguration: UIViewControllerRepresentable {
                 }
                 return
             }
+            let handoffHeight = configuration.height + listeningHandoff
+            let handoffUnreachable = maximumDetentHeight.map { $0 < handoffHeight + listeningHandoffDeadband } ?? false
             // Give a held drag a small spatial deadband at the handoff.
-            let threshold = listeningHandoff + (lastListeningVisibility == true ? -4 : 4)
-            let visibleDetails = height >= configuration.height + threshold
+            let deadband = lastListeningVisibility == true ? -listeningHandoffDeadband : listeningHandoffDeadband
+            // If even the tallest detent can't reveal settings by height, the
+            // expanded selection chooses the visible face in both directions.
+            let visibleDetails = handoffUnreachable ? configuration.expanded : height >= handoffHeight + deadband
             guard lastListeningVisibility != visibleDetails else { return }
             lastListeningVisibility = visibleDetails
             configuration.listeningVisibilityChanged(visibleDetails)
@@ -559,6 +569,7 @@ private struct ReaderSheetConfiguration: UIViewControllerRepresentable {
         }
         func detach() {
             stopSamplingListeningHeight()
+            maximumDetentHeight = nil
             if let sheet, sheet.delegate === self { sheet.delegate = forwardedDelegate }
             sheet = nil; forwardedDelegate = nil
         }
