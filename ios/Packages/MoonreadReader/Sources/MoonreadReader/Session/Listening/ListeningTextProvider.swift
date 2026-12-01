@@ -31,6 +31,8 @@ struct ListeningRead: Sendable {
     let atEnd: Bool
 }
 
+enum ListeningStart: Sendable { case exact, paragraph, sentence }
+
 actor ListeningTextProvider {
     private let service: any ReaderDataAccess
     private var window: ReadingWindow?
@@ -39,8 +41,15 @@ actor ListeningTextProvider {
     private var projection: (indent: ReadingIndent, text: ReadingText)?
     init(service: any ReaderDataAccess) { self.service = service }
 
-    func next(bookID: String, offset: UInt64, paragraphStart: Bool, indent: ReadingIndent) async throws -> ListeningRead {
-        let result = try await readUnit(bookID: bookID, offset: offset, paragraphStart: paragraphStart, indent: indent)
+    func next(bookID: String, offset: UInt64, start: ListeningStart, indent: ReadingIndent) async throws -> ListeningRead {
+        var offset = offset
+        if start == .sentence {
+            // A visible page or payload window can start in the middle of a
+            // sentence. Use the complete source paragraph before slicing speech.
+            let paragraph = try await service.paragraph(bookID, at: offset)
+            offset = Self.sentenceStart(in: paragraph, at: offset)
+        }
+        let result = try await readUnit(bookID: bookID, offset: offset, paragraphStart: start == .paragraph, indent: indent)
         guard let segment = result.segment else { return result }
         // Read chapter metadata once per queued unit, never from a word callback.
         return try await resolved(segment, bookID: bookID)
@@ -80,7 +89,7 @@ actor ListeningTextProvider {
                   indent: ReadingIndent) async throws -> ListeningRead {
         if direction == .forward {
             if current.atBookEnd { return ListeningRead(segment: nil, atEnd: true) }
-            return try await next(bookID: bookID, offset: current.end, paragraphStart: false, indent: indent)
+            return try await next(bookID: bookID, offset: current.end, start: .exact, indent: indent)
         }
         if current.atBookStart || current.start == 0 { return ListeningRead(segment: nil, atEnd: true) }
         return try await previous(bookID: bookID, before: current.start, indent: indent)
@@ -159,6 +168,25 @@ actor ListeningTextProvider {
                 paragraphStart: paragraphStart, identity: identity)
     }
 
+    private static func sentenceStart(in paragraph: TextRange, at offset: UInt64) -> UInt64 {
+        let text = paragraph.text
+        guard paragraph.startUtf8 <= offset, offset < paragraph.endUtf8 else { return offset }
+        let point = text.utf8.index(text.utf8.startIndex, offsetBy: Int(offset - paragraph.startUtf8))
+        guard let sentence = sentence(in: text, range: text.startIndex..<text.endIndex, containing: point) else { return offset }
+        return paragraph.startUtf8 + UInt64(text.utf8.distance(from: text.utf8.startIndex, to: sentence.lowerBound))
+    }
+
+    private static func sentence(in text: String, range: Range<String.Index>,
+                                 containing point: String.Index? = nil) -> Range<String.Index>? {
+        var result: Range<String.Index>?
+        text.enumerateSubstrings(in: range, options: [.bySentences, .substringNotRequired]) { _, _, enclosing, stop in
+            guard point.map(enclosing.contains) != false else { return }
+            result = enclosing
+            stop = true
+        }
+        return result
+    }
+
     private static func segment(in projection: ReadingText, window: ReadingWindow, at offset: UInt64,
                                 paragraphStart: Bool, identity: ReadingKey?) -> SpeechSegment? {
         var source = max(offset, window.start)
@@ -172,11 +200,7 @@ actor ListeningTextProvider {
             let paragraph = text.paragraphRange(for: NSRange(location: cursor, length: 0))
             let requested = NSRange(location: cursor, length: NSMaxRange(paragraph) - cursor)
             guard let swiftRange = Range(requested, in: projection.text) else { return nil }
-            var sentence: NSRange?
-            projection.text.enumerateSubstrings(in: swiftRange, options: .bySentences) { _, _, enclosing, stop in
-                sentence = NSRange(enclosing, in: projection.text); stop = true
-            }
-            let candidate = sentence ?? requested
+            let candidate = sentence(in: projection.text, range: swiftRange).map { NSRange($0, in: projection.text) } ?? requested
             if let value = Range(candidate, in: projection.text),
                !projection.text[value].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { range = candidate; break }
             guard NSMaxRange(candidate) > cursor else { return nil }

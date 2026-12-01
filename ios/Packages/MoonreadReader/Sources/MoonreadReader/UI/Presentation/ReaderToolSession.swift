@@ -19,7 +19,8 @@ enum ReaderListeningPanelTransition {
         case closeVisit(UUID)
         case noteChanged(NoteEditorModel?)
         case showVoices(Bool)
-        case startListening, pauseListening, stopListening
+        case startListening(fromSelection: UInt64? = nil)
+        case pauseListening, stopListening
         case skipListening(ReadingDirection)
         case startAutomatic, pauseAutomatic, showAutomaticControls, endAutomatic
         case systemRequest, sourceChanged, backgrounded
@@ -173,16 +174,22 @@ enum ReaderListeningPanelTransition {
             if shown { player.pause() } else { player.stopPreview() }
             visit.route = .listeningSettings(player, shown ? .voices : .controls)
             publish(.tool(visit))
-        case .startListening:
-            guard let player = reader?.activeListening else { return }
+        case .startListening(let selection):
+            guard let reader else { return }
+            if selection != nil, reader.showingCover || reader.selectionStart != nil { return }
+            guard let player = selection == nil ? reader.activeListening : reader.selectListening() else { return }
             sampleNativePresentation()
             let startsFromSettings = !player.active && render.compact == .listening
             if startsFromSettings, let token = host.token {
                 listeningPanel = (token.id, .starting(id: UUID(), fromDetails: render.expanded))
             }
-            player.start()
+            let started = player.start(fromSelection: selection)
             if startsFromSettings, !player.active { listeningPanel = nil }
-            if player.active, render.expanded { collapse() }
+            if selection != nil {
+                if started { reader.finishBrowse() }
+                tools.stopSearch()
+                publish(.accessory(.listening(player), .hidden))
+            } else if player.active, render.expanded { collapse() }
         case .pauseListening:
             reader?.pauseListening()
         case .skipListening(let direction):

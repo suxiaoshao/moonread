@@ -49,7 +49,7 @@ struct ReaderListeningContent: View {
                 Text("定时")
                 Spacer()
                 Menu {
-                    ForEach([0, 15, 30, 60], id: \.self) { minutes in
+                    ForEach(ListeningSession.timerOptions, id: \.self) { minutes in
                         Button { updateTimer(minutes) } label: {
                             if minutes == session.timerMinutes { Label(timerLabel(minutes), systemImage: "checkmark") }
                             else { Text(timerLabel(minutes)) }

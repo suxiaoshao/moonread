@@ -25,6 +25,8 @@ enum ListeningAdmission: Equatable {
 @MainActor @Observable final class ListeningSession {
     enum Phase { case idle, preparing, playing, paused }
     enum Following { case following, detached }
+    static let timerOptions = [0, 15, 30, 60]
+    private static let timerKey = "Moonread.listening.timerMinutes"
     private(set) var following = Following.following
     private(set) var phase = Phase.idle
     private(set) var notice: String?
@@ -48,7 +50,7 @@ enum ListeningAdmission: Equatable {
     }
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let context: () -> ListeningContext?
-    @ObservationIgnored private let read: (ListeningContext, UInt64, Bool) async throws -> ListeningRead
+    @ObservationIgnored private let read: (ListeningContext, UInt64, ListeningStart) async throws -> ListeningRead
     @ObservationIgnored private let adjacent: (ListeningContext, ReadingDirection, SpeechSegment) async throws -> ListeningRead
     @ObservationIgnored private let position: (UInt64) -> Void
     @ObservationIgnored private let cursorChanged: () -> Void
@@ -82,7 +84,7 @@ enum ListeningAdmission: Equatable {
 
     init(defaults: UserDefaults = .standard,
          context: @escaping () -> ListeningContext?,
-         read: @escaping (ListeningContext, UInt64, Bool) async throws -> ListeningRead,
+         read: @escaping (ListeningContext, UInt64, ListeningStart) async throws -> ListeningRead,
          adjacent: @escaping (ListeningContext, ReadingDirection, SpeechSegment) async throws -> ListeningRead = { _, _, _ in
              ListeningRead(segment: nil, atEnd: true)
          },
@@ -97,6 +99,8 @@ enum ListeningAdmission: Equatable {
         self.position = position; self.flush = flush; self.readabilityChanged = readabilityChanged; self.admission = admission; self.command = command
         self.cursorChanged = cursorChanged; self.ended = ended
         makeAudio = audio; self.voiceAvailable = voiceAvailable; self.willStart = willStart
+        let storedTimer = defaults.integer(forKey: Self.timerKey)
+        if Self.timerOptions.contains(storedTimer) { timerMinutes = storedTimer }
         let stored = defaults.object(forKey: "Moonread.listening.rate") as? NSNumber
         rate = min(AVSpeechUtteranceMaximumSpeechRate, max(AVSpeechUtteranceMinimumSpeechRate, stored?.floatValue ?? AVSpeechUtteranceDefaultSpeechRate))
         voiceID = defaults.string(forKey: "Moonread.listening.voice")
@@ -135,43 +139,44 @@ enum ListeningAdmission: Equatable {
     }
     #endif
 
-    func start() {
-        guard !running else { return }
+    @discardableResult
+    func start(fromSelection selection: UInt64? = nil) -> Bool {
+        guard !running || selection != nil else { return false }
         guard let voiceID, voiceAvailable(voiceID) else {
-            notice = String(localized: "声音不可用，请重新选择系统声音。"); return
+            notice = String(localized: "声音不可用，请重新选择系统声音。"); return false
         }
-        guard permission == .allowed else { notice = String(localized: "请先关闭当前操作再继续听书。"); return }
-        if skipTask != nil {
+        guard permission == .allowed else { notice = String(localized: "请先关闭当前操作再继续听书。"); return false }
+        if skipTask != nil, selection == nil {
             phase = .preparing; readabilityChanged()
-            return
+            return true
         }
         willStart()
-        guard let context = context() else { notice = String(localized: "这部分正文还未准备好"); return }
+        guard let context = context() else { notice = String(localized: "这部分正文还未准备好"); return false }
         let beginning = phase == .idle || !ownsPosition
         cancelQueue(); native?.silence()
         source = context; title = context.title
         if beginning { chapter = context.chapter }
         cursor = nil; currentSegment = nil
         let offset = beginning ? context.offset : (safeOffset ?? context.offset)
-        safeOffset = offset; publishedOffset = nil; nextOffset = offset; endOfText = false
-        if beginning { following = .following }
+        safeOffset = offset; publishedOffset = nil; nextOffset = selection ?? offset; endOfText = false
+        if beginning || selection != nil { following = .following }
         ownsPosition = true; notice = nil; phase = .preparing; previewing = false; previewID = nil
         if beginning { deadline = timerMinutes == 0 ? nil : Date().addingTimeInterval(Double(timerMinutes) * 60) }
         readabilityChanged()
         beginTimer()
-        prepare(paragraphStart: beginning)
+        prepare(start: selection != nil ? .sentence : (beginning ? .paragraph : .exact))
+        return true
     }
-    private func prepare(paragraphStart: Bool = false) {
+    private func prepare(start: ListeningStart = .exact) {
         guard preparation == nil, skipTask == nil, running, let source, !endOfText, queue.count < 2 else { return }
         let generation = generation
         preparation = Task { [weak self] in
             guard let self else { return }
-            var first = paragraphStart
+            var start = start
             do {
                 while running, queue.count < 2, !endOfText {
-                    let result = try await read(source, nextOffset, first)
+                    let result = try await read(source, nextOffset, start)
                     guard self.generation == generation, !Task.isCancelled, running else { return }
-                    first = false
                     guard let segment = result.segment else {
                         endOfText = result.atEnd
                         if queue.isEmpty {
@@ -183,9 +188,10 @@ enum ListeningAdmission: Equatable {
                     if let expected = source.readingKey, let actual = segment.readingKey, expected != actual {
                         end(message: String(localized: "正文已变化，请重新打开小说。"), savePosition: false); return
                     }
-                    guard segment.end > nextOffset || paragraphStart else {
+                    guard segment.end > nextOffset || start != .exact else {
                         pause(message: String(localized: "这部分正文还未准备好")); return
                     }
+                    start = .exact
                     try await enqueue(segment, generation: generation)
                     guard self.generation == generation, !Task.isCancelled else { return }
                 }
@@ -357,8 +363,9 @@ enum ListeningAdmission: Equatable {
         defaults.set(voiceID, forKey: "Moonread.listening.voice"); defaults.set(voiceLanguage, forKey: "Moonread.listening.language")
     }
     func setTimer(_ minutes: Int) {
-        guard [0, 15, 30, 60].contains(minutes) else { return }
+        guard Self.timerOptions.contains(minutes) else { return }
         timerMinutes = minutes
+        defaults.set(minutes, forKey: Self.timerKey)
         deadline = active && minutes != 0 ? Date().addingTimeInterval(Double(minutes) * 60) : nil
     }
     func preview(_ voice: AVSpeechSynthesisVoice) {
