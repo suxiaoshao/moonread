@@ -178,6 +178,10 @@ jobs:
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write('udid=' + matches[0] + '\n')
           PY
+      - name: Start the selected simulator in the background
+        env:
+          SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
+        run: nohup xcrun simctl boot "$SIMULATOR_UDID" >build/CI/simulator-boot.log 2>&1 &
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - name: Identify the single cache environment and current inputs
         id: cache-key
@@ -276,7 +280,6 @@ jobs:
       - name: Compile current MoonreadTests (never skip a restored build)
         id: ios-build
         env:
-          SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
           MOONREAD_CI_SKIP_UNIFFI_CHECK: ${{ github.event_name == 'pull_request' && needs.changes.result == 'success' && needs.changes.outputs.rust == 'false' && steps.cargo-cache.outputs.uniffi-verified == 'true' && 'YES' || 'NO' }}
         run: |
           # Remove only old launch manifests. The current build must create its own.
@@ -285,7 +288,6 @@ jobs:
           for manifest in pathlib.Path('build/DerivedData/Build/Products').glob('*.xctestrun'):
               manifest.unlink()
           PY
-          nohup xcrun simctl boot "$SIMULATOR_UDID" >build/CI/simulator-boot.log 2>&1 &
           start=$SECONDS
           nix develop --no-update-lock-file -c xcodebuild \
             -project ios/Moonread.xcodeproj -scheme Moonread -configuration Debug \
