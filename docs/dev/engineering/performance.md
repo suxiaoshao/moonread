@@ -50,6 +50,8 @@ display-link、onAppear、layout completion 都是程序代理，不能声称光
 
 首页内部测量尚需 `rootTaskStart/themeReady/localPrepareStart-End/shelvesReady/recentsReady/coverRequest-Ready/homeSnapshotCommitted/launchCoverFadeStart-End/scanStart-End/reloadChanged`，区分封面 memory/disk/generated/missing。先前录屏的视觉暴露窗口不能代替本地查询用时。超时、缺图/云端附件、无最近、初装欢迎书计数、真实增删、重复云通知、大字号/减弱动态和滚动锚点按受影响范围验证；证据集中记[验证历史](verification-history.md#阅读界面与性能)。
 
+最近阅读的共享排名在同一库快照中物化有效文件关系，再按书键匹配。查询性能分别记录首页十项的首取、翻页保存提交内的重取及其占窗口比例、完整列表取值；同时核对首页、完整列表与系统书目的顺序。翻页样本记录实际移动和完成提交数，查询耗时与整笔 writer 占用分开计。观察的可见性和写入竞争另行验证。
+
 ## 待优化
 
 以下保留原评审编号便于定位。代码入口用于复核，旧行号不当作永久证据；当前无专项规模数据的项均属推断。开书 P1-1 的单书投影、设置内存副本、首页稳定与云交接阻塞已经实施，不重复列成待做；分期验收见[验证历史](verification-history.md#阅读界面与性能)，仍未覆盖环境见[验证边界](verification.md#待完成的验证)。
