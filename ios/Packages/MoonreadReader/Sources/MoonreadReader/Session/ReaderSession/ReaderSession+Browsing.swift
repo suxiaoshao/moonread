@@ -76,26 +76,9 @@ enum ReaderBrowseState {
 }
 
 extension ReaderSession {
-    func recordHistoryJump(from offset: UInt64?, title: String, to target: UInt64, targetTitle: String) {
-        var previous = history
-        let cursor = Int(previous.cursor)
-        var departure = offset ?? target
-        var departureTitle = offset == nil ? targetTitle : title
-        if !historyFollowsPosition, previous.entries.indices.contains(cursor) {
-            if offset == target { return }
-            let selected = previous.entries[cursor]
-            if let offset, !previous.entries.prefix(cursor + 1).contains(where: { $0.offsetUtf8 == offset }) {
-                // Preserve a return point for this jump without replacing the previous landing.
-                previous = visitReadingPosition(history: previous, fromUtf8: selected.offsetUtf8, fromTitle: selected.title,
-                                                toUtf8: offset, toTitle: title)
-            } else {
-                departure = selected.offsetUtf8
-                departureTitle = selected.title
-            }
-        }
-        history = visitReadingPosition(history: previous, fromUtf8: departure, fromTitle: departureTitle,
-                                       toUtf8: target, toTitle: targetTitle)
-        historyFollowsPosition = true
+    var visibleHistoryPosition: ReadingHistoryPosition? {
+        guard !showingCover else { return nil }
+        return .init(offsetUtf8: anchor, title: chapter?.title ?? book?.title ?? "")
     }
 
     func browse(to start: UInt64, end: UInt64? = nil, placement: ReadingTargetPlacement = .context,
@@ -113,8 +96,7 @@ extension ReaderSession {
         let firstPreview = browseOrigin == nil
         let origin = browseOrigin ?? anchor
         let leaving = anchor
-        let leavingTitle = chapter?.title ?? book?.title ?? ""
-        let leavingWasCover = showingCover
+        let departure = visibleHistoryPosition
         let originalViewport = browseOrigin == nil ? viewportAccess.capture() : browseViewport
         let visibleWindow = placement == .context && restoring == nil
             ? viewportAccess.controller?.visibleWindow(containing: start, end: end, bottomObstruction: bottomObstruction) : nil
@@ -134,17 +116,14 @@ extension ReaderSession {
                 let target = min(start, frame.snapshot.book.byteCount)
                 let heading = frame.chapter
                 if case .returnToPreview = intent {
-                    if leaving != target { historyFollowsPosition = false }
+                    history = updateReadingHistory(history: history, event: .restore(fromUtf8: leaving, toUtf8: target))
                 } else if let historyID {
-                    let updated = historyFollowsPosition && !leavingWasCover
-                        ? updateHistoryPosition(history: history, offsetUtf8: leaving, title: leavingTitle) : history
-                    history = try selectReadingHistory(history: updated, id: historyID)
-                    historyFollowsPosition = true
+                    history = try selectReadingHistory(history: history, id: historyID, departure: departure)
                 } else if placement == .cover {
-                    historyFollowsPosition = false
+                    history = updateReadingHistory(history: history, event: .showCover)
                 } else if restoring == nil {
-                    recordHistoryJump(from: leavingWasCover ? nil : leaving, title: leavingTitle, to: target,
-                                      targetTitle: heading?.title ?? book?.title ?? "")
+                    history = updateReadingHistory(history: history, event: .jump(departure: departure,
+                        target: .init(offsetUtf8: target, title: heading?.title ?? book?.title ?? "")))
                 }
                 snapshot = frame.snapshot
                 windowTask?.cancel(); windowTask = nil

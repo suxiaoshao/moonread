@@ -81,7 +81,8 @@ extension ReaderSession {
     }
 
     private func clearListeningBrowse(at offset: UInt64) {
-        if browseOrigin != nil, anchor != offset { historyFollowsPosition = false }
+        history = updateReadingHistory(history: history, event: .returnToSpeech(
+            fromUtf8: anchor, toUtf8: offset, wasBrowsing: browseOrigin != nil))
         finishBrowse()
         surface = .body(SourceAnchor(offset)); displayAnchor = nil
     }
