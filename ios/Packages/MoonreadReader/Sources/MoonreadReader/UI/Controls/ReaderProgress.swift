@@ -124,9 +124,10 @@ struct ReaderProgressControls: View {
 struct ReaderBrowseActions: View {
     let session: ReaderSession
     let showsHistory: Bool
+    var retainsListeningAppearance = false
     let showHistory: () -> Void
     let perform: (ReaderToolSession.Action) -> Void
-    private var returningToSpeech: Bool { session.activeListening?.active == true }
+    private var returningToSpeech: Bool { retainsListeningAppearance || session.activeListening?.active == true }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -153,7 +154,7 @@ struct ReaderBrowseActions: View {
             } label: { Text("从这里继续读").frame(minHeight: 44).contentShape(.rect) }
                 .accessibilityIdentifier("continueFromHere")
         }
-        .font(.subheadline).disabled(session.navigating)
+        .font(.subheadline).disabled(!retainsListeningAppearance && session.navigating)
         .onAppear { session.synchronizeHistory() }
     }
 

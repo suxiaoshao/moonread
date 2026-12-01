@@ -9,8 +9,9 @@ extension ReaderPage {
         ReaderUndoAction(session: readerSession, tools: readerTools)
     }
 
-    func browsePanel(_ snapshot: ReaderRenderSnapshot) -> some View {
+    func browsePanel(_ snapshot: ReaderRenderSnapshot, retainsListeningAppearance: Bool = false) -> some View {
         ReaderBrowseActions(session: readerSession, showsHistory: snapshot.controls,
+            retainsListeningAppearance: retainsListeningAppearance,
             showHistory: { sendTool(.open(.history), from: snapshot.context) },
             perform: { sendTool($0, from: snapshot.context) })
             .padding(.horizontal, LayoutTokens.page).padding(.top, LayoutTokens.page)
