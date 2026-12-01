@@ -176,8 +176,6 @@ public final class ReaderSession {
 
     let activity: ReadingActivityRecorder
     var browseState: ReaderBrowseState = .reading(emptyReadingHistory())
-    // An unrecorded repositioning can leave the reader away from the selected visit.
-    var historyFollowsPosition = true
     var browseOrigin: UInt64? { browseState.preview?.origin }
     var browseViewport: ReadingViewport? { browseState.preview?.viewport }
     var focusRange: TextRange? { browseState.preview?.focus }
@@ -191,7 +189,6 @@ public final class ReaderSession {
     }
     func resetBrowse() {
         browseState = .reading(emptyReadingHistory())
-        historyFollowsPosition = true
     }
     func clearSearchFocus() {
         guard var preview = browseState.preview else { return }
@@ -521,8 +518,7 @@ public final class ReaderSession {
 
     @discardableResult
     func synchronizeHistory() {
-        guard !showingCover, historyFollowsPosition else { return }
-        history = updateHistoryPosition(history: history, offsetUtf8: anchor, title: chapter?.title ?? book?.title ?? "")
+        history = updateReadingHistory(history: history, event: .synchronize(position: visibleHistoryPosition))
     }
 
     func refreshOutline() async {
