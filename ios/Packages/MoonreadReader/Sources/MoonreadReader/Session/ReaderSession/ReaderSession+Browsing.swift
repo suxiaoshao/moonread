@@ -157,6 +157,7 @@ extension ReaderSession {
         defer { finishNavigation(request) }
         do {
             guard try await adoptReadingPosition(position, bookID: id, request: request) else { return }
+            if let position { expireSyncedContinuation(at: position) }
             finishBrowse(); navigation = nil
         } catch { if currentNavigation(request) { self.error = ReaderMessages.error(error) } }
     }

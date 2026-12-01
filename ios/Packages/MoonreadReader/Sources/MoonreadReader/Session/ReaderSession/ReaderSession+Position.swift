@@ -29,6 +29,7 @@ extension ReaderSession {
         saveTask?.cancel()
         guard hasLocalReadingInteraction else { return }
         let position = anchor
+        expireSyncedContinuation(at: position)
         let admission = readingLease?.writeAdmission
         saveTask = Task { [weak self] in
             do {

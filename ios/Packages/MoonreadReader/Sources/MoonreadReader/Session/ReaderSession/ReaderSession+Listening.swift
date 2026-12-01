@@ -8,6 +8,7 @@ extension ReaderSession {
 
     func commitListeningPosition(_ offset: UInt64) {
         guard !isLeaving, let id = readingID else { return }
+        expireSyncedContinuation(at: offset)
         hasEnteredBody = true; hasLocalReadingInteraction = true
         saveTask?.cancel()
         let admission = readingLease?.writeAdmission
@@ -146,7 +147,11 @@ extension ReaderSession {
             if activeListening?.active != true || !listeningOwnsPosition { finishBrowse() }
         }, command: { [weak self] player, command in
             self?.toolsSession.send(.remote(player, command))
-        }, cursorChanged: { [weak self] in self?.followListeningPosition() },
+        }, cursorChanged: { [weak self] in
+            guard let self, !isLeaving else { return }
+            if let position = listeningPosition { expireSyncedContinuation(at: position) }
+            followListeningPosition()
+        },
         ended: { [weak self] offset, reveal in self?.finishListeningPosition(offset, reveal: reveal) },
         voiceAvailable: voiceAvailable, audio: audio)
     }
