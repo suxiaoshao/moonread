@@ -86,6 +86,8 @@ jobs:
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
               summary.write('Check scope: ' + ', '.join(f'{k}={str(v).lower()}' for k, v in checks.items()) + '\n')
           PYTHON
+      - name: Check architecture references
+        run: python3 .github/scripts/check-architecture-links.py
 
 
   secrets:

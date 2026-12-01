@@ -27,6 +27,8 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 
 每条独立规则只在一处实现；调用层只测边界及自身状态。表中“后续”项登记待收敛的现存副本，不将它们写成已经单源。Rust 路径前缀为 `crates/moonread-core/src/`，Swift 主 App 前缀为 `ios/Moonread/`。
 
+新增源文件路径使用仓库内 Markdown 链接。CI 检查本文中的本地链接目标是否存在。
+
 | 独立规则 | 唯一归属方 / 文件 | 理由与其他层边界 | 现状 / 边界 |
 | --- | --- | --- | --- |
 | 封面显示优先级、预设分配与排版 | Swift 共享 `SystemIntegrationShared/SystemReadingCard.swift` 的 `SystemBookCover`；`SystemPresetBookCover.swift` 负责预设绘制 | `SystemBookCover` 唯一决定用户图片优先、否则预设／无 SHA 文字兜底；App 的 `BookCoverView` 只订阅既有 `CoverImageLoader`，小组件只读取共享缩略图，Spotlight 用同一视图生成缩略图，阅读扉页也复用；统计查询从现有资料投影带回作者及封面。固定六款按完整 content_sha256 取余6；主 App/小组件共享竖排、横排、作者、固定字色、书脊与有界缩略缓存；宋体仅用已安装字款，缓存包含实际字款；无身份文字封面使用固定暖灰纸/墨色；不重算身份、不写用户封面事实。扩展对传入 SHA 拼写作防御性校验，主 App 沿用 Rust 身份校验 | 显示规则及读取接线共用；不新增用户数据格式 |
@@ -51,7 +53,7 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 | 固定阅读背景合成与原生/预览绘制 | Swift `ThemeSurface` / `ReadingPaperView` / `ReadingPreviewBackdrop` | 彩色 RGBA、固定 sRGB；图块/paper/blend/opacity 准备一次，原生与预览共用 ReadingPaperView/PreparedReadingPaper；尺寸只更新 descriptor 所定的贴边/靠角/cover CGRect；内层分页/滚动透明，不动正文布局或坐标 | 平台绘制 |
 | 解码、normalization-v1、正文/原字节 SHA 计算 | Rust `reading/input/text.rs`、`identity/source.rs` 及正文导入共用核心 | 和正文缓存/稳定内容身份一致；Swift 不重算规范正文 | 保持 |
 | fileId/bookId/canonical→正式或 pending 阅读键、索引有效性 | `MoonreadData` 的 `ReaderIndex`、`IndexSources.swift`；Rust `identity/content.rs` 只校验 wire 键 | 当前作用域的导入别名与正文缓存由同一 writer 维护。开书完整准备与批量索引共用文件身份写入事务，核对文件版本与来源后更新映射；App 提供系统协调读取与 iCloud 副本状态 | 2b 写入与任务取数 |
-| 待索引集合与书架索引 inventory | Swift `Data/Database/IndexSources.swift` | 同一库快照返回总量/pending；有效关系只认路径索引行当前编码、大小与修改时间 | 单一索引池 |
+| 待索引集合与书架索引 inventory | Swift [IndexSources.swift](../../../ios/Packages/MoonreadData/Sources/MoonreadData/IndexSources.swift) | 同一库快照返回总量/pending；有效关系只认路径索引行当前编码、大小与修改时间 | 单一索引池 |
 | 书架同步描述、本机授权绑定和扫描后准入 | Swift `ShelfRecovery.swift`、`UserSyncJSON.swift`、`FullIndex.swift` | 用户库裁决同步描述，local_shelf_recovery 按账户保存本机绑定；平台扫描成功范围限制自动任务，不复制 Rust 查询 | 平台边界 |
 | SHA 格式 | Rust `identity/content.rs::parse_sha256` | 身份及资产校验共享严格语法，语义字段仍区分 | 单源 |
 | 最近阅读与首页继续阅读 | Swift `RecentReadingRead` 固定查询 / `RecentReadingStore`；Apollo 只生成结果类型 | 首页、完整最近与系统书目共享排名。在同一 main＋usr 快照先算 current、已验证别名和本机偏好，每个文件的有效正文身份只物化一次。按书键选副本并排名后限量，再读入选书的卡片与章名；首页与完整列表共享观察，页面持有期间保留上一结果，最后一个释放时停读；首页按钮直接打开卡片显示的来源 | 移除最近阅读旧投影入口；单书正文与章节路径另行切换 |
@@ -64,7 +66,7 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 | 书目、名称与标签分组 | `MoonreadData/CatalogueQuery.swift` / `MoonreadLibrary/CatalogueStore.swift`；Rust `library/order.rs` / `catalogue_cards.rs` | 与目录共用已核实身份、位置和窄卡读取；名称模式不读标签，标签模式同快照定点取可见成员。自然顺序和特殊分组沿发布规则，标签通过文件 ID 引用单份卡片，实体副本不合并。换分组保留已显示结果直到新值到达 | 本页观察；目录、名称和标签共用卡片规则 |
 | 单书详情、来源与阅读状态 | `MoonreadData/BookInformationQuery.swift` / `MoonreadLibrary/BookInformationModel.swift`，来源行序沿用 Rust `library/order.rs` | 从明确书键读取已结算资料、有效位置与正文/章概况；未读副本按修改时间，已读副本按自然名称、路径、ID，显式文件优先。正式资料隔离禁用编辑并随观察重验；详情不读事实或覆盖，统计仍独立取数 | 页面各自观察；准备编辑和单次消费者复用固定读；`MoonreadLibrary/BookMetadataDraft.swift` 持有编辑草稿，`MoonreadData/BookMetadataEditPlan.swift` 计算写入字段，原 `UserValueRows` 所在事务继续结算 |
 | 搜索与筛选按用途取数 | Swift `LibrarySearchQuery.swift` / `FolderQuery.swift` / `LibraryQueryRules.swift`；Apollo 生成固定结果类型 | 筛选取当前作者及标签，选项查询按正文身份一次汇总标签用量；普通搜索按条件选列，匹配在事务外执行，再核对输入并只给命中项补卡。AI 资料搜索保留简介与正式资料兼容屏障。AI 按条件查找沿用普通筛选求值和排序，加同一 AI 读取屏障，复核快照后只给当页的条目补状态与作者。两者沿用写入时结算的 pending 整对象覆盖 | 搜索与选择页按需观察 |
-| 标签选择页的浏览分组与顺序 | Swift `Library/Search/BookTagCategories.swift` | 原词查随包词表，按标签使用本数和拼音分组排序。计数复用选项查询，两种入口共享展示规则，查询与存储仍使用原词 | 仅展示，不写用户数据 |
+| 标签选择页的浏览分组与顺序 | Swift [BookTagCategories.swift](../../../ios/Packages/MoonreadLibrary/Sources/MoonreadLibrary/BookTagCategories.swift) | 原词查随包词表，按标签使用本数和拼音分组排序。计数复用选项查询，两种入口共享展示规则，查询与存储仍使用原词 | 仅展示，不写用户数据 |
 | AI 工具输入/schema/输出契约与执行 | Swift `MoonreadAI/Tools/Reading/AIReadingToolContracts.swift` / `AIReadingTools.swift` | 工具和引用解析在包内，App 通过 `AIReadingAccess` 注入读取及正文准备能力；引用、SHA、范围与搜索仍调用既有 owner | 单一执行 actor |
 | AI 会话标题 | Swift `MoonreadAI/Data/AIConversationTitle.swift` 与 `AIRepository` | 纯规则处理临时题名、模型结果和旧书名条件。仓储事务拥有拟题资格和名称写入，运行时只在提交首轮终态后发布一次事件，`AIService` 发送独立短请求并投影保存结果 | 手动名称锁定，排序时间沿用消息写入 |
 | AI 对话筛选建议 | 包内 `AIBookFilterContracts`、`AIBookFilterResolution` 和 `AIReadingTools`，由 `AICommittedResultDecoder` 恢复 | 候选与手动筛选同源，复用 `BookSearchConfiguration` 校验与查询。建议随成功工具结果保存，用户点击才打开独立搜索。书架 ID 与歧义选择留在本机 | 搜索、排序与虚拟书架由原领域持有 |
@@ -75,7 +77,7 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 | v2 文件归属、连接池与本机归户 | `MoonreadData/DataOwnerState.swift` 决定账户目标；Swift `MoonreadData/DataSession.swift`、`LocalScopeImport.swift` 持有实际挂载与迁入 | 唯一会话 owner 决定 `index.sqlite` 和所挂 `usr`；失去账户确认时仍可本机读写、不同步；明确登出使用 local。首次确认启用时冻结后合并目标证据，由目标同事务结算非事实当前值并写完成标记，成功后独立清理源；旧会话代次不得访问另一账户 | 归户后由当前用户库接入同步 |
 | 本机书籍与任务记录迁入 | Swift `LegacyIndexImport`、`LegacyUserImport` 和启动准备 | 1.6 的导入来源、明确草稿指针、示例标记及设备作者随索引提交。续读、隐藏、首选文件与书架恢复只迁可确定的用户域。坏记录逐条丢弃，提交后清理发布版旧键 | 单一迁入入口 |
 | 本机任务持久化 | Swift `ReaderIndex` 与 `DataSession` 的索引库写入边界 | 导入、全库索引、文件交接、系统提交和小说信息任务不参加阅读数据同步。产品读取只使用最终表 | 单一存储 |
-| v2 pending 晋升与索引别名 | Swift `Data/Database/PendingUserPromotion.swift`，位置、打开和批注沿用各领域结算 | 同一 writer 核对当前作用域的已完成导入及可读 SHA。只写 `usr`，候选晋升、重结当前位置/打开和批注 heads、pending 源删除同事务。合并提交后才能独立回收；重启重验仍有完成任务的索引 | 启动恢复与导入收尾共用晋升路径 |
+| v2 pending 晋升与索引别名 | Swift [PendingUserPromotion.swift](../../../ios/Packages/MoonreadData/Sources/MoonreadData/PendingUserPromotion.swift)，位置、打开和批注沿用各领域结算 | 同一 writer 核对当前作用域的已完成导入及可读 SHA。只写 `usr`，候选晋升、重结当前位置/打开和批注 heads、pending 源删除同事务。合并提交后才能独立回收；重启重验仍有完成任务的索引 | 启动恢复与导入收尾共用晋升路径 |
 | v2 本机整书删除 | Swift `PendingUserPromotion.swift`、`ReadingDataManagement.swift`、`CacheManagement.swift` | 正式 SHA 与已核实别名只写 `usr` 一次；单删 pending 不扩为整书。身份未确认的其他导入继续运行；其后产生的阅读数据按正常别名晋升。保留全局清除、不明归属记录与源文件；封面只回收可证明无剩余引用的目标资产。提交后独立回收安全别名、按选中的正式 SHA 尝试清理设备正文；保留活跃和任务保护，缓存未清不回滚用户删除。云端删除及出站裁决另接 | 晋升与打开/位置接入；其他 writer 随切换接入 |
 | v2 打开、位置与本机续读基线 | Swift `ReadingPositionRows.swift`、`LocalReadingRows.swift`、`UserDataService.swift` | 阅读会话保留当前用户库令牌；写入闸门复核账户归属，writer 在同事务按索引解析当前书键。打开与位置是独立事实；位置沿用 UTF-8 边界，位置与本机基线同事务。隐藏和首选副本随相关动作更新；位置写者同事务维护跨分区位置和正式分区自己的胜出引用；续读定点取本机基线与正式引用，pending 更新或隔离不改变正式引用 | 位置/打开写入、阅读窗口与续读导航均使用新表 |
 | v2 批注与书签因果写入 | Swift `AnnotationRows.swift`、`UserDataValues.swift::AnnotationReduction` | 正文选字新建独立批注；高亮详情按单条 ID 编辑或撤销移除。范围编辑入口的编辑包仍按重叠范围与合并关联扩展。普通写入只取代原基线，显式解冲突或批量选中删除重验候选 ID。候选、祖先、关联及旧内容压缩同事务，读取不改库。撤销基于自己的删除候选；未知候选按已知书/标记范围隔离；书签按书/偏移确定键。编辑、选择和撤销保留原用户库归属，进入写者时复核 | 本机与入站写入都重算有效候选 |
@@ -97,9 +99,9 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 | v2 token 位置与因果批注同步 | Swift `ReadingPositionRows`、`AnnotationRows`、`CausalCloudRows`、`CloudTransportRows` | 不按每设备固定字段重建身份。新位置或批注候选与其待发同事务，压缩删除绑定精确的前序 SAVE ACK，连续替换只改绑尚未授权的链；对端移除未确认新候选撤销相应压缩意图。同一 writer 从已提交的位置/token 和批注原候选重结，正常入站不改本机基线或回声上传 | 真实云端验证见同步设计 |
 | v2 有效阅读事实与书日量 | Swift `ReadingHistoryRows`、`ReadingFactSettlement`、`ReadingSegmentRows`、`ReadingDayRows`；Rust 计算事实时长和段有效头 | 候选归属、隔离和来源清除在确定当前贡献前判断；历史 fact 和新段分别引用对应证据。书日量只用一套有检查的 UInt64 差额；极值只回查相应桶内两类窄头，封段状态变化不重复计时；覆盖按需计算 | 每批每个 typed ID 只结算提交前后；统计固定读见下表 |
 | 相对路径语法、组件边界匹配、名称合法性 | Rust `storage/validation.rs`，bookshelf 委托 | 索引和真实操作都需要相同底线；具名 profile 保留入口差异 | 共享路径校验 |
-| 表单 TXT 后缀补全、AI stem trim/保留扩展名 | Swift `LibraryActions.swift`、`AI/Data/Proposals/AIProposals.swift`，分别为两条不同规则 | 各自单源、不同输入契约，不为统一语言迁移 | 原位保留，只调用合法性 owner |
+| 表单 TXT 后缀补全、AI stem trim/保留扩展名 | Swift `LibraryActions.swift`、[AIProposals.swift](../../../ios/Packages/MoonreadAI/Sources/MoonreadAI/Data/Proposals/AIProposals.swift)，分别为两条不同规则 | 各自单源、不同输入契约，不为统一语言迁移 | 原位保留，只调用合法性 owner |
 | source hint 字节/字段限制；恢复候选优先级与下载限额 | Swift `Data/UserData/UserDataValues.swift::PositionSourceHint`、`RecentReadingRestoration.swift::RecentRestorationPolicy` | 同步载荷与恢复行为专用且已经单源；共享路径语法调用 Rust | 共享路径语法 |
-| symlink/授权/provider 生命周期、真实文件 IO | `MoonreadLibrary` 的 `LibraryFileOperations.swift` 与 `ProtectedFileAccess.swift` 管理路径、协调与选件作用域；主 App 的 `LibraryService.swift` 解析书架授权并编排索引提交，ShareReceiveShared 管理分享扩展授权 | 平台安全事实，Rust 字符串校验不能替代 | 保持 |
+| symlink/授权/provider 生命周期、真实文件 IO | `MoonreadLibrary` 的 `LibraryFileOperations.swift` 与 `MoonreadData` 的 `ProtectedFileAccess.swift` 管理路径、协调与选件作用域；主 App 的 `LibraryService.swift` 解析书架授权并编排索引提交，ShareReceiveShared 管理分享扩展授权 | 平台安全事实，Rust 字符串校验不能替代 | 保持 |
 | 分享扩展入站安全校验 | Swift `ios/ShareReceiveShared/ShareInbox.swift` | 独立进程不依赖 Rust，属于明确防御性例外 | 保留，共同 fixture 对齐公共规则 |
 | 系统元数据匹配 | Swift 共享 `LibraryQueryRules.systemMetadataBooks` | 共享书名、作者、标签、书名/作者的有效分词与拼音全拼/首字母；去空白、去重、最多64项，不生成前缀碎片或单字分词。Entity 用该词表做部分/拼音匹配，Spotlight 匹配与展示由系统负责；复用 Rust ordinal，不带 AI 简介 profile | 具名契约 |
 | 系统书目、Widget 与系统开书 | Swift `SystemReadingRead`、`SystemReadingCatalog`、`SystemReadingRouter` | 同一池按输出观察提交，书目与统计分别发布；唯一本机发布者在代次/作用域核验后原子替换。目录查已验证身份、当前卡片与共用最近排名；明确开书只查目标 SHA 的候选来源，最新位置走正常开书，不等目录、Widget 或系统平台回调。扩展只消费相应派生文件 | 书目 Rust 自然序；统计 Swift 日量；平台发布不回写权威数据 |
@@ -142,7 +144,7 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 | 来源栈 Tab 显隐 | Swift `LibrarySourceTabVisibility` | 按该栈路径中的阅读器及当前叶子目录的选择 preference 统一判定；目录只上报选择位置，不另提交相反显隐策略，不持久化全局选择标志 | 单一 owner |
 | 笔记快照与可读导出 | Swift `NoteDocument.swift`、批注当前头、定点章节和正文长度读取 | 三入口共用摘录/出处与 TXT/Markdown 输出；快照不压缩候选，未知记录按范围阻止不完整导出；出处只取选中正文位置和可证的完整字节数 | 不增同步格式 |
 | 用户备份 envelope、非事实恢复、对象级删除 | Swift `UserDataBackup.swift`、`ReadingDataManagement.swift`；同步删除状态由 `CloudTransportRows` 和 `CloudCallbackJournal` 持有 | 归档核验和字节准备先于写事务；恢复以候选及附件为输入，通过各领域同事务更新 current。封面附件只按合并后的候选引用入库，导出的封面取自实际导出的候选。只读预览复用各领域裁决，按正文 SHA 聚合差异并单列全局记录，无待恢复内容就跳过写事务。预览与写事务共用历史 ID 删除检查。同 ID 待发删除须先确认，再完整拉取本区后才放行 | 导出从同一用户库快照读取可携带的候选、附件及历史；无法完整编码时明确阻止导出 |
-| 受保护来源的 bookmark 解析、安全作用域、协调读取与物理路径边界 | Swift `Data/Sources/ProtectedFileAccess.swift` | 开书、导入、索引、恢复和备份共用；沿用 `.withoutUI` 与可解析的陈旧书签，不增加拒绝条件；作用域覆盖各阶段，accessor 内不等待 actor | 平台边界 |
+| 受保护来源的 bookmark 解析、安全作用域、协调读取与物理路径边界 | Swift [ProtectedFileAccess.swift](../../../ios/Packages/MoonreadData/Sources/MoonreadData/ProtectedFileAccess.swift) | 开书、导入、索引、恢复和备份共用；沿用 `.withoutUI` 与可解析的陈旧书签，不增加拒绝条件；作用域覆盖各阶段，accessor 内不等待 actor | 平台边界 |
 | 本机来源下载可用性与目录发布 | Swift `AppDataService.prepareSourceFile`、`AppDataService` 的 [LibraryService.swift](../../../ios/Moonread/Library/Sources/LibraryService.swift) 扩展、`IndexSources` | 协调访问成功后只改同位置现有行；旧源准入复核及通知由服务负责 | 唯一索引 writer |
 | 正文缓存清理准入 | Swift `CacheManagement.swift`、`ReaderIndex` | 盘点读取缓存索引。打开的阅读请求先按正常退出流程保存并释放 lease。执行时复核当前活动持有者、缓存目标和导入任务 | 只操作派生正文 |
 | 存储盘点与数据库维护 | Swift `StorageManagement`、`DataSession` 和 `CloudSyncCoordinator` | 文件按容器归类、去重，删除资格由各数据所有者给出；手动整理只操作当前附加用户库，排除在途同步。附件回收与同字节封面复用归 `UserValueRows`。提交后由缓存清理与封面加载器移除闲置读出副本，盘点时核对共用目录对应的各本机库 | 不改变持久化格式 |
