@@ -27,15 +27,6 @@ struct LibraryScanSnapshot: Sendable {
     var staleCloudPaths: Set<Data> = []
 }
 
-extension Collection where Element == LibraryEntry {
-    var displayedMetadataKeys: Set<String> {
-        Set(flatMap { entry in
-            [entry.readingKey].compactMap { $0 } +
-                (entry.folderRow?.coverPreviews.compactMap { $0.readingKey?.storageKey } ?? [])
-        })
-    }
-}
-
 extension AppDataService {
     func libraryEntry(_ id: String) async throws -> LibraryEntry {
         try await fixedReaderRead { index in

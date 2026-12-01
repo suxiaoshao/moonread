@@ -39,7 +39,7 @@ public enum RecentReadingRead {
     // Materialize identities and the rank before reading any card metadata.
     // Across verified aliases only the chosen current refs are compared; this
     // never reopens the per-device candidate collections.
-    public static func rankedKeys(_ db: Database, scope: DataScope) throws -> [String] {
+    static func rankedKeys(_ db: Database, scope: DataScope) throws -> [String] {
         try String.fetchAll(db, sql: rankSQL + """
             SELECT book_key FROM selected ORDER BY recent_order DESC,preferred DESC,id
             """, arguments: [scope.key,1000])
