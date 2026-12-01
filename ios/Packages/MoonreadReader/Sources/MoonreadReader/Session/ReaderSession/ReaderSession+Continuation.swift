@@ -26,9 +26,32 @@ extension ReaderSession {
         continuationRefresh = UUID(); clearContinuation()
         continuationSuppressed = false; seenContinuationTokens.removeAll(); firstContinuationReady = false
     }
+    private var continuationReferenceOffset: UInt64 { listeningPosition ?? browseOrigin ?? anchor }
+
+    func expireSyncedContinuation(at position: UInt64) {
+        guard let candidate = continuation,
+              !ReaderOpeningRead.isContinuationAhead(candidate.location.offsetUtf8, of: position) else { return }
+        clearContinuation()
+    }
+
+    func applySyncedContinuation(_ result: ReadingResumeContext) {
+        switch result {
+        case .none:
+            // A local save can replace the winner before the reader reaches
+            // the previously offered position.
+            break
+        case .quarantined(let reason):
+            clearContinuation()
+            presentCompatibilityNotice(ReaderMessages.error(UserSyncCompatibilityError(reason: reason)))
+        case .candidate(_, let candidate):
+            presentContinuation(candidate)
+        }
+    }
+
     func presentContinuation(_ candidate: ReadingContinuationCandidate) {
         guard !continuationSuppressed, !isLeaving, candidate.contentSHA == book?.readingKey.formalSHA256,
-              candidate.location.offsetUtf8 > anchor, seenContinuationTokens.insert(candidate.token).inserted else { return }
+              ReaderOpeningRead.isContinuationAhead(candidate.location.offsetUtf8, of: continuationReferenceOffset),
+              seenContinuationTokens.insert(candidate.token).inserted else { return }
         clearContinuation(); continuation = candidate
         continuationTimer = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(8)) } catch { return }
@@ -47,21 +70,20 @@ extension ReaderSession {
         let attempt = opening.request?.id, refresh = UUID()
         continuationRefresh = refresh
         do {
-            let context = try await readContinuation(id, anchor)
+            let context = try await readContinuation(id, continuationReferenceOffset)
             guard current(id, attempt: attempt), refresh == continuationRefresh else { return }
-            // A local save can replace the sync winner without resolving the
-            // candidate the reader was already offered for this opening.
-            if let candidate = context.candidate { presentContinuation(candidate) }
+            applySyncedContinuation(context)
         } catch is CancellationError { }
         catch {
             guard current(id, attempt: attempt), refresh == continuationRefresh else { return }
-            if error is UserSyncCompatibilityError { clearContinuation() }
             reportAutomaticReadingError(error)
         }
     }
     @discardableResult
     func acceptSyncedContinuation() async -> Bool {
-        guard !isLeaving, !navigating, let id = readingID, let candidate = continuation else { return false }
+        guard !isLeaving, !navigating, let id = readingID else { return false }
+        expireSyncedContinuation(at: continuationReferenceOffset)
+        guard let candidate = continuation else { return false }
         let attempt = opening.request?.id
         let request = beginNavigation(.positionAdoption)
         activity.breakVisit()

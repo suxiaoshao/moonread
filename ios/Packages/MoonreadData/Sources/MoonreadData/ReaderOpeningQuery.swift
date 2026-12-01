@@ -20,6 +20,16 @@ public enum ReaderOpeningRead {
         public let location: ReadingContinuation
     }
 
+    public enum ResumeResult: Sendable {
+        case none
+        case quarantined(UserSyncCompatibilityError.Reason)
+        case candidate(Resume)
+    }
+
+    public static func isContinuationAhead(_ target: UInt64, of position: UInt64) -> Bool {
+        target > position
+    }
+
     static func header(_ db: Database, id: String, scope: DataScope, task: ReaderIndex.ImportTask?) throws -> Header {
         guard let row = try Row.fetchOne(db, sql: """
             SELECT original.title,b.id,b.encoding,b.content_sha256,b.byte_count,b.chunk_count,
@@ -100,31 +110,31 @@ public enum ReaderOpeningRead {
         return row.map { .init(offset: $0["offset"], updated: $0["position_updated_ms"]) }
     }
 
-    static func resume(_ db: Database, body: IndexedBookBody, currentOffset: UInt64?) throws -> Resume? {
+    static func resume(_ db: Database, body: IndexedBookBody, currentOffset: UInt64?) throws -> ResumeResult {
         let key = body.sha
         guard (try? parseSha256(value: key)) != nil, body.bytes > 0,
               try isComplete(db, body: body),
-              let local = try LocalReadingRows.resume(db, book: key), let localToken = local.token else { return nil }
+              let local = try LocalReadingRows.resume(db, book: key), let localToken = local.token else { return .none }
         guard let winner = try Row.fetchOne(db, sql: """
                 SELECT p.offset,p.token FROM usr.formal_position_current r JOIN usr.position_candidate p
                     ON p.partition=r.position_partition AND p.record_id=r.position_id
                 WHERE r.book_key=?
                 """, arguments: [key]),
               let winningOffset = UInt64(winner["offset"] as String) else {
-            // No formal winner also covers quarantined positions. Signal
-            // that case so the opening can invalidate a retained suggestion.
-            _ = try ReadingPositionRows.position(db, book: key, partition: 0)
-            return nil
+            if case .quarantined(let reason) = try ReadingPositionRows.readPosition(db, book: key, partition: 0) {
+                return .quarantined(reason)
+            }
+            return .none
         }
         let token: String = winner["token"]
         let target = min(winningOffset, body.bytes), localOffset = currentOffset ?? local.offset
-        guard token != localToken, target > localOffset else { return nil }
+        guard token != localToken, isContinuationAhead(target, of: localOffset) else { return .none }
         let delta = ReadingProgress.percentage(target - localOffset, of: body.bytes)
-        guard delta >= 0.2 else { return nil }
+        guard delta >= 0.2 else { return .none }
         let chapter = try ReaderChapterRead.point(db, body: body, offset: target)
-        guard delta >= 1 || (chapter?.startUtf8 ?? 0) > localOffset else { return nil }
-        return Resume(key: key, localOffset: localOffset, token: token,
-                      location: .init(offsetUtf8: target, percentage: ReadingProgress.percentage(target, of: body.bytes), chapter: chapter))
+        guard delta >= 1 || (chapter?.startUtf8 ?? 0) > localOffset else { return .none }
+        return .candidate(Resume(key: key, localOffset: localOffset, token: token,
+            location: .init(offsetUtf8: target, percentage: ReadingProgress.percentage(target, of: body.bytes), chapter: chapter)))
     }
 
     static func isComplete(_ db: Database, body: IndexedBookBody) throws -> Bool {
@@ -154,7 +164,7 @@ extension ReaderIndex {
         }
     }
 
-    public func readerResume(_ id: String, currentOffset: UInt64?) throws -> ReaderOpeningRead.Resume? {
+    public func readerResume(_ id: String, currentOffset: UInt64?) throws -> ReaderOpeningRead.ResumeResult {
         try session.readUsers(lease) { db in
             try ReaderOpeningRead.resume(db, body: IndexedBookBody.fetch(db, id: id, scope: self.lease.scope.key), currentOffset: currentOffset)
         }

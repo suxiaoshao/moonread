@@ -134,7 +134,7 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 | 会话跳转历史 | Rust `reading/navigation.rs`；Swift `ReaderSession` 持有并呈现结果 | 从成功的跳转、回访、恢复视口和同步位置事件统一裁决出发点、去重、返回点、游标与当前位置是否跟随；新跳转截断前进分支，最多保留 32 项 | 只在本次开书期间保留，不写入数据库或同步 |
 | 统计范围、观察与时段展示 | Swift `MoonreadStatistics.StatisticsModel`、`StatisticsSpan` | 同池观察按用途选列并合并已通知更新；保留上一范围并明示日期，不把旧数当新范围。账户变化和相交未知清除撤下旧数。单书先发布期间统计，再用同一快照复核期间并补齐累计、最近七个有记录日的时段。展示按原相邻条件合段，用类型和记录 ID 作行身份、用结算时长 checked 相加 | 每页独立观察，关闭页面取消读取；日界、时区和回前台重核参数 |
 | Widget 统计摘要与连续日 | Swift `StatisticsHistoryRead.widget`；`SystemWidgetPublishing` 管日期窗口与发布 | 读已结算的自然日；今天无正时长则截至昨天，沿日期索引查到断日，不限七天。扩展只消费快照 | 独立调度和统计文件；不重建书目 |
-| 同步位置领先阈值、有效章节与百分比 | Swift `ReaderOpeningRead.resume` | 用共用进度比例和有效章节查询一次裁决；会话持有本机基线与提示状态。见[同步设计](../data/sync.md#13-同步进度与编码) | 单源 |
+| 同步进度候选、失效与隔离 | Swift `MoonreadData.ReaderOpeningRead` | 初次提示和云刷新用共用进度比例、有效章节及正式位置裁决，显式返回无候选、被隔离或候选。创建和复核已显示候选共用无 I/O 的位置比较，到达相同位置即失效；临时浏览位置不参与，确认继续读后才更新。Swift 阅读会话只送入正式位置并处理提示状态。见[同步设计](../data/sync.md#13-同步进度与编码) | 单源 |
 | 手选编码 LWW 与升级 epoch 候选 | Swift `UserValueRows` / `UserSyncJSON`，`SourceDecodingPreferences` 编排 | rawSHA 和编码规范调用 Rust；formal 候选与 current 同提交，旧索引迁入任务在用户提交成功后才另行确认。开书、索引与 AI 读取 current 与同域隔离，无旧本机回退 | 按原始 SHA 同步编码值 |
 | 章节修正、配色与书架引用写入 | Swift `UserValueRows`、`CurrentUserRows` | 章节编辑按原正文行边界校验，撤回保留候选；配色与其颜色关系、完整当前 Ref 同提交；书架引用只发布描述，与本机授权分离。三个全局域的 formal 读取仍按各自隔离规则 | 已接本机 writer；章节结构消费者另批切换 |
 | 统计事实保存/去重裁决、日历展示桶/连续行视觉合并、显示格式 | Swift `ReadingStatistics.swift`、`MoonreadStatistics` 的图表与时段模型、`MoonreadDataTypes` 中 `StatisticsDates` 的日界与时长格式，按各自职责单源 | 图表按月或年分桶，时间线按相邻条件合段，两者均消费已结算的时长 | 展示与统计事实分离 |

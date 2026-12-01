@@ -49,7 +49,7 @@ extension ReaderSession {
                             hasEnteredBody = value.hasStarted
                         }
                         if let frame = update.1 { publishFrame(frame, id: id, attempt: attempt, monitor: token) }
-                        if let candidate = resume?.candidate { presentContinuation(candidate) }
+                        if let resume { applySyncedContinuation(resume) }
                         guard current(id, attempt: attempt, monitor: token) else { return }
                         if let frame = update.1, frame.status == .ready, frame.cursor == anchor {
                             chapter = frame.chapter
