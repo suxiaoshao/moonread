@@ -114,8 +114,11 @@ enum ListeningAdmission: Equatable {
     private var audio: any ListeningAudio {
         if let native { return native }
         let value = makeAudio()
-        value.event = { [weak self] in self?.received($0) }
         native = value
+        value.event = { [weak self, weak value] event in
+            guard let self, let value, native === value else { return }
+            received(event)
+        }
         return value
     }
     #if DEBUG
@@ -183,16 +186,34 @@ enum ListeningAdmission: Equatable {
                     guard segment.end > nextOffset || paragraphStart else {
                         pause(message: String(localized: "这部分正文还未准备好")); return
                     }
-                    try enqueue(segment)
+                    try await enqueue(segment, generation: generation)
+                    guard self.generation == generation, !Task.isCancelled else { return }
                 }
-            } catch is CancellationError { }
+            } catch is CancellationError {
+                if self.generation == generation { pause() }
+            }
             catch { if self.generation == generation { pause(message: ReaderMessages.error(error)) } }
             if self.generation == generation { preparation = nil }
         }
     }
-    private func enqueue(_ segment: SpeechSegment) throws {
+    private func enqueue(_ segment: SpeechSegment, generation: UInt64) async throws {
+        guard self.generation == generation, !Task.isCancelled, running else { throw CancellationError() }
+        let audio = self.audio
         if queue.isEmpty {
-            try audio.activate()
+            try await audio.activate()
+            guard self.generation == generation, !Task.isCancelled, native === audio, running else {
+                throw CancellationError()
+            }
+            sourceChanged()
+            guard self.generation == generation else { throw CancellationError() }
+            if let deadline, Date() >= deadline {
+                end(message: String(localized: "定时已结束"))
+                throw CancellationError()
+            }
+            if case .blocked = permission {
+                pause()
+                throw CancellationError()
+            }
             currentSegment = segment; skipBoundary = nil
             phase = .playing; readabilityChanged(); publishMedia()
         }
@@ -262,7 +283,10 @@ enum ListeningAdmission: Equatable {
                     return
                 }
                 if running {
-                    if changed { try enqueue(target) }
+                    if changed {
+                        try await enqueue(target, generation: generation)
+                        guard self.generation == generation, !Task.isCancelled else { return }
+                    }
                     else { nextOffset = safeOffset ?? target.start }
                     prepare()
                 }
@@ -288,7 +312,11 @@ enum ListeningAdmission: Equatable {
         guard active || previewing || native != nil || (!savePosition && ownsPosition) else { return }
         if savePosition { checkpoint() }
         else { ownsPosition = false; safeOffset = nil; publishedOffset = nil }
-        cancelQueue(); native?.finish(); native = nil
+        cancelQueue()
+        let endingAudio = native
+        native = nil
+        endingAudio?.event = nil
+        endingAudio?.finish()
         phase = .idle; cursor = nil; currentSegment = nil; skipBoundary = nil; previewID = nil; previewing = false; deadline = nil
         timer?.cancel(); timer = nil
         notice = message
@@ -335,12 +363,27 @@ enum ListeningAdmission: Equatable {
     }
     func preview(_ voice: AVSpeechSynthesisVoice) {
         pause()
-        do {
-            try audio.activate()
-            let id = UUID(); previewID = id; previewing = true
-            // Original UI copy, never novel text. Same synthesizer and rate.
-            audio.speak(id: id, text: String(localized: "你好，欢迎使用月读。愿每一个故事，都陪你度过一段好时光。"), voice: voice.identifier, rate: rate)
-        } catch { notice = ReaderMessages.error(error) }
+        let id = UUID(), generation = generation, identifier = voice.identifier
+        previewID = id; previewing = true
+        preparation = Task { [weak self] in
+            guard let self, self.generation == generation, previewID == id, !Task.isCancelled else { return }
+            defer { if self.generation == generation { preparation = nil } }
+            let audio = self.audio
+            do {
+                try await audio.activate()
+                guard self.generation == generation, previewID == id, !Task.isCancelled, native === audio else { return }
+                if let deadline, Date() >= deadline {
+                    end(message: String(localized: "定时已结束"))
+                    return
+                }
+                // Original UI copy, never novel text. Same synthesizer and rate.
+                audio.speak(id: id, text: String(localized: "你好，欢迎使用月读。愿每一个故事，都陪你度过一段好时光。"), voice: identifier, rate: rate)
+            } catch {
+                guard self.generation == generation, previewID == id else { return }
+                previewID = nil; previewing = false
+                if !(error is CancellationError) { notice = ReaderMessages.error(error) }
+            }
+        }
     }
     func stopPreview() { if previewing { pause() } }
     private func cancelQueue() {

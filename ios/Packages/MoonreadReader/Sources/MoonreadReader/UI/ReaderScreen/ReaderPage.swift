@@ -52,7 +52,16 @@ public struct ReaderPage: View {
     private var sheetPresented: Bool { nativeHost.token != nil }
 
     func sendTool(_ action: ReaderToolSession.Action, from context: ReaderActionContext? = nil) {
-        withAnimation(MotionTokens.panel(reduced: reduceMotion)) { toolSession.send(action, from: context) }
+        switch action {
+        case .startListening:
+            // The listening sheet animates its detent change in UIKit.
+            // An inherited SwiftUI transition can briefly draw both faces.
+            var transaction = Transaction(animation: nil)
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { toolSession.send(action, from: context) }
+        default:
+            withAnimation(MotionTokens.panel(reduced: reduceMotion)) { toolSession.send(action, from: context) }
+        }
     }
 
     @State private var aiConversationID: String?
@@ -650,63 +659,74 @@ public struct ReaderPage: View {
         let snapshot = rendered
         let context = snapshot.context
         let token = nativeHost.token
+        let currentListeningTransition = { toolSession.listeningPanelTransition(for: token) }
+        let listeningTransition = currentListeningTransition()
+        let keepsPlayback: Bool = if case .stopping = listeningTransition { true } else { false }
         let locating = session.navigating && !session.isLeaving
         let presentsChapters = if case .library(.listing(.chapters)) = snapshot.visit?.route { true } else { false }
+        let showsPlayback = keepsPlayback || listening?.active == true
         let showsFooterTools = session.book != nil
-            && (snapshot.controls || snapshot.compact == .automatic || (snapshot.compact == .listening && listening?.active != true))
+            && (snapshot.controls || snapshot.compact == .automatic || (snapshot.compact == .listening && !showsPlayback))
         let toolRowHeight = max(56, scaledToolRowHeight)
         let footerHeight = LayoutTokens.compact + (showsFooterTools ? toolRowHeight + LayoutTokens.compact : 0)
+        let startFooterHeight = LayoutTokens.compact + (session.book != nil ? toolRowHeight + LayoutTokens.compact : 0)
+        let listeningPage: ReaderListeningVisit? = if case .listeningSettings(_, let child) = snapshot.visit?.route {
+            child
+        } else {
+            snapshot.compact == .listening ? .controls : nil
+        }
         return ReaderBottomPanel(expanded: Binding(get: { snapshot.expanded }, set: { expanded in
             guard !nativeHost.dismissing else { return }
             sendTool(expanded ? .expand : .collapse, from: context)
         }), compactHeight: $dockHeight, canExpand: snapshot.canExpand,
+        listeningPage: listeningPage, isPlaybackActive: { listening?.active == true },
+        currentListeningTransition: currentListeningTransition,
+        completeListeningStart: { toolSession.completeListeningStart($0) },
         input: nativeHost.input(for: render.context), dismissing: nativeHost.dismissing, taskID: snapshot.taskID,
         scope: toolSession.nativeToolScope(for: context), token: token,
-        confirm: { sendTool(.nativeConfirmed($0)) }, footerHeight: footerHeight, closeTask: {
+        confirm: { sendTool(.nativeConfirmed($0)) }, footerHeight: footerHeight, startFooterHeight: startFooterHeight, closeTask: {
             if let token, toolSession.acceptsNativeInput(token, generation: context.revision), let visit = snapshot.visit {
                 sendTool(.closeVisit(visit.id), from: context)
             }
-        }) {
+        }) { keepsStartControls in
             VStack(spacing: 0) {
                 ReaderCompactLayout(selection: snapshot.compact) {
-                    bottomDock(snapshot)
+                    bottomDock(snapshot, listeningTransition: currentListeningTransition(), keepsStartControls: keepsStartControls)
                         .transaction { $0.animation = nil }
                         .layoutValue(key: ReaderCompactIdentity.self, value: snapshot.compact)
                         .id(snapshot.compact)
                         .transition(MotionTokens.accessoryContent(reduced: reduceMotion))
                 }
                 .animation(MotionTokens.accessoryResize(reduced: reduceMotion), value: snapshot.compact)
-                if showsFooterTools, session.incomplete {
+                if (showsFooterTools || keepsStartControls), session.incomplete {
                     importStatus.padding(.horizontal, 24).padding(.top, LayoutTokens.compact).padding(.bottom, 18)
                 }
             }
-        } footer: {
+        } footer: { keepsStartControls in
             VStack(spacing: 0) {
-                if showsFooterTools { bottomControls(snapshot, height: toolRowHeight).padding(.top, LayoutTokens.compact) }
-            }.padding(.bottom, LayoutTokens.compact)
-        } details: { readyForInput in
-            switch snapshot.visit?.route {
-            case .listeningSettings(let player, let child):
-                NavigationStack {
-                    ScrollView { listeningContent(player, snapshot: snapshot, expanded: true) }.scrollBounceBehavior(.basedOnSize)
-                        .navigationTitle("听书").navigationBarTitleDisplayMode(.inline)
-                        .toolbar { ToolbarItem(placement: .topBarTrailing) {
-                            SystemToolbarButton("关闭", role: .close) { sendTool(.collapse, from: context) }.labelStyle(.iconOnly)
-                        } }
-                        .navigationDestination(isPresented: Binding(get: { child == .voices }, set: {
-                            if !$0 { sendTool(.showVoices(false), from: context) }
-                        })) {
-                            ListeningVoicesView(session: player,
-                                choose: { sendTool(.chooseVoice($0), from: context) },
-                                preview: { sendTool(.previewVoice($0), from: context) })
-                        }
+                if showsFooterTools || (keepsStartControls && session.book != nil) {
+                    bottomControls(snapshot, height: toolRowHeight).padding(.top, LayoutTokens.compact)
                 }
-            case .automaticSettings(let auto):
-                ScrollView { automaticContent(auto, snapshot: snapshot, expanded: true) }.scrollBounceBehavior(.basedOnSize)
-            case .search:
-                searchContent(snapshot, details: true, readyForInput: readyForInput)
-            default:
-                EmptyView()
+            }.padding(.bottom, LayoutTokens.compact)
+        } details: { readyForInput, voices, keepsStartControls, measureListening, voicePageVisible in
+            if snapshot.compact == .listening, let player = listening {
+                ReaderListeningDetails(player: player, controls: listeningContent(player, snapshot: snapshot, expanded: true,
+                    keepsStartControls: keepsStartControls),
+                    voices: voices, readyForInput: readyForInput, theme: theme,
+                    close: { sendTool(.collapse, from: context) },
+                    goBackFromVoices: { sendTool(.showVoices(false), from: context) },
+                    choose: { sendTool(.chooseVoice($0), from: context) },
+                    preview: { sendTool(.previewVoice($0), from: context) }, measure: measureListening,
+                    voicePageVisible: voicePageVisible)
+            } else {
+                switch snapshot.visit?.route {
+                case .automaticSettings(let auto):
+                    ScrollView { automaticContent(auto, snapshot: snapshot, expanded: true) }.scrollBounceBehavior(.basedOnSize)
+                case .search:
+                    searchContent(snapshot, details: true, readyForInput: readyForInput)
+                default:
+                    EmptyView()
+                }
             }
         } taskContent: { measureAnnotations in
             ReaderTaskContent(host: host, visit: snapshot.visit, session: session, tools: tools, toolSession: toolSession,
@@ -849,7 +869,8 @@ public struct ReaderPage: View {
         Binding(get: { session.settings ?? defaultReaderSettings() }, set: session.updateSettings)
     }
 
-    private func bottomDock(_ snapshot: ReaderRenderSnapshot) -> some View {
+    private func bottomDock(_ snapshot: ReaderRenderSnapshot, listeningTransition: ReaderListeningPanelTransition?,
+                            keepsStartControls: Bool) -> some View {
         let context = snapshot.context
         return VStack(spacing: LayoutTokens.compact) {
             if host.showsSelectionTip, snapshot.controls {
@@ -858,14 +879,19 @@ public struct ReaderPage: View {
             switch snapshot.compact {
             case .listening:
                 if let listening {
-                    if listening.active {
-                        ReaderListeningCompact(session: listening, expand: { sendTool(.expand, from: context) },
+                    let frozen: ReaderListeningCompactState? = if case .stopping(let playback, _) = listeningTransition {
+                        playback
+                    } else { nil }
+                    if !keepsStartControls, frozen != nil || listening.active {
+                        ReaderListeningCompact(session: listening, frozen: frozen, expand: { sendTool(.expand, from: context) },
                             resume: { sendTool(.startListening, from: context) },
                             pause: { sendTool(.pauseListening, from: context) }, stop: { sendTool(.stopListening, from: context) },
                             skip: { sendTool(.skipListening($0), from: context) }) {
-                                listeningPositionActions(snapshot)
+                                listeningPositionActions(snapshot, transition: listeningTransition)
                             }
-                    } else { listeningContent(listening, snapshot: snapshot, expanded: false) }
+                    } else {
+                        listeningContent(listening, snapshot: snapshot, expanded: false, keepsStartControls: keepsStartControls)
+                    }
                 }
             case .automatic:
                 if let automatic { automaticContent(automatic, snapshot: snapshot, expanded: false) }
@@ -892,21 +918,28 @@ public struct ReaderPage: View {
         }
     }
 
-    @ViewBuilder private func listeningPositionActions(_ snapshot: ReaderRenderSnapshot) -> some View {
-        if session.browseOrigin != nil { browsePanel(snapshot) }
-        else if listening?.following == .detached {
+    @ViewBuilder private func listeningPositionActions(_ snapshot: ReaderRenderSnapshot, transition: ReaderListeningPanelTransition?) -> some View {
+        let frozen: (ReaderListeningCompactState, Bool)? = if case .stopping(let playback, let browsing) = transition {
+            (playback, browsing)
+        } else { nil }
+        let browsing = frozen?.1 ?? (session.browseOrigin != nil)
+        let detached = frozen?.0.detached ?? (listening?.following == .detached)
+        if browsing { browsePanel(snapshot, retainsListeningAppearance: frozen != nil) }
+        else if detached {
             Button {
                 sendTool(.returnToSpeech, from: snapshot.context)
             } label: {
                 Label("回到朗读处", systemImage: "scope").frame(maxWidth: .infinity, minHeight: LayoutTokens.hit)
             }
-            .disabled(session.navigating).accessibilityIdentifier("returnToSpeech")
+            .disabled(frozen == nil && session.navigating).accessibilityIdentifier("returnToSpeech")
         }
     }
 
-    private func listeningContent(_ player: ListeningSession, snapshot: ReaderRenderSnapshot, expanded: Bool) -> some View {
+    private func listeningContent(_ player: ListeningSession, snapshot: ReaderRenderSnapshot, expanded: Bool,
+                                  keepsStartControls: Bool = false) -> ReaderListeningContent {
         let context = snapshot.context
         return ReaderListeningContent(session: player, showsHeader: !expanded, navigatesToVoices: expanded,
+            retainsStartControls: keepsStartControls,
             canStart: session.opening.phase == .reading && session.window != nil && !session.isLoading
                 && !session.isLeaving && !session.navigating && session.error == nil,
             openVoices: { sendTool(.expand, from: context); sendTool(.showVoices(true)) },
