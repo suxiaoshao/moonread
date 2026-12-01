@@ -17,57 +17,40 @@
 </div>
 </div>
 <div class="hero-gallery">
-<div id="screenshot-devices" class="device-choice" hidden aria-label="{% if zh %}截图设备{% else %}Screenshot device{% endif %}">
-<div class="choice-buttons" role="group" aria-label="{% if zh %}设备{% else %}Device{% endif %}">
-<button type="button" data-device="phone" aria-pressed="true">iPhone</button><button type="button" data-device="duo" aria-pressed="false">Duo</button><button type="button" data-device="ipad" aria-pressed="false">iPad</button>
-</div>
-<div class="duo-choice" hidden role="group" aria-label="{% if zh %}Duo 显示屏{% else %}Duo display{% endif %}"><button type="button" data-display="outer" aria-pressed="true">{% if zh %}外屏{% else %}Outer{% endif %}</button><button type="button" data-display="inner" aria-pressed="false">{% if zh %}内屏{% else %}Inner{% endif %}</button></div>
-<button type="button" class="reset-device">{% if zh %}恢复自动选择{% else %}Use automatic selection{% endif %}</button>
-</div>
+{% include "device-choice.html" %}
 {{ <screenshot scene="R01" lang={section.lang} label={section.extra.reading_alt} eager={true} /> }}
 </div></div>
 {% endblock sky %}
 {% block content %}
 {% set zh = section.lang == "zh" %}
+{% set more = get_url(path='@/features/_index.md', lang=section.lang) %}
 <section class="section story" id="features" data-gallery>
 <div class="story-copy"><h2 class="section-title">{% if zh %}一页，调成喜欢的样子。{% else %}Make the page feel right.{% endif %}</h2>
-<p>{% if zh %}调整字体、字号、行距与段间距，也可以导入自己的字体。几套配色各配一种纸面纹理，挑一套顺眼的。翻页慢读，或在滚动模式下开启自动阅读。{% else %}Adjust fonts, text size, line spacing, and paragraph spacing—or import your own fonts. Each color palette comes with its own paper texture. Turn pages at your pace, or let the text scroll.{% endif %}</p>
-<p class="story-note">{% if zh %}宽屏可双页阅读；滚动模式始终单栏。{% else %}Read two pages on wide screens; scrolling stays in one column.{% endif %}</p>
+<p>{% if zh %}字体、字号、行距和段距都能调，也可以用自己的字体。挑一套配色和它的纸纹，翻页慢读，或者滚动着读。{% else %}Set the font, text size, line spacing, and paragraph spacing, or bring your own font. Pick a palette with its paper texture, then turn pages or let the text scroll.{% endif %}</p>
 <div class="scene-choice" hidden role="group" aria-label="{% if zh %}阅读画面{% else %}Reading screenshots{% endif %}"><button type="button" data-scene="R02" aria-pressed="true">{% if zh %}阅读设置{% else %}Typography{% endif %}</button><button type="button" data-scene="R01" aria-pressed="false">{% if zh %}正文{% else %}Reading{% endif %}</button></div></div>
 {{ <screenshot scene="R02" lang={section.lang} label={section.extra.typography_alt} /> }}
 </section>
-<section class="section story reverse" id="listening" data-gallery>
-<div class="story-copy"><h2 class="section-title">{% if zh %}换一种方式，听故事。{% else %}Let the story come to you.{% endif %}</h2>
-<p>{% if zh %}让月读把你的 TXT 读给你听，锁屏后也能继续。边听边看时，读到的句子会高亮。刚才那句对白没听清，点一下播放条上的「上一句」就能再听一遍。{% else %}Have Moonread read your TXT books aloud, even with the screen locked. Follow the highlighted sentence as you listen. Missed a line of dialogue? Tap Previous sentence in the player to hear it again.{% endif %}</p></div>
-{{ <screenshot scene="R15" lang={section.lang} label={section.extra.listening_alt} /> }}
-</section>
-<section class="section story" id="notes" data-gallery>
-<div class="story-copy"><h2 class="section-title">{% if zh %}画下的句子，都还在。{% else %}Keep the lines that stay with you.{% endif %}</h2>
-<p>{% if zh %}读到喜欢的句子，选中后画线，也可以写下批注。下次读到画线的地方，轻点一下就能看到当时的想法。{% else %}Highlight a passage and add a note. When you come back to it, tap the highlight to see what you wrote.{% endif %}</p>
-<p>{% if zh %}所有笔记按书汇总，可以导出成 Markdown，也可以把摘录连同出处分享出去。{% else %}Notes are gathered by book. Export them as Markdown, or share an excerpt along with where it came from.{% endif %}</p></div>
-{{ <screenshot scene="R06" lang={section.lang} label={section.extra.notes_alt} /> }}
-</section>
-<section class="section story reverse" data-gallery>
-<div class="story-copy"><h2 class="section-title">{% if zh %}换个地方，接着这一段。{% else %}Pick up the story wherever you are.{% endif %}</h2>
-<p>{% if zh %}从桌面或锁屏小组件、控制中心、聚焦搜索、快捷指令或 Siri 回到书中。开启 iCloud 同步后，“我的书架”里的文件与阅读记录分别同步；收到更靠后的进度时，由你决定是否跳过去。{% else %}Return from a Home Screen or Lock Screen widget, Control Center, Spotlight, Shortcuts, or Siri. With iCloud sync enabled, files in My Library and reading records sync separately. When a later position arrives, you choose whether to jump there.{% endif %}</p>
-<div class="scene-choice" hidden role="group" aria-label="{% if zh %}续读画面{% else %}Continue reading screenshots{% endif %}"><button type="button" data-scene="R04" aria-pressed="true">{% if zh %}桌面续读{% else %}Widgets{% endif %}</button><button type="button" data-scene="R03" aria-pressed="false">{% if zh %}跨设备进度{% else %}Synced progress{% endif %}</button></div></div>
-{{ <screenshot scene="R04" lang={section.lang} label={section.extra.widget_alt} /> }}
-</section>
-<section class="section story" id="import">
+{% if config.extra.reading_preview | default(value=false) %}{% include "reader-preview.html" %}{% endif %}
+<section class="section story reverse" id="import">
 <div class="story-copy"><h2 class="section-title">{% if zh %}你的 TXT，放进来就能读。{% else %}Bring your own TXT files.{% endif %}</h2>
-<p>{% if zh %}从「文件」里挑一本或几本导入；在别的 App 收到的书，点分享选月读，就会放进“我的书架”。{% else %}Import one or more books from Files. When a book arrives in another app, share it to Moonread and it lands in My Library.{% endif %}</p>
-<p>{% if zh %}书本来就按文件夹收好了？把整个文件夹添加为书架，子文件夹照原样一层层打开。{% else %}Already keep your books in folders? Add a folder as a shelf and open its subfolders just as they are.{% endif %}</p>
-<p class="story-note">{% if zh %}书多时，在书架的「更多」里建立索引，读过的书会接回之前的进度。{% else %}For a big shelf, build an index from More to bring back your progress in books you’ve already read.{% endif %}</p></div>
+<p>{% if zh %}从「文件」导入，或在别的 App 里点分享选月读。书本来就按文件夹收好了，也可以把整个文件夹添加为书架。{% else %}Import from Files, or share a book to Moonread from another app. Already keep your books in folders? Add a whole folder as a shelf.{% endif %}</p></div>
 {{ <screenshot scene="R29" lang={section.lang} label={section.extra.import_alt} phone_only={true} /> }}
 </section>
-<section class="section story reverse" id="library" data-gallery>
-<div class="story-copy"><h2 class="section-title">{% if zh %}自己的书，自己整理。{% else %}Your books, your way.{% endif %}</h2>
-<p>{% if zh %}按封面浏览自己的书，书名和阅读进度就在封面下。切到列表可以查看文件来源，也可以把常用的标签和阅读状态筛选存成虚拟书架。{% else %}Browse your books by cover, with titles and reading progress underneath. Switch to a list to see where a file lives, or save a tag and reading-status filter as a virtual shelf.{% endif %}</p>
-<p>{% if zh %}首页区块可以重新排序或隐藏。想腾点空间时，到设置里查看各类内容的占用。点小说详情里的作者名，就能找到书库中同一位作者的其他作品。{% else %}Reorder or hide sections on Home. See what takes up space in Settings. Tap an author’s name in a book’s details to find their other works in your library.{% endif %}</p>
-<p class="story-note">{% if zh %}阅读统计可以按 7 天、月、年或全部查看。{% else %}Look back at your reading stats for the week, month, year, or all time.{% endif %}</p>
-<p class="story-note"><a href="{{ get_url(path='@/metadata-format.md', lang=section.lang) }}">{% if zh %}在 App 外整理作者、标签与封面：了解小说信息导入导出 →{% else %}Edit authors, tags and covers outside the app: how metadata import and export work →{% endif %}</a></p>
-<div class="scene-choice" hidden role="group" aria-label="{% if zh %}书籍与记录画面{% else %}Books and records screenshots{% endif %}"><button type="button" data-scene="R05" aria-pressed="true">{% if zh %}书架网格{% else %}Shelf grid{% endif %}</button><button type="button" data-scene="R16" aria-pressed="false">{% if zh %}继续阅读{% else %}Continue Reading{% endif %}</button><button type="button" data-scene="R17" aria-pressed="false">{% if zh %}找书{% else %}Find Books{% endif %}</button><button type="button" data-scene="R07" aria-pressed="false">{% if zh %}统计{% else %}Statistics{% endif %}</button><button type="button" data-scene="R10" aria-pressed="false">{% if zh %}备份{% else %}Backup{% endif %}</button></div></div>
-{{ <screenshot scene="R05" lang={section.lang} label={section.extra.library_alt} /> }}
+<section class="section story" id="continue" data-gallery>
+<div class="story-copy"><h2 class="section-title">{% if zh %}换个地方，接着这一段。{% else %}Pick up the story wherever you are.{% endif %}</h2>
+<p>{% if zh %}开启 iCloud 同步，换一台 iPhone 或 iPad 也能接着读；另一台读得更远时，由你决定要不要跳过去。桌面小组件和 Siri 也能一步回到书里。{% else %}Turn on iCloud sync to keep reading on another iPhone or iPad. When another device has read further, you choose whether to jump there. Widgets and Siri take you straight back to your book.{% endif %}</p>
+<div class="scene-choice" hidden role="group" aria-label="{% if zh %}续读画面{% else %}Continue reading screenshots{% endif %}"><button type="button" data-scene="R03" aria-pressed="true">{% if zh %}跨设备进度{% else %}Synced progress{% endif %}</button><button type="button" data-scene="R04" aria-pressed="false">{% if zh %}桌面续读{% else %}Widgets{% endif %}</button></div></div>
+{{ <screenshot scene="R03" lang={section.lang} label={section.extra.sync_alt} /> }}
+</section>
+<section class="section more-features" aria-labelledby="more-title">
+<h2 class="section-title" id="more-title">{% if zh %}读得久了，还用得上这些。{% else %}More for the long read.{% endif %}</h2>
+<div class="features">
+<a class="feature" href="{{ more }}#listening"><h3>{% if zh %}听书{% else %}Read aloud{% endif %}</h3><p>{% if zh %}锁屏也能继续听。读到的句子会高亮，没听清就退回上一句。{% else %}Keep listening with the screen locked. Follow the highlighted sentence, and go back one when you miss a line.{% endif %}</p></a>
+<a class="feature" href="{{ more }}#notes"><h3>{% if zh %}笔记{% else %}Notes{% endif %}</h3><p>{% if zh %}画线、写批注，按书汇总，可以导出成 Markdown。{% else %}Highlight and annotate passages, gathered by book and ready to export as Markdown.{% endif %}</p></a>
+<a class="feature" href="{{ more }}#library"><h3>{% if zh %}书库{% else %}Library{% endif %}</h3><p>{% if zh %}按封面浏览，用标签和阅读状态整理成虚拟书架。{% else %}Browse by cover, and organize books into virtual shelves by tag and reading status.{% endif %}</p></a>
+<a class="feature" href="{{ more }}#data"><h3>{% if zh %}统计与备份{% else %}Stats and backups{% endif %}</h3><p>{% if zh %}回看读了多久，把阅读记录备份到自己选的地方。{% else %}See how much you’ve read, and back up your reading records wherever you choose.{% endif %}</p></a>
+</div>
+<p class="more-link"><a href="{{ more }}">{% if zh %}查看全部功能 →{% else %}See all features →{% endif %}</a></p>
 </section>
 <div class="rule" aria-hidden="true">☾</div>
 <section class="section promise">
@@ -92,45 +75,11 @@
 </ul>
 </section>
 
-{% if config.extra.reading_preview | default(value=false) %}{% include "reader-preview.html" %}{% endif %}
-<section class="section faq">
-<h2 class="section-title">{% if zh %}你可能还想知道{% else %}A few things to know{% endif %}</h2>
-<details>
-<summary>{% if zh %}支持哪些文件？{% else %}Which files can I read?{% endif %}</summary>
-<p>{% if zh %}目前支持 TXT，会自动识别常见编码和章节。{% else %}TXT files, with automatic detection of common encodings and chapters.{% endif %}</p>
-</details>
-<details>
-<summary>{% if zh %}换手机，进度还在吗？{% else %}Will my place move to a new phone?{% endif %}</summary>
-<p>{% if zh %}“我的书架”的文件通过 iCloud Drive 同步；开启阅读数据同步后，进度、书签和批注通过 CloudKit 私有库同步。外部书架在新设备上需重新授权；字体、排版与当前配色选择保存在本机。{% else %}Files in My Library sync through iCloud Drive. Reading-data sync uses your private CloudKit database for positions, bookmarks, and notes. Authorize external folders again on a new device. Fonts, typography, and the selected palette stay on this device.{% endif %}</p>
-</details>
-<details>
-<summary>{% if zh %}小说信息和阅读数据备份有什么区别？{% else %}How do metadata files differ from reading-data backups?{% endif %}</summary>
-<p>{% if zh %}小说信息清单用于整理作者、标签、简介和封面。阅读数据备份保存进度、书签、批注与统计，也可以交给快捷指令定期自动备份。导入备份前可以预览哪些书会更新；确认后可以继续读书，稍后回来看结果。{% else %}Metadata files help you edit authors, tags, descriptions, and covers. Reading-data backups keep positions, bookmarks, notes, and statistics, and Shortcuts can make them on a schedule. Preview which books will change, then return to reading while the backup imports.{% endif %}</p>
-{{ <screenshot scene="R19" lang={section.lang} label={section.extra.backup_preview_alt} phone_only={true} /> }}
-</details>
-<details>
-<summary>{% if zh %}AI 是必需的吗？{% else %}Do I have to use AI?{% endif %}</summary>
-<p>{% if zh %}不是。支持该功能的店面中，使用你自己的服务或账户。支持的连接可刷新服务返回的模型目录，按用途选择模型。中国大陆 App Store 店面不提供 AI 功能。{% else %}No. Where available, AI uses your own service or account. Supported connections can refresh the service’s model catalog so you can choose models for each task. AI features are unavailable in the mainland China App Store storefront.{% endif %}</p>
-</details>
-<details>
-<summary>{% if zh %}月读开源吗？{% else %}Is Moonread open source?{% endif %}</summary>
-<p>{% if zh %}是的。代码托管在 <a href="https://github.com/suxiaoshao/moonread">GitHub</a>，采用 MIT 许可证。欢迎查看代码，也欢迎<a href="https://github.com/suxiaoshao/moonread/issues">提出 issue</a>，反馈问题或建议。{% else %}Yes. The code is on <a href="https://github.com/suxiaoshao/moonread">GitHub</a> under the MIT License. You are welcome to explore it and <a href="https://github.com/suxiaoshao/moonread/issues">open an issue</a> with a bug report or suggestion.{% endif %}</p>
-</details>
-</section>
 <section class="final-cta">
 <span aria-hidden="true">☾</span>
 <h2>{% if zh %}今晚，从一本自己的书开始。{% else %}Tonight, start with a book of your own.{% endif %}</h2>
 <a data-app-store href="{% if zh %}https://apps.apple.com/cn/app/id6823849812{% else %}https://apps.apple.com/app/id6823849812{% endif %}">{% if zh %}在 App Store 查看月读 →{% else %}Find Moonread on the App Store →{% endif %}</a>
 </section>
 {% include "screenshot-script.html" %}
-<script>
-// The App Store website sends visitors to their own storefront's home page and drops
-// the app path when a link names another storefront, so pick the link by the visitor's
-// time zone: mainland China needs the /cn link, everywhere else the storefront-free one.
-(() => {
-  const china = /^Asia\/(Shanghai|Urumqi|Chongqing|Harbin)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || "");
-  const link = china ? "https://apps.apple.com/cn/app/id6823849812" : "https://apps.apple.com/app/id6823849812";
-  for (const a of document.querySelectorAll("a[data-app-store]")) a.href = link;
-})();
-</script>
+{% include "app-store-link-script.html" %}
 {% endblock content %}
