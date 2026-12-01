@@ -132,7 +132,7 @@ import UIKit
         defer { Task { await service.releaseReading(lease.id) } }
         let provider = ListeningTextProvider(service: service)
         let middle = UInt64((first + separator + "第二章 合成\n这是").utf8.count)
-        let reading = try await provider.next(bookID: lease.id, offset: middle, paragraphStart: false, indent: .smart)
+        let reading = try await provider.next(bookID: lease.id, offset: middle, start: .exact, indent: .smart)
         let spoken = try XCTUnwrap(reading.segment)
         let heading = try await provider.adjacent(.backward, to: spoken, bookID: lease.id, indent: .smart)
         let headingUnit = try XCTUnwrap(heading.segment)
@@ -142,6 +142,73 @@ import UIKit
         XCTAssertEqual(previousUnit.start, UInt64(firstHeading.utf8.count + 500 * "甲".utf8.count))
         let firstPart = try await provider.adjacent(.backward, to: previousUnit, bookID: lease.id, indent: .smart)
         XCTAssertEqual(firstPart.segment?.start, UInt64(firstHeading.utf8.count))
+    }
+
+    func testSelectionStartsAtSourceSentenceAndKeepsTheExistingDeadline() async throws {
+        let (root, service, core, _, _, _, suite) = try singleBookFixture()
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            defaults.removePersistentDomain(forName: suite)
+        }
+        defaults.set("synthetic", forKey: "Moonread.listening.voice")
+        let heading = "第一章 合成\n"
+        let first = "　　第一句结束。"
+        let second = "第二句带有😀和原文。"
+        let long = String(repeating: "长句😀", count: 14_000) + "。"
+        let text = heading + first + second + long + "\n"
+        let file = root.appendingPathComponent("listening-selection.txt")
+        try text.write(to: file, atomically: true, encoding: .utf8)
+        let book = try importBookFixture(core, filePath: file.path, title: "Synthetic")
+        let audio = FakeListeningAudio()
+        let reader = ReaderSession(service: service, makeListening: { owner in
+            owner.makeListeningSession(defaults: defaults, voiceAvailable: { _ in true }, audio: { audio })
+        })
+        // The preference is set in an earlier listening session on this device.
+        reader.makeListeningSession(defaults: defaults, voiceAvailable: { _ in true }).setTimer(15)
+        await reader.open(.book(book.id))
+        await awaitState { reader.window != nil }
+        reader.coverVisibilityChanged(false)
+
+        let firstStart = UInt64((heading + first).utf8.count)
+        let initial = expectation(description: "first selection queued")
+        initial.expectedFulfillmentCount = 2
+        audio.enqueued = { initial.fulfill() }
+        reader.toolsSession.send(.startListening(fromSelection: firstStart + UInt64("第二句带有".utf8.count)))
+        await fulfillment(of: [initial], timeout: 3)
+        let player = try XCTUnwrap(reader.activeListening)
+        let firstItem = try XCTUnwrap(audio.items.first)
+        XCTAssertEqual(firstItem.text, second)
+        audio.event?(.began(firstItem.id))
+        XCTAssertEqual(player.safeOffset, firstStart)
+        XCTAssertEqual(player.timerMinutes, 15)
+        let deadline = try XCTUnwrap(player.deadline)
+
+        let longStart = firstStart + UInt64(second.utf8.count)
+        let restarted = expectation(description: "long sentence queued from its beginning")
+        restarted.expectedFulfillmentCount = 2
+        audio.enqueued = { restarted.fulfill() }
+        player.userNavigated()
+        reader.toolsSession.send(.selectionChanged)
+        XCTAssertEqual(player.phase, .paused)
+        // The selection is after the first bounded speech unit and across
+        // chunks in the same source paragraph.
+        let selected = longStart + UInt64(String(repeating: "长句😀", count: 12_000).utf8.count)
+        reader.toolsSession.send(.startListening(fromSelection: selected))
+        await fulfillment(of: [restarted], timeout: 3)
+        let newItem = try XCTUnwrap(audio.items.first)
+        XCTAssertLessThanOrEqual(newItem.text.utf16.count, 500)
+        XCTAssertTrue(long.hasPrefix(newItem.text))
+        XCTAssertEqual(player.following, .following)
+        XCTAssertEqual(player.deadline, deadline)
+        audio.event?(.began(newItem.id))
+        audio.event?(.range(firstItem.id, NSRange(location: 0, length: 1)))
+        XCTAssertEqual(player.safeOffset, longStart)
+        reader.stopListening()
+        await reader.flush()
+        let saved = try await service.snapshot(book.id).book.positionUtf8
+        XCTAssertEqual(saved, longStart)
+        await reader.leave().value
     }
 
     func testSentenceSkipAccumulatesDuringResolutionAndKeepsAudioSession() async throws {

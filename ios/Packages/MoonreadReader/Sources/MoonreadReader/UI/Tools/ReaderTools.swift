@@ -8,7 +8,7 @@ import UIKit
 
 enum ReaderLibraryTab: Hashable { case chapters, bookmarks, notes }
 enum ReaderSelectionAction: Equatable {
-    case highlight, comment, paragraph, beginRange, chapter, search, copy, shareExcerpt
+    case highlight, comment, paragraph, beginRange, chapter, search, copy, shareExcerpt, listenFromSelection
 }
 
 extension AnnotationEdit {

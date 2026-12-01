@@ -822,6 +822,10 @@ public struct ReaderPage: View {
     }
 
     private func selectText(start: UInt64, end: UInt64, action: ReaderSelectionAction) {
+        if action == .listenFromSelection {
+            sendTool(.startListening(fromSelection: start))
+            return
+        }
         if action != .shareExcerpt { session.beganReadingInteraction() }
         guard action == .search || action == .copy || action == .shareExcerpt else { session.selectText(start: start, end: end, action: action); return }
         guard !session.isLeaving, let id = session.readingID else { return }
@@ -884,7 +888,7 @@ public struct ReaderPage: View {
                     } else { nil }
                     if !keepsStartControls, frozen != nil || listening.active {
                         ReaderListeningCompact(session: listening, frozen: frozen, expand: { sendTool(.expand, from: context) },
-                            resume: { sendTool(.startListening, from: context) },
+                            resume: { sendTool(.startListening(), from: context) },
                             pause: { sendTool(.pauseListening, from: context) }, stop: { sendTool(.stopListening, from: context) },
                             skip: { sendTool(.skipListening($0), from: context) }) {
                                 listeningPositionActions(snapshot, transition: listeningTransition)
@@ -944,7 +948,7 @@ public struct ReaderPage: View {
                 && !session.isLeaving && !session.navigating && session.error == nil,
             openVoices: { sendTool(.expand, from: context); sendTool(.showVoices(true)) },
             close: { sendTool(expanded ? .collapse : .hideAccessory, from: context) },
-            start: { sendTool(.startListening, from: context) },
+            start: { sendTool(.startListening(), from: context) },
             pause: { sendTool(.pauseListening, from: context) }, stop: { sendTool(.stopListening, from: context) },
             updateRate: { sendTool(.rate($0), from: context) }, updateTimer: { sendTool(.timer($0), from: context) })
     }
