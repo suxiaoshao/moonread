@@ -26,7 +26,7 @@
 ## Features
 
 - [Typography](https://suxiaoshao.github.io/moonread/en/#features) · Adjust fonts, spacing, and paper textures. Turn pages or let the text scroll.
-- [Read aloud](https://suxiaoshao.github.io/moonread/en/#listening) · Listen with the screen locked, or follow the highlighted sentence.
+- [Read aloud](https://suxiaoshao.github.io/moonread/en/#listening) · Follow the highlighted text, replay a sentence from the player, or keep listening with the screen locked.
 - [Notes](https://suxiaoshao.github.io/moonread/en/#notes) · Highlight and annotate passages, export a book’s notes as Markdown, or share a cited excerpt.
 - [Continue reading](https://suxiaoshao.github.io/moonread/en/) · Sync your position with iCloud and return from a widget, Control Center, Spotlight, Shortcuts, or Siri.
 - [Import](https://suxiaoshao.github.io/moonread/en/#import) · Open TXT files from Files or the share sheet, or add an entire folder as a shelf.

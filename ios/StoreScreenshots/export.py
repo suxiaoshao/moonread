@@ -103,6 +103,7 @@ VERSIONED_GALLERY_SCENES = {
     '1.8': {'R08', 'R10', 'R16', 'R17', 'R19'},
     '1.9': {'R05', 'R07', 'R10', 'R11', 'R16', 'R17', 'R20', 'R21', 'R22'},
     '1.10': {'R29'},
+    '1.11': {'R15'},
 }
 PAGES = ['book-details', 'reader-settings', 'settings', 'library-home', 'reader']
 LANGUAGES = ['zh-Hans', 'zh-Hant', 'en']
@@ -112,9 +113,9 @@ LISTENING_DEVICES = {'iphone-medium': 'F', 'ipad-portrait': 'P', 'ipad-landscape
 LISTENING_CONSUMERS = ['website', 'store-02']
 
 
-def raw_path(item):
-    version = '1.6/' if item['scene'] == 'R15' else ''
-    return f"raw/{version}{item['language']}/{item['group']}/{item['appearance']}/{item['scene']}.png"
+def raw_path(item, version='1.6'):
+    prefix = '1.6/' if item['scene'] == 'R15' and version == '1.6' else ''
+    return f"raw/{prefix}{item['language']}/{item['group']}/{item['appearance']}/{item['scene']}.png"
 
 
 def listening_id(group, language, appearance):
@@ -168,7 +169,7 @@ def csv(name, default=''):
     return option(name, default).split(',')
 
 
-def validate(item):
+def validate(item, version):
     if item['scene'] not in SCENES + IPHONE_WEBSITE_SCENES + PAGES or item['language'] not in LANGUAGES:
         raise ValueError('Invalid scene/language')
     if item['scene'] in IPHONE_WEBSITE_SCENES and (item['group'] != 'iphone-medium' or item['language'] == 'zh-Hant'):
@@ -188,19 +189,20 @@ def validate(item):
     if item['scene'] == 'R15':
         if item['group'] not in LISTENING_DEVICES or item['id'] != listening_id(item['group'], item['language'], item['appearance']):
             raise ValueError('R15 requires its canonical device/language/appearance ID')
-        item['rawPath'] = item.get('rawPath', raw_path(item))
-        item['consumers'] = LISTENING_CONSUMERS
+        item['rawPath'] = item.get('rawPath', raw_path(item, version))
+        if version == '1.6':
+            item['consumers'] = LISTENING_CONSUMERS
     if item['scene'] == 'R29':
         if item['id'] != f"R29-F-{item['language']}-{item['appearance']}" or item['orientation'] != 'portrait':
             raise ValueError('R29 requires its canonical iPhone portrait capture ID')
         item['consumers'] = ['website']
-    path = raw_path(item)
+    path = raw_path(item, version)
     if item.get('rawPath', path) != path:
         raise ValueError('Capture path differs from canonical scene/device/language/appearance path')
     return item
 
 
-def make_plan(root, group):
+def make_plan(root, group, version):
     matrix = option('STORE_SCREENSHOT_MATRIX')
     languages = csv('STORE_SCREENSHOT_LANGUAGES', 'zh-Hans' if option('PAGE_SHOT_SCENE') else 'zh-Hans,zh-Hant,en')
     scenes = csv('STORE_SCREENSHOT_SCENES')
@@ -216,7 +218,7 @@ def make_plan(root, group):
             d = doc['devices'][row['device']]
             if tuple(d['pixels']) != DIMENSIONS[d['group']]: raise ValueError('Matrix device dimensions differ from capture contract')
             item = dict(row, group=d['group'], orientation=d['orientation'])
-            rows.append(validate(item))
+            rows.append(validate(item, version))
         if len({r['id'] for r in rows}) != len(rows) or len({r['rawPath'] for r in rows}) != len(rows):
             raise ValueError('Matrix has duplicate IDs/paths')
         rows = [r for r in rows if (r['group'] == group or group == 'ipad-13' and r['group'].startswith('ipad-'))
@@ -245,7 +247,7 @@ def make_plan(root, group):
                         language=language, appearance=appearance, systemAppearance=appearance,
                         appPalette=option('STORE_SCREENSHOT_APP_PALETTE', app), readerPalette=option('STORE_SCREENSHOT_READER_PALETTE', reader),
                         readerTextureEnabled=scene in ('R01', 'R12', 'R13'), orientation=orientation,
-                        storefront=option('STORE_SCREENSHOT_STOREFRONT', 'CHN' if page else 'USA'))))
+                        storefront=option('STORE_SCREENSHOT_STOREFRONT', 'CHN' if page else 'USA')), version))
     if not rows:
         raise ValueError('No captures match the selected matrix batch')
     # A single XCTest invocation handles all selected rows. Avoid changing
@@ -283,7 +285,7 @@ def capture(root):
             if kind == 'plan':
                 (gate / 'plan.json').write_text(json.dumps(config['plan']))
             elif kind == 'setup':
-                item = validate(request_item['capture'])
+                item = validate(request_item['capture'], config['version'])
                 if not any(all(item.get(k) == row.get(k) for k in item) for row in config['plan']):
                     raise ValueError('Request was not part of the prepared plan')
                 run('xcrun', 'simctl', 'ui', uid, 'appearance', item['systemAppearance'])
@@ -309,7 +311,7 @@ def capture(root):
                         raise ValueError(f"R04 needs system language {item['language']}; current {desktop_language}. Change it in simulator Settings first.")
                 active = item
             elif kind == 'photo':
-                item = validate(request_item['capture'])
+                item = validate(request_item['capture'], config['version'])
                 if item != active: raise ValueError('Photo has no matching setup')
                 app_container = Path(run('xcrun', 'simctl', 'get_app_container', uid, 'dev.moonread.Moonread', 'data'))
                 receipt = json.loads((app_container / 'tmp/StoreScreenshots-fixture.json').read_text())
@@ -325,7 +327,7 @@ def capture(root):
                 expected = (long, short) if orientation == 'landscape' else (short, long) if orientation == 'portrait' else dimensions
                 versioned = item['scene'] in VERSIONED_GALLERY_SCENES.get(config['version'], ())
                 base = root / GALLERY if versioned or item['scene'] == 'R15' else root / 'build/Release' / (config['version'] + '-screenshots')
-                relative = Path(raw_path(item))
+                relative = Path(raw_path(item, config['version']))
                 if versioned:
                     relative = Path('raw') / config['version'] / relative.relative_to('raw')
                 target = (root / 'build/PageShots' / group / (item['scene'] + '-' + ('浅' if item['appearance'] == 'light' else '深') + '.png')) if page else base / relative
@@ -380,9 +382,9 @@ def prepare(root, device, group, version):
         raise ValueError('Set STORE_SCREENSHOT_DEVICE to a documented device group')
     if not re.fullmatch(r'\d+(?:\.\d+)*', version):
         raise ValueError('Invalid MARKETING_VERSION')
-    plan = make_plan(root, group)
-    if any(item['scene'] == 'R15' for item in plan) and version != '1.6':
-        raise ValueError('R15 output is registered for release 1.6')
+    plan = make_plan(root, group, version)
+    if any(item['scene'] == 'R15' for item in plan) and version != '1.6' and 'R15' not in VERSIONED_GALLERY_SCENES.get(version, ()):
+        raise ValueError('R15 output requires a registered release')
     # The selected xcodebuild destination is the only simulator we operate on.
     devices = json.loads(run('xcrun', 'simctl', 'list', 'devices', '--json'))['devices']
     runtime, selected = next((runtime, d) for runtime, ds in devices.items() for d in ds if d['udid'] == device)

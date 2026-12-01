@@ -26,7 +26,7 @@
 ## 功能
 
 - [版面](https://suxiaoshao.github.io/moonread/#features) · 调整字体、间距和配色纹理，按习惯翻页或自动滚动。
-- [听书](https://suxiaoshao.github.io/moonread/#listening) · 锁屏后继续播放，边听边看时高亮当前句子。
+- [听书](https://suxiaoshao.github.io/moonread/#listening) · 跟着高亮听故事，也可以用播放条重听上一句。锁屏后仍能继续听。
 - [笔记](https://suxiaoshao.github.io/moonread/#notes) · 画线、写批注，按书导出 Markdown 或分享带出处的摘录。
 - [续读](https://suxiaoshao.github.io/moonread/) · 用 iCloud 同步进度，从小组件、控制中心、聚焦搜索、快捷指令或 Siri 回到书中。
 - [导入](https://suxiaoshao.github.io/moonread/#import) · 从「文件」或分享菜单导入 TXT，也可把整个文件夹添加为书架。
