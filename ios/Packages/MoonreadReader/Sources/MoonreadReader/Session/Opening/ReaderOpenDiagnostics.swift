@@ -25,42 +25,6 @@ public enum ReaderOpenDiagnostics {
             argument("--reader-open-session").flatMap { UUID(uuidString: $0)?.uuidString }
         }
     #endif
-    #if READER_OPEN_DIAGNOSTICS
-        private final class Variant: @unchecked Sendable {
-            let lock = NSLock()
-            var selected: String?
-        }
-        private static let selection = Variant()
-    #endif
-    public static func selectVariant(_ value: String) {
-        #if READER_OPEN_DIAGNOSTICS
-            guard variants.contains(value) else { return }
-            selection.lock.lock()
-            selection.selected = value
-            selection.lock.unlock()
-        #endif
-    }
-    public static var variant: String {
-        #if READER_OPEN_DIAGNOSTICS
-            selection.lock.lock()
-            defer { selection.lock.unlock() }
-            return selection.selected ?? argument("--reader-open-variant") ?? (roundTwo ? "async" : "both")
-        #else
-            "both"
-        #endif
-    }
-    static var roundTwo: Bool { enabled && argument("--reader-open-round") == "2" }
-    public static var variants: [String] { roundTwo ? ["serial", "async"] : ["baseline", "wake", "display", "both"] }
-    public static func label(_ variant: String) -> String {
-        switch variant {
-        case "serial": "统计串行"
-        case "async": "统计异步"
-        case "baseline": "现状"
-        case "wake": "只改唤醒"
-        case "display": "只改显示"
-        default: "两项都改"
-        }
-    }
     public static func displayedCounts() -> [String: Int] {
         #if READER_OPEN_DIAGNOSTICS
             recorder.counts()
@@ -68,16 +32,6 @@ public enum ReaderOpenDiagnostics {
             [:]
         #endif
     }
-    static var serialStatistics: Bool {
-        #if READER_OPEN_DIAGNOSTICS
-            if roundTwo { return variant == "serial" }
-            return ProcessInfo.processInfo.arguments.contains("--reader-open-serial-statistics")
-        #else
-            false
-        #endif
-    }
-    static var wakes: Bool { roundTwo || variant == "both" || variant == "wake" }
-    static var deferredPage: Bool { roundTwo || variant == "both" || variant == "display" }
     public static func argument(_ key: String) -> String? {
         let a = ProcessInfo.processInfo.arguments
         guard let i = a.firstIndex(of: key), a.indices.contains(i + 1) else { return nil }
@@ -128,7 +82,6 @@ public enum ReaderOpenDiagnostics {
         private final class Recorder: @unchecked Sendable {
             private let lock = NSLock()
             private var attempts: [UUID: TimeInterval] = [:]
-            private var variants: [UUID: String] = [:]
             private var roles: [UUID: String] = [:]
             private var displayed = Set<UUID>()
             private var books: [String: UUID] = [:]
@@ -141,7 +94,6 @@ public enum ReaderOpenDiagnostics {
                 lock.lock()
                 defer { lock.unlock() }
                 attempts[request.id] = request.tap ?? request.routeRequested
-                variants[request.id] = ReaderOpenDiagnostics.variant
                 if case let .source(file) = request.target {
                     roles[request.id] = file.shelfID.replacingOccurrences(of: "benchmark", with: "")
                 }
@@ -183,7 +135,7 @@ public enum ReaderOpenDiagnostics {
                 lock.lock()
                 defer { lock.unlock() }
                 var result: [String: Int] = [:]
-                for id in displayed { result[(variants[id] ?? "both") + "-" + (roles[id] ?? "other"), default: 0] += 1 }
+                for id in displayed { result[roles[id] ?? "other", default: 0] += 1 }
                 return result
             }
             private func emit(_ id: UUID, _ stage: String, at time: TimeInterval, span: UUID? = nil) {
@@ -193,7 +145,7 @@ public enum ReaderOpenDiagnostics {
                     .event, log: log, name: "ReaderOpen", "%{public}@ %{public}@ %{public}@", id.uuidString, stage, span?.uuidString ?? "-")
                 var value: [String: Any] = [
                     "attempt": id.uuidString, "stage": stage, "uptime": time, "ms": (time - start) * 1000,
-                    "variant": variants[id] ?? "both", "mode": ReaderOpenDiagnostics.argument("--reader-open-mode") ?? "resume",
+                    "mode": ReaderOpenDiagnostics.argument("--reader-open-mode") ?? "resume",
                     "role": roles[id] ?? "other",
                 ]
                 value["span"] = span?.uuidString ?? "-"

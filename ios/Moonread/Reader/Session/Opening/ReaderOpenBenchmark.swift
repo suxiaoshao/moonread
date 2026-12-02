@@ -81,7 +81,6 @@ import MoonreadReader
     struct ReaderOpenBenchmarkView: View {
         @State private var benchmark = ReaderOpenBenchmark()
         @State private var library = LibraryModel()
-        @State private var variant = ReaderOpenDiagnostics.variant
         @State private var counts: [String: Int] = [:]
         @Environment(\.colorScheme) private var scheme
         @Environment(\.accessibilityReduceMotion) private var systemReduced
@@ -96,24 +95,9 @@ import MoonreadReader
                 NavigationStack(path: $shell.libraryPath) {
                     VStack(spacing: 30) {
                         if let error = benchmark.error { Text(error).accessibilityIdentifier("benchmarkError") }
-                        HStack {
-                            ForEach(ReaderOpenDiagnostics.variants, id: \.self) { value in
-                                Button(ReaderOpenDiagnostics.label(value)) {
-                                    variant = value
-                                    ReaderOpenDiagnostics.selectVariant(value)
-                                }
-                                .accessibilityIdentifier("variant-" + value)
-                            }
-                        }
-                        Text(ReaderOpenDiagnostics.label(variant)).accessibilityIdentifier("benchmarkVariant")
                         Text(ReaderOpenDiagnostics.argument("--reader-open-mode") == "first" ? "首次阅读：停在正式封面后返回" : "续读")
-                        VStack(alignment: .leading) {
-                            ForEach(ReaderOpenDiagnostics.variants, id: \.self) { value in
-                                Text(
-                                    "\(ReaderOpenDiagnostics.label(value))：小书 \(counts[value + "-Small", default: 0]) 次 · 长书 \(counts[value + "-Large", default: 0]) 次"
-                                ).font(.caption)
-                            }
-                        }
+                        Text("小书 \(counts["Small", default: 0]) 次 · 长书 \(counts["Large", default: 0]) 次")
+                            .font(.caption)
                         if benchmark.entries.count == 2 {
                             ForEach(Array(benchmark.entries.enumerated()), id: \.element.id) { index, entry in
                                 Button(index == 0 ? "小书" : "长书") { library.open(entry) }

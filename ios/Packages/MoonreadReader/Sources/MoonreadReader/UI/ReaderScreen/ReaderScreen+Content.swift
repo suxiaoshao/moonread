@@ -10,7 +10,7 @@ extension ReaderPage {
         Group {
             if readerSession.opening.phase == .reading, let window = readerSession.window, let settings = readerSession.settings {
                 readingView(window: window, settings: settings)
-            } else if readerSession.opening.phase == .titlePage || !ReaderOpenDiagnostics.deferredPage {
+            } else if readerSession.opening.phase == .titlePage {
                 preparationView
                     .background(
                         ReaderPlaceholderWitness {
@@ -22,7 +22,9 @@ extension ReaderPage {
                 Color(uiColor: theme.paper)
             }
         }
-        .modifier(ReaderOpenContentFade(phase: readerSession.opening.phase, enabled: readerSession.opening.fadesContent && !reduceMotion))
+        .animation(
+            readerSession.opening.fadesContent && !reduceMotion ? .easeOut(duration: 0.2) : nil,
+            value: readerSession.opening.phase)
     }
 
     func assistantContext(selection: TextRange?) -> ReaderPassageContext {
@@ -44,22 +46,6 @@ extension ReaderPage {
         ReaderPreparationContent(
             session: readerSession, route: route, information: coverInformation, statusOnly: true, changeEncoding: changeEncoding,
             renderCover: host.cover)
-    }
-}
-
-struct ReaderOpenLegacyFade: ViewModifier {
-    let ready: Bool
-    let reduced: Bool
-    @ViewBuilder func body(content: Content) -> some View {
-        if ReaderOpenDiagnostics.deferredPage { content } else { content.animation(.easeOut(duration: reduced ? 0.1 : 0.2), value: ready) }
-    }
-}
-
-struct ReaderOpenContentFade: ViewModifier {
-    let phase: ReaderOpeningPhase
-    let enabled: Bool
-    @ViewBuilder func body(content: Content) -> some View {
-        if ReaderOpenDiagnostics.deferredPage { content.animation(enabled ? .easeOut(duration: 0.2) : nil, value: phase) } else { content }
     }
 }
 

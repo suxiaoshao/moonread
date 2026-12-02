@@ -65,11 +65,7 @@ extension ReaderSession {
                         break
                     }
                     let timeout = Duration.milliseconds(preparing ? 150 : 1000)
-                    if ReaderOpenDiagnostics.wakes {
-                        try await service.waitForChange(id, after: revision, timeout: timeout)
-                    } else {
-                        try await Task.sleep(for: timeout)
-                    }
+                    try await service.waitForChange(id, after: revision, timeout: timeout)
                 } while !Task.isCancelled
             } catch is CancellationError {} catch {
                 if !isLeaving, !Task.isCancelled, opening.request?.id == attempt, monitorToken == token {

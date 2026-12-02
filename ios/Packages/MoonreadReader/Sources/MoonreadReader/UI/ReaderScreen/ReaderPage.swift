@@ -274,7 +274,6 @@ public struct ReaderPage: View {
             }
             // The keyboard belongs to the presented tools, never to the reading page.
             .ignoresSafeArea(.keyboard)
-            .modifier(ReaderOpenLegacyFade(ready: session.window != nil, reduced: reduceMotion))
             .background(Color(uiColor: theme.paper))
             .toolbarVisibility(.hidden, for: .tabBar)
             .statusBarHidden(!(render.controls || navigationPresentation.revealsNavigation))

@@ -347,16 +347,10 @@ public final class ReaderSession {
         if let readingLease {
             ReaderOpenDiagnostics.bind(readingLease.id, to: attempt)
             ReaderOpenDiagnostics.mark(opening.request?.id, "leaseCreated")
-            if ReaderOpenDiagnostics.serialStatistics {
-                activity.prepareStart(attempt)
-                ReaderOpenDiagnostics.mark(attempt, "activityStart")
-                await activity.start(lease: readingLease, viewport: viewportAccess, attempt: attempt)
-                ReaderOpenDiagnostics.mark(attempt, "activityStarted")
-            }
         }
         guard !isLeaving, !Task.isCancelled, opening.request?.id == attempt else { return }
         startMonitoring()
-        if !ReaderOpenDiagnostics.serialStatistics { startActivity(attempt: attempt) }
+        startActivity(attempt: attempt)
     }
 
     func startActivity(attempt: UUID?) {
