@@ -2,17 +2,28 @@ import GRDB
 import MoonreadCoreBindings
 import MoonreadDataTypes
 
-import struct MoonreadQueries.ShelfBookCardsQuery
-import struct MoonreadQueries.ShelfTagGroupsQuery
-import enum MoonreadQueries.ShelfTagKind
-
 /// The fixed book-card selection is shared by both grouping modes. Tag
 /// mode adds one narrow read of visible members within the same snapshot.
 public enum CatalogueRead {
-    public typealias Books = MoonreadQueries.ShelfBookCardsQuery.Data
-    public typealias Card = Books.ShelfBookCard
-    public typealias Groups = MoonreadQueries.ShelfTagGroupsQuery.Data
-    public typealias Group = Groups.ShelfTagGroup
+    public struct Books: Equatable, Sendable {
+        public let shelfBookCards: [Card]
+    }
+
+    public struct Card: Equatable, Sendable {
+        public let file: LibraryQueryFile
+        public let lastRead: Int64
+        public let book: LibraryQueryBookCard
+    }
+
+    public struct Groups: Equatable, Sendable {
+        public let shelfTagGroups: [Group]
+    }
+
+    public struct Group: Equatable, Sendable {
+        public let kind: LibraryTagGroupKind
+        public let tag: String
+        public let fileIDs: [String]
+    }
 
     public struct Input: Equatable, Sendable {
         public let books: Books
@@ -32,7 +43,7 @@ public enum CatalogueRead {
         }
         let cards = try Row.fetchAll(db, sql: bookSQL, arguments: [shelfID, scope.key]).map { row in
             let key: String? = row["book_key"]
-            return card(row, includesTagMetadata: key.map { tags?[$0] != nil } ?? false)
+            return try card(row, includesTagMetadata: key.map { tags?[$0] != nil } ?? false)
         }
         return .init(books: .init(shelfBookCards: cards), tags: tags)
     }
@@ -68,15 +79,11 @@ public enum CatalogueRead {
             ORDER BY t.book_key,t.member_key
             """
 
-    private static func card(_ row: Row, includesTagMetadata: Bool) -> Card {
-        let file = Card.File(
-            id: row["id"], shelfID: row["shelf_id"], shelfName: row["shelf_name"],
-            relativePath: row["relative_path"], parentPath: row["parent_path"], name: row["name"],
-            size: String(row["size"] as UInt64), modified: String(row["modified"] as Int64),
-            needsDownload: row["needs_download"])
-        let metadata: Card.Book.Metadata?
+    private static func card(_ row: Row, includesTagMetadata: Bool) throws -> Card {
+        let file = LibraryQueryFile(row: row)
+        let metadata: LibraryQueryCardMetadata?
         if (row["has_card_metadata"] as Bool) || includesTagMetadata {
-            let cover: Card.Book.Metadata.Cover? =
+            let cover: LibraryQueryCover? =
                 if let id: String = row["cover_id"], let sha: String = row["cover_sha"],
                     let ext: String = row["cover_format"], let width: Int = row["cover_width"], let height: Int = row["cover_height"]
                 {
@@ -86,11 +93,11 @@ public enum CatalogueRead {
         } else {
             metadata = nil
         }
-        let book = Card.Book(
+        let book = LibraryQueryBookCard(
             readingKey: row["book_key"], bodyID: row["body_id"],
-            position: (row["position"] as String?) ?? "0", byteCount: String(row["byte_count"] as UInt64),
+            position: try LibraryCardSQL.position(row), byteCount: row["byte_count"],
             preferred: row["preferred"], chapterTitle: row["chapter_title"], metadata: metadata)
-        return .init(file: file, lastRead: String(row["last_read"] as Int64), book: book)
+        return .init(file: file, lastRead: row["last_read"], book: book)
     }
 
     public struct Ordered: Sendable {
@@ -115,25 +122,13 @@ public enum CatalogueRead {
                     let key = entry.readingKey
                     return .init(fileId: entry.id, identified: key != nil, tags: key.flatMap { byKey[$0] } ?? [])
                 })
-            return Groups(
-                shelfTagGroups: tags.map { row in
-                    let kind: MoonreadQueries.ShelfTagKind =
-                        switch row.kind {
-                        case .tag: .tag
-                        case .untagged: .untagged
-                        case .unindexed: .unindexed
-                        }
-                    return Group(kind: .case(kind), tag: row.tag, fileIDs: row.fileIds)
-                })
+            return Groups(shelfTagGroups: tags.map { Group(kind: $0.kind, tag: $0.tag, fileIDs: $0.fileIds) })
         }
         return .init(entries: ordered, groups: groups)
     }
 
     private static func entry(_ card: Card) throws -> LibraryEntry {
         let file = card.file, book = card.book
-        guard let size = UInt64(file.size), let modified = Int64(file.modified), let lastRead = Int64(card.lastRead),
-            let offset = UInt64(book.position), let bytes = UInt64(book.byteCount)
-        else { throw ReaderError.InvalidRange }
         let resolution: BookResolution
         if let key = book.readingKey {
             resolution = .resolved(
@@ -143,31 +138,19 @@ public enum CatalogueRead {
         } else {
             resolution = .unidentified(fileId: file.id)
         }
-        let metadata: LibraryCardMetadata? = try book.metadata.map { details in
-            let cover: BookCoverAsset? = try details.cover.map {
-                guard let width = UInt32(exactly: $0.width), let height = UInt32(exactly: $0.height) else { throw ReaderError.InvalidRange }
-                return .init(id: $0.id, sha256: $0.sha256, extension: $0.fileExtension, width: width, height: height)
-            }
-            return .init(author: details.author, cover: cover)
+        let metadata = try book.metadata.map { details in
+            LibraryCardMetadata(author: details.author, cover: try details.cover?.asset())
         }
         return .init(
             id: file.id, shelfId: file.shelfID, shelfName: file.shelfName, relativePath: file.relativePath,
-            parentPath: file.parentPath, name: file.name, size: size, modified: modified, lastRead: lastRead,
+            parentPath: file.parentPath, name: file.name, size: file.size, modified: file.modified, lastRead: card.lastRead,
             item: .book(
                 row: .init(
-                    resolution: resolution, needsDownload: file.needsDownload, positionUtf8: offset,
-                    byteCount: bytes, chapterTitle: book.chapterTitle, preferred: book.preferred,
+                    resolution: resolution, needsDownload: file.needsDownload, positionUtf8: book.position,
+                    byteCount: book.byteCount, chapterTitle: book.chapterTitle, preferred: book.preferred,
                     metadata: nil, cardMetadata: metadata)))
     }
 
-    public static func sectionKind(_ group: Group) throws -> LibraryTagGroupKind {
-        switch group.kind.value {
-        case .tag: .tag
-        case .untagged: .untagged
-        case .unindexed: .unindexed
-        case nil: throw ReaderError.InvalidSettings
-        }
-    }
 }
 
 extension ReaderIndex {

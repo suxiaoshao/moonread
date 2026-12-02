@@ -9,7 +9,7 @@ import Observation
 extension AppDataService {
     func catalogueUpdates(_ shelfID: String, grouping: LibraryGrouping) throws -> AsyncThrowingStream<CatalogueSnapshot, Error> {
         try Task.checkCancellation()
-        return try relationalUserIndex().catalogueUpdates(shelfID, grouping: grouping) { try CatalogueSnapshot($0, shelfID: shelfID) }
+        return try relationalUserIndex().catalogueUpdates(shelfID, grouping: grouping) { CatalogueSnapshot($0, shelfID: shelfID) }
     }
 }
 

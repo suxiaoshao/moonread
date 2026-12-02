@@ -4,13 +4,25 @@ import MoonreadCoreBindings
 import MoonreadDataTypes
 import Synchronization
 
-import struct MoonreadQueries.SystemCatalogueQuery
-
 /// The system file carries projected cards, never source URLs, chapters'
 /// contents, book synopses or reading facts. Opening uses a separate point read.
 public enum SystemReadingRead {
-    public typealias Catalogue = MoonreadQueries.SystemCatalogueQuery.Data
-    public typealias Card = Catalogue.SystemBookCatalogue
+    public struct Catalogue: Equatable, Sendable {
+        public let systemBookCatalogue: [Card]
+    }
+
+    public struct Card: Equatable, Sendable {
+        public let readingKey, title: String
+        public let author: String?
+        public let tags, sourceShelfIDs: [String]
+        public let sourceCount: UInt64
+        public let reconnectRequired, needsDownload: Bool
+        public let percentage: Double?
+        public let chapterTitle: String?
+        public let recentRank: Int?
+        public let naturalOrdinal: UInt64
+        public let cover: LibraryQueryCover?
+    }
 
     public struct Inputs: Sendable {
         let order: [DirectorySortEntry]
@@ -123,7 +135,7 @@ public enum SystemReadingRead {
                 if let offset, bytes > 0, (row["position_updated_ms"] as Int64? ?? 0) > 0 {
                     ReadingProgress.percentage(offset, of: bytes)
                 } else { nil as Double? }
-            let cover: Card.Cover?
+            let cover: LibraryQueryCover?
             if let id: String = row["legacy_cover_id"], let sha: String = row["sha256"],
                 let format: String = row["format"], let width: Int = row["width"], let height: Int = row["height"]
             {
@@ -140,12 +152,14 @@ public enum SystemReadingRead {
             } else {
                 title = name
             }
+            let copies = sources.reduce(Int64(0)) { $0 + ($1["copies"] as Int64) }
+            guard let sourceCount = UInt64(exactly: copies) else { throw ReaderError.InvalidRange }
             let card = Card(
                 readingKey: key, title: title, author: author.flatMap { $0.isEmpty ? nil : $0 }, tags: tags[key] ?? [],
                 sourceShelfIDs: sources.map { $0["shelf_id"] },
-                sourceCount: String(sources.reduce(Int64(0)) { $0 + ($1["copies"] as Int64) }),
+                sourceCount: sourceCount,
                 reconnectRequired: sources.allSatisfy { $0["reconnect"] as Bool }, needsDownload: row["needs_download"],
-                percentage: percentage, chapterTitle: row["chapter_title"], recentRank: recentRanks[key], naturalOrdinal: "0", cover: cover)
+                percentage: percentage, chapterTitle: row["chapter_title"], recentRank: recentRanks[key], naturalOrdinal: 0, cover: cover)
             return (id, card)
         }
         return .init(order: order, cards: Dictionary(uniqueKeysWithValues: books))
@@ -161,7 +175,7 @@ public enum SystemReadingRead {
                     sourceShelfIDs: card.sourceShelfIDs, sourceCount: card.sourceCount,
                     reconnectRequired: card.reconnectRequired, needsDownload: card.needsDownload,
                     percentage: card.percentage, chapterTitle: card.chapterTitle, recentRank: card.recentRank,
-                    naturalOrdinal: String(rank.order), cover: card.cover)
+                    naturalOrdinal: rank.order, cover: card.cover)
             })
     }
 

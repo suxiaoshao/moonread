@@ -276,7 +276,7 @@ final class LibraryFixedQueryAdapterTests: XCTestCase {
             XCTAssertFalse(traces.contains { $0.contains("tag_candidate") || $0.contains("tag_current") })
             let grouped = try index.catalogue(Self.location.shelfID, grouping: .tags)
             let groups = try XCTUnwrap(grouped.groups).shelfTagGroups
-            XCTAssertEqual(try groups.map(CatalogueRead.sectionKind), [.tag, .tag, .untagged, .unindexed])
+            XCTAssertEqual(groups.map(\.kind), [.tag, .tag, .untagged, .unindexed])
             XCTAssertEqual(groups.map(\.tag), ["Group 2", "Group 10", "", ""])
             XCTAssertEqual(groups.map(\.fileIDs), [["file-2", "file-10"], ["file-2", "file-10"], ["file-3"], ["unindexed"]])
             XCTAssertEqual(grouped.entries.map(\.id), named.entries.map(\.id))
@@ -310,7 +310,7 @@ final class LibraryFixedQueryAdapterTests: XCTestCase {
             tagUpdates.finish()
             old.cancel()
         }
-        let named = try CatalogueSnapshot(.init(entries: [], groups: nil), shelfID: "first")
+        let named = CatalogueSnapshot(.init(entries: [], groups: nil), shelfID: "first")
         nameUpdates.yield(named)
         await fulfillment(of: [initial], timeout: 2)
         XCTAssertEqual(store.snapshot?.shelfID, "first")
@@ -327,7 +327,7 @@ final class LibraryFixedQueryAdapterTests: XCTestCase {
         } onChange: {
             installed.fulfill()
         }
-        let tagged = try CatalogueSnapshot(.init(entries: [], groups: .init(shelfTagGroups: [])), shelfID: "second")
+        let tagged = CatalogueSnapshot(.init(entries: [], groups: .init(shelfTagGroups: [])), shelfID: "second")
         tagUpdates.yield(tagged)
         await replacementGate.release()
         await fulfillment(of: [installed], timeout: 2)
@@ -568,7 +568,7 @@ final class LibraryFixedQueryAdapterTests: XCTestCase {
             let picker = try index.aiCatalogue(.shelf(shelfId: "builtin", parentPath: "", recursive: true), folder: nil, sort: .name)
             XCTAssertEqual(picker.map(\.id), ["unidentified", "a", "a-copy", "b"])
             let options = try index.session.readUsers(index.lease) { db in
-                try LibrarySearchRead.options(db, scope: index.lease.scope, shelfID: "builtin").bookFilterOptions
+                try LibrarySearchRead.options(db, scope: index.lease.scope, shelfID: "builtin")
             }
             XCTAssertEqual(options.authors, ["Synthetic Writer"])
             XCTAssertEqual(options.tags.map(\.name), ["Group 10", "Group 2"])
@@ -693,7 +693,7 @@ final class LibraryFixedQueryAdapterTests: XCTestCase {
             XCTAssertEqual(first.tags, ["Tag"])
             XCTAssertEqual(first.author, "Author")
             XCTAssertEqual(first.sourceShelfIDs, ["builtin", "other"])
-            XCTAssertEqual(first.sourceCount, "2")
+            XCTAssertEqual(first.sourceCount, 2)
             XCTAssertEqual(first.recentRank, 0)
             XCTAssertEqual(first.chapterTitle, "Changed chapter")
             XCTAssertEqual(try XCTUnwrap(first.percentage), 3.0 / 13 * 100, accuracy: 0.0001)

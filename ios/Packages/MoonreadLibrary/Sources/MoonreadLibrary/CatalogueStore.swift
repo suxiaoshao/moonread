@@ -32,12 +32,12 @@ public struct CatalogueSnapshot: Sendable {
     public let content: Content
     public let bookCount: UInt64
 
-    public init(_ ordered: CatalogueRead.Ordered, shelfID: String) throws {
+    public init(_ ordered: CatalogueRead.Ordered, shelfID: String) {
         self.shelfID = shelfID
         bookCount = UInt64(ordered.entries.count)
         if let tags = ordered.groups {
-            let sections = try tags.shelfTagGroups.map { group in
-                try CatalogueTagSection(kind: CatalogueRead.sectionKind(group), tag: group.tag, fileIDs: group.fileIDs)
+            let sections = tags.shelfTagGroups.map { group in
+                CatalogueTagSection(kind: group.kind, tag: group.tag, fileIDs: group.fileIDs)
             }
             content = .tags(sections, cards: Dictionary(uniqueKeysWithValues: ordered.entries.map { ($0.id, $0) }))
         } else {

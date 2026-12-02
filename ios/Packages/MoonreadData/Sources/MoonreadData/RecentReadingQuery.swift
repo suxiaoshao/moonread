@@ -3,12 +3,26 @@ import GRDB
 import MoonreadCoreBindings
 import MoonreadDataTypes
 
-import struct MoonreadQueries.RecentReadingQuery
-
-/// The fixed implementation of the generated RecentReading operation.
+/// Recent book cards in the same order for the home page and the complete list.
 public enum RecentReadingRead {
-    public typealias Output = MoonreadQueries.RecentReadingQuery.Data
-    public typealias Card = Output.RecentReading
+    public struct Output: Equatable, Sendable {
+        public let recentReading: [Card]
+
+        public init(recentReading: [Card]) {
+            self.recentReading = recentReading
+        }
+    }
+
+    public struct Card: Equatable, Sendable {
+        public let readingKey: String
+        public let bodyID: String?
+        public let file: LibraryQueryFile
+        public let position, byteCount: UInt64
+        public let lastRead: Int64
+        public let preferred: Bool
+        public let chapterTitle: String?
+        public let metadata: LibraryQueryCardMetadata?
+    }
 
     public static func fetch(_ db: Database, scope: DataScope, limit: UInt32) throws -> Output {
         let rows = try Row.fetchAll(db, sql: statement, arguments: [scope.key, min(limit, 1000)])
@@ -20,24 +34,19 @@ public enum RecentReadingRead {
         _ = try parseReadingKey(value: key)
         let offset: String = row["position"]
         guard let position = UInt64(offset) else { throw ReaderError.InvalidRange }
-        let size: UInt64 = row["size"], bytes: UInt64 = row["byte_count"]
-        let edited: Int64 = row["modified"], lastRead: Int64 = row["last_read"]
-        let cover: Card.Metadata.Cover? =
+        let cover: LibraryQueryCover? =
             if let id: String = row["cover_id"], let sha: String = row["cover_sha"],
                 let ext: String = row["cover_format"], let width: Int = row["cover_width"], let height: Int = row["cover_height"]
             {
                 .init(id: id, sha256: sha, fileExtension: ext, width: width, height: height)
             } else { nil }
-        let metadata: Card.Metadata? = (row["metadata_key"] as String?).map { _ in
+        let metadata: LibraryQueryCardMetadata? = (row["metadata_key"] as String?).map { _ in
             .init(author: row["author"] ?? "", cover: cover)
         }
         return .init(
             readingKey: key, bodyID: row["body_id"],
-            file: .init(
-                id: row["id"], shelfID: row["shelf_id"], shelfName: row["shelf_name"],
-                relativePath: row["relative_path"], parentPath: row["parent_path"], name: row["name"],
-                size: String(size), modified: String(edited), needsDownload: row["needs_download"]),
-            position: String(position), byteCount: String(bytes), lastRead: String(lastRead), preferred: row["preferred"],
+            file: .init(row: row), position: position, byteCount: row["byte_count"], lastRead: row["last_read"],
+            preferred: row["preferred"],
             chapterTitle: row["chapter_title"], metadata: metadata)
     }
 
@@ -145,23 +154,15 @@ public enum RecentReadingRead {
 }
 
 extension RecentReadingRead.Card {
-    /// Presentation boundary for the existing card components. Numeric strings
-    /// originate in the fixed query and never pass through Double or JSON.
+    /// Presentation boundary for the existing card components.
     public func libraryEntry() throws -> LibraryEntry {
         let key = try parseReadingKey(value: readingKey)
-        guard let size = UInt64(file.size), let modified = Int64(file.modified), let lastRead = Int64(lastRead),
-            let position = UInt64(position), let byteCount = UInt64(byteCount)
-        else { throw ReaderError.InvalidRange }
-        let card: LibraryCardMetadata? = try metadata.map { details in
-            let cover: BookCoverAsset? = try details.cover.map {
-                guard let width = UInt32(exactly: $0.width), let height = UInt32(exactly: $0.height) else { throw ReaderError.InvalidRange }
-                return .init(id: $0.id, sha256: $0.sha256, extension: $0.fileExtension, width: width, height: height)
-            }
-            return .init(author: details.author, cover: cover)
+        let card = try metadata.map { details in
+            LibraryCardMetadata(author: details.author, cover: try details.cover?.asset())
         }
         return .init(
             id: file.id, shelfId: file.shelfID, shelfName: file.shelfName, relativePath: file.relativePath,
-            parentPath: file.parentPath, name: file.name, size: size, modified: modified, lastRead: lastRead,
+            parentPath: file.parentPath, name: file.name, size: file.size, modified: file.modified, lastRead: lastRead,
             item: .book(
                 row: .init(
                     resolution: .resolved(

@@ -1,3 +1,4 @@
+import GRDB
 import MoonreadCoreBindings
 import MoonreadDataTypes
 
@@ -5,6 +6,12 @@ import MoonreadDataTypes
 /// rules. Callers supply only their file scope and whether card fields are
 /// needed. Bind parameters and predicate fragments are internal SQL constants.
 enum LibraryCardSQL {
+    static func position(_ row: Row) throws -> UInt64 {
+        guard let value: String = row["position"] else { return 0 }
+        guard let position = UInt64(value) else { throw ReaderError.InvalidRange }
+        return position
+    }
+
     /// Use verified identities and body links to narrow before resolving the
     /// record; the caller rechecks the effective SHA after resolving.
     static let recordFileIDs = """
