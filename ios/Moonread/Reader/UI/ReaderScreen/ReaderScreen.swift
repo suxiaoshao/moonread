@@ -97,7 +97,10 @@ struct ReaderScreen: View {
                 #if DEBUG
                 showStoreShotListening(in: session)
                 #endif
-            }
+            },
+            resumeSourceChanged: { id, source in library.coldLaunchReading.update(reader: id, source: source) },
+            takePreparedSource: { library.coldLaunchReading.takeSource(for: $0) },
+            openingFailed: { library.coldLaunchReading.openingFailed($0, in: library) }
         )
     }
 

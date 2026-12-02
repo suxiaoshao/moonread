@@ -166,6 +166,7 @@ final class SystemReadingRouter: ReaderSystemConfirmation {
         return true
     }
     func submit(_ request: SystemReadingRequest) {
+        if let library { library.coldLaunchReading.cancel(in: library) }
         guard !changingUserScope, pending != request else { return }
         requestError = nil
         handoff = .resolving(.init(request: request))

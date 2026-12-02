@@ -279,7 +279,7 @@ public final class ReaderSession {
     var incomplete: Bool { snapshot.map { !$0.preparation.isComplete } ?? true }
     var atPreparedEdge: Bool { nearEdge && incomplete && window?.isPreparedTail == true }
 
-    func open(_ route: ReaderRoute, request: OpeningRequest? = nil) async {
+    func open(_ route: ReaderRoute, request: OpeningRequest? = nil, preparedSource: ReadingLease? = nil) async {
         guard !isLeaving else { return }
         if opening.request == nil { opening.begin(request ?? OpeningRequest(target: route)) }
         guard let openingRequest = opening.request else { return }
@@ -304,6 +304,7 @@ public final class ReaderSession {
                 let diagnostic = ReaderOpenDiagnostics.trace(attempt)
                 diagnostic?.mark("lease.queued")
                 let work = Task { [service, openSource, weak self] in
+                    if let preparedSource { return preparedSource }
                     switch openingRequest.target {
                     case let .book(id): return try await service.openReading(id.value, diagnostic: diagnostic)
                     case let .source(file):

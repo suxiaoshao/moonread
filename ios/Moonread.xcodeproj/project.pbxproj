@@ -101,6 +101,7 @@ C21000000000000000000001 = {isa = PBXBuildFile; fileRef = C220000000000000000000
 		A10000000000000000000001 /* MoonreadApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001 /* MoonreadApp.swift */; };
 		A37603000000000000000017 /* AppDataServiceFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37603000000000000000016 /* AppDataServiceFactory.swift */; };
 		6330E9327FF2417A990DB18A /* AppShellModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32EF7CA859B141099ECA688E /* AppShellModel.swift */; };
+		11F261A418D747E693C33F18 /* ColdLaunchReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = B223DA8DC00D4F70BB89629A /* ColdLaunchReading.swift */; };
 		A10000000000000000000002 /* AppDataService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* AppDataService.swift */; };
 		A10000000000000000000003 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000003 /* LibraryView.swift */; };
 		A10000000000000000000004 /* ReaderScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000004 /* ReaderScreen.swift */; };
@@ -407,6 +408,7 @@ C22000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourceco
 		A20000000000000000000001 /* MoonreadApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoonreadApp.swift; sourceTree = "<group>"; };
 		A37603000000000000000016 /* AppDataServiceFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDataServiceFactory.swift; sourceTree = "<group>"; };
 		32EF7CA859B141099ECA688E /* AppShellModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppShellModel.swift; sourceTree = "<group>"; };
+		B223DA8DC00D4F70BB89629A /* ColdLaunchReading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColdLaunchReading.swift; sourceTree = "<group>"; };
 		A20000000000000000000002 /* AppDataService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDataService.swift; sourceTree = "<group>"; };
 		A20000000000000000000003 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryView.swift"; sourceTree = "<group>"; };
 		A20000000000000000000004 /* ReaderScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ReaderScreen.swift"; sourceTree = "<group>"; };
@@ -758,6 +760,7 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 				A20000000000000000000001 /* MoonreadApp.swift */,
 				A37603000000000000000016 /* AppDataServiceFactory.swift */,
 				32EF7CA859B141099ECA688E /* AppShellModel.swift */,
+				B223DA8DC00D4F70BB89629A /* ColdLaunchReading.swift */,
 				C0A538254DAE463BA4801DAB /* MoonreadDelegate.swift */,
 			);
 			path = App;
@@ -1737,6 +1740,7 @@ F01900000000000000000001,
 				A10000000000000000000001 /* MoonreadApp.swift in Sources */,
 				A37603000000000000000017 /* AppDataServiceFactory.swift in Sources */,
 				6330E9327FF2417A990DB18A /* AppShellModel.swift in Sources */,
+				11F261A418D747E693C33F18 /* ColdLaunchReading.swift in Sources */,
                 AC1000000000000000000001,
                 E28400000000000000000001 /* DeveloperMetadataCleanupView.swift in Sources */,
                 AC1000000000000000000002,
