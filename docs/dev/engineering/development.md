@@ -10,7 +10,7 @@ cargo test --locked -p moonread-core
 open ios/Moonread.xcodeproj
 ```
 
-`flake.nix` 声明 Rust、Cargo、Clippy、rustfmt 和 iOS 标准库，`flake.lock` 固定输入版本。不另加安装/构建脚本，也不在构建时执行 `rustup target add`。
+`flake.nix` 声明 Rust、Cargo、Clippy、rustfmt、swift-format 和 iOS 标准库，`flake.lock` 固定输入版本。不另加安装/构建脚本，也不在构建时执行 `rustup target add`。
 
 | 平台 | Rust target |
 | --- | --- |
@@ -237,6 +237,15 @@ done
 ```
 
 ## 命令行检查
+
+在仓库根目录用 `flake.lock` 锁定的 swift-format 检查或整理已跟踪的 Swift 源码。规则见 [`.swift-format`](../../../.swift-format)，生成的 UniFFI Swift 绑定与 Apollo 包由脚本统一排除。
+
+```sh
+nix develop --no-update-lock-file -c bash .github/scripts/swift-format.sh lint
+nix develop --no-update-lock-file -c bash .github/scripts/swift-format.sh format --in-place
+```
+
+本地需要把格式差异视为失败时，使用 `lint --strict`。包版本可从 Nix 工具路径查看，运行 `nix develop --no-update-lock-file -c bash -c 'command -v swift-format'`。
 
 在 `nix develop` 中执行。`<SIMULATOR_UUID>` 取自 `/usr/bin/xcrun simctl list devices available`：
 
