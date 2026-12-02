@@ -271,7 +271,7 @@ enum ReaderListeningPanelTransition {
         case .rate(let rate): reader?.activeListening?.setRate(rate)
         case .timer(let minutes): reader?.activeListening?.setTimer(minutes)
         case .chooseVoice(let voice): reader?.activeListening?.selectVoice(voice)
-        case .previewVoice(let voice): reader?.activeListening?.preview(voice)
+        case .previewVoice(let voice): reader?.activeListening?.preview(voiceID: voice.identifier)
         case .finishedBrowse(let source):
             guard source == render.context else { return }
             if render.compact == .search { tools.stopSearch() }

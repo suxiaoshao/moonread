@@ -80,8 +80,8 @@ final class ReaderOpeningState {
         ReaderOpenDiagnostics.mark(request.id, "pushViewMounted")
         cancelTimers()
         self.request = request
-        phase = ReaderOpenDiagnostics.deferredPage ? .blank : .titlePage
-        showsProgress = !ReaderOpenDiagnostics.deferredPage
+        phase = .blank
+        showsProgress = false
         placeholderShown = false
         fadesContent = false
         contentReady = false
@@ -123,7 +123,7 @@ final class ReaderOpeningState {
         guard let request else { return }
         if contentReady {
             if phase != .reading {
-                fadesContent = ReaderOpenDiagnostics.deferredPage && placeholderShown && !reduced && visible && active
+                fadesContent = placeholderShown && !reduced && visible && active
                 phase = .reading
                 showsProgress = false
                 ReaderOpenDiagnostics.mark(request.id, fadesContent ? "readingFade" : "readingDirect")
@@ -135,11 +135,6 @@ final class ReaderOpeningState {
         if terminal {
             phase = .titlePage
             showsProgress = false
-            return
-        }
-        if !ReaderOpenDiagnostics.deferredPage {
-            phase = .titlePage
-            showsProgress = true
             return
         }
         let elapsed = now() - request.routeRequested
