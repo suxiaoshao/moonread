@@ -248,24 +248,24 @@ final class StatisticsFixedReadTests: XCTestCase {
 
     func testTimelineUsesSettledDurationAndOriginalAdjacencyAcrossTypes() throws {
         let key = String(repeating: "a", count: 64)
-        func row(kind: String, start: Int, end: Int, duration: String, offset: Int = 0) throws -> StatisticsTimelineRow {
+        func row(kind: String, start: Int64, end: Int64, duration: UInt64, offset: Int = 0) throws -> StatisticsTimelineRow {
             try .init(
                 .init(
-                    kind: kind, recordID: "same", readingKey: key, sessionID: "shared", title: "Synthetic",
-                    localDay: "1", utcOffsetSeconds: offset, preview: false, startedMs: String(start), endedMs: String(end),
-                    durationMs: duration, firstExposureStart: "0"))
+                    kind: kind, recordID: "same", readingKey: key, bodyID: nil, sessionID: "shared", title: "Synthetic",
+                    localDay: 1, utcOffsetSeconds: offset, preview: false, startedMs: start, endedMs: end,
+                    durationMs: duration, firstExposureStart: 0))
         }
-        let legacy = try row(kind: "fact", start: 100, end: 200, duration: "80")
-        let adjacent = try row(kind: "segment", start: 202, end: 240, duration: "23")
+        let legacy = try row(kind: "fact", start: 100, end: 200, duration: 80)
+        let adjacent = try row(kind: "segment", start: 202, end: 240, duration: 23)
         let joined = try StatisticsSpan.merge([legacy, adjacent])
         XCTAssertEqual(joined.spans.map(\.milliseconds), [103])
         XCTAssertEqual(joined.spans.first?.id.kind, .fact)
         XCTAssertEqual(joined.durationMs, 103)
-        let differentZone = try row(kind: "segment", start: 202, end: 240, duration: "23", offset: 3600)
+        let differentZone = try row(kind: "segment", start: 202, end: 240, duration: 23, offset: 3600)
         let separated = try StatisticsSpan.merge([legacy, differentZone])
         XCTAssertEqual(Set(separated.spans.map(\.id)).count, 2, "The same string ID in two families is not a UI collision")
-        XCTAssertEqual(try StatisticsSpan.merge([legacy, row(kind: "segment", start: 203, end: 240, duration: "23")]).spans.count, 2)
-        XCTAssertThrowsError(try StatisticsSpan.merge([legacy, row(kind: "segment", start: 202, end: 240, duration: String(UInt64.max))]))
+        XCTAssertEqual(try StatisticsSpan.merge([legacy, row(kind: "segment", start: 203, end: 240, duration: 23)]).spans.count, 2)
+        XCTAssertThrowsError(try StatisticsSpan.merge([legacy, row(kind: "segment", start: 202, end: 240, duration: UInt64.max)]))
     }
 
     @MainActor
@@ -292,9 +292,9 @@ final class StatisticsFixedReadTests: XCTestCase {
                     cumulative: .init(0, 110), target: .book(.record(key: .formal(sha256: key))))
             }
             guard case .value(let result, _, false) = read else { return XCTFail("Expected a reconciled snapshot") }
-            XCTAssertEqual(try StatisticsHistoryRead.summarize(result.period).totalDurationMs, "9")
-            XCTAssertEqual(try StatisticsHistoryRead.summarize(XCTUnwrap(result.cumulative)).totalDurationMs, "10")
-            XCTAssertEqual(result.activities.map(\.localDay), (103...109).map(String.init))
+            XCTAssertEqual(try StatisticsHistoryRead.summarize(result.period).totalDurationMs, 9)
+            XCTAssertEqual(try StatisticsHistoryRead.summarize(XCTUnwrap(result.cumulative)).totalDurationMs, 10)
+            XCTAssertEqual(result.activities.map(\.localDay), Array(Int64(103)...109))
             changed.fulfill()
         }
         defer { task.cancel() }
@@ -368,14 +368,14 @@ final class StatisticsFixedReadTests: XCTestCase {
             }
             guard case .value(let inputs, key: nil, incomplete: false) = snapshot else { return XCTFail("Expected complete overview") }
             let overview = try StatisticsHistoryRead.summarize(inputs)
-            XCTAssertEqual(overview.totalDurationMs, "11000")
-            XCTAssertEqual(overview.days.first?.durationMs, "0")
-            XCTAssertEqual(overview.days.first?.bookCount, "1", "Legacy zero still counts as a recorded day")
+            XCTAssertEqual(overview.totalDurationMs, 11000)
+            XCTAssertEqual(overview.days.first?.durationMs, 0)
+            XCTAssertEqual(overview.days.first?.bookCount, 1, "Legacy zero still counts as a recorded day")
             XCTAssertEqual(overview.books.map(\.readingKey), [b, a])
             XCTAssertEqual(overview.books.first?.title, "Historical", "Preview does not reorder formal reading")
-            XCTAssertEqual(overview.books.first?.readingDays, "9", "Two contributions on a day are still one reading day")
+            XCTAssertEqual(overview.books.first?.readingDays, 9, "Two contributions on a day are still one reading day")
 
-            for (keys, expected, duration) in [(Set([b]), [b], "11000"), (Set<String>(), [], "0")] {
+            for (keys, expected, duration) in [(Set([b]), [b], UInt64(11000)), (Set<String>(), [], 0)] {
                 let scoped = try index.session.readUsers(index.lease) {
                     try StatisticsHistoryRead.overview($0, scope: scope, window: .init(100, 109), target: .books(keys))
                 }
@@ -385,7 +385,7 @@ final class StatisticsFixedReadTests: XCTestCase {
                 let result = try StatisticsHistoryRead.summarize(inputs)
                 XCTAssertEqual(result.books.map(\.readingKey), expected)
                 XCTAssertEqual(result.totalDurationMs, duration)
-                XCTAssertEqual(result.books.first?.lastFormalMs, expected.isEmpty ? nil : String(109 * base + 1000))
+                XCTAssertEqual(result.books.first?.lastFormalMs, expected.isEmpty ? nil : 109 * base + 1000)
             }
 
             let detail = try index.session.readUsers(index.lease) {
@@ -398,18 +398,18 @@ final class StatisticsFixedReadTests: XCTestCase {
             XCTAssertEqual(key, b)
             XCTAssertEqual(rows.map(\.recordID), [shared, shared])
             XCTAssertEqual(rows.map(\.kind), ["fact", "segment"])
-            XCTAssertEqual(rows.map(\.durationMs), ["1000", "2000"])
-            XCTAssertEqual(rows.last?.firstExposureStart, "40", "Do not use the cleared prefix's original position")
-            XCTAssertEqual(rows.last?.startedMs, String(start + 1000))
+            XCTAssertEqual(rows.map(\.durationMs), [1000, 2000])
+            XCTAssertEqual(rows.last?.firstExposureStart, 40, "Do not use the cleared prefix's original position")
+            XCTAssertEqual(rows.last?.startedMs, start + 1000)
             XCTAssertEqual(rows.last?.title, "Preview")
 
             let widget = try index.session.readUsers(index.lease) {
                 try StatisticsHistoryRead.widget($0, scope: scope, today: 110, weekStart: 107)
             }
             let summary = try StatisticsHistoryRead.summarizeWidget(XCTUnwrap(widget), today: 110, weekStart: 107)
-            XCTAssertEqual(summary.streakDays, "9")
-            XCTAssertEqual(summary.weekDurationMs, "5000")
-            XCTAssertEqual(summary.todayDurationMs, "0")
+            XCTAssertEqual(summary.streakDays, 9)
+            XCTAssertEqual(summary.weekDurationMs, 5000)
+            XCTAssertEqual(summary.todayDurationMs, 0)
             XCTAssertEqual(summary.days.count, 7)
         }
     }

@@ -2,11 +2,7 @@ import GRDB
 import MoonreadCoreBindings
 import MoonreadDataTypes
 
-import struct MoonreadQueries.ReaderOpeningQuery
-
 public enum ReaderOpeningRead {
-    typealias Output = MoonreadQueries.ReaderOpeningQuery.Data
-
     struct Header: Sendable {
         let snapshot: ReadingSnapshot
         let body: IndexedBookBody
@@ -51,38 +47,23 @@ public enum ReaderOpeningRead {
         let key: String = row["content_sha256"]
         let body = IndexedBookBody(id: row["id"], sha: key, bytes: bytes, count: count)
         let position = try currentPosition(db, body: body, scope: scope)
-        let output = Output(
-            readerOpening: .init(
-                sessionID: id, title: row["title"], readingKey: key,
-                encoding: row["encoding"], bytes: String(bytes), chunks: Int(count),
-                position: position?.offset ?? "0", started: (position?.updated ?? 0) > 0,
-                readable: (row["has_text"] as Bool?) ?? (count > 0),
-                generation: String((row["generation"] as UInt64?) ?? 0),
-                bytesRead: String((row["bytes_read"] as UInt64?) ?? 0),
-                sourceBytes: String((row["source_size"] as UInt64?) ?? 0)))
-        let snapshot = try snapshot(output, preparation: ReaderIndex.preparation(row, task: task))
+        let preparation = try ReaderIndex.preparation(row, task: task)
+        let snapshot = ReadingSnapshot(
+            book: .init(
+                id: id, title: row["title"], readingKey: try parseReadingKey(value: key),
+                encoding: row["encoding"], byteCount: bytes, chunkCount: count, positionUtf8: position?.offset ?? 0),
+            preparation: preparation, generation: (row["generation"] as UInt64?) ?? 0,
+            readablePrefix: ((row["has_text"] as Bool?) ?? (count > 0)) ? .readable : .unavailable,
+            hasStarted: (position?.updated ?? 0) > 0,
+            byteProgress: .init(read: (row["bytes_read"] as UInt64?) ?? 0, total: (row["source_size"] as UInt64?) ?? 0))
         return Header(snapshot: snapshot, body: body, confirmed: confirmed, projectionRevision: row["projection_revision"])
     }
 
-    private static func snapshot(_ result: Output, preparation: PreparationState) throws -> ReadingSnapshot {
-        let header = result.readerOpening
-        guard let offset = UInt64(header.position), let bytes = UInt64(header.bytes), let chunks = UInt32(exactly: header.chunks),
-            let generation = UInt64(header.generation), let read = UInt64(header.bytesRead), let size = UInt64(header.sourceBytes)
-        else { throw ReaderError.InvalidRange }
-        let book = BookInfo(
-            id: header.sessionID, title: header.title, readingKey: try parseReadingKey(value: header.readingKey),
-            encoding: header.encoding, byteCount: bytes, chunkCount: chunks, positionUtf8: offset)
-        return .init(
-            book: book, preparation: preparation, generation: generation,
-            readablePrefix: header.readable ? .readable : .unavailable, hasStarted: header.started,
-            byteProgress: .init(read: read, total: size))
-    }
-
     private struct Position {
-        let offset: String
+        let offset: UInt64
         let updated: Int64
 
-        public init(offset: String, updated: Int64) {
+        init(offset: UInt64, updated: Int64) {
             self.offset = offset
             self.updated = updated
         }
@@ -117,7 +98,10 @@ public enum ReaderOpeningRead {
                 ORDER BY r.position_updated_ms DESC,p.token COLLATE moonread_value_token DESC,r.position_partition,r.book_key
                 LIMIT 1
                 """, arguments: [scope.key, body.id, body.sha])
-        return row.map { .init(offset: $0["offset"], updated: $0["position_updated_ms"]) }
+        return try row.map { row in
+            guard let offset = UInt64(row["offset"] as String) else { throw ReaderError.InvalidRange }
+            return .init(offset: offset, updated: row["position_updated_ms"])
+        }
     }
 
     static func resume(_ db: Database, body: IndexedBookBody, currentOffset: UInt64?) throws -> ResumeResult {

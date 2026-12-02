@@ -4,8 +4,6 @@ import MoonreadData
 import MoonreadDataTypes
 import Synchronization
 
-import struct MoonreadQueries.SystemCatalogueQuery
-
 extension AppDataService {
     /// Acquire an account-scoped snapshot on the existing pool, and finish
     /// CPU work on a utility task after the reader has returned the values.

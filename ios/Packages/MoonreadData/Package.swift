@@ -12,7 +12,6 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../MoonreadCoreBindings"),
-        .package(path: "../MoonreadQueries"),
         .package(url: "https://github.com/groue/GRDB.swift", exact: "7.12.0"),
     ],
     targets: [
@@ -22,7 +21,6 @@ let package = Package(
                 "MoonreadDataTypes",
                 "MoonreadSearchText",
                 .product(name: "MoonreadCoreBindings", package: "MoonreadCoreBindings"),
-                .product(name: "MoonreadQueries", package: "MoonreadQueries"),
                 .product(name: "GRDB", package: "GRDB.swift"),
             ], resources: [.process("Resources")]),
         .target(name: "MoonreadSearchText"),

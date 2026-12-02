@@ -4,10 +4,6 @@ import MoonreadCoreBindings
 import MoonreadDataTypes
 import Synchronization
 
-import struct MoonreadQueries.StatisticsActivitiesQuery
-import struct MoonreadQueries.StatisticsOverviewQuery
-import struct MoonreadQueries.StatisticsWidgetQuery
-
 enum HistoryCompatibility {
     static func incomplete(_ db: Database, encodedKeys: String?) throws -> Bool {
         // Quarantine has trusted book/session routing but no trusted day.
@@ -32,9 +28,39 @@ enum HistoryCompatibility {
 /// Fixed, read-only statistics input. Selection and clear/ID adjudication
 /// have already happened in the transaction that settled current and day.
 public enum StatisticsHistoryRead {
-    public typealias Overview = MoonreadQueries.StatisticsOverviewQuery.Data.StatisticsOverview
-    public typealias Activity = MoonreadQueries.StatisticsActivitiesQuery.Data.StatisticsActivity
-    public typealias Widget = MoonreadQueries.StatisticsWidgetQuery.Data.StatisticsWidget
+    public struct Overview: Equatable, Sendable {
+        public struct Book: Equatable, Sendable {
+            public let readingKey: String
+            public let bodyID: String?
+            public let title: String
+            public let author: String?
+            public let durationMs: UInt64
+            public let firstReadMs, lastReadMs, lastFormalMs: Int64
+            public let readingDays: UInt64
+            public let cover: LibraryQueryCover?
+        }
+
+        public let totalDurationMs: UInt64
+        public let books: [Book]
+        public let days: [StatisticsDay]
+    }
+
+    public struct Activity: Equatable, Sendable {
+        public let kind, recordID, readingKey: String
+        public let bodyID: String?
+        public let sessionID, title: String
+        public let localDay: Int64
+        public let utcOffsetSeconds: Int
+        public let preview: Bool
+        public let startedMs, endedMs: Int64
+        public let durationMs, firstExposureStart: UInt64
+    }
+
+    public struct Widget: Equatable, Sendable {
+        public let hasReadingHistory: Bool
+        public let todayDurationMs, weekDurationMs, streakDays: UInt64
+        public let days: [StatisticsDay]
+    }
 
     public enum Result<Value: Sendable>: Sendable {
         case identityPending(String)
@@ -65,7 +91,7 @@ public enum StatisticsHistoryRead {
         public let title: String
         public let body: String?
         public let author: String?
-        public let cover: Overview.Book.Cover?
+        public let cover: LibraryQueryCover?
     }
 
     public struct OverviewInput: Sendable {
@@ -187,7 +213,7 @@ public enum StatisticsHistoryRead {
                 WHERE d.ordinal=1
                 """, arguments: selection.rows(window)
         ).map { row in
-            let cover: Overview.Book.Cover?
+            let cover: LibraryQueryCover?
             if let id: String = row["legacy_cover_id"], let sha: String = row["sha256"],
                 let format: String = row["format"], let width: Int = row["width"], let height: Int = row["height"]
             {
@@ -233,7 +259,7 @@ public enum StatisticsHistoryRead {
     /// Work on value snapshots after releasing the database transaction.
     public static func summarize(_ input: OverviewInput) throws -> Overview {
         let days = try dayTotals(input.buckets).sorted { $0.key < $1.key }.map { day, row in
-            Overview.Day(day: String(day), durationMs: String(row.duration), bookCount: String(row.books.count))
+            StatisticsDay(day: day, durationMs: row.duration, bookCount: UInt64(row.books.count))
         }
         var totals: [String: BookTotal] = [:]
         for item in input.buckets {
@@ -254,8 +280,8 @@ public enum StatisticsHistoryRead {
             guard let row = totals[card.key] else { throw ReaderError.InvalidRange }
             let book = Overview.Book(
                 readingKey: card.key, bodyID: card.body, title: card.title, author: card.author,
-                durationMs: String(row.duration), firstReadMs: String(row.first), lastReadMs: String(row.last),
-                lastFormalMs: String(row.normal ?? 0), readingDays: String(row.days.count), cover: card.cover)
+                durationMs: row.duration, firstReadMs: row.first, lastReadMs: row.last,
+                lastFormalMs: row.normal ?? 0, readingDays: UInt64(row.days.count), cover: card.cover)
             return (row, book)
         }.sorted { a, b in
             if (a.0.normal ?? 0) != (b.0.normal ?? 0) { return (a.0.normal ?? 0) > (b.0.normal ?? 0) }
@@ -263,7 +289,7 @@ public enum StatisticsHistoryRead {
             return a.1.readingKey.utf8.lexicographicallyPrecedes(b.1.readingKey.utf8)
         }.map(\.1)
         return .init(
-            totalDurationMs: String(try ReadingDayRows.sumMilliseconds(totals.values.map(\.duration))),
+            totalDurationMs: try ReadingDayRows.sumMilliseconds(totals.values.map(\.duration)),
             books: books, days: days)
     }
 
@@ -292,10 +318,10 @@ public enum StatisticsHistoryRead {
             else { throw ReaderError.InvalidRange }
             return Activity(
                 kind: row["kind"], recordID: row["id"], readingKey: row["book_key"], bodyID: row["body_id"],
-                sessionID: row["session_id"], title: title, localDay: String(row["local_day"] as Int64),
+                sessionID: row["session_id"], title: title, localDay: row["local_day"],
                 utcOffsetSeconds: row["utc_offset_seconds"], preview: row["preview"],
-                startedMs: String(row["started_ms"] as Int64), endedMs: String(row["ended_ms"] as Int64),
-                durationMs: String(row["duration_ms"] as UInt64), firstExposureStart: String(first))
+                startedMs: row["started_ms"], endedMs: row["ended_ms"],
+                durationMs: row["duration_ms"], firstExposureStart: first)
         }
     }
 
@@ -334,28 +360,13 @@ public enum StatisticsHistoryRead {
     }
 
     public static func mapOverview(_ result: Overview, preferences: StatisticsPreferences) throws -> StatisticsOverview {
-        guard let total = UInt64(result.totalDurationMs) else { throw ReaderError.InvalidRange }
         let books = try result.books.map { book -> StatisticsBook in
-            guard let duration = UInt64(book.durationMs), let days = UInt64(book.readingDays),
-                let first = Int64(book.firstReadMs), let last = Int64(book.lastReadMs),
-                let formal = Int64(book.lastFormalMs)
-            else { throw ReaderError.InvalidRange }
-            let cover = try book.cover.map { cover -> BookCoverAsset in
-                guard let width = UInt32(exactly: cover.width), let height = UInt32(exactly: cover.height)
-                else { throw ReaderError.InvalidRange }
-                return .init(id: cover.id, sha256: cover.sha256, extension: cover.fileExtension, width: width, height: height)
-            }
-            return .init(
-                contentKey: try parseReadingKey(value: book.readingKey), bookId: book.bodyID, title: book.title,
-                author: book.author, cover: cover, durationMs: duration, firstReadMs: first,
-                lastReadMs: last, lastFormalMs: formal, readingDays: days)
+            try .init(
+                contentKey: parseReadingKey(value: book.readingKey), bookId: book.bodyID, title: book.title,
+                author: book.author, cover: book.cover?.asset(), durationMs: book.durationMs, firstReadMs: book.firstReadMs,
+                lastReadMs: book.lastReadMs, lastFormalMs: book.lastFormalMs, readingDays: book.readingDays)
         }
-        let days = try result.days.map { value -> StatisticsDay in
-            guard let day = Int64(value.day), let duration = UInt64(value.durationMs), let count = UInt64(value.bookCount)
-            else { throw ReaderError.InvalidRange }
-            return .init(day: day, durationMs: duration, bookCount: count)
-        }
-        return .init(totalDurationMs: total, books: books, days: days, preferences: preferences)
+        return .init(totalDurationMs: result.totalDurationMs, books: books, days: result.days, preferences: preferences)
     }
 
     public struct WidgetInput: Sendable {
@@ -399,10 +410,10 @@ public enum StatisticsHistoryRead {
         let days = try dayTotals(input.buckets)
         let week = try ReadingDayRows.sumMilliseconds(days.lazy.filter { $0.key >= weekStart }.map { $0.value.duration })
         return .init(
-            hasReadingHistory: input.history, todayDurationMs: String(days[today]?.duration ?? 0),
-            weekDurationMs: String(week), streakDays: String(input.streak),
+            hasReadingHistory: input.history, todayDurationMs: days[today]?.duration ?? 0,
+            weekDurationMs: week, streakDays: input.streak,
             days: (today - 6...today).map {
-                .init(day: String($0), durationMs: String(days[$0]?.duration ?? 0), bookCount: String(days[$0]?.books.count ?? 0))
+                .init(day: $0, durationMs: days[$0]?.duration ?? 0, bookCount: UInt64(days[$0]?.books.count ?? 0))
             })
     }
 }
@@ -427,22 +438,19 @@ public struct StatisticsTimelineRow: Identifiable, Equatable, Sendable {
     public let durationMs, startUtf8: UInt64
 
     public init(_ row: StatisticsHistoryRead.Activity) throws {
-        guard let kind = ID.Kind(rawValue: row.kind),
-            let day = Int64(row.localDay), let offset = Int32(exactly: row.utcOffsetSeconds),
-            let start = Int64(row.startedMs), let end = Int64(row.endedMs),
-            let duration = UInt64(row.durationMs), let first = UInt64(row.firstExposureStart)
+        guard let kind = ID.Kind(rawValue: row.kind), let offset = Int32(exactly: row.utcOffsetSeconds)
         else { throw ReaderError.InvalidRange }
         id = .init(kind: kind, recordID: row.recordID)
         contentKey = try parseReadingKey(value: row.readingKey)
         sessionId = row.sessionID
         title = row.title
-        localDay = day
+        localDay = row.localDay
         utcOffsetSeconds = offset
         preview = row.preview
-        startedMs = start
-        endedMs = end
-        durationMs = duration
-        startUtf8 = first
+        startedMs = row.startedMs
+        endedMs = row.endedMs
+        durationMs = row.durationMs
+        startUtf8 = row.firstExposureStart
     }
 }
 

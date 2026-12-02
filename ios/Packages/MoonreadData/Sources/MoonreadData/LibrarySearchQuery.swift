@@ -3,11 +3,8 @@ import MoonreadCoreBindings
 import MoonreadDataTypes
 import MoonreadSearchText
 
-import struct MoonreadQueries.BookFilterOptionsQuery
-import struct MoonreadQueries.SearchCandidatesQuery
-
-public struct LibraryMetadataOptions: Sendable {
-    public struct Tag: Sendable {
+public struct LibraryMetadataOptions: Equatable, Sendable {
+    public struct Tag: Equatable, Sendable {
         public let name: String
         public let bookCount: Int
     }
@@ -17,9 +14,21 @@ public struct LibraryMetadataOptions: Sendable {
 }
 
 public enum LibrarySearchRead {
-    public typealias Match = MoonreadQueries.SearchCandidatesQuery.Data
-    public typealias Candidate = Match.SearchCandidate
-    public typealias Options = MoonreadQueries.BookFilterOptionsQuery.Data
+    public struct Match: Equatable, Sendable {
+        public let searchCandidates: [Candidate]
+    }
+
+    public struct Candidate: Equatable, Sendable {
+        public let file: LibraryQueryFile
+        public let directory: Bool
+        public let readingKey, bodyID: String?
+        public let lastRead: Int64
+        public let hasPosition: Bool
+        public let author, synopsis: String?
+        public let tags: [String]
+        public let status: String?
+        public let stored: Bool
+    }
 
     private struct Scope {
         let shelf: String?
@@ -122,17 +131,13 @@ public enum LibrarySearchRead {
                 """, arguments: args)
         return .init(
             searchCandidates: rows.map { row in
-                let file = Candidate.File(
-                    id: row["id"], shelfID: row["shelf_id"], shelfName: row["shelf_name"],
-                    relativePath: row["relative_path"], parentPath: row["parent_path"], name: row["name"],
-                    size: String(row["size"] as UInt64), modified: String(row["modified"] as Int64), needsDownload: row["needs_download"])
                 let key: String? = row["book_key"]
                 let member = key.flatMap { members[$0] }
                 let author: String? = row["author"], synopsis: String? = row["synopsis"], status: String? = row["status"]
                 let stored = (row["has_object"] as Bool?) == true || author != nil || synopsis != nil || status != nil || member != nil
                 return Candidate(
-                    file: file, directory: row["directory"], readingKey: key, bodyID: row["body_id"],
-                    lastRead: String(row["last_read"] as Int64), hasPosition: row["has_position"], author: author, synopsis: synopsis,
+                    file: .init(row: row), directory: row["directory"], readingKey: key, bodyID: row["body_id"],
+                    lastRead: row["last_read"], hasPosition: row["has_position"], author: author, synopsis: synopsis,
                     tags: member?.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) } ?? [], status: status, stored: stored)
             })
     }
@@ -154,7 +159,7 @@ public enum LibrarySearchRead {
         }
     }
 
-    public static func options(_ db: Database, scope: DataScope, shelfID: String?) throws -> Options {
+    public static func options(_ db: Database, scope: DataScope, shelfID: String?) throws -> LibraryMetadataOptions {
         let selection = try Scope(shelfID.map { .shelf(shelfId: $0, parentPath: "", recursive: true) } ?? .all)
         let rows = try Row.fetchAll(
             db,
@@ -173,7 +178,7 @@ public enum LibrarySearchRead {
                 ORDER BY kind,text
                 """, arguments: selection.arguments(scope))
         var authors: [String] = []
-        var tags: [Options.BookFilterOptions.Tag] = []
+        var tags: [LibraryMetadataOptions.Tag] = []
         for row in rows {
             if (row["kind"] as Int) == 0 {
                 authors.append(row["text"])
@@ -181,16 +186,10 @@ public enum LibrarySearchRead {
                 tags.append(.init(name: row["text"], bookCount: row["book_count"]))
             }
         }
-        return .init(bookFilterOptions: .init(authors: authors, tags: tags))
+        return .init(authors: authors, tags: tags)
     }
 
-    public static func optionValues(_ value: Options) -> LibraryMetadataOptions {
-        .init(
-            authors: value.bookFilterOptions.authors,
-            tags: value.bookFilterOptions.tags.map { .init(name: $0.name, bookCount: $0.bookCount) })
-    }
-
-    // GraphQL String equality is canonical-equivalent. The released matcher
+    // Swift String equality is canonical-equivalent. The released matcher
     // uses the exact UTF-8 bytes for literal title/author/tag comparisons.
     static func sameInputs(_ before: Match, _ after: Match) -> Bool {
         guard before == after else { return false }
@@ -213,9 +212,6 @@ public enum LibrarySearchRead {
         return try order.map { rank -> LibrarySearchCandidate in
             guard let row = byID[rank.id] else { throw ReaderError.InvalidSettings }
             let file = row.file
-            guard let size = UInt64(file.size), let modified = Int64(file.modified), let lastRead = Int64(row.lastRead) else {
-                throw ReaderError.InvalidRange
-            }
             let key = try row.readingKey.map { try parseReadingKey(value: $0) }
             let resolution =
                 key.map {
@@ -233,7 +229,7 @@ public enum LibrarySearchRead {
                         chapterTitle: nil, preferred: false, metadata: nil, cardMetadata: nil))
             let entry = LibraryEntry(
                 id: file.id, shelfId: file.shelfID, shelfName: file.shelfName, relativePath: file.relativePath,
-                parentPath: file.parentPath, name: file.name, size: size, modified: modified, lastRead: lastRead, item: item)
+                parentPath: file.parentPath, name: file.name, size: file.size, modified: file.modified, lastRead: row.lastRead, item: item)
             let formal = key?.formalSHA256
             let status = BookStatusRead.resolve(stored: row.status, hasPosition: formal != nil && row.hasPosition)
             let full =
@@ -379,13 +375,13 @@ extension ReaderIndex {
         let observation = ValueObservation.tracking { try LibrarySearchRead.options($0, scope: scope, shelfID: shelfID) }.removeDuplicates(
             by: { lhs, rhs in
                 lhs == rhs
-                    && zip(lhs.bookFilterOptions.tags, rhs.bookFilterOptions.tags).allSatisfy {
+                    && zip(lhs.tags, rhs.tags).allSatisfy {
                         $0.name.utf8.elementsEqual($1.name.utf8)
                     }
             })
         let token = try session.observeUsers(lease, observation) { result in
             switch result {
-            case .success(let value): sink.yield(LibrarySearchRead.optionValues(value))
+            case .success(let value): sink.yield(value)
             case .failure(let error): sink.finish(throwing: error)
             }
         }
@@ -441,8 +437,7 @@ extension ReaderIndex {
 
     public func metadataOptions(shelfID: String?) throws -> LibraryMetadataOptions {
         try session.readUsers(lease) { db in
-            let options = try LibrarySearchRead.options(db, scope: self.lease.scope, shelfID: shelfID)
-            return LibrarySearchRead.optionValues(options)
+            try LibrarySearchRead.options(db, scope: self.lease.scope, shelfID: shelfID)
         }
     }
 }

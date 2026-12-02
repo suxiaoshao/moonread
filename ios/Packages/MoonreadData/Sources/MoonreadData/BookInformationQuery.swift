@@ -3,15 +3,50 @@ import GRDB
 import MoonreadCoreBindings
 import MoonreadDataTypes
 
-import enum MoonreadQueries.BookInformationKind
-import struct MoonreadQueries.BookInformationQuery
-
 /// Only the selected identity's metadata and body summary, plus the
 /// file action envelope if the route calls for one.
 public enum BookInformationRead {
-    public typealias Output = MoonreadQueries.BookInformationQuery.Data
-    public typealias Info = Output.BookInformation
-    public typealias Source = Info.Source
+    public struct Output: Equatable, Sendable {
+        public let bookInformation: Info
+    }
+
+    public struct Info: Equatable, Sendable {
+        public enum Kind: Equatable, Sendable {
+            case missing, unidentified, pending, identified
+        }
+
+        public struct Body: Equatable, Sendable {
+            public let id, title, encoding: String
+            public let byteCount: UInt64
+            public let chunkCount: UInt32
+            public let position, wordCount, chapterCount: UInt64
+            public let currentChapter: String?
+        }
+
+        public struct Metadata: Equatable, Sendable {
+            public let author, synopsis: String
+            public let status: String?
+            public let hasPosition: Bool
+            public let tags: [String]
+            public let cover: LibraryQueryCover?
+        }
+
+        public let kind: Kind
+        public let fileID, readingKey: String?
+        public let aliases: [String]
+        public let body: Body?
+        public let metadata: Metadata?
+        public let sources: [Source]
+    }
+
+    public struct Source: Equatable, Sendable {
+        public let file: LibraryQueryFile
+        public let readingKey, bodyID: String?
+        public let position: UInt64
+        public let lastRead: Int64
+        public let byteCount: UInt64
+        public let preferred: Bool
+    }
 
     public enum Snapshot: Equatable, Sendable {
         case value(Output), incompatibleMetadata, missingSource
@@ -50,7 +85,7 @@ public enum BookInformationRead {
         let targetFileID: String? = if case .file(let id) = target { id } else { nil }
         let targetFile = try targetFileID.flatMap { try files(db, scope: scope, file: $0).first }
         let resolution = try resolve(db, scope: scope, target: target, targetFile: targetFile)
-        let kind: MoonreadQueries.BookInformationKind
+        let kind: Info.Kind
         var key: String?
         var unresolvedFile: String?
         var body: Info.Body?
@@ -111,7 +146,7 @@ public enum BookInformationRead {
         return .value(
             .init(
                 bookInformation: .init(
-                    kind: .case(kind), fileID: unresolvedFile,
+                    kind: kind, fileID: unresolvedFile,
                     readingKey: key, aliases: aliases, body: body, metadata: metadata, sources: sources)))
     }
 
@@ -203,8 +238,8 @@ public enum BookInformationRead {
         let current = try ReaderChapterRead.point(db, body: body, offset: position)
         return .init(
             id: body.id, title: row["title"], encoding: row["encoding"],
-            byteCount: String(body.bytes), chunkCount: Int(body.count), position: String(position),
-            wordCount: String(words), chapterCount: String(chapters), currentChapter: current?.title)
+            byteCount: body.bytes, chunkCount: body.count, position: position,
+            wordCount: words, chapterCount: chapters, currentChapter: current?.title)
     }
 
     private static func metadataDetails(_ db: Database, key: String, hasPosition: Bool) throws -> Info.Metadata {
@@ -229,7 +264,7 @@ public enum BookInformationRead {
                 WHERE t.book_key=? AND c.is_deleted=0
                 """, arguments: [key]
         ).sorted()
-        let cover: Info.Metadata.Cover?
+        let cover: LibraryQueryCover?
         if let row, let id: String = row["cover_id"], let sha: String = row["sha256"],
             let ext: String = row["format"], let width: Int = row["width"], let height: Int = row["height"]
         {
@@ -273,15 +308,11 @@ public enum BookInformationRead {
     }
 
     private static func source(_ row: Row, position: Position?, storedLength: UInt64?, preferred: String?) -> Source {
-        let id: String = row["id"]
-        let file = Source.File(
-            id: id, shelfID: row["shelf_id"], shelfName: row["shelf_name"],
-            relativePath: row["relative_path"], parentPath: row["parent_path"], name: row["name"],
-            size: String(row["size"] as UInt64), modified: String(row["modified"] as Int64), needsDownload: row["needs_download"])
+        let file = LibraryQueryFile(row: row)
         return .init(
             file: file, readingKey: row["book_key"], bodyID: row["body_id"],
-            position: String(position?.offset ?? 0), lastRead: String(position?.updated ?? 0),
-            byteCount: String(storedLength ?? (row["body_bytes"] as UInt64)), preferred: preferred == id)
+            position: position?.offset ?? 0, lastRead: position?.updated ?? 0,
+            byteCount: storedLength ?? (row["body_bytes"] as UInt64), preferred: preferred == file.id)
     }
 }
 
@@ -298,7 +329,7 @@ extension BookInformationRead {
     }
 
     private static func details(_ info: Info, target: BookTarget) throws -> BookDetailsResult {
-        switch info.kind.value {
+        switch info.kind {
         case .missing: return .missing(target: target)
         case .unidentified:
             guard let file = info.fileID else { throw ReaderError.InvalidSettings }
@@ -307,30 +338,22 @@ extension BookInformationRead {
         }
         guard let storageKey = info.readingKey else { throw ReaderError.InvalidSettings }
         let key = try parseReadingKey(value: storageKey)
-        let body = try info.body.map { raw -> BookBodyDetails in
-            guard let bytes = UInt64(raw.byteCount), let count = UInt32(exactly: raw.chunkCount), let offset = UInt64(raw.position),
-                let words = UInt64(raw.wordCount), let chapters = UInt64(raw.chapterCount)
-            else { throw ReaderError.InvalidRange }
-            return .init(
+        let body = info.body.map { raw in
+            BookBodyDetails(
                 book: .init(
                     id: raw.id, title: raw.title, readingKey: key, encoding: raw.encoding,
-                    byteCount: bytes, chunkCount: count, positionUtf8: offset),
-                wordCount: words, chapterCount: chapters, currentChapter: raw.currentChapter)
+                    byteCount: raw.byteCount, chunkCount: raw.chunkCount, positionUtf8: raw.position),
+                wordCount: raw.wordCount, chapterCount: raw.chapterCount, currentChapter: raw.currentChapter)
         }
         let identity = ResolvedBookRecord(
             key: key,
             body: body.map { .associated(bookId: $0.book.id) } ?? .absent,
             aliases: try info.aliases.map { try parseReadingKey(value: $0) })
-        switch (info.kind.value, key) {
+        switch (info.kind, key) {
         case (.pending, .pending): return .pending(identity: identity, body: body)
         case (.identified, .formal(let sha)):
             guard let data = info.metadata else { throw ReaderError.InvalidSettings }
-            let cover = try data.cover.map { item -> BookCoverAsset in
-                guard let width = UInt32(exactly: item.width), let height = UInt32(exactly: item.height) else {
-                    throw ReaderError.InvalidRange
-                }
-                return .init(id: item.id, sha256: item.sha256, extension: item.fileExtension, width: width, height: height)
-            }
+            let cover = try data.cover?.asset()
             let meta = BookMetadata(
                 sha: sha, author: data.author, synopsis: data.synopsis, tags: data.tags, cover: cover,
                 status: BookStatusRead.resolve(stored: data.status, hasPosition: data.hasPosition))
@@ -341,18 +364,14 @@ extension BookInformationRead {
 
     private static func actionSource(_ sources: [Source]) throws -> LibraryEntry? {
         guard !sources.isEmpty else { return nil }
-        let sorted = try libraryDirectoryOrder(
+        let sorted = libraryDirectoryOrder(
             rows: sources.map { row in
-                guard let modified = Int64(row.file.modified), let lastRead = Int64(row.lastRead) else { throw ReaderError.InvalidRange }
                 return .init(
                     id: row.file.id, name: row.file.name, relativePath: row.file.relativePath,
-                    folderDescendants: nil, lastRead: lastRead, modified: modified)
+                    folderDescendants: nil, lastRead: row.lastRead, modified: row.file.modified)
             }, sort: .reading)
         guard let id = sorted.first, let selected = sources.first(where: { $0.file.id == id }) else { throw ReaderError.InvalidSettings }
         let file = selected.file
-        guard let size = UInt64(file.size), let modified = Int64(file.modified), let lastRead = Int64(selected.lastRead),
-            let offset = UInt64(selected.position), let bytes = UInt64(selected.byteCount)
-        else { throw ReaderError.InvalidRange }
         let resolution: BookResolution
         if let key = selected.readingKey {
             resolution = .resolved(
@@ -364,11 +383,11 @@ extension BookInformationRead {
         }
         return .init(
             id: file.id, shelfId: file.shelfID, shelfName: file.shelfName, relativePath: file.relativePath,
-            parentPath: file.parentPath, name: file.name, size: size, modified: modified, lastRead: lastRead,
+            parentPath: file.parentPath, name: file.name, size: file.size, modified: file.modified, lastRead: selected.lastRead,
             item: .book(
                 row: .init(
-                    resolution: resolution, needsDownload: file.needsDownload, positionUtf8: offset,
-                    byteCount: bytes, chapterTitle: nil, preferred: selected.preferred, metadata: nil, cardMetadata: nil)))
+                    resolution: resolution, needsDownload: file.needsDownload, positionUtf8: selected.position,
+                    byteCount: selected.byteCount, chapterTitle: nil, preferred: selected.preferred, metadata: nil, cardMetadata: nil)))
     }
 }
 

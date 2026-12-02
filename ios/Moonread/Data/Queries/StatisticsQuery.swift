@@ -5,10 +5,6 @@ import MoonreadDataTypes
 import MoonreadStatistics
 import Synchronization
 
-import struct MoonreadQueries.StatisticsActivitiesQuery
-import struct MoonreadQueries.StatisticsOverviewQuery
-import struct MoonreadQueries.StatisticsWidgetQuery
-
 extension StatisticsSpan {
     static func merge(_ rows: [StatisticsTimelineRow]) throws -> StatisticsTimeline {
         try merge(
@@ -152,17 +148,10 @@ extension AppDataService {
             project: { input in
                 guard let input else { return nil }
                 let value = try StatisticsHistoryRead.summarizeWidget(input, today: today, weekStart: weekStart)
-                guard let day = UInt64(value.todayDurationMs), let week = UInt64(value.weekDurationMs),
-                    let streak = UInt64(value.streakDays)
-                else { throw ReaderError.InvalidRange }
-                return try .init(
-                    hasReadingHistory: value.hasReadingHistory, todayDurationMs: day, weekDurationMs: week,
-                    currentStreakDays: streak,
-                    days: value.days.map {
-                        guard let day = Int64($0.day), let duration = UInt64($0.durationMs), let books = UInt64($0.bookCount)
-                        else { throw ReaderError.InvalidRange }
-                        return .init(day: day, durationMs: duration, bookCount: books)
-                    })
+                return .init(
+                    hasReadingHistory: value.hasReadingHistory, todayDurationMs: value.todayDurationMs,
+                    weekDurationMs: value.weekDurationMs,
+                    currentStreakDays: value.streakDays, days: value.days)
             })
     }
 }

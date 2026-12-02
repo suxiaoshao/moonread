@@ -23,7 +23,7 @@ Nix 管理开发依赖；本机 Xcode 提供 Apple SDK、Clang、链接器、资
 
 项目级 [SwiftUI Expert skill](../../../.agents/skills/swiftui-expert-skill/SKILL.md) 用于 SwiftUI 开发与审阅。来源为 [AvdLee/SwiftUI-Agent-Skill](https://github.com/AvdLee/SwiftUI-Agent-Skill)，固定 `4.2.0` / `9692ec5c3e78a0acc7757de2dbe8e64e519a72fb`，保留上游 [MIT 许可](../../../.agents/skills/swiftui-expert-skill/LICENSE)；更新时显式选择版本。
 
-固定查询的 schema／操作文档在 `ios/GraphQL/`。修改后在 `ios/` 用 Apollo iOS CLI 2.5.0 执行 `apollo-ios-cli generate`，将生成的 Swift 文件提交到 `ios/Packages/MoonreadQueries/Sources/MoonreadQueries/`。主 App 链接本地包 `MoonreadQueries`，该包只依赖 workspace 锁定的 `ApolloAPI` 2.5.0。`MoonreadData` 实现固定查询和持久化事务。主 App 的 `Data/Queries` 把这些读与观察接到当前账户、App 舞台和统计／系统呈现。生成器只在开发时运行，查询不经过 GraphQL 服务。
+固定查询的 SQL、Swift 结果类型和持久化事务由 `MoonreadData` 持有。查询在数据库边界解码为原生数值类型，直接读取 SQLite。主 App 的 `Data/Queries` 把固定读与观察接到当前账户、App 舞台和统计／系统呈现。
 
 ## 本地化
 
@@ -238,7 +238,7 @@ done
 
 ## 命令行检查
 
-在仓库根目录用 `flake.lock` 锁定的 swift-format 检查或整理已跟踪的 Swift 源码。规则见 [`.swift-format`](../../../.swift-format)，生成的 UniFFI Swift 绑定与 Apollo 包由脚本统一排除。
+在仓库根目录用 `flake.lock` 锁定的 swift-format 检查或整理已跟踪的 Swift 源码。规则见 [`.swift-format`](../../../.swift-format)，生成的 UniFFI Swift 绑定由脚本排除。
 
 ```sh
 nix develop --no-update-lock-file -c bash .github/scripts/swift-format.sh lint

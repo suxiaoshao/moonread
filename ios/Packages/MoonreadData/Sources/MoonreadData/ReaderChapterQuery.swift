@@ -3,14 +3,20 @@ import GRDB
 import MoonreadCoreBindings
 import MoonreadDataTypes
 
-import struct MoonreadQueries.ChapterAtQuery
-import struct MoonreadQueries.ChapterStructureQuery
-
 /// Both point and directory reads join only the already settled correction.
 public enum ReaderChapterRead {
-    public typealias Point = MoonreadQueries.ChapterAtQuery.Data
-    public typealias Structure = MoonreadQueries.ChapterStructureQuery.Data
-    public typealias Entry = Structure.ChapterStructure.Entry
+    public struct Structure: Equatable, Sendable {
+        public let complete: Bool
+        public let entries: [Entry]
+    }
+
+    public struct Entry: Equatable, Sendable {
+        public let heading: ChapterInfo
+        public let wordCount: UInt64
+        public let countComplete: Bool
+        public let parentStart: UInt64?
+        public let parentTitle: String?
+    }
 
     public enum Bound {
         case atOrBefore, before, after
@@ -66,21 +72,11 @@ public enum ReaderChapterRead {
         """
     }
 
-    static func fetchPoint(_ db: Database, body: IndexedBookBody, offset: UInt64, bound: Bound = .atOrBefore) throws -> Point {
+    public static func point(_ db: Database, body: IndexedBookBody, offset: UInt64, bound: Bound = .atOrBefore) throws -> ChapterInfo? {
         let row = try Row.fetchOne(
             db, sql: headingSQL(body: "?1", key: "?2", offset: "?3", bound: bound),
             arguments: [body.id, body.sha, Int64(clamping: offset)])
-        return try .init(
-            chapterAt: row.map { row in
-                let value = try heading(row)
-                return .init(start: String(value.startUtf8), title: value.title, level: Int(value.level))
-            })
-    }
-
-    public static func point(_ db: Database, body: IndexedBookBody, offset: UInt64, bound: Bound = .atOrBefore) throws -> ChapterInfo? {
-        try fetchPoint(db, body: body, offset: offset, bound: bound).chapterAt.map {
-            try chapter(start: $0.start, title: $0.title, level: $0.level)
-        }
+        return try row.map(heading)
     }
 
     private static func heading(_ row: Row) throws -> ChapterInfo {
@@ -88,11 +84,6 @@ public enum ReaderChapterRead {
             let level = UInt32(exactly: row["level"] as Int64)
         else { throw ReaderError.InvalidRange }
         return .init(title: row["title"], startUtf8: start, level: level)
-    }
-
-    private static func chapter(start: String, title: String, level: Int) throws -> ChapterInfo {
-        guard let start = UInt64(start), let level = UInt32(exactly: level) else { throw ReaderError.InvalidRange }
-        return .init(title: title, startUtf8: start, level: level)
     }
 
     public static func inRange(_ db: Database, body: IndexedBookBody, range: SourceSpan) throws -> [ChapterInfo] {
@@ -162,26 +153,23 @@ public enum ReaderChapterRead {
             bounds.append(.init(startUtf8: bodyStart, endUtf8: end))
             if info.level == 0 { parent = nil }
             let result = Entry(
-                heading: .init(start: String(info.startUtf8), title: info.title, level: Int(info.level)),
-                wordCount: String(end - bodyStart), countComplete: hasNext || complete,
-                parentStart: parent.map { String($0.startUtf8) }, parentTitle: parent?.title)
+                heading: info,
+                wordCount: end - bodyStart, countComplete: hasNext || complete,
+                parentStart: parent?.startUtf8, parentTitle: parent?.title)
             if info.level == 0 { parent = info }
             return result
         }
-        return (.init(chapterStructure: .init(complete: complete, entries: items)), bounds)
+        return (.init(complete: complete, entries: items), bounds)
     }
 
-    public static func outline(_ result: Structure) throws -> ChapterOutline {
-        let value = result.chapterStructure
-        return try .init(
-            items: value.entries.map { item in
-                let info = try chapter(start: item.heading.start, title: item.heading.title, level: item.heading.level)
-                guard let words = UInt64(item.wordCount) else { throw ReaderError.InvalidRange }
-                return .init(
-                    startUtf8: info.startUtf8, title: info.title, wordCount: words, countComplete: item.countComplete,
-                    level: info.level, parentUtf8: item.parentStart.flatMap(UInt64.init), parentTitle: item.parentTitle,
-                    coveredCharacters: nil)
-            }, isComplete: value.complete)
+    public static func outline(_ result: Structure) -> ChapterOutline {
+        .init(
+            items: result.entries.map { item in
+                .init(
+                    startUtf8: item.heading.startUtf8, title: item.heading.title, wordCount: item.wordCount,
+                    countComplete: item.countComplete, level: item.heading.level,
+                    parentUtf8: item.parentStart, parentTitle: item.parentTitle, coveredCharacters: nil)
+            }, isComplete: result.complete)
     }
 }
 
@@ -262,7 +250,7 @@ extension ReaderIndex {
             let body = try IndexedBookBody.fetch(db, id: id, scope: self.lease.scope.key)
             return try ReaderChapterRead.fetchStructure(db, body: body)
         }
-        return try ReaderChapterRead.outline(value)
+        return ReaderChapterRead.outline(value)
     }
 }
 
@@ -342,7 +330,7 @@ public enum ChapterCoverageRead {
                     session: $0["session_id"], visit: $0["visit_id"], start: $0["started_ms"],
                     end: $0["ended_ms"], revision: $0["revision"], trim: $0["trim"])
             }
-        return try .init(
+        return .init(
             body: body, projectionRevision: boundary["projection_revision"], projectionEnd: boundary["projection_end"],
             importGeneration: boundary["generation"], keys: keys, outline: ReaderChapterRead.outline(structure),
             bounds: bounds, heads: heads, incomplete: incomplete, unknownClear: unknownClear)

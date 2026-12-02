@@ -3,20 +3,57 @@ import GRDB
 import MoonreadCoreBindings
 import MoonreadDataTypes
 
-import struct MoonreadQueries.FolderDestinationsQuery
-import struct MoonreadQueries.FolderPageQuery
-
 /// A folder's direct children plus only the selected preview rows. The
 /// movement picker shares the activity/count rules but never hydrates cards.
 public enum FolderRead {
-    public typealias Page = MoonreadQueries.FolderPageQuery.Data
-    public typealias Entry = Page.FolderPage
-    public typealias Preview = Entry.Folder.Preview
-    public typealias Destinations = MoonreadQueries.FolderDestinationsQuery.Data
+    public struct Page: Equatable, Sendable {
+        public let folderPage: [Entry]
+    }
+
+    public struct Entry: Equatable, Sendable {
+        public let file: LibraryQueryFile
+        public let lastRead: Int64
+        public let folder: Folder?
+        public let book: LibraryQueryBookCard?
+    }
+
+    public struct Folder: Equatable, Sendable {
+        public let descendantCount: UInt64
+        public let previews: [Preview]
+    }
+
+    public struct Preview: Equatable, Sendable {
+        public let fileID, name: String
+        public let readingKey, author: String?
+        public let cover: LibraryQueryCover?
+    }
+
+    public struct Destinations: Equatable, Sendable {
+        public let folderDestinations: [Destination]
+    }
+
+    public struct Destination: Equatable, Sendable, FetchableRecord {
+        public let id, shelfID, shelfName, relativePath, parentPath, name: String
+        public let size, descendantCount: UInt64
+        public let modified, lastRead: Int64
+
+        public init(row: Row) {
+            id = row["id"]
+            shelfID = row["shelf_id"]
+            shelfName = row["shelf_name"]
+            relativePath = row["relative_path"]
+            parentPath = row["parent_path"]
+            name = row["name"]
+            size = row["size"]
+            descendantCount = row["child_count"]
+            modified = row["modified"]
+            lastRead = row["last_read"]
+        }
+    }
 
     public static func page(_ db: Database, scope: DataScope, location: LibraryLocation) throws -> Page {
         let rows = try Row.fetchAll(db, sql: pageSQL, arguments: [location.shelfID, location.path, scope.key])
-        return page(rows)
+        return try page(rows)
     }
 
     public static func hitCards(_ db: Database, scope: DataScope, ids: [String]) throws -> Page {
@@ -26,71 +63,53 @@ public enum FolderRead {
         return try page(Row.fetchAll(db, sql: hitSQL, arguments: [keys, scope.key]))
     }
 
-    private static func page(_ rows: [Row]) -> Page {
+    private static func page(_ rows: [Row]) throws -> Page {
         let covers = rows.reduce(into: [String: [Preview]]()) { groups, row in
             guard let owner: String = row["owner"] else { return }
-            let asset = cover(row)
             let author: String? = row["author"]
             groups[owner, default: []].append(
                 .init(
                     fileID: row["id"], name: row["name"], readingKey: row["book_key"],
                     author: author.flatMap { $0.isEmpty ? nil : $0 },
-                    cover: asset.map {
-                        .init(id: $0.id, sha256: $0.sha256, fileExtension: $0.`extension`, width: Int($0.width), height: Int($0.height))
-                    }))
+                    cover: cover(row)))
         }
-        let entries = rows.compactMap { row -> Entry? in
+        let entries = try rows.compactMap { row -> Entry? in
             guard (row["owner"] as String?) == nil else { return nil }
             let id: String = row["id"], lastRead: Int64 = row["last_read"]
-            let folder: Entry.Folder?
-            let book: Entry.Book?
+            let folder: Folder?
+            let book: LibraryQueryBookCard?
             if row["directory"] as Bool {
-                folder = .init(descendantCount: String(row["child_count"] as UInt64), previews: covers[id] ?? [])
+                folder = .init(descendantCount: row["child_count"], previews: covers[id] ?? [])
                 book = nil
             } else {
                 folder = nil
-                let metadata: Entry.Book.Metadata?
+                let metadata: LibraryQueryCardMetadata?
                 if row["has_card_metadata"] as Bool {
-                    metadata = .init(
-                        author: row["author"] ?? "",
-                        cover: cover(row).map {
-                            .init(id: $0.id, sha256: $0.sha256, fileExtension: $0.`extension`, width: Int($0.width), height: Int($0.height))
-                        })
+                    metadata = .init(author: row["author"] ?? "", cover: cover(row))
                 } else {
                     metadata = nil
                 }
                 book = .init(
-                    readingKey: row["book_key"], bodyID: row["body_id"], position: (row["position"] as String?) ?? "0",
-                    byteCount: String(row["byte_count"] as UInt64), preferred: row["preferred"],
+                    readingKey: row["book_key"], bodyID: row["body_id"], position: try LibraryCardSQL.position(row),
+                    byteCount: row["byte_count"], preferred: row["preferred"],
                     chapterTitle: row["chapter_title"], metadata: metadata)
             }
-            let file = Entry.File(
-                id: id, shelfID: row["shelf_id"], shelfName: row["shelf_name"],
-                relativePath: row["relative_path"], parentPath: row["parent_path"], name: row["name"],
-                size: String(row["size"] as UInt64), modified: String(row["modified"] as Int64), needsDownload: row["needs_download"])
-            return Entry(file: file, lastRead: String(lastRead), folder: folder, book: book)
+            return Entry(file: .init(row: row), lastRead: lastRead, folder: folder, book: book)
         }
         return Page(folderPage: entries)
     }
 
-    private static func cover(_ row: Row) -> BookCoverAsset? {
+    private static func cover(_ row: Row) -> LibraryQueryCover? {
         guard let id: String = row["cover_id"], let digest: String = row["cover_sha"],
             let ext: String = row["cover_format"], let width: UInt32 = row["cover_width"],
             let height: UInt32 = row["cover_height"]
         else { return nil }
-        return .init(id: id, sha256: digest, extension: ext, width: width, height: height)
+        return .init(id: id, sha256: digest, fileExtension: ext, width: Int(width), height: Int(height))
     }
 
     public static func destinations(_ db: Database, scope: DataScope, location: LibraryLocation) throws -> Destinations {
-        let rows = try Row.fetchAll(db, sql: destinationsSQL, arguments: [location.shelfID, location.path, scope.key])
-        return .init(
-            folderDestinations: rows.map { row in
-                .init(
-                    id: row["id"], shelfID: row["shelf_id"], shelfName: row["shelf_name"],
-                    relativePath: row["relative_path"], parentPath: row["parent_path"], name: row["name"],
-                    size: String(row["size"] as UInt64), modified: String(row["modified"] as Int64),
-                    lastRead: String(row["last_read"] as Int64), descendantCount: String(row["child_count"] as UInt64))
-            })
+        try .init(
+            folderDestinations: Destination.fetchAll(db, sql: destinationsSQL, arguments: [location.shelfID, location.path, scope.key]))
     }
 
     private static func scopeSQL(page: Bool, direct: String, scopeParameter: String) -> String {
@@ -165,25 +184,18 @@ public enum FolderRead {
 extension FolderRead {
     public static func entries(_ page: Page, sort: LibrarySort? = nil) throws -> [LibraryEntry] {
         let entries = try page.folderPage.map { entry -> LibraryEntry in
-            guard let size = UInt64(entry.file.size), let modified = Int64(entry.file.modified),
-                let lastRead = Int64(entry.lastRead)
-            else { throw ReaderError.InvalidRange }
             let item: LibraryItem
             if let folder = entry.folder {
-                guard let count = UInt64(folder.descendantCount) else { throw ReaderError.InvalidRange }
                 item = try .folder(
                     row: .init(
-                        childBookCount: count,
+                        childBookCount: folder.descendantCount,
                         coverPreviews: folder.previews.map { preview in
-                            let cover = try preview.cover.map {
-                                try asset(id: $0.id, sha: $0.sha256, ext: $0.fileExtension, width: $0.width, height: $0.height)
-                            }
-                            return try .init(
+                            try .init(
                                 fileId: preview.fileID, name: preview.name,
-                                readingKey: preview.readingKey.map { try parseReadingKey(value: $0) }, author: preview.author, cover: cover)
+                                readingKey: preview.readingKey.map { try parseReadingKey(value: $0) },
+                                author: preview.author, cover: preview.cover?.asset())
                         }))
             } else if let book = entry.book {
-                guard let offset = UInt64(book.position), let count = UInt64(book.byteCount) else { throw ReaderError.InvalidRange }
                 let resolution: BookResolution
                 if let key = book.readingKey {
                     resolution = .resolved(
@@ -193,17 +205,13 @@ extension FolderRead {
                 } else {
                     resolution = .unidentified(fileId: entry.file.id)
                 }
-                let metadata: LibraryCardMetadata? = try book.metadata.map { meta in
-                    try .init(
-                        author: meta.author,
-                        cover: meta.cover.map {
-                            try asset(id: $0.id, sha: $0.sha256, ext: $0.fileExtension, width: $0.width, height: $0.height)
-                        })
+                let metadata = try book.metadata.map { meta in
+                    LibraryCardMetadata(author: meta.author, cover: try meta.cover?.asset())
                 }
                 item = .book(
                     row: .init(
                         resolution: resolution, needsDownload: entry.file.needsDownload,
-                        positionUtf8: offset, byteCount: count, chapterTitle: book.chapterTitle,
+                        positionUtf8: book.position, byteCount: book.byteCount, chapterTitle: book.chapterTitle,
                         preferred: book.preferred, metadata: nil, cardMetadata: metadata))
             } else {
                 throw ReaderError.InvalidSettings
@@ -211,27 +219,20 @@ extension FolderRead {
             let file = entry.file
             return .init(
                 id: file.id, shelfId: file.shelfID, shelfName: file.shelfName, relativePath: file.relativePath,
-                parentPath: file.parentPath, name: file.name, size: size, modified: modified, lastRead: lastRead, item: item)
+                parentPath: file.parentPath, name: file.name, size: file.size, modified: file.modified, lastRead: entry.lastRead, item: item
+            )
         }
         return sort.map { ordered(entries, sort: $0) } ?? entries
     }
 
-    public static func entries(_ destinations: Destinations) throws -> [LibraryEntry] {
-        let entries = try destinations.folderDestinations.map { file -> LibraryEntry in
-            guard let size = UInt64(file.size), let modified = Int64(file.modified), let lastRead = Int64(file.lastRead),
-                let count = UInt64(file.descendantCount)
-            else { throw ReaderError.InvalidRange }
-            return .init(
+    public static func entries(_ destinations: Destinations) -> [LibraryEntry] {
+        let entries = destinations.folderDestinations.map { file in
+            LibraryEntry(
                 id: file.id, shelfId: file.shelfID, shelfName: file.shelfName, relativePath: file.relativePath,
-                parentPath: file.parentPath, name: file.name, size: size, modified: modified, lastRead: lastRead,
-                item: .folder(row: .init(childBookCount: count, coverPreviews: [])))
+                parentPath: file.parentPath, name: file.name, size: file.size, modified: file.modified, lastRead: file.lastRead,
+                item: .folder(row: .init(childBookCount: file.descendantCount, coverPreviews: [])))
         }
         return ordered(entries, sort: .reading)
-    }
-
-    private static func asset(id: String, sha: String, ext: String, width: Int, height: Int) throws -> BookCoverAsset {
-        guard let width = UInt32(exactly: width), let height = UInt32(exactly: height) else { throw ReaderError.InvalidRange }
-        return .init(id: id, sha256: sha, extension: ext, width: width, height: height)
     }
 
     private static func ordered(_ entries: [LibraryEntry], sort: LibrarySort) -> [LibraryEntry] {

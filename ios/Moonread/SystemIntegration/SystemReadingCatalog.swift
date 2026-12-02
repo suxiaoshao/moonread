@@ -351,12 +351,12 @@ extension AppDataService {
         let appearance = await systemWidgetAppearance()
         guard current() else { return }
         var books = try projected.map { book -> SystemReadingSnapshot.Book in
-            guard let copies = UInt64(book.sourceCount), let ordinal = UInt64(book.naturalOrdinal) else { throw ReaderError.InvalidRange }
             return .init(
                 id: try SystemReadingBookID(sha: book.readingKey).rawValue,
                 title: book.title, author: book.author, tags: book.tags,
                 availability: book.reconnectRequired ? .reconnectRequired : book.needsDownload ? .downloadRequired : .available,
-                sourceCount: copies, naturalOrdinal: ordinal, progress: book.percentage, chapterLabel: book.chapterTitle,
+                sourceCount: book.sourceCount, naturalOrdinal: book.naturalOrdinal, progress: book.percentage,
+                chapterLabel: book.chapterTitle,
                 recentRank: book.recentRank.flatMap { UInt32(exactly: $0) },
                 allowsAutomaticExposure: policy.systemSearchEnabled && excluded.isDisjoint(with: book.sourceShelfIDs))
         }
@@ -366,11 +366,7 @@ extension AppDataService {
         let covers = try Dictionary(
             uniqueKeysWithValues: projected.compactMap { book -> (String, BookCoverAsset)? in
                 guard let cover = book.cover else { return nil }
-                guard let width = UInt32(exactly: cover.width), let height = UInt32(exactly: cover.height) else {
-                    throw ReaderError.InvalidRange
-                }
-                let asset = BookCoverAsset(id: cover.id, sha256: cover.sha256, extension: cover.fileExtension, width: width, height: height)
-                return (SystemReadingLink.bookIDPrefix + book.readingKey, asset)
+                return (SystemReadingLink.bookIDPrefix + book.readingKey, try cover.asset())
             })
         let oldReferences = Dictionary(
             uniqueKeysWithValues: (catalog.displaySnapshot?.books ?? []).compactMap { book in book.coverThumbnail.map { (book.id, $0) } })

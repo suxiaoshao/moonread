@@ -393,7 +393,7 @@ import XCTest
             try StatisticsHistoryRead.overview($0, scope: account, window: .init(20000, 20000), target: .all)
         }
         guard case .value(let inputs, key: nil, incomplete: false) = snapshot else { return XCTFail("Expected restored history") }
-        XCTAssertEqual(try StatisticsHistoryRead.summarize(inputs).totalDurationMs, "2000")
+        XCTAssertEqual(try StatisticsHistoryRead.summarize(inputs).totalDurationMs, 2000)
     }
 
     func testBackupReviewKeepsGlobalChangesAndMissingCoverSeparateFromNewerProgress() async throws {
