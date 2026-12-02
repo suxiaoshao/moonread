@@ -869,7 +869,7 @@ final class ReaderQueryAdapterReaderIntegrationTests: ReaderIntegrationFixture {
         try await service.correctChapter(book.id, offset: UInt64(firstSection.utf8.count), title: "Chapter 2", level: 1, excluded: true)
         try await service.correctChapter(book.id, offset: UInt64((firstSection + secondSection).utf8.count), title: "Manual", level: 1)
 
-        let job = try await service.search(
+        let job = try await service.reader.search(
             book.id, query: "marker", regex: false, caseSensitive: true,
             range: .init(startUtf8: UInt64(firstHeading.utf8.count), endUtf8: book.byteCount))
         var hits: [SearchHit] = []

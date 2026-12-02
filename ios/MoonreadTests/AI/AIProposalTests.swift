@@ -185,16 +185,16 @@ final class AIProposalTests: BookAIFixture {
         var writes = 0
         var starts = 0
         let model = ChapterRebuildModel(
-            bookID: book.id, reader: reader,
+            bookID: book.id, reader: reader.reader,
             start: { id in
                 starts += 1
-                return try await reader.rebuildChapters(id)
+                return try await reader.reader.rebuildChapters(id)
             },
             preview: { _ in throw CocoaError(.fileReadUnknown) },
             commit: { job in
                 writes += 1
                 if writes == 1 { throw CocoaError(.fileWriteUnknown) }
-                try await reader.applyRebuild(job)
+                try await reader.reader.applyRebuild(job)
             })
         await model.load()
         await model.load()
@@ -235,11 +235,11 @@ final class AIProposalTests: BookAIFixture {
         var snapshots = 0
         weak var observed: ChapterRebuildModel?
         let model = ChapterRebuildModel(
-            bookID: book.id, reader: reader,
+            bookID: book.id, reader: reader.reader,
             advance: { job in
                 XCTAssertEqual(observed?.headings.count, provisionalCount)
                 XCTAssertEqual(observed?.canApply, false)
-                let result = try await reader.advanceRebuild(job)
+                let result = try await reader.reader.advanceRebuild(job)
                 if !result.done {
                     provisionalCount += result.newHeadings.count
                     XCTAssertEqual(UInt64(provisionalCount), result.count)
@@ -249,7 +249,7 @@ final class AIProposalTests: BookAIFixture {
             preview: { job in
                 snapshots += 1
                 XCTAssertEqual(observed?.canApply, false)
-                return try await reader.rebuildPreview(job)
+                return try await reader.reader.rebuildPreview(job)
             })
         observed = model
         defer { model.cancel() }
@@ -286,7 +286,7 @@ final class AIProposalTests: BookAIFixture {
         }
         XCTAssertEqual(review.draft, "Original suggestion")
         XCTAssertNil(result.notePreview)
-        let originalExcerpt = try await reader.textRange(book.id, start: 0, end: 9).text
+        let originalExcerpt = try await reader.reader.textRange(book.id, start: 0, end: 9).text
         XCTAssertEqual(review.preview?.excerpt, originalExcerpt)
         let unchanged = try await reader.annotations(book.id, start: 0, end: 9)
         XCTAssertTrue(unchanged.isEmpty)
@@ -303,7 +303,7 @@ final class AIProposalTests: BookAIFixture {
         XCTAssertEqual(request.edit.startUtf8, 0)
         XCTAssertEqual(request.edit.endUtf8, 9)
         let editor = NoteEditorModel(
-            edit: request.edit, service: reader, aiCommit: registry.annotationHooks(result))
+            edit: request.edit, service: reader.reader, aiCommit: registry.annotationHooks(result))
         await editor.loadConflicts()
         editor.text = "Confirmed edit"
         let saved = await editor.commit()

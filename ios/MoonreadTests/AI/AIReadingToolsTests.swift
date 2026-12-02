@@ -228,7 +228,7 @@ final class AIReadingToolsTests: AIReadingToolsFixture {
         let registry = await AIProposalRegistry(reader: reader)
         let references = AIReadingReferences(reader: reader)
         let (start, end) = try await registry.quoteRange(bookRef: ref.string!, near: position, quote: "庚辛", references: references)
-        let quoted = try await reader.textRange(book.id, start: start, end: end)
+        let quoted = try await reader.reader.textRange(book.id, start: start, end: end)
         XCTAssertEqual(quoted.text, "庚辛")
         for quote in ["重复的句子", "不存在的句子"] {
             do {
@@ -250,7 +250,7 @@ final class AIReadingToolsTests: AIReadingToolsFixture {
         let (start, end) = try await registry.quoteRange(
             bookRef: ref.string!, near: position, quote: "开头",
             references: AIReadingReferences(reader: reader))
-        let quoted = try await reader.textRange(book.id, start: start, end: end)
+        let quoted = try await reader.reader.textRange(book.id, start: start, end: end)
         XCTAssertEqual(quoted.text, "开头")
     }
 

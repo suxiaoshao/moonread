@@ -379,7 +379,7 @@ extension ReaderSession {
         makeListening: ((ReaderSession) -> ListeningSession)? = nil
     ) {
         self.init(
-            service: service as any ReaderDataAccess, activity: activity,
+            service: service.reader as any ReaderDataAccess, activity: activity,
             settingsStore: settingsStore ?? ReaderSettingsStore(service: service),
             openSource: openSource, restartReading: restartReading, readContinuation: readContinuation, makeListening: makeListening)
     }
@@ -392,5 +392,5 @@ extension ReadingActivityRecorder {
 }
 
 extension ReaderToolSession {
-    convenience init() { self.init(reader: nil, service: AppDataService.shared) }
+    convenience init() { self.init(reader: nil, service: AppDataService.shared.reader) }
 }

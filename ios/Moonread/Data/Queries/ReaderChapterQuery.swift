@@ -3,46 +3,32 @@ import MoonreadCoreBindings
 import MoonreadData
 import MoonreadDataTypes
 
-extension AppDataService {
-    /// Run all SQL on the existing pool and compute only after the SQLite
-    /// reader has returned. A new commit can be observed while Rust runs.
-    private func coverageRead<T: Sendable>(
-        _ configuration: UUID,
-        _ read: () async throws -> T
-    ) async throws -> T {
-        guard configuration == userCloudConfigurationRevision else { throw CancellationError() }
-        let value = try await read()
-        guard configuration == userCloudConfigurationRevision else { throw CancellationError() }
-        return value
-    }
-
-    private nonisolated static func coverageCPU<T: Sendable>(_ run: @escaping @Sendable () throws -> T) async throws -> T {
+extension ScopedReads {
+    private static func coverageCPU<T: Sendable>(_ run: @escaping @Sendable () throws -> T) async throws -> T {
         try await BlockingWork.lane(for: Task.currentPriority).run(run)
     }
 
     // Return the byte ranges only, so exposure strings are released before
     // loading endpoint text. Outer nil means the captured request is stale.
     private func coverageRanges(
-        _ id: String, stamp: ChapterCoverageRead.Stamp, index: ReaderIndex,
-        configuration: UUID
+        _ id: String, stamp: ChapterCoverageRead.Stamp, admission: DataScopeAuthority.Admission
     ) async throws -> [SourceSpan]?? {
-        let rows = try await coverageRead(configuration) { try await index.chapterCoverageExposures(id, matching: stamp) }
+        let rows = try await checked(admission) { try await admission.index.chapterCoverageExposures(id, matching: stamp) }
         guard let rows else { return nil }
         return try await Self.coverageCPU { .some(try visibleDwellFromText(rows: rows)) }
     }
 
     private func makeCoverage(
-        _ id: String, stamp: ChapterCoverageRead.Stamp, index: ReaderIndex,
-        configuration: UUID
+        _ id: String, stamp: ChapterCoverageRead.Stamp, admission: DataScopeAuthority.Admission
     ) async throws -> ChapterOutline? {
         guard !stamp.unknownClear, !stamp.incomplete else { throw UserSyncCompatibilityError(statistics: true) }
         guard !stamp.outline.items.isEmpty else { return stamp.outline }
-        guard let ranges = try await coverageRanges(id, stamp: stamp, index: index, configuration: configuration)
+        guard let ranges = try await coverageRanges(id, stamp: stamp, admission: admission)
         else { return nil }
         let result: ChapterOutline
         if let ranges {
-            let chunks = try await coverageRead(configuration) {
-                try await index.chapterCoverageChunks(id, matching: stamp, ranges: ranges)
+            let chunks = try await checked(admission) {
+                try await admission.index.chapterCoverageChunks(id, matching: stamp, ranges: ranges)
             }
             guard let chunks else { return nil }
             result = try await Self.coverageCPU {
@@ -52,14 +38,14 @@ extension AppDataService {
         } else {
             result = stamp.outline
         }
-        let latest = try await coverageRead(configuration) { try await index.chapterCoverageStamp(id) }
+        let latest = try await checked(admission) { try await admission.index.chapterCoverageStamp(id) }
         return latest == stamp ? result : nil
     }
 
-    func chapters(_ id: String) async throws -> ChapterOutline {
-        let index = try relationalUserIndex(), configuration = userCloudConfigurationRevision
-        let stamp = try await coverageRead(configuration) { try await index.chapterCoverageStamp(id) }
-        guard let value = try await makeCoverage(id, stamp: stamp, index: index, configuration: configuration)
+    func chapters(_ id: String, on admission: DataScopeAuthority.Admission) async throws -> ChapterOutline {
+        let stamp = try await checked(admission) { try await admission.index.chapterCoverageStamp(id) }
+        let coverage = try await checked(admission) { try await makeCoverage(id, stamp: stamp, admission: admission) }
+        guard let value = coverage
         else { throw ReaderError.SourceChanged }
         return value
     }
@@ -70,16 +56,16 @@ extension AppDataService {
         _ id: String,
         receive: @escaping @MainActor @Sendable (Result<ChapterOutline?, Error>) -> Void
     ) async throws {
-        let index = try relationalUserIndex(), configuration = userCloudConfigurationRevision
-        let events = try ChapterCoverageRead.events(index)
+        let admission = try await admission()
+        let events = try await run(on: admission) { try ChapterCoverageRead.events($0) }
         var last: ChapterCoverageRead.Stamp?
         for try await _ in events {
-            let current = try await coverageRead(configuration) { try await index.chapterCoverageStamp(id) }
+            let current = try await checked(admission) { try await admission.index.chapterCoverageStamp(id) }
             guard last != current else { continue }
             last = current
             await receive(.success(nil))
             do {
-                let value = try await makeCoverage(id, stamp: current, index: index, configuration: configuration)
+                let value = try await checked(admission) { try await makeCoverage(id, stamp: current, admission: admission) }
                 if let value { await receive(.success(value)) }
             } catch is CancellationError { throw CancellationError() } catch { await receive(.failure(error)) }
         }
@@ -87,7 +73,7 @@ extension AppDataService {
 }
 
 extension AppDataService {
-    func noteLocationDetails(_ id: String, offsets: [UInt64]) async throws -> [UInt64: (ChapterInfo?, Double?)] {
-        try await fixedReaderRead { try $0.noteLocationDetails(id, offsets: offsets) }
+    func chapters(_ id: String) async throws -> ChapterOutline {
+        try await scopedReads.chapters(id, on: prepareReadAdmission())
     }
 }

@@ -62,7 +62,7 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
         await session.saveTask?.value
         let saved = try await service.snapshot(book.id)
         XCTAssertEqual(saved.book.positionUtf8, moved)
-        let context = try await service.readingResumeContext(book.id, currentOffset: moved)
+        let context = try await service.reader.readingResumeContext(book.id, currentOffset: moved)
         guard case .none = context else { return XCTFail("The latest winner is now the local save") }
         await session.refreshSyncedContinuation()
         XCTAssertEqual(session.continuation?.token, "backup")
@@ -132,7 +132,7 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
                     """, arguments: [sha, "position/" + sha])
             try ReadingPositionRows.settleCurrent(db, book: sha)
         }
-        let context = try await service.readingResumeContext(book.id, currentOffset: origin)
+        let context = try await service.reader.readingResumeContext(book.id, currentOffset: origin)
         guard case .quarantined(.unreadable) = context else { return XCTFail("Expected an explicit quarantine result") }
         await session.refreshSyncedContinuation()
         XCTAssertNil(session.continuation)

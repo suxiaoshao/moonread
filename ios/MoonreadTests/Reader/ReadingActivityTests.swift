@@ -70,7 +70,7 @@ final class ReadingActivityReadingReviewTests: ReadingReviewFixture {
         let attempt = UUID()
         recorder.prepareStart(attempt)
         await recorder.start(
-            lease: ReadingLease(id: "activity-fixture", service: service), viewport: viewport,
+            lease: ReadingLease(id: "activity-fixture", service: service.reader), viewport: viewport,
             attempt: attempt)
         recorder.update(visibility: .init(body: true), preview: false)
         recorder.interacted()
@@ -166,6 +166,38 @@ final class ReadingActivityReadingReviewTests: ReadingReviewFixture {
 }
 
 final class ReadingActivityReaderIntegrationTests: ReaderIntegrationFixture {
+    @MainActor func testDisablingStatisticsSettlesTheActiveReadingSegment() async throws {
+        let (root, service, core, _, book, _, suite) = try singleBookFixture()
+        defer {
+            try? core.session.close()
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let lease = try await service.openReading(book.id)
+        let time = ReviewTestTime()
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let viewport = ReadingViewportAccess(range: { (0, 30) })
+        // Only the toggle's transaction can persist the current segment in this test.
+        let writer = StatisticsWriter { _ in }
+        let recorder = ReadingActivityRecorder(
+            writer: writer, time: { ReadingActivityTime(uptime: time.elapsed, date: start.addingTimeInterval(time.elapsed)) },
+            preferences: { await service.reader.statisticsPreferences() })
+        defer { recorder.stop() }
+        let attempt = UUID()
+        recorder.prepareStart(attempt)
+        await recorder.start(lease: lease, viewport: viewport, attempt: attempt)
+        recorder.update(visibility: .init(body: true), preview: false)
+        recorder.interacted()
+        time.elapsed = 2
+
+        try await service.setStatisticsEnabled(false)
+
+        let statistics = try await service.statistics(first: 0, last: 100_000)
+        XCTAssertEqual(statistics.books.map(\.durationMs), [2_000])
+        let preferences = await service.reader.statisticsPreferences()
+        XCTAssertFalse(preferences.enabled)
+    }
+
     // S311: 取消/离开/失败前后的晚到 activity lease 必须释放且不回填可见前时长；两个受控时序。
     @MainActor func testActivityStartCancellationAndStopReleaseLateLease() async throws {
         let (root, service, core, _, book, _, suite) = try singleBookFixture()
@@ -252,7 +284,7 @@ final class ReadingActivityReaderIntegrationTests: ReaderIntegrationFixture {
         let entered = expectation(description: "pending writer")
         let gate = SourceReadinessGate(entered: entered)
         let writer = StatisticsWriter { _ in await gate.wait() }
-        var lease: ReadingLease? = ReadingLease(id: "pending-write", service: service)
+        var lease: ReadingLease? = ReadingLease(id: "pending-write", service: service.reader)
         weak var retained = lease
         let state = try beginReadingSegment(
             author: .init(

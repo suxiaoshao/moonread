@@ -252,7 +252,7 @@ final class UserDataConflictTests: UserDataFixture {
         let listSnapshot = try await service.noteCandidates(book.id)
         let page = try await service.marks(book.id, kind: .annotation, offset: 0, snapshot: listSnapshot)
         XCTAssertTrue(page.hasMore)
-        let document = try await service.noteDocument(book.id)
+        let document = try await service.reader.noteDocument(book.id)
         XCTAssertEqual(document.records.count, 64, "Export bypasses list pagination and keeps both live versions")
         let conflict = document.records.filter { $0.mark.id == "conflict" }
         XCTAssertEqual(Set(conflict.compactMap(\.version)), [1, 2])
@@ -303,7 +303,7 @@ final class UserDataConflictTests: UserDataFixture {
         XCTAssertNoThrow(try snapshot.checked(["m0"]))
         XCTAssertThrowsError(try snapshot.checked(nil))
         do {
-            _ = try await service.noteDocument(book.id)
+            _ = try await service.reader.noteDocument(book.id)
             XCTFail("Incomplete export must stop")
         } catch is NoteReadError {}
     }
@@ -323,7 +323,7 @@ final class UserDataConflictTests: UserDataFixture {
                 candidate: candidate("page-op-\(index)", content: content("later page", start: UInt64(10 + index), end: UInt64(11 + index)))
             )
         }
-        let tools = ReaderToolsModel(service: service)
+        let tools = ReaderToolsModel(service: service.reader)
         tools.select(.notes)
         await tools.prepare(bookID: book.id, currentChapter: 0, library: true)
         XCTAssertEqual(tools.notes.count, 60)

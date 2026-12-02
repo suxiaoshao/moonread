@@ -20,7 +20,7 @@ struct ReaderScreen: View {
 
     var body: some View {
         ReaderPage(
-            route: route, openingRequest: openingRequest, service: library.service, launchEnvironment: launchEnvironment,
+            route: route, openingRequest: openingRequest, service: library.service.reader, launchEnvironment: launchEnvironment,
             settingsStore: .shared, host: host, onExit: onExit)
     }
 

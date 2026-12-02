@@ -143,13 +143,13 @@ import MoonreadCoreBindings
                 entries: try fixtureTimeline(
                     [try fixtureResult(.organization(op), name: "propose_library_organization")], purpose: AITaskKind.organization.purpose))
             let notes = AISessionValue(id: "ui-ai-notes-" + session, title: "笔记建议", origin: nil, kind: .statistics, listed: true)
-            let id = try await reader.aiBookID(sha: sha), range = try await reader.paragraph(id, at: 0)
+            let id = try await reader.aiBookID(sha: sha), range = try await reader.reader.paragraph(id, at: 0)
             let edit = try await reader.prepareUserAnnotation(id, start: range.startUtf8, end: range.endUtf8)
             _ = try await reader.saveUserNote(edit, text: "已有评论，需在原编辑页确认。")
             let retryFixture = launchEnvironment.has(.aiNoteRetry)
             // createSampleBook separates its header and first body paragraph with two newlines.
             // end + 1 is the empty separator, not a valid annotation range.
-            let noteRange = retryFixture ? try await reader.paragraph(id, at: range.endUtf8 + 2) : range
+            let noteRange = retryFixture ? try await reader.reader.paragraph(id, at: range.endUtf8 + 2) : range
             if retryFixture {
                 guard noteRange.startUtf8 < noteRange.endUtf8,
                     !noteRange.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -163,17 +163,18 @@ import MoonreadCoreBindings
             let bp = AINoteProposal(
                 proposalRef: "ui-bookmark-" + session, bookRef: bookRef, kind: .bookmark, startUtf8: range.startUtf8,
                 endUtf8: range.startUtf8, note: "")
-            let following = try await reader.paragraph(id, at: range.endUtf8 + 2)
+            let following = try await reader.reader.paragraph(id, at: range.endUtf8 + 2)
             let secondNote = AINoteProposal(
                 proposalRef: "ui-second-note-" + session, bookRef: bookRef, kind: .note,
                 startUtf8: following.startUtf8, endUtf8: following.endUtf8, note: "这一段承接了前面的场景。")
             let noteResults = try await [
                 fixtureNoteResult(
-                    np, excerpt: noteRange.text, chapter: reader.chapter(bookID: id, offset: np.startUtf8)?.title, sequence: 0),
+                    np, excerpt: noteRange.text, chapter: reader.reader.chapter(bookID: id, offset: np.startUtf8)?.title, sequence: 0),
                 fixtureNoteResult(
-                    secondNote, excerpt: following.text, chapter: reader.chapter(bookID: id, offset: secondNote.startUtf8)?.title,
+                    secondNote, excerpt: following.text, chapter: reader.reader.chapter(bookID: id, offset: secondNote.startUtf8)?.title,
                     sequence: 1),
-                fixtureNoteResult(bp, excerpt: range.text, chapter: reader.chapter(bookID: id, offset: bp.startUtf8)?.title, sequence: 2),
+                fixtureNoteResult(
+                    bp, excerpt: range.text, chapter: reader.reader.chapter(bookID: id, offset: bp.startUtf8)?.title, sequence: 2),
             ]
             try await installFixtureSession(notes, entries: try fixtureTimeline(noteResults, purpose: "请标出这段值得记下的地方。", oneTurn: true))
             // A long listed conversation whose only "灯塔" message lies far above the newest page.
