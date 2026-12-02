@@ -158,6 +158,7 @@ D31000000000000000000005 = {isa = PBXBuildFile; fileRef = D320000000000000000000
 		8CE6179419AE41997E869E71 /* AIReadingContextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00996C5B9E6688C2AD00D2FD; };
 		8FB5248BDBC8632F5DE25847 /* AIReadingToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ADAE13E62F9B6DFCF7231CE; };
 		E9E42CAADE0F187D523B244C /* AIRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBC4FA70AD36EBBC6255CC2E; };
+		A248391D84304153961E54B6 /* AIConversationMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F01FD59CFA63484190E02B55; };
 		B655BB5D171526C03A6E8221 /* AIRequestPrivacyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 146D6F8B3B559A05F45D37B2; };
 		E47B11B71F8C697D308B882B /* AIResultSourceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92B2FA6BFFE8E4A18DDD1E6C; };
 		61F55FC302B85570703ADDB1 /* AIToolAuthorizationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26B287A0524D3F1263977CC1; };
@@ -465,6 +466,7 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 		00996C5B9E6688C2AD00D2FD /* AIReadingContextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIReadingContextTests.swift"; sourceTree = SOURCE_ROOT; };
 		4ADAE13E62F9B6DFCF7231CE /* AIReadingToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIReadingToolsTests.swift"; sourceTree = SOURCE_ROOT; };
 		BBC4FA70AD36EBBC6255CC2E /* AIRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIRepositoryTests.swift"; sourceTree = SOURCE_ROOT; };
+		F01FD59CFA63484190E02B55 /* AIConversationMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIConversationMigrationTests.swift"; sourceTree = SOURCE_ROOT; };
 		146D6F8B3B559A05F45D37B2 /* AIRequestPrivacyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIRequestPrivacyTests.swift"; sourceTree = SOURCE_ROOT; };
 		92B2FA6BFFE8E4A18DDD1E6C /* AIResultSourceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIResultSourceTests.swift"; sourceTree = SOURCE_ROOT; };
 		26B287A0524D3F1263977CC1 /* AIToolAuthorizationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIToolAuthorizationTests.swift"; sourceTree = SOURCE_ROOT; };
@@ -748,6 +750,7 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
                 00996C5B9E6688C2AD00D2FD /* AIReadingContextTests.swift */,
                 4ADAE13E62F9B6DFCF7231CE /* AIReadingToolsTests.swift */,
                 BBC4FA70AD36EBBC6255CC2E /* AIRepositoryTests.swift */,
+                F01FD59CFA63484190E02B55 /* AIConversationMigrationTests.swift */,
                 146D6F8B3B559A05F45D37B2 /* AIRequestPrivacyTests.swift */,
                 92B2FA6BFFE8E4A18DDD1E6C /* AIResultSourceTests.swift */,
                 26B287A0524D3F1263977CC1 /* AIToolAuthorizationTests.swift */,
@@ -1823,6 +1826,7 @@ F01900000000000000000001,
                 8CE6179419AE41997E869E71,
                 8FB5248BDBC8632F5DE25847,
                 E9E42CAADE0F187D523B244C,
+                A248391D84304153961E54B6,
                 B655BB5D171526C03A6E8221,
                 E47B11B71F8C697D308B882B,
                 61F55FC302B85570703ADDB1,

@@ -1,7 +1,7 @@
 import AISDKProvider
 import AISDKProviderUtils
+import GRDB
 import MoonreadCoreBindings
-import SwiftData
 import UIKit
 import XCTest
 
@@ -103,7 +103,7 @@ final class AIRepositoryTests: AIRepositoryFixture {
     }
 
     func testReopeningACompletedFirstTurnDoesNotClaimAnotherRequest() async throws {
-        let url = try titleFixtureURL()
+        let url = try fixtureURL()
         let repository = try await AIRepository.open(url: url)
         try await createTitleCandidate("pending", in: repository)
         var head = try await persistFirstTitleTurn("pending", in: repository)
@@ -131,33 +131,8 @@ final class AIRepositoryTests: AIRepositoryFixture {
         XCTAssertEqual(name, "Manual after automatic")
     }
 
-    func testReleasedSchemaUpgradesOnceAndPreservesAssets() async throws {
-        let url = try titleFixtureURL()
-        let bytes = pixels()
-        let updated = try writeReleasedTitleFixture(at: url, bytes: bytes)
-        let repository = try await AIRepository.open(url: url)
-        let sessions = try await repository.sessions()
-        XCTAssertEqual(
-            Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, $0.title) }),
-            [
-                "general": "General", "same": "Old question", "different": "Existing title",
-                "empty": AIConversationTitle.untitled, "task": "Synthetic", "corrupt": "Synthetic",
-            ])
-        XCTAssertTrue(sessions.allSatisfy { $0.updated == updated && $0.allowsAutomaticTitle == false })
-        let asset = try await repository.assetBytes("legacy-image", sessionID: "same")
-        XCTAssertEqual(asset, bytes)
-        let firstInput = try await repository.history("same", limit: nil).first
-        XCTAssertEqual(firstInput?.readingAttachments.first?.attachmentRef, "legacy-image")
-        _ = try await repository.rename("same", title: "Synthetic")
-
-        let reopened = try await AIRepository.open(url: url)
-        let unchanged = try await reopened.session("same")
-        XCTAssertEqual(unchanged.title, "Synthetic")
-        XCTAssertEqual(unchanged.updated, updated)
-    }
-
     func testFailedFinishRollsBackBeforeItCanRequestATitle() async throws {
-        let url = try titleFixtureURL()
+        let url = try fixtureURL()
         let repository = try await AIRepository.open(url: url)
         try await createTitleCandidate("rollback", in: repository)
         let running = try await persistFirstTitleTurn("rollback", in: repository)
@@ -181,13 +156,6 @@ final class AIRepositoryTests: AIRepositoryFixture {
         completed.nextSequence = running.nextSequence
         let retry = try await reopened.commitTransition("rollback", head: completed, finish: true)
         XCTAssertEqual(retry.titleRequest?.answer, "Visible reply")
-    }
-
-    private func titleFixtureURL() throws -> URL {
-        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
-        return directory.appending(path: "ai-conversations.store")
     }
 
     private func createTitleCandidate(_ id: String, kind: AITaskKind? = nil, in repository: AIRepository) async throws {
@@ -225,73 +193,37 @@ final class AIRepositoryTests: AIRepositoryFixture {
         return entry
     }
 
-    private func writeReleasedTitleFixture(at url: URL, bytes: Data) throws -> Date {
-        typealias V1 = AIConversationSchemaV1
-        // The shipped 1.9 factory opened these exact four entities without a migration plan.
-        let schema = Schema(V1.models)
-        let container = try ModelContainer(
-            for: schema,
-            configurations: [ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)])
-        let context = ModelContext(container)
-        let updated = Date(timeIntervalSince1970: 100_000)
-        let book = AIContext(contentSHA: "synthetic", title: "Synthetic")
-        for id in ["general", "same", "different", "empty", "task", "corrupt"] {
-            let title = id == "general" ? "General" : id == "different" ? "Existing title" : "Synthetic"
-            var value = AISessionValue(
-                id: id, title: title, context: id == "general" ? .general : book,
-                kind: id == "task" ? .metadata : nil)
-            value.updated = updated
-            let row = try V1.AIConversationRecord(value)
-            context.insert(row)
-            var input = titleInput("  Old question \n More detail")
-            if id == "same" {
-                let image = AIImageAttachment(attachmentRef: "legacy-image", mimeType: "image/png", width: 2, height: 3)
-                input.readingAttachments = [.init(kind: .image, origin: "fixture", title: "Image", attachmentRef: image.id)]
-                context.insert(V1.AIAssetRecord(.init(sessionID: id, attachment: image, bytes: bytes), session: row))
-            }
-            var head = AIAgentHead(status: .completed, currentTurn: "first")
-            if id != "empty" {
-                let entry = try V1.AIAgentEntryRecord(id, input, session: row)
-                if id == "corrupt" { entry.payload = Data("broken".utf8) }
-                context.insert(entry)
-                head.nextSequence = 1
-            }
-            context.insert(try V1.AIAgentHeadRecord(id, head, session: row))
-        }
-        try context.save()
-        return updated
-    }
-
     // S143: 坏/未来会话逐行隔离，读取及保存其他会话均不抹去原始坏数据。
     func testSessionsSkipOnlyUnreadableRowsAndNeverRewriteThem() async throws {
-        let repository = try await fileRepository()
+        let file = try fixtureURL()
+        let repository = try await AIRepository.open(url: file)
+        let corrupt = Data("not-json".utf8)
+        let future = Data("\"futureKind\"".utf8)
         try await repository.create(.init(id: "known", title: "Known"))
-        let context = ModelContext(repository.modelContainer)
-        let corrupt = try AIConversationRecord(.init(id: "corrupt", title: "Corrupt"))
-        corrupt.context = Data("not-json".utf8)
-        let future = try AIConversationRecord(.init(id: "future", title: "Future"))
-        future.kind = Data("\"futureKind\"".utf8)
-        context.insert(corrupt)
-        context.insert(future)
-        try context.save()
+        try await repository.create(.init(id: "corrupt", title: "Corrupt"))
+        try await repository.create(.init(id: "future", title: "Future"))
+        try await DatabaseQueue(path: file.path).write { db in
+            try db.execute(sql: "UPDATE conversation SET context = ? WHERE id = 'corrupt'", arguments: [corrupt])
+            try db.execute(sql: "UPDATE conversation SET kind = ? WHERE id = 'future'", arguments: [future])
+        }
         let sessions = try await repository.sessions()
         XCTAssertEqual(sessions.map(\.id), ["known"])
-        XCTAssertEqual(try context.fetchCount(FetchDescriptor<AIConversationRecord>()), 3)
-        XCTAssertEqual(corrupt.context, Data("not-json".utf8))
-        XCTAssertEqual(future.kind, Data("\"futureKind\"".utf8))
-        // Saving a different row must not remove the skipped rows either.
+        XCTAssertEqual(try readDatabase(file) { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM conversation") }, 3)
+
+        // Saving a different row must not remove or rewrite either skipped row.
         try await repository.create(.init(id: "another", title: "Another"))
         let updated = try await repository.sessions()
         XCTAssertEqual(Set(updated.map(\.id)), ["known", "another"])
-        XCTAssertEqual(try context.fetchCount(FetchDescriptor<AIConversationRecord>()), 4)
+        try readDatabase(file) { db in
+            XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM conversation"), 4)
+            XCTAssertEqual(try Data.fetchOne(db, sql: "SELECT context FROM conversation WHERE id = 'corrupt'"), corrupt)
+            XCTAssertEqual(try Data.fetchOne(db, sql: "SELECT kind FROM conversation WHERE id = 'future'"), future)
+        }
     }
 
     // S145: 队列、原始结果和所属资产在同一次持久提交后可重开，不丢未列出会话。
     func testUnlistedSessionQueueHistoryAndAssetReopen() async throws {
-        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
-        let url = directory.appending(path: "session.store")
+        let url = try fixtureURL()
         let repository = try await AIRepository.open(url: url)
         let owner = UUID().uuidString
         let origin = AITaskOrigin(bookSHA: nil, fileRef: "f:fixture")
@@ -348,7 +280,8 @@ final class AIRepositoryTests: AIRepositoryFixture {
 
     // S146: 删除会话只级联自己的消息/资产，加入另一 owner 对照防越界清理。
     func testDeleteCascadesSessionHistoryAndAssets() async throws {
-        let repository = try await fileRepository()
+        let file = try fixtureURL()
+        let repository = try await AIRepository.open(url: file)
         let owner = UUID().uuidString
         let bytes = pixels()
         try await repository.create(.init(id: owner, title: "Fixture", listed: false))
@@ -371,24 +304,21 @@ final class AIRepositoryTests: AIRepositoryFixture {
         head.nextSequence = 1
         head.currentTurn = "turn"
         try await repository.commit(owner, head: head, entries: [entry])
+        let other = "other-owner"
+        let otherImage = AIImageAttachment(attachmentRef: "other-image", mimeType: "image/png", width: 2, height: 3)
+        try await repository.create(
+            .init(id: other, title: "Another owner"), assets: [.init(sessionID: other, attachment: otherImage, bytes: bytes)])
+        try await repository.commit(other, head: head, entries: [entry])
         try await repository.delete(owner)
         do {
             _ = try await repository.session(owner)
             XCTFail("Deleted owner remains")
         } catch {}
-        // Read-only verification context: app mutation still has only its repository actor.
-        let verification = ModelContext(repository.modelContainer)
-        XCTAssertEqual(
-            try verification.fetchCount(
-                FetchDescriptor<AIAssetRecord>(predicate: #Predicate { $0.sessionID == owner })), 0)
-        XCTAssertEqual(
-            try verification.fetchCount(
-                FetchDescriptor<AIAgentEntryRecord>(predicate: #Predicate { $0.conversationID == owner })),
-            0)
-        XCTAssertEqual(
-            try verification.fetchCount(
-                FetchDescriptor<AIAgentHeadRecord>(predicate: #Predicate { $0.conversationID == owner })), 0
-        )
+        try readDatabase(file) { db in
+            XCTAssertEqual(try String.fetchAll(db, sql: "SELECT session_id FROM asset"), [other])
+            XCTAssertEqual(try String.fetchAll(db, sql: "SELECT conversation_id FROM entry"), [other])
+            XCTAssertEqual(try String.fetchAll(db, sql: "SELECT conversation_id FROM head"), [other])
+        }
     }
 
     // S147: 终止结果持久化且不插入重复消息；删返回 delta 数量和 bookkeeping 中间形状断言。

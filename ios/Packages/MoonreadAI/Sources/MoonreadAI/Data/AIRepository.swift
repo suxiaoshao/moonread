@@ -1,7 +1,7 @@
-import AISDKProvider
+import Dispatch
 import Foundation
+import GRDB
 import MoonreadDataTypes
-import SwiftData
 
 public struct AISessionValue: Codable, Sendable, Identifiable {
     public let id: String
@@ -38,236 +38,216 @@ public struct AIStagedAsset: Sendable {
     }
 }
 
-@Model final class AIConversationRecord {
-    var id: String
-    var title: String
-    var updated: Date
-    var context: Data
-    var origin: Data?
-    var kind: Data?
-    var listed: Bool
-    var allowsAutomaticTitle: Bool?
-    @Relationship(deleteRule: .cascade, inverse: \AIAgentHeadRecord.session) var heads: [AIAgentHeadRecord] = []
-    @Relationship(deleteRule: .cascade, inverse: \AIAgentEntryRecord.session) var entries: [AIAgentEntryRecord] = []
-    @Relationship(deleteRule: .cascade, inverse: \AIAssetRecord.session) var assets: [AIAssetRecord] = []
-    init(_ value: AISessionValue) throws {
-        id = value.id
-        title = value.title
-        updated = value.updated
-        context = try JSONEncoder().encode(value.context)
-        origin = try value.origin.map { try JSONEncoder().encode($0) }
-        kind = try value.kind.map { try JSONEncoder().encode($0) }
-        listed = value.listed
-        allowsAutomaticTitle = value.kind == nil && value.allowsAutomaticTitle == true
+public actor AIRepository {
+    private let database: DatabaseQueue
+    private let queue: DispatchSerialQueue
+
+    public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+
+    private init(database: DatabaseQueue, queue: DispatchSerialQueue) {
+        self.database = database
+        self.queue = queue
     }
-}
-@Model final class AIAssetRecord {
-    var id: String
-    var sessionID: String
-    var mimeType: String
-    var width: Int
-    var height: Int
-    @Attribute(.externalStorage) var bytes: Data
-    var session: AIConversationRecord?
-    init(_ value: AIStagedAsset, session: AIConversationRecord) {
-        id = value.attachment.id
-        sessionID = value.sessionID
-        mimeType = value.attachment.mimeType
-        width = value.attachment.width
-        height = value.attachment.height
-        bytes = value.bytes
-        self.session = session
-    }
-}
-@ModelActor public actor AIRepository {
+
     public nonisolated static func open(inMemory: Bool = false, url: URL? = nil, launchEnvironment: LaunchEnvironment = .production)
         async throws -> AIRepository
     {
-        try await Task.detached { try Self.make(inMemory: inMemory, url: url, session: launchEnvironment.sessionArgument) }.value
+        try await open(inMemory: inMemory, url: url, launchEnvironment: launchEnvironment, defaultsSuite: nil, afterImportPage: nil)
     }
-    private nonisolated static func make(inMemory: Bool, url: URL?, session: String?) throws -> AIRepository {
-        let schema = Schema(versionedSchema: AIConversationSchemaV2.self)
-        let configuration: ModelConfiguration
-        if inMemory {
-            configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
-        } else {
-            let location: URL
-            if let url {
-                location = url
-            } else {
-                let directory = URL.applicationSupportDirectory.appending(path: "Moonread", directoryHint: .isDirectory)
-                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                location = directory.appending(path: session.map { "ai-ui-\($0).store" } ?? "ai-conversations.store")
+
+    nonisolated static func open(
+        inMemory: Bool = false, url: URL? = nil, launchEnvironment: LaunchEnvironment = .production, defaultsSuite: String?,
+        afterImportPage: (@Sendable (AIConversationLegacyImport.Page) throws -> Void)? = nil
+    ) async throws -> AIRepository {
+        let queue = DispatchSerialQueue(label: "Moonread.AIRepository", qos: .userInitiated)
+        return try await withCheckedThrowingContinuation { continuation in
+            queue.async {
+                continuation.resume(
+                    with: Result {
+                        let defaults = defaultsSuite.flatMap(UserDefaults.init(suiteName:)) ?? .standard
+                        let database = try AIConversationDatabase.open(
+                            inMemory: inMemory, url: url, session: launchEnvironment.sessionArgument, defaults: defaults,
+                            afterImportPage: afterImportPage)
+                        return AIRepository(database: database, queue: queue)
+                    })
             }
-            configuration = ModelConfiguration(schema: schema, url: location, cloudKitDatabase: .none)
-            let container = try ModelContainer(for: schema, migrationPlan: AIConversationMigration.self, configurations: [configuration])
-            try AIToolNameMigration.run(container, store: location)
-            try organizeLegacyTitles(in: ModelContext(container))
-            return AIRepository(modelContainer: container)
-        }
-        return AIRepository(
-            modelContainer: try ModelContainer(for: schema, migrationPlan: AIConversationMigration.self, configurations: [configuration]))
-    }
-    private func save<T>(_ operation: () throws -> T) throws -> T {
-        modelContext.autosaveEnabled = false
-        do {
-            let value = try operation()
-            try modelContext.save()
-            return value
-        } catch {
-            modelContext.rollback()
-            throw error
         }
     }
-    private func recordIfPresent(_ id: String) throws -> AIConversationRecord? {
-        try modelContext.fetch(FetchDescriptor<AIConversationRecord>(predicate: #Predicate { $0.id == id })).first
+
+    private static func recordIfPresent(_ db: Database, _ id: String) throws -> Row? {
+        try Row.fetchOne(db, sql: "SELECT * FROM conversation WHERE id = ?", arguments: [id])
     }
-    private func record(_ id: String) throws -> AIConversationRecord {
-        guard let row = try recordIfPresent(id) else { throw AIToolError("not_found") }
+
+    private static func record(_ db: Database, _ id: String) throws -> Row {
+        guard let row = try recordIfPresent(db, id) else { throw AIToolError("not_found") }
         return row
     }
-    private static func firstUserEntry(_ id: String, in context: ModelContext) throws -> AIAgentEntry? {
-        var query = FetchDescriptor<AIAgentEntryRecord>(
-            predicate: #Predicate { $0.conversationID == id },
-            sortBy: [SortDescriptor(\.sequence)])
-        query.fetchLimit = 16
-        while true {
-            let rows = try context.fetch(query)
-            for row in rows {
-                let entry = try JSONDecoder().decode(AIAgentEntry.self, from: row.payload)
-                if entry.isUserInput { return entry }
-            }
-            guard rows.count == 16 else { return nil }
-            query.fetchOffset = (query.fetchOffset ?? 0) + rows.count
+
+    private static func requireConversation(_ db: Database, _ id: String) throws {
+        guard try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT 1 FROM conversation WHERE id = ?)", arguments: [id]) == true else {
+            throw AIToolError("not_found")
         }
     }
-    private func hasSentMessage(_ row: AIConversationRecord) throws -> Bool {
-        let id = row.id
-        let head = try modelContext.fetch(FetchDescriptor<AIAgentHeadRecord>(predicate: #Predicate { $0.conversationID == id })).first
-        if let head, try !JSONDecoder().decode(AIAgentHead.self, from: head.payload).queue.isEmpty { return true }
-        return try Self.firstUserEntry(id, in: modelContext) != nil
-    }
-    private static func organizeLegacyTitles(in context: ModelContext) throws {
-        context.autosaveEnabled = false
-        let rows = try context.fetch(FetchDescriptor<AIConversationRecord>(predicate: #Predicate { $0.allowsAutomaticTitle == nil }))
-        for (index, row) in rows.enumerated() {
-            row.allowsAutomaticTitle = false
-            guard row.kind == nil else { continue }
-            do {
-                let association = try JSONDecoder().decode(AIContext.self, from: row.context)
-                guard AIConversationTitle.legacyMatchesBook(title: row.title, context: association) else { continue }
-                row.title = AIConversationTitle.temporary(try firstUserEntry(row.id, in: context)?.inputText)
-            } catch {
-                AIPersistedJSON.skipped("AIRepository.organizeLegacyTitles", index: index)
-            }
+
+    static func firstUserEntry(_ db: Database, _ id: String) throws -> AIAgentEntry? {
+        let rows = try Data.fetchCursor(
+            db, sql: "SELECT payload FROM entry WHERE conversation_id = ? ORDER BY sequence, entry_row", arguments: [id])
+        let decoder = JSONDecoder()
+        while let payload = try rows.next() {
+            let entry = try decoder.decode(AIAgentEntry.self, from: payload)
+            if entry.isUserInput { return entry }
         }
-        do { try context.save() } catch {
-            context.rollback()
-            throw error
-        }
+        return nil
     }
-    private func value(_ row: AIConversationRecord) throws -> AISessionValue {
+
+    private static func headPayload(_ db: Database, _ id: String) throws -> Data? {
+        try Data.fetchOne(db, sql: "SELECT payload FROM head WHERE conversation_id = ?", arguments: [id])
+    }
+
+    private static func hasSentMessage(_ db: Database, _ id: String) throws -> Bool {
+        if let payload = try headPayload(db, id), try !JSONDecoder().decode(AIAgentHead.self, from: payload).queue.isEmpty { return true }
+        return try firstUserEntry(db, id) != nil
+    }
+
+    private static func value(_ db: Database, _ row: Row) throws -> AISessionValue {
+        let decoder = JSONDecoder()
         var value = AISessionValue(
-            id: row.id, title: row.title, context: try JSONDecoder().decode(AIContext.self, from: row.context), listed: row.listed)
-        value.updated = row.updated
-        value.origin = try row.origin.map { try JSONDecoder().decode(AITaskOrigin.self, from: $0) }
-        value.kind = try row.kind.map { try JSONDecoder().decode(AITaskKind.self, from: $0) }
-        value.allowsAutomaticTitle = row.allowsAutomaticTitle == true
-        do { value.hasSentMessage = try hasSentMessage(row) } catch { AIPersistedJSON.skipped("AIRepository.hasSentMessage", index: 0) }
+            id: row["id"], title: row["title"], context: try decoder.decode(AIContext.self, from: row["context"]), listed: row["listed"])
+        value.updated = Date(timeIntervalSinceReferenceDate: row["updated"])
+        value.origin = try (row["origin"] as Data?).map { try decoder.decode(AITaskOrigin.self, from: $0) }
+        value.kind = try (row["kind"] as Data?).map { try decoder.decode(AITaskKind.self, from: $0) }
+        value.allowsAutomaticTitle = row["allows_automatic_title"]
+        do { value.hasSentMessage = try hasSentMessage(db, value.id) } catch {
+            AIPersistedJSON.skipped("AIRepository.hasSentMessage", index: 0)
+        }
         return value
     }
+
     public func sessions() throws -> [AISessionValue] {
-        try modelContext.fetch(
-            FetchDescriptor<AIConversationRecord>(sortBy: [SortDescriptor(\AIConversationRecord.updated, order: .reverse)])
-        ).enumerated().compactMap { index, row in
-            do { return try value(row) } catch {
-                AIPersistedJSON.skipped("AIRepository.sessions", index: index)
-                return nil
+        try database.read { db in
+            try Row.fetchAll(db, sql: "SELECT * FROM conversation ORDER BY updated DESC, rowid ASC").enumerated().compactMap { index, row in
+                do { return try Self.value(db, row) } catch {
+                    AIPersistedJSON.skipped("AIRepository.sessions", index: index)
+                    return nil
+                }
             }
         }
     }
-    public func session(_ id: String) throws -> AISessionValue { try value(record(id)) }
+
+    public func session(_ id: String) throws -> AISessionValue {
+        try database.read { db in try Self.value(db, Self.record(db, id)) }
+    }
+
     public func create(_ value: AISessionValue, head: AIAgentHead = .init(), assets: [AIStagedAsset] = []) throws {
-        try save {
-            guard (try? record(value.id)) == nil else { throw AIError.storage }
-            let row = try AIConversationRecord(value)
-            if head.queue.isEmpty { row.allowsAutomaticTitle = false }
-            modelContext.insert(row)
-            try insertAssets(assets, session: row)
-            modelContext.insert(try AIAgentHeadRecord(value.id, head, session: row))
-            try validateAssetReferences(Array(AIAssetReferences.head(head)), session: row)
+        try database.write { db in
+            guard try Self.recordIfPresent(db, value.id) == nil else { throw AIError.storage }
+            let encoder = JSONEncoder()
+            try db.execute(
+                sql: """
+                    INSERT INTO conversation (id, title, updated, context, origin, kind, listed, allows_automatic_title)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                arguments: [
+                    value.id, value.title, value.updated.timeIntervalSinceReferenceDate, try encoder.encode(value.context),
+                    try value.origin.map(encoder.encode), try value.kind.map(encoder.encode), value.listed,
+                    value.kind == nil && value.allowsAutomaticTitle == true && !head.queue.isEmpty,
+                ])
+            try Self.insertAssets(db, assets, sessionID: value.id)
+            try db.execute(
+                sql: "INSERT INTO head (conversation_id, payload) VALUES (?, ?)", arguments: [value.id, try encoder.encode(head)])
+            try Self.validateAssetReferences(db, Array(AIAssetReferences.head(head)), sessionID: value.id)
         }
     }
+
     public func list(_ id: String) throws {
-        try save {
-            let row = try record(id)
-            row.listed = true
-            row.origin = nil
+        try database.write { db in
+            try Self.requireConversation(db, id)
+            try db.execute(sql: "UPDATE conversation SET listed = 1, origin = NULL WHERE id = ?", arguments: [id])
         }
     }
-    public func delete(_ id: String) throws { try save { modelContext.delete(try record(id)) } }
+
+    public func delete(_ id: String) throws {
+        try database.write { db in
+            try Self.requireConversation(db, id)
+            try db.execute(sql: "DELETE FROM conversation WHERE id = ?", arguments: [id])
+        }
+        database.writeWithoutTransaction { db in
+            try? db.execute(sql: "PRAGMA incremental_vacuum")
+            try? db.execute(sql: "PRAGMA wal_checkpoint(TRUNCATE)")
+        }
+    }
+
     func rename(_ id: String, title: String) throws -> String {
-        try save {
-            let row = try record(id)
-            guard try hasSentMessage(row) else { throw AIError.storage }
+        try database.write { db in
+            try Self.requireConversation(db, id)
+            guard try Self.hasSentMessage(db, id) else { throw AIError.storage }
             let title = AIConversationTitle.manual(title)
             guard !title.isEmpty else { throw AIError.storage }
-            row.title = title
-            row.allowsAutomaticTitle = false
+            try db.execute(sql: "UPDATE conversation SET title = ?, allows_automatic_title = 0 WHERE id = ?", arguments: [title, id])
             return title
         }
     }
+
     func finishAutomaticTitle(_ id: String, title: String?) throws -> Bool {
-        try save {
-            guard let row = try recordIfPresent(id), row.allowsAutomaticTitle == true else { return false }
-            if let title { row.title = title }
-            row.allowsAutomaticTitle = false
-            return true
+        try database.write { db in
+            try db.execute(
+                sql: """
+                    UPDATE conversation SET title = COALESCE(?, title), allows_automatic_title = 0
+                    WHERE id = ? AND allows_automatic_title = 1
+                    """, arguments: [title, id])
+            return db.changesCount == 1
         }
     }
-    private func insertAssets(_ values: [AIStagedAsset], session: AIConversationRecord) throws {
+
+    private static func insertAssets(_ db: Database, _ values: [AIStagedAsset], sessionID: String) throws {
         for value in values {
-            guard value.sessionID == session.id else { throw AIToolError("permission_denied") }
-            let id = value.attachment.id, owner = session.id
-            if try modelContext.fetch(FetchDescriptor<AIAssetRecord>(predicate: #Predicate { $0.id == id && $0.sessionID == owner }))
-                .isEmpty
-            {
-                modelContext.insert(AIAssetRecord(value, session: session))
-            }
+            guard value.sessionID == sessionID else { throw AIToolError("permission_denied") }
+            let asset = value.attachment
+            try db.execute(
+                sql: "INSERT OR IGNORE INTO asset (session_id, id, mime_type, width, height, bytes) VALUES (?, ?, ?, ?, ?, ?)",
+                arguments: [sessionID, asset.id, asset.mimeType, asset.width, asset.height, value.bytes])
         }
     }
-    private func validateAssetReferences(_ refs: [String], session: AIConversationRecord) throws {
-        let owner = session.id
+
+    private static func validateAssetReferences(_ db: Database, _ refs: [String], sessionID: String) throws {
         for id in Set(refs) {
             guard
-                try !modelContext.fetch(FetchDescriptor<AIAssetRecord>(predicate: #Predicate { $0.id == id && $0.sessionID == owner }))
-                    .isEmpty
+                try Bool.fetchOne(
+                    db, sql: "SELECT EXISTS(SELECT 1 FROM asset WHERE session_id = ? AND id = ?)", arguments: [sessionID, id]) == true
             else { throw AIToolError("not_found", field: "attachmentRef") }
         }
     }
+
     public func asset(_ id: String, sessionID: String) throws -> AIImageAttachment {
-        _ = try record(sessionID)
-        guard
-            let row = try modelContext.fetch(
-                FetchDescriptor<AIAssetRecord>(predicate: #Predicate { $0.id == id && $0.sessionID == sessionID })
-            ).first
-        else { throw AIToolError("not_found", field: "attachmentRef") }
-        return .init(attachmentRef: row.id, mimeType: row.mimeType, width: row.width, height: row.height)
+        try database.read { db in
+            try Self.requireConversation(db, sessionID)
+            guard
+                let row = try Row.fetchOne(
+                    db, sql: "SELECT id, mime_type, width, height FROM asset WHERE session_id = ? AND id = ?", arguments: [sessionID, id])
+            else { throw AIToolError("not_found", field: "attachmentRef") }
+            return .init(attachmentRef: row["id"], mimeType: row["mime_type"], width: row["width"], height: row["height"])
+        }
     }
+
     public func assetBytes(_ id: String, sessionID: String) throws -> Data {
-        _ = try record(sessionID)
-        guard
-            let row = try modelContext.fetch(
-                FetchDescriptor<AIAssetRecord>(predicate: #Predicate { $0.id == id && $0.sessionID == sessionID })
-            ).first
-        else { throw AIToolError("not_found", field: "attachmentRef") }
-        return row.bytes
+        try database.read { db in
+            try Self.requireConversation(db, sessionID)
+            guard
+                let bytes = try Data.fetchOne(
+                    db, sql: "SELECT bytes FROM asset WHERE session_id = ? AND id = ?", arguments: [sessionID, id])
+            else { throw AIToolError("not_found", field: "attachmentRef") }
+            return bytes
+        }
     }
+
     public func head(_ id: String) throws -> AIAgentHead {
-        _ = try record(id)
-        let row = try modelContext.fetch(FetchDescriptor<AIAgentHeadRecord>(predicate: #Predicate { $0.conversationID == id })).first
-        return try row.map { try JSONDecoder().decode(AIAgentHead.self, from: $0.payload) } ?? .init()
+        try database.read { db in
+            try Self.requireConversation(db, id)
+            guard let payload = try Self.headPayload(db, id) else { return .init() }
+            return try JSONDecoder().decode(AIAgentHead.self, from: payload)
+        }
     }
+
     @discardableResult public func commit(
         _ id: String, head: AIAgentHead, entries: [AIAgentEntry] = [], assets: [AIStagedAsset] = [], references: [String] = [],
         listed: Bool? = nil, sentAt: Date? = nil, finish: Bool = false
@@ -276,240 +256,147 @@ public struct AIStagedAsset: Sendable {
             id, head: head, entries: entries, assets: assets, references: references, listed: listed, sentAt: sentAt, finish: finish
         ).entries
     }
+
     func commitTransition(
         _ id: String, head: AIAgentHead, entries: [AIAgentEntry] = [], assets: [AIStagedAsset] = [], references: [String] = [],
         listed: Bool? = nil, sentAt: Date? = nil, finish: Bool = false
     ) throws -> AIAgentCommit {
-        try save {
+        try database.write { db in
             var commit = AIAgentCommit(entries: entries)
-            let session = try record(id)
-            try insertAssets(assets, session: session)
-            try validateAssetReferences(references, session: session)
-            let payload = try JSONEncoder().encode(head)
-            let headRow = try modelContext.fetch(FetchDescriptor<AIAgentHeadRecord>(predicate: #Predicate { $0.conversationID == id }))
-                .first
-            let previousHead = headRow?.payload
-            if listed == true, !session.listed, session.kind == nil,
-                try !hasSentMessage(session), let first = head.queue.first
+            let session = try Self.record(db, id)
+            let isTask = (session["kind"] as Data?) != nil
+            var allowsTitle: Bool = session["allows_automatic_title"]
+            try Self.insertAssets(db, assets, sessionID: id)
+            try Self.validateAssetReferences(db, references, sessionID: id)
+            let previousHead = try Self.headPayload(db, id)
+            if listed == true, !(session["listed"] as Bool), !isTask,
+                try !Self.hasSentMessage(db, id), let first = head.queue.first
             {
                 let title = AIConversationTitle.temporary(first.text)
-                session.title = title
-                session.allowsAutomaticTitle = true
+                try db.execute(sql: "UPDATE conversation SET title = ?, allows_automatic_title = 1 WHERE id = ?", arguments: [title, id])
+                allowsTitle = true
                 commit.initialTitle = title
             }
-            if let headRow { headRow.payload = payload } else { modelContext.insert(try AIAgentHeadRecord(id, head, session: session)) }
-            for entry in entries { modelContext.insert(try AIAgentEntryRecord(id, entry, session: session)) }
-            if let listed { session.listed = listed }
-            if let sentAt { session.updated = sentAt }
-            if finish {
-                var query = FetchDescriptor<AIAgentEntryRecord>(
-                    predicate: #Predicate { $0.conversationID == id },
-                    sortBy: [SortDescriptor(\AIAgentEntryRecord.sequence, order: .reverse)])
-                query.fetchLimit = 1
-                if let row = try modelContext.fetch(query).first {
-                    var entry = try JSONDecoder().decode(AIAgentEntry.self, from: row.payload)
-                    if entry.turn == head.currentTurn {
-                        entry.outcome = head.status
-                        entry.error = head.error
-                        row.payload = try JSONEncoder().encode(entry)
-                        if let index = commit.entries.firstIndex(where: { $0.id == entry.id }) {
-                            commit.entries[index] = entry
-                        } else {
-                            commit.entries.append(entry)
-                        }
-                    }
+            let encoder = JSONEncoder()
+            try db.execute(
+                sql: """
+                    INSERT INTO head (conversation_id, payload) VALUES (?, ?)
+                    ON CONFLICT(conversation_id) DO UPDATE SET payload = excluded.payload
+                    """, arguments: [id, try encoder.encode(head)])
+            for entry in entries {
+                try db.execute(
+                    sql: "INSERT INTO entry (conversation_id, sequence, payload, search_text) VALUES (?, ?, ?, ?)",
+                    arguments: [id, entry.sequence, try encoder.encode(entry), entry.searchableText])
+            }
+            if listed != nil || sentAt != nil {
+                try db.execute(
+                    sql: "UPDATE conversation SET listed = COALESCE(?, listed), updated = COALESCE(?, updated) WHERE id = ?",
+                    arguments: [listed, sentAt?.timeIntervalSinceReferenceDate, id])
+            }
+            if finish, let entry = try Self.finishEntry(db, id, head: head) {
+                if let index = commit.entries.firstIndex(where: { $0.id == entry.id }) {
+                    commit.entries[index] = entry
+                } else {
+                    commit.entries.append(entry)
                 }
             }
-            if finish, session.kind == nil, session.allowsAutomaticTitle == true, let previousHead {
-                commit.titleRequest = titleRequest(session, previous: previousHead, next: head)
+            if finish, !isTask, allowsTitle, let previousHead {
+                commit.titleRequest = try Self.titleRequest(db, id, previous: previousHead, next: head)
             }
             return commit
         }
     }
-    private func titleRequest(_ row: AIConversationRecord, previous: Data, next: AIAgentHead) -> AIConversationTitleRequest? {
-        let id = row.id
+
+    private static func finishEntry(_ db: Database, _ id: String, head: AIAgentHead) throws -> AIAgentEntry? {
+        guard
+            let row = try Row.fetchOne(
+                db,
+                sql: "SELECT entry_row, payload FROM entry WHERE conversation_id = ? ORDER BY sequence DESC, entry_row DESC LIMIT 1",
+                arguments: [id])
+        else { return nil }
+        var entry = try JSONDecoder().decode(AIAgentEntry.self, from: row["payload"])
+        guard entry.turn == head.currentTurn else { return nil }
+        entry.outcome = head.status
+        entry.error = head.error
+        try db.execute(
+            sql: "UPDATE entry SET payload = ? WHERE entry_row = ?",
+            arguments: [try JSONEncoder().encode(entry), row["entry_row"] as Int64])
+        return entry
+    }
+
+    private static func titleRequest(_ db: Database, _ id: String, previous: Data, next: AIAgentHead) throws -> AIConversationTitleRequest?
+    {
         do {
             let old = try JSONDecoder().decode(AIAgentHead.self, from: previous)
             guard old.currentTurn == next.currentTurn, !old.status.isTerminal, next.status.isTerminal else { return nil }
-            let first = try Self.firstUserEntry(id, in: modelContext)
+            let first = try firstUserEntry(db, id)
             guard first == nil || first?.turn == next.currentTurn else { return nil }
             if next.status == .completed, let first, let selection = next.selection {
-                let entries = try history(id, after: first.sequence, limit: nil)
+                let entries = try history(db, id, before: Int.max, after: first.sequence, through: Int.max, limit: nil)
                 let reply = AIConversationTurn.committed([first] + entries.filter { $0.turn == next.currentTurn }).first?.answer ?? ""
                 let answer = reply.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !answer.isEmpty {
                     return .init(
-                        id: id, selection: selection, question: String(first.inputText.prefix(500)),
-                        answer: String(answer.prefix(1000)))
+                        id: id, selection: selection, question: String(first.inputText.prefix(500)), answer: String(answer.prefix(1000)))
                 }
             }
         } catch {
             AIPersistedJSON.skipped("AIRepository.titleRequest", index: 0)
         }
-        row.allowsAutomaticTitle = false
+        try db.execute(sql: "UPDATE conversation SET allows_automatic_title = 0 WHERE id = ?", arguments: [id])
         return nil
     }
+
     /// The newest matching message of each of the given conversations.
     public func newestMatches(_ text: String, in ids: Set<String>) throws -> [String: AIAgentEntry] {
-        let query = FetchDescriptor<AIAgentEntryRecord>(
-            predicate: #Predicate { $0.searchText.localizedStandardContains(text) },
-            sortBy: [SortDescriptor(\AIAgentEntryRecord.sequence, order: .reverse)])
-        var matches: [String: AIAgentEntry] = [:]
-        for row in try modelContext.fetch(query) where ids.contains(row.conversationID) && matches[row.conversationID] == nil {
-            matches[row.conversationID] = try JSONDecoder().decode(AIAgentEntry.self, from: row.payload)
+        guard !ids.isEmpty, !text.isEmpty else { return [:] }
+        let encodedIDs = String(decoding: try JSONEncoder().encode(ids), as: UTF8.self)
+        return try database.read { db in
+            let cursor = try Row.fetchCursor(
+                db,
+                sql: """
+                    SELECT conversation_id, entry_row FROM entry
+                    WHERE conversation_id IN (SELECT value FROM json_each(?))
+                      AND search_text <> '' AND ai_localized_standard_contains(search_text, ?)
+                    ORDER BY conversation_id, sequence DESC, entry_row DESC
+                    """, arguments: [encodedIDs, text])
+            var latest: [String: Int64] = [:]
+            while let row = try cursor.next() {
+                let id: String = row["conversation_id"]
+                if latest[id] == nil { latest[id] = row["entry_row"] }
+            }
+            let decoder = JSONDecoder()
+            return try latest.mapValues { rowID in
+                guard let payload = try Data.fetchOne(db, sql: "SELECT payload FROM entry WHERE entry_row = ?", arguments: [rowID]) else {
+                    throw AIError.storage
+                }
+                return try decoder.decode(AIAgentEntry.self, from: payload)
+            }
         }
-        return matches
     }
+
     public func history(_ id: String, before: Int = Int.max, after: Int = -1, through: Int = Int.max, limit: Int? = 50) throws
         -> [AIAgentEntry]
     {
-        _ = try record(id)
-        var query = FetchDescriptor<AIAgentEntryRecord>(
-            predicate: #Predicate { $0.conversationID == id && $0.sequence < before && $0.sequence > after && $0.sequence <= through },
-            sortBy: [SortDescriptor(\AIAgentEntryRecord.sequence, order: limit == nil || after >= 0 ? .forward : .reverse)])
-        if let limit { query.fetchLimit = min(max(limit, 1), 50) }
-        let rows = try modelContext.fetch(query).map { try JSONDecoder().decode(AIAgentEntry.self, from: $0.payload) }
-        return limit != nil && after < 0 ? Array(rows.reversed()) : rows
-    }
-}
-
-/// 1.10 renamed and merged the AI tools (#378). Saved conversations are rewritten once to the
-/// new names, and saved book-filter arguments to the nested form, so the model does not copy the
-/// old shape back from history. Other inputs and all outputs are kept as saved.
-enum AIToolNameMigration {
-    static let renamed: [String: String] = [
-        "ls": "list_shelf", "search_books": "find_books", "query_books_by_filter": "find_books",
-        "list_filter_options": "list_filter_values", "show_book_list": "show_books", "get_book": "get_book_info",
-        "get_chapters": "list_chapters", "read": "read_text", "rg": "search_text",
-        "get_marks": "list_marks", "get_mark": "list_marks", "get_environment": "get_current_time", "find_cover": "search_cover",
-    ]
-    static let version = 3
-
-    static func run(_ container: ModelContainer, store: URL, defaults: UserDefaults = .standard) throws {
-        let key = "Moonread.ai.toolNames." + store.lastPathComponent
-        guard defaults.integer(forKey: key) < version else { return }
-        let context = ModelContext(container)
-        context.autosaveEnabled = false
-        for row in try context.fetch(FetchDescriptor<AIAgentEntryRecord>()) {
-            if let payload = rewritten(row.payload) { row.payload = payload }
-        }
-        for row in try context.fetch(FetchDescriptor<AIAgentHeadRecord>()) {
-            if let payload = rewritten(row.payload, key: "name", under: "pendingCalls") { row.payload = payload }
-        }
-        try context.save()
-        defaults.set(version, forKey: key)
-    }
-
-    /// The payload with old tool names (and old filter arguments) replaced, or nil when nothing changed.
-    static func rewritten(_ payload: Data, key: String = "toolName", under parent: String? = nil) -> Data? {
-        guard let value = try? JSONDecoder().decode(JSONValue.self, from: payload) else { return nil }
-        var changed = false
-        func walk(_ value: JSONValue, inside: Bool) -> JSONValue {
-            switch value {
-            case .object(var fields):
-                if key == "toolName", fields["type"] == .string("tool-call"), case .string(let tool)? = fields["toolName"],
-                    let input = fields["input"], let nested = nestedFilterInput(tool: renamed[tool] ?? tool, input)
-                {
-                    fields["input"] = nested
-                    changed = true
-                }
-                var result: [String: JSONValue] = [:]
-                for (name, field) in fields {
-                    if name == key, inside || parent == nil, case .string(let old) = field, let new = renamed[old] {
-                        result[name] = .string(new)
-                        changed = true
-                    } else {
-                        result[name] = walk(field, inside: inside || name == parent)
-                    }
-                }
-                return .object(result)
-            case .array(let items): return .array(items.map { walk($0, inside: inside) })
-            default: return value
-            }
-        }
-        let result = walk(value, inside: false)
-        return changed ? try? JSONEncoder().encode(result) : nil
-    }
-
-    /// Old find_books/propose_book_filter arguments in the nested form; nil when already nested
-    /// or deeper than the two levels the model may write (those stay as saved).
-    static func nestedFilterInput(tool: String, _ input: JSONValue) -> JSONValue? {
-        guard case .object(var fields) = input else { return nil }
-        switch tool {
-        case "propose_book_filter":
-            guard let nodes = fields["nodes"]?.array, let filter = nested(nodes) else { return nil }
-            fields["nodes"] = nil
-            if filter != .null { fields["filter"] = filter }
-            return .object(fields)
-        case "find_books":
-            if let old = fields["filter"]?.object, let nodes = old["nodes"]?.array {
-                guard let filter = nested(nodes) else { return nil }
-                fields["filter"] = filter == .null ? nil : filter
-                if let sorts = old["sorts"], sorts != .array([]) { fields["sorts"] = sorts }
-                return .object(fields)
-            }
-            // Old search_books fields become conditions of the same filter.
-            var rules: [JSONValue] = []
-            if let author = fields.removeValue(forKey: "author"), case .string(let name) = author, !name.isEmpty {
-                rules.append(.object(["authors": .array([.string(name)])]))
-            }
-            if let tags = fields.removeValue(forKey: "tags"), case .array(let names) = tags, !names.isEmpty {
-                rules.append(.object(["tags": .array(names), "tagMatch": .string("all")]))
-            }
-            if let status = fields.removeValue(forKey: "readingStatus"), case .string(let name) = status {
-                rules.append(.object(["status": .array([.string(name)])]))
-            }
-            let sort = fields.removeValue(forKey: "sort")
-            guard !rules.isEmpty || sort != nil else { return nil }
-            if !rules.isEmpty { fields["filter"] = .object(["match": .string("all"), "rules": .array(rules)]) }
-            if case .string(let field)? = sort {
-                fields["sorts"] = .array([.object(["field": .string(field), "descending": .bool(field == "recent")])])
-            }
-            return .object(fields)
-        default: return nil
+        try database.read { db in
+            try Self.requireConversation(db, id)
+            return try Self.history(db, id, before: before, after: after, through: through, limit: limit)
         }
     }
 
-    /// Flat nodes (parents first, root at index 0) as {match, exclude?, rules}; .null for no nodes, nil when deeper than two levels.
-    static func nested(_ nodes: [JSONValue]) -> JSONValue? {
-        if nodes.isEmpty { return .null }
-        func condition(_ node: [String: JSONValue]) -> JSONValue? {
-            var rule: [String: JSONValue] = [:]
-            let values = node["values"] ?? .array([])
-            switch node["kind"]?.string {
-            case "status": rule["status"] = values
-            case "tag":
-                rule["tags"] = values
-                rule["tagMatch"] = node["relation"] ?? .string("any")
-            case "untagged": rule["untagged"] = .bool(true)
-            case "author": rule["authors"] = values
-            case "shelf": rule["shelves"] = values
-            default: return nil
-            }
-            if node["excluded"] == .bool(true) { rule["exclude"] = .bool(true) }
-            return .object(rule)
-        }
-        let objects = nodes.compactMap(\.object)
-        guard objects.count == nodes.count, objects[0]["kind"] == .string("group") else { return nil }
-        var rules: [JSONValue] = []
-        for (index, node) in objects.enumerated().dropFirst() {
-            guard node["parent"]?.int == 0 else { continue }
-            if node["kind"] == .string("group") {
-                var children: [JSONValue] = []
-                for child in objects where child["parent"]?.int == index {
-                    guard child["kind"] != .string("group"), let value = condition(child) else { return nil }
-                    children.append(value)
-                }
-                var group: [String: JSONValue] = ["match": node["relation"] ?? .string("all"), "rules": .array(children)]
-                if node["excluded"] == .bool(true) { group["exclude"] = .bool(true) }
-                rules.append(.object(group))
-            } else {
-                guard let value = condition(node) else { return nil }
-                rules.append(value)
-            }
-        }
-        var root: [String: JSONValue] = ["match": objects[0]["relation"] ?? .string("all"), "rules": .array(rules)]
-        if objects[0]["excluded"] == .bool(true) { root["exclude"] = .bool(true) }
-        return .object(root)
+    private static func history(_ db: Database, _ id: String, before: Int, after: Int, through: Int, limit: Int?) throws -> [AIAgentEntry] {
+        let reverse = limit != nil && after < 0
+        let order = reverse ? "DESC" : "ASC"
+        let rows = try Data.fetchCursor(
+            db,
+            sql: """
+                SELECT payload FROM entry WHERE conversation_id = ? AND sequence < ? AND sequence > ? AND sequence <= ?
+                ORDER BY sequence \(order), entry_row \(order) LIMIT ?
+                """,
+            arguments: [id, before, after, through, limit.map { min(max($0, 1), 50) } ?? -1])
+        let decoder = JSONDecoder()
+        var entries: [AIAgentEntry] = []
+        while let payload = try rows.next() { entries.append(try decoder.decode(AIAgentEntry.self, from: payload)) }
+        return reverse ? Array(entries.reversed()) : entries
     }
 }
