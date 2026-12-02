@@ -327,7 +327,7 @@ struct MoonreadApp: App {
                         await library.service.resumeSystemReadingPublication()
                         await AppDataService.shared.resumePausedImports()
                         await library.refresh()
-                        if startupRoutesReady && Onboarding.shared.completed { await library.receiveSharedInbox() }
+                        if library.initialized && Onboarding.shared.completed { await library.receiveSharedInbox() }
                         await cloud.refresh()
                     }
                 }

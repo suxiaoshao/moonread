@@ -1,7 +1,10 @@
+import Combine
 import Foundation
 import MoonreadCoreBindings
 import MoonreadDataTypes
+import MoonreadDesign
 import MoonreadReader
+import UIKit
 
 /// A device-local destination hint. The reader still owns the saved position.
 @MainActor
@@ -17,7 +20,8 @@ final class ColdLaunchReading {
     private var task: Task<Void, Never>?
     private var openingID: UUID?
     private var preparedSource: ReadingLease?
-    private var recorded: (id: UUID, source: ReaderResumeSource)?
+    private var currentReader: (id: UUID, source: ReaderResumeSource)?
+    private var lifecycleNotifications: [AnyCancellable] = []
 
     init(service: AppDataService) {
         environment = service.readingCloudEnvironment
@@ -27,32 +31,50 @@ final class ColdLaunchReading {
             pending = try? JSONDecoder().decode(Record.self, from: data)
             try? FileManager.default.removeItem(at: file)
         }
+        // Save before suspension without waiting for a SwiftUI view update.
+        lifecycleNotifications = [
+            MainActorNotifications.observe(
+                UIScene.didEnterBackgroundNotification, transform: { ($0.object as? UIScene).map(ObjectIdentifier.init) }
+            ) { [weak self] scene in
+                guard
+                    !UIApplication.shared.connectedScenes.contains(where: {
+                        ObjectIdentifier($0) != scene
+                            && ($0.activationState == .foregroundActive || $0.activationState == .foregroundInactive)
+                    })
+                else { return }
+                self?.saveBackgroundRecord()
+            },
+            MainActorNotifications.observe(UIScene.willEnterForegroundNotification) { [weak self] in self?.removeSavedRecord() },
+        ]
     }
 
     func update(reader id: UUID, source: ReaderResumeSource?) {
         guard let source else {
-            if recorded?.id == id { clearRecord() }
+            if currentReader?.id == id { clearRecord() }
             return
         }
         if openingID == id { openingID = nil }
-        if recorded?.id != id || recorded?.source != source {
-            // Retry after an unsuccessful write, without recording each position change.
-            clearRecord()
-            do {
-                try JSONEncoder().encode(Record(source: source, environment: environment)).write(to: file, options: .atomic)
-                var url = file
-                var attributes = URLResourceValues()
-                attributes.isExcludedFromBackup = true
-                try url.setResourceValues(attributes)
-                recorded = (id, source)
-            } catch { try? FileManager.default.removeItem(at: file) }
-        }
+        currentReader = (id, source)
+    }
+
+    private func saveBackgroundRecord() {
+        guard let currentReader else { return }
+        do {
+            try JSONEncoder().encode(Record(source: currentReader.source, environment: environment)).write(to: file, options: .atomic)
+            var url = file
+            var attributes = URLResourceValues()
+            attributes.isExcludedFromBackup = true
+            try url.setResourceValues(attributes)
+        } catch { try? FileManager.default.removeItem(at: file) }
+    }
+
+    private func removeSavedRecord() {
+        try? FileManager.default.removeItem(at: file)
     }
 
     func clearRecord() {
-        guard recorded != nil else { return }
-        recorded = nil
-        try? FileManager.default.removeItem(at: file)
+        currentReader = nil
+        removeSavedRecord()
     }
 
     func cancel(in library: LibraryModel) {
