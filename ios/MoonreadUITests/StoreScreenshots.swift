@@ -23,7 +23,7 @@ import UIKit
             try XCTContext.runActivity(named: capture.id) { _ in try photograph(capture) }
         }
     }
-    private func photograph(_ capture: StoreShotCapture) throws {
+    private func photograph(_ capture: StoreShotCapture, retryListening: Bool = true) throws {
         language = capture.language
         let f = try StoreShotFixture.localized(language)
         app.terminate()
@@ -135,16 +135,55 @@ import UIKit
                 settled(ready(element("searchStatus"), timeout: 20))
             case .continuation: readableBody(); settled(ready(app.buttons["acceptSyncedProgress"], timeout: 20))
             case .listening:
-                readableBody()
-                let playback = ready(app.buttons["compactListeningPlayback"], timeout: 20)
+                let interruption = addUIInterruptionMonitor(withDescription: "Defer Apple Account verification for R15") { alert in
+                    self.deferAccountVerification(in: alert)
+                }
+                defer { removeUIInterruptionMonitor(interruption) }
+                deferAccountVerification()
+                readableBody(timeout: 45)
+                let playback = app.buttons["compactListeningPlayback"]
+                if !playback.waitForExistence(timeout: 15) {
+                    if capture.isPad {
+                        // Send an action outside the verification dialog so XCTest can run its interruption monitor.
+                        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.15)).tap()
+                    }
+                    if !playback.waitForExistence(timeout: 5) {
+                        if retryListening {
+                            try photograph(capture, retryListening: false)
+                            return
+                        }
+                        XCTFail("R15 listening compact control unavailable")
+                        return
+                    }
+                }
                 let pause = language == "en" ? "Pause" : language == "zh-Hant" ? "暫停" : "暂停"
                 waitUntil { playback.label == pause && playback.isHittable }
+                let previous = app.buttons["listeningPreviousSentence"]
+                let next = app.buttons["listeningNextSentence"]
+                waitUntil { previous.exists && next.exists && !previous.frame.isEmpty && !next.frame.isEmpty }
                 settled(playback)
+                XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists,
+                               "R15 cannot capture a system alert")
             default: readableBody(); settled(body())
             }
         }
         if capture.scene != "R04" { XCTAssertFalse(app.alerts.firstMatch.exists, "Unexpected alert is not a valid scene") }
         try exchange(["kind": "photo", "capture": try object(capture)])
+    }
+    private func deferAccountVerification() {
+        _ = deferAccountVerification(in: XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch)
+    }
+    private func deferAccountVerification(in alert: XCUIElement) -> Bool {
+        let titles = ["Apple Account Verification", "Apple 账户验证", "Apple 帳號驗證"]
+        guard alert.exists else { return false }
+        let title = alert.label.replacingOccurrences(of: "\u{00a0}", with: " ")
+        guard titles.contains(title) ||
+            alert.staticTexts.matching(NSPredicate(format: "label IN %@", titles)).firstMatch.exists else { return false }
+        let later = alert.buttons.matching(NSPredicate(format: "label IN %@",
+            ["Not Now", "现在不要", "稍后", "現在不要", "稍後"])).firstMatch
+        guard later.isHittable else { return false }
+        later.tap()
+        return true
     }
     private func photographTXTImport(_ fixture: StoreShotFixture) {
         let english = language == "en"
@@ -226,16 +265,16 @@ import UIKit
         XCTAssertTrue(element.waitForExistence(timeout: timeout), "Missing \(element)")
         return element
     }
-    private func body() -> XCUIElement {
-        ready(app.textViews.matching(NSPredicate(format: "identifier IN %@", ["scrollText", "pageText"])).firstMatch)
+    private func body(timeout: TimeInterval = 10) -> XCUIElement {
+        ready(app.textViews.matching(NSPredicate(format: "identifier IN %@", ["scrollText", "pageText"])).firstMatch, timeout: timeout)
     }
-    private func readableBody() {
+    private func readableBody(timeout: TimeInterval = 10) {
         for _ in 0..<4 {
-            let text = body()
+            let text = body(timeout: timeout)
             if !text.label.hasPrefix("封面") { break }
             text.swipeUp()
         }
-        XCTAssertFalse(body().label.isEmpty)
+        XCTAssertFalse(body(timeout: timeout).label.isEmpty)
     }
     private func controls() {
         if !app.buttons["readingSettings"].exists { body().tap() }

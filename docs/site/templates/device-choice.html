@@ -1,0 +1,7 @@
+<div id="screenshot-devices" class="device-choice" hidden aria-label="{% if zh %}截图设备{% else %}Screenshot device{% endif %}">
+<div class="choice-buttons" role="group" aria-label="{% if zh %}设备{% else %}Device{% endif %}">
+<button type="button" data-device="phone" aria-pressed="true">iPhone</button><button type="button" data-device="duo" aria-pressed="false">Duo</button><button type="button" data-device="ipad" aria-pressed="false">iPad</button>
+</div>
+<div class="duo-choice" hidden role="group" aria-label="{% if zh %}Duo 显示屏{% else %}Duo display{% endif %}"><button type="button" data-display="outer" aria-pressed="true">{% if zh %}外屏{% else %}Outer{% endif %}</button><button type="button" data-display="inner" aria-pressed="false">{% if zh %}内屏{% else %}Inner{% endif %}</button></div>
+<button type="button" class="reset-device">{% if zh %}恢复自动选择{% else %}Use automatic selection{% endif %}</button>
+</div>

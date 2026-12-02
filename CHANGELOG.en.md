@@ -4,6 +4,14 @@
 
 Starting with 1.0.1, entries use the finalized App Store “What’s New” notes.
 
+## 1.11
+
+- Tap Previous sentence in the player to hear a line of dialogue again, or Next sentence to skip ahead. Tap a few times to move several sentences.
+- To start listening at a particular sentence, select a few words and tap “Listen from here.” Moonread starts at the beginning of that sentence.
+- Open More in the reading tools and choose Jump History to return to a place you visited earlier. Jump History stays available until you close the book.
+- If you turn the page and want to see the synced position again, open the reading tools. The prompt goes away once you reach or pass that spot yourself.
+- Page turns are smoother in large libraries, and the app is smaller to download. The read-aloud panel opens and closes more smoothly, and stopping playback no longer causes a brief freeze. Fixed an index count that could miss books you’d already opened.
+
 ## 1.10
 
 - Shortcuts now includes Export Reading Data and Import Reading Data. Save a backup of your library’s reading records and color palettes to a folder you choose. Data Management shows which books changed in your last Shortcuts import.
