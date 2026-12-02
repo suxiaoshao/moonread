@@ -10,8 +10,8 @@ import MoonreadCoreBindings
     extension Notification.Name { static let aiTaskFixtureReady = Notification.Name("Moonread.aiTaskFixtureReady") }
     extension AIService {
         /// Approved original-story recap; installs committed messages, never sends a request.
-        func seedStoreShotRecap(_ fixture: StoreShotFixture) async throws {
-            guard StoreShotScene.requested == .recap, await AppDataService.shared.testSession != nil else { return }
+        func seedStoreShotRecap(_ fixture: StoreShotFixture, reader: AppDataService) async throws {
+            guard reader.storeShotCapture?.selectedScene == .recap, await reader.testSession != nil else { return }
             let question: String
             let answer: String
             if fixture.language == "en" {
@@ -36,9 +36,10 @@ import MoonreadCoreBindings
         }
 
         /// Runs only in the existing isolated UUID UI-test library/store. No Agent request is started.
-        func seedTaskFixturesIfReady() async throws {
-            guard !fixtureSeeded, !fixtureSeeding, let session = await AppDataService.shared.testSession,
-                ProcessInfo.processInfo.arguments.contains("--ui-test-ai-tasks")
+        func seedTaskFixturesIfReady(reader: AppDataService) async throws {
+            let launchEnvironment = reader.launchEnvironment
+            guard !fixtureSeeded, !fixtureSeeding, let session = await reader.testSession,
+                launchEnvironment.has(.aiTasks)
             else { return }
             if conversations.contains(where: { $0.id == "ui-ai-notes-" + session }) {
                 fixtureSeeded = true
@@ -46,20 +47,19 @@ import MoonreadCoreBindings
             }
             fixtureSeeding = true
             defer { fixtureSeeding = false }
-            if ReaderSmokeFixture.enabled {
+            if ReaderSmokeFixture.enabled(in: launchEnvironment) {
                 try await installFixtureSession(
                     AISessionValue(id: "smoke-task-" + session, title: "合成任务", kind: .statistics, listed: false), entries: [])
                 fixtureSeeded = true
                 return
             }
-            let reader = AppDataService.shared
             let entries = try await reader.aiLibraryBooks("builtin")
             guard var sample = entries.first(where: { $0.name == "月读 · 排版示例.txt" }),
                 let sha = sample.metadata?.sha, (try? parseSha256(value: sha)) != nil,
                 let first = entries.first(where: { $0.name == "AI 待整理甲.txt" }),
                 let second = entries.first(where: { $0.name == "AI 待整理乙.txt" })
             else { return }
-            let reviewFixture = ProcessInfo.processInfo.arguments.contains("--ui-test-ai-review")
+            let reviewFixture = launchEnvironment.has(.aiReview)
             if reviewFixture {
                 // Fictional review metadata; the body remains the original WelcomeStory fixture.
                 try await reader.renameLibraryItem(sample, name: "星灯渡口_林澄.txt", replace: false)
@@ -88,7 +88,7 @@ import MoonreadCoreBindings
             if reviewFixture {
                 mp.rename = .init(
                     fileRef: fileRef, name: "星灯渡口", originalName: sample.name, source: try await reader.aiFileSnapshot(sample.location))
-                if ProcessInfo.processInfo.arguments.contains("--ui-test-ai-review-replace") {
+                if launchEnvironment.has(.aiReviewReplace) {
                     mp.tagsMode = .replace
                     mp.tags = ["单元故事", "虚构世界", "友情", "探索", "冒险", "温暖", "奇想"]
                 }
@@ -146,7 +146,7 @@ import MoonreadCoreBindings
             let id = try await reader.aiBookID(sha: sha), range = try await reader.paragraph(id, at: 0)
             let edit = try await reader.prepareUserAnnotation(id, start: range.startUtf8, end: range.endUtf8)
             _ = try await reader.saveUserNote(edit, text: "已有评论，需在原编辑页确认。")
-            let retryFixture = ProcessInfo.processInfo.arguments.contains("--ui-test-ai-note-retry")
+            let retryFixture = launchEnvironment.has(.aiNoteRetry)
             // createSampleBook separates its header and first body paragraph with two newlines.
             // end + 1 is the empty separator, not a valid annotation range.
             let noteRange = retryFixture ? try await reader.paragraph(id, at: range.endUtf8 + 2) : range
@@ -191,7 +191,7 @@ import MoonreadCoreBindings
                         outcome: .completed))
             }
             try await installFixtureSession(AISessionValue(id: "ui-ai-long-" + session, title: "长对话", listed: true), entries: history)
-            if ProcessInfo.processInfo.arguments.contains("--ui-test-ai-expansion") {
+            if launchEnvironment.has(.aiExpansion) {
                 var entries = Array(history.prefix(30))
                 let parts: [AISDKProvider.JSONValue] =
                     (0..<3).map {

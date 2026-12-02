@@ -97,9 +97,8 @@ private final class IdentityFileWork: @unchecked Sendable {
 final class FullIndexController {
     static let shared: FullIndexController = {
         #if DEBUG
-            let args = ProcessInfo.processInfo.arguments
-            if args.contains("--ui-testing"), let i = args.firstIndex(of: "--ui-test-session"), args.indices.contains(i + 1),
-                let id = UUID(uuidString: args[i + 1]), let defaults = UserDefaults(suiteName: "Moonread.FullIndex.UI." + id.uuidString)
+            if let id = AppDataService.shared.launchEnvironment.uiTestSession,
+                let defaults = UserDefaults(suiteName: "Moonread.FullIndex.UI." + id.uuidString)
             {
                 return FullIndexController(defaults: defaults)
             }

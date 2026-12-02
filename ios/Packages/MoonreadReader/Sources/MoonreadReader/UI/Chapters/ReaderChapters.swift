@@ -183,16 +183,15 @@ struct ChapterEditor: View {
         loadingTask = nil
         job?.cancel()
     }
-    func apply() async -> Bool {
+    func apply(launchEnvironment: LaunchEnvironment = .production) async -> Bool {
         guard canApply, let job else { return false }
         applying = true
         actionError = nil
         defer { applying = false }
         do {
             #if DEBUG
-                let args = ProcessInfo.processInfo.arguments
-                if fixtureApplyFailure && args.contains("--ui-testing") && args.contains("--ui-test-session")
-                    && args.contains("--ui-test-chapter-preview-error")
+                if fixtureApplyFailure && launchEnvironment.uiTesting && launchEnvironment.sessionArgumentPresent
+                    && launchEnvironment.has(.chapterPreviewError)
                 {
                     fixtureApplyFailure = false
                     throw CocoaError(.fileWriteUnknown)
@@ -209,6 +208,7 @@ struct ChapterEditor: View {
 }
 
 struct ChapterRebuildView: View {
+    @Environment(\.launchEnvironment) private var launchEnvironment
     let applied: () async -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
@@ -267,7 +267,7 @@ struct ChapterRebuildView: View {
     private var applyButton: some View {
         SystemToolbarButton("应用目录", role: .confirm) {
             Task {
-                if await model.apply() {
+                if await model.apply(launchEnvironment: launchEnvironment) {
                     await applied()
                     finish()
                 }

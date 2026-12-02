@@ -165,13 +165,15 @@ final class LibraryModel {
     @ObservationIgnored lazy var systemReading = SystemReadingRouter(library: self, service: service)
     @ObservationIgnored lazy var coldLaunchReading = ColdLaunchReading(service: service)
     let service: AppDataService
+    let launchEnvironment: LaunchEnvironment
     let fileMutationReload: (@Sendable () async throws -> Void)?
     let prepareLibrary: @Sendable () async throws -> Void
     private let scanShelf: @Sendable (String) async throws -> Void
     let refreshLibrary: @Sendable () async throws -> Void
 
     init(
-        service: AppDataService = .shared, fullIndex: FullIndexController? = nil,
+        service: AppDataService = .shared, dataManagementExecution: (@MainActor () -> DataExchangeExecution)? = nil,
+        fullIndex: FullIndexController? = nil,
         prepareLibrary: (@Sendable () async throws -> Void)? = nil,
         scanShelf: (@Sendable (String) async throws -> Void)? = nil,
         refreshLibrary: (@Sendable () async throws -> Void)? = nil,
@@ -185,12 +187,12 @@ final class LibraryModel {
     ) {
         self.cloudDiscoverySource = cloudDiscoverySource
         self.waitForDiscoveryTimeout = waitForDiscoveryTimeout
-        requiresCloudDiscovery = { cloudDiscoveryRequired ?? Self.deviceNeedsCloudDiscovery }
+        requiresCloudDiscovery = { cloudDiscoveryRequired ?? Self.deviceNeedsCloudDiscovery(launchEnvironment: service.launchEnvironment) }
         builtinDiscovery = requiresCloudDiscovery() ? .discovering : .notRequired
         self.adoptCloudDocuments =
             adoptCloudDocuments ?? { items in
                 #if DEBUG
-                    if ProcessInfo.processInfo.arguments.contains("--ui-test-onboarding-cloud") {
+                    if service.launchEnvironment.has(.onboardingCloud) {
                         try await service.prepareOnboardingCloudFixture()
                         return
                     }
@@ -198,24 +200,18 @@ final class LibraryModel {
                 try await service.adoptCloudDiscovery(items)
             }
         self.service = service
+        launchEnvironment = service.launchEnvironment
         recentReading = RecentReadingStore(service: service)
         savedFilters = SavedFilters(service: service)
         self.fullIndex = fullIndex ?? .shared
-        self.shell = AppShellModel(service: service)
+        self.shell = AppShellModel(service: service, dataManagementExecution: dataManagementExecution)
         self.lookupDropEntry = lookupDropEntry ?? { try await service.libraryEntry($0) }
         self.fileMutationReload = fileMutationReload
         self.defaults = defaults
         self.prepareLibrary = prepareLibrary ?? { try await service.prepareLocalLibrary() }
         self.scanShelf = scanShelf ?? { try await service.scanLibraryShelf($0) }
         self.refreshLibrary = refreshLibrary ?? { try await service.refreshLibrary() }
-        #if DEBUG
-            let arguments = ProcessInfo.processInfo.arguments
-            let session = arguments.firstIndex(of: "--ui-test-session").flatMap {
-                arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil
-            }
-        #else
-            let session: String? = nil
-        #endif
+        let session = launchEnvironment.sessionArgument
         homeSectionsKey = "Moonread.homeSections.\(session ?? "device")"
         let homePreference = defaults.dictionary(forKey: homeSectionsKey)
         homeSections = .init(
@@ -227,15 +223,15 @@ final class LibraryModel {
         grouping = defaults.string(forKey: groupingKey).flatMap(LibraryGrouping.init(rawValue:)) ?? .name
     }
 
-    private static var deviceNeedsCloudDiscovery: Bool {
+    private static func deviceNeedsCloudDiscovery(launchEnvironment: LaunchEnvironment) -> Bool {
         #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--ui-testing"),
-                ProcessInfo.processInfo.arguments.contains("--ui-test-onboarding-cloud")
+            if launchEnvironment.uiTesting,
+                launchEnvironment.has(.onboardingCloud)
             {
                 return true
             }
         #endif
-        return CloudConfiguration.availableInBuild && FileManager.default.ubiquityIdentityToken != nil
+        return CloudConfiguration.available(launchEnvironment: launchEnvironment) && FileManager.default.ubiquityIdentityToken != nil
     }
 
     /// Bind before local publication. Account changes invalidate every in-flight snapshot.

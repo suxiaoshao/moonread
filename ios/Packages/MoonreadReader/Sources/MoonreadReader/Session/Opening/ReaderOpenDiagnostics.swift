@@ -12,36 +12,14 @@ public enum ReaderOpenDiagnostics {
             false
         #endif
     }
-    public static var benchmark: Bool {
-        #if READER_OPEN_DIAGNOSTICS
-            ProcessInfo.processInfo.arguments.contains("--reader-open-benchmark")
-        #else
-            false
-        #endif
-    }
     #if READER_OPEN_DIAGNOSTICS
-        /// A diagnostic session is deliberately separate from every UI-test argument.
-        public static var session: String? {
-            argument("--reader-open-session").flatMap { UUID(uuidString: $0)?.uuidString }
-        }
+        public static func configure(mode: String) { recorder.configure(mode: mode) }
     #endif
     public static func displayedCounts() -> [String: Int] {
         #if READER_OPEN_DIAGNOSTICS
             recorder.counts()
         #else
             [:]
-        #endif
-    }
-    public static func argument(_ key: String) -> String? {
-        let a = ProcessInfo.processInfo.arguments
-        guard let i = a.firstIndex(of: key), a.indices.contains(i + 1) else { return nil }
-        return a[i + 1]
-    }
-    public static var gateDelay: TimeInterval {
-        #if READER_OPEN_DIAGNOSTICS
-            max(0, min(5000, Double(argument("--reader-open-delay-ms") ?? "0") ?? 0)) / 1000
-        #else
-            0
         #endif
     }
     static func begin(_ request: OpeningRequest) {
@@ -81,6 +59,7 @@ public enum ReaderOpenDiagnostics {
         private static let recorder = Recorder()
         private final class Recorder: @unchecked Sendable {
             private let lock = NSLock()
+            private var mode = "resume"
             private var attempts: [UUID: TimeInterval] = [:]
             private var roles: [UUID: String] = [:]
             private var displayed = Set<UUID>()
@@ -90,6 +69,7 @@ public enum ReaderOpenDiagnostics {
             private let log = OSLog(subsystem: "dev.moonread.Moonread", category: "ReaderOpen")
             private let destination = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(
                 "reader-open-events.jsonl")
+            func configure(mode: String) { lock.withLock { self.mode = mode } }
             func begin(_ request: OpeningRequest) {
                 lock.lock()
                 defer { lock.unlock() }
@@ -145,7 +125,7 @@ public enum ReaderOpenDiagnostics {
                     .event, log: log, name: "ReaderOpen", "%{public}@ %{public}@ %{public}@", id.uuidString, stage, span?.uuidString ?? "-")
                 var value: [String: Any] = [
                     "attempt": id.uuidString, "stage": stage, "uptime": time, "ms": (time - start) * 1000,
-                    "mode": ReaderOpenDiagnostics.argument("--reader-open-mode") ?? "resume",
+                    "mode": mode,
                     "role": roles[id] ?? "other",
                 ]
                 value["span"] = span?.uuidString ?? "-"

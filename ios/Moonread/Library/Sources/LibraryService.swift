@@ -36,9 +36,9 @@ extension AppDataService {
         location.map { .shelf(shelfId: $0.shelfID, parentPath: $0.path, recursive: recursive) } ?? .all
     }
     /// Deterministic latency for UI checks; release builds never delay queries.
-    nonisolated static func libraryTestLatency() async throws {
+    nonisolated func libraryTestLatency() async throws {
         #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--ui-test-slow-library") {
+            if launchEnvironment.has(.slowLibrary) {
                 try await Task.sleep(for: .seconds(2))
             }
         #endif
@@ -66,17 +66,15 @@ extension AppDataService {
         var seededStory: URL?
         var usesFixture = false
         #if DEBUG
-            let arguments = ProcessInfo.processInfo.arguments
             usesFixture =
                 testSession != nil
-                && [
-                    "--ui-test-smoke", "--ui-test-bookshelf", "--ui-test-progressive", "--ui-test-reader-fixture",
-                    "--ui-test-onboarding-cloud", "--ui-test-recent-restoration",
-                ].contains(where: arguments.contains)
+                && [LaunchEnvironment.Fixture.smoke, .bookshelf, .progressive, .readerFixture, .onboardingCloud, .recentRestoration]
+                    .contains(where: launchEnvironment.has)
         #endif
         // A new iCloud device must discover the existing library before
         // seeding a local story that could collide on the first handoff.
-        let maySeedLocal = !CloudConfiguration.availableInBuild || FileManager.default.ubiquityIdentityToken == nil
+        let maySeedLocal =
+            !CloudConfiguration.available(launchEnvironment: launchEnvironment) || FileManager.default.ubiquityIdentityToken == nil
         if firstLibrary && !usesFixture && maySeedLocal {
             let files = try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
             if files.isEmpty {
@@ -109,30 +107,30 @@ extension AppDataService {
             try core.markExampleFile(file.id)
         }
         #if DEBUG
-            if arguments.contains("--ui-test-store-screenshots") {
+            if launchEnvironment.has(.storeScreenshots) {
                 try await createLocalizedStoreShotFixture()
                 return
             }
-            if ReaderSmokeFixture.enabled {
+            if ReaderSmokeFixture.enabled(in: launchEnvironment) {
                 try await createSmokeFixture()
-                if arguments.contains("--ui-test-sync-continuation") { try await createContinuationFixture() }
+                if launchEnvironment.has(.syncContinuation) { try await createContinuationFixture() }
                 try await createShelfRecoveryFixture()
                 return
             }
             try importFixture()
-            if arguments.contains("--ui-test-onboarding-local"), testSession != nil {
+            if launchEnvironment.has(.onboardingLocal), testSession != nil {
                 try "第一章 合成\n已存在的本机测试内容。".write(to: url.appendingPathComponent("本机已有合成.txt"), atomically: true, encoding: .utf8)
                 try refreshLibraryShelf("builtin")
             }
-            if arguments.contains("--ui-test-bookshelf") { try await createLibraryFixture() }
-            if arguments.contains("--ui-test-reader-fixture") { try await createReaderFixture() }
-            if arguments.contains("--ui-test-statistics-fixture") { try await createStatisticsFixture() }
-            if arguments.contains("--ui-test-chapter-catalogue") { try await createChapterCatalogueFixture() }
-            if arguments.contains("--ui-test-recent-restoration") { try await createRecentRestorationFixture() }
+            if launchEnvironment.has(.bookshelf) { try await createLibraryFixture() }
+            if launchEnvironment.has(.readerFixture) { try await createReaderFixture() }
+            if launchEnvironment.has(.statisticsFixture) { try await createStatisticsFixture() }
+            if launchEnvironment.has(.chapterCatalogue) { try await createChapterCatalogueFixture() }
+            if launchEnvironment.has(.recentRestoration) { try await createRecentRestorationFixture() }
         #endif
         if !localOnly { scheduleCloudLibraryUpdate() }
         #if DEBUG
-            if arguments.contains("--ui-test-ai-tasks"), testSession != nil {
+            if launchEnvironment.has(.aiTasks), testSession != nil {
                 try createAITaskLibraryFixture()
                 NotificationCenter.default.post(name: .aiTaskFixtureReady, object: nil)
             }
@@ -204,7 +202,7 @@ extension AppDataService {
     /// One folder's children for consumers that only need a snapshot.
     func libraryEntries(_ location: LibraryLocation, sort: LibrarySort = .reading) async throws -> [LibraryEntry] {
         #if DEBUG
-            if testSession != nil, ProcessInfo.processInfo.arguments.contains("--ui-test-introduction-directory-failure") {
+            if testSession != nil, launchEnvironment.has(.introductionDirectoryFailure) {
                 throw CocoaError(.fileReadNoPermission)
             }
         #endif
@@ -314,7 +312,7 @@ extension AppDataService {
             let cloudItems = shelf.builtin && root == cloudLibraryRoot ? cloudDocumentItems : []
             let items = try await Task.detached(priority: .userInitiated) { [self] in
                 #if DEBUG
-                    if ProcessInfo.processInfo.arguments.contains("--ui-test-slow-scan") {
+                    if launchEnvironment.has(.slowScan) {
                         try await Task.sleep(for: .seconds(6))
                     }
                 #endif

@@ -1,5 +1,6 @@
 import MoonreadAI
 import MoonreadCoreBindings
+import MoonreadDataTypes
 import MoonreadDesign
 import MoonreadReader
 import MoonreadSettings
@@ -11,6 +12,7 @@ struct ReaderScreen: View {
     let route: ReaderRoute
     var openingRequest: OpeningRequest? = nil
     let onExit: (String?, UInt64) -> Void
+    @Environment(\.launchEnvironment) private var launchEnvironment
     @Environment(LibraryModel.self) private var library
     @Environment(AIHost.self) private var ai
     @Environment(ThemeStore.self) private var themes
@@ -18,7 +20,7 @@ struct ReaderScreen: View {
 
     var body: some View {
         ReaderPage(
-            route: route, openingRequest: openingRequest, service: AppDataService.shared,
+            route: route, openingRequest: openingRequest, service: library.service, launchEnvironment: launchEnvironment,
             settingsStore: .shared, host: host, onExit: onExit)
     }
 
@@ -111,7 +113,7 @@ struct ReaderScreen: View {
             smokeEnabled: smokeEnabled, annotationWitness: annotationWitness,
             bodyDisplayed: { session in
                 #if DEBUG
-                    showStoreShotListening(in: session)
+                    showStoreShotListening(in: session, capture: library.service.storeShotCapture)
                 #endif
             },
             resumeSourceChanged: { id, source in library.coldLaunchReading.update(reader: id, source: source) },
@@ -141,7 +143,7 @@ struct ReaderScreen: View {
 
     private var smokeEnabled: Bool {
         #if DEBUG
-            ReaderSmokeFixture.enabled
+            ReaderSmokeFixture.enabled(in: launchEnvironment)
         #else
             false
         #endif
@@ -149,7 +151,7 @@ struct ReaderScreen: View {
 
     private var annotationWitness: String? {
         #if DEBUG
-            if StoreShotScene.requested == .annotation, let capture = StoreShotCapture.requested,
+            if let capture = library.service.storeShotCapture, capture.selectedScene == .annotation,
                 let fixture = try? StoreShotFixture.localized(capture.language)
             {
                 return fixture.notes[0][0]

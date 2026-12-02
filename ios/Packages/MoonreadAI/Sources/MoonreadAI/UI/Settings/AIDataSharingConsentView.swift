@@ -1,4 +1,5 @@
 import MoonreadCoreBindings
+import MoonreadDataTypes
 import MoonreadDesign
 import SwiftUI
 
@@ -83,6 +84,7 @@ struct AIDataSharingConsentView: View {
 
 /// Presented by the currently visible chat/task sheet, never by the root window.
 struct AIDataSharingPresentation: ViewModifier {
+    @Environment(\.launchEnvironment) private var launchEnvironment
     @Environment(AIService.self) private var ai
     let owner: String
     @State private var presentedID: UUID?
@@ -98,8 +100,8 @@ struct AIDataSharingPresentation: ViewModifier {
         }.onDisappear { ai.sharing.cancel(owner: owner) }
             .task {
                 #if DEBUG
-                    if ProcessInfo.processInfo.arguments.contains("--ui-testing"),
-                        ProcessInfo.processInfo.arguments.contains("--ui-test-ai-sharing")
+                    if launchEnvironment.uiTesting,
+                        launchEnvironment.has(.aiSharing)
                     {
                         let connection = AIConnection(
                             id: "sharing-fixture", name: "Fixture", billing: .usage, baseURL: "https://example.com/v1",

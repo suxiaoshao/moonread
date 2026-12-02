@@ -8,7 +8,7 @@ extension AppDataService {
         let databaseFiles = try index.storageDatabaseFiles()
         let thumbnails = try thumbnailCacheDirectory()
         #if DEBUG
-            let fixtureShelf = StoreShotScene.requested == .storageOverview && testSession != nil ? libraryDirectoryOverride : nil
+            let fixtureShelf = storeShotCapture?.selectedScene == .storageOverview && testSession != nil ? libraryDirectoryOverride : nil
         #else
             let fixtureShelf: URL? = nil
         #endif

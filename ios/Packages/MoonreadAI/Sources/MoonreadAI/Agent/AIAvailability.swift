@@ -1,4 +1,5 @@
 import Foundation
+import MoonreadDataTypes
 import Observation
 import StoreKit
 
@@ -11,19 +12,17 @@ public struct AIStorefrontSource: Sendable {
     public static func fixed(_ code: String?) -> Self {
         Self(resolved: true, countryCode: code, current: { code }, updates: { AsyncStream { $0.finish() } })
     }
-    public static var live: Self {
+    public static func application(launchEnvironment: LaunchEnvironment) -> Self {
         #if DEBUG
-            let args = ProcessInfo.processInfo.arguments
-            if args.contains("--ui-testing"), let index = args.firstIndex(of: "--ui-test-session"),
-                args.indices.contains(index + 1), UUID(uuidString: args[index + 1]) != nil
-            {
-                if let index = args.firstIndex(of: "--ui-test-storefront"), args.indices.contains(index + 1) {
-                    return .fixed(args[index + 1] == "unknown" ? nil : args[index + 1])
-                }
-                return .fixed("USA")  // Existing isolated UI fixtures have a deterministic storefront.
+            if launchEnvironment.uiTestSession != nil {
+                let code = launchEnvironment.storefront ?? "USA"
+                return .fixed(code == "unknown" ? nil : code)
             }
-            if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return .fixed("USA") }
+            if launchEnvironment.runningUnitTests { return .fixed("USA") }
         #endif
+        return .live
+    }
+    public static var live: Self {
         return Self(
             current: { await Storefront.current?.countryCode },
             updates: {
@@ -45,43 +44,19 @@ public final class AINetworkAccess: @unchecked Sendable {
     public init(availability: AIAvailability? = nil) { self.availability = availability }
     public func bind(_ availability: AIAvailability) { lock.withLock { self.availability = availability } }
     public func perform<T: Sendable>(_ operation: @escaping @Sendable () async throws -> T) async throws -> T {
-        let policy: AIAvailability
-        if let bound = lock.withLock({ availability }) {
-            policy = bound
-        } else {
-            #if DEBUG
-                // Standalone protocol unit fixtures predate the app-level policy owner.
-                if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
-                    policy = await Self.fixturePolicy
-                } else {
-                    throw AIAvailability.Unavailable(reason: .unknown)
-                }
-            #else
-                throw AIAvailability.Unavailable(reason: .unknown)
-            #endif
+        guard let policy = lock.withLock({ availability }) else {
+            throw AIAvailability.Unavailable(reason: .unknown)
         }
         return try await policy.networkRequest(operation)
     }
-    #if DEBUG
-        @MainActor private static let fixturePolicy = AIAvailability(
-            defaults: UserDefaults(suiteName: "Moonread.AI.NetworkFixture")!, storefront: .fixed("USA"))
-    #endif
 }
 
 /// Device-local policy and the single admission/cancellation boundary for AI.
 /// Storefront and user preference share the same admission and cancellation policy.
 @MainActor @Observable public final class AIAvailability {
     public static let defaultsKey = "Moonread.ai.enabled.v1"
-    public static var applicationDefaults: UserDefaults {
-        #if DEBUG
-            let arguments = ProcessInfo.processInfo.arguments
-            if let index = arguments.firstIndex(of: "--ui-test-session"), arguments.indices.contains(index + 1),
-                let isolated = UserDefaults(suiteName: "Moonread.AI.UITest-\(arguments[index + 1])")
-            {
-                return isolated
-            }
-        #endif
-        return .standard
+    public static func applicationDefaults(launchEnvironment: LaunchEnvironment) -> UserDefaults {
+        launchEnvironment.sessionArgument.flatMap { UserDefaults(suiteName: "Moonread.AI.UITest-" + $0) } ?? .standard
     }
     private let defaults: UserDefaults
     public private(set) var isEnabled: Bool

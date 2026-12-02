@@ -1,3 +1,4 @@
+import MoonreadDataTypes
 import SwiftUI
 
 @MainActor @Observable public final class AIHost {
@@ -6,10 +7,10 @@ import SwiftUI
     public let availability: AIAvailability
     public private(set) var runtime: AIService?
 
-    public init(makeService: @escaping @MainActor (UserDefaults, AIAvailability) -> AIService) {
+    public init(launchEnvironment: LaunchEnvironment, makeService: @escaping @MainActor (UserDefaults, AIAvailability) -> AIService) {
         self.makeService = makeService
-        defaults = AIAvailability.applicationDefaults
-        availability = AIAvailability(defaults: defaults)
+        defaults = AIAvailability.applicationDefaults(launchEnvironment: launchEnvironment)
+        availability = AIAvailability(defaults: defaults, storefront: .application(launchEnvironment: launchEnvironment))
     }
 
     public func activate() -> AIService? {

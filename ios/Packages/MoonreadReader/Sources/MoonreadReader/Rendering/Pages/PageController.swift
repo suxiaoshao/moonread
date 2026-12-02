@@ -6,8 +6,10 @@ import UIKit
 final class PageController: UIViewController {
     private(set) var page: TextPage
     private(set) var index: Int
-    init(page: TextPage, index: Int) {
+    private let uiTesting: Bool
+    init(page: TextPage, index: Int, uiTesting: Bool = false) {
         self.page = page
+        self.uiTesting = uiTesting
         self.index = index
         super.init(nibName: nil, bundle: nil)
     }
@@ -16,7 +18,7 @@ final class PageController: UIViewController {
         let text = page.makeTextView(frame: .zero)
         text.accessibilityIdentifier = "pageText"
         #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--ui-testing") { text.accessibilityValue = String(page.start) }
+            if uiTesting { text.accessibilityValue = String(page.start) }
         #endif
         view = text
     }

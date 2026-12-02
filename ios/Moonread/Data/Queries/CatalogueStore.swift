@@ -16,7 +16,7 @@ extension AppDataService {
 extension CatalogueStore {
     convenience init(service: AppDataService) {
         self.init(
-            updates: { try await service.catalogueUpdates($0, grouping: $1) }, beforeRead: AppDataService.libraryTestLatency,
+            updates: { try await service.catalogueUpdates($0, grouping: $1) }, beforeRead: service.libraryTestLatency,
             observeAccount: { MainActorNotifications.observe(.readingContinuationInvalidated, object: service, using: $0) })
     }
 }

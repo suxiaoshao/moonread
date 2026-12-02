@@ -29,7 +29,7 @@ extension ReadingController {
     }
 
     func makeLeaf(at index: Int) -> PageController {
-        let controller = PageController(page: pages[index], index: index)
+        let controller = PageController(page: pages[index], index: index, uiTesting: launchEnvironment.uiTesting)
         if let text = controller.view as? UITextView {
             (text as? ReadingTextView)?.annotationWitness = annotationWitness
             text.delegate = self

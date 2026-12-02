@@ -182,13 +182,17 @@ public struct AISessionSummary: Identifiable {
         @ObservationIgnored public var fixtureSeeding = false
         @ObservationIgnored public var fixtureSeeded = false
     #endif
+    @ObservationIgnored private let launchEnvironment: LaunchEnvironment
+
     public init(
         repository: AIRepository? = nil, defaults suppliedDefaults: UserDefaults? = nil, storefront: AIStorefrontSource = .live,
         auth: AIAuthentication = AIAuthentication(), proposals: AIProposalRegistry, readingAccess: AIReadingAccess,
         privacyPolicy: @escaping @MainActor () -> URL, makeTransport: @escaping @Sendable () -> AITransport = { AITransport() },
-        availability suppliedAvailability: AIAvailability? = nil, didLoad: (@MainActor (AIService) -> Void)? = nil
+        availability suppliedAvailability: AIAvailability? = nil, launchEnvironment: LaunchEnvironment = .production,
+        didLoad: (@MainActor (AIService) -> Void)? = nil
     ) {
-        let defaults = suppliedDefaults ?? AIAvailability.applicationDefaults
+        let defaults = suppliedDefaults ?? AIAvailability.applicationDefaults(launchEnvironment: launchEnvironment)
+        self.launchEnvironment = launchEnvironment
         self.repository = repository
         self.makeTransport = makeTransport
         self.readingAccess = readingAccess
@@ -198,7 +202,9 @@ public struct AISessionSummary: Identifiable {
         availability = suppliedAvailability ?? AIAvailability(defaults: defaults, storefront: storefront)
         sharing = AIDataSharingConsent(defaults: defaults)
         usage = AIConnectionUsageService(availability: availability, now: auth.now)
-        providers = AIConnectionService(defaults: defaults, auth: auth, sharing: sharing, availability: availability, usage: usage)
+        providers = AIConnectionService(
+            defaults: defaults, auth: auth, sharing: sharing, availability: availability, usage: usage, launchEnvironment: launchEnvironment
+        )
         availability.didDisable = { [weak self] in
             guard let self else { return }
             for value in self.sessions { self.stop(value.id) }
@@ -220,7 +226,7 @@ public struct AISessionSummary: Identifiable {
         }
         let work = Task { @MainActor in
             do {
-                if self.repository == nil { self.repository = try await AIRepository.open() }
+                if self.repository == nil { self.repository = try await AIRepository.open(launchEnvironment: self.launchEnvironment) }
                 guard self.availability.isAvailable, let repository = self.repository else { return }
                 self.proposals.canEdit = { [weak self] id in self?.admissionOpen(id) == true }
                 self.proposals.beginApplication = { [weak self] id in

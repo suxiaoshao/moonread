@@ -156,7 +156,7 @@ extension ReadingController {
         anchor = offset
         layoutAnchor = offset
         #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--ui-testing") {
+            if launchEnvironment.uiTesting {
                 scrollText?.accessibilityValue = String(offset)
                 pageController?.viewControllers?.first?.view.accessibilityValue = String(offset)
             }

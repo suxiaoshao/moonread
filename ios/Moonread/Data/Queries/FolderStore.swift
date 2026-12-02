@@ -25,7 +25,7 @@ extension AppDataService {
 
     private func validateFolderRead(_ location: LibraryLocation) throws {
         #if DEBUG
-            if testSession != nil, ProcessInfo.processInfo.arguments.contains("--ui-test-introduction-directory-failure") {
+            if testSession != nil, launchEnvironment.has(.introductionDirectoryFailure) {
                 throw CocoaError(.fileReadNoPermission)
             }
         #endif
@@ -36,7 +36,7 @@ extension AppDataService {
 extension FolderStore {
     convenience init(service: AppDataService) {
         self.init(
-            updates: { try await service.folderUpdates($0, sort: $1) }, beforeRead: AppDataService.libraryTestLatency,
+            updates: { try await service.folderUpdates($0, sort: $1) }, beforeRead: service.libraryTestLatency,
             observeAccount: { MainActorNotifications.observe(.readingContinuationInvalidated, object: service, using: $0) })
     }
 }

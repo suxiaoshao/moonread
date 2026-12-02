@@ -80,9 +80,8 @@ struct ReadingReviewCandidate: Equatable {
     init(library: LibraryModel) {
         self.library = library
         #if DEBUG
-            let args = ProcessInfo.processInfo.arguments
-            if args.contains("--ui-testing"), let index = args.firstIndex(of: "--ui-test-session"), args.indices.contains(index + 1),
-                let defaults = UserDefaults(suiteName: "Moonread.ReviewTests." + args[index + 1])
+            if library.launchEnvironment.uiTesting, let session = library.launchEnvironment.sessionArgument,
+                let defaults = UserDefaults(suiteName: "Moonread.ReviewTests." + session)
             {
                 store = ReadingReviewStore(defaults: defaults)
             } else {
@@ -100,8 +99,7 @@ struct ReadingReviewCandidate: Equatable {
             guard let candidate = library.shell.reviewCandidate else { return }
             defer { if library.shell.reviewCandidate?.id == candidate.id { library.shell.reviewCandidate = nil } }
             #if DEBUG
-                let args = ProcessInfo.processInfo.arguments
-                if args.contains("--ui-testing"), !args.contains("--ui-test-review-prompt") { return }
+                if library.launchEnvironment.uiTesting, !library.launchEnvironment.has(.reviewPrompt) { return }
             #endif
             guard isBookshelf, candidate.milliseconds >= ReadingReviewEligibility.minimumReadingMilliseconds,
                 let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,

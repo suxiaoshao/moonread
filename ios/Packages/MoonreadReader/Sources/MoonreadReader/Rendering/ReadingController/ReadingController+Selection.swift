@@ -176,7 +176,7 @@ extension ReadingController {
         ]
         if isCoverVisible {
             #if DEBUG
-                if ProcessInfo.processInfo.arguments.contains("--ui-testing") { text.accessibilityValue = String(anchor) }
+                if launchEnvironment.uiTesting { text.accessibilityValue = String(anchor) }
             #endif
             text.accessibilityCustomActions?.append(
                 UIAccessibilityCustomAction(name: String(localized: "开始阅读")) { [weak self, weak text] _ in
@@ -231,7 +231,7 @@ extension ReadingController {
                 })
         }
         #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--ui-testing") {
+            if launchEnvironment.uiTesting {
                 text.accessibilityValue = String(anchor)
             }
         #endif

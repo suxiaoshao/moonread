@@ -1,4 +1,5 @@
 import Foundation
+import MoonreadDataTypes
 import Observation
 
 public enum AILoginState: Equatable {
@@ -155,6 +156,7 @@ public enum AIConnectionState: Equatable {
         runtime[id, default: ConnectionRuntime()].directory = .ready(previous)
     }
     @ObservationIgnored public let auth: AIAuthentication
+    @ObservationIgnored private let launchEnvironment: LaunchEnvironment
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var loginTask: Task<Void, Never>?
     @ObservationIgnored private var loginRevision = UUID()
@@ -165,9 +167,11 @@ public enum AIConnectionState: Equatable {
 
     public init(
         defaults: UserDefaults, auth: AIAuthentication, catalog: AIModelCatalog? = nil, sharing: AIDataSharingConsent? = nil,
-        availability: AIAvailability? = nil, usage: AIConnectionUsageService? = nil
+        availability: AIAvailability? = nil, usage: AIConnectionUsageService? = nil, launchEnvironment: LaunchEnvironment = .production
     ) {
-        self.availability = availability ?? AIAvailability(defaults: defaults)
+        self.launchEnvironment = launchEnvironment
+        self.availability =
+            availability ?? AIAvailability(defaults: defaults, storefront: .application(launchEnvironment: launchEnvironment))
         self.sharing = sharing ?? AIDataSharingConsent(defaults: defaults)
         self.catalog = catalog ?? AIModelCatalog()
         self.defaults = defaults
@@ -176,12 +180,6 @@ public enum AIConnectionState: Equatable {
         usage?.bind(self)
         auth.network.bind(self.availability)
         self.catalog.network.bind(self.availability)
-        #if DEBUG
-            let arguments = ProcessInfo.processInfo.arguments
-            let session = arguments.firstIndex(of: "--ui-test-session").flatMap {
-                arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil
-            }
-        #endif
         connections = Self.storedConnections(defaults)
             .map { stored in
                 var connection = stored
@@ -199,14 +197,14 @@ public enum AIConnectionState: Equatable {
         purposeDefaults = AIPersistedJSON.readDictionary(
             AIPurposeSelection.self, data: defaults.data(forKey: "Moonread.ai.purposeDefaults"), key: "Moonread.ai.purposeDefaults")
         #if DEBUG
-            if arguments.contains("--ui-testing"), session != nil, arguments.contains("--ui-test-ai-model-picker") {
+            if launchEnvironment.uiTesting, launchEnvironment.sessionArgument != nil, launchEnvironment.has(.aiModelPicker) {
                 var first = AIProviderPreset.all.first { $0.auth == .chatGPT }!.connection()
                 first.id = "fixture-first"
                 first.name = "测试连接甲"
                 first.models = [AIModelOption(id: "shared", name: "Same Model", thinking: ["low", "high"], defaultThinking: "low")]
                 first.modelID = "shared"
                 first.thinking = "low"
-                if arguments.contains("--ui-test-ai-model-picker-dense") {
+                if launchEnvironment.has(.aiModelPickerDense) {
                     first.models = (1...9).map {
                         AIModelOption(
                             id: "directory-\($0)", name: "测试模型 \($0)", contextWindow: 128000 + $0 * 8000,
@@ -214,13 +212,13 @@ public enum AIConnectionState: Equatable {
                     }
                     first.modelID = "directory-1"
                     first.thinking = "medium"
-                    if arguments.contains("--ui-test-ai-model-reference") {
+                    if launchEnvironment.has(.aiModelReference) {
                         first.models[0].id = "gpt-6-astra"
                         first.models[0].name = "GPT-6-Astra"
                         first.modelID = "gpt-6-astra"
                     }
                 }
-                if arguments.contains("--ui-test-chatgpt-capacity") { first.models[0].contextWindow = nil }
+                if launchEnvironment.has(.chatgptCapacity) { first.models[0].contextWindow = nil }
                 var second = AIProviderPreset.all.first { $0.auth == .chatGPT }!.connection()
                 second.id = "fixture-second"
                 second.name = "测试连接乙"
@@ -236,7 +234,7 @@ public enum AIConnectionState: Equatable {
                 defaultTextConnectionID = first.id
                 [first.id, second.id, image.id].forEach { markAuthorized($0) }
             }
-            if arguments.contains("--ui-testing"), session != nil, arguments.contains("--ui-test-ai-key-write-failure") {
+            if launchEnvironment.uiTesting, launchEnvironment.sessionArgument != nil, launchEnvironment.has(.aiKeyWriteFailure) {
                 var connection = AIConnection(
                     name: "离线密钥连接", billing: .usage, baseURL: "https://example.com", providerID: "fixture", providerName: "Fixture",
                     wireProtocol: .chat, authMethod: .apiKey)
@@ -244,7 +242,7 @@ public enum AIConnectionState: Equatable {
                 connections = [connection]
                 markAuthorized(connection.id)
             }
-            if arguments.contains("--ui-testing"), session != nil, arguments.contains("--ui-test-ai-login-browser") {
+            if launchEnvironment.uiTesting, launchEnvironment.sessionArgument != nil, launchEnvironment.has(.aiLoginBrowser) {
                 var connection = AIProviderPreset.all.first { $0.auth == .chatGPT }!.connection()
                 connection.id = "fixture-browser"
                 connection.name = "离线授权连接"
@@ -401,8 +399,8 @@ public enum AIConnectionState: Equatable {
             return
         }
         #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--ui-testing"),
-                ProcessInfo.processInfo.arguments.contains("--ui-test-ai-login-browser"), id == "fixture-browser"
+            if launchEnvironment.uiTesting,
+                launchEnvironment.has(.aiLoginBrowser), id == "fixture-browser"
             {
                 beginOfflineBrowserAuthorization(connection)
                 return
@@ -622,8 +620,8 @@ public enum AIConnectionState: Equatable {
         try? await availability.perform {
             self.catalogActivated = true
             #if DEBUG
-                guard !ProcessInfo.processInfo.arguments.contains("--ui-testing"),
-                    ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
+                guard !self.launchEnvironment.uiTesting,
+                    !self.launchEnvironment.runningUnitTests
                 else { return }
             #endif
             await self.catalog.refresh()

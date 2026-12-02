@@ -6,12 +6,8 @@ import MoonreadLibrary
 
 #if DEBUG
     enum ReaderSmokeFixture {
-        static var enabled: Bool {
-            let args = ProcessInfo.processInfo.arguments
-            guard args.contains("--ui-testing"), args.contains("--ui-test-smoke"),
-                let index = args.firstIndex(of: "--ui-test-session"), args.indices.contains(index + 1)
-            else { return false }
-            return UUID(uuidString: args[index + 1]) != nil
+        static func enabled(in launchEnvironment: LaunchEnvironment) -> Bool {
+            launchEnvironment.uiTestSession != nil && launchEnvironment.has(.smoke)
         }
         static let paragraph = "星灯照着归途，月光落在书页上。这是用于应用测试的合成文字。\n"
         static var text: String {
@@ -42,7 +38,7 @@ import MoonreadLibrary
         /// The cloud scenarios exercise publication timing only, without a real account.
         func prepareOnboardingCloudFixture() async throws {
             guard testSession != nil else { throw LibraryFileError.invalidDestination }
-            if ProcessInfo.processInfo.arguments.contains("--ui-test-onboarding-existing") {
+            if launchEnvironment.has(.onboardingExisting) {
                 let url = try builtinLibraryURL().appendingPathComponent("云端合成小说.txt")
                 try "第一章 合成\n这份文字仅用于发现状态测试。".write(to: url, atomically: true, encoding: .utf8)
             }
@@ -81,7 +77,7 @@ import MoonreadLibrary
         }
 
         func createShelfRecoveryFixture() async throws {
-            guard let testSession, ProcessInfo.processInfo.arguments.contains("--ui-test-shelf-recovery") else { return }
+            guard let testSession, launchEnvironment.has(.shelfRecovery) else { return }
             let marker = "Moonread.shelfRecovery.fixture." + testSession
             guard !sourceDefaults.bool(forKey: marker) else { return }
             let root = FileManager.default.temporaryDirectory.appendingPathComponent("Moonread-Recovery-" + testSession)
@@ -105,7 +101,7 @@ import MoonreadLibrary
             sourceDefaults.set(true, forKey: marker)
         }
         func shelfRecoveryFixtureURL(_ reference: String) -> URL? {
-            guard let testSession, testSession == reference, ProcessInfo.processInfo.arguments.contains("--ui-test-shelf-recovery") else {
+            guard let testSession, testSession == reference, launchEnvironment.has(.shelfRecovery) else {
                 return nil
             }
             return FileManager.default.temporaryDirectory.appendingPathComponent("Moonread-Recovery-" + testSession).appendingPathComponent(
@@ -121,7 +117,7 @@ import MoonreadLibrary
             try ReaderSmokeFixture.text.write(to: root.appendingPathComponent("月读 · 排版示例.txt"), atomically: true, encoding: .utf8)
             try ("第一章 同名\n" + String(repeating: "保留原来的目标内容。\n", count: 80)).write(
                 to: root.appendingPathComponent("同名.txt"), atomically: true, encoding: .utf8)
-            if ProcessInfo.processInfo.arguments.contains("--ui-test-encoding") {
+            if launchEnvironment.has(.encoding) {
                 let text = "Chapter 1\n" + String(repeating: "An original encoding fixture.\n", count: 8)
                 let bytes = text.utf16.flatMap { [UInt8($0 & 255), UInt8($0 >> 8)] }
                 try Data(bytes).write(to: root.appendingPathComponent("编码恢复样本.txt"))
@@ -136,17 +132,17 @@ import MoonreadLibrary
                 var edited = base
                 edited.tags = ["星灯"]
                 try await saveMetadata(base: base, edited: edited)
-                if ProcessInfo.processInfo.arguments.contains("--ui-test-data-management") {
+                if launchEnvironment.has(.dataManagement) {
                     let chapter = ChapterValue(content_key: identity.contentSha256, offset: 0, title: "备份目录", level: 1, excluded: false)
                     try writeFixtureValue(
                         "chapter/" + identity.contentSha256 + "/0", value: UserSyncJSON.encode(chapter), device: "data-management-fixture")
                 }
-                if ProcessInfo.processInfo.arguments.contains("--ui-test-smoke-restored")
-                    || ProcessInfo.processInfo.arguments.contains("--ui-test-data-management")
+                if launchEnvironment.has(.smokeRestored)
+                    || launchEnvironment.has(.dataManagement)
                 {
                     let position = PositionValue(
                         content_key: identity.contentSha256,
-                        offset: ProcessInfo.processInfo.arguments.contains("--ui-test-data-management") ? identity.utf8Bytes / 2 : 120,
+                        offset: launchEnvironment.has(.dataManagement) ? identity.utf8Bytes / 2 : 120,
                         source_hint: nil)
                     try writeFixtureValue(
                         "position/" + identity.contentSha256, value: UserSyncJSON.encode(position), device: "smoke-fixture")
@@ -165,10 +161,9 @@ import MoonreadLibrary
         func createReaderFixture() async throws {
             guard testSession != nil else { return }
             let core = try indexStore(), root = try builtinLibraryURL()
-            let arguments = ProcessInfo.processInfo.arguments
-            if arguments.contains("--ui-test-encoding") {
+            if launchEnvironment.has(.encoding) {
                 let text = "Chapter 1\n" + String(repeating: "An original sample for manual encoding recovery.\n", count: 80)
-                let bigEndian = arguments.contains("--ui-test-encoding-be")
+                let bigEndian = launchEnvironment.has(.encodingBe)
                 let bytes = text.utf16.flatMap { unit in
                     bigEndian ? [UInt8(unit >> 8), UInt8(unit & 255)] : [UInt8(unit & 255), UInt8(unit >> 8)]
                 }
@@ -176,7 +171,7 @@ import MoonreadLibrary
                 try refreshLibraryShelf("builtin")
                 return
             }
-            if arguments.contains("--ui-test-blank-line-projection") {
+            if launchEnvironment.has(.blankLineProjection) {
                 let gap = String(repeating: " \t　\n", count: 15000)
                 let prose = "用于验证真正翻阅的合成正文，正文前后的长空白不应形成空屏或空页。\n"
                 let text =
@@ -184,7 +179,7 @@ import MoonreadLibrary
                 let file = root.appendingPathComponent("空行投影合成.txt")
                 try Data(text.utf8).write(to: file)
                 var settings = defaultReaderSettings()
-                if arguments.contains("--ui-test-blank-line-pages") { settings.mode = .pages }
+                if launchEnvironment.has(.blankLinePages) { settings.mode = .pages }
                 try await saveSettings(settings)
                 try refreshLibraryShelf("builtin")
                 guard
@@ -195,7 +190,7 @@ import MoonreadLibrary
                 // Prepare through the real source pipeline, including the raw-SHA
                 // reuse cache, before seeding a genuinely resumable position.
                 let prepared = try await aiPrepare(entry.source)
-                if arguments.contains("--ui-test-blank-line-no-cover") {
+                if launchEnvironment.has(.blankLineNoCover) {
                     try await savePosition(bookID: prepared.id, offset: UInt64(gap.utf8.count))
                     let saved = try await snapshot(prepared.id)
                     print("BLANK_FIXTURE_PREPARED", saved.preparation, "hasStarted", saved.hasStarted, "position", saved.book.positionUtf8)
@@ -218,13 +213,13 @@ import MoonreadLibrary
             let book = try await snapshot(prepared.id).book
             defer { withExtendedLifetime(prepared) {} }
             let conflictFixture = "Moonread.conflictFixture." + (testSession ?? "")
-            if ProcessInfo.processInfo.arguments.contains("--ui-test-annotation-conflict"), !sourceDefaults.bool(forKey: conflictFixture) {
+            if launchEnvironment.has(.annotationConflict), !sourceDefaults.bool(forKey: conflictFixture) {
                 let range = try core.paragraphRange(bookId: book.id, offsetUtf8: 0)
                 let original = try await prepareAnnotation(book.id, start: range.startUtf8, end: range.endUtf8)
                 _ = try await saveNote(original, text: "原批注")
                 let baseline = try await prepareAnnotation(book.id, start: range.startUtf8, end: range.endUtf8)
                 _ = try await saveNote(baseline, text: "设备甲的评论")
-                if ProcessInfo.processInfo.arguments.contains("--ui-test-annotation-delete-conflict") {
+                if launchEnvironment.has(.annotationDeleteConflict) {
                     let key = try userKey(book.id).storageKey, index = try relationalUserIndex()
                     try index.session.writeUsers(index.lease) { db in
                         let heads = baseline.baselines[baseline.id] ?? []
@@ -293,7 +288,7 @@ import MoonreadLibrary
             if !FileManager.default.fileExists(atPath: outside.path) {
                 try "第一章 来信\n\n这是一段原创测试正文。".write(to: outside, atomically: true, encoding: .utf8)
             }
-            if ProcessInfo.processInfo.arguments.contains("--ui-test-bookshelf-batch") {
+            if launchEnvironment.has(.bookshelfBatch) {
                 let folder = external.appendingPathComponent("待整理")
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 for (name, parent) in [("春风", external), ("夜航", external), ("长街来信", external), ("不应递归复制", folder)] {

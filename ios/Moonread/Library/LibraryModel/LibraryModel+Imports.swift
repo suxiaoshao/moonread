@@ -26,7 +26,7 @@ extension LibraryModel {
     /// this process's retained files; there are no persistent claims or receipts.
     #if DEBUG
         func receiveSmokeTXT(shared: Bool) async {
-            guard ReaderSmokeFixture.enabled else { return }
+            guard ReaderSmokeFixture.enabled(in: launchEnvironment) else { return }
             do {
                 let bytes = Data(ReaderSmokeFixture.text.utf8)
                 if shared {

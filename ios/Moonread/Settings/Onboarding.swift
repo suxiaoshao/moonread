@@ -26,7 +26,7 @@ struct ReaderSelectionTip: Tip {
 
 /// Eligibility is device-local; TipKit owns dismissal and presentation history.
 @MainActor @Observable final class Onboarding {
-    static let shared = Onboarding()
+    static let shared = Onboarding(launchEnvironment: MoonreadApp.launchEnvironment)
     let imports = ImportNovelTip()
     let controls = ReaderControlsTip()
     let selection = ReaderSelectionTip()
@@ -48,17 +48,18 @@ struct ReaderSelectionTip: Tip {
     private(set) var imported: Bool
     private(set) var revealedControls: Bool
     private(set) var selectedText: Bool
-    init(defaults: UserDefaults = .standard, enabled: Bool? = nil, showIntroduction: Bool? = nil, invalidate: ((TipTarget) -> Void)? = nil)
-    {
+    init(
+        defaults: UserDefaults = .standard, enabled: Bool? = nil, showIntroduction: Bool? = nil,
+        launchEnvironment: LaunchEnvironment = .production, invalidate: ((TipTarget) -> Void)? = nil
+    ) {
         self.invalidation = invalidate
         #if DEBUG
-            let args = ProcessInfo.processInfo.arguments
             self.tipsEnabled =
-                enabled ?? (!args.contains("--disable-tips") && (!args.contains("--ui-testing") || args.contains("--ui-test-tips")))
-            let session = args.firstIndex(of: "--ui-test-session").flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil }
+                enabled ?? (!launchEnvironment.disableTips && (!launchEnvironment.uiTesting || launchEnvironment.has(.tips)))
+            let session = launchEnvironment.sessionArgument
             self.defaults = session.flatMap { UserDefaults(suiteName: "Moonread.Onboarding." + $0) } ?? defaults
             completed =
-                !(showIntroduction ?? (!args.contains("--ui-testing") || args.contains("--ui-test-introduction")))
+                !(showIntroduction ?? (!launchEnvironment.uiTesting || launchEnvironment.has(.introduction)))
                 || self.defaults.bool(forKey: Self.completionKey)
         #else
             self.tipsEnabled = enabled ?? true

@@ -131,7 +131,7 @@ final class ReadingViewportAccess {
                 }) == true: break
                 default:
                     ReaderSceneDiagnostics.record(
-                        "native.unregistered", opening: opening,
+                        "native.unregistered", enabled: controller.launchEnvironment.readerEvents, opening: opening,
                         fields: [
                             "type": String(describing: type(of: presented)), "owner": String(describing: type(of: owner)),
                         ])

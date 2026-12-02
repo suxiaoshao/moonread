@@ -188,7 +188,7 @@ extension ReaderSession {
                 followListeningPosition()
             },
             ended: { [weak self] offset, reveal in self?.finishListeningPosition(offset, reveal: reveal) },
-            voiceAvailable: voiceAvailable, audio: audio)
+            voiceAvailable: voiceAvailable, readerEvents: launchEnvironment.readerEvents, audio: audio)
     }
 }
 

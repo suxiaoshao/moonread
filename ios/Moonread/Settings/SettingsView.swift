@@ -42,6 +42,7 @@ import SwiftUI
 }
 
 struct SettingsView: View {
+    @Environment(\.launchEnvironment) private var launchEnvironment
     @Environment(ReaderSettingsStore.self) private var readerSettings
     @Environment(ThemeStore.self) private var themes
     @Environment(CloudStore.self) private var cloud
@@ -57,7 +58,7 @@ struct SettingsView: View {
                 recording: navigation.recording,
                 shelfCount: library.shelves.count,
                 storage: navigation.storage.overview.map { StorageSpaceModel.formatted($0.total) } ?? "",
-                cloud: CloudConfiguration.availableInBuild ? cloud.settingsSummary : nil,
+                cloud: CloudConfiguration.available(launchEnvironment: launchEnvironment) ? cloud.settingsSummary : nil,
                 aiRegionMessage: ai.availability.regionAllowsAI ? nil : ai.availability.regionMessage,
                 aiAvailable: ai.availability.isAvailable,
                 aiConnectionCount: ai.connectionCount,
@@ -85,7 +86,7 @@ struct SettingsView: View {
             }
         } debugOrigin: {
             #if DEBUG
-                if ProcessInfo.processInfo.arguments.contains("--ui-test-reader-origin") {
+                if launchEnvironment.has(.readerOrigin) {
                     NavigationLink("测试来源页面") { ReaderTestOrigin() }
                         .accessibilityIdentifier("readerTestOrigin")
                 }

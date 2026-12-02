@@ -1,5 +1,6 @@
 import AISDKProvider
 import Foundation
+import MoonreadDataTypes
 import SwiftData
 
 public struct AISessionValue: Codable, Sendable, Identifiable {
@@ -79,23 +80,17 @@ public struct AIStagedAsset: Sendable {
     }
 }
 @ModelActor public actor AIRepository {
-    public nonisolated static func open(inMemory: Bool = false, url: URL? = nil) async throws -> AIRepository {
-        try await Task.detached { try Self.make(inMemory: inMemory, url: url) }.value
+    public nonisolated static func open(inMemory: Bool = false, url: URL? = nil, launchEnvironment: LaunchEnvironment = .production)
+        async throws -> AIRepository
+    {
+        try await Task.detached { try Self.make(inMemory: inMemory, url: url, session: launchEnvironment.sessionArgument) }.value
     }
-    private nonisolated static func make(inMemory: Bool, url: URL?) throws -> AIRepository {
+    private nonisolated static func make(inMemory: Bool, url: URL?, session: String?) throws -> AIRepository {
         let schema = Schema(versionedSchema: AIConversationSchemaV2.self)
         let configuration: ModelConfiguration
         if inMemory {
             configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         } else {
-            #if DEBUG
-                let arguments = ProcessInfo.processInfo.arguments
-                let session = arguments.firstIndex(of: "--ui-test-session").flatMap {
-                    arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil
-                }
-            #else
-                let session: String? = nil
-            #endif
             let location: URL
             if let url {
                 location = url

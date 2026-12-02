@@ -1,4 +1,5 @@
 import MoonreadAI
+import MoonreadDesign
 import MoonreadLibrary
 import MoonreadSettings
 import SwiftUI
@@ -48,9 +49,9 @@ final class AppShellModel {
     /// An AI quick task opened from the library; the session itself lives in AIService.
     var aiRequest: AIQuickTaskRequest?
 
-    init(service: AppDataService) {
+    init(service: AppDataService, dataManagementExecution: (@MainActor () -> DataExchangeExecution)?) {
         settingsNavigation = SettingsNavigation(service: service)
-        dataManagement = DataManagementModel(service: service)
+        dataManagement = DataManagementModel(service: service, execution: dataManagementExecution)
     }
 
     func updateAvailableTabs(aiAvailable: Bool) {

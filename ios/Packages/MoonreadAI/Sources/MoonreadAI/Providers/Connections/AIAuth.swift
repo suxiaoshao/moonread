@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import MoonreadDataTypes
 import Security
 
 public enum AIError: LocalizedError {
@@ -133,12 +134,10 @@ public final class MemoryCredentialStore: CredentialStore, @unchecked Sendable {
 /// Composition root: tests explicitly select memory in the scheme. The small
 /// Keychain adapter integration test instantiates its own isolated namespace.
 public enum AIKeychain {
-    public static let store: any CredentialStore = {
-        #if DEBUG
-            if ProcessInfo.processInfo.environment["MOONREAD_TEST_CREDENTIALS"] == "memory" { return MemoryCredentialStore() }
-        #endif
-        return KeychainCredentialStore()
-    }()
+    public static let store: any CredentialStore = KeychainCredentialStore()
+    #if DEBUG
+        fileprivate static let fixtureStore: any CredentialStore = MemoryCredentialStore()
+    #endif
     public static func load<T: Decodable>(_ reference: String, as type: T.Type) throws -> T? { try store.load(reference, as: type) }
     public static func load(_ reference: String) throws -> AICredentialStorage? { try store.load(reference) }
     public static func save<T: Encodable>(_ value: T, reference: String) throws { try store.save(value, reference: reference) }
@@ -195,18 +194,25 @@ public actor AIAuthentication {
     public var chatGPTListeners: [String: any AIChatGPTCallbackSource] = [:]
     public var chatGPTAttempts: [String: (id: String, attempt: AIChatGPTProtocol.Attempt)] = [:]
     public var chatGPTIssuedClients: [String: String] = [:]
+    private let launchEnvironment: LaunchEnvironment
     private let credentialResolver: (@Sendable (AIConnection) async throws -> AICredentialStorage)?
     private let credentialSaver: (@Sendable (AICredentialStorage, String) throws -> Void)?
     public init(
         now: @escaping @Sendable () -> Date = { Date() },
         makeCallbackSource: @escaping @Sendable () -> any AIChatGPTCallbackSource = { AIChatGPTLoopback(validate: { _ in false }) },
-        session: URLSession = URLSession(configuration: .ephemeral), credentials: any CredentialStore = AIKeychain.store,
+        session: URLSession = URLSession(configuration: .ephemeral), credentials: (any CredentialStore)? = nil,
         chatGPTHostReference: String = "chatgpt/host", credentialSaver: (@Sendable (AICredentialStorage, String) throws -> Void)? = nil,
-        credentialResolver: (@Sendable (AIConnection) async throws -> AICredentialStorage)? = nil, availability: AIAvailability? = nil
+        credentialResolver: (@Sendable (AIConnection) async throws -> AICredentialStorage)? = nil, availability: AIAvailability? = nil,
+        launchEnvironment: LaunchEnvironment = .production
     ) {
         self.makeCallbackSource = makeCallbackSource
         self.now = now
-        self.credentials = credentials
+        self.launchEnvironment = launchEnvironment
+        #if DEBUG
+            self.credentials = credentials ?? (launchEnvironment.memoryCredentials ? AIKeychain.fixtureStore : AIKeychain.store)
+        #else
+            self.credentials = credentials ?? AIKeychain.store
+        #endif
         network = AINetworkAccess(availability: availability)
         self.chatGPTHostReference = chatGPTHostReference
         self.session = session
@@ -219,8 +225,7 @@ public actor AIAuthentication {
     public func saveAPIKey(_ key: String, connection: AIConnection) throws {
         guard !signingOut.contains(connection.credentialReference) else { throw AIError.loginRequired }
         #if DEBUG
-            let args = ProcessInfo.processInfo.arguments
-            if args.contains("--ui-testing"), args.contains("--ui-test-session"), args.contains("--ui-test-ai-key-write-failure") {
+            if launchEnvironment.uiTesting, launchEnvironment.sessionArgumentPresent, launchEnvironment.has(.aiKeyWriteFailure) {
                 throw AIError.storage
             }
         #endif
