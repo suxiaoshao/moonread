@@ -483,9 +483,9 @@ enum ListeningAdmission: Equatable {
         defaults.set(minutes, forKey: Self.timerKey)
         timerDeadline = active && minutes != 0 ? Date().addingTimeInterval(Double(minutes) * 60) : nil
     }
-    func preview(_ voice: AVSpeechSynthesisVoice) {
+    func preview(voiceID: String) {
         pause()
-        let id = UUID(), generation = generation, identifier = voice.identifier
+        let id = UUID(), generation = generation
         previewID = id
         preparation = Task { [weak self] in
             guard let self, self.generation == generation, previewID == id, !Task.isCancelled else { return }
@@ -499,7 +499,7 @@ enum ListeningAdmission: Equatable {
                     return
                 }
                 // Original UI copy, never novel text. Same synthesizer and rate.
-                audio.speak(id: id, text: String(localized: "你好，欢迎使用月读。愿每一个故事，都陪你度过一段好时光。"), voice: identifier, rate: rate)
+                audio.speak(id: id, text: String(localized: "你好，欢迎使用月读。愿每一个故事，都陪你度过一段好时光。"), voice: voiceID, rate: rate)
             } catch {
                 guard self.generation == generation, previewID == id else { return }
                 previewID = nil

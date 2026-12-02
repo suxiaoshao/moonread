@@ -814,7 +814,7 @@ import XCTest
         let previewSpeaking = expectation(description: "only preview spoke")
         audio.activation = nil
         audio.enqueued = { previewSpeaking.fulfill() }
-        session.preview(try XCTUnwrap(AVSpeechSynthesisVoice(language: "en-US")))
+        session.preview(voiceID: "synthetic-preview")
         await fulfillment(of: [previewSpeaking], timeout: 2)
         let preview = try XCTUnwrap(audio.items.first)
         await first.release()
