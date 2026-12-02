@@ -12,7 +12,7 @@ extension AppDataService {
         #else
             let fixtureShelf: URL? = nil
         #endif
-        return try await Task.detached(priority: .utility) {
+        return try await Task.detached(executorPreference: BlockingWork.background, priority: .utility) {
             try Self.scanStorage(
                 support: support, databaseFiles: databaseFiles, thumbnails: thumbnails,
                 fixtureShelf: fixtureShelf)

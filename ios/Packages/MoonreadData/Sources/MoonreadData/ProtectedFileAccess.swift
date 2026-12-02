@@ -75,8 +75,9 @@ public final class ProtectedFileAccess: @unchecked Sendable {
         return result
     }
     public func readAsync<Value: Sendable>(at file: URL, _ body: @escaping @Sendable (URL) throws -> Value) async throws -> Value {
-        try await withTaskCancellationHandler {
-            try await Task.detached(priority: .utility) { [self] in
+        let lane = BlockingWork.serial("moonread.protected-read", qos: .utility)
+        return try await withTaskCancellationHandler {
+            try await Task.detached(executorPreference: lane, priority: .utility) { [self] in
                 try Task.checkCancellation()
                 try checkCancellation()
                 let result = Result { try read(at: file, body) }

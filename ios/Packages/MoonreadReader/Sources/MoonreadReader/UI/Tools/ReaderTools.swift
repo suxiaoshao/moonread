@@ -1,5 +1,6 @@
 import Combine
 import MoonreadCoreBindings
+import MoonreadData
 import MoonreadDataTypes
 import MoonreadDesign
 import SwiftUI
@@ -653,7 +654,9 @@ final class ReaderToolsModel {
                 self.job = job
                 searchState = .open(searchState.draft, .searching(request))
                 while !Task.isCancelled {
-                    let batch = try await Task.detached(priority: .userInitiated) { try job.nextBatch() }.value
+                    let batch = try await Task.detached(executorPreference: BlockingWork.interactive, priority: .userInitiated) {
+                        try job.nextBatch()
+                    }.value
                     guard accepts(request) else { return }
                     var draft = searchState.draft
                     draft.hits += batch.hits

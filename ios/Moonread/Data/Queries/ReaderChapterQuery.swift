@@ -17,17 +17,7 @@ extension AppDataService {
     }
 
     private nonisolated static func coverageCPU<T: Sendable>(_ run: @escaping @Sendable () throws -> T) async throws -> T {
-        let work = Task.detached(priority: Task.currentPriority) {
-            try Task.checkCancellation()
-            return try run()
-        }
-        let result = try await withTaskCancellationHandler {
-            try await work.value
-        } onCancel: {
-            work.cancel()
-        }
-        try Task.checkCancellation()
-        return result
+        try await BlockingWork.lane(for: Task.currentPriority).run(run)
     }
 
     // Return the byte ranges only, so exposure strings are released before

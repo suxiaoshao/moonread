@@ -14,15 +14,7 @@ extension AppDataService {
         let configuration = userCloudConfigurationRevision
         let index = try relationalUserIndex()
         let input = try await read(index)
-        let work = Task.detached(priority: .utility) {
-            try Task.checkCancellation()
-            return try project(input)
-        }
-        let value = try await withTaskCancellationHandler {
-            try await work.value
-        } onCancel: {
-            work.cancel()
-        }
+        let value = try await BlockingWork.background.run(priority: .utility) { try project(input) }
         try Task.checkCancellation()
         guard userCloudConfigurationRevision == configuration, index.lease == (try indexStore()).lease else { throw CancellationError() }
         return value

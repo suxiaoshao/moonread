@@ -197,7 +197,8 @@ extension UserDataStore {
             pending.task.cancel()
         }
         let input = FactInputBox(try factsInput(rows: factRows(keys: keys), keys: keys))
-        let task = Task.detached(priority: Task.currentPriority) {
+        let priority = Task.currentPriority
+        let task = Task.detached(executorPreference: BlockingWork.lane(for: priority), priority: priority) {
             var snapshot = input.take()
             return try snapshot.prepare(cancellable: true)
         }

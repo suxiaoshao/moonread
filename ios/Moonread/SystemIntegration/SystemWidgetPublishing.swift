@@ -1,6 +1,7 @@
 import Foundation
 import ImageIO
 import MoonreadCoreBindings
+import MoonreadData
 import MoonreadDataTypes
 import MoonreadDesign
 import UIKit
@@ -68,7 +69,7 @@ extension AppDataService {
         for pixels in [384, 274, 192] {
             guard !Task.isCancelled else { return nil }
             guard let image = try? await coverImage(cover, pixels: pixels, exactSize: true), let cgImage = image.cgImage else { continue }
-            let value = await Task.detached(priority: .utility) {
+            let value = await Task.detached(executorPreference: BlockingWork.background, priority: .utility) {
                 SystemReadingDerivedCover.encode(cgImage, sha: cover.sha256, pixels: pixels)
             }.value
             if let value, value.data.count <= 128 * 1024 || pixels == 192 { return value }

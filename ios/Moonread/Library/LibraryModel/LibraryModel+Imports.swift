@@ -1,4 +1,5 @@
 import MoonreadCoreBindings
+import MoonreadData
 import MoonreadDataTypes
 import MoonreadLibrary
 import SwiftUI
@@ -63,7 +64,7 @@ extension LibraryModel {
         defer { scanningSharedInbox = false }
         do {
             let inbox = try source ?? ShareInbox.shared()
-            let scan = try await Task.detached { try inbox.scan() }.value
+            let scan = try await Task.detached(executorPreference: BlockingWork.background) { try inbox.scan() }.value
             guard canAcceptFileWork, sheet == nil, !filePickerPresented else { return }
             let batches = scan.batches.filter { !enqueuedSharedBatches.contains($0.directory) }
             let files = batches.flatMap { batch in

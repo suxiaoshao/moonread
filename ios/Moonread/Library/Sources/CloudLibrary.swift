@@ -645,13 +645,11 @@ private struct CloudHandoffOutcome: Sendable {
     let result: Result<Void, Error>
 }
 
-/// Blocking provider coordination stays on a GCD I/O queue, never a reader actor or cooperative pool thread.
+/// Blocking provider coordination uses a dedicated lane to keep receipt and cleanup ordered.
 private enum CloudHandoffWork {
-    private static let queue = DispatchQueue(label: "moonread.cloud-handoff.io")
+    private static let lane = BlockingWork.serial("moonread.cloud-handoff.io")
     static func run<T: Sendable>(_ body: @escaping @Sendable () throws -> T) async throws -> T {
-        try await withCheckedThrowingContinuation { continuation in
-            queue.async { continuation.resume(with: Result { try body() }) }
-        }
+        try await lane.perform(body)
     }
     static func commit(_ body: @escaping @Sendable () async throws -> Void) throws {
         let bridge = CommitResult()

@@ -1,14 +1,13 @@
 import Foundation
 import MoonreadCoreBindings
+import MoonreadData
 import MoonreadDataTypes
 
 /// Never occupy AppDataService while a provider waits for coordination or callbacks.
 private enum LibraryDeletionWork {
-    private static let queue = DispatchQueue(label: "moonread.library-delete.io")
+    private static let lane = BlockingWork.serial("moonread.library-delete.io")
     static func run(_ body: @escaping @Sendable () throws -> Void) async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            queue.async { continuation.resume(with: Result { try body() }) }
-        }
+        try await lane.perform(body)
     }
 }
 

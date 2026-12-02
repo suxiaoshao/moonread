@@ -71,6 +71,7 @@ final class RecentRestorationWork: @unchecked Sendable {
     private let contentKey: String
     private let mayDownload: Bool
     private let read = SourceDecodingRead()
+    private let lane = BlockingWork.serial("moonread.restoration", qos: .utility)
     private let service: AppDataService
     private let lock = NSLock()
     private var cancelled = false
@@ -98,7 +99,7 @@ final class RecentRestorationWork: @unchecked Sendable {
     }
     func run() async throws -> Result {
         try await withTaskCancellationHandler {
-            try await Task.detached(priority: .utility) { [self] in try await prepare() }.value
+            try await Task.detached(executorPreference: lane, priority: .utility) { [self] in try await prepare() }.value
         } onCancel: {
             cancel()
         }
@@ -161,7 +162,7 @@ final class RecentRestorationWork: @unchecked Sendable {
         }
     }
     func validateResult(_ result: Result) async throws {
-        try await Task.detached(priority: .utility) { [self] in
+        try await Task.detached(executorPreference: lane, priority: .utility) { [self] in
             try checkCancellation()
             let source = try ProtectedFileAccess.Source(bookmark: Data(candidate.shelf.bookmark), relativePath: candidate.file.relativePath)
             defer { withExtendedLifetime(source) {} }

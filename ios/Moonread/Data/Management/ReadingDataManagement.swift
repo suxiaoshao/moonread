@@ -252,7 +252,7 @@ extension AppDataService {
         }
         // Reuse the ordinary file share lifetime: the system consumes its own
         // disposable copy, never an export directory that the next export cleans.
-        return try await Task.detached(priority: .utility) {
+        return try await Task.detached(executorPreference: BlockingWork.background, priority: .utility) {
             try ShareFiles { directory in
                 let copy = directory.appendingPathComponent(url.lastPathComponent)
                 try FileManager.default.copyItem(at: url, to: copy)
@@ -279,7 +279,7 @@ extension AppDataService {
             guard revision == userCloudConfigurationRevision else { throw ReadingDataError.changed }
             try JSONEncoder().encode(manifest).write(to: stage.appendingPathComponent("manifest.json"), options: .atomic)
             let output = directory.appendingPathComponent("Moonread.moonread-backup")
-            try await Task.detached(priority: .utility) {
+            try await Task.detached(executorPreference: BlockingWork.background, priority: .utility) {
                 try Task.checkCancellation()
                 try writeBackup(stagingDirectory: stage.path, destination: output.path)
             }.value

@@ -34,8 +34,9 @@ private final class IdentityFileWork: @unchecked Sendable {
     func run(file: SourceFileSnapshot, shelf: LibraryShelf, core: ReaderIndex, includeCloud: Bool, service: AppDataService) async throws
         -> Bool
     {
-        try await withTaskCancellationHandler {
-            try await Task.detached(priority: .utility) { [self] in
+        let lane = BlockingWork.serial("moonread.full-index", qos: .utility)
+        return try await withTaskCancellationHandler {
+            try await Task.detached(executorPreference: lane, priority: .utility) { [self] in
                 try Task.checkCancellation()
                 let source = try ProtectedFileAccess.Source(bookmark: Data(shelf.bookmark), relativePath: file.relativePath)
                 defer { withExtendedLifetime(source) {} }
