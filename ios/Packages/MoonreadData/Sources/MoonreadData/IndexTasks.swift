@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import MoonreadCoreBindings
+import MoonreadDataTypes
 
 extension ReaderIndex {
     public func rebuildChapters(bookId: String) throws -> ChapterRebuild {
@@ -71,15 +72,7 @@ extension ReaderIndex {
     }
 }
 
-public struct ChapterRebuildProgress: Sendable {
-    public let fraction: Double
-    public let count: UInt64
-    public let newHeadings: [ChapterInfo]
-    public let done: Bool
-    public let cancelled: Bool
-}
-
-public final class ChapterRebuild: @unchecked Sendable {
+public final class ChapterRebuild: ChapterRebuildJob, @unchecked Sendable {
     private let index: ReaderIndex
     private let body: IndexedBookBody
     private let run = UUID().uuidString
@@ -206,7 +199,7 @@ public final class ChapterRebuild: @unchecked Sendable {
     }
 }
 
-public final class SearchJob: @unchecked Sendable {
+public final class SearchJob: ReadingSearchJob, @unchecked Sendable {
     private let index: ReaderIndex
     private let book: String
     private let body: IndexedBookBody

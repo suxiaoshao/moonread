@@ -1,6 +1,6 @@
 import Foundation
 import MoonreadCoreBindings
-import MoonreadData
+import MoonreadDataTypes
 
 /// A bounded speech unit carries the reader's existing display/source map. No
 /// normalization, indentation rule or persisted position format lives here.

@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import MoonreadCoreBindings
+import MoonreadDataTypes
 
 /// One fixed WAL snapshot supplies the target header and a bounded window of
 /// confirmed source. Only the chosen chunks cross the Rust boundary.

@@ -31,8 +31,8 @@ public struct AIReadingAccess: Sendable {
     let textRange: @Sendable (String, UInt64, UInt64) async throws -> TextRange
     let paragraph: @Sendable (String, UInt64) async throws -> TextRange
     let paragraphContaining: @Sendable (String, UInt64) async throws -> TextRange
-    let search: @Sendable (String, String, Bool, Bool, SearchRange?) async throws -> SearchJob
-    let searchBatch: @Sendable (SearchJob) async throws -> SearchBatch
+    let search: @Sendable (String, String, Bool, Bool, SearchRange?) async throws -> any ReadingSearchJob
+    let searchBatch: @Sendable (any ReadingSearchJob) async throws -> SearchBatch
     let statisticsRead: @Sendable (Int64, Int64, String?) async throws -> StatisticsRead
     let activitiesRead: @Sendable (Int64, Int64, String?) async throws -> ActivitiesRead
 
@@ -57,8 +57,8 @@ public struct AIReadingAccess: Sendable {
         textRange: @escaping @Sendable (String, UInt64, UInt64) async throws -> TextRange,
         paragraph: @escaping @Sendable (String, UInt64) async throws -> TextRange,
         paragraphContaining: @escaping @Sendable (String, UInt64) async throws -> TextRange,
-        search: @escaping @Sendable (String, String, Bool, Bool, SearchRange?) async throws -> SearchJob,
-        searchBatch: @escaping @Sendable (SearchJob) async throws -> SearchBatch,
+        search: @escaping @Sendable (String, String, Bool, Bool, SearchRange?) async throws -> any ReadingSearchJob,
+        searchBatch: @escaping @Sendable (any ReadingSearchJob) async throws -> SearchBatch,
         statisticsRead: @escaping @Sendable (Int64, Int64, String?) async throws -> StatisticsRead,
         activitiesRead: @escaping @Sendable (Int64, Int64, String?) async throws -> ActivitiesRead
     ) {

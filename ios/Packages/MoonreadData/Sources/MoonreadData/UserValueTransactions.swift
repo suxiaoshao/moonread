@@ -1,5 +1,6 @@
 import Foundation
 import MoonreadCoreBindings
+import MoonreadDataTypes
 
 extension ReaderIndex {
     public func correctChapter(

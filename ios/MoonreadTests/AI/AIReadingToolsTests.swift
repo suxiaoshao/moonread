@@ -1,5 +1,6 @@
 import AISDKProvider
 import MoonreadCoreBindings
+import MoonreadDataTypes
 import SwiftData
 import XCTest
 

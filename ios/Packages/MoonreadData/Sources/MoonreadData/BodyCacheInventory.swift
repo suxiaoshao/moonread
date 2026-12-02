@@ -1,4 +1,5 @@
 import MoonreadCoreBindings
+import MoonreadDataTypes
 
 public struct BodyCacheInventory: Sendable {
     public let lease: DataSessionLease

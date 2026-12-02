@@ -1,5 +1,4 @@
 import MoonreadCoreBindings
-import MoonreadData
 import MoonreadDataTypes
 import MoonreadDesign
 import SwiftUI
@@ -92,7 +91,7 @@ struct ChapterEditor: View {
 
 @MainActor @Observable final class ChapterRebuildModel {
     let bookID: String
-    private(set) var job: ChapterRebuild?
+    private(set) var job: (any ChapterRebuildJob)?
     var progress: ChapterRebuildProgress?
     var headings: [ChapterInfo] = []
     var applying = false
@@ -105,16 +104,16 @@ struct ChapterEditor: View {
     @ObservationIgnored private var loadingTask: Task<Void, Never>?
     private var started = false
     var canApply: Bool { job != nil && progress?.done == true && progress?.cancelled != true && !invalid && !applying }
-    @ObservationIgnored private let start: @MainActor (String) async throws -> ChapterRebuild
-    @ObservationIgnored private let advance: @MainActor (ChapterRebuild) async throws -> ChapterRebuildProgress
-    @ObservationIgnored private let preview: @MainActor (ChapterRebuild) async throws -> [ChapterInfo]
-    @ObservationIgnored private let commit: @MainActor (ChapterRebuild) async throws -> Void
+    @ObservationIgnored private let start: @MainActor (String) async throws -> any ChapterRebuildJob
+    @ObservationIgnored private let advance: @MainActor (any ChapterRebuildJob) async throws -> ChapterRebuildProgress
+    @ObservationIgnored private let preview: @MainActor (any ChapterRebuildJob) async throws -> [ChapterInfo]
+    @ObservationIgnored private let commit: @MainActor (any ChapterRebuildJob) async throws -> Void
     init(
         bookID: String, reader: any ReaderDataAccess,
-        start: (@MainActor (String) async throws -> ChapterRebuild)? = nil,
-        advance: (@MainActor (ChapterRebuild) async throws -> ChapterRebuildProgress)? = nil,
-        preview: (@MainActor (ChapterRebuild) async throws -> [ChapterInfo])? = nil,
-        commit: (@MainActor (ChapterRebuild) async throws -> Void)? = nil
+        start: (@MainActor (String) async throws -> any ChapterRebuildJob)? = nil,
+        advance: (@MainActor (any ChapterRebuildJob) async throws -> ChapterRebuildProgress)? = nil,
+        preview: (@MainActor (any ChapterRebuildJob) async throws -> [ChapterInfo])? = nil,
+        commit: (@MainActor (any ChapterRebuildJob) async throws -> Void)? = nil
     ) {
         self.bookID = bookID
         self.start = start ?? { try await reader.rebuildChapters($0) }

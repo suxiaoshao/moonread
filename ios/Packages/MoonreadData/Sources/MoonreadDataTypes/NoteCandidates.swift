@@ -1,6 +1,4 @@
 import Foundation
-import MoonreadCoreBindings
-import MoonreadDataTypes
 
 /// Ephemeral read snapshot, never a new sync or backup format.
 public struct NoteCandidates: Sendable {

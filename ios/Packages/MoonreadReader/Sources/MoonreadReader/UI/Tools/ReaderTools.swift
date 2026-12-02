@@ -1,6 +1,5 @@
 import Combine
 import MoonreadCoreBindings
-import MoonreadData
 import MoonreadDataTypes
 import MoonreadDesign
 import SwiftUI
@@ -322,7 +321,7 @@ final class ReaderToolsModel {
     private var chapterGeneration = 0
     private var chapterTask: Task<ChapterOutline, Error>?
     private var notesGeneration = 0
-    private var job: SearchJob?
+    private var job: (any ReadingSearchJob)?
     private var searchTask: Task<Void, Never>?
     let service: any ReaderDataAccess
     private var isLeaving = false

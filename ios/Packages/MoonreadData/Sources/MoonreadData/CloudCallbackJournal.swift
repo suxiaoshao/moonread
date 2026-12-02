@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import MoonreadCoreBindings
+import MoonreadDataTypes
 
 /// One journal per engine lifetime. CKSyncEngine delivers events in order;
 /// callers must await each event's commit before accepting its state update.

@@ -63,7 +63,7 @@ extension AppDataService {
         _ = try parseSha256(value: sha)
         return try await fixedReaderRead { try $0.aiMarks(sha: sha) }
     }
-    func aiSearchBatch(_ job: SearchJob) throws -> SearchBatch { try job.nextBatch() }
+    func aiSearchBatch(_ job: any ReadingSearchJob) throws -> SearchBatch { try job.nextBatch() }
     /// Uses the same import lease as readers, without setting preferred source/position
     /// or starting a ReadingActivityRecorder. Cancellation releases only this waiter.
     func aiPrepare(_ file: SourceFile) async throws -> ReadingLease {

@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import MoonreadDataTypes
 
 public enum StorageCategory: String, CaseIterable, Identifiable, Sendable {
     case books, database, work, old, app, other
