@@ -168,6 +168,11 @@ import XCTest
         waitUntil { self.anchor() == saved }
     }
     func testColdLaunchResumesReaderAndDefersToExplicitDestination() {
+        func background() {
+            XCUIDevice.shared.press(.home)
+            waitUntil { self.app.state == .runningBackground || self.app.state == .runningBackgroundSuspended }
+        }
+
         launch()
         shelf()
         open()
@@ -177,16 +182,16 @@ import XCTest
         ready(app.buttons["continueFromHere"]).tap()
         let saved = anchor()
 
-        XCUIDevice.shared.press(.home)
+        background()
         app.activate()
         XCTAssertEqual(anchor(), saved)
-        XCUIDevice.shared.press(.home)
+        background()
         app.terminate()
         app.launch()
         readableBody()
         waitUntil { self.anchor() == saved }
 
-        XCUIDevice.shared.press(.home)
+        background()
         app.terminate()
         app.open(URL(string: "moonread://reading/statistics")!)
         let statistics = ready(app.tabBars.buttons["统计"])
