@@ -127,7 +127,9 @@ final class AIConversationMigrationTests: AIRepositoryFixture {
         let (suite, defaults) = defaults(for: url)
         let legacy = legacyURL(for: url)
         let fixture = try writeV2(at: legacy)
-        let originalBytes = try Data(contentsOf: legacy)
+        let toolNameKey = marker(for: url)
+        let oldToolNameVersion = AIToolNameMigration.version - 1
+        defaults.set(oldToolNameVersion, forKey: toolNameKey)
         do {
             _ = try await AIRepository.open(url: url, defaultsSuite: suite) { page in
                 if case .entries = page { throw Interruption.afterFirstEntryPage }
@@ -143,19 +145,38 @@ final class AIConversationMigrationTests: AIRepositoryFixture {
                 XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM \(table)"), 0, table)
             }
         }
-        XCTAssertEqual(try Data(contentsOf: legacy), originalBytes)
-        XCTAssertNil(defaults.object(forKey: marker(for: url)))
+        XCTAssertEqual(defaults.object(forKey: toolNameKey) as? Int, oldToolNameVersion)
+        // A WAL checkpoint can change the main file's bytes while preserving its records.
         try autoreleasepool {
             let schema = Schema(versionedSchema: AIConversationSchemaV2.self)
             let container = try ModelContainer(
                 for: schema, configurations: [ModelConfiguration(schema: schema, url: legacy, allowsSave: false, cloudKitDatabase: .none)])
             let context = ModelContext(container)
-            XCTAssertEqual(try context.fetchCount(FetchDescriptor<AIConversationRecord>()), 4)
-            XCTAssertEqual(try context.fetchCount(FetchDescriptor<AIAgentHeadRecord>()), 4)
-            XCTAssertEqual(try context.fetchCount(FetchDescriptor<AIAgentEntryRecord>()), 121)
-            XCTAssertEqual(try context.fetchCount(FetchDescriptor<AIAssetRecord>()), 1)
-            let source = try context.fetch(FetchDescriptor<AIAgentEntryRecord>(predicate: #Predicate { $0.sequence == 119 })).first
-            XCTAssertEqual(source?.payload, fixture.entries.last?.payload)
+            let sessions = try context.fetch(FetchDescriptor<AIConversationRecord>(sortBy: [SortDescriptor(\.id)]))
+            let expectedSessions = fixture.sessions.sorted { $0.id < $1.id }
+            XCTAssertEqual(sessions.map(\.id), expectedSessions.map(\.id))
+            XCTAssertEqual(sessions.map(\.title), expectedSessions.map(\.title))
+            XCTAssertEqual(sessions.map(\.updated), expectedSessions.map(\.updated))
+            XCTAssertEqual(sessions.map(\.allowsAutomaticTitle), expectedSessions.map(\.allowsAutomaticTitle))
+
+            let heads = try context.fetch(FetchDescriptor<AIAgentHeadRecord>())
+            XCTAssertEqual(heads.map(\.conversationID).sorted(), fixture.heads.keys.sorted())
+            for head in heads {
+                XCTAssertEqual(head.payload, fixture.heads[head.conversationID])
+            }
+
+            let entries = try context.fetch(FetchDescriptor<AIAgentEntryRecord>(sortBy: [SortDescriptor(\.sequence)]))
+            XCTAssertEqual(entries.count, fixture.entries.count + 1)
+            let automatic = entries.filter { $0.conversationID == "automatic" }
+            XCTAssertEqual(automatic.map(\.sequence), Array(fixture.entries.indices))
+            XCTAssertEqual(automatic.map(\.payload), fixture.entries.map(\.payload))
+            XCTAssertEqual(automatic.map(\.searchText), fixture.entries.map(\.searchText))
+            let firstQuestion = try XCTUnwrap(entries.first(where: { $0.conversationID == "legacy-title" && $0.sequence == 0 }))
+            XCTAssertEqual(firstQuestion.payload, fixture.legacyTitlePayload)
+
+            let assets = try context.fetch(FetchDescriptor<AIAssetRecord>())
+            XCTAssertEqual(assets.map(\.id), ["v2-image"])
+            XCTAssertEqual(assets.first?.bytes, fixture.asset)
         }
         let repository = try await AIRepository.open(url: url, defaultsSuite: suite)
         let history = try await repository.history("automatic", limit: nil)
@@ -309,6 +330,7 @@ final class AIConversationMigrationTests: AIRepositoryFixture {
         var sessions: [AISessionValue] = []
         var heads: [String: Data] = [:]
         var entries: [(payload: Data, searchText: String)] = []
+        var legacyTitlePayload: Data?
         var asset: Data
     }
 
@@ -332,7 +354,9 @@ final class AIConversationMigrationTests: AIRepositoryFixture {
             context.insert(row)
             fixture.sessions.append(value)
             if id == "legacy-title" {
-                context.insert(try AIAgentEntryRecord(id, question("V2 first question"), session: row))
+                let record = try AIAgentEntryRecord(id, question("V2 first question"), session: row)
+                fixture.legacyTitlePayload = record.payload
+                context.insert(record)
             }
             var head = AIAgentHead(currentTurn: "first")
             if id == "automatic" {
