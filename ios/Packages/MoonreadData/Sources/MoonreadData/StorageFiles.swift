@@ -1,5 +1,5 @@
-import MoonreadCoreBindings
 import Foundation
+import MoonreadCoreBindings
 
 public struct StorageFile: Hashable, Sendable {
     public let url: URL
@@ -15,11 +15,13 @@ public struct StorageFile: Hashable, Sendable {
             guard values.isRegularFile == true, values.isSymbolicLink != true else { return nil }
             let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
             guard let size = attrs[.size] as? NSNumber, let device = attrs[.systemNumber] as? NSNumber,
-                  let inode = attrs[.systemFileNumber] as? NSNumber, let modified = attrs[.modificationDate] as? Date else {
+                let inode = attrs[.systemFileNumber] as? NSNumber, let modified = attrs[.modificationDate] as? Date
+            else {
                 throw CocoaError(.fileReadUnknown)
             }
-            return .init(url: url.standardizedFileURL, bytes: size.uint64Value, device: device.uint64Value,
-                         inode: inode.uint64Value, modified: modified)
+            return .init(
+                url: url.standardizedFileURL, bytes: size.uint64Value, device: device.uint64Value,
+                inode: inode.uint64Value, modified: modified)
         } catch let error as CocoaError where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile {
             return nil
         }
@@ -40,8 +42,7 @@ public struct StorageFile: Hashable, Sendable {
         var work = try children(of: root), files: [Self] = []
         while let url = work.popLast() {
             try Task.checkCancellation()
-            if let file = try file(at: url) { files.append(file) }
-            else { work += try children(of: url) }
+            if let file = try file(at: url) { files.append(file) } else { work += try children(of: url) }
         }
         return files
     }

@@ -9,8 +9,10 @@ struct StatisticsDayView: View {
     let loading: (CGFloat, Bool) -> AnyView
     @State private var model: StatisticsModel
 
-    init(route: StatisticsDayRoute, theme: StatisticsAppearance, source: StatisticsDataSource,
-         loading: @escaping (CGFloat, Bool) -> AnyView) {
+    init(
+        route: StatisticsDayRoute, theme: StatisticsAppearance, source: StatisticsDataSource,
+        loading: @escaping (CGFloat, Bool) -> AnyView
+    ) {
         self.route = route
         self.theme = theme
         self.source = source
@@ -19,8 +21,9 @@ struct StatisticsDayView: View {
     }
 
     private var scope: StatisticsModel.Scope {
-        .init(bounds: route.day...route.day, target: route.book.map { .book(.record(key: $0)) },
-              cumulativeLast: nil, purpose: .activities)
+        .init(
+            bounds: route.day...route.day, target: route.book.map { .book(.record(key: $0)) },
+            cumulativeLast: nil, purpose: .activities)
     }
     private var state: StatisticsModel.State { model.state(scope) }
     private var spans: [StatisticsSpan] { state.spans }
@@ -32,7 +35,8 @@ struct StatisticsDayView: View {
         GeometryReader { geometry in
             ScrollView {
                 let wide = geometry.size.width >= 760
-                let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 28)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 24))
+                let layout =
+                    wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 28)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 24))
                 layout {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(StatisticsDates.dateLabel(route.day, full: true)).font(.title.weight(.semibold))
@@ -41,8 +45,11 @@ struct StatisticsDayView: View {
                     }.frame(width: wide ? min(360, geometry.size.width * 0.4) : nil)
                         .frame(maxWidth: wide ? nil : .infinity, alignment: .leading)
                     if !spans.isEmpty {
-                        VStack(alignment: .leading, spacing: 24) { summary; sessions }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 24) {
+                            summary
+                            sessions
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }.padding([.horizontal, .top], 20).padding(.bottom).frame(maxWidth: 1200).frame(maxWidth: .infinity)
             }
@@ -54,14 +61,19 @@ struct StatisticsDayView: View {
                 if let error {
                     ContentUnavailableView {
                         Label("暂时无法读取统计", systemImage: "exclamationmark.circle")
-                    } description: { Text(error).foregroundStyle(Color(uiColor: theme.secondary)) } actions: {
+                    } description: {
+                        Text(error).foregroundStyle(Color(uiColor: theme.secondary))
+                    } actions: {
                         Button("重试") { model.restartObservation() }.buttonStyle(theme.prominentButton)
                     }
-                } else if !loaded { loading(24, true) }
-                else {
+                } else if !loaded {
+                    loading(24, true)
+                } else {
                     ContentUnavailableView {
                         Label(compatibilityNotice == nil ? "这天没有阅读记录" : "部分统计暂不可用", systemImage: "book.closed")
-                    } description: { if let compatibilityNotice { Text(compatibilityNotice).foregroundStyle(Color(uiColor: theme.secondary)) } }
+                    } description: {
+                        if let compatibilityNotice { Text(compatibilityNotice).foregroundStyle(Color(uiColor: theme.secondary)) }
+                    }
                 }
             }
         }
@@ -88,7 +100,10 @@ struct StatisticsDayView: View {
             Text("阅读时段").font(.headline).foregroundStyle(Color(uiColor: theme.secondary))
             VStack(spacing: 0) {
                 ForEach(spans.reversed()) { span in
-                    ReadingSessionRow(span: span, showBook: route.book == nil, theme: theme, delete: source.delete, errorMessage: { source.describeError($0).message }).padding(16)
+                    ReadingSessionRow(
+                        span: span, showBook: route.book == nil, theme: theme, delete: source.delete,
+                        errorMessage: { source.describeError($0).message }
+                    ).padding(16)
                     if span.id != spans.first?.id { theme.divider }
                 }
             }.background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 18))

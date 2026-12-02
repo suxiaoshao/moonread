@@ -1,5 +1,5 @@
-import MoonreadDataTypes
 import MoonreadCoreBindings
+import MoonreadDataTypes
 import SwiftUI
 
 /// App-wide reader preferences. Views and reading sessions never keep writable copies.
@@ -46,8 +46,7 @@ public final class ReaderSettingsStore {
             // Finish the in-flight write, then persist the newest pending edit.
             while let next = pending {
                 pending = nil
-                do { try await persist(next) }
-                catch { self.error = ReaderMessages.error(error) }
+                do { try await persist(next) } catch { self.error = ReaderMessages.error(error) }
             }
         }
     }
@@ -57,7 +56,10 @@ public final class ReaderSettingsStore {
     public func selectFont(_ choice: ReaderFontChoice) async throws {
         guard !fontSaving else { throw ReaderFontFailure.busy }
         fontSaving = true
-        defer { fontSaving = false; startPendingWrite() }
+        defer {
+            fontSaving = false
+            startPendingWrite()
+        }
         await flush()
         var next = value ?? defaultReaderSettings()
         next.setFontChoice(choice)
@@ -69,7 +71,9 @@ public final class ReaderSettingsStore {
         refreshBuiltinFonts()
     }
 
-    public func selectBuiltinFont(_ font: ReaderFont, fonts: ReaderBuiltinFonts = .shared, progress: (Double) -> Void = { _ in }) async throws {
+    public func selectBuiltinFont(_ font: ReaderFont, fonts: ReaderBuiltinFonts = .shared, progress: (Double) -> Void = { _ in })
+        async throws
+    {
         try await fonts.prepare(font, progress: progress)
         try Task.checkCancellation()
         try await selectFont(.builtin(font: font))

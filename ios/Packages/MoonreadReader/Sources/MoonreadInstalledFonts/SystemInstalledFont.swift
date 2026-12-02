@@ -11,5 +11,8 @@ public enum SystemInstalledFont {
         var glyphs = [CGGlyph](repeating: 0, count: characters.count)
         return CTFontGetGlyphsForCharacters(font as CTFont, characters, &glyphs, characters.count) ? font : nil
     }
-    public static var coverFace: String { lookup(songtiName, size: 20)?.fontName ?? (UIFont(name: "PingFangSC-Medium", size: 20) ?? UIFont.systemFont(ofSize: 20, weight: .medium)).fontName }
+    public static var coverFace: String {
+        lookup(songtiName, size: 20)?.fontName
+            ?? (UIFont(name: "PingFangSC-Medium", size: 20) ?? UIFont.systemFont(ofSize: 20, weight: .medium)).fontName
+    }
 }

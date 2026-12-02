@@ -3,7 +3,9 @@ import MoonreadData
 import MoonreadDesign
 import SwiftUI
 
-public struct LibraryHomePage<Route: Hashable, Resume: View, Recovery: View, Shelves: View, Saved: View, Recent: View, Tip: View, DebugToolbar: View>: View {
+public struct LibraryHomePage<
+    Route: Hashable, Resume: View, Recovery: View, Shelves: View, Saved: View, Recent: View, Tip: View, DebugToolbar: View
+>: View {
     @Binding var homeSections: LibraryHomeSections
     let layout: LibraryLayout
     let recents: [LibraryEntry]
@@ -33,15 +35,18 @@ public struct LibraryHomePage<Route: Hashable, Resume: View, Recovery: View, She
     @AccessibilityFocusState(for: .voiceOver) private var actionsFocused: Bool
     @Environment(\.theme) private var theme
 
-    public init(homeSections: Binding<LibraryHomeSections>, layout: LibraryLayout, recents: [LibraryEntry],
-                recentFailure: String?, hasSavedFilters: Bool, ready: Bool, error: String?, processingFiles: Bool,
-                hasShelves: Bool, loading: UUID?, immediate: Bool, detent: PresentationDetent, recentRoute: Route,
-                load: @escaping () async -> Void, refresh: @escaping () async -> Void, retryRecent: @escaping () -> Void,
-                importNovels: @escaping () -> Void, addShelf: @escaping () -> Void,
-                @ViewBuilder resume: @escaping (LibraryEntry) -> Resume,
-                @ViewBuilder recovery: @escaping () -> Recovery, @ViewBuilder shelves: @escaping () -> Shelves, @ViewBuilder saved: @escaping () -> Saved,
-                @ViewBuilder recent: @escaping (LibraryEntry, LibraryLayout) -> Recent,
-                @ViewBuilder tip: @escaping () -> Tip, @ViewBuilder debugToolbar: @escaping () -> DebugToolbar) {
+    public init(
+        homeSections: Binding<LibraryHomeSections>, layout: LibraryLayout, recents: [LibraryEntry],
+        recentFailure: String?, hasSavedFilters: Bool, ready: Bool, error: String?, processingFiles: Bool,
+        hasShelves: Bool, loading: UUID?, immediate: Bool, detent: PresentationDetent, recentRoute: Route,
+        load: @escaping () async -> Void, refresh: @escaping () async -> Void, retryRecent: @escaping () -> Void,
+        importNovels: @escaping () -> Void, addShelf: @escaping () -> Void,
+        @ViewBuilder resume: @escaping (LibraryEntry) -> Resume,
+        @ViewBuilder recovery: @escaping () -> Recovery, @ViewBuilder shelves: @escaping () -> Shelves,
+        @ViewBuilder saved: @escaping () -> Saved,
+        @ViewBuilder recent: @escaping (LibraryEntry, LibraryLayout) -> Recent,
+        @ViewBuilder tip: @escaping () -> Tip, @ViewBuilder debugToolbar: @escaping () -> DebugToolbar
+    ) {
         _homeSections = homeSections
         self.layout = layout
         self.recents = recents
@@ -96,14 +101,22 @@ public struct LibraryHomePage<Route: Hashable, Resume: View, Recovery: View, She
     public var body: some View {
         Group {
             if ready {
-                LibraryHomeLayout(enabledSections: enabledSections, showsSection: showsSection,
-                                  editHome: { editingHome = true },
-                                  refresh: refresh,
-                                  section: homeSection)
+                LibraryHomeLayout(
+                    enabledSections: enabledSections, showsSection: showsSection,
+                    editHome: { editingHome = true },
+                    refresh: refresh,
+                    section: homeSection)
+            } else if let error = error {
+                ContentUnavailableView {
+                    Label("暂时无法加载书架", systemImage: "books.vertical")
+                } description: {
+                    Text(error)
+                } actions: {
+                    Button("重试") { Task { await load() } }
+                }
+            } else {
+                ProgressView("正在加载书架").frame(maxWidth: .infinity, maxHeight: .infinity).themedPage()
             }
-            else if let error = error {
-                ContentUnavailableView { Label("暂时无法加载书架", systemImage: "books.vertical") } description: { Text(error) } actions: { Button("重试") { Task { await load() } } }
-            } else { ProgressView("正在加载书架").frame(maxWidth: .infinity, maxHeight: .infinity).themedPage() }
         }
         .navigationTitle("书架").navigationBarTitleDisplayMode(.large)
         .background(Color(uiColor: theme.canvas).ignoresSafeArea(.container))
@@ -134,8 +147,10 @@ public struct LibraryHomePage<Route: Hashable, Resume: View, Recovery: View, She
         .modifier(LibraryFileActivity(active: processingFiles))
         .safeAreaInset(edge: .top, spacing: 0) { if !enabledSections.isEmpty { tip() } }
         .task { await load() }
-        .modifier(PageLoadingOverlay(request: loading, hasContent: hasShelves,
-                                     label: "正在加载书架", immediate: immediate))
+        .modifier(
+            PageLoadingOverlay(
+                request: loading, hasContent: hasShelves,
+                label: "正在加载书架", immediate: immediate))
     }
 
     private func homeSection(_ section: LibraryHomeSection) -> some View {
@@ -191,8 +206,13 @@ public struct LibraryHomePage<Route: Hashable, Resume: View, Recovery: View, She
             Text(title).font(.headline).foregroundStyle(Color(uiColor: theme.ink))
             Spacer()
             if showsAll {
-                NavigationLink(value: recentRoute) { HStack(spacing: 4) { Text("查看全部"); Image(systemName: "chevron.right") }.font(.subheadline) }
-                    .foregroundStyle(Color(uiColor: theme.accent)).accessibilityIdentifier("allRecents")
+                NavigationLink(value: recentRoute) {
+                    HStack(spacing: 4) {
+                        Text("查看全部")
+                        Image(systemName: "chevron.right")
+                    }.font(.subheadline)
+                }
+                .foregroundStyle(Color(uiColor: theme.accent)).accessibilityIdentifier("allRecents")
             }
         }
         .textCase(nil).accessibilityElement(children: .contain)
@@ -248,10 +268,13 @@ public struct ContinueReadingRow<Cover: View>: View {
         }
         .buttonStyle(ContinueReadingButtonStyle())
         .accessibilityLabel(Text("\(Text("继续阅读"))，\(entry.title)"))
-        .accessibilityValue(Text(verbatim: [
-            entry.chapterTitle, progress, lastRead,
-            entry.needsDownload ? String(localized: "待下载") : nil,
-        ].compactMap { $0 }.joined(separator: ", ")))
+        .accessibilityValue(
+            Text(
+                verbatim: [
+                    entry.chapterTitle, progress, lastRead,
+                    entry.needsDownload ? String(localized: "待下载") : nil,
+                ].compactMap { $0 }.joined(separator: ", "))
+        )
         .accessibilityIdentifier("library-file-\(entry.name)")
     }
 }

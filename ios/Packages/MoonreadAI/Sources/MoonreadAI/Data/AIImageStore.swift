@@ -30,16 +30,28 @@ public actor AIImageStore {
     private var prepared: [String: [String: AIStagedAsset]] = [:]
     private var draftInputs: [String: [String: AIStagedAsset]] = [:]
     private var closed: Set<String> = []
-    public func bind(_ owner: String, repository: AIRepository) { repositories[owner] = repository; closed.remove(owner) }
+    public func bind(_ owner: String, repository: AIRepository) {
+        repositories[owner] = repository
+        closed.remove(owner)
+    }
     public func close(_ owner: String) { closed.insert(owner) }
     public func reopen(_ owner: String) { closed.remove(owner) }
-    public func forget(_ owner: String) { repositories[owner] = nil; prepared[owner] = nil; draftInputs[owner] = nil; closed.remove(owner) }
+    public func forget(_ owner: String) {
+        repositories[owner] = nil
+        prepared[owner] = nil
+        draftInputs[owner] = nil
+        closed.remove(owner)
+    }
     private func preparedAsset(_ data: Data, owner: String) throws -> AIStagedAsset {
         guard repositories[owner] != nil, !closed.contains(owner) else { throw AIToolError("not_found") }
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCache: false] as CFDictionary), image.width > 0, image.height > 0 else { throw AIToolError("invalid_response") }
+            let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCache: false] as CFDictionary), image.width > 0,
+            image.height > 0
+        else { throw AIToolError("invalid_response") }
         let type = CGImageSourceGetType(source).flatMap { UTType($0 as String) }
-        let attachment = AIImageAttachment(attachmentRef: UUID().uuidString, mimeType: type?.preferredMIMEType ?? "application/octet-stream", width: image.width, height: image.height)
+        let attachment = AIImageAttachment(
+            attachmentRef: UUID().uuidString, mimeType: type?.preferredMIMEType ?? "application/octet-stream", width: image.width,
+            height: image.height)
         return .init(sessionID: owner, attachment: attachment, bytes: data)
     }
     public func save(_ data: Data, owner: String) throws -> AIImageAttachment {
@@ -53,8 +65,15 @@ public actor AIImageStore {
         guard repositories[asset.sessionID] != nil, !closed.contains(asset.sessionID) else { throw AIToolError("not_found") }
         draftInputs[asset.sessionID, default: [:]][asset.attachment.id] = asset
     }
-    public func staged(owner: String, refs: Set<String>) -> [AIStagedAsset] { refs.compactMap { prepared[owner]?[$0] ?? draftInputs[owner]?[$0] } }
-    public func didCommit(owner: String, refs: Set<String>) { for id in refs { prepared[owner]?[id] = nil; draftInputs[owner]?[id] = nil } }
+    public func staged(owner: String, refs: Set<String>) -> [AIStagedAsset] {
+        refs.compactMap { prepared[owner]?[$0] ?? draftInputs[owner]?[$0] }
+    }
+    public func didCommit(owner: String, refs: Set<String>) {
+        for id in refs {
+            prepared[owner]?[id] = nil
+            draftInputs[owner]?[id] = nil
+        }
+    }
     public func discardStaged(owner: String, refs: Set<String>) { for id in refs { prepared[owner]?[id] = nil } }
     public func discardStaged(owner: String, retaining refs: Set<String> = []) {
         prepared[owner] = prepared[owner]?.filter { refs.contains($0.key) }

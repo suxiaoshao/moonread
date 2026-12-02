@@ -1,7 +1,7 @@
-import MoonreadDataTypes
-import MoonreadData
-import MoonreadCoreBindings
 import Foundation
+import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDataTypes
 import SwiftUI
 
 /// Serialize writes once; failed batches are discarded, never retried.
@@ -9,7 +9,10 @@ import SwiftUI
 public final class StatisticsWriter {
     public static let shared = StatisticsWriter()
     private let save: @MainActor (ReadingSegmentBatch, ReadingLease) async throws -> Void
-    private struct Write { var batch: ReadingSegmentBatch; let lease: ReadingLease }
+    private struct Write {
+        var batch: ReadingSegmentBatch
+        let lease: ReadingLease
+    }
     private var queued = [Write]()
     private var task: Task<Void, Never>?
     public private(set) var error: String?
@@ -33,18 +36,22 @@ public final class StatisticsWriter {
             var updates = queued[last].batch.values
             for value in values {
                 if let existing = updates.last, existing.header.id == value.header.id,
-                   existing.header.revision < value.header.revision, !existing.header.sealed {
+                    existing.header.revision < value.header.revision, !existing.header.sealed
+                {
                     updates[updates.count - 1] = value
-                } else { updates.append(value) }
+                } else {
+                    updates.append(value)
+                }
             }
             queued[last].batch = .init(bookID: batch.bookID, values: updates, generation: generation, admission: batch.admission)
-        } else { queued.append(.init(batch: batch, lease: lease)) }
+        } else {
+            queued.append(.init(batch: batch, lease: lease))
+        }
         guard task == nil else { return }
         task = Task { [self] in
             while !queued.isEmpty {
                 let work = queued.removeFirst()
-                do { try await save(work.batch, work.lease) }
-                catch { report(error) }
+                do { try await save(work.batch, work.lease) } catch { report(error) }
                 withExtendedLifetime(work.lease) {}
             }
             task = nil
@@ -58,20 +65,20 @@ struct ReadingActivityTime {
     let uptime: TimeInterval
     let date: Date
     #if DEBUG
-    private static let fixtureStart = ProcessInfo.processInfo.systemUptime
-    private static let acceleratedFixture: Bool = {
-        let args = ProcessInfo.processInfo.arguments
-        return args.contains("--ui-testing") && args.contains("--ui-test-session") && args.contains("--ui-test-review-prompt")
-    }()
+        private static let fixtureStart = ProcessInfo.processInfo.systemUptime
+        private static let acceleratedFixture: Bool = {
+            let args = ProcessInfo.processInfo.arguments
+            return args.contains("--ui-testing") && args.contains("--ui-test-session") && args.contains("--ui-test-review-prompt")
+        }()
     #endif
     static func current() -> Self {
         let uptime = ProcessInfo.processInfo.systemUptime, date = Date()
         #if DEBUG
-        if acceleratedFixture {
-            // Only the isolated UI fixture advances time; it still obeys idle,
-            // foreground and body-readability rules and must leave normally.
-            return Self(uptime: uptime * 60, date: date.addingTimeInterval((uptime - fixtureStart) * 59))
-        }
+            if acceleratedFixture {
+                // Only the isolated UI fixture advances time; it still obeys idle,
+                // foreground and body-readability rules and must leave normally.
+                return Self(uptime: uptime * 60, date: date.addingTimeInterval((uptime - fixtureStart) * 59))
+            }
         #endif
         return Self(uptime: uptime, date: date)
     }
@@ -101,12 +108,21 @@ public final class ReadingActivityRecorder {
     private var range: (UInt64, UInt64) = (0, 0)
     private(set) var effectiveReadingMilliseconds: UInt64 = 0
 
-    convenience init(writer: StatisticsWriter = .shared, preferences: @escaping @MainActor () async throws -> StatisticsPreferences) { self.init(writer: writer, time: { .current() }, preferences: preferences) }
+    convenience init(writer: StatisticsWriter = .shared, preferences: @escaping @MainActor () async throws -> StatisticsPreferences) {
+        self.init(writer: writer, time: { .current() }, preferences: preferences)
+    }
 
-    init(writer: StatisticsWriter, time: @escaping @MainActor () -> ReadingActivityTime,
-         captureAuthor: @escaping @MainActor (ReadingLease) async throws -> ReadingSegmentAuthor = { try await $0.service.readingSegmentAuthor($0) },
-         preferences: @escaping @MainActor () async throws -> StatisticsPreferences) {
-        self.writer = writer; self.time = time; self.preferences = preferences; self.captureAuthor = captureAuthor
+    init(
+        writer: StatisticsWriter, time: @escaping @MainActor () -> ReadingActivityTime,
+        captureAuthor: @escaping @MainActor (ReadingLease) async throws -> ReadingSegmentAuthor = {
+            try await $0.service.readingSegmentAuthor($0)
+        },
+        preferences: @escaping @MainActor () async throws -> StatisticsPreferences
+    ) {
+        self.writer = writer
+        self.time = time
+        self.preferences = preferences
+        self.captureAuthor = captureAuthor
     }
 
     /// Invalidates suspended starts before the next attempt is scheduled.
@@ -114,7 +130,12 @@ public final class ReadingActivityRecorder {
         guard !stopped else { return }
         visibility = ReaderStatisticsVisibility(body: false)
         endVisit()
-        timer?.cancel(); timer = nil; clock = nil; author = nil; lease = nil; viewport = nil
+        timer?.cancel()
+        timer = nil
+        clock = nil
+        author = nil
+        lease = nil
+        viewport = nil
         startToken = attempt
     }
 
@@ -126,9 +147,14 @@ public final class ReadingActivityRecorder {
             let value = try await preferences()
             ReaderOpenDiagnostics.mark(attempt, "statisticsPreferences.mainResumed")
             guard !stopped, !Task.isCancelled, startToken == attempt else { return }
-            if Self.owner !== self { Self.owner?.stop(); Self.owner = self }
-            self.lease = lease; self.viewport = viewport
-            enabled = value.enabled; generation = value.generation
+            if Self.owner !== self {
+                Self.owner?.stop()
+                Self.owner = self
+            }
+            self.lease = lease
+            self.viewport = viewport
+            enabled = value.enabled
+            generation = value.generation
             // No clock exists while preferences are loading: never backdate reading.
             author = capture
             resetClock(newSession: false)
@@ -148,7 +174,8 @@ public final class ReadingActivityRecorder {
     var hasSamplingTimer: Bool { timer != nil }
 
     func update(visibility: ReaderStatisticsVisibility, preview: Bool) {
-        self.visibility = visibility; self.preview = preview
+        self.visibility = visibility
+        self.preview = preview
         sample()
     }
 
@@ -177,7 +204,10 @@ public final class ReadingActivityRecorder {
                 let step = try breakReadingSegmentVisit(previous: previous, nextVisitId: UUID().uuidString.lowercased())
                 clock = step.next
                 values += step.segmentUpdates
-            } catch { writer.report(error); resetClock() }
+            } catch {
+                writer.report(error)
+                resetClock()
+            }
         }
         if enqueue { writer.enqueue(values, generation: generation, lease: lease) }
         return values
@@ -197,9 +227,10 @@ public final class ReadingActivityRecorder {
         let current = owner?.lease?.service === service ? owner : nil
         let lease = current?.lease
         let values = current?.endVisit(enqueue: false) ?? []
-        let batch = if let current, let lease, !values.isEmpty {
-            ReadingSegmentBatch(bookID: lease.id, values: values, generation: current.generation, admission: lease.writeAdmission)
-        } else { nil as ReadingSegmentBatch? }
+        let batch =
+            if let current, let lease, !values.isEmpty {
+                ReadingSegmentBatch(bookID: lease.id, values: values, generation: current.generation, admission: lease.writeAdmission)
+            } else { nil as ReadingSegmentBatch? }
         mutation = id
         // Join already accepted writes outside the user's operation gate.
         await (current?.writer ?? .shared).drain()
@@ -210,21 +241,29 @@ public final class ReadingActivityRecorder {
         guard mutation == id else { return }
         mutation = nil
         guard let owner, !owner.stopped else { return }
-        if let preferences { owner.enabled = preferences.enabled; owner.generation = preferences.generation }
+        if let preferences {
+            owner.enabled = preferences.enabled
+            owner.generation = preferences.generation
+        }
         owner.resetClock()
         owner.sample()
     }
 
     private func resetClock(newSession: Bool = true) {
         guard var author else { return }
-        if newSession { author.sessionId = UUID().uuidString.lowercased(); self.author = author }
-        do { clock = try beginReadingSegment(author: author, visitId: UUID().uuidString.lowercased(), limits: readingSegmentLimits()) }
-        catch { writer.report(error) }
+        if newSession {
+            author.sessionId = UUID().uuidString.lowercased()
+            self.author = author
+        }
+        do {
+            clock = try beginReadingSegment(author: author, visitId: UUID().uuidString.lowercased(), limits: readingSegmentLimits())
+        } catch { writer.report(error) }
     }
 
     func bodyReadable(through readerViewport: ReadingViewportAccess? = nil) -> Bool {
-        visibility.isReadable(nativeTaskPresented: (readerViewport ?? viewport)?.hasBlockingPresentation(
-            allowingReaderAccessory: visibility.readerAccessoryPresented) ?? false)
+        visibility.isReadable(
+            nativeTaskPresented: (readerViewport ?? viewport)?.hasBlockingPresentation(
+                allowingReaderAccessory: visibility.readerAccessoryPresented) ?? false)
     }
 
     func sample(interaction: Bool = false, capture: Bool = true) {
@@ -237,37 +276,52 @@ public final class ReadingActivityRecorder {
         let visible = capture ? viewport?.statisticsRange() : (range.1 > range.0 ? range : nil)
         if capture, let visible { range = visible }
         let instant = time(), now = instant.date
-        clock = nil // Rust consumes the prior state, including on failure.
+        clock = nil  // Rust consumes the prior state, including on failure.
         do {
-            let step = try advanceReadingSegment(previous: previous, moment: ReadingMoment(
-                monotonicMs: UInt64(instant.uptime * 1000),
-                unixMs: Int64(now.timeIntervalSince1970 * 1000),
-                utcOffsetSeconds: Int32(TimeZone.current.secondsFromGMT(for: now)),
-                readable: enabled && bodyReadable() && visible != nil,
-                interaction: interaction, automaticMoving: viewport?.controller?.autoReading?.running == true,
-                automaticMilliseconds: viewport?.controller?.autoReading?.milliseconds ?? 0, preview: preview,
-                startUtf8: range.0, endUtf8: range.1),
+            let step = try advanceReadingSegment(
+                previous: previous,
+                moment: ReadingMoment(
+                    monotonicMs: UInt64(instant.uptime * 1000),
+                    unixMs: Int64(now.timeIntervalSince1970 * 1000),
+                    utcOffsetSeconds: Int32(TimeZone.current.secondsFromGMT(for: now)),
+                    readable: enabled && bodyReadable() && visible != nil,
+                    interaction: interaction, automaticMoving: viewport?.controller?.autoReading?.running == true,
+                    automaticMilliseconds: viewport?.controller?.autoReading?.milliseconds ?? 0, preview: preview,
+                    startUtf8: range.0, endUtf8: range.1),
                 segmentSeed: UUID().uuidString.lowercased(), nextVisitId: UUID().uuidString.lowercased())
             clock = step.next
             effectiveReadingMilliseconds += step.chargedDeltaMs
             return step.segmentUpdates
-        } catch { writer.report(error); resetClock(); return [] }
+        } catch {
+            writer.report(error)
+            resetClock()
+            return []
+        }
     }
 
     func reloadPreferences() async {
         let token = startToken
         guard let preferences = try? await preferences(), !stopped, !Task.isCancelled, startToken == token,
-              Self.mutation == nil, preferences.enabled != enabled || preferences.generation != generation else { return }
-        enabled = preferences.enabled; generation = preferences.generation
+            Self.mutation == nil, preferences.enabled != enabled || preferences.generation != generation
+        else { return }
+        enabled = preferences.enabled
+        generation = preferences.generation
         resetClock()
         sample()
     }
 
     func stop() {
         guard !stopped else { return }
-        visibility = ReaderStatisticsVisibility(body: false); endVisit(); stopped = true
+        visibility = ReaderStatisticsVisibility(body: false)
+        endVisit()
+        stopped = true
         startToken = nil
-        timer?.cancel(); timer = nil; clock = nil; author = nil; lease = nil; viewport = nil
+        timer?.cancel()
+        timer = nil
+        clock = nil
+        author = nil
+        lease = nil
+        viewport = nil
     }
 }
 

@@ -1,5 +1,5 @@
-import MoonreadCoreBindings
 import Foundation
+import MoonreadCoreBindings
 
 struct BackupRecord: Codable, Sendable, Equatable {
     var key: String
@@ -8,10 +8,21 @@ struct BackupRecord: Codable, Sendable, Equatable {
     var mark: String = ""
     var payload: String
 }
-struct BackupAsset: Codable, Sendable { var id: String; var path: String }
+struct BackupAsset: Codable, Sendable {
+    var id: String
+    var path: String
+}
 struct BackupMemberValue: Codable, Sendable {
-    var path: String; var size: UInt64; var sha256: String; var records: UInt64
-    init(_ member: BackupMember) { path = member.path; size = member.size; sha256 = member.sha256; records = member.records }
+    var path: String
+    var size: UInt64
+    var sha256: String
+    var records: UInt64
+    init(_ member: BackupMember) {
+        path = member.path
+        size = member.size
+        sha256 = member.sha256
+        records = member.records
+    }
 }
 public struct BackupManifest: Codable, Sendable {
     public var format = "moonread-backup"
@@ -33,7 +44,8 @@ enum BackupRows {
     // Bound the data read or written in a single backup transaction.
     static let maxCommitBytes: UInt64 = 128 * 1024 * 1024
     static func forEach(_ url: URL, cancellation: BackupCancellation? = nil, _ body: (BackupRecord) throws -> Void) throws {
-        let handle = try FileHandle(forReadingFrom: url); defer { try? handle.close() }
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
         var pending = Data()
         while let chunk = try handle.read(upToCount: 65536), !chunk.isEmpty {
             try cancellation?.check()
@@ -57,7 +69,9 @@ enum BackupRows {
         if type == "palette" || type == "source-decoding" { return nil }
         guard ["metadata", "chapter", "position", "opened"].contains(String(type)) else { throw ReadingDataError.updateRequired }
         guard parts.count >= 2 else { throw ReadingDataError.invalid }
-        let book = String(parts[1]); _ = try parseReadingKey(value: book); return book
+        let book = String(parts[1])
+        _ = try parseReadingKey(value: book)
+        return book
     }
     static func validate(_ record: BackupRecord, kind: String) throws {
         switch kind {

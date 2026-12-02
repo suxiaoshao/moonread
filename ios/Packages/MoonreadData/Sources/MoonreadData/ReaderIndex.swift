@@ -1,7 +1,7 @@
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import Foundation
 import GRDB
+import MoonreadCoreBindings
+import MoonreadDataTypes
 
 /// Storage access for text tasks and source bookkeeping. It holds no pool,
 /// no old projection and no file access; its capability expires on rebind.
@@ -16,7 +16,9 @@ public final class ReaderIndex: @unchecked Sendable {
         self.lease = lease
     }
 
-    public func read<T: Sendable>(_ work: @Sendable (Database) throws -> T) throws -> T { try session.read(lease, requireIndex: true, work) }
+    public func read<T: Sendable>(_ work: @Sendable (Database) throws -> T) throws -> T {
+        try session.read(lease, requireIndex: true, work)
+    }
     public func write<T: Sendable>(_ work: (Database) throws -> T) throws -> T { try session.writeIndex(lease, work) }
 
     public func deviceAuthor() throws -> String {
@@ -49,8 +51,11 @@ public final class ReaderIndex: @unchecked Sendable {
 
     public func readingCaptureTitle(bookID: String) throws -> String {
         try read { db in
-            guard let title = try String.fetchOne(db, sql: "SELECT title FROM main.books WHERE id=?",
-                                                  arguments: [bookID]) else { throw ReaderError.NotFound }
+            guard
+                let title = try String.fetchOne(
+                    db, sql: "SELECT title FROM main.books WHERE id=?",
+                    arguments: [bookID])
+            else { throw ReaderError.NotFound }
             return title
         }
     }
@@ -110,16 +115,19 @@ extension ReaderIndex {
         let protected = Set(protectedBookIds)
         return try Row.fetchAll(db, sql: cacheRows).map { row in
             let id: String = row["id"], hasJob: Bool = row["has_job"]
-            return .init(bookId: id, contentSha256: row["content_sha256"], title: row["title"],
-                         bytes: row["bytes"], protected: hasJob || protected.contains(id))
+            return .init(
+                bookId: id, contentSha256: row["content_sha256"], title: row["title"],
+                bytes: row["bytes"], protected: hasJob || protected.contains(id))
         }
     }
 
     private static func evictableBody(_ db: Database, bookId: String, sha: String) throws -> Bool {
-        try Bool.fetchOne(db, sql: """
-            SELECT EXISTS(SELECT 1 FROM main.books b WHERE b.id=? AND b.content_sha256=?
-              AND NOT EXISTS(SELECT 1 FROM main.import_jobs j WHERE j.book_id=b.id OR j.canonical_id=b.id))
-            """, arguments: [bookId,sha]) == true
+        try Bool.fetchOne(
+            db,
+            sql: """
+                SELECT EXISTS(SELECT 1 FROM main.books b WHERE b.id=? AND b.content_sha256=?
+                  AND NOT EXISTS(SELECT 1 FROM main.import_jobs j WHERE j.book_id=b.id OR j.canonical_id=b.id))
+                """, arguments: [bookId, sha]) == true
     }
 
     public func canEvictCachedBody(_ body: CachedBody) throws -> Bool {

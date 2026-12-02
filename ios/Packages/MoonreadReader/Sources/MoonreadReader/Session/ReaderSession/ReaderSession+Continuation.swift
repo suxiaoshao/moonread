@@ -1,6 +1,6 @@
+import MoonreadCoreBindings
 import MoonreadData
 import MoonreadDataTypes
-import MoonreadCoreBindings
 import SwiftUI
 import UIKit
 
@@ -14,23 +14,37 @@ extension ReaderSession {
     func collapseContinuation() {
         guard continuation != nil, !continuationCollapsed else { return }
         continuationCollapsed = true
-        continuationTimer?.cancel(); continuationTimer = nil
+        continuationTimer?.cancel()
+        continuationTimer = nil
     }
-    func stayAtLocalPosition() { continuationSuppressed = true; clearContinuation() }
-    func invalidateSyncedContinuation() { continuationRefresh = UUID(); continuationSuppressed = true; clearContinuation() }
+    func stayAtLocalPosition() {
+        continuationSuppressed = true
+        clearContinuation()
+    }
+    func invalidateSyncedContinuation() {
+        continuationRefresh = UUID()
+        continuationSuppressed = true
+        clearContinuation()
+    }
     func clearContinuation() {
-        continuation = nil; continuationCollapsed = false
-        continuationTimer?.cancel(); continuationTimer = nil
+        continuation = nil
+        continuationCollapsed = false
+        continuationTimer?.cancel()
+        continuationTimer = nil
     }
     func resetContinuation() {
-        continuationRefresh = UUID(); clearContinuation()
-        continuationSuppressed = false; seenContinuationTokens.removeAll(); firstContinuationReady = false
+        continuationRefresh = UUID()
+        clearContinuation()
+        continuationSuppressed = false
+        seenContinuationTokens.removeAll()
+        firstContinuationReady = false
     }
     private var continuationReferenceOffset: UInt64 { listeningPosition ?? browseOrigin ?? anchor }
 
     func expireSyncedContinuation(at position: UInt64) {
         guard let candidate = continuation,
-              !ReaderOpeningRead.isContinuationAhead(candidate.location.offsetUtf8, of: position) else { return }
+            !ReaderOpeningRead.isContinuationAhead(candidate.location.offsetUtf8, of: position)
+        else { return }
         clearContinuation()
     }
 
@@ -50,9 +64,11 @@ extension ReaderSession {
 
     func presentContinuation(_ candidate: ReadingContinuationCandidate) {
         guard !continuationSuppressed, !isLeaving, candidate.contentSHA == book?.readingKey.formalSHA256,
-              ReaderOpeningRead.isContinuationAhead(candidate.location.offsetUtf8, of: continuationReferenceOffset),
-              seenContinuationTokens.insert(candidate.token).inserted else { return }
-        clearContinuation(); continuation = candidate
+            ReaderOpeningRead.isContinuationAhead(candidate.location.offsetUtf8, of: continuationReferenceOffset),
+            seenContinuationTokens.insert(candidate.token).inserted
+        else { return }
+        clearContinuation()
+        continuation = candidate
         continuationTimer = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(8)) } catch { return }
             guard self?.continuation?.token == candidate.token, !UIAccessibility.isVoiceOverRunning else { return }
@@ -65,7 +81,8 @@ extension ReaderSession {
     }
     func refreshSyncedContinuation() async {
         guard !isLeaving, !continuationSuppressed, let id = readingID, window != nil,
-              snapshot?.preparation.isComplete == true else { return }
+            snapshot?.preparation.isComplete == true
+        else { return }
         firstContinuationReady = true
         let attempt = opening.request?.id, refresh = UUID()
         continuationRefresh = refresh
@@ -73,8 +90,7 @@ extension ReaderSession {
             let context = try await readContinuation(id, continuationReferenceOffset)
             guard current(id, attempt: attempt), refresh == continuationRefresh else { return }
             applySyncedContinuation(context)
-        } catch is CancellationError { }
-        catch {
+        } catch is CancellationError {} catch {
             guard current(id, attempt: attempt), refresh == continuationRefresh else { return }
             reportAutomaticReadingError(error)
         }
@@ -91,21 +107,32 @@ extension ReaderSession {
         do {
             let frame = try await service.frame(id, offset: candidate.location.offsetUtf8)
             guard currentNavigation(request), current(id, attempt: attempt), continuation?.token == candidate.token,
-                  frame.snapshot.book.readingKey.formalSHA256 == candidate.contentSHA else { return false }
+                frame.snapshot.book.readingKey.formalSHA256 == candidate.contentSHA
+            else { return false }
             let target = frame.projectionAnchor ?? candidate.location.offsetUtf8
             let departure = visibleHistoryPosition
             let toolContext = toolsSession.render.context
             let wasListening = listeningOwnsPosition || activeListening?.active == true
-            guard try await adoptReadingPosition(target, bookID: id, request: request,
-                expectedConfiguration: candidate.configuration, whileCurrent: { continuation?.token == candidate.token })
+            guard
+                try await adoptReadingPosition(
+                    target, bookID: id, request: request,
+                    expectedConfiguration: candidate.configuration, whileCurrent: { continuation?.token == candidate.token })
             else { return false }
-            snapshot = frame.snapshot; window = ReadingWindow(frame: frame)
-            displayAnchor = target; surface = .body(SourceAnchor(target))
-            navigation = ReadingNavigation(placement: .start); navigationRevision += 1
-            history = updateReadingHistory(history: history, event: .jump(departure: departure,
-                target: .init(offsetUtf8: target, title: candidate.location.chapter?.title ?? book?.title ?? "")))
+            snapshot = frame.snapshot
+            window = ReadingWindow(frame: frame)
+            displayAnchor = target
+            surface = .body(SourceAnchor(target))
+            navigation = ReadingNavigation(placement: .start)
+            navigationRevision += 1
+            history = updateReadingHistory(
+                history: history,
+                event: .jump(
+                    departure: departure,
+                    target: .init(offsetUtf8: target, title: candidate.location.chapter?.title ?? book?.title ?? "")))
             finishBrowse()
-            refreshChapter(at: target, bookID: id); refreshAnnotations(); clearContinuation()
+            refreshChapter(at: target, bookID: id)
+            refreshAnnotations()
+            clearContinuation()
             if wasListening, toolsSession.render.compact == .listening { toolsSession.send(.finishedBrowse(toolContext)) }
             return true
         } catch {

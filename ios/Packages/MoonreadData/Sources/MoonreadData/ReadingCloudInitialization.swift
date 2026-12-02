@@ -1,8 +1,8 @@
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import CloudKit
 import Foundation
 import GRDB
+import MoonreadCoreBindings
+import MoonreadDataTypes
 
 /// One account-local decision. The server's fixed record is the authority
 /// for first-device election; a durable local proposal alone is never proof.
@@ -21,7 +21,8 @@ public enum ReadingCloudInitialization {
         public let phase: Phase
 
         public func ckRecord(in zone: CKRecordZone.ID) -> CKRecord {
-            let record = CKRecord(recordType: ReadingCloudInitialization.recordType,
+            let record = CKRecord(
+                recordType: ReadingCloudInitialization.recordType,
                 recordID: .init(recordName: ReadingCloudInitialization.recordName, zoneID: zone))
             record["formatVersion"] = "1"
             record["initializationID"] = id.uuidString.lowercased()
@@ -32,11 +33,11 @@ public enum ReadingCloudInitialization {
 
         public static func decode(_ record: CKRecord, in zone: CKRecordZone.ID) throws -> Self {
             guard record.recordID == CKRecord.ID(recordName: ReadingCloudInitialization.recordName, zoneID: zone),
-                  record.recordType == ReadingCloudInitialization.recordType,
-                  record["formatVersion"] as? String == "1",
-                  let id = (record["initializationID"] as? String).flatMap(UUID.init(uuidString:)),
-                  let owner = (record["installationID"] as? String).flatMap(UUID.init(uuidString:)),
-                  let raw = record["phase"] as? String, let phase = Phase(rawValue: raw)
+                record.recordType == ReadingCloudInitialization.recordType,
+                record["formatVersion"] as? String == "1",
+                let id = (record["initializationID"] as? String).flatMap(UUID.init(uuidString:)),
+                let owner = (record["installationID"] as? String).flatMap(UUID.init(uuidString:)),
+                let raw = record["phase"] as? String, let phase = Phase(rawValue: raw)
             else { throw Failure.invalidControl }
             return .init(id: id, owner: owner, phase: phase)
         }
@@ -50,7 +51,8 @@ public enum ReadingCloudInitialization {
     public static func readyUpdate(_ record: CKRecord, expected: Control, zone: CKRecordZone.ID) throws -> CKRecord {
         let current = try Control.decode(record, in: zone)
         guard current.matches(expected), current.phase == .preparing,
-              let tag = record.recordChangeTag, !tag.isEmpty else { throw Failure.invalidControl }
+            let tag = record.recordChangeTag, !tag.isEmpty
+        else { throw Failure.invalidControl }
         record["phase"] = Control.Phase.ready.rawValue
         return record
     }
@@ -84,12 +86,16 @@ public enum ReadingCloudInitialization {
     public static func isRecovering(_ db: Database) throws -> Bool { try recovery(db) != nil }
 
     public static func stored(_ db: Database) throws -> Decision? {
-        guard let value = try String.fetchOne(db, sql: "SELECT value FROM usr.local_data_state WHERE state_key=?",
-                                              arguments: [localKey]) else { return nil }
+        guard
+            let value = try String.fetchOne(
+                db, sql: "SELECT value FROM usr.local_data_state WHERE state_key=?",
+                arguments: [localKey])
+        else { return nil }
         let decision = try JSONDecoder().decode(Decision.self, from: Data(value.utf8))
         switch (decision.role, decision.control.phase) {
         case (.claiming, .preparing), (.waitingExisting, .preparing), (.joiningExisting, .ready),
-             (.selectedFirst, _): return decision
+            (.selectedFirst, _):
+            return decision
         default: throw Failure.inconsistentDecision
         }
     }
@@ -110,7 +116,8 @@ public enum ReadingCloudInitialization {
 
     static func isCurrentReplacement(_ db: Database, _ control: Control) throws -> Bool {
         guard let active = try stored(db), active.role != .claiming,
-              try isRecovering(db) else { return false }
+            try isRecovering(db)
+        else { return false }
         return active.control.matches(control) && (active.control.phase != .ready || control.phase == .ready)
     }
 
@@ -120,14 +127,18 @@ public enum ReadingCloudInitialization {
         let prior = try stored(db)
         let previous = prior.flatMap { $0.role == .claiming ? nil : $0.control }
         let stage = Recovery(previous: previous, mayCreate: replacement == nil)
-        try db.execute(sql: """
-            INSERT OR REPLACE INTO usr.local_data_state VALUES (?,?);
-            DELETE FROM usr.local_data_state WHERE state_key=?;
-            """, arguments: [recoveryKey,String(decoding: try JSONEncoder().encode(stage), as: UTF8.self),localKey])
+        try db.execute(
+            sql: """
+                INSERT OR REPLACE INTO usr.local_data_state VALUES (?,?);
+                DELETE FROM usr.local_data_state WHERE state_key=?;
+                """, arguments: [recoveryKey, String(decoding: try JSONEncoder().encode(stage), as: UTF8.self), localKey])
         try UpgradeOrigins.beginZoneBaseline(db)
         if let replacement {
-            _ = try save(db, .init(role: replacement.phase == .preparing ? .waitingExisting : .joiningExisting,
-                                   control: replacement))
+            _ = try save(
+                db,
+                .init(
+                    role: replacement.phase == .preparing ? .waitingExisting : .joiningExisting,
+                    control: replacement))
         }
     }
 
@@ -141,11 +152,15 @@ public enum ReadingCloudInitialization {
         guard try requiresDecision(db) else { throw Failure.inconsistentDecision }
         let repair = try recovery(db)
         guard repair?.mayCreate != false else { throw Failure.accountAlreadyHadZone }
-        guard try Bool.fetchOne(db, sql: """
-            SELECT NOT EXISTS(SELECT 1 FROM usr.local_data_state WHERE state_key=?1 AND NOT ?3
-              UNION ALL SELECT 1 FROM usr.cloud_engine_state WHERE zone=?2 AND checkpoint IS NOT NULL
-              UNION ALL SELECT 1 FROM usr.cloud_record_state WHERE zone=?2 AND (server_state='present' OR system_fields IS NOT NULL))
-            """, arguments: [lostZoneKey,ReadingHistoryTransport.zone,repair != nil]) == true else {
+        guard
+            try Bool.fetchOne(
+                db,
+                sql: """
+                    SELECT NOT EXISTS(SELECT 1 FROM usr.local_data_state WHERE state_key=?1 AND NOT ?3
+                      UNION ALL SELECT 1 FROM usr.cloud_engine_state WHERE zone=?2 AND checkpoint IS NOT NULL
+                      UNION ALL SELECT 1 FROM usr.cloud_record_state WHERE zone=?2 AND (server_state='present' OR system_fields IS NOT NULL))
+                    """, arguments: [lostZoneKey, ReadingHistoryTransport.zone, repair != nil]) == true
+        else {
             throw Failure.accountAlreadyHadZone
         }
         if let prior = try stored(db) {
@@ -166,23 +181,23 @@ public enum ReadingCloudInitialization {
         }
         if let prior, prior.role != .claiming {
             guard prior.control.matches(control),
-                  prior.control.phase != .ready || control.phase == .ready,
-                  prior.role != .selectedFirst || control.owner == installation
+                prior.control.phase != .ready || control.phase == .ready,
+                prior.role != .selectedFirst || control.owner == installation
             else { throw Failure.inconsistentDecision }
         }
-        let isOwn = prior.map {
-            ($0.role == .claiming || $0.role == .selectedFirst) &&
-                $0.control.matches(control) && control.owner == installation
-        } ?? false
-        let role: Decision.Role = isOwn ? .selectedFirst :
-            (control.phase == .preparing ? .waitingExisting : .joiningExisting)
+        let isOwn =
+            prior.map {
+                ($0.role == .claiming || $0.role == .selectedFirst) && $0.control.matches(control) && control.owner == installation
+            } ?? false
+        let role: Decision.Role = isOwn ? .selectedFirst : (control.phase == .preparing ? .waitingExisting : .joiningExisting)
         let decision = Decision(role: role, control: control)
         return decision == prior ? decision : try save(db, decision)
     }
 
     private static func save(_ db: Database, _ decision: Decision) throws -> Decision {
-        try db.execute(sql: "INSERT OR REPLACE INTO usr.local_data_state VALUES (?,?)",
-                       arguments: [localKey, String(decoding: try JSONEncoder().encode(decision), as: UTF8.self)])
+        try db.execute(
+            sql: "INSERT OR REPLACE INTO usr.local_data_state VALUES (?,?)",
+            arguments: [localKey, String(decoding: try JSONEncoder().encode(decision), as: UTF8.self)])
         return decision
     }
 }
@@ -199,14 +214,15 @@ extension ReadingCloudInitialization {
     }
 
     private static func save(_ db: Database, _ upload: Upload) throws {
-        try db.execute(sql: "INSERT OR REPLACE INTO usr.local_data_state VALUES (?,?)",
-                       arguments: [uploadKey, String(decoding: try JSONEncoder().encode(upload), as: UTF8.self)])
+        try db.execute(
+            sql: "INSERT OR REPLACE INTO usr.local_data_state VALUES (?,?)",
+            arguments: [uploadKey, String(decoding: try JSONEncoder().encode(upload), as: UTF8.self)])
     }
 
     private static func requireFirst(_ db: Database, control: Control) throws {
         guard try requiresDecision(db), let decision = try stored(db), decision.role == .selectedFirst,
-              decision.control.matches(control),
-              try CloudTransportRows.zoneStage(db, zone: ReadingHistoryTransport.zone) == .ready
+            decision.control.matches(control),
+            try CloudTransportRows.zoneStage(db, zone: ReadingHistoryTransport.zone) == .ready
         else { throw Failure.inconsistentDecision }
     }
 
@@ -228,15 +244,21 @@ extension ReadingCloudInitialization {
     private static func inspectCurrent(_ db: Database) throws -> Bool {
         var attachmentUnavailable = false
         func inspect(_ key: CloudTransportRows.Key, _ id: String) throws {
-            if try Bool.fetchOne(db, sql: """
-                SELECT confirmed FROM usr.cloud_initial_member WHERE (record_type,record_name)=(?,?)
-                """, arguments: [key.type,key.name]) == true { return }
+            if try Bool.fetchOne(
+                db,
+                sql: """
+                    SELECT confirmed FROM usr.cloud_initial_member WHERE (record_type,record_name)=(?,?)
+                    """, arguments: [key.type, key.name]) == true
+            {
+                return
+            }
             if try CloudTransportRows.deletionPending(db, key) { return }
             switch try coverage(db, key, id: id) {
             case .save(let digest):
-                try db.execute(sql: """
-                    INSERT OR IGNORE INTO usr.cloud_initial_member(record_type,record_name,business_id) VALUES(?,?,?)
-                    """, arguments: [key.type,key.name,id])
+                try db.execute(
+                    sql: """
+                        INSERT OR IGNORE INTO usr.cloud_initial_member(record_type,record_name,business_id) VALUES(?,?,?)
+                        """, arguments: [key.type, key.name, id])
                 try CloudTransportRows.enqueueSave(db, key, businessID: id, digest: digest)
             case .blocked(.missingAttachment):
                 try CloudTransportRows.withdrawSave(db, key)
@@ -247,8 +269,10 @@ extension ReadingCloudInitialization {
                 try CloudTransportRows.withdrawSave(db, key)
             }
         }
-        func visit(_ table: String, _ id: String, where filter: String = "",
-                   key: (String) -> CloudTransportRows.Key) throws {
+        func visit(
+            _ table: String, _ id: String, where filter: String = "",
+            key: (String) -> CloudTransportRows.Key
+        ) throws {
             let source = try String.fetchCursor(db, sql: "SELECT \(id) FROM usr.\(table) WHERE partition=0\(filter)")
             while let businessID = try source.next() {
                 try inspect(key(businessID), businessID)
@@ -283,34 +307,46 @@ extension ReadingCloudInitialization {
     private static func coverage(_ db: Database, _ key: CloudTransportRows.Key, id: String) throws -> Coverage {
         // A stored opaque cloud packet for this actual record is also a
         // blocker even if its payload could not provide a trusted logical key.
-        if try Bool.fetchOne(db, sql: """
-            SELECT EXISTS(SELECT 1 FROM usr.quarantined_record
-              WHERE partition=0 AND source='cloud' AND source_type=? AND source_id=?
-                AND NOT (COALESCE((\(FixedValueCloudRows.retainedMissingCoverSQL)),0)))
-            """, arguments: [key.type,key.name]) == true { return .blocked(.unrepresented) }
+        if try Bool.fetchOne(
+            db,
+            sql: """
+                SELECT EXISTS(SELECT 1 FROM usr.quarantined_record
+                  WHERE partition=0 AND source='cloud' AND source_type=? AND source_id=?
+                    AND NOT (COALESCE((\(FixedValueCloudRows.retainedMissingCoverSQL)),0)))
+                """, arguments: [key.type, key.name]) == true
+        {
+            return .blocked(.unrepresented)
+        }
         if let family = FixedValueCloudRows.Family(rawValue: key.type) {
             return try FixedValueCloudRows.initialCoverage(db, family, id: id)
         }
         if let family = CausalCloudRows.Family(rawValue: key.type),
-           let value = try CausalCloudRows.material(db, family, id: id) { return .save(value.digest) }
+            let value = try CausalCloudRows.material(db, family, id: id)
+        {
+            return .save(value.digest)
+        }
         if let kind = ReadingHistoryTransport.RecordType(rawValue: key.type),
-           let wire = try ReadingHistoryTransport.currentWire(db, type: kind, id: id) {
+            let wire = try ReadingHistoryTransport.currentWire(db, type: kind, id: id)
+        {
             return .save(DataIdentity.sha(Data(wire.utf8)))
         }
         return .blocked(.unrepresented)
     }
 
     static func attachedCover(_ db: Database, asset: String) throws {
-        let rows = try Row.fetchAll(db, sql: """
-            SELECT c.record_id FROM usr.cover_candidate c WHERE c.partition=0 AND c.asset_id=?1
-              AND EXISTS(SELECT 1 FROM usr.cloud_record_state s WHERE s.zone=?3 AND s.record_type=?2
-                    AND s.business_id=c.record_id AND s.server_state='present')
-            """, arguments: [asset,FixedValueCloudRows.Family.cover.rawValue,ReadingHistoryTransport.zone])
+        let rows = try Row.fetchAll(
+            db,
+            sql: """
+                SELECT c.record_id FROM usr.cover_candidate c WHERE c.partition=0 AND c.asset_id=?1
+                  AND EXISTS(SELECT 1 FROM usr.cloud_record_state s WHERE s.zone=?3 AND s.record_type=?2
+                        AND s.business_id=c.record_id AND s.server_state='present')
+                """, arguments: [asset, FixedValueCloudRows.Family.cover.rawValue, ReadingHistoryTransport.zone])
         for row in rows {
             let id: String = row["record_id"]
             let key = FixedValueCloudRows.key(.cover, id: id)
             guard try !CloudTransportRows.deletionPending(db, key),
-                  case .save(let digest) = try coverage(db, key, id: id) else { continue }
+                case .save(let digest) = try coverage(db, key, id: id)
+            else { continue }
             try CloudTransportRows.enqueueSave(db, key, businessID: id, digest: digest)
         }
     }
@@ -323,9 +359,11 @@ extension ReadingCloudInitialization {
             case .blocked: false
             case .ordinary: true
             case .initial:
-                try Bool.fetchOne(db, sql: """
-                    SELECT EXISTS(SELECT 1 FROM usr.cloud_initial_member WHERE (record_type,record_name)=(?,?))
-                    """, arguments: [key.type,key.name]) == true
+                try Bool.fetchOne(
+                    db,
+                    sql: """
+                        SELECT EXISTS(SELECT 1 FROM usr.cloud_initial_member WHERE (record_type,record_name)=(?,?))
+                        """, arguments: [key.type, key.name]) == true
             }
         }
     }
@@ -335,8 +373,8 @@ extension ReadingCloudInitialization {
         case nil where try !isRecovering(db): return .ordinary
         case nil, .unresolved:
             guard let upload = try upload(db), !upload.sealed,
-                  let decision = try stored(db), decision.role == .selectedFirst,
-                  decision.control.phase == .preparing, decision.control.id == upload.initialization
+                let decision = try stored(db), decision.role == .selectedFirst,
+                decision.control.phase == .preparing, decision.control.id == upload.initialization
             else { return .blocked }
             return .initial
         }
@@ -351,11 +389,16 @@ extension ReadingCloudInitialization {
         guard var boundary = try upload(db), boundary.initialization == control.id else { throw Failure.inconsistentDecision }
         if boundary.sealed { return .sealed }
         let attachmentUnavailable = try inspectCurrent(db)
-        if try Bool.fetchOne(db, sql: """
-            SELECT EXISTS(SELECT 1 FROM usr.cloud_initial_member m JOIN usr.cloud_outbox o
-              ON o.record_type=m.record_type AND o.record_name=m.record_name
-              WHERE o.zone=? AND m.confirmed=0)
-            """, arguments: [ReadingHistoryTransport.zone]) == true { return .pending }
+        if try Bool.fetchOne(
+            db,
+            sql: """
+                SELECT EXISTS(SELECT 1 FROM usr.cloud_initial_member m JOIN usr.cloud_outbox o
+                  ON o.record_type=m.record_type AND o.record_name=m.record_name
+                  WHERE o.zone=? AND m.confirmed=0)
+                """, arguments: [ReadingHistoryTransport.zone]) == true
+        {
+            return .pending
+        }
         if attachmentUnavailable { return .uncovered }
         boundary.sealed = true
         try save(db, boundary)
@@ -379,9 +422,11 @@ extension ReadingCloudInitialization {
 
     /// One attempt per normal turn. A precise server conflict or nonempty
     /// zone gets one control re-read; failures never imply record absence.
-    @MainActor static public func decide(journal: CloudCallbackJournal, installation: UUID,
-                                 lookup: () async throws -> Control?, emptyZone: () async throws -> Bool,
-                                 create: (Control) async throws -> Creation) async throws -> Decision {
+    @MainActor static public func decide(
+        journal: CloudCallbackJournal, installation: UUID,
+        lookup: () async throws -> Control?, emptyZone: () async throws -> Bool,
+        create: (Control) async throws -> Creation
+    ) async throws -> Decision {
         if let found = try await lookup() {
             return try await journal.observeInitialization(found, installation: installation)
         }

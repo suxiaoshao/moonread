@@ -1,7 +1,7 @@
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import Foundation
 import GRDB
+import MoonreadCoreBindings
+import MoonreadDataTypes
 import SwiftUI
 
 /// A description is syncable; a bookmark and the local shelf UUID are not.
@@ -21,7 +21,8 @@ public struct ShelfReference: Identifiable, Equatable, Sendable {
     public let id: String
     public let value: ShelfReferenceValue
     public var locationLabel: String {
-        value.locationDescription == "icloud-drive" ? String(localized: "iCloud Drive") : String(localized: "其他文件提供方", table: "ShelfRecovery")
+        value.locationDescription == "icloud-drive"
+            ? String(localized: "iCloud Drive") : String(localized: "其他文件提供方", table: "ShelfRecovery")
     }
 
     public init(id: String, value: ShelfReferenceValue) {
@@ -72,12 +73,12 @@ public struct ShelfReferenceBindings: Codable, Equatable {
     public static func write(_ db: Database, scope: Scope) throws {
         try db.execute(sql: "DELETE FROM usr.local_shelf_recovery")
         func insert(_ key: String, _ kind: String, value: Data? = nil) throws {
-            try db.execute(sql: "INSERT INTO usr.local_shelf_recovery VALUES(?,?,?)", arguments: [key,kind,value])
+            try db.execute(sql: "INSERT INTO usr.local_shelf_recovery VALUES(?,?,?)", arguments: [key, kind, value])
         }
-        for (key, value) in scope.bindings { try insert(key,"binding",value: JSONEncoder().encode(value)) }
-        for key in scope.ignored { try insert(key,"ignored") }
-        for key in scope.guided { try insert(key,"guided") }
-        for key in scope.recovery ?? [] { try insert(key,"recovery") }
-        for (key, value) in scope.published ?? [:] { try insert(key,"published",value: JSONEncoder().encode(value)) }
+        for (key, value) in scope.bindings { try insert(key, "binding", value: JSONEncoder().encode(value)) }
+        for key in scope.ignored { try insert(key, "ignored") }
+        for key in scope.guided { try insert(key, "guided") }
+        for key in scope.recovery ?? [] { try insert(key, "recovery") }
+        for (key, value) in scope.published ?? [:] { try insert(key, "published", value: JSONEncoder().encode(value)) }
     }
 }

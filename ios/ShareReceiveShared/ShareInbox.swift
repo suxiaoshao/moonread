@@ -37,8 +37,9 @@ struct ShareInbox: Sendable {
         }
         func removeIfConsumed() {
             guard files.isEmpty,
-                  let remaining = try? FileManager.default.contentsOfDirectory(atPath: directory.path),
-                  remaining == ["manifest.json"] else { return }
+                let remaining = try? FileManager.default.contentsOfDirectory(atPath: directory.path),
+                remaining == ["manifest.json"]
+            else { return }
             try? FileManager.default.removeItem(at: directory)
         }
     }
@@ -68,8 +69,9 @@ struct ShareInbox: Sendable {
         guard let header = try? decoder.decode(Header.self, from: data) else { throw InboxError.invalidManifest }
         guard header.schemaVersion == 1 else { throw InboxError.version(header.schemaVersion) }
         guard let manifest = try? decoder.decode(Manifest.self, from: data), !manifest.items.isEmpty,
-              Set(manifest.items.map(\.id)).count == manifest.items.count,
-              manifest.items.allSatisfy({ validName($0.fileName) && ($0.fileName as NSString).pathExtension.lowercased() == "txt" }) else {
+            Set(manifest.items.map(\.id)).count == manifest.items.count,
+            manifest.items.allSatisfy({ validName($0.fileName) && ($0.fileName as NSString).pathExtension.lowercased() == "txt" })
+        else {
             throw InboxError.invalidManifest
         }
         return manifest
@@ -77,7 +79,9 @@ struct ShareInbox: Sendable {
     func scan() throws -> Scan {
         guard FileManager.default.fileExists(atPath: root.path) else { return Scan() }
         var result = Scan()
-        for directory in try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey]).sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+        for directory in try FileManager.default.contentsOfDirectory(
+            at: root, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey]
+        ).sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
             guard UUID(uuidString: directory.lastPathComponent) != nil else { continue }
             let values = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
             guard values.isDirectory == true, values.isSymbolicLink != true else { continue }
@@ -85,17 +89,20 @@ struct ShareInbox: Sendable {
             // An interrupted writer is not published. Do not attempt half-batch recovery.
             guard FileManager.default.fileExists(atPath: manifestURL.path) else { continue }
             do {
-                guard try manifestURL.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true else { throw InboxError.invalidManifest }
+                guard try manifestURL.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true else {
+                    throw InboxError.invalidManifest
+                }
                 let manifest = try Self.decode(Data(contentsOf: manifestURL))
                 let batch = Batch(directory: directory, manifest: manifest)
                 for item in batch.files {
                     let parent = item.url(in: directory).deletingLastPathComponent()
                     let parentValues = try parent.resourceValues(forKeys: [.isSymbolicLinkKey])
                     let fileValues = try item.url(in: directory).resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
-                    guard parentValues.isSymbolicLink != true, fileValues.isSymbolicLink != true, fileValues.isRegularFile == true else { throw InboxError.invalidManifest }
+                    guard parentValues.isSymbolicLink != true, fileValues.isSymbolicLink != true, fileValues.isRegularFile == true else {
+                        throw InboxError.invalidManifest
+                    }
                 }
-                if batch.files.isEmpty { batch.removeIfConsumed() }
-                else { result.batches.append(batch) }
+                if batch.files.isEmpty { batch.removeIfConsumed() } else { result.batches.append(batch) }
             } catch { result.errors.append(error.localizedDescription) }
         }
         return result
@@ -106,15 +113,17 @@ struct ShareInbox: Sendable {
         init(in inbox: ShareInbox) throws {
             try FileManager.default.createDirectory(at: inbox.root, withIntermediateDirectories: true)
             directory = inbox.root.appendingPathComponent(UUID().uuidString, isDirectory: true)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false,
-                                                attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+            try FileManager.default.createDirectory(
+                at: directory, withIntermediateDirectories: false,
+                attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
         }
         func copy(_ source: URL, suggestedName: String?, plainText: Bool) throws -> Item {
             guard source.isFileURL else { throw InboxError.unsupported }
             let name = suggestedName.flatMap { $0.isEmpty ? nil : $0 } ?? source.lastPathComponent
             let fileName = name
             guard ShareInbox.validName(fileName), (fileName as NSString).pathExtension.lowercased() == "txt",
-                  plainText || source.pathExtension.lowercased() == "txt" else { throw InboxError.unsupported }
+                plainText || source.pathExtension.lowercased() == "txt"
+            else { throw InboxError.unsupported }
             let accessed = source.startAccessingSecurityScopedResource()
             defer { if accessed { source.stopAccessingSecurityScopedResource() } }
             let item = Item(id: UUID(), fileName: fileName)
@@ -129,13 +138,17 @@ struct ShareInbox: Sendable {
                         let values = try coordinated.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
                         guard values.isRegularFile == true, values.isSymbolicLink != true else { throw InboxError.unsupported }
                         try FileManager.default.copyItem(at: coordinated, to: destination)
-                        try FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: destination.path)
+                        try FileManager.default.setAttributes(
+                            [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: destination.path)
                     } catch { copyError = error }
                 }
                 if let coordinationError { throw coordinationError }
                 if let copyError { throw copyError }
                 return item
-            } catch { discard(item); throw error }
+            } catch {
+                discard(item)
+                throw error
+            }
         }
         func publish(items: [Item], skippedNames: [String]) throws {
             let temporary = directory.appendingPathComponent("manifest.pending")
@@ -152,15 +165,14 @@ struct ShareInbox: Sendable {
             var items: [ShareInbox.Item] = [], skipped: [String] = []
             for provider in providers {
                 try Task.checkCancellation()
-                do { items.append(try await load(provider)) }
-                catch let skippedFile as ShareInbox.SkippedFile { skipped.append(skippedFile.name) }
-                catch ShareInbox.InboxError.unsupported {
+                do { items.append(try await load(provider)) } catch let skippedFile as ShareInbox.SkippedFile {
+                    skipped.append(skippedFile.name)
+                } catch ShareInbox.InboxError.unsupported {
                     skipped.append(provider.suggestedName ?? String(localized: "未命名文件", table: "ShareReceive"))
-                }
-                catch is CancellationError { throw CancellationError() }
-                catch {
+                } catch is CancellationError { throw CancellationError() } catch {
                     try Task.checkCancellation()
-                    skipped.append((provider.suggestedName ?? String(localized: "未命名文件", table: "ShareReceive")) + ": " + error.localizedDescription)
+                    skipped.append(
+                        (provider.suggestedName ?? String(localized: "未命名文件", table: "ShareReceive")) + ": " + error.localizedDescription)
                 }
             }
             try Task.checkCancellation()
@@ -198,10 +210,15 @@ struct ShareInbox: Sendable {
                             }
                             if !control.complete(result), case .success(let item) = result { discard(item) }
                         }
-                    } else { _ = control.complete(.failure(InboxError.unsupported)); return }
+                    } else {
+                        _ = control.complete(.failure(InboxError.unsupported))
+                        return
+                    }
                     if let progress { control.bind(progress) }
                 }
-            } onCancel: { control.cancel() }
+            } onCancel: {
+                control.cancel()
+            }
         }
     }
 }
@@ -214,22 +231,36 @@ private final class ShareProviderLoad: @unchecked Sendable {
     private var completed = false
     var finished: Bool { lock.withLock { completed } }
     func register(_ value: CheckedContinuation<ShareInbox.Item, Error>) {
-        let cancelled = lock.withLock { if completed { return true }; continuation = value; return false }
+        let cancelled = lock.withLock {
+            if completed { return true }
+            continuation = value
+            return false
+        }
         if cancelled { value.resume(throwing: CancellationError()) }
     }
     func bind(_ value: Progress) {
-        let cancel = lock.withLock { if completed { return true }; progress = value; return false }
+        let cancel = lock.withLock {
+            if completed { return true }
+            progress = value
+            return false
+        }
         if cancel { value.cancel() }
     }
     @discardableResult func complete(_ result: Result<ShareInbox.Item, Error>) -> Bool {
         let value = lock.withLock {
             guard !completed else { return nil as CheckedContinuation<ShareInbox.Item, Error>? }
-            completed = true; let value = continuation; continuation = nil; progress = nil; return value
+            completed = true
+            let value = continuation
+            continuation = nil
+            progress = nil
+            return value
         }
-        value?.resume(with: result); return value != nil
+        value?.resume(with: result)
+        return value != nil
     }
     func cancel() {
         let value = lock.withLock { progress }
-        complete(.failure(CancellationError())); value?.cancel()
+        complete(.failure(CancellationError()))
+        value?.cancel()
     }
 }

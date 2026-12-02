@@ -1,21 +1,29 @@
-import MoonreadSearchText
+import MoonreadCoreBindings
 import MoonreadData
 import MoonreadDataTypes
-import MoonreadCoreBindings
+import MoonreadSearchText
 
 extension AppDataService {
-    func aiFoundBookPage(query: String, scope: LibraryLocation?, configuration: BookSearchConfiguration, offset: Int, limit: Int) async throws
-        -> (books: [FilteredBookHit], count: Int, unknownCount: Int) {
+    func aiFoundBookPage(query: String, scope: LibraryLocation?, configuration: BookSearchConfiguration, offset: Int, limit: Int)
+        async throws
+        -> (books: [FilteredBookHit], count: Int, unknownCount: Int)
+    {
         let catalogue = catalogueScope(scope, recursive: true)
-        return try await fixedReaderRead { try $0.aiFilteredBookPage(configuration, query: query, catalogue: catalogue, offset: offset, limit: limit) }
+        return try await fixedReaderRead {
+            try $0.aiFilteredBookPage(configuration, query: query, catalogue: catalogue, offset: offset, limit: limit)
+        }
     }
 
-    func libraryCatalogueSearch(_ scope: CatalogueScope, spec: LibraryQueryRules.SearchSpec) async throws -> LibraryQueryRules.SearchOutcome {
+    func libraryCatalogueSearch(_ scope: CatalogueScope, spec: LibraryQueryRules.SearchSpec) async throws -> LibraryQueryRules.SearchOutcome
+    {
         try await fixedReaderRead { try $0.searchCatalogue(scope, spec: spec) }
     }
 
-    func searchLibrary(query: String, configuration: BookSearchConfiguration, virtualShelf: Bool = false) async throws -> LibraryQueryRules.SearchOutcome {
-        try await libraryCatalogueSearch(.all, spec: .init(profile: .library, query: query, configuration: configuration, virtualShelf: virtualShelf))
+    func searchLibrary(query: String, configuration: BookSearchConfiguration, virtualShelf: Bool = false) async throws
+        -> LibraryQueryRules.SearchOutcome
+    {
+        try await libraryCatalogueSearch(
+            .all, spec: .init(profile: .library, query: query, configuration: configuration, virtualShelf: virtualShelf))
     }
 
     func untaggedBookCount() async throws -> Int {

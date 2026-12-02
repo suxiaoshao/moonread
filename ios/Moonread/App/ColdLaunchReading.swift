@@ -80,7 +80,7 @@ final class ColdLaunchReading {
                 openingID = request.id
                 preparedSource = lease
                 library.shell.libraryPath = [.reader(request)]
-            } catch { /* The home screen remains the destination. */ }
+            } catch { /* The home screen remains the destination. */  }
         }
     }
 
@@ -95,9 +95,8 @@ final class ColdLaunchReading {
     }
 
     private func canOpen(in library: LibraryModel) -> Bool {
-        library.systemReading.sceneActive && library.systemReading.pending == nil &&
-            library.shell.selectedTab == .library && library.shell.libraryPath.isEmpty &&
-            library.canAcceptFileWork && !library.scanningSharedInbox && library.sheet == nil &&
-            library.indexPrompt == nil && !library.filePickerPresented && library.error == nil
+        library.systemReading.sceneActive && library.systemReading.pending == nil && library.shell.selectedTab == .library
+            && library.shell.libraryPath.isEmpty && library.canAcceptFileWork && !library.scanningSharedInbox && library.sheet == nil
+            && library.indexPrompt == nil && !library.filePickerPresented && library.error == nil
     }
 }

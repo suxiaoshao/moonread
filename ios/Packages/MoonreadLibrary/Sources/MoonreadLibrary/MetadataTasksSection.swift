@@ -1,11 +1,13 @@
-import MoonreadDesign
 import MoonreadCoreBindings
+import MoonreadDesign
 import SwiftUI
 import UniformTypeIdentifiers
 
 public extension UTType {
     static let moonreadMetadata = UTType(exportedAs: "dev.moonread.metadata", conformingTo: .zip)
-    static var metadataImportTypes: [UTType] { [.moonreadMetadata, .json, .zip, UTType(filenameExtension: "jsonl") ?? .plainText, .plainText] }
+    static var metadataImportTypes: [UTType] {
+        [.moonreadMetadata, .json, .zip, UTType(filenameExtension: "jsonl") ?? .plainText, .plainText]
+    }
 }
 public struct MetadataTasksSection: View {
     let task: MetadataExchangeModel
@@ -23,34 +25,50 @@ public struct MetadataTasksSection: View {
     @State private var confirmingRemoval = false
     public var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Label { Text("小说信息", tableName: "MetadataExchange") } icon: { Image(systemName: "doc.text") }.font(.headline)
+            Label {
+                Text("小说信息", tableName: "MetadataExchange")
+            } icon: {
+                Image(systemName: "doc.text")
+            }.font(.headline)
             Text("导入或导出小说信息；可编辑清单，也可从 TXT 生成。", tableName: "MetadataExchange")
                 .font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary))
-            ViewThatFits(in: .horizontal) { HStack(spacing: 10) { buttons }; VStack(spacing: 10) { buttons } }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { buttons }
+                VStack(spacing: 10) { buttons }
+            }
             if let pickerError { Text(verbatim: pickerError).font(.footnote).foregroundStyle(Color(uiColor: theme.destructive)) }
             if task.hasTask {
                 ThemedDivider()
-                if task.phase == .completed { completedTask }
-                else { activeTask }
+                if task.phase == .completed { completedTask } else { activeTask }
             }
             exportTaskSummary
             Link(destination: URL(string: "https://suxiaoshao.github.io/moonread/metadata-format/")!) {
-                HStack { Text("了解信息格式", tableName: "MetadataExchange"); Image(systemName: "chevron.right").font(.caption) }
+                HStack {
+                    Text("了解信息格式", tableName: "MetadataExchange")
+                    Image(systemName: "chevron.right").font(.caption)
+                }
             }.font(.subheadline).foregroundStyle(Color(uiColor: theme.accent))
         }
         .fileImporter(isPresented: $picker, allowedContentTypes: UTType.metadataImportTypes) { result in
             switch result {
-            case .success(let url): task.receive(url); showingImport = task.hasTask
+            case .success(let url):
+                task.receive(url)
+                showingImport = task.hasTask
             case .failure(let error): if (error as NSError).code != NSUserCancelledError { pickerError = task.describeError(error) }
             }
         }
         .sheet(isPresented: $exporting) { MetadataExportView(task: task.exportTask, loadShelves: loadShelves).presentationSizing(.page) }
         .sheet(isPresented: $showingImport) { MetadataImportView(model: task).presentationSizing(.page) }
         .alert(Text("移除导入记录？", tableName: "MetadataExchange"), isPresented: $confirmingRemoval) {
-            Button(role: .cancel) {} label: { Text("取消", tableName: "MetadataExchange") }
+            Button(role: .cancel) {
+            } label: {
+                Text("取消", tableName: "MetadataExchange")
+            }
             Button(role: .destructive) {
                 if task.phase == .completed { task.clear() }
-            } label: { Text("移除记录", tableName: "MetadataExchange") }
+            } label: {
+                Text("移除记录", tableName: "MetadataExchange")
+            }
         } message: {
             Text("只移除任务记录和临时资料包，已导入的资料不会删除。", tableName: "MetadataExchange")
         }
@@ -60,12 +78,20 @@ public struct MetadataTasksSection: View {
             pickerError = nil
             picker = true
         } label: {
-            Label { Text("导入信息", tableName: "MetadataExchange") }
-                icon: { Image(systemName: "square.and.arrow.down") }.frame(maxWidth: .infinity)
+            Label {
+                Text("导入信息", tableName: "MetadataExchange")
+            } icon: {
+                Image(systemName: "square.and.arrow.down")
+            }.frame(maxWidth: .infinity)
         }.buttonStyle(MetadataActionButtonStyle()).disabled(!task.canStartNew).accessibilityIdentifier("importMetadata")
-        Button { exporting = true } label: {
-            Label { Text("导出信息", tableName: "MetadataExchange") }
-                icon: { Image(systemName: "square.and.arrow.up") }.frame(maxWidth: .infinity)
+        Button {
+            exporting = true
+        } label: {
+            Label {
+                Text("导出信息", tableName: "MetadataExchange")
+            } icon: {
+                Image(systemName: "square.and.arrow.up")
+            }.frame(maxWidth: .infinity)
         }.buttonStyle(MetadataActionButtonStyle()).accessibilityIdentifier("exportMetadata")
     }
 
@@ -156,7 +182,9 @@ public struct MetadataTasksSection: View {
             }.frame(maxWidth: .infinity, alignment: .leading)
             taskAction(Text("查看结果", tableName: "MetadataExchange"))
             Menu {
-                Button(role: .destructive) { confirmingRemoval = true } label: {
+                Button(role: .destructive) {
+                    confirmingRemoval = true
+                } label: {
                     Text("移除记录", tableName: "MetadataExchange")
                 }
             } label: {
@@ -171,7 +199,11 @@ public struct MetadataTasksSection: View {
     }
 
     private func taskLabel(_ symbol: String) -> some View {
-        Label { phaseTitle } icon: { Image(systemName: symbol) }
+        Label {
+            phaseTitle
+        } icon: {
+            Image(systemName: symbol)
+        }
     }
 
     private func detail<Content: View>(_ content: Content) -> some View {
@@ -179,8 +211,12 @@ public struct MetadataTasksSection: View {
     }
 
     private func taskAction(_ title: Text) -> some View {
-        Button { showingImport = true } label: { title.font(.subheadline) }
-            .buttonStyle(.plain).foregroundStyle(Color(uiColor: theme.accent))
+        Button {
+            showingImport = true
+        } label: {
+            title.font(.subheadline)
+        }
+        .buttonStyle(.plain).foregroundStyle(Color(uiColor: theme.accent))
     }
 }
 
@@ -201,8 +237,10 @@ public struct MetadataExportView: View {
     private let initialShelfName: String?
     private var validScope: Bool { scope.isEmpty || shelves.contains { $0.id == scope } }
 
-    public init(task: MetadataExportTask, shelfID: String? = nil, shelfName: String? = nil,
-                loadShelves: @escaping () async throws -> [LibraryShelf]) {
+    public init(
+        task: MetadataExportTask, shelfID: String? = nil, shelfName: String? = nil,
+        loadShelves: @escaping () async throws -> [LibraryShelf]
+    ) {
         self.loadShelves = loadShelves
         self.task = task
         initialShelfName = shelfName
@@ -210,18 +248,24 @@ public struct MetadataExportView: View {
     }
 
     public var body: some View {
-        DataExchangeTaskSheet(title: Text(task.phase == .idle || task.phase == .running ? "导出小说信息" : "导出结果", tableName: "MetadataExchange"),
-                        sharing: $sharing, onShared: { [file = task.output?.file] in
-                            guard let file, task.output?.file === file else { return }
-                            finish()
-                        }) {
+        DataExchangeTaskSheet(
+            title: Text(task.phase == .idle || task.phase == .running ? "导出小说信息" : "导出结果", tableName: "MetadataExchange"),
+            sharing: $sharing,
+            onShared: { [file = task.output?.file] in
+                guard let file, task.output?.file === file else { return }
+                finish()
+            }
+        ) {
             content
         } footer: {
             footer
         }
-        .alert(Text("无法分享导出文件", tableName: "MetadataExchange"), isPresented: Binding(
-            get: { sharingError != nil }, set: { if !$0 { sharingError = nil } }
-        )) {
+        .alert(
+            Text("无法分享导出文件", tableName: "MetadataExchange"),
+            isPresented: Binding(
+                get: { sharingError != nil }, set: { if !$0 { sharingError = nil } }
+            )
+        ) {
             Button("好", role: .cancel) {}
         } message: {
             if let sharingError { Text(verbatim: sharingError) }
@@ -243,10 +287,12 @@ public struct MetadataExportView: View {
                 }
             }
         case .failed:
-            MetadataStatusView(symbol: task.phase.symbol,
-                               title: String(localized: "导出失败", table: "MetadataExchange"),
-                               message: task.error)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            MetadataStatusView(
+                symbol: task.phase.symbol,
+                title: String(localized: "导出失败", table: "MetadataExchange"),
+                message: task.error
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .completed:
             if let output = task.output { resultContent(output) }
         }
@@ -259,23 +305,41 @@ public struct MetadataExportView: View {
                     Text("全部书架", tableName: "MetadataExchange").tag("")
                     ForEach(shelves, id: \.id) { Text(verbatim: $0.id == "builtin" ? String(localized: "我的书架") : $0.name).tag($0.id) }
                     if !validScope {
-                        if !loadedShelves, let initialShelfName { Text(verbatim: initialShelfName).tag(scope) }
-                        else { Text("所选书架已不可用", tableName: "MetadataExchange").tag(scope) }
+                        if !loadedShelves, let initialShelfName {
+                            Text(verbatim: initialShelfName).tag(scope)
+                        } else {
+                            Text("所选书架已不可用", tableName: "MetadataExchange").tag(scope)
+                        }
                     }
-                } label: { Text("范围", tableName: "MetadataExchange") }
-                    .disabled(!loadedShelves)
+                } label: {
+                    Text("范围", tableName: "MetadataExchange")
+                }
+                .disabled(!loadedShelves)
                 if let shelvesError {
                     Text(verbatim: shelvesError).font(.footnote).foregroundStyle(Color(uiColor: theme.destructive))
-                    Button { shelvesReload += 1 } label: { Text("重试", tableName: "MetadataExchange") }
+                    Button {
+                        shelvesReload += 1
+                    } label: {
+                        Text("重试", tableName: "MetadataExchange")
+                    }
                 }
-            } header: { Text("导出范围", tableName: "MetadataExchange") } footer: { Text("包含子文件夹；同一正文的信息只导出一次。", tableName: "MetadataExchange").foregroundStyle(Color(uiColor: theme.secondary)) }
+            } header: {
+                Text("导出范围", tableName: "MetadataExchange")
+            } footer: {
+                Text("包含子文件夹；同一正文的信息只导出一次。", tableName: "MetadataExchange").foregroundStyle(Color(uiColor: theme.secondary))
+            }
             .listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))
             Section {
                 Picker(selection: $format) {
                     Text("JSONL（推荐）", tableName: "MetadataExchange").tag(MetadataFormat.jsonl)
                     Text("JSON").tag(MetadataFormat.json)
-                } label: { Text("清单格式", tableName: "MetadataExchange") }.pickerStyle(.inline)
-            } footer: { Text("只导出小说信息，不包含小说原文或阅读记录。有自设封面时，清单与图片一起打包为 .moonread-metadata。", tableName: "MetadataExchange").foregroundStyle(Color(uiColor: theme.secondary)) }
+                } label: {
+                    Text("清单格式", tableName: "MetadataExchange")
+                }.pickerStyle(.inline)
+            } footer: {
+                Text("只导出小说信息，不包含小说原文或阅读记录。有自设封面时，清单与图片一起打包为 .moonread-metadata。", tableName: "MetadataExchange").foregroundStyle(
+                    Color(uiColor: theme.secondary))
+            }
             .listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))
         }
     }
@@ -285,25 +349,34 @@ public struct MetadataExportView: View {
             VStack(spacing: 8) {
                 switch task.phase {
                 case .idle:
-                    Button { task.start(shelfID: scope.isEmpty ? nil : scope, format: format) } label: {
+                    Button {
+                        task.start(shelfID: scope.isEmpty ? nil : scope, format: format)
+                    } label: {
                         Text("导出", tableName: "MetadataExchange").frame(maxWidth: .infinity)
                     }.buttonStyle(MetadataActionButtonStyle(prominent: true))
                         .accessibilityIdentifier("metadataGenerateExport").disabled(loadedShelves && !validScope)
                 case .running:
-                    Button(role: .destructive) { task.cancel() } label: {
-                        Label { Text("停止导出", tableName: "MetadataExchange") } icon: { Image(systemName: "stop.circle") }
-                            .frame(maxWidth: .infinity)
+                    Button(role: .destructive) {
+                        task.cancel()
+                    } label: {
+                        Label {
+                            Text("停止导出", tableName: "MetadataExchange")
+                        } icon: {
+                            Image(systemName: "stop.circle")
+                        }
+                        .frame(maxWidth: .infinity)
                     }.buttonStyle(MetadataActionButtonStyle(destructive: true)).disabled(task.stopping)
                 case .failed:
-                    Button { task.retry() } label: {
+                    Button {
+                        task.retry()
+                    } label: {
                         Text("重试", tableName: "MetadataExchange").frame(maxWidth: .infinity)
                     }.buttonStyle(MetadataActionButtonStyle(prominent: true))
                     finishButton(Text("关闭"))
                 case .completed:
                     if let output = task.output, output.count > 0 {
                         Button {
-                            do { sharing = try output.shareCopy() }
-                            catch { sharingError = task.describeError(error) }
+                            do { sharing = try output.shareCopy() } catch { sharingError = task.describeError(error) }
                         } label: {
                             Text("分享或存储", tableName: "MetadataExchange").frame(maxWidth: .infinity)
                         }.buttonStyle(MetadataActionButtonStyle(prominent: true))
@@ -334,35 +407,54 @@ public struct MetadataExportView: View {
     }
     private func exportSummary(_ output: MetadataExportResult) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            MetadataStatusView(symbol: output.count > 0 ? "checkmark.circle" : "tray",
-                title: output.count > 0 ? String(localized: "已导出 \(output.count) 条小说信息", table: "MetadataExchange")
+            MetadataStatusView(
+                symbol: output.count > 0 ? "checkmark.circle" : "tray",
+                title: output.count > 0
+                    ? String(localized: "已导出 \(output.count) 条小说信息", table: "MetadataExchange")
                     : String(localized: "没有可导出的小说信息", table: "MetadataExchange"),
-                message: output.count > 0 ? String(localized: "文件已生成，可以分享或存储到“文件”。", table: "MetadataExchange")
-                    : String(localized: "所选范围没有已建立索引的小说。建立索引后可再次导出。", table: "MetadataExchange"))
-                .fixedSize(horizontal: false, vertical: true)
+                message: output.count > 0
+                    ? String(localized: "文件已生成，可以分享或存储到“文件”。", table: "MetadataExchange")
+                    : String(localized: "所选范围没有已建立索引的小说。建立索引后可再次导出。", table: "MetadataExchange")
+            )
+            .fixedSize(horizontal: false, vertical: true)
             if !output.skipped.isEmpty {
                 NavigationLink {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
-                            Label { Text("\(output.skipped.count) 本尚未建立索引，未导出", tableName: "MetadataExchange") } icon: { Image(systemName: "exclamationmark.triangle") }.font(.subheadline).foregroundStyle(Color(uiColor: theme.warning))
+                            Label {
+                                Text("\(output.skipped.count) 本尚未建立索引，未导出", tableName: "MetadataExchange")
+                            } icon: {
+                                Image(systemName: "exclamationmark.triangle")
+                            }.font(.subheadline).foregroundStyle(Color(uiColor: theme.warning))
                             VStack(spacing: 0) {
                                 ForEach(output.skipped) { item in
-                                    VStack(alignment: .leading, spacing: 4) { Text(verbatim: item.path); Text(verbatim: item.shelf).font(.footnote).foregroundStyle(Color(uiColor: theme.secondary)) }.frame(maxWidth: .infinity, alignment: .leading).padding(16)
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(verbatim: item.path)
+                                        Text(verbatim: item.shelf).font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
+                                    }.frame(maxWidth: .infinity, alignment: .leading).padding(16)
                                     if item.id != output.skipped.last?.id { ThemedDivider().padding(.leading, 16) }
                                 }
                             }.background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 17))
-                            Text("在书架完成索引后，可再次导出。本次不会读取或下载小说。", tableName: "MetadataExchange").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
+                            Text("在书架完成索引后，可再次导出。本次不会读取或下载小说。", tableName: "MetadataExchange").font(.footnote).foregroundStyle(
+                                Color(uiColor: theme.secondary))
                         }.padding(20)
                     }.themedPage().navigationTitle(Text("未导出的小说", tableName: "MetadataExchange"))
                 } label: {
                     HStack {
-                        VStack(alignment: .leading, spacing: 4) { Text("查看未导出的小说", tableName: "MetadataExchange"); Text("\(output.skipped.count) 本尚未建立索引，未导出", tableName: "MetadataExchange").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary)) }
-                        Spacer(); Image(systemName: "chevron.right").font(.caption)
-                    }.foregroundStyle(Color(uiColor: theme.ink)).padding(16).background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 17))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("查看未导出的小说", tableName: "MetadataExchange")
+                            Text("\(output.skipped.count) 本尚未建立索引，未导出", tableName: "MetadataExchange").font(.footnote).foregroundStyle(
+                                Color(uiColor: theme.secondary))
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption)
+                    }.foregroundStyle(Color(uiColor: theme.ink)).padding(16).background(
+                        Color(uiColor: theme.surface), in: .rect(cornerRadius: 17))
                 }.buttonStyle(.plain)
             }
             ForEach(output.warnings, id: \.self) { Text(verbatim: $0).font(.footnote).foregroundStyle(Color(uiColor: theme.secondary)) }
-            Text("已索引但未下载的小说照常导出已有资料；本次不下载正文或自动建立索引。", tableName: "MetadataExchange").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
+            Text("已索引但未下载的小说照常导出已有资料；本次不下载正文或自动建立索引。", tableName: "MetadataExchange").font(.footnote).foregroundStyle(
+                Color(uiColor: theme.secondary))
         }.padding(20).frame(maxWidth: 690).frame(maxWidth: .infinity)
     }
     private func loadShelves() async {
@@ -388,8 +480,10 @@ struct MetadataBookThumbnail: View {
     var contentMode: ContentMode = .fill
     @Environment(\.displayScale) private var displayScale
     public var body: some View {
-        MetadataCoverPreview(title: title, cover: cover, contentSHA256: contentSHA256, author: author,
-                             compact: true, contentMode: contentMode, pixels: Int((size.height * displayScale).rounded(.up)))
-            .frame(width: size.width, height: size.height).clipShape(.rect(cornerRadius: 4))
+        MetadataCoverPreview(
+            title: title, cover: cover, contentSHA256: contentSHA256, author: author,
+            compact: true, contentMode: contentMode, pixels: Int((size.height * displayScale).rounded(.up))
+        )
+        .frame(width: size.width, height: size.height).clipShape(.rect(cornerRadius: 4))
     }
 }

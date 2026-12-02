@@ -1,5 +1,5 @@
-import MoonreadData
 import MoonreadCoreBindings
+import MoonreadData
 import SwiftUI
 import UIKit
 
@@ -7,15 +7,21 @@ extension ReaderSettings {
     /// Convenience for native layout fixtures and an explicitly chosen base style.
     init(mode: ReadingMode, fontSize: Double, lineSpacing: Double) {
         self = defaultReaderSettings()
-        self.mode = mode; self.fontSize = fontSize; self.lineSpacing = lineSpacing
+        self.mode = mode
+        self.fontSize = fontSize
+        self.lineSpacing = lineSpacing
     }
 
     public var fontChoice: ReaderFontChoice { resolveReaderFontChoice(font: font, imported: importedFont) }
 
     mutating func setFontChoice(_ choice: ReaderFontChoice) {
         switch choice {
-        case .builtin(let font): self.font = font; importedFont = nil
-        case .imported(let id, let fallback): font = fallback; importedFont = id
+        case .builtin(let font):
+            self.font = font
+            importedFont = nil
+        case .imported(let id, let fallback):
+            font = fallback
+            importedFont = id
         }
     }
 
@@ -43,7 +49,9 @@ struct PreparedReadingText {
         self.layoutVersion = layoutVersion
     }
     func slice(_ range: NSRange) -> Self {
-        Self(readingText: readingText.slice(range), attributedText: attributedText.attributedSubstring(from: range), layoutVersion: layoutVersion)
+        Self(
+            readingText: readingText.slice(range), attributedText: attributedText.attributedSubstring(from: range),
+            layoutVersion: layoutVersion)
     }
     func prefixed(_ prefix: NSAttributedString) -> Self {
         let text = NSMutableAttributedString(attributedString: prefix)
@@ -104,7 +112,7 @@ enum ReadingTypography {
         for block in window.paragraphs {
             let start = max(window.start, block.startUtf8), end = min(window.end, block.endUtf8)
             guard start < end else { continue }
-            guard let range = coordinates.displayRange(Int(start-window.start)..<Int(end-window.start)) else { continue }
+            guard let range = coordinates.displayRange(Int(start - window.start)..<Int(end - window.start)) else { continue }
             let heading = block.kind == .heading || block.kind == .volume
             let font = font(settings, heading: heading)
             let paragraph = NSMutableParagraphStyle()
@@ -119,8 +127,14 @@ enum ReadingTypography {
                 paragraph.paragraphSpacing = settings.paragraphSpacing
                 if block.kind == .body, settings.indent == .smart, !continues { paragraph.firstLineHeadIndent = font.pointSize * 2 }
             }
-            source.addAttributes([.font: font, .paragraphStyle: paragraph.copy() as! NSParagraphStyle,
-                                  .readingParagraphStart: NSNumber(value: continues ? start.saturatingPrevious : window.start + UInt64(coordinates.sourcePoint(range.location) ?? Int(start-window.start)))], range: range)
+            source.addAttributes(
+                [
+                    .font: font, .paragraphStyle: paragraph.copy() as! NSParagraphStyle,
+                    .readingParagraphStart: NSNumber(
+                        value: continues
+                            ? start.saturatingPrevious
+                            : window.start + UInt64(coordinates.sourcePoint(range.location) ?? Int(start - window.start))),
+                ], range: range)
         }
         return PreparedReadingText(readingText: projection, attributedText: source, layoutVersion: version)
     }

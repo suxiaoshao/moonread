@@ -1,9 +1,9 @@
-import MoonreadDesign
-import MoonreadData
-import MoonreadLibrary
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import Foundation
+import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDataTypes
+import MoonreadDesign
+import MoonreadLibrary
 import SwiftUI
 
 struct ShelfRecoverySnapshot: Sendable, Equatable {
@@ -28,7 +28,8 @@ extension AppDataService {
     /// IDs are saved locally before publishing the description.
     func shelfRecoverySnapshot() async throws -> ShelfRecoverySnapshot {
         let revision = userCloudConfigurationRevision, scope = try shelfReferenceScope
-        try await acquireCancellableUserDataOperation(); defer { releaseUserDataOperation() }
+        try await acquireCancellableUserDataOperation()
+        defer { releaseUserDataOperation() }
         guard revision == userCloudConfigurationRevision, scope == (try shelfReferenceScope) else { throw CancellationError() }
         let index = try relationalUserIndex()
         let shelves = try shelves()
@@ -39,7 +40,9 @@ extension AppDataService {
             var ids = bindings.bindings.filter { $0.value == shelf.id }.keys.sorted()
             if ids.isEmpty {
                 let id = UUID().uuidString
-                bindings.bindings[id] = shelf.id; bindings.ignored.remove(id); try saveShelfBindings(bindings)
+                bindings.bindings[id] = shelf.id
+                bindings.ignored.remove(id)
+                try saveShelfBindings(bindings)
                 ids = [id]
             }
             let value = shelfReferenceValue(for: shelf)
@@ -49,7 +52,8 @@ extension AppDataService {
                 if bindings.published?[id] == value { continue }
                 do {
                     guard let current = try? libraryShelf(shelf.id), current.name == shelf.name, current.location == shelf.location,
-                          try shelfBindings().bindings[id] == shelf.id else { continue }
+                        try shelfBindings().bindings[id] == shelf.id
+                    else { continue }
                     if try index.publishShelfReference(id: id, value: value, device: userDevice, now: { userValueClock }) {
                         changed = true
                     }
@@ -57,7 +61,8 @@ extension AppDataService {
                     var latest = try shelfBindings()
                     if latest.bindings[id] == shelf.id {
                         var published = latest.published ?? [:]
-                        published[id] = value; latest.published = published
+                        published[id] = value
+                        latest.published = published
                         try saveShelfBindings(latest)
                     }
                 } catch is UserSyncCompatibilityError { continue }
@@ -74,13 +79,17 @@ extension AppDataService {
             return !known.contains(id)
         }
         if changed { dataChanged() }
-        let candidates = Set(currentShelves.filter { shelf in
-            (shelf.builtin || (local.recovery ?? []).contains(shelf.id)) && !local.guided.contains(shelfGuidanceKey(shelf)) && indexScanIsCurrent(shelf.id)
-        }.map(\.id))
-        return ShelfRecoverySnapshot(scope: scope, references: missing.sorted {
-            let order = $0.value.name.localizedStandardCompare($1.value.name)
-            return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
-        }, guidance: candidates)
+        let candidates = Set(
+            currentShelves.filter { shelf in
+                (shelf.builtin || (local.recovery ?? []).contains(shelf.id)) && !local.guided.contains(shelfGuidanceKey(shelf))
+                    && indexScanIsCurrent(shelf.id)
+            }.map(\.id))
+        return ShelfRecoverySnapshot(
+            scope: scope,
+            references: missing.sorted {
+                let order = $0.value.name.localizedStandardCompare($1.value.name)
+                return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
+            }, guidance: candidates)
     }
     private func shelfReferenceValue(for shelf: LibraryShelf) -> ShelfReferenceValue {
         ShelfReferenceValue(name: shelf.name, locationDescription: shelf.location == "icloud" ? "icloud-drive" : "file-provider")
@@ -111,14 +120,16 @@ extension AppDataService {
         guard scope == (try shelfReferenceScope) else { throw CancellationError() }
         guard UUID(uuidString: reference) != nil, try !libraryShelf(shelf).builtin else { throw LibraryFileError.invalidDestination }
         var bindings = try shelfBindings()
-        bindings.bindings[reference] = shelf; bindings.ignored.remove(reference)
+        bindings.bindings[reference] = shelf
+        bindings.ignored.remove(reference)
         try saveShelfBindings(bindings)
         try requestShelfRecoveryGuidance(shelf)
     }
     func forgetShelfReference(_ shelf: String) throws {
         var bindings = try shelfBindings()
         for reference in bindings.bindings.filter({ $0.value == shelf }).keys {
-            bindings.bindings.removeValue(forKey: reference); bindings.ignored.insert(reference)
+            bindings.bindings.removeValue(forKey: reference)
+            bindings.ignored.insert(reference)
         }
         try saveShelfBindings(bindings)
     }
@@ -131,7 +142,8 @@ extension AppDataService {
     private func shelfGuidanceKey(_ shelf: LibraryShelf) -> String { shelf.builtin ? "builtin-" + shelf.location : shelf.id }
     func requestShelfRecoveryGuidance(_ shelf: String) throws {
         var bindings = try shelfBindings()
-        bindings.guided.remove(shelf); bindings.recovery = (bindings.recovery ?? []).union([shelf])
+        bindings.guided.remove(shelf)
+        bindings.recovery = (bindings.recovery ?? []).union([shelf])
         try saveShelfBindings(bindings)
     }
     func registerRecoveredShelf(_ url: URL, reference: ShelfReference, scope: String) throws -> String {
@@ -165,7 +177,8 @@ struct ShelfIndexSummary: Equatable {
 
 extension LibraryModel {
     func refreshShelfRecovery() async {
-        let token = UUID(); shelfRecoveryRequest = token
+        let token = UUID()
+        shelfRecoveryRequest = token
         do {
             let value = try await service.shelfRecoverySnapshot()
             guard shelfRecoveryRequest == token else { return }
@@ -182,7 +195,8 @@ extension LibraryModel {
         await coordinatePendingIndexes()
     }
     func refreshIndexSummary(_ shelf: String) async {
-        let token = UUID(); indexSummaryRequests[shelf] = token
+        let token = UUID()
+        indexSummaryRequests[shelf] = token
         guard let inventory = try? await service.identityInventory(shelf) else {
             if indexSummaryRequests[shelf] == token { shelfIndexes[shelf] = nil }
             return
@@ -196,14 +210,21 @@ extension LibraryModel {
     func coordinatePendingIndexes(all: Bool = false) async {
         if all { pendingIndexScans.formUnion(shelves.map(\.id)) }
         guard initialized, canAcceptFileWork, indexPrompt == nil, deferredIndexPrompt == nil,
-              sheet == nil, !filePickerPresented, fullIndex.automatic else { return }
-        let ids = pendingIndexScans; pendingIndexScans.removeAll()
+            sheet == nil, !filePickerPresented, fullIndex.automatic
+        else { return }
+        let ids = pendingIndexScans
+        pendingIndexScans.removeAll()
         for id in ids {
-            guard fullIndex.automatic else { pendingIndexScans.insert(id); continue }
+            guard fullIndex.automatic else {
+                pendingIndexScans.insert(id)
+                continue
+            }
             guard let inventory = try? await service.identityInventory(id, scannedOnly: true), !inventory.local.isEmpty,
-                  fullIndex.canContinue(inventory, includeCloud: false) else { continue }
+                fullIndex.canContinue(inventory, includeCloud: false)
+            else { continue }
             guard canAcceptFileWork, indexPrompt == nil, deferredIndexPrompt == nil, sheet == nil, !filePickerPresented else {
-                pendingIndexScans.insert(id); continue
+                pendingIndexScans.insert(id)
+                continue
             }
             fullIndex.start(id, includeCloud: false, userInitiated: false, scannedOnly: true, files: inventory.local)
         }
@@ -211,28 +232,28 @@ extension LibraryModel {
     func openShelfIndex(_ shelf: String) async {
         guard canAcceptFileWork, sheet == nil, !filePickerPresented else { return }
         if shelfRecovery.guidance.contains(shelf) {
-            do { try await service.acknowledgeShelfGuidance(shelf, scope: shelfRecovery.scope) }
-            catch { return }
+            do { try await service.acknowledgeShelfGuidance(shelf, scope: shelfRecovery.scope) } catch { return }
             await refreshShelfRecovery()
         }
         guard canAcceptFileWork, sheet == nil, !filePickerPresented else { return }
         sheet = .fullIndex(shelf)
     }
     func deferShelfRecovery(_ shelf: String) async {
-        do { try await service.acknowledgeShelfGuidance(shelf, scope: shelfRecovery.scope) }
-        catch { return }
+        do { try await service.acknowledgeShelfGuidance(shelf, scope: shelfRecovery.scope) } catch { return }
         await refreshShelfRecovery()
     }
     func reauthorizeShelf(_ reference: ShelfReference) {
         let scope = shelfRecovery.scope
         #if DEBUG
-        Task {
-            if let url = await service.shelfRecoveryFixtureURL(reference.id) {
-                selectSource(url, restoring: reference, scope: scope)
-            } else { chooseFiles(.reauthorize(reference, scope: scope)) }
-        }
+            Task {
+                if let url = await service.shelfRecoveryFixtureURL(reference.id) {
+                    selectSource(url, restoring: reference, scope: scope)
+                } else {
+                    chooseFiles(.reauthorize(reference, scope: scope))
+                }
+            }
         #else
-        chooseFiles(.reauthorize(reference, scope: scope))
+            chooseFiles(.reauthorize(reference, scope: scope))
         #endif
     }
 }
@@ -246,17 +267,32 @@ struct ShelfIndexGuidance: View {
     var body: some View {
         if let summary = model.shelfIndexes[shelfID], summary.pending > 0 {
             HStack(alignment: .center, spacing: 12) {
-                if recovery { Image(systemName: "arrow.clockwise.icloud").foregroundStyle(Color(uiColor: theme.secondary)).accessibilityHidden(true) }
+                if recovery {
+                    Image(systemName: "arrow.clockwise.icloud").foregroundStyle(Color(uiColor: theme.secondary)).accessibilityHidden(true)
+                }
                 VStack(alignment: .leading, spacing: 4) {
-                    if recovery { Text("建立索引以恢复进度与标签", tableName: "ShelfRecovery").font(.subheadline).lineLimit(nil).fixedSize(horizontal: false, vertical: true) }
-                    else { Text("\(summary.pending) 本还没建立索引", tableName: "ShelfRecovery").font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary)) }
+                    if recovery {
+                        Text("建立索引以恢复进度与标签", tableName: "ShelfRecovery").font(.subheadline).lineLimit(nil).fixedSize(
+                            horizontal: false, vertical: true)
+                    } else {
+                        Text("\(summary.pending) 本还没建立索引", tableName: "ShelfRecovery").font(.subheadline).foregroundStyle(
+                            Color(uiColor: theme.secondary))
+                    }
                 }
                 Spacer(minLength: 4)
-                Button { Task { await model.openShelfIndex(shelfID) } } label: { Text("建立索引", tableName: "FullIndex") }
-                    .buttonStyle(.bordered).controlSize(.small).accessibilityIdentifier("recoverWholeShelf-" + shelfID)
+                Button {
+                    Task { await model.openShelfIndex(shelfID) }
+                } label: {
+                    Text("建立索引", tableName: "FullIndex")
+                }
+                .buttonStyle(.bordered).controlSize(.small).accessibilityIdentifier("recoverWholeShelf-" + shelfID)
                 if recovery {
-                    Button { Task { await model.deferShelfRecovery(shelfID) } } label: { Image(systemName: "xmark").frame(minWidth: 44, minHeight: 44) }
-                        .buttonStyle(.borderless).accessibilityLabel(Text("以后再说", tableName: "ShelfRecovery"))
+                    Button {
+                        Task { await model.deferShelfRecovery(shelfID) }
+                    } label: {
+                        Image(systemName: "xmark").frame(minWidth: 44, minHeight: 44)
+                    }
+                    .buttonStyle(.borderless).accessibilityLabel(Text("以后再说", tableName: "ShelfRecovery"))
                 }
             }.padding(.vertical, 6)
                 .disabled(!model.canAcceptFileWork)
@@ -280,7 +316,10 @@ struct ShelfRecoverySummary: View {
                 }.fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)
                 NavigationLink(value: LibraryRoute.manage) {
-                    HStack(spacing: 4) { Text("处理"); Image(systemName: "chevron.right") }.font(.subheadline)
+                    HStack(spacing: 4) {
+                        Text("处理")
+                        Image(systemName: "chevron.right")
+                    }.font(.subheadline)
                 }.buttonStyle(.plain).foregroundStyle(Color(uiColor: theme.accent))
                     .accessibilityIdentifier("manageShelfRecovery")
             }.padding(14).background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 18))
@@ -296,10 +335,14 @@ struct ShelfReferenceRow: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(verbatim: reference.value.name).font(.headline)
             Text(reference.locationLabel).font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
-            Button { model.reauthorizeShelf(reference) } label: { Text("重新连接", tableName: "Localizable") }
-                .buttonStyle(ThemedSecondaryButtonStyle())
-                .accessibilityIdentifier("reauthorizeShelf-" + reference.id)
-                .disabled(!model.canAcceptFileWork)
+            Button {
+                model.reauthorizeShelf(reference)
+            } label: {
+                Text("重新连接", tableName: "Localizable")
+            }
+            .buttonStyle(ThemedSecondaryButtonStyle())
+            .accessibilityIdentifier("reauthorizeShelf-" + reference.id)
+            .disabled(!model.canAcceptFileWork)
         }.padding(.vertical, 6)
     }
 }

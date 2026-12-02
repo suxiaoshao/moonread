@@ -1,5 +1,5 @@
-import Foundation
 import AISDKProvider
+import Foundation
 
 /// One mapping for process rows, details and the reading moon. Model text never supplies icons.
 public enum AIToolPresentation {
@@ -51,7 +51,9 @@ public enum AIToolPresentation {
         case "list_chapters": "list.bullet"
         case "read_text": "book"
         case "search_text": "doc.text.magnifyingglass"
-        case "list_marks": input.object["kind"]?.string == "bookmark" ? "bookmark" : input.object["kind"]?.string == "annotation" ? "highlighter" : "list.bullet.rectangle"
+        case "list_marks":
+            input.object["kind"]?.string == "bookmark"
+                ? "bookmark" : input.object["kind"]?.string == "annotation" ? "highlighter" : "list.bullet.rectangle"
         case "get_reading_statistics": "chart.bar"
         case "get_current_time": "clock"
         case "search_cover": "photo.on.rectangle.angled"
@@ -65,7 +67,9 @@ public enum AIToolPresentation {
     }
     public static func summary(_ input: JSONValue, output: JSONValue? = nil) -> String {
         var parts = ["query", "title", "chapter", "fromDate", "toDate"].compactMap { input.object[$0]?.string }
-        if let title = output?.object["data"]?.object["title"]?.string, !title.isEmpty, !parts.contains(title) { parts.insert(title, at: 0) }
+        if let title = output?.object["data"]?.object["title"]?.string, !title.isEmpty, !parts.contains(title) {
+            parts.insert(title, at: 0)
+        }
         return parts.joined(separator: " · ")
     }
 }

@@ -23,19 +23,31 @@ public struct LibraryCataloguePage<Collection: View>: View {
         let explicitRefresh: Bool
 
         public init(scan: UUID?, refresh: UUID?, processingFiles: Bool, nativeRefreshing: Bool, explicitRefresh: Bool) {
-            self.scan = scan; self.refresh = refresh; self.processingFiles = processingFiles
-            self.nativeRefreshing = nativeRefreshing; self.explicitRefresh = explicitRefresh
+            self.scan = scan
+            self.refresh = refresh
+            self.processingFiles = processingFiles
+            self.nativeRefreshing = nativeRefreshing
+            self.explicitRefresh = explicitRefresh
         }
     }
 
-    public init(shelfID: String, layout: Binding<LibraryLayout>, grouping: Binding<LibraryGrouping>, status: LoadingStatus,
-                catalogue: @autoclosure @escaping () -> CatalogueStore, shelfTitle: @escaping (String) -> String,
-                reportError: @escaping (Error) -> Void, selectTag: @escaping (String, String) -> Void,
-                refresh: @escaping () async -> Void,
-                @ViewBuilder collection: @escaping ([LibraryCollectionSection], String?, @escaping () async -> Void) -> Collection) {
-        self.shelfID = shelfID; self._layout = layout; self._grouping = grouping; self.status = status
-        self._catalogue = State(initialValue: catalogue()); self.shelfTitle = shelfTitle; self.reportError = reportError
-        self.selectTag = selectTag; self.refresh = refresh; self.collection = collection
+    public init(
+        shelfID: String, layout: Binding<LibraryLayout>, grouping: Binding<LibraryGrouping>, status: LoadingStatus,
+        catalogue: @autoclosure @escaping () -> CatalogueStore, shelfTitle: @escaping (String) -> String,
+        reportError: @escaping (Error) -> Void, selectTag: @escaping (String, String) -> Void,
+        refresh: @escaping () async -> Void,
+        @ViewBuilder collection: @escaping ([LibraryCollectionSection], String?, @escaping () async -> Void) -> Collection
+    ) {
+        self.shelfID = shelfID
+        self._layout = layout
+        self._grouping = grouping
+        self.status = status
+        self._catalogue = State(initialValue: catalogue())
+        self.shelfTitle = shelfTitle
+        self.reportError = reportError
+        self.selectTag = selectTag
+        self.refresh = refresh
+        self.collection = collection
     }
 
     private struct CatalogueRequest: Hashable {
@@ -62,16 +74,19 @@ public struct LibraryCataloguePage<Collection: View>: View {
     private var sections: [LibraryCollectionSection] {
         let overview = LibraryCollectionSection(id: .catalogueSummary, content: .rows([.init("summary") { summary }]))
         if shownGrouping == .tags {
-            return [overview] + tagGroups.map { group in
-                let header: LibraryCollectionSection.Header = group.kind == .tag
-                    ? .action(AnyView(tagHeading(group)))
-                    : .title(group.title, detail: String(localized: "\(UInt64(group.fileIDs.count)) 本小说"))
-                return .init(id: .tag(group.id), content: .files(group.fileIDs.compactMap(card), .results), header: header)
+            return [overview]
+                + tagGroups.map { group in
+                    let header: LibraryCollectionSection.Header =
+                        group.kind == .tag
+                        ? .action(AnyView(tagHeading(group)))
+                        : .title(group.title, detail: String(localized: "\(UInt64(group.fileIDs.count)) 本小说"))
+                    return .init(id: .tag(group.id), content: .files(group.fileIDs.compactMap(card), .results), header: header)
+                }
+        }
+        return [overview]
+            + groups.map { group in
+                .init(id: .name(group.id), content: .files(group.entries, .results), header: .title(group.id))
             }
-        }
-        return [overview] + groups.map { group in
-            .init(id: .name(group.id), content: .files(group.entries, .results), header: .title(group.id))
-        }
     }
 
     public var body: some View {
@@ -91,13 +106,23 @@ public struct LibraryCataloguePage<Collection: View>: View {
                             Label("标签", systemImage: "tag").tag(LibraryGrouping.tags)
                         }.pickerStyle(.inline)
                     }.accessibilityIdentifier("libraryGrouping")
-                } label: { Label("显示方式", systemImage: "ellipsis") }.toolbarGlyph().accessibilityIdentifier("folderActions")
+                } label: {
+                    Label("显示方式", systemImage: "ellipsis")
+                }.toolbarGlyph().accessibilityIdentifier("folderActions")
             }
         }
         .modifier(LibraryFileActivity(active: status.processingFiles))
-        .overlay { if catalogue.snapshot != nil && !catalogue.loading.active && status.refresh == nil && status.scan == nil && bookCount == 0 { ContentUnavailableView("暂无小说", systemImage: "books.vertical") } }
-        .modifier(PageLoadingOverlay(request: status.processingFiles || status.nativeRefreshing ? nil : status.scan ?? catalogue.loading.request ?? status.refresh,
-                                     hasContent: bookCount > 0, label: "正在加载书架", immediate: status.explicitRefresh || status.scan != nil))
+        .overlay {
+            if catalogue.snapshot != nil && !catalogue.loading.active && status.refresh == nil && status.scan == nil && bookCount == 0 {
+                ContentUnavailableView("暂无小说", systemImage: "books.vertical")
+            }
+        }
+        .modifier(
+            PageLoadingOverlay(
+                request: status.processingFiles || status.nativeRefreshing
+                    ? nil : status.scan ?? catalogue.loading.request ?? status.refresh,
+                hasContent: bookCount > 0, label: "正在加载书架", immediate: status.explicitRefresh || status.scan != nil)
+        )
         .task(id: request) {
             let input = request
             await catalogue.observe(shelfID: input.shelfID, grouping: input.grouping) { error in

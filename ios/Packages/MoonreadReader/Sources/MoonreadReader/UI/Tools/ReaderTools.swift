@@ -1,9 +1,9 @@
+import Combine
+import MoonreadCoreBindings
+import MoonreadData
 import MoonreadDataTypes
 import MoonreadDesign
-import MoonreadData
-import MoonreadCoreBindings
 import SwiftUI
-import Combine
 import UIKit
 
 enum ReaderLibraryTab: Hashable { case chapters, bookmarks, notes }
@@ -61,7 +61,10 @@ final class ReaderToolsModel {
         return lo < coverage.items.count && coverage.items[lo].startUtf8 == entry.startUtf8 ? coverage.items[lo] : entry
     }
 
-    func releaseCoverage() { coverage = nil; chapterCoverageError = nil }
+    func releaseCoverage() {
+        coverage = nil
+        chapterCoverageError = nil
+    }
 
     func observeCoverage(_ request: UUID) async {
         guard let id = bookID, chapterCoverageRequest == request, !Task.isCancelled, tab == .chapters else { return }
@@ -71,15 +74,20 @@ final class ReaderToolsModel {
                 guard let self, chapterCoverageRequest == request, !Task.isCancelled, tab == .chapters else { return }
                 switch result {
                 case .success(let value):
-                    guard let value else { coverage = nil; chapterCoverageError = nil; return }
+                    guard let value else {
+                        coverage = nil
+                        chapterCoverageError = nil
+                        return
+                    }
                     var structure = value
                     for i in structure.items.indices { structure.items[i].coveredCharacters = nil }
                     if structure == chapterStructure.snapshot?.outline { coverage = value }
                 case .failure(let error): chapterCoverageError = ReaderMessages.error(error)
                 }
             }
-        } catch is CancellationError { }
-        catch { if chapterCoverageRequest == request, !Task.isCancelled { chapterCoverageError = ReaderMessages.error(error) } }
+        } catch is CancellationError {} catch {
+            if chapterCoverageRequest == request, !Task.isCancelled { chapterCoverageError = ReaderMessages.error(error) }
+        }
     }
     var collapsedVolumes: Set<UInt64> = []
     var chapterTarget: UInt64?
@@ -248,10 +256,16 @@ final class ReaderToolsModel {
         marks = marks.filter { ids.contains($0.key) }
         for id in ids where marks[id] == nil {
             if let snapshot = noteSnapshot {
-                if snapshot.unknownMarks || snapshot.blocked.contains(id) { marks[id] = .blocked(key: snapshot.key, admission: snapshot.admission) }
-                else if let values = snapshot.groups[id] { marks[id] = .candidates(key: snapshot.key, values: values, admission: snapshot.admission) }
-                else { marks[id] = .unavailable }
-            } else { marks[id] = .unavailable }
+                if snapshot.unknownMarks || snapshot.blocked.contains(id) {
+                    marks[id] = .blocked(key: snapshot.key, admission: snapshot.admission)
+                } else if let values = snapshot.groups[id] {
+                    marks[id] = .candidates(key: snapshot.key, values: values, admission: snapshot.admission)
+                } else {
+                    marks[id] = .unavailable
+                }
+            } else {
+                marks[id] = .unavailable
+            }
         }
         noteSelection = .active(marks)
     }
@@ -266,8 +280,12 @@ final class ReaderToolsModel {
             for (markID, mark) in marks {
                 let admission: DataSessionLease?
                 switch mark {
-                case .candidates(let markKey, let values, let stamp) where markKey == key: groups[markID] = values; admission = stamp
-                case .blocked(let markKey, let stamp) where markKey == key: blocked.insert(markID); admission = stamp
+                case .candidates(let markKey, let values, let stamp) where markKey == key:
+                    groups[markID] = values
+                    admission = stamp
+                case .blocked(let markKey, let stamp) where markKey == key:
+                    blocked.insert(markID)
+                    admission = stamp
                 default: throw UserDataConflict(candidates: [])
                 }
                 guard let admission else { throw UserDataConflict(candidates: []) }
@@ -277,13 +295,16 @@ final class ReaderToolsModel {
                 selectedAccount = admission
             }
             let ids = Set(marks.keys)
-            try await service.deleteNoteSelection(id, expected: NoteCandidates(key: key, groups: groups, blocked: blocked, admission: selectedAccount), ids: ids)
+            try await service.deleteNoteSelection(
+                id, expected: NoteCandidates(key: key, groups: groups, blocked: blocked, admission: selectedAccount), ids: ids)
             guard !isLeaving, id == bookID else { return }
-            deletedIDs = ids.sorted(); clearNoteSelection()
+            deletedIDs = ids.sorted()
+            clearNoteSelection()
             await loadNotes(reset: true)
         } catch is UserDataConflict {
             guard !isLeaving, id == bookID else { return }
-            clearNoteSelection(); await loadNotes(reset: true)
+            clearNoteSelection()
+            await loadNotes(reset: true)
             error = String(localized: "这些记录已变化，本次未删除，请重新选择。")
         } catch { if !isLeaving, id == bookID { self.error = ReaderMessages.error(error) } }
     }
@@ -312,14 +333,20 @@ final class ReaderToolsModel {
     private let sleep: @Sendable (Duration) async throws -> Void
     private var undoTask: Task<Void, Never>?
 
-    init(service: any ReaderDataAccess,
-         uptime: @escaping @Sendable () -> Duration = { .nanoseconds(Int64(DispatchTime.now().uptimeNanoseconds)) },
-         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
-        self.service = service; self.uptime = uptime; self.sleep = sleep
+    init(
+        service: any ReaderDataAccess,
+        uptime: @escaping @Sendable () -> Duration = { .nanoseconds(Int64(DispatchTime.now().uptimeNanoseconds)) },
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) {
+        self.service = service
+        self.uptime = uptime
+        self.sleep = sleep
         accountChange = MainActorNotifications.observe(.readingContinuationInvalidated, object: service) { [weak self] in
             guard let self else { return }
             cancelChapterLoads()
-            chapterStructure = .idle; chapters = []; collapsedVolumes = []
+            chapterStructure = .idle
+            chapters = []
+            collapsedVolumes = []
             releaseCoverage()
             chapterAccountRevision = UUID()
         }
@@ -335,7 +362,8 @@ final class ReaderToolsModel {
     }
 
     private func pauseUndoCountdown() {
-        undoTask?.cancel(); undoTask = nil
+        undoTask?.cancel()
+        undoTask = nil
         if let started = undoStarted {
             undoRemaining = max(.zero, undoRemaining - (uptime() - started))
         }
@@ -352,7 +380,7 @@ final class ReaderToolsModel {
                 try Task.checkCancellation()
                 guard let self, self.deletedIDs == ids else { return }
                 self.deletedIDs = nil
-            } catch { }
+            } catch {}
         }
     }
 
@@ -360,8 +388,14 @@ final class ReaderToolsModel {
         guard !isLeaving else { return }
         let changed = self.bookID != bookID
         if changed {
-            cancelSearchJob(); cancelChapterLoads(); self.bookID = bookID
-            chapters = []; chapterStructure = .idle; releaseCoverage(); collapsedVolumes = []; chapterFilter = ""
+            cancelSearchJob()
+            cancelChapterLoads()
+            self.bookID = bookID
+            chapters = []
+            chapterStructure = .idle
+            releaseCoverage()
+            collapsedVolumes = []
+            chapterFilter = ""
             finishNoteSelection()
             notesGeneration += 1
             notesLoad = .idle
@@ -411,13 +445,11 @@ final class ReaderToolsModel {
         guard !isLeaving, value != chapterFilter else { return }
         chapterFilter = value
         updateChapterRows()
-        if value.isEmpty { showChapter(currentChapter) }
-        else { jumpToChapter(nil) }
+        if value.isEmpty { showChapter(currentChapter) } else { jumpToChapter(nil) }
     }
 
     func toggleVolume(_ offset: UInt64) {
-        if collapsedVolumes.contains(offset) { collapsedVolumes.remove(offset) }
-        else { collapsedVolumes.insert(offset) }
+        if collapsedVolumes.contains(offset) { collapsedVolumes.remove(offset) } else { collapsedVolumes.insert(offset) }
         updateChapterRows()
     }
 
@@ -431,7 +463,8 @@ final class ReaderToolsModel {
     }
 
     private func jumpToChapter(_ offset: UInt64?) {
-        chapterTarget = offset.flatMap { target in chapters.last(where: { $0.startUtf8 <= target })?.startUtf8 }
+        chapterTarget =
+            offset.flatMap { target in chapters.last(where: { $0.startUtf8 <= target })?.startUtf8 }
             ?? chapters.first?.startUtf8
         chapterTargetCentered = offset != nil
         chapterJumpRevision += 1
@@ -441,7 +474,8 @@ final class ReaderToolsModel {
     /// valid snapshot for reopening; cancellation is not a user-facing failure.
     func cancelChapterLoads() {
         chapterGeneration += 1
-        chapterTask?.cancel(); chapterTask = nil
+        chapterTask?.cancel()
+        chapterTask = nil
         chapterStructure.cancel()
     }
 
@@ -463,16 +497,17 @@ final class ReaderToolsModel {
             }
         }
         do {
-            let result = try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
+            let result = try await withTaskCancellationHandler {
+                try await task.value
+            } onCancel: {
+                task.cancel()
+            }
             guard !isLeaving, !Task.isCancelled, id == bookID, generation == chapterGeneration else { return }
-            let current = if let previous, previous.outline == result { previous }
-                          else { ChapterStructure(outline: result) }
+            let current = if let previous, previous.outline == result { previous } else { ChapterStructure(outline: result) }
             if current.version != previous?.version { releaseCoverage() }
             chapterStructure = .ready(current)
-            if let offset { showChapter(offset) }
-            else if current.version != previous?.version { updateChapterRows() }
-        } catch is CancellationError { }
-        catch {
+            if let offset { showChapter(offset) } else if current.version != previous?.version { updateChapterRows() }
+        } catch is CancellationError {} catch {
             guard !isLeaving, !Task.isCancelled, generation == chapterGeneration else { return }
             let message = ReaderMessages.error(error)
             chapterStructure = .failed(message, previous: previous)
@@ -507,7 +542,8 @@ final class ReaderToolsModel {
                 let offset = (reset ? 0 : previous?.items.count ?? 0) + items.count
                 let value = try await service.marks(id, kind: kind, offset: UInt32(offset), snapshot: snapshot)
                 guard current() else { return }
-                items += value.items; more = value.hasMore
+                items += value.items
+                more = value.hasMore
                 if value.items.isEmpty { break }
             } while reset && more && items.count < preservingCount
             // Appended pages leave displayed rows and their candidate baselines intact.
@@ -515,10 +551,12 @@ final class ReaderToolsModel {
             for item in items where reset || displayedGroups[item.id] == nil {
                 displayedGroups[item.id] = snapshot.groups[item.id]
             }
-            let displayed = NoteCandidates(key: snapshot.key, groups: displayedGroups, blocked: snapshot.blocked,
-                                           unknownMarks: snapshot.unknownMarks, admission: snapshot.admission)
-            var page = NotePageSnapshot(kind: kind, items: reset ? items : (previous?.items ?? []) + items,
-                                        hasMore: more, locations: previous?.locations ?? [:], candidates: displayed)
+            let displayed = NoteCandidates(
+                key: snapshot.key, groups: displayedGroups, blocked: snapshot.blocked,
+                unknownMarks: snapshot.unknownMarks, admission: snapshot.admission)
+            var page = NotePageSnapshot(
+                kind: kind, items: reset ? items : (previous?.items ?? []) + items,
+                hasMore: more, locations: previous?.locations ?? [:], candidates: displayed)
             notesLoad = .loading(kind, previous: page)
             let locations = (try? await service.noteLocations(id, marks: items)) ?? [:]
             guard current() else { return }
@@ -528,8 +566,7 @@ final class ReaderToolsModel {
             if case .active(let marks) = noteSelection {
                 noteSelection = .active(marks.filter { valid.contains($0.key) })
             }
-        } catch is CancellationError { }
-        catch {
+        } catch is CancellationError {} catch {
             if current() { notesLoad = .failed(kind, ReaderMessages.error(error), previous: notesLoad.page) }
         }
     }
@@ -548,18 +585,18 @@ final class ReaderToolsModel {
         do {
             try await service.deleteMarks(ids, deleted: true, expected: expected ?? noteSnapshot)
             guard !isLeaving else { return }
-            deletedIDs = ids; await loadNotes(reset: true)
-        }
-        catch { if !isLeaving { self.error = ReaderMessages.error(error) } }
+            deletedIDs = ids
+            await loadNotes(reset: true)
+        } catch { if !isLeaving { self.error = ReaderMessages.error(error) } }
     }
     func undoDelete() async {
         guard !isLeaving, let ids = deletedIDs else { return }
         do {
             try await service.deleteMarks(ids, deleted: false, expected: nil)
             guard !isLeaving else { return }
-            deletedIDs = nil; await loadNotes(reset: true)
-        }
-        catch { if !isLeaving { self.error = ReaderMessages.error(error) } }
+            deletedIDs = nil
+            await loadNotes(reset: true)
+        } catch { if !isLeaving { self.error = ReaderMessages.error(error) } }
     }
 
     func leave() {
@@ -567,7 +604,8 @@ final class ReaderToolsModel {
         stopSearch()
         cancelChapterLoads()
         notesGeneration += 1
-        finishNoteSelection(); notesLoad = .idle
+        finishNoteSelection()
+        notesLoad = .idle
         bookID = nil
         deletedIDs = nil
     }
@@ -580,7 +618,10 @@ final class ReaderToolsModel {
         searchState = .closed(searchState.draft, searchState.completion)
     }
     private func cancelSearchJob() {
-        job?.cancel(); searchTask?.cancel(); job = nil; searchTask = nil
+        job?.cancel()
+        searchTask?.cancel()
+        job = nil
+        searchTask = nil
     }
     private func accepts(_ request: SearchRequest) -> Bool {
         guard case .open(_, let phase) = searchState else { return false }
@@ -590,15 +631,26 @@ final class ReaderToolsModel {
         guard !isLeaving else { return }
         cancelSearchJob()
         var draft = searchState.draft
-        draft.hits = []; draft.progress = 0; draft.partial = false; draft.truncated = false; draft.listPosition = nil
-        guard let bookID, !draft.query.isEmpty else { searchState = .open(draft, .finished(.editing)); return }
+        draft.hits = []
+        draft.progress = 0
+        draft.partial = false
+        draft.truncated = false
+        draft.listPosition = nil
+        guard let bookID, !draft.query.isEmpty else {
+            searchState = .open(draft, .finished(.editing))
+            return
+        }
         let request = SearchRequest(book: bookID, query: draft.query, regex: draft.regex, sensitive: draft.caseSensitive)
         searchState = .open(draft, .waiting(request))
         searchTask = Task {
             do {
                 try await Task.sleep(for: .milliseconds(250))
-                let job = try await service.search(request.book, query: request.query, regex: request.regex, caseSensitive: request.sensitive, range: nil)
-                guard accepts(request) else { job.cancel(); return }
+                let job = try await service.search(
+                    request.book, query: request.query, regex: request.regex, caseSensitive: request.sensitive, range: nil)
+                guard accepts(request) else {
+                    job.cancel()
+                    return
+                }
                 self.job = job
                 searchState = .open(searchState.draft, .searching(request))
                 while !Task.isCancelled {
@@ -616,8 +668,7 @@ final class ReaderToolsModel {
                     searchState = .open(draft, .searching(request))
                     try await Task.sleep(for: .milliseconds(20))
                 }
-            } catch is CancellationError { }
-            catch {
+            } catch is CancellationError {} catch {
                 if accepts(request) { searchState = .open(searchState.draft, .finished(.failed(ReaderMessages.error(error)))) }
             }
         }

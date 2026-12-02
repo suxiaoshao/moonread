@@ -1,6 +1,6 @@
+import AISDKProvider
 import Foundation
 import SwiftData
-import AISDKProvider
 
 public struct AISessionValue: Codable, Sendable, Identifiable {
     public let id: String
@@ -12,10 +12,16 @@ public struct AISessionValue: Codable, Sendable, Identifiable {
     public var listed: Bool
     var allowsAutomaticTitle: Bool?
     var hasSentMessage: Bool?
-    public init(id: String = UUID().uuidString, title: String, context: AIContext = .general,
-         origin: AITaskOrigin? = nil, kind: AITaskKind? = nil, listed: Bool = true) {
-        self.id = id; self.title = title; self.context = context
-        self.origin = origin; self.kind = kind; self.listed = listed
+    public init(
+        id: String = UUID().uuidString, title: String, context: AIContext = .general,
+        origin: AITaskOrigin? = nil, kind: AITaskKind? = nil, listed: Bool = true
+    ) {
+        self.id = id
+        self.title = title
+        self.context = context
+        self.origin = origin
+        self.kind = kind
+        self.listed = listed
         updated = Date()
     }
 }
@@ -44,9 +50,12 @@ public struct AIStagedAsset: Sendable {
     @Relationship(deleteRule: .cascade, inverse: \AIAgentEntryRecord.session) var entries: [AIAgentEntryRecord] = []
     @Relationship(deleteRule: .cascade, inverse: \AIAssetRecord.session) var assets: [AIAssetRecord] = []
     init(_ value: AISessionValue) throws {
-        id = value.id; title = value.title; updated = value.updated
+        id = value.id
+        title = value.title
+        updated = value.updated
         context = try JSONEncoder().encode(value.context)
-        origin = try value.origin.map { try JSONEncoder().encode($0) }; kind = try value.kind.map { try JSONEncoder().encode($0) }
+        origin = try value.origin.map { try JSONEncoder().encode($0) }
+        kind = try value.kind.map { try JSONEncoder().encode($0) }
         listed = value.listed
         allowsAutomaticTitle = value.kind == nil && value.allowsAutomaticTitle == true
     }
@@ -60,9 +69,13 @@ public struct AIStagedAsset: Sendable {
     @Attribute(.externalStorage) var bytes: Data
     var session: AIConversationRecord?
     init(_ value: AIStagedAsset, session: AIConversationRecord) {
-        id = value.attachment.id; sessionID = value.sessionID
-        mimeType = value.attachment.mimeType; width = value.attachment.width; height = value.attachment.height
-        bytes = value.bytes; self.session = session
+        id = value.attachment.id
+        sessionID = value.sessionID
+        mimeType = value.attachment.mimeType
+        width = value.attachment.width
+        height = value.attachment.height
+        bytes = value.bytes
+        self.session = session
     }
 }
 @ModelActor public actor AIRepository {
@@ -72,17 +85,21 @@ public struct AIStagedAsset: Sendable {
     private nonisolated static func make(inMemory: Bool, url: URL?) throws -> AIRepository {
         let schema = Schema(versionedSchema: AIConversationSchemaV2.self)
         let configuration: ModelConfiguration
-        if inMemory { configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none) }
-        else {
+        if inMemory {
+            configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+        } else {
             #if DEBUG
-            let arguments = ProcessInfo.processInfo.arguments
-            let session = arguments.firstIndex(of: "--ui-test-session").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+                let arguments = ProcessInfo.processInfo.arguments
+                let session = arguments.firstIndex(of: "--ui-test-session").flatMap {
+                    arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil
+                }
             #else
-            let session: String? = nil
+                let session: String? = nil
             #endif
             let location: URL
-            if let url { location = url }
-            else {
+            if let url {
+                location = url
+            } else {
                 let directory = URL.applicationSupportDirectory.appending(path: "Moonread", directoryHint: .isDirectory)
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
                 location = directory.appending(path: session.map { "ai-ui-\($0).store" } ?? "ai-conversations.store")
@@ -93,14 +110,19 @@ public struct AIStagedAsset: Sendable {
             try organizeLegacyTitles(in: ModelContext(container))
             return AIRepository(modelContainer: container)
         }
-        return AIRepository(modelContainer: try ModelContainer(for: schema, migrationPlan: AIConversationMigration.self, configurations: [configuration]))
+        return AIRepository(
+            modelContainer: try ModelContainer(for: schema, migrationPlan: AIConversationMigration.self, configurations: [configuration]))
     }
     private func save<T>(_ operation: () throws -> T) throws -> T {
         modelContext.autosaveEnabled = false
         do {
             let value = try operation()
-            try modelContext.save(); return value
-        } catch { modelContext.rollback(); throw error }
+            try modelContext.save()
+            return value
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
     }
     private func recordIfPresent(_ id: String) throws -> AIConversationRecord? {
         try modelContext.fetch(FetchDescriptor<AIConversationRecord>(predicate: #Predicate { $0.id == id })).first
@@ -110,7 +132,8 @@ public struct AIStagedAsset: Sendable {
         return row
     }
     private static func firstUserEntry(_ id: String, in context: ModelContext) throws -> AIAgentEntry? {
-        var query = FetchDescriptor<AIAgentEntryRecord>(predicate: #Predicate { $0.conversationID == id },
+        var query = FetchDescriptor<AIAgentEntryRecord>(
+            predicate: #Predicate { $0.conversationID == id },
             sortBy: [SortDescriptor(\.sequence)])
         query.fetchLimit = 16
         while true {
@@ -143,23 +166,29 @@ public struct AIStagedAsset: Sendable {
                 AIPersistedJSON.skipped("AIRepository.organizeLegacyTitles", index: index)
             }
         }
-        do { try context.save() }
-        catch { context.rollback(); throw error }
+        do { try context.save() } catch {
+            context.rollback()
+            throw error
+        }
     }
     private func value(_ row: AIConversationRecord) throws -> AISessionValue {
-        var value = AISessionValue(id: row.id, title: row.title, context: try JSONDecoder().decode(AIContext.self, from: row.context), listed: row.listed)
+        var value = AISessionValue(
+            id: row.id, title: row.title, context: try JSONDecoder().decode(AIContext.self, from: row.context), listed: row.listed)
         value.updated = row.updated
         value.origin = try row.origin.map { try JSONDecoder().decode(AITaskOrigin.self, from: $0) }
         value.kind = try row.kind.map { try JSONDecoder().decode(AITaskKind.self, from: $0) }
         value.allowsAutomaticTitle = row.allowsAutomaticTitle == true
-        do { value.hasSentMessage = try hasSentMessage(row) }
-        catch { AIPersistedJSON.skipped("AIRepository.hasSentMessage", index: 0) }
+        do { value.hasSentMessage = try hasSentMessage(row) } catch { AIPersistedJSON.skipped("AIRepository.hasSentMessage", index: 0) }
         return value
     }
     public func sessions() throws -> [AISessionValue] {
-        try modelContext.fetch(FetchDescriptor<AIConversationRecord>(sortBy: [SortDescriptor(\AIConversationRecord.updated, order: .reverse)])).enumerated().compactMap { index, row in
-            do { return try value(row) }
-            catch { AIPersistedJSON.skipped("AIRepository.sessions", index: index); return nil }
+        try modelContext.fetch(
+            FetchDescriptor<AIConversationRecord>(sortBy: [SortDescriptor(\AIConversationRecord.updated, order: .reverse)])
+        ).enumerated().compactMap { index, row in
+            do { return try value(row) } catch {
+                AIPersistedJSON.skipped("AIRepository.sessions", index: index)
+                return nil
+            }
         }
     }
     public func session(_ id: String) throws -> AISessionValue { try value(record(id)) }
@@ -175,7 +204,11 @@ public struct AIStagedAsset: Sendable {
         }
     }
     public func list(_ id: String) throws {
-        try save { let row = try record(id); row.listed = true; row.origin = nil }
+        try save {
+            let row = try record(id)
+            row.listed = true
+            row.origin = nil
+        }
     }
     public func delete(_ id: String) throws { try save { modelContext.delete(try record(id)) } }
     func rename(_ id: String, title: String) throws -> String {
@@ -201,7 +234,9 @@ public struct AIStagedAsset: Sendable {
         for value in values {
             guard value.sessionID == session.id else { throw AIToolError("permission_denied") }
             let id = value.attachment.id, owner = session.id
-            if try modelContext.fetch(FetchDescriptor<AIAssetRecord>(predicate: #Predicate { $0.id == id && $0.sessionID == owner })).isEmpty {
+            if try modelContext.fetch(FetchDescriptor<AIAssetRecord>(predicate: #Predicate { $0.id == id && $0.sessionID == owner }))
+                .isEmpty
+            {
                 modelContext.insert(AIAssetRecord(value, session: session))
             }
         }
@@ -209,17 +244,28 @@ public struct AIStagedAsset: Sendable {
     private func validateAssetReferences(_ refs: [String], session: AIConversationRecord) throws {
         let owner = session.id
         for id in Set(refs) {
-            guard try !modelContext.fetch(FetchDescriptor<AIAssetRecord>(predicate: #Predicate { $0.id == id && $0.sessionID == owner })).isEmpty else { throw AIToolError("not_found", field: "attachmentRef") }
+            guard
+                try !modelContext.fetch(FetchDescriptor<AIAssetRecord>(predicate: #Predicate { $0.id == id && $0.sessionID == owner }))
+                    .isEmpty
+            else { throw AIToolError("not_found", field: "attachmentRef") }
         }
     }
     public func asset(_ id: String, sessionID: String) throws -> AIImageAttachment {
         _ = try record(sessionID)
-        guard let row = try modelContext.fetch(FetchDescriptor<AIAssetRecord>(predicate: #Predicate { $0.id == id && $0.sessionID == sessionID })).first else { throw AIToolError("not_found", field: "attachmentRef") }
+        guard
+            let row = try modelContext.fetch(
+                FetchDescriptor<AIAssetRecord>(predicate: #Predicate { $0.id == id && $0.sessionID == sessionID })
+            ).first
+        else { throw AIToolError("not_found", field: "attachmentRef") }
         return .init(attachmentRef: row.id, mimeType: row.mimeType, width: row.width, height: row.height)
     }
     public func assetBytes(_ id: String, sessionID: String) throws -> Data {
         _ = try record(sessionID)
-        guard let row = try modelContext.fetch(FetchDescriptor<AIAssetRecord>(predicate: #Predicate { $0.id == id && $0.sessionID == sessionID })).first else { throw AIToolError("not_found", field: "attachmentRef") }
+        guard
+            let row = try modelContext.fetch(
+                FetchDescriptor<AIAssetRecord>(predicate: #Predicate { $0.id == id && $0.sessionID == sessionID })
+            ).first
+        else { throw AIToolError("not_found", field: "attachmentRef") }
         return row.bytes
     }
     public func head(_ id: String) throws -> AIAgentHead {
@@ -227,38 +273,55 @@ public struct AIStagedAsset: Sendable {
         let row = try modelContext.fetch(FetchDescriptor<AIAgentHeadRecord>(predicate: #Predicate { $0.conversationID == id })).first
         return try row.map { try JSONDecoder().decode(AIAgentHead.self, from: $0.payload) } ?? .init()
     }
-    @discardableResult public func commit(_ id: String, head: AIAgentHead, entries: [AIAgentEntry] = [], assets: [AIStagedAsset] = [], references: [String] = [], listed: Bool? = nil, sentAt: Date? = nil, finish: Bool = false) throws -> [AIAgentEntry] {
-        try commitTransition(id, head: head, entries: entries, assets: assets, references: references, listed: listed, sentAt: sentAt, finish: finish).entries
+    @discardableResult public func commit(
+        _ id: String, head: AIAgentHead, entries: [AIAgentEntry] = [], assets: [AIStagedAsset] = [], references: [String] = [],
+        listed: Bool? = nil, sentAt: Date? = nil, finish: Bool = false
+    ) throws -> [AIAgentEntry] {
+        try commitTransition(
+            id, head: head, entries: entries, assets: assets, references: references, listed: listed, sentAt: sentAt, finish: finish
+        ).entries
     }
-    func commitTransition(_ id: String, head: AIAgentHead, entries: [AIAgentEntry] = [], assets: [AIStagedAsset] = [], references: [String] = [], listed: Bool? = nil, sentAt: Date? = nil, finish: Bool = false) throws -> AIAgentCommit {
+    func commitTransition(
+        _ id: String, head: AIAgentHead, entries: [AIAgentEntry] = [], assets: [AIStagedAsset] = [], references: [String] = [],
+        listed: Bool? = nil, sentAt: Date? = nil, finish: Bool = false
+    ) throws -> AIAgentCommit {
         try save {
             var commit = AIAgentCommit(entries: entries)
             let session = try record(id)
-            try insertAssets(assets, session: session); try validateAssetReferences(references, session: session)
+            try insertAssets(assets, session: session)
+            try validateAssetReferences(references, session: session)
             let payload = try JSONEncoder().encode(head)
-            let headRow = try modelContext.fetch(FetchDescriptor<AIAgentHeadRecord>(predicate: #Predicate { $0.conversationID == id })).first
+            let headRow = try modelContext.fetch(FetchDescriptor<AIAgentHeadRecord>(predicate: #Predicate { $0.conversationID == id }))
+                .first
             let previousHead = headRow?.payload
             if listed == true, !session.listed, session.kind == nil,
-               try !hasSentMessage(session), let first = head.queue.first {
+                try !hasSentMessage(session), let first = head.queue.first
+            {
                 let title = AIConversationTitle.temporary(first.text)
                 session.title = title
                 session.allowsAutomaticTitle = true
                 commit.initialTitle = title
             }
-            if let headRow { headRow.payload = payload }
-            else { modelContext.insert(try AIAgentHeadRecord(id, head, session: session)) }
+            if let headRow { headRow.payload = payload } else { modelContext.insert(try AIAgentHeadRecord(id, head, session: session)) }
             for entry in entries { modelContext.insert(try AIAgentEntryRecord(id, entry, session: session)) }
             if let listed { session.listed = listed }
             if let sentAt { session.updated = sentAt }
             if finish {
-                var query = FetchDescriptor<AIAgentEntryRecord>(predicate: #Predicate { $0.conversationID == id }, sortBy: [SortDescriptor(\AIAgentEntryRecord.sequence, order: .reverse)])
+                var query = FetchDescriptor<AIAgentEntryRecord>(
+                    predicate: #Predicate { $0.conversationID == id },
+                    sortBy: [SortDescriptor(\AIAgentEntryRecord.sequence, order: .reverse)])
                 query.fetchLimit = 1
                 if let row = try modelContext.fetch(query).first {
                     var entry = try JSONDecoder().decode(AIAgentEntry.self, from: row.payload)
                     if entry.turn == head.currentTurn {
-                        entry.outcome = head.status; entry.error = head.error; row.payload = try JSONEncoder().encode(entry)
-                        if let index = commit.entries.firstIndex(where: { $0.id == entry.id }) { commit.entries[index] = entry }
-                        else { commit.entries.append(entry) }
+                        entry.outcome = head.status
+                        entry.error = head.error
+                        row.payload = try JSONEncoder().encode(entry)
+                        if let index = commit.entries.firstIndex(where: { $0.id == entry.id }) {
+                            commit.entries[index] = entry
+                        } else {
+                            commit.entries.append(entry)
+                        }
                     }
                 }
             }
@@ -280,8 +343,9 @@ public struct AIStagedAsset: Sendable {
                 let reply = AIConversationTurn.committed([first] + entries.filter { $0.turn == next.currentTurn }).first?.answer ?? ""
                 let answer = reply.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !answer.isEmpty {
-                    return .init(id: id, selection: selection, question: String(first.inputText.prefix(500)),
-                                 answer: String(answer.prefix(1000)))
+                    return .init(
+                        id: id, selection: selection, question: String(first.inputText.prefix(500)),
+                        answer: String(answer.prefix(1000)))
                 }
             }
         } catch {
@@ -292,17 +356,22 @@ public struct AIStagedAsset: Sendable {
     }
     /// The newest matching message of each of the given conversations.
     public func newestMatches(_ text: String, in ids: Set<String>) throws -> [String: AIAgentEntry] {
-        let query = FetchDescriptor<AIAgentEntryRecord>(predicate: #Predicate { $0.searchText.localizedStandardContains(text) },
-                                                        sortBy: [SortDescriptor(\AIAgentEntryRecord.sequence, order: .reverse)])
+        let query = FetchDescriptor<AIAgentEntryRecord>(
+            predicate: #Predicate { $0.searchText.localizedStandardContains(text) },
+            sortBy: [SortDescriptor(\AIAgentEntryRecord.sequence, order: .reverse)])
         var matches: [String: AIAgentEntry] = [:]
         for row in try modelContext.fetch(query) where ids.contains(row.conversationID) && matches[row.conversationID] == nil {
             matches[row.conversationID] = try JSONDecoder().decode(AIAgentEntry.self, from: row.payload)
         }
         return matches
     }
-    public func history(_ id: String, before: Int = Int.max, after: Int = -1, through: Int = Int.max, limit: Int? = 50) throws -> [AIAgentEntry] {
+    public func history(_ id: String, before: Int = Int.max, after: Int = -1, through: Int = Int.max, limit: Int? = 50) throws
+        -> [AIAgentEntry]
+    {
         _ = try record(id)
-        var query = FetchDescriptor<AIAgentEntryRecord>(predicate: #Predicate { $0.conversationID == id && $0.sequence < before && $0.sequence > after && $0.sequence <= through }, sortBy: [SortDescriptor(\AIAgentEntryRecord.sequence, order: limit == nil || after >= 0 ? .forward : .reverse)])
+        var query = FetchDescriptor<AIAgentEntryRecord>(
+            predicate: #Predicate { $0.conversationID == id && $0.sequence < before && $0.sequence > after && $0.sequence <= through },
+            sortBy: [SortDescriptor(\AIAgentEntryRecord.sequence, order: limit == nil || after >= 0 ? .forward : .reverse)])
         if let limit { query.fetchLimit = min(max(limit, 1), 50) }
         let rows = try modelContext.fetch(query).map { try JSONDecoder().decode(AIAgentEntry.self, from: $0.payload) }
         return limit != nil && after < 0 ? Array(rows.reversed()) : rows
@@ -344,13 +413,16 @@ enum AIToolNameMigration {
             switch value {
             case .object(var fields):
                 if key == "toolName", fields["type"] == .string("tool-call"), case .string(let tool)? = fields["toolName"],
-                   let input = fields["input"], let nested = nestedFilterInput(tool: renamed[tool] ?? tool, input) {
-                    fields["input"] = nested; changed = true
+                    let input = fields["input"], let nested = nestedFilterInput(tool: renamed[tool] ?? tool, input)
+                {
+                    fields["input"] = nested
+                    changed = true
                 }
                 var result: [String: JSONValue] = [:]
                 for (name, field) in fields {
                     if name == key, inside || parent == nil, case .string(let old) = field, let new = renamed[old] {
-                        result[name] = .string(new); changed = true
+                        result[name] = .string(new)
+                        changed = true
                     } else {
                         result[name] = walk(field, inside: inside || name == parent)
                     }
@@ -383,13 +455,21 @@ enum AIToolNameMigration {
             }
             // Old search_books fields become conditions of the same filter.
             var rules: [JSONValue] = []
-            if let author = fields.removeValue(forKey: "author"), case .string(let name) = author, !name.isEmpty { rules.append(.object(["authors": .array([.string(name)])])) }
-            if let tags = fields.removeValue(forKey: "tags"), case .array(let names) = tags, !names.isEmpty { rules.append(.object(["tags": .array(names), "tagMatch": .string("all")])) }
-            if let status = fields.removeValue(forKey: "readingStatus"), case .string(let name) = status { rules.append(.object(["status": .array([.string(name)])])) }
+            if let author = fields.removeValue(forKey: "author"), case .string(let name) = author, !name.isEmpty {
+                rules.append(.object(["authors": .array([.string(name)])]))
+            }
+            if let tags = fields.removeValue(forKey: "tags"), case .array(let names) = tags, !names.isEmpty {
+                rules.append(.object(["tags": .array(names), "tagMatch": .string("all")]))
+            }
+            if let status = fields.removeValue(forKey: "readingStatus"), case .string(let name) = status {
+                rules.append(.object(["status": .array([.string(name)])]))
+            }
             let sort = fields.removeValue(forKey: "sort")
             guard !rules.isEmpty || sort != nil else { return nil }
             if !rules.isEmpty { fields["filter"] = .object(["match": .string("all"), "rules": .array(rules)]) }
-            if case .string(let field)? = sort { fields["sorts"] = .array([.object(["field": .string(field), "descending": .bool(field == "recent")])]) }
+            if case .string(let field)? = sort {
+                fields["sorts"] = .array([.object(["field": .string(field), "descending": .bool(field == "recent")])])
+            }
             return .object(fields)
         default: return nil
         }
@@ -403,7 +483,9 @@ enum AIToolNameMigration {
             let values = node["values"] ?? .array([])
             switch node["kind"]?.string {
             case "status": rule["status"] = values
-            case "tag": rule["tags"] = values; rule["tagMatch"] = node["relation"] ?? .string("any")
+            case "tag":
+                rule["tags"] = values
+                rule["tagMatch"] = node["relation"] ?? .string("any")
             case "untagged": rule["untagged"] = .bool(true)
             case "author": rule["authors"] = values
             case "shelf": rule["shelves"] = values

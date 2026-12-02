@@ -27,8 +27,11 @@ public struct BrandSeal: View {
 
     public var body: some View {
         RoundedRectangle(cornerRadius: size * 0.2237, style: .continuous)
-            .fill(LinearGradient(colors: [Color(red: 0.169, green: 0.239, blue: 0.471), Color(red: 0.059, green: 0.090, blue: 0.212)],
-                                 startPoint: .top, endPoint: .bottom))
+            .fill(
+                LinearGradient(
+                    colors: [Color(red: 0.169, green: 0.239, blue: 0.471), Color(red: 0.059, green: 0.090, blue: 0.212)],
+                    startPoint: .top, endPoint: .bottom)
+            )
             .overlay { Image("BrandGlyph").resizable().scaledToFit() }
             .frame(width: size, height: size)
             .accessibilityHidden(true)

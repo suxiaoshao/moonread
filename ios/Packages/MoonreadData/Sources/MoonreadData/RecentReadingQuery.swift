@@ -1,7 +1,8 @@
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import Foundation
 import GRDB
+import MoonreadCoreBindings
+import MoonreadDataTypes
+
 import struct MoonreadQueries.RecentReadingQuery
 
 /// The fixed implementation of the generated RecentReading operation.
@@ -10,7 +11,7 @@ public enum RecentReadingRead {
     public typealias Card = Output.RecentReading
 
     public static func fetch(_ db: Database, scope: DataScope, limit: UInt32) throws -> Output {
-        let rows = try Row.fetchAll(db, sql: statement, arguments: [scope.key,min(limit,1000)])
+        let rows = try Row.fetchAll(db, sql: statement, arguments: [scope.key, min(limit, 1000)])
         return try .init(recentReading: rows.map(card))
     }
 
@@ -21,15 +22,19 @@ public enum RecentReadingRead {
         guard let position = UInt64(offset) else { throw ReaderError.InvalidRange }
         let size: UInt64 = row["size"], bytes: UInt64 = row["byte_count"]
         let edited: Int64 = row["modified"], lastRead: Int64 = row["last_read"]
-        let cover: Card.Metadata.Cover? = if let id: String = row["cover_id"], let sha: String = row["cover_sha"],
-            let ext: String = row["cover_format"], let width: Int = row["cover_width"], let height: Int = row["cover_height"] {
-            .init(id: id, sha256: sha, fileExtension: ext, width: width, height: height)
-        } else { nil }
+        let cover: Card.Metadata.Cover? =
+            if let id: String = row["cover_id"], let sha: String = row["cover_sha"],
+                let ext: String = row["cover_format"], let width: Int = row["cover_width"], let height: Int = row["cover_height"]
+            {
+                .init(id: id, sha256: sha, fileExtension: ext, width: width, height: height)
+            } else { nil }
         let metadata: Card.Metadata? = (row["metadata_key"] as String?).map { _ in
             .init(author: row["author"] ?? "", cover: cover)
         }
-        return .init(readingKey: key, bodyID: row["body_id"],
-            file: .init(id: row["id"], shelfID: row["shelf_id"], shelfName: row["shelf_name"],
+        return .init(
+            readingKey: key, bodyID: row["body_id"],
+            file: .init(
+                id: row["id"], shelfID: row["shelf_id"], shelfName: row["shelf_name"],
                 relativePath: row["relative_path"], parentPath: row["parent_path"], name: row["name"],
                 size: String(size), modified: String(edited), needsDownload: row["needs_download"]),
             position: String(position), byteCount: String(bytes), lastRead: String(lastRead), preferred: row["preferred"],
@@ -40,9 +45,11 @@ public enum RecentReadingRead {
     // Across verified aliases only the chosen current refs are compared; this
     // never reopens the per-device candidate collections.
     static func rankedKeys(_ db: Database, scope: DataScope) throws -> [String] {
-        try String.fetchAll(db, sql: rankSQL + """
-            SELECT book_key FROM selected ORDER BY recent_order DESC,preferred DESC,id
-            """, arguments: [scope.key,1000])
+        try String.fetchAll(
+            db,
+            sql: rankSQL + """
+                SELECT book_key FROM selected ORDER BY recent_order DESC,preferred DESC,id
+                """, arguments: [scope.key, 1000])
     }
 
     private static let rankSQL = """
@@ -113,27 +120,28 @@ public enum RecentReadingRead {
             FROM ranked WHERE rank=1 ORDER BY recent_order DESC,preferred DESC,id LIMIT ?2
         )
         """
-    private static let statement = rankSQL + """
-        , lengths AS (
-            SELECT content_sha256,max(utf8_bytes) AS utf8_bytes FROM main.source_identities
-            WHERE content_sha256 IN (SELECT book_key FROM selected) GROUP BY content_sha256
-        )
-        SELECT f.id,f.shelf_id,f.shelf_name,f.relative_path,f.parent_path,f.name,f.size,f.modified,f.needs_download,
-               f.book_key,f.body_id,f.position,f.last_read,f.preferred,coalesce(l.utf8_bytes,b.byte_count,0) AS byte_count,
-               CASE WHEN m.source_partition=1 OR a.record_id IS NOT NULL OR c.record_id IS NOT NULL THEN m.book_key END AS metadata_key,
-               a.value_text AS author,asset.legacy_cover_id AS cover_id,
-               c.sha256 AS cover_sha,c.format AS cover_format,c.width AS cover_width,c.height AS cover_height,
-               (SELECT title FROM (\(ReaderChapterRead.headingSQL(
+    private static let statement =
+        rankSQL + """
+            , lengths AS (
+                SELECT content_sha256,max(utf8_bytes) AS utf8_bytes FROM main.source_identities
+                WHERE content_sha256 IN (SELECT book_key FROM selected) GROUP BY content_sha256
+            )
+            SELECT f.id,f.shelf_id,f.shelf_name,f.relative_path,f.parent_path,f.name,f.size,f.modified,f.needs_download,
+                   f.book_key,f.body_id,f.position,f.last_read,f.preferred,coalesce(l.utf8_bytes,b.byte_count,0) AS byte_count,
+                   CASE WHEN m.source_partition=1 OR a.record_id IS NOT NULL OR c.record_id IS NOT NULL THEN m.book_key END AS metadata_key,
+                   a.value_text AS author,asset.legacy_cover_id AS cover_id,
+                   c.sha256 AS cover_sha,c.format AS cover_format,c.width AS cover_width,c.height AS cover_height,
+                   (SELECT title FROM (\(ReaderChapterRead.headingSQL(
                    body: "f.body_id", key: "f.book_key", offset: "CAST(f.position AS INTEGER)")))) AS chapter_title
-        FROM selected f
-        LEFT JOIN main.books b ON b.id=f.body_id
-        LEFT JOIN lengths l ON l.content_sha256=f.book_key
-        LEFT JOIN usr.metadata_current m ON m.book_key=f.book_key
-        LEFT JOIN usr.metadata_text_candidate a ON a.partition=m.source_partition AND a.record_id=m.author_id
-        LEFT JOIN usr.cover_candidate c ON c.partition=m.source_partition AND c.record_id=m.cover_id
-        LEFT JOIN usr.cover_asset asset ON asset.asset_id=c.asset_id
-        ORDER BY f.recent_order DESC,f.preferred DESC,f.id
-        """
+            FROM selected f
+            LEFT JOIN main.books b ON b.id=f.body_id
+            LEFT JOIN lengths l ON l.content_sha256=f.book_key
+            LEFT JOIN usr.metadata_current m ON m.book_key=f.book_key
+            LEFT JOIN usr.metadata_text_candidate a ON a.partition=m.source_partition AND a.record_id=m.author_id
+            LEFT JOIN usr.cover_candidate c ON c.partition=m.source_partition AND c.record_id=m.cover_id
+            LEFT JOIN usr.cover_asset asset ON asset.asset_id=c.asset_id
+            ORDER BY f.recent_order DESC,f.preferred DESC,f.id
+            """
 }
 
 extension RecentReadingRead.Card {
@@ -142,7 +150,8 @@ extension RecentReadingRead.Card {
     public func libraryEntry() throws -> LibraryEntry {
         let key = try parseReadingKey(value: readingKey)
         guard let size = UInt64(file.size), let modified = Int64(file.modified), let lastRead = Int64(lastRead),
-              let position = UInt64(position), let byteCount = UInt64(byteCount) else { throw ReaderError.InvalidRange }
+            let position = UInt64(position), let byteCount = UInt64(byteCount)
+        else { throw ReaderError.InvalidRange }
         let card: LibraryCardMetadata? = try metadata.map { details in
             let cover: BookCoverAsset? = try details.cover.map {
                 guard let width = UInt32(exactly: $0.width), let height = UInt32(exactly: $0.height) else { throw ReaderError.InvalidRange }
@@ -150,11 +159,16 @@ extension RecentReadingRead.Card {
             }
             return .init(author: details.author, cover: cover)
         }
-        return .init(id: file.id, shelfId: file.shelfID, shelfName: file.shelfName, relativePath: file.relativePath,
+        return .init(
+            id: file.id, shelfId: file.shelfID, shelfName: file.shelfName, relativePath: file.relativePath,
             parentPath: file.parentPath, name: file.name, size: size, modified: modified, lastRead: lastRead,
-            item: .book(row: .init(resolution: .resolved(record: .init(key: key, body: bodyID.map { .associated(bookId: $0) } ?? .absent,
-                aliases: [])), needsDownload: file.needsDownload, positionUtf8: position, byteCount: byteCount,
-                chapterTitle: chapterTitle, preferred: preferred, metadata: nil, cardMetadata: card)))
+            item: .book(
+                row: .init(
+                    resolution: .resolved(
+                        record: .init(
+                            key: key, body: bodyID.map { .associated(bookId: $0) } ?? .absent,
+                            aliases: [])), needsDownload: file.needsDownload, positionUtf8: position, byteCount: byteCount,
+                    chapterTitle: chapterTitle, preferred: preferred, metadata: nil, cardMetadata: card)))
     }
 }
 

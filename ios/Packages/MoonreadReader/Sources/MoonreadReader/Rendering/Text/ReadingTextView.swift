@@ -9,33 +9,33 @@ class ReadingTextView: UITextView {
     var accessibilityNavigation: (() -> Void)?
 
     #if DEBUG
-    // The screenshot runner taps the rendered highlight through XCTest.
-    override var accessibilityValue: String? {
-        get {
-            guard let annotationWitness, let window else {
+        // The screenshot runner taps the rendered highlight through XCTest.
+        override var accessibilityValue: String? {
+            get {
+                guard let annotationWitness, let window else {
+                    return super.accessibilityValue
+                }
+                let marked = (textStorage.string as NSString).range(of: annotationWitness)
+                guard marked.location != NSNotFound else { return super.accessibilityValue }
+                let inset = textContainerInset
+                let visible = bounds.insetBy(dx: 0, dy: 28).offsetBy(dx: -inset.left, dy: -inset.top)
+                let manager = layoutManager
+                let glyphs = NSIntersectionRange(
+                    manager.glyphRange(forCharacterRange: marked, actualCharacterRange: nil),
+                    manager.glyphRange(forBoundingRect: visible, in: textContainer)
+                )
+                for glyph in glyphs.location..<NSMaxRange(glyphs) {
+                    let rect = manager.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: textContainer)
+                    let point = CGPoint(x: rect.midX, y: rect.midY)
+                    if rect.width > 0, visible.contains(point) {
+                        let target = convert(CGPoint(x: point.x + inset.left, y: point.y + inset.top), to: window)
+                        return "StoreShotAnnotation:\(target.x),\(target.y)"
+                    }
+                }
                 return super.accessibilityValue
             }
-            let marked = (textStorage.string as NSString).range(of: annotationWitness)
-            guard marked.location != NSNotFound else { return super.accessibilityValue }
-            let inset = textContainerInset
-            let visible = bounds.insetBy(dx: 0, dy: 28).offsetBy(dx: -inset.left, dy: -inset.top)
-            let manager = layoutManager
-            let glyphs = NSIntersectionRange(
-                manager.glyphRange(forCharacterRange: marked, actualCharacterRange: nil),
-                manager.glyphRange(forBoundingRect: visible, in: textContainer)
-            )
-            for glyph in glyphs.location..<NSMaxRange(glyphs) {
-                let rect = manager.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: textContainer)
-                let point = CGPoint(x: rect.midX, y: rect.midY)
-                if rect.width > 0, visible.contains(point) {
-                    let target = convert(CGPoint(x: point.x + inset.left, y: point.y + inset.top), to: window)
-                    return "StoreShotAnnotation:\(target.x),\(target.y)"
-                }
-            }
-            return super.accessibilityValue
+            set { super.accessibilityValue = newValue }
         }
-        set { super.accessibilityValue = newValue }
-    }
     #endif
 
     override func accessibilityScroll(_ direction: UIAccessibilityScrollDirection) -> Bool {
@@ -59,7 +59,8 @@ class ReadingTextView: UITextView {
     private var bookmarkCharacters: [Int] = []
     private var bookmarkColor = UIColor.clear
     private(set) var bookmarkIndicators: [UIImageView] = []
-    private let bookmarkImage = UIImage(systemName: "bookmark.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 20, weight: .regular))
+    private let bookmarkImage = UIImage(
+        systemName: "bookmark.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 20, weight: .regular))
 
     func setBookmarks(_ characters: [Int], color: UIColor) {
         guard bookmarkCharacters != characters || bookmarkColor != color else { return }
@@ -91,9 +92,10 @@ class ReadingTextView: UITextView {
             let font = textStorage.attribute(.font, at: character, effectiveRange: nil) as? UIFont ?? .systemFont(ofSize: 20)
             let baseline = line.minY + layoutManager.location(forGlyphAt: glyph).y
             let width = min(12, max(0, textContainerInset.right - 4))
-            let frame = CGRect(x: bounds.width - (textContainerInset.right + width) / 2,
-                               y: textContainerInset.top + baseline - font.capHeight / 2 - 10,
-                               width: width, height: 20)
+            let frame = CGRect(
+                x: bounds.width - (textContainerInset.right + width) / 2,
+                y: textContainerInset.top + baseline - font.capHeight / 2 - 10,
+                width: width, height: 20)
             if frame.intersects(bounds) { frames.append(frame) }
         }
         while bookmarkIndicators.count > frames.count { bookmarkIndicators.removeLast().removeFromSuperview() }
@@ -113,7 +115,6 @@ class ReadingTextView: UITextView {
     }
 }
 
-
 @MainActor
 final class ScrollReadingTextView: ReadingTextView {
     var onLayout: (() -> Void)?
@@ -129,7 +130,6 @@ final class ScrollReadingTextView: ReadingTextView {
     }
 }
 
-
 @MainActor
 final class PageReadingTextView: ReadingTextView {
     var visibleLength: Int?
@@ -138,9 +138,10 @@ final class PageReadingTextView: ReadingTextView {
         get { super.selectedTextRange }
         set {
             guard let range = newValue, let limit = visibleLength,
-                  offset(from: beginningOfDocument, to: range.end) > limit,
-                  let start = position(from: beginningOfDocument, offset: min(limit, offset(from: beginningOfDocument, to: range.start))),
-                  let end = position(from: beginningOfDocument, offset: limit) else {
+                offset(from: beginningOfDocument, to: range.end) > limit,
+                let start = position(from: beginningOfDocument, offset: min(limit, offset(from: beginningOfDocument, to: range.start))),
+                let end = position(from: beginningOfDocument, offset: limit)
+            else {
                 super.selectedTextRange = newValue
                 return
             }

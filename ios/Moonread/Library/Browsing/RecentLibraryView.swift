@@ -1,18 +1,21 @@
-import MoonreadDesign
-import MoonreadLibrary
+import MoonreadCoreBindings
 import MoonreadData
 import MoonreadDataTypes
-import MoonreadCoreBindings
+import MoonreadDesign
+import MoonreadLibrary
 import SwiftUI
 
 struct RecentLibraryView: View {
     @Bindable var model: LibraryModel
 
     var body: some View {
-        RecentLibraryPage(store: model.recentReading, layout: $model.layout,
-                          refresh: { await model.refresh(showIndicator: false, userInitiated: true) }) { sections, hasTopAccessory, onRefresh in
-            HostedLibraryCollection(model: model, host: .main, sections: sections,
-                                    hasTopAccessory: hasTopAccessory, onRefresh: onRefresh)
+        RecentLibraryPage(
+            store: model.recentReading, layout: $model.layout,
+            refresh: { await model.refresh(showIndicator: false, userInitiated: true) }
+        ) { sections, hasTopAccessory, onRefresh in
+            HostedLibraryCollection(
+                model: model, host: .main, sections: sections,
+                hasTopAccessory: hasTopAccessory, onRefresh: onRefresh)
         }
     }
 }
@@ -30,7 +33,6 @@ struct RecentBookActions: View {
         }
     }
 }
-
 
 private struct RecentBookRow: View {
     let model: LibraryModel

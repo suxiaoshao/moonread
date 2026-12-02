@@ -1,6 +1,6 @@
-import MoonreadDesign
-import MoonreadData
 import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDesign
 import SwiftUI
 import UIKit
 
@@ -55,20 +55,25 @@ public struct ReadingPreviewSource: Equatable {
             (String(localized: "她翻过一页，想知道那个久别的人，最后有没有回到故乡。"), .body),
             (String(localized: "书里写着一条通往山间的小路。雨刚停，石阶还湿着，路边的草叶托着细小的水珠。有人提着灯走在前面，走几步便停下来，回头等一等身后的同伴。远处的屋檐下，一盏旧灯还亮着。"), .body),
             (String(localized: "读到这里，她抬头看了看窗外。对面的灯已经熄了，只有楼下那棵树仍在风里轻轻摇动。杯中的水还有一点温度，她握了片刻，又把目光移回书页，接着读那段尚未说完的对话。"), .body),
-            (String(localized: "夜还很长，故事也没有结束。她把身体往椅背上靠了靠，换了个舒服的姿势。窗帘在身旁缓慢起落，纸页上的字一句接着一句，把那条陌生的小路，带到了离她很近的地方。"), .body)
+            (String(localized: "夜还很长，故事也没有结束。她把身体往椅背上靠了靠，换了个舒服的姿势。窗帘在身旁缓慢起落，纸页上的字一句接着一句，把那条陌生的小路，带到了离她很近的地方。"), .body),
         ]
         var offset: UInt64 = 0
         let paragraphs = lines.map { line, kind in
-            let start = offset; offset += UInt64((line + "\n").utf8.count)
+            let start = offset
+            offset += UInt64((line + "\n").utf8.count)
             return ReadingParagraph(startUtf8: start, endUtf8: offset, kind: kind, continuation: false, indented: false)
         }
         let text = lines.map { $0.0 + "\n" }.joined()
-        let marks = [(String(localized: "月光落在翻开的书页上"), false), (String(localized: "桥下的流水映着星光"), true)].compactMap { phrase, search -> Mark? in
+        let marks = [(String(localized: "月光落在翻开的书页上"), false), (String(localized: "桥下的流水映着星光"), true)].compactMap {
+            phrase, search -> Mark? in
             guard let range = text.range(of: phrase) else { return nil }
-            return Mark(start: UInt64(text[..<range.lowerBound].utf8.count), end: UInt64(text[..<range.upperBound].utf8.count), search: search)
+            return Mark(
+                start: UInt64(text[..<range.lowerBound].utf8.count), end: UInt64(text[..<range.upperBound].utf8.count), search: search)
         }
-        return Self(window: ReadingWindow.preview(chunks: [TextChunk(index: 0, startUtf8: 0, endUtf8: offset, text: text)], paragraphs: paragraphs, trailing: .end),
-                    anchor: 0, title: String(localized: "月光入窗"), marks: marks)
+        return Self(
+            window: ReadingWindow.preview(
+                chunks: [TextChunk(index: 0, startUtf8: 0, endUtf8: offset, text: text)], paragraphs: paragraphs, trailing: .end),
+            anchor: 0, title: String(localized: "月光入窗"), marks: marks)
     }
 }
 
@@ -137,14 +142,18 @@ final class ReadingPreviewTextView: UITextView {
         let storage = NSTextStorage()
         let manager = ReadingLayoutManager()
         let container = NSTextContainer(size: CGSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
-        storage.addLayoutManager(manager); manager.addTextContainer(container)
+        storage.addLayoutManager(manager)
+        manager.addTextContainer(container)
         container.lineFragmentPadding = 0
         container.widthTracksTextView = true
         super.init(frame: .zero, textContainer: container)
-        isEditable = false; isSelectable = false
-        showsVerticalScrollIndicator = false; showsHorizontalScrollIndicator = false
+        isEditable = false
+        isSelectable = false
+        showsVerticalScrollIndicator = false
+        showsHorizontalScrollIndicator = false
         contentInsetAdjustmentBehavior = .never
-        backgroundColor = .clear; isOpaque = false
+        backgroundColor = .clear
+        isOpaque = false
         isAccessibilityElement = true
         accessibilityTraits = .staticText
         accessibilityIdentifier = "readingPreviewText"
@@ -153,15 +162,25 @@ final class ReadingPreviewTextView: UITextView {
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func configure(source: ReadingPreviewSource, settings: ReaderSettings, surface: ThemeSurface, typeSize: DynamicTypeSize,
-                   restored: ReadingPreviewPosition.Saved? = nil) {
+    func configure(
+        source: ReadingPreviewSource, settings: ReaderSettings, surface: ThemeSurface, typeSize: DynamicTypeSize,
+        restored: ReadingPreviewPosition.Saved? = nil
+    ) {
         if self.source != source {
-            pendingAnchor = restored?.anchor ?? source.anchor; pendingPosition = restored; needsTextLayout = true
+            pendingAnchor = restored?.anchor ?? source.anchor
+            pendingPosition = restored
+            needsTextLayout = true
             accessibilityLabel = nil
-        } else if fontLayoutVersion != ReadingTypography.layoutVersion || !settings.hasSameLayout(as: self.settings) || self.typeSize != typeSize {
-            pendingAnchor = projectionAnchor(); needsTextLayout = true
+        } else if fontLayoutVersion != ReadingTypography.layoutVersion || !settings.hasSameLayout(as: self.settings)
+            || self.typeSize != typeSize
+        {
+            pendingAnchor = projectionAnchor()
+            needsTextLayout = true
         }
-        self.source = source; self.settings = settings; self.surface = surface; self.typeSize = typeSize
+        self.source = source
+        self.settings = settings
+        self.surface = surface
+        self.typeSize = typeSize
         fontLayoutVersion = ReadingTypography.layoutVersion
         paint.set(surface.ink)
         overrideUserInterfaceStyle = surface.style
@@ -176,7 +195,7 @@ final class ReadingPreviewTextView: UITextView {
         let glyph = layoutManager.glyphIndex(for: point, in: textContainer)
         let character = layoutManager.characterIndexForGlyph(at: min(glyph, max(0, layoutManager.numberOfGlyphs - 1)))
         guard let offset = coordinates.sourcePoint(character) else { return source.anchor }
-        return source.window.start+UInt64(offset)
+        return source.window.start + UInt64(offset)
     }
 
     func capturePosition() -> ReadingPreviewPosition.Saved {
@@ -193,15 +212,20 @@ final class ReadingPreviewTextView: UITextView {
             textStorage.setAttributedString(prepared.attributedText)
             readingText = prepared.readingText
             accessibilityLabel = readingText.text
-            layoutWidth = bounds.width; needsTextLayout = false; pendingAnchor = nil
+            layoutWidth = bounds.width
+            needsTextLayout = false
+            pendingAnchor = nil
             super.layoutSubviews()
             layoutManager.ensureLayout(for: textContainer)
             if textStorage.length > 0 {
                 let local = coordinates.displayPoint(Int(anchor.saturatingSubtract(source.window.start))) ?? 0
                 let glyph = layoutManager.glyphIndexForCharacter(at: min(local, textStorage.length - 1))
                 let y: CGFloat
-                if let saved = pendingPosition, abs(saved.width - bounds.width) < 1 { y = saved.offset.y }
-                else { y = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY }
+                if let saved = pendingPosition, abs(saved.width - bounds.width) < 1 {
+                    y = saved.offset.y
+                } else {
+                    y = layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY
+                }
                 setContentOffset(CGPoint(x: 0, y: min(max(0, contentSize.height - bounds.height), y)), animated: false)
             }
             pendingPosition = nil
@@ -210,21 +234,25 @@ final class ReadingPreviewTextView: UITextView {
         }
         super.layoutSubviews()
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--ui-testing"), let settings {
-            accessibilityValue = "\(Int(settings.fontSize))|\(Int(settings.lineSpacing))|\(Int(settings.horizontalMargin))|\(Int(settings.paragraphSpacing))|\(surface.plan.paletteId)|\(surface.plan.appearance)|\(projectionAnchor())"
-        }
+            if ProcessInfo.processInfo.arguments.contains("--ui-testing"), let settings {
+                accessibilityValue =
+                    "\(Int(settings.fontSize))|\(Int(settings.lineSpacing))|\(Int(settings.horizontalMargin))|\(Int(settings.paragraphSpacing))|\(surface.plan.paletteId)|\(surface.plan.appearance)|\(projectionAnchor())"
+            }
         #endif
     }
 
     private func updateDecorations() {
         guard let source, let manager = layoutManager as? ReadingLayoutManager else { return }
-        manager.setDecorations(source.marks.compactMap { mark in
-            let start = max(source.window.start, mark.start), end = min(source.window.end, mark.end)
-            guard start < end else { return nil }
-            guard let range = coordinates.displayRange(Int(start-source.window.start)..<Int(end-source.window.start)) else { return nil }
-            let a = range.location, b = NSMaxRange(range)
-            return .init(range: NSRange(location: a, length: b - a), color: mark.search ? surface.search : surface.annotation)
-        })
+        manager.setDecorations(
+            source.marks.compactMap { mark in
+                let start = max(source.window.start, mark.start), end = min(source.window.end, mark.end)
+                guard start < end else { return nil }
+                guard let range = coordinates.displayRange(Int(start - source.window.start)..<Int(end - source.window.start)) else {
+                    return nil
+                }
+                let a = range.location, b = NSMaxRange(range)
+                return .init(range: NSRange(location: a, length: b - a), color: mark.search ? surface.search : surface.annotation)
+            })
     }
 }
 

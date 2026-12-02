@@ -1,9 +1,9 @@
-import MoonreadReader
-import MoonreadLibrary
+import Foundation
+import MoonreadCoreBindings
 import MoonreadData
 import MoonreadDataTypes
-import MoonreadCoreBindings
-import Foundation
+import MoonreadLibrary
+import MoonreadReader
 import OSLog
 import SwiftData
 
@@ -30,7 +30,7 @@ actor AppDataService: ReaderDataAccess {
     nonisolated let settingsCache: ReaderSettingsCache
     private(set) var userCloudConfigurationRevision = UUID()
     #if DEBUG
-    var injectedLegacyReadFailure = false
+        var injectedLegacyReadFailure = false
     #endif
     let userDirectoryName: String
     let readingCloudEnvironment: DataScope.Environment
@@ -68,24 +68,36 @@ actor AppDataService: ReaderDataAccess {
     let libraryDirectoryOverride: URL?
     let libraryDeletion: @Sendable (URL, Bool) throws -> Void
     let libraryScan: (@Sendable (URL, [CloudDocumentItem]) throws -> [ScannedLibraryItem])?
-    init(core: ReaderIndex? = nil, libraryDirectory: URL? = nil, sourceDefaultsSuite: String? = nil, dataManagementWriter: StatisticsWriter? = nil,
-         readingCloudEnvironment: DataScope.Environment = .production,
-         libraryDeletion: @escaping @Sendable (URL, Bool) throws -> Void = { url, permanently in
-             if permanently { try FileManager.default.removeItem(at: url) }
-             else { try FileManager.default.trashItem(at: url, resultingItemURL: nil) }
-         },
-         libraryScan: (@Sendable (URL, [CloudDocumentItem]) throws -> [ScannedLibraryItem])? = nil) {
-        self.core = core; dataSession = core?.session; libraryDirectoryOverride = libraryDirectory
-        self.libraryDeletion = libraryDeletion; self.libraryScan = libraryScan
+    init(
+        core: ReaderIndex? = nil, libraryDirectory: URL? = nil, sourceDefaultsSuite: String? = nil,
+        dataManagementWriter: StatisticsWriter? = nil,
+        readingCloudEnvironment: DataScope.Environment = .production,
+        libraryDeletion: @escaping @Sendable (URL, Bool) throws -> Void = { url, permanently in
+            if permanently {
+                try FileManager.default.removeItem(at: url)
+            } else {
+                try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+            }
+        },
+        libraryScan: (@Sendable (URL, [CloudDocumentItem]) throws -> [ScannedLibraryItem])? = nil
+    ) {
+        self.core = core
+        dataSession = core?.session
+        libraryDirectoryOverride = libraryDirectory
+        self.libraryDeletion = libraryDeletion
+        self.libraryScan = libraryScan
         self.dataManagementWriter = dataManagementWriter
         self.readingCloudEnvironment = readingCloudEnvironment
         #if DEBUG
-        let arguments = ProcessInfo.processInfo.arguments
-        let sessionIndex = arguments.firstIndex(of: "--ui-test-session")
-        let session = sessionIndex.flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
-        userDirectoryName = session.map { "Moonread-UITests-\($0)" } ?? sourceDefaultsSuite.map { "Moonread-\($0)" } ?? (core == nil ? "Moonread" : "Moonread-Tests-\(UUID().uuidString)")
+            let arguments = ProcessInfo.processInfo.arguments
+            let sessionIndex = arguments.firstIndex(of: "--ui-test-session")
+            let session = sessionIndex.flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+            userDirectoryName =
+                session.map { "Moonread-UITests-\($0)" } ?? sourceDefaultsSuite.map { "Moonread-\($0)" }
+                ?? (core == nil ? "Moonread" : "Moonread-Tests-\(UUID().uuidString)")
         #else
-        userDirectoryName = sourceDefaultsSuite.map { "Moonread-\($0)" } ?? (core == nil ? "Moonread" : "Moonread-Tests-\(UUID().uuidString)")
+            userDirectoryName =
+                sourceDefaultsSuite.map { "Moonread-\($0)" } ?? (core == nil ? "Moonread" : "Moonread-Tests-\(UUID().uuidString)")
         #endif
         let defaults = sourceDefaultsSuite.flatMap(UserDefaults.init(suiteName:)) ?? .standard
         sourceDefaults = defaults
@@ -108,18 +120,30 @@ actor AppDataService: ReaderDataAccess {
     }
     private var changeRevisions: [String: UInt64] = [:]
     private var changeWaiters: [String: [UUID: ChangeWaiter]] = [:]
-    func readingChangeRevision(_ id: String) -> UInt64 { ReaderOpenDiagnostics.worker(id, "revision.actor.begin"); defer { ReaderOpenDiagnostics.worker(id, "revision.actor.return") }; return changeRevisions[id, default: 0] }
+    func readingChangeRevision(_ id: String) -> UInt64 {
+        ReaderOpenDiagnostics.worker(id, "revision.actor.begin")
+        defer { ReaderOpenDiagnostics.worker(id, "revision.actor.return") }
+        return changeRevisions[id, default: 0]
+    }
     func readingChanged(_ id: String) {
         changeRevisions[id, default: 0] += 1
         for token in changeWaiters[id].map({ Array($0.keys) }) ?? [] { finishReadingWait(id, token: token, cancelled: false) }
     }
-    func waitForChange(_ id: String, after: UInt64, timeout: Duration,
-                       sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) async throws {
+    func waitForChange(
+        _ id: String, after: UInt64, timeout: Duration,
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) async throws {
         let token = UUID()
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-                if Task.isCancelled { continuation.resume(throwing: CancellationError()); return }
-                if readingChangeRevision(id) > after { continuation.resume(); return }
+                if Task.isCancelled {
+                    continuation.resume(throwing: CancellationError())
+                    return
+                }
+                if readingChangeRevision(id) > after {
+                    continuation.resume()
+                    return
+                }
                 let task = Task { [weak self] in
                     do { try await sleep(timeout) } catch { return }
                     await self?.finishReadingWait(id, token: token, cancelled: false)
@@ -127,7 +151,9 @@ actor AppDataService: ReaderDataAccess {
                 changeWaiters[id, default: [:]][token] = ChangeWaiter(continuation: continuation, timeout: task)
             }
             try Task.checkCancellation()
-        } onCancel: { Task { await self.finishReadingWait(id, token: token, cancelled: true) } }
+        } onCancel: {
+            Task { await self.finishReadingWait(id, token: token, cancelled: true) }
+        }
     }
     private func finishReadingWait(_ id: String, token: UUID, cancelled: Bool) {
         guard let waiter = changeWaiters[id]?.removeValue(forKey: token) else { return }
@@ -160,7 +186,8 @@ actor AppDataService: ReaderDataAccess {
     private var idleWaiters: [UUID: CheckedContinuation<Void, Error>] = [:]
     private var backgroundReadCancellation: (@Sendable () -> Void)?
     private var readers: [String: Int] {
-        Dictionary(uniqueKeysWithValues: foregroundHolds.filter { $0.key.hasPrefix("book:") }.map { (String($0.key.dropFirst(5)), $0.value) })
+        Dictionary(
+            uniqueKeysWithValues: foregroundHolds.filter { $0.key.hasPrefix("book:") }.map { (String($0.key.dropFirst(5)), $0.value) })
     }
     func identityMayRun() -> Bool { foregroundHolds.isEmpty }
     func cacheProtectedBookIDs() -> [String] { Array(Set(readers.keys).union(imports.keys).union(pendingPromotionIDs)) }
@@ -175,12 +202,12 @@ actor AppDataService: ReaderDataAccess {
         recentRestorationWork?.cancel()
     }
     private func releaseForeground(_ key: String) {
-        if let count = foregroundHolds[key], count > 1 { foregroundHolds[key] = count - 1 }
-        else { foregroundHolds[key] = nil }
+        if let count = foregroundHolds[key], count > 1 { foregroundHolds[key] = count - 1 } else { foregroundHolds[key] = nil }
         wakeIdleWaiters()
     }
     private func wakeIdleWaiters() {
-        let waiters = idleWaiters; idleWaiters.removeAll()
+        let waiters = idleWaiters
+        idleWaiters.removeAll()
         for waiter in waiters.values { waiter.resume() }
     }
 
@@ -188,7 +215,8 @@ actor AppDataService: ReaderDataAccess {
         prepare: @escaping @MainActor @Sendable () async throws -> Void,
         finish: @escaping @MainActor @Sendable (Bool) -> Void
     ) {
-        prepareUserScopePresentation = prepare; finishUserScopePresentation = finish
+        prepareUserScopePresentation = prepare
+        finishUserScopePresentation = finish
     }
 
     /// Rebind the App's existing authority, never create a parallel GRDB
@@ -321,7 +349,8 @@ actor AppDataService: ReaderDataAccess {
                         // it never retries or publishes an uncommitted claim.
                         core = nil
                         if let (lease, _) = try? session.activate(.unknown),
-                           (try? session.prepareIndex(dataDirectoryURL().appending(path: "reader.sqlite3"), token: lease)) != nil {
+                            (try? session.prepareIndex(dataDirectoryURL().appending(path: "reader.sqlite3"), token: lease)) != nil
+                        {
                             let index = ReaderIndex(session: session, lease: lease)
                             if (try? prepareUserIndex(index)) != nil { core = index }
                         }
@@ -337,7 +366,9 @@ actor AppDataService: ReaderDataAccess {
                 }
                 throw error
             }
-        } onCancel: { cancellation.cancel() }
+        } onCancel: {
+            cancellation.cancel()
+        }
     }
 
     func recoverReadingCloudZone(
@@ -370,7 +401,8 @@ actor AppDataService: ReaderDataAccess {
                     defer { releaseUserDataOperation() }
                     try cancellation.check()
                     guard core === index, intent.requested, isReadingCloudApproved(account.scope),
-                          case .confirmed(let current) = await lookup(), current == account else {
+                        case .confirmed(let current) = await lookup(), current == account
+                    else {
                         throw ReaderError.CloudAccountChanged
                     }
                     try cancellation.check()
@@ -397,7 +429,9 @@ actor AppDataService: ReaderDataAccess {
                 }
                 throw error
             }
-        } onCancel: { cancellation.cancel() }
+        } onCancel: {
+            cancellation.cancel()
+        }
     }
 
     private func drainReadingScopeWork() async throws {
@@ -420,17 +454,25 @@ actor AppDataService: ReaderDataAccess {
 
     private func resetUserScopeMemory() {
         recoveredImports = false
-        pendingPromotionIDs.removeAll(); promotedUserKeys.removeAll()
-        readingSourceIDs.removeAll(); shownCandidates.removeAll(); undoCandidates.removeAll()
-        recentRestorationAttempts.removeAll(); metadataImportDeletionTokens.removeAll()
+        pendingPromotionIDs.removeAll()
+        promotedUserKeys.removeAll()
+        readingSourceIDs.removeAll()
+        shownCandidates.removeAll()
+        undoCandidates.removeAll()
+        recentRestorationAttempts.removeAll()
+        metadataImportDeletionTokens.removeAll()
         activeBackupImport = nil
-        automaticallyPaused.removeAll(); requestedResumes.removeAll()
+        automaticallyPaused.removeAll()
+        requestedResumes.removeAll()
     }
 
     private func finishReadingScopeHandoff(invalidate: Bool) {
         changingUserScope = false
         recentRestorationActive = appActive
-        if core != nil { startUserRecovery(); scheduleRecentRestoration() }
+        if core != nil {
+            startUserRecovery()
+            scheduleRecentRestoration()
+        }
         if invalidate { NotificationCenter.default.post(name: .readingContinuationInvalidated, object: self) }
     }
 
@@ -446,7 +488,9 @@ actor AppDataService: ReaderDataAccess {
         try await withTaskCancellationHandler {
             try Task.checkCancellation()
             try await withCheckedThrowingContinuation { idleWaiters[id] = $0 }
-        } onCancel: { Task { await self.cancelIdleWaiter(id) } }
+        } onCancel: {
+            Task { await self.cancelIdleWaiter(id) }
+        }
         try Task.checkCancellation()
     }
     private func cancelIdleWaiter(_ id: UUID) { idleWaiters.removeValue(forKey: id)?.resume(throwing: CancellationError()) }
@@ -454,13 +498,18 @@ actor AppDataService: ReaderDataAccess {
         while !foregroundHolds.isEmpty { try await waitForGateChange() }
         try Task.checkCancellation()
     }
-    func withReadingIdleWork<T: Sendable>(cancel: @escaping @Sendable () -> Void,
-                                         operation: @Sendable () async throws -> T) async throws -> T {
+    func withReadingIdleWork<T: Sendable>(
+        cancel: @escaping @Sendable () -> Void,
+        operation: @Sendable () async throws -> T
+    ) async throws -> T {
         while !foregroundHolds.isEmpty || backgroundReadCancellation != nil { try await waitForGateChange() }
         try Task.checkCancellation()
         guard !changingUserScope else { throw CancellationError() }
         backgroundReadCancellation = cancel
-        defer { backgroundReadCancellation = nil; wakeIdleWaiters() }
+        defer {
+            backgroundReadCancellation = nil
+            wakeIdleWaiters()
+        }
         return try await operation()
     }
     func withForegroundOpening<T: Sendable>(operation: @Sendable () async throws -> T) async throws -> T {
@@ -479,22 +528,25 @@ actor AppDataService: ReaderDataAccess {
     private var appActive = true
     var testSession: String? {
         #if DEBUG
-        let arguments = ProcessInfo.processInfo.arguments
-        guard arguments.contains("--ui-testing"),
-              let index = arguments.firstIndex(of: "--ui-test-session"),
-              arguments.indices.contains(index + 1),
-              let id = UUID(uuidString: arguments[index + 1]) else { return nil }
-        return id.uuidString
+            let arguments = ProcessInfo.processInfo.arguments
+            guard arguments.contains("--ui-testing"),
+                let index = arguments.firstIndex(of: "--ui-test-session"),
+                arguments.indices.contains(index + 1),
+                let id = UUID(uuidString: arguments[index + 1])
+            else { return nil }
+            return id.uuidString
         #else
-        return nil
+            return nil
         #endif
     }
     // The normal app remains Moonread; injected stores and UI sessions own their caches.
     var dataDirectoryName: String { userDirectoryName }
     func dataDirectoryURL() throws -> URL {
-        try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                                    appropriateFor: nil, create: true)
-            .appending(path: dataDirectoryName, directoryHint: .isDirectory)
+        try FileManager.default.url(
+            for: .applicationSupportDirectory, in: .userDomainMask,
+            appropriateFor: nil, create: true
+        )
+        .appending(path: dataDirectoryName, directoryHint: .isDirectory)
     }
     // Internal text/file capability. UI-facing user data comes from domain
     // queries below; index tasks never build shared user projections.
@@ -535,11 +587,13 @@ actor AppDataService: ReaderDataAccess {
         let directory = try dataDirectoryURL()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let session: DataSession
-        if let dataSession { session = dataSession }
-        else {
-            session = try DataSession(layout: DataLayout(applicationSupport: directory, environment: readingCloudEnvironment),
-                                      confirmedLegacyOwner: try legacyBootstrapScope(),
-                                      releasedDevelopmentApproval: cloudSyncIntent.releasedDevelopmentApproval)
+        if let dataSession {
+            session = dataSession
+        } else {
+            session = try DataSession(
+                layout: DataLayout(applicationSupport: directory, environment: readingCloudEnvironment),
+                confirmedLegacyOwner: try legacyBootstrapScope(),
+                releasedDevelopmentApproval: cloudSyncIntent.releasedDevelopmentApproval)
             dataSession = session
         }
         let (lease, _) = try session.activate(.unknown)
@@ -559,7 +613,13 @@ actor AppDataService: ReaderDataAccess {
         try await fixedReaderRead { try $0.readerChapter(bookID, offset: offset) }
     }
     nonisolated func settings() throws -> ReaderSettings { try settingsCache.get() }
-    func saveSettings(_ value: ReaderSettings) throws { let json = try encodeReaderSettings(value: value); _ = try decodeReaderSettings(json: json); sourceDefaults.set(json, forKey: "Moonread.readerSettings"); settingsCache.set(value); dataChanged() }
+    func saveSettings(_ value: ReaderSettings) throws {
+        let json = try encodeReaderSettings(value: value)
+        _ = try decodeReaderSettings(json: json)
+        sourceDefaults.set(json, forKey: "Moonread.readerSettings")
+        settingsCache.set(value)
+        dataChanged()
+    }
     func location(_ id: String, percentage: Double) async throws -> ReadingLocation {
         try await fixedReaderRead { try $0.readerLocation(id, percentage: percentage) }
     }
@@ -568,19 +628,23 @@ actor AppDataService: ReaderDataAccess {
     }
     func correctChapter(_ id: String, offset: UInt64, title: String, level: UInt32, excluded: Bool = false) async throws {
         guard level <= 1, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, title.count <= 80,
-              !title.contains("\n"), !title.contains("\r") else { throw ReaderError.InvalidRange }
+            !title.contains("\n"), !title.contains("\r")
+        else { throw ReaderError.InvalidRange }
         let admission = try indexStore().lease
-        try await acquireCancellableUserDataOperation(); defer { releaseUserDataOperation() }
+        try await acquireCancellableUserDataOperation()
+        defer { releaseUserDataOperation() }
         try Task.checkCancellation()
         let index = try relationalUserIndex()
         guard admission == index.lease else { throw CancellationError() }
-        try index.correctChapter(bookID: id, offset: offset, title: title, level: level, excluded: excluded,
-                                 device: userDevice, now: { userValueClock })
+        try index.correctChapter(
+            bookID: id, offset: offset, title: title, level: level, excluded: excluded,
+            device: userDevice, now: { userValueClock })
         dataChanged()
     }
     func restoreChapterCorrections(_ id: String) async throws {
         let admission = try indexStore().lease
-        try await acquireCancellableUserDataOperation(); defer { releaseUserDataOperation() }
+        try await acquireCancellableUserDataOperation()
+        defer { releaseUserDataOperation() }
         try Task.checkCancellation()
         let index = try relationalUserIndex()
         guard admission == index.lease else { throw CancellationError() }
@@ -590,7 +654,10 @@ actor AppDataService: ReaderDataAccess {
     func rebuildChapters(_ id: String) throws -> ChapterRebuild { try indexStore().rebuildChapters(bookId: id) }
     func advanceRebuild(_ job: ChapterRebuild) throws -> ChapterRebuildProgress { try job.nextBatch() }
     func rebuildPreview(_ job: ChapterRebuild) throws -> [ChapterInfo] { try job.preview() }
-    func applyRebuild(_ job: ChapterRebuild) throws { try job.apply(); dataChanged() }
+    func applyRebuild(_ job: ChapterRebuild) throws {
+        try job.apply()
+        dataChanged()
+    }
     func savePosition(bookID: String, offset: UInt64, at now: Int64? = nil, admission: DataSessionLease? = nil) async throws {
         try await writePosition(bookID, offset: offset, at: now, admission: admission)
     }
@@ -603,24 +670,25 @@ actor AppDataService: ReaderDataAccess {
     // Synthetic fixture uses an isolated UI-test store and the real file import
     // path. It is never created during normal app use or bundled as a novel.
     #if DEBUG
-    func importFixture() throws {
-        guard testSession != nil, ProcessInfo.processInfo.arguments.contains("--ui-test-progressive") else { return }
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("Moonread-\(testSession!)", isDirectory: true)
-            .appendingPathComponent("渐进导入测试", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let file = directory.appendingPathComponent("月光下的归途.txt")
-        if !FileManager.default.fileExists(atPath: file.path) {
-            FileManager.default.createFile(atPath: file.path, contents: nil)
-            let handle = try FileHandle(forWritingTo: file)
-            defer { try? handle.close() }
-            try handle.write(contentsOf: Data("第一章 月光入窗\n\n".utf8))
-            let paragraph = "　　林舟走出车站时，最后一班公交刚刚离开。风把路旁的树叶吹得沙沙作响，他在路灯下站了一会儿，终于认出了通往老街的方向。\n\n　　小店的灯还亮着。柜台后的老人抬起头，看见他手里的旧书，笑着往旁边挪了挪水杯。\n\n　　“回来啦？”\n\n　　他点点头，把书放在桌上。翻开的那一页里，夹着一张已经泛黄的车票。月光从窗沿慢慢移过来，照见了上面模糊的日期。\n\n"
-            let block = Data(String(repeating: paragraph, count: 100).utf8)
-            for _ in 0..<1000 { try handle.write(contentsOf: block) }
+        func importFixture() throws {
+            guard testSession != nil, ProcessInfo.processInfo.arguments.contains("--ui-test-progressive") else { return }
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent("Moonread-\(testSession!)", isDirectory: true)
+                .appendingPathComponent("渐进导入测试", isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let file = directory.appendingPathComponent("月光下的归途.txt")
+            if !FileManager.default.fileExists(atPath: file.path) {
+                FileManager.default.createFile(atPath: file.path, contents: nil)
+                let handle = try FileHandle(forWritingTo: file)
+                defer { try? handle.close() }
+                try handle.write(contentsOf: Data("第一章 月光入窗\n\n".utf8))
+                let paragraph =
+                    "　　林舟走出车站时，最后一班公交刚刚离开。风把路旁的树叶吹得沙沙作响，他在路灯下站了一会儿，终于认出了通往老街的方向。\n\n　　小店的灯还亮着。柜台后的老人抬起头，看见他手里的旧书，笑着往旁边挪了挪水杯。\n\n　　“回来啦？”\n\n　　他点点头，把书放在桌上。翻开的那一页里，夹着一张已经泛黄的车票。月光从窗沿慢慢移过来，照见了上面模糊的日期。\n\n"
+                let block = Data(String(repeating: paragraph, count: 100).utf8)
+                for _ in 0..<1000 { try handle.write(contentsOf: block) }
+            }
+            let shelfID = try registerLibraryShelf(directory)
+            try refreshLibraryShelf(shelfID)
         }
-        let shelfID = try registerLibraryShelf(directory)
-        try refreshLibraryShelf(shelfID)
-    }
     #endif
 
     /// The DataSession capability selects the account; any CPU work runs
@@ -632,7 +700,11 @@ actor AppDataService: ReaderDataAccess {
             try Task.checkCancellation()
             return try read(index)
         }
-        let result = await withTaskCancellationHandler { await work.result } onCancel: { work.cancel() }
+        let result = await withTaskCancellationHandler {
+            await work.result
+        } onCancel: {
+            work.cancel()
+        }
         try Task.checkCancellation()
         guard configuration == userCloudConfigurationRevision, core === index else { throw CancellationError() }
         return try result.get()
@@ -645,13 +717,18 @@ actor AppDataService: ReaderDataAccess {
     func frame(_ id: String, offset: UInt64) async throws -> ReadingFrame {
         try await fixedReaderRead { try $0.readerFrame(id, offset: offset) }
     }
-    func extensionFrame(_ id: String, cursor: UInt64, direction: ReadingDirection, retaining: SourceSpan? = nil) async throws -> ReadingFrame {
+    func extensionFrame(_ id: String, cursor: UInt64, direction: ReadingDirection, retaining: SourceSpan? = nil) async throws
+        -> ReadingFrame
+    {
         try await fixedReaderRead { try $0.readerFrame(id, offset: cursor, direction: direction, locate: false, keep: retaining) }
     }
 
     /// Header, current position and bounded payload use one read snapshot.
-    func openingFrame(_ id: String, offset: UInt64?, attempt: UUID? = nil, diagnostic: ReaderOpenTrace? = nil) async throws -> (ReadingSnapshot, ReadingFrame?) {
-        diagnostic?.mark("openingFrame.actor.begin"); defer { diagnostic?.mark("openingFrame.actor.return") }
+    func openingFrame(_ id: String, offset: UInt64?, attempt: UUID? = nil, diagnostic: ReaderOpenTrace? = nil) async throws -> (
+        ReadingSnapshot, ReadingFrame?
+    ) {
+        diagnostic?.mark("openingFrame.actor.begin")
+        defer { diagnostic?.mark("openingFrame.actor.return") }
         ReaderOpenDiagnostics.mark(attempt, "actorOpeningBegin")
         diagnostic?.mark("fixedReaderOpening.queued")
         ReaderOpenDiagnostics.mark(attempt, "actorFrameBegin")
@@ -666,13 +743,16 @@ actor AppDataService: ReaderDataAccess {
     }
 
     func marks(_ id: String, kind: MarkKind, offset: UInt32, snapshot: NoteCandidates? = nil) async throws -> MarkPage {
-        let values = try await userMarks(id, kind: kind, snapshot: snapshot), start = min(Int(offset), values.count), end = min(start + 60, values.count)
+        let values = try await userMarks(id, kind: kind, snapshot: snapshot), start = min(Int(offset), values.count),
+            end = min(start + 60, values.count)
         return MarkPage(items: Array(values[start..<end]), hasMore: end < values.count)
     }
     func annotations(_ id: String, start: UInt64, end: UInt64) async throws -> [ReaderMark] {
         try await annotationWindow(id, start: start, end: end).marks
     }
-    func bookmarkPositions(_ id: String, start: UInt64, end: UInt64) async throws -> [UInt64] { try await userMarks(id, kind: .bookmark).filter { $0.startUtf8 >= start && $0.startUtf8 < end }.map(\.startUtf8) }
+    func bookmarkPositions(_ id: String, start: UInt64, end: UInt64) async throws -> [UInt64] {
+        try await userMarks(id, kind: .bookmark).filter { $0.startUtf8 >= start && $0.startUtf8 < end }.map(\.startUtf8)
+    }
     func toggleBookmark(_ id: String, at offset: UInt64, admission: DataSessionLease? = nil) async throws -> Bool {
         try await changeBookmark(id, offset: offset, ensure: false, admission: admission) != nil
     }
@@ -681,8 +761,12 @@ actor AppDataService: ReaderDataAccess {
         else { throw ReaderError.InvalidRange }
         return mark
     }
-    func hasBookmark(_ id: String, at offset: UInt64) async throws -> Bool { try await userMarks(id, kind: .bookmark).contains { $0.startUtf8 == offset } }
-    func textRange(_ id: String, start: UInt64, end: UInt64) throws -> TextRange { try indexStore().textRange(bookId: id, startUtf8: start, endUtf8: end) }
+    func hasBookmark(_ id: String, at offset: UInt64) async throws -> Bool {
+        try await userMarks(id, kind: .bookmark).contains { $0.startUtf8 == offset }
+    }
+    func textRange(_ id: String, start: UInt64, end: UInt64) throws -> TextRange {
+        try indexStore().textRange(bookId: id, startUtf8: start, endUtf8: end)
+    }
     func displayTextRange(_ id: String, start: UInt64, end: UInt64, indent: ReadingIndent = .original) async throws -> TextRange {
         try await fixedReaderRead { try $0.displayTextRange(bookId: id, startUtf8: start, endUtf8: end, indent: indent) }
     }
@@ -690,10 +774,14 @@ actor AppDataService: ReaderDataAccess {
         try indexStore().textContext(bookId: id, offsetUtf8: offset, beforeParagraphs: before, afterParagraphs: after)
     }
     func paragraph(_ id: String, at offset: UInt64) throws -> TextRange { try indexStore().paragraphRange(bookId: id, offsetUtf8: offset) }
-    func paragraph(_ id: String, containing offset: UInt64) throws -> TextRange { try indexStore().paragraphRange(bookId: id, containingUtf8: offset) }
+    func paragraph(_ id: String, containing offset: UInt64) throws -> TextRange {
+        try indexStore().paragraphRange(bookId: id, containingUtf8: offset)
+    }
     func annotate(_ id: String, start: UInt64, end: UInt64, admission: DataSessionLease? = nil) async throws -> ReaderMark {
         let edit = try await prepareUserAnnotation(id, start: start, end: end, admission: admission)
-        if edit.baselines.values.contains(where: AnnotationReduction.conflicts) { throw UserDataConflict(candidates: edit.baselines.values.flatMap { $0 }) }
+        if edit.baselines.values.contains(where: AnnotationReduction.conflicts) {
+            throw UserDataConflict(candidates: edit.baselines.values.flatMap { $0 })
+        }
         return try await saveUserNote(edit, text: edit.note)
     }
     func mark(_ id: String) async throws -> ReaderMark { try readAnnotationMark(id) }
@@ -709,8 +797,6 @@ actor AppDataService: ReaderDataAccess {
             try $0.startSearch(bookId: id, query: query, regularExpression: regex, caseSensitive: caseSensitive, range: range)
         }
     }
-
-
 
     /// Verify access for callers that need the original without opening a reader.
     func prepareSourceFile(_ file: SourceFile, progress: @escaping @Sendable (Double?) -> Void = { _ in }) async throws {
@@ -730,7 +816,9 @@ actor AppDataService: ReaderDataAccess {
             let availability = try await access.prepare()
             try Task.checkCancellation()
             return availability
-        } onCancel: { access.cancel() }
+        } onCancel: {
+            access.cancel()
+        }
 
         try confirmSourceLocation(entry, shelf: shelf, configuration: configuration, core: core)
         try updateSourceAvailability(availability, entry: entry, bookmark: Data(shelf.bookmark), core: core)
@@ -742,23 +830,31 @@ actor AppDataService: ReaderDataAccess {
         try Task.checkCancellation()
         let currentShelf = try libraryShelf(entry.shelfId)
         guard configuration == userCloudConfigurationRevision,
-              currentShelf.bookmark == shelf.bookmark, currentShelf.location == shelf.location else { throw CancellationError() }
+            currentShelf.bookmark == shelf.bookmark, currentShelf.location == shelf.location
+        else { throw CancellationError() }
         let current = try core.sourceFileLocation(fileId: entry.id)
-        guard !current.directory, current.shelfId == entry.shelfId, current.relativePath == entry.relativePath else { throw ReaderError.SourceChanged }
+        guard !current.directory, current.shelfId == entry.shelfId, current.relativePath == entry.relativePath else {
+            throw ReaderError.SourceChanged
+        }
     }
 
     private func simulateSourceDownload(_ progress: @Sendable (Double?) -> Void) async throws {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--ui-test-download-progress") {
-            progress(0.25); try await Task.sleep(for: .seconds(4))
-            progress(0.75); try await Task.sleep(for: .seconds(4))
-        }
+            if ProcessInfo.processInfo.arguments.contains("--ui-test-download-progress") {
+                progress(0.25)
+                try await Task.sleep(for: .seconds(4))
+                progress(0.75)
+                try await Task.sleep(for: .seconds(4))
+            }
         #endif
     }
 
-    func openSourceFile(_ file: SourceFile, diagnostic: ReaderOpenTrace? = nil,
-                        progress: (@Sendable (Double?) -> Void)? = nil) async throws -> ReadingLease {
-        diagnostic?.mark("lease.actor.begin"); defer { diagnostic?.mark("lease.actor.return") }
+    func openSourceFile(
+        _ file: SourceFile, diagnostic: ReaderOpenTrace? = nil,
+        progress: (@Sendable (Double?) -> Void)? = nil
+    ) async throws -> ReadingLease {
+        diagnostic?.mark("lease.actor.begin")
+        defer { diagnostic?.mark("lease.actor.return") }
         return try await withForegroundOpening {
             try await self.readSourceForOpening(file, trackReadingSource: true, progress: progress)
         }
@@ -766,7 +862,8 @@ actor AppDataService: ReaderDataAccess {
 
     func openSourceFile(_ file: SourceFile, trackReadingSource: Bool) async throws -> ReadingLease {
         let opening = "opening:" + UUID().uuidString
-        holdForeground(opening); defer { releaseForeground(opening) }
+        holdForeground(opening)
+        defer { releaseForeground(opening) }
         return try await readSourceForOpening(file, trackReadingSource: trackReadingSource, progress: nil)
     }
 
@@ -779,23 +876,28 @@ actor AppDataService: ReaderDataAccess {
     private func readColdLaunchSource(_ record: ColdLaunchReading.Record) async throws -> (LibraryEntry, ReadingLease) {
         let index = try indexStore()
         guard record.environment == readingCloudEnvironment, record.source.scope == index.lease.scope,
-              systemPublication.verifiedScopePublicationPending != true else { throw ReaderError.NotFound }
+            systemPublication.verifiedScopePublicationPending != true
+        else { throw ReaderError.NotFound }
         let sources = try await fixedReaderRead { try $0.systemBookSources(sha: record.source.sha) }
         guard let entry = sources.first(where: { $0.entry.id == record.source.fileID && !$0.reconnect })?.entry,
-              try indexStore() === index else { throw ReaderError.NotFound }
+            try indexStore() === index
+        else { throw ReaderError.NotFound }
         let lease = try await readSourceForOpening(entry.source, trackReadingSource: true, progress: nil, currentCopyOnly: true)
         try await waitForImportFinish(lease.id)
         let snapshot = try await snapshot(lease.id)
         guard snapshot.preparation.isComplete, snapshot.readablePrefix == .readable,
-              snapshot.book.readingKey.formalSHA256 == record.source.sha,
-              lease.writeAdmission == index.lease, try indexStore() === index,
-              systemPublication.verifiedScopePublicationPending != true else { throw ReaderError.NotFound }
+            snapshot.book.readingKey.formalSHA256 == record.source.sha,
+            lease.writeAdmission == index.lease, try indexStore() === index,
+            systemPublication.verifiedScopePublicationPending != true
+        else { throw ReaderError.NotFound }
         return (entry, lease)
     }
 
-    private func readSourceForOpening(_ file: SourceFile, trackReadingSource: Bool,
-                                      progress: (@Sendable (Double?) -> Void)?,
-                                      currentCopyOnly: Bool = false) async throws -> ReadingLease {
+    private func readSourceForOpening(
+        _ file: SourceFile, trackReadingSource: Bool,
+        progress: (@Sendable (Double?) -> Void)?,
+        currentCopyOnly: Bool = false
+    ) async throws -> ReadingLease {
         if recentRestorationWork?.fileID == file.id { recentRestorationWork?.cancel() }
 
         let core = try indexStore()
@@ -806,7 +908,8 @@ actor AppDataService: ReaderDataAccess {
         let configuration = userCloudConfigurationRevision
         let read = SourceDecodingRead()
         if let progress { try await simulateSourceDownload(progress) }
-        let raw = try await read.read(bookmark: root, relativePath: entry.relativePath, progress: progress, currentCopyOnly: currentCopyOnly)
+        let raw = try await read.read(
+            bookmark: root, relativePath: entry.relativePath, progress: progress, currentCopyOnly: currentCopyOnly)
         try confirmSourceLocation(entry, shelf: shelf, configuration: configuration, core: core)
         let decoding = try await prepareSourceDecoding(raw: raw)
         try confirmSourceLocation(entry, shelf: shelf, configuration: configuration, core: core)
@@ -814,23 +917,27 @@ actor AppDataService: ReaderDataAccess {
         let encoding = decoding == "auto" ? nil : decoding
         if !currentCopyOnly, let previous = try core.fileImportDraft(file.id) {
             if let old = try core.importSource(previous),
-               try normalizeSourceDecoding(decoding: old.encoding ?? "auto") == decoding,
-               old.expectedRawSHA == nil || old.expectedRawSHA == raw.sha {
+                try normalizeSourceDecoding(decoding: old.encoding ?? "auto") == decoding,
+                old.expectedRawSHA == nil || old.expectedRawSHA == raw.sha
+            {
                 try resumeSystemInterruptedImport(previous)
                 if trackReadingSource { readingSourceIDs[previous] = file.id }
                 return retainReading(previous, index: core)
             }
             pauseImport(previous)
         }
-        let descriptor = ImportSource(rootBookmark: root, relativePath: entry.relativePath, encoding: encoding,
-                                      fileID: file.id, expectedRawSHA: raw.sha)
+        let descriptor = ImportSource(
+            rootBookmark: root, relativePath: entry.relativePath, encoding: encoding,
+            fileID: file.id, expectedRawSHA: raw.sha)
         let id = try startImport(title: file.title, descriptor: descriptor, encoding: encoding, currentCopyOnly: currentCopyOnly)
         if trackReadingSource { readingSourceIDs[id] = file.id }
         return retainReading(id, index: core)
     }
 
-    private func updateSourceAvailability(_ availability: SourceCopyAvailability, entry: SourceFileLocation,
-                                          bookmark: Data, core: ReaderIndex) throws {
+    private func updateSourceAvailability(
+        _ availability: SourceCopyAvailability, entry: SourceFileLocation,
+        bookmark: Data, core: ReaderIndex
+    ) throws {
         switch availability {
         case .current:
             if try core.setSourceFileAvailability(file: entry, needsDownload: false) {
@@ -838,7 +945,8 @@ actor AppDataService: ReaderDataAccess {
             }
         case .stale:
             if let file = try core.sourceFileSnapshots(fileId: entry.id).first,
-               try core.markSourceCopyStale(file: file, bookmark: bookmark) {
+                try core.markSourceCopyStale(file: file, bookmark: bookmark)
+            {
                 publishLibraryIndexChange(shelfID: entry.shelfId)
             }
         case .missing, .unknown: break
@@ -847,8 +955,10 @@ actor AppDataService: ReaderDataAccess {
 
     func openReading(_ id: String, diagnostic: ReaderOpenTrace? = nil) throws -> ReadingLease {
         let opening = "opening:" + UUID().uuidString
-        holdForeground(opening); defer { releaseForeground(opening) }
-        diagnostic?.mark("lease.actor.begin"); defer { diagnostic?.mark("lease.actor.return") }
+        holdForeground(opening)
+        defer { releaseForeground(opening) }
+        diagnostic?.mark("lease.actor.begin")
+        defer { diagnostic?.mark("lease.actor.return") }
         let index = try indexStore()
         _ = try index.importStatus(bookId: id)
         return retainReading(id, index: index)
@@ -867,23 +977,44 @@ actor AppDataService: ReaderDataAccess {
     }
 
     private func reclaimReleasedImport(_ id: String) {
-        if readers[id] != nil { ReaderOpenDiagnostics.worker(id, "reclaim.skip.lease"); return }
-        if imports[id] != nil { ReaderOpenDiagnostics.worker(id, "reclaim.skip.importWork"); return }
-        if pendingPromotionIDs.contains(id) { ReaderOpenDiagnostics.worker(id, "reclaim.skip.pendingPromotion"); return }
-        if !promotedUserKeys.contains(id) { ReaderOpenDiagnostics.worker(id, "reclaim.skip.notPromoted"); return }
-        guard let core else { ReaderOpenDiagnostics.worker(id, "reclaim.skip.noCore"); return }
-        guard (try? core.reclaimCompletedImport(bookId: id, userPromotionCommitted: true)) == true else { ReaderOpenDiagnostics.worker(id, "reclaim.skip.coreRetainedOrError"); return }
+        if readers[id] != nil {
+            ReaderOpenDiagnostics.worker(id, "reclaim.skip.lease")
+            return
+        }
+        if imports[id] != nil {
+            ReaderOpenDiagnostics.worker(id, "reclaim.skip.importWork")
+            return
+        }
+        if pendingPromotionIDs.contains(id) {
+            ReaderOpenDiagnostics.worker(id, "reclaim.skip.pendingPromotion")
+            return
+        }
+        if !promotedUserKeys.contains(id) {
+            ReaderOpenDiagnostics.worker(id, "reclaim.skip.notPromoted")
+            return
+        }
+        guard let core else {
+            ReaderOpenDiagnostics.worker(id, "reclaim.skip.noCore")
+            return
+        }
+        guard (try? core.reclaimCompletedImport(bookId: id, userPromotionCommitted: true)) == true else {
+            ReaderOpenDiagnostics.worker(id, "reclaim.skip.coreRetainedOrError")
+            return
+        }
         ReaderOpenDiagnostics.worker(id, "reclaim.success")
         promotedUserKeys.remove(id)
         changeRevisions[id] = nil
     }
     func reclaimImports(_ core: ReaderIndex) throws {
-        ReaderOpenDiagnostics.background("reclaim.begin"); defer { ReaderOpenDiagnostics.background("reclaim.return") }
-        let remaining = Set(try core.reclaimCompletedImports(
-            retainedBookIds: Array(Set(readers.keys).union(imports.keys).union(pendingPromotionIDs)),
-            promotedReadingBookIDs: promotedUserKeys))
+        ReaderOpenDiagnostics.background("reclaim.begin")
+        defer { ReaderOpenDiagnostics.background("reclaim.return") }
+        let remaining = Set(
+            try core.reclaimCompletedImports(
+                retainedBookIds: Array(Set(readers.keys).union(imports.keys).union(pendingPromotionIDs)),
+                promotedReadingBookIDs: promotedUserKeys))
         promotedUserKeys.formIntersection(remaining)
-        for id in Array(changeRevisions.keys) where !remaining.contains(id) && readers[id] == nil && imports[id] == nil && changeWaiters[id] == nil { changeRevisions[id] = nil }
+        for id in Array(changeRevisions.keys)
+        where !remaining.contains(id) && readers[id] == nil && imports[id] == nil && changeWaiters[id] == nil { changeRevisions[id] = nil }
     }
 
     private func startImport(title: String, descriptor: ImportSource, encoding: String?, currentCopyOnly: Bool = false) throws -> String {
@@ -895,8 +1026,10 @@ actor AppDataService: ReaderDataAccess {
         return control.bookId()
     }
 
-    private func launchImport(core: ReaderIndex, control: ImportControl, descriptor: ImportSource, encoding: String?,
-                              currentCopyOnly: Bool = false) {
+    private func launchImport(
+        core: ReaderIndex, control: ImportControl, descriptor: ImportSource, encoding: String?,
+        currentCopyOnly: Bool = false
+    ) {
         let work = SourceImportWork(core: core, control: control, source: descriptor, encoding: encoding, currentCopyOnly: currentCopyOnly)
         let id = control.bookId()
         imports[id] = work
@@ -917,14 +1050,16 @@ actor AppDataService: ReaderDataAccess {
     }
 
     private func importFinished(_ id: String) async {
-        defer { dataChanged(); if cloudLibraryRetryAfterImport { scheduleCloudLibraryUpdate() } }
+        defer {
+            dataChanged()
+            if cloudLibraryRetryAfterImport { scheduleCloudLibraryUpdate() }
+        }
         guard let work = imports.removeValue(forKey: id) else { return }
         let sourceFileID = work.source.fileID
         let requested = requestedResumes.remove(id) != nil
         let automatic = automaticallyPaused.remove(id) != nil
         if requested || automatic {
-            if appActive { try? resumeImport(id) }
-            else { automaticallyPaused.insert(id) }
+            if appActive { try? resumeImport(id) } else { automaticallyPaused.insert(id) }
         }
         if let core, core === work.core {
             if (try? core.importStatus(bookId: id).phase) == .complete {
@@ -932,10 +1067,12 @@ actor AppDataService: ReaderDataAccess {
                 try? await promoteUserData(id)
                 guard self.core === core, userCloudConfigurationRevision == configuration else { return }
                 if let key = try? userKey(id), case .formal = key {
-                    NotificationCenter.default.post(name: .libraryIdentityChanged, object: nil, userInfo: [
-                        "keys": [key.storageKey, ReadingKey.pending(bookId: id).storageKey],
-                        "fileIDs": sourceFileID.map { [$0] } ?? [],
-                    ])
+                    NotificationCenter.default.post(
+                        name: .libraryIdentityChanged, object: nil,
+                        userInfo: [
+                            "keys": [key.storageKey, ReadingKey.pending(bookId: id).storageKey],
+                            "fileIDs": sourceFileID.map { [$0] } ?? [],
+                        ])
                 }
             }
             reclaimReleasedImport(id)
@@ -946,8 +1083,9 @@ actor AppDataService: ReaderDataAccess {
         guard let fileID = source.fileID else { return source }
         let entry = try indexStore().sourceFileLocation(fileId: fileID)
         let shelf = try libraryShelf(entry.shelfId)
-        return ImportSource(rootBookmark: Data(shelf.bookmark), relativePath: entry.relativePath,
-                            encoding: source.encoding, fileID: fileID, expectedRawSHA: source.expectedRawSHA)
+        return ImportSource(
+            rootBookmark: Data(shelf.bookmark), relativePath: entry.relativePath,
+            encoding: source.encoding, fileID: fileID, expectedRawSHA: source.expectedRawSHA)
     }
 
     private func resumeSystemInterruptedImport(_ id: String) throws {
@@ -965,10 +1103,12 @@ actor AppDataService: ReaderDataAccess {
         for (id, work) in imports where work.source.fileID.map(fileIDs.contains) == true { pauseImport(id) }
     }
     func pauseImports() {
-        recentRestorationActive = false; cancelRecentRestoration()
+        recentRestorationActive = false
+        cancelRecentRestoration()
         appActive = false
         for id in imports.keys {
-            let wasActive = (try? indexStore().importStatus(bookId: id)).map { [.preparing, .importing, .finalizing].contains($0.phase) } ?? false
+            let wasActive =
+                (try? indexStore().importStatus(bookId: id)).map { [.preparing, .importing, .finalizing].contains($0.phase) } ?? false
             pauseImport(id)
             if wasActive { automaticallyPaused.insert(id) }
         }
@@ -976,7 +1116,8 @@ actor AppDataService: ReaderDataAccess {
     func resumePausedImports() {
         appActive = true
         guard !changingUserScope else { return }
-        recentRestorationActive = true; scheduleRecentRestoration()
+        recentRestorationActive = true
+        scheduleRecentRestoration()
         for id in Array(automaticallyPaused) where imports[id] == nil {
             automaticallyPaused.remove(id)
             try? resumeImport(id)
@@ -1029,11 +1170,11 @@ actor AppDataService: ReaderDataAccess {
         guard configuration == userCloudConfigurationRevision else { throw CancellationError() }
         descriptor.expectedRawSHA = raw.sha
         pauseImport(id)
-        let next = try startImport(title: indexStore().importStatus(bookId: id).text.title, descriptor: descriptor, encoding: decoding == "auto" ? nil : decoding)
+        let next = try startImport(
+            title: indexStore().importStatus(bookId: id).text.title, descriptor: descriptor, encoding: decoding == "auto" ? nil : decoding)
         if let fileID = descriptor.fileID { readingSourceIDs[next] = fileID }
         return retainReading(next, index: try indexStore())
     }
-
 
 }
 
@@ -1063,20 +1204,28 @@ private final class SourceImportWork: @unchecked Sendable {
     private let gate = NSCondition()
     private var stopped = false
     func cancel() {
-        gate.lock(); stopped = true; gate.broadcast(); gate.unlock()
-        control.pause(); access.cancel()
+        gate.lock()
+        stopped = true
+        gate.broadcast()
+        gate.unlock()
+        control.pause()
+        access.cancel()
     }
     private func waitForDiagnosticGate() throws {
         #if READER_OPEN_DIAGNOSTICS
-        gate.lock(); defer { gate.unlock() }
-        let deadline = Date().addingTimeInterval(ReaderOpenDiagnostics.gateDelay)
-        while !stopped && deadline.timeIntervalSinceNow > 0 { gate.wait(until: deadline) }
-        if stopped { throw ReaderError.Paused }
+            gate.lock()
+            defer { gate.unlock() }
+            let deadline = Date().addingTimeInterval(ReaderOpenDiagnostics.gateDelay)
+            while !stopped && deadline.timeIntervalSinceNow > 0 { gate.wait(until: deadline) }
+            if stopped { throw ReaderError.Paused }
         #endif
     }
 
     init(core: ReaderIndex, control: ImportControl, source: ImportSource, encoding: String?, currentCopyOnly: Bool) {
-        self.core = core; self.control = control; self.source = source; self.encoding = encoding
+        self.core = core
+        self.control = control
+        self.source = source
+        self.encoding = encoding
         self.currentCopyOnly = currentCopyOnly
     }
 
@@ -1115,9 +1264,11 @@ private final class SourceImportWork: @unchecked Sendable {
                             return nil
                         }
                         guard SourceCopyAvailability(before) == .current, availability == .current,
-                              let size = before.fileSize, size >= 0, before.fileSize == after.fileSize,
-                              before.contentModificationDate == after.contentModificationDate else { return nil }
-                        return OpenedSourceVersion(file: file, size: UInt64(size),
+                            let size = before.fileSize, size >= 0, before.fileSize == after.fileSize,
+                            before.contentModificationDate == after.contentModificationDate
+                        else { return nil }
+                        return OpenedSourceVersion(
+                            file: file, size: UInt64(size),
                             modified: Int64((after.contentModificationDate?.timeIntervalSince1970 ?? 0) * 1000),
                             bookmark: source.rootBookmark)
                     }
@@ -1128,7 +1279,8 @@ private final class SourceImportWork: @unchecked Sendable {
                     let key = SourceContentKey(rawSha256: digest, decoding: encoding ?? "auto")
                     try core.validateImportSource(control: control, key: key)
                     if initial.text.chunkCount == 0,
-                       let cached = try core.sourceBook(key: key) {
+                        let cached = try core.sourceBook(key: key)
+                    {
                         if try core.reuseImport(control: control, existingId: cached.id, source: verifiedVersion()) {
                             changedShelf = file?.shelfId
                         }
@@ -1136,8 +1288,9 @@ private final class SourceImportWork: @unchecked Sendable {
                         event(.ready)
                         return
                     }
-                    let identity = try core.streamImport(control: control, filePath: url.path,
-                                                         expectedRawSha256: digest, encodingOverride: encoding)
+                    let identity = try core.streamImport(
+                        control: control, filePath: url.path,
+                        expectedRawSha256: digest, encodingOverride: encoding)
                     if try core.finishImport(control: control, source: verifiedVersion(), identity: identity).sourceIndexChanged {
                         changedShelf = file?.shelfId
                     }

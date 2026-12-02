@@ -62,10 +62,11 @@ public struct ThemeSurface: Equatable, Sendable {
     public var style: UIUserInterfaceStyle { plan.appearance == .dark ? .dark : .light }
     public func ui(_ role: KeyPath<ThemeColors, UInt32>, system: UIColor) -> UIColor {
         if let colors = plan.colors { return UIColor(rgb: colors[keyPath: role]) }
-        return system.resolvedColor(with: UITraitCollection { traits in
-            traits[UITraitUserInterfaceStyle.self] = style
-            traits[UITraitAccessibilityContrast.self] = plan.highContrast ? .high : .normal
-        })
+        return system.resolvedColor(
+            with: UITraitCollection { traits in
+                traits[UITraitUserInterfaceStyle.self] = style
+                traits[UITraitAccessibilityContrast.self] = plan.highContrast ? .high : .normal
+            })
     }
     public var canvas: UIColor { ui(\.canvas, system: .systemGroupedBackground) }
     public var surface: UIColor { ui(\.surface, system: .secondarySystemGroupedBackground) }
@@ -96,7 +97,8 @@ public struct ThemeSurface: Equatable, Sendable {
         // custom surface, including its background rather than just the text.
         plan.colors == nil ? AnyShapeStyle(material) : AnyShapeStyle(Color(uiColor: raised))
     }
-    public static let initial = ThemeSurface(plan: try! resolveThemes(value: defaultThemeSnapshot(), system: .light, highContrast: false).app)
+    public static let initial = ThemeSurface(
+        plan: try! resolveThemes(value: defaultThemeSnapshot(), system: .light, highContrast: false).app)
 }
 
 public extension EnvironmentValues {
@@ -129,8 +131,10 @@ public struct ThemedPage: ViewModifier {
     public init() {}
     @Environment(\.theme) private var theme
     public func body(content: Content) -> some View {
-        content.modifier(SurfacePage(canvas: Color(uiColor: theme.canvas), ink: Color(uiColor: theme.ink),
-                                     accent: Color(uiColor: theme.accent)))
+        content.modifier(
+            SurfacePage(
+                canvas: Color(uiColor: theme.canvas), ink: Color(uiColor: theme.ink),
+                accent: Color(uiColor: theme.accent)))
     }
 }
 
@@ -176,7 +180,10 @@ public struct ThemedEmptyState: View {
     let title: String
     let symbol: String
 
-    public init(title: String, symbol: String) { self.title = title; self.symbol = symbol }
+    public init(title: String, symbol: String) {
+        self.title = title
+        self.symbol = symbol
+    }
 
     @Environment(\.theme) private var theme
     public var body: some View {

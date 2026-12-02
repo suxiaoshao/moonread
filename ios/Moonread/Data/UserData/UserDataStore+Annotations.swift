@@ -1,9 +1,9 @@
+import CoreData
+import Foundation
+import MoonreadCoreBindings
 import MoonreadData
 import MoonreadDataTypes
-import MoonreadCoreBindings
-import Foundation
 import SwiftData
-import CoreData
 
 extension UserDataStore {
     func blockedMarks(key: String) throws -> Set<String> {
@@ -32,8 +32,10 @@ extension UserDataStore {
         let rows = try modelContext.fetch(FetchDescriptor<AnnotationOperation>(predicate: #Predicate { $0.contentKey == key }))
         var groups: [String: [AnnotationCandidate]] = [:], blocked = Set<String>()
         for row in rows where markID == nil || row.markID == markID {
-            do { groups[row.markID, default: []].append(try UserSyncJSON.annotation(row.payload, id: row.id)) }
-            catch { blocked.insert(row.markID); UserSyncJSON.quarantined("AnnotationOperation") }
+            do { groups[row.markID, default: []].append(try UserSyncJSON.annotation(row.payload, id: row.id)) } catch {
+                blocked.insert(row.markID)
+                UserSyncJSON.quarantined("AnnotationOperation")
+            }
         }
         for id in blocked { groups.removeValue(forKey: id) }
         let result = groups.mapValues(AnnotationReduction.heads)
@@ -54,12 +56,17 @@ extension UserDataStore {
     }
     // Only superseded CONTENT is removed. Causal identifiers in a head remain so
     // late offline siblings can still be distinguished from sequential edits.
-    func append(key: String, markID: String, baseline: [AnnotationCandidate], content: AnnotationContent?, bookmark: Bool, related: Set<String> = [], mergedInto: String? = nil) throws -> AnnotationCandidate {
+    func append(
+        key: String, markID: String, baseline: [AnnotationCandidate], content: AnnotationContent?, bookmark: Bool,
+        related: Set<String> = [], mergedInto: String? = nil
+    ) throws -> AnnotationCandidate {
         try requireMarksReadable(key: key, ids: [markID])
-        let candidate = AnnotationReduction.successor(baseline: baseline, content: content, bookmark: bookmark,
-                                                      related: related, mergedInto: mergedInto)
+        let candidate = AnnotationReduction.successor(
+            baseline: baseline, content: content, bookmark: bookmark,
+            related: related, mergedInto: mergedInto)
         modelContext.insert(AnnotationOperation(id: candidate.id, contentKey: key, markID: markID, payload: try encode(candidate)))
-        let old = try modelContext.fetch(FetchDescriptor<AnnotationOperation>(predicate: #Predicate { $0.markID == markID && $0.contentKey == key }))
+        let old = try modelContext.fetch(
+            FetchDescriptor<AnnotationOperation>(predicate: #Predicate { $0.markID == markID && $0.contentKey == key }))
         for row in old where candidate.ancestors.contains(row.id) {
             _ = try UserSyncJSON.annotation(row.payload, id: row.id)
             modelContext.delete(row)
@@ -79,18 +86,22 @@ extension UserDataStore {
         return bundle
     }
 
-    func resolveBundle(key: String, id: String, expected: [String: [AnnotationCandidate]], content: AnnotationContent?, edit: AnnotationEdit) throws {
+    func resolveBundle(
+        key: String, id: String, expected: [String: [AnnotationCandidate]], content: AnnotationContent?, edit: AnnotationEdit
+    ) throws {
         try transaction {
             try requireMarksReadable(key: key, ids: Set(expected.keys).union([id]))
-            let changes = try AnnotationReduction.changes(edit, current: editingBundle(key: key, edit: edit), resolving: expected, content: content)
+            let changes = try AnnotationReduction.changes(
+                edit, current: editingBundle(key: key, edit: edit), resolving: expected, content: content)
             _ = try applyAnnotationChanges(changes, key: key)
         }
     }
 
     private func applyAnnotationChanges(_ changes: [AnnotationReduction.Change], key: String) throws -> AnnotationCandidate {
         let committed = try changes.map { plan in
-            try append(key: key, markID: plan.markID, baseline: plan.baseline, content: plan.content,
-                       bookmark: false, related: plan.related, mergedInto: plan.mergedInto)
+            try append(
+                key: key, markID: plan.markID, baseline: plan.baseline, content: plan.content,
+                bookmark: false, related: plan.related, mergedInto: plan.mergedInto)
         }
         return committed[0]
     }
@@ -120,7 +131,8 @@ extension UserDataStore {
             }
             var result: [String: AnnotationCandidate] = [:]
             for command in commands {
-                result[command.id] = try append(key: command.key, markID: command.id, baseline: command.baseline,
+                result[command.id] = try append(
+                    key: command.key, markID: command.id, baseline: command.baseline,
                     content: command.deleted ? nil : command.content, bookmark: command.baseline.first?.bookmark ?? false)
             }
             return result

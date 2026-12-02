@@ -1,7 +1,7 @@
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import Foundation
 import GRDB
+import MoonreadCoreBindings
+import MoonreadDataTypes
 import OSLog
 
 /// The published v2 layout used the same directory for Development and the
@@ -28,7 +28,8 @@ public enum ReadingDataLayoutUpgrade {
         let approvedScope: String?
 
         var source: Source {
-            environment == .production ? .mislabelledProduction(approvedScope: approvedScope)
+            environment == .production
+                ? .mislabelledProduction(approvedScope: approvedScope)
                 : .releasedDevelopment(approvedScope: approvedScope)
         }
     }
@@ -53,8 +54,10 @@ public enum ReadingDataLayoutUpgrade {
     private static let lock = NSLock()
     private static let logger = Logger(subsystem: "dev.moonread.Moonread", category: "ReadingDataLayoutUpgrade")
 
-    public static func prepare(_ layout: DataLayout, developmentApproval: String? = nil,
-                        beforePublish: () throws -> Void = {}) throws -> Source {
+    public static func prepare(
+        _ layout: DataLayout, developmentApproval: String? = nil,
+        beforePublish: () throws -> Void = {}
+    ) throws -> Source {
         try lock.withLock {
             var step = Step.locateSource
             do {
@@ -77,7 +80,8 @@ public enum ReadingDataLayoutUpgrade {
                 let hasDevelopment = try hasReleasedStore(development)
                 let useExplicitProduction = layout.environment == .production && hasProduction
                 let useDevelopment = !useExplicitProduction && adoption == nil && hasDevelopment
-                let source: Source = useExplicitProduction || (!hasProduction && !hasDevelopment && adoption == nil)
+                let source: Source =
+                    useExplicitProduction || (!hasProduction && !hasDevelopment && adoption == nil)
                     ? .original : .otherEnvironment
                 guard try !exists(layout.root), useExplicitProduction || useDevelopment else { return source }
 
@@ -168,8 +172,10 @@ public enum ReadingDataLayoutUpgrade {
         }
     }
 
-    private static func copyDirectory(_ root: URL, to destination: URL, store: Store,
-                                      copy: (URL, URL) throws -> Void) throws {
+    private static func copyDirectory(
+        _ root: URL, to destination: URL, store: Store,
+        copy: (URL, URL) throws -> Void
+    ) throws {
         let databaseName = store.filename
         for entry in try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) {
             let name = entry.lastPathComponent
@@ -193,7 +199,8 @@ public enum ReadingDataLayoutUpgrade {
                 let name = store.filename + suffix
                 let journal = source.deletingLastPathComponent().appending(path: name)
                 if try exists(journal) {
-                    try FileManager.default.copyItem(at: journal,
+                    try FileManager.default.copyItem(
+                        at: journal,
                         to: staged.deletingLastPathComponent().appending(path: name))
                 }
             }
@@ -211,10 +218,14 @@ public enum ReadingDataLayoutUpgrade {
     private static func logFailure(_ error: any Error, at step: Step, store: Store? = nil) {
         let category = store?.rawValue ?? "layout"
         if let error = error as? DatabaseError {
-            logger.error("step=\(step.rawValue, privacy: .public) store=\(category, privacy: .public) SQLite code=\(error.extendedResultCode.rawValue, privacy: .public)")
+            logger.error(
+                "step=\(step.rawValue, privacy: .public) store=\(category, privacy: .public) SQLite code=\(error.extendedResultCode.rawValue, privacy: .public)"
+            )
         } else {
             let error = error as NSError
-            logger.error("step=\(step.rawValue, privacy: .public) store=\(category, privacy: .public) domain=\(error.domain, privacy: .public) code=\(error.code, privacy: .public)")
+            logger.error(
+                "step=\(step.rawValue, privacy: .public) store=\(category, privacy: .public) domain=\(error.domain, privacy: .public) code=\(error.code, privacy: .public)"
+            )
         }
     }
 
@@ -247,12 +258,16 @@ public enum ReadingDataLayoutUpgrade {
 
         let index = try database(at: layout.index)
         try index.write { db in
-            try db.execute(sql: "UPDATE import_jobs SET pending_owner=? WHERE pending_owner=?", arguments: [change.new.key, change.old.key])
-            try db.execute(sql: "UPDATE library_device_state SET legacy_user_scope=? WHERE legacy_user_scope=?", arguments: [change.new.key, change.old.key])
-            try db.execute(sql: """
-                UPDATE metadata_import_task SET record=CAST(json_set(CAST(record AS TEXT), '$.scope', ?) AS BLOB)
-                WHERE json_extract(CAST(record AS TEXT), '$.scope')=?
-                """, arguments: [change.new.metadataImportKey, change.old.metadataImportKey])
+            try db.execute(
+                sql: "UPDATE import_jobs SET pending_owner=? WHERE pending_owner=?", arguments: [change.new.key, change.old.key])
+            try db.execute(
+                sql: "UPDATE library_device_state SET legacy_user_scope=? WHERE legacy_user_scope=?",
+                arguments: [change.new.key, change.old.key])
+            try db.execute(
+                sql: """
+                    UPDATE metadata_import_task SET record=CAST(json_set(CAST(record AS TEXT), '$.scope', ?) AS BLOB)
+                    WHERE json_extract(CAST(record AS TEXT), '$.scope')=?
+                    """, arguments: [change.new.metadataImportKey, change.old.metadataImportKey])
         }
         try index.close()
 

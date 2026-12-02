@@ -33,12 +33,21 @@ public struct DataManagementPage<Metadata: View, Backup: View, Issues: View, Rec
             VStack(alignment: .leading, spacing: 30) {
                 metadata()
                 VStack(alignment: .leading, spacing: 16) {
-                    Label { Text("阅读数据备份", tableName: "MetadataExchange") } icon: { Image(systemName: "externaldrive") }.font(.headline)
+                    Label {
+                        Text("阅读数据备份", tableName: "MetadataExchange")
+                    } icon: {
+                        Image(systemName: "externaldrive")
+                    }.font(.headline)
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("备份进度、书签、笔记等阅读数据，与小说信息分开。", tableName: "MetadataExchange").font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary))
+                        Text("备份进度、书签、笔记等阅读数据，与小说信息分开。", tableName: "MetadataExchange").font(.subheadline).foregroundStyle(
+                            Color(uiColor: theme.secondary))
                         backup()
                         if let message { Text(verbatim: message).font(.footnote).accessibilityIdentifier("readingDataResult") }
-                        if let error { Label(error, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(Color(uiColor: theme.destructive)).accessibilityIdentifier("readingDataError") }
+                        if let error {
+                            Label(error, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(
+                                Color(uiColor: theme.destructive)
+                            ).accessibilityIdentifier("readingDataError")
+                        }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if let issueCount, issueCount > 0 {
@@ -46,13 +55,23 @@ public struct DataManagementPage<Metadata: View, Backup: View, Issues: View, Rec
                         Image(systemName: "exclamationmark.circle")
                         Text("\(issueCount) 项需要处理", tableName: "DataManagement")
                         Spacer()
-                        NavigationLink { issues() } label: { Text("查看", tableName: "DataManagement") }
-                            .accessibilityIdentifier("readingDataIssues")
+                        NavigationLink {
+                            issues()
+                        } label: {
+                            Text("查看", tableName: "DataManagement")
+                        }
+                        .accessibilityIdentifier("readingDataIssues")
                     }.padding().background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 12))
                 } else if issueCount == nil {
-                    NavigationLink { issues() } label: {
+                    NavigationLink {
+                        issues()
+                    } label: {
                         HStack {
-                            Label { Text("需要处理", tableName: "DataManagement") } icon: { Image(systemName: "exclamationmark.circle") }
+                            Label {
+                                Text("需要处理", tableName: "DataManagement")
+                            } icon: {
+                                Image(systemName: "exclamationmark.circle")
+                            }
                             Spacer()
                             Image(systemName: "chevron.right").font(.caption)
                         }.padding().background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 12))
@@ -60,11 +79,14 @@ public struct DataManagementPage<Metadata: View, Backup: View, Issues: View, Rec
                 }
                 VStack(alignment: .leading, spacing: 16) {
                     Text("阅读数据", tableName: "DataManagement").font(.headline)
-                    NavigationLink { records() } label: {
+                    NavigationLink {
+                        records()
+                    } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("查看与删除", tableName: "MetadataExchange").font(.body.weight(.medium))
-                                Text("管理保存在月读的阅读记录", tableName: "MetadataExchange").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
+                                Text("管理保存在月读的阅读记录", tableName: "MetadataExchange").font(.footnote).foregroundStyle(
+                                    Color(uiColor: theme.secondary))
                             }
                             Spacer()
                             Image(systemName: "chevron.right").font(.footnote)

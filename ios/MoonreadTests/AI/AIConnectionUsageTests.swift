@@ -1,8 +1,8 @@
-@testable import MoonreadAI
 import Foundation
 import XCTest
 
 @testable import Moonread
+@testable import MoonreadAI
 
 @MainActor final class AIConnectionUsageTests: XCTestCase {
     func testOnlyApprovedPresetCredentialsCanQuery() {
@@ -35,32 +35,43 @@ import XCTest
             let response = HTTPURLResponse(url: URL(string: "https://example.test")!, statusCode: 200, httpVersion: nil, headerFields: nil)!
             return try adapter.decode(Data(json.utf8), response: response, receivedAt: TestAI.now)
         }
-        XCTAssertEqual(try decode(.deepSeek, """
-            {"is_available":false,"balance_infos":[
-              {"currency":"CNY","total_balance":"-1.234567890123456789","topped_up_balance":"0","granted_balance":"1"},
-              {"currency":"XTS","total_balance":"0","topped_up_balance":"0","granted_balance":"0"}]}
-            """), .wallet([
-                .init(currency: "CNY", total: Decimal(string: "-1.234567890123456789")!, toppedUp: 0, granted: 1),
-                .init(currency: "XTS", total: 0, toppedUp: 0, granted: 0)
-            ], serviceAvailable: false))
-        XCTAssertEqual(try decode(.openRouter, #"{"data":{"limit":null,"limit_remaining":null,"usage":2.25,"limit_reset":null}}"#),
-                       .keyLimit(.unlimited, cumulative: 2.25, reset: .none, includesBYOK: nil))
-        XCTAssertEqual(try decode(.openRouter, #"{"data":{"limit":null,"usage":2.25}}"#),
-                       .keyLimit(.unlimited, cumulative: 2.25, reset: .unknown, includesBYOK: nil))
-        XCTAssertEqual(try decode(.openRouter, #"{"data":{"limit":25,"usage":40,"limit_reset":"new","include_byok_in_limit":false}}"#),
-                       .keyLimit(.limited(amount: 25, remaining: nil), cumulative: 40, reset: .unknown, includesBYOK: false))
-        XCTAssertEqual(try decode(.openRouter, #"{"data":{"limit":0,"limit_remaining":0,"usage":1,"limit_reset":"weekly"}}"#),
-                       .keyLimit(.limited(amount: 0, remaining: 0), cumulative: 1, reset: .weekly, includesBYOK: nil))
+        XCTAssertEqual(
+            try decode(
+                .deepSeek,
+                """
+                {"is_available":false,"balance_infos":[
+                  {"currency":"CNY","total_balance":"-1.234567890123456789","topped_up_balance":"0","granted_balance":"1"},
+                  {"currency":"XTS","total_balance":"0","topped_up_balance":"0","granted_balance":"0"}]}
+                """),
+            .wallet(
+                [
+                    .init(currency: "CNY", total: Decimal(string: "-1.234567890123456789")!, toppedUp: 0, granted: 1),
+                    .init(currency: "XTS", total: 0, toppedUp: 0, granted: 0),
+                ], serviceAvailable: false))
+        XCTAssertEqual(
+            try decode(.openRouter, #"{"data":{"limit":null,"limit_remaining":null,"usage":2.25,"limit_reset":null}}"#),
+            .keyLimit(.unlimited, cumulative: 2.25, reset: .none, includesBYOK: nil))
+        XCTAssertEqual(
+            try decode(.openRouter, #"{"data":{"limit":null,"usage":2.25}}"#),
+            .keyLimit(.unlimited, cumulative: 2.25, reset: .unknown, includesBYOK: nil))
+        XCTAssertEqual(
+            try decode(.openRouter, #"{"data":{"limit":25,"usage":40,"limit_reset":"new","include_byok_in_limit":false}}"#),
+            .keyLimit(.limited(amount: 25, remaining: nil), cumulative: 40, reset: .unknown, includesBYOK: false))
+        XCTAssertEqual(
+            try decode(.openRouter, #"{"data":{"limit":0,"limit_remaining":0,"usage":1,"limit_reset":"weekly"}}"#),
+            .keyLimit(.limited(amount: 0, remaining: 0), cumulative: 1, reset: .weekly, includesBYOK: nil))
         XCTAssertThrowsError(try decode(.openRouter, #"{"data":{"usage":1}}"#), "Missing limit must not be treated as explicit null")
-        XCTAssertEqual(try decode(.vercel, #"{"balance":"0.003456","total_used":"9.75"}"#),
-                       .gateway(balance: Decimal(string: "0.003456")!, cumulative: 9.75))
+        XCTAssertEqual(
+            try decode(.vercel, #"{"balance":"0.003456","total_used":"9.75"}"#),
+            .gateway(balance: Decimal(string: "0.003456")!, cumulative: 9.75))
         XCTAssertThrowsError(try decode(.vercel, #"{"balance":"1 USD","total_used":"9.75"}"#))
         XCTAssertThrowsError(try decode(.deepSeek, #"{"is_available":true,"balance_infos":[]}"#))
 
         let now = Date(timeIntervalSince1970: 0)
         for (header, seconds) in [("Thu, 01 Jan 1970 00:01:00 GMT", 60.0), ("invalid", 30.0)] {
-            let response = HTTPURLResponse(url: URL(string: "https://example.test")!, statusCode: 429, httpVersion: nil,
-                                           headerFields: ["Retry-After": header])!
+            let response = HTTPURLResponse(
+                url: URL(string: "https://example.test")!, statusCode: 429, httpVersion: nil,
+                headerFields: ["Retry-After": header])!
             XCTAssertThrowsError(try AIUsageAdapter.vercel.decode(Data(), response: response, receivedAt: now)) {
                 XCTAssertEqual($0 as? AIUsageFailure, .rateLimited(retryAt: now.addingTimeInterval(seconds)))
             }
@@ -81,7 +92,7 @@ import XCTest
 
         usage.enterDetail(id, visit: detail)
         try await waitUntil { await endpoint.count == 1 }
-        usage.enterDetail(id, visit: detail) // Redraw/sheet returns do not create a new visit.
+        usage.enterDetail(id, visit: detail)  // Redraw/sheet returns do not create a new visit.
         usage.refresh(id)
         let requestsDuringFirstVisit = await endpoint.count
         XCTAssertEqual(requestsDuringFirstVisit, 1)
@@ -97,7 +108,7 @@ import XCTest
         try await waitUntil { await endpoint.count == 2 }
         usage.leaveDetail(id, visit: detail)
         try await waitUntil { await endpoint.cancelled.contains(2) }
-        await endpoint.respond(to: 2, balance: "99") // A mock that ignores cancellation.
+        await endpoint.respond(to: 2, balance: "99")  // A mock that ignores cancellation.
         XCTAssertEqual(fixture.state, .idle(previous))
     }
 
@@ -236,11 +247,13 @@ import XCTest
             usage = AIConnectionUsageService(availability: availability, now: auth.now) { [endpoint] request in
                 try await endpoint.send(request)
             }
-            providers = AIConnectionService(defaults: defaults, auth: auth, catalog: TestAI.catalog(), availability: availability, usage: usage)
+            providers = AIConnectionService(
+                defaults: defaults, auth: auth, catalog: TestAI.catalog(), availability: availability, usage: usage)
             availability.didDisable = { [weak providers] in providers?.cancelAIWork() }
             let connection = try XCTUnwrap(AIProviderPreset.all.first { $0.id == preset }).connection()
             if configured {
-                try credentials.save(RuntimeCredential.apiKey(AISecret("synthetic fixture")).storage, reference: connection.credentialReference)
+                try credentials.save(
+                    RuntimeCredential.apiKey(AISecret("synthetic fixture")).storage, reference: connection.credentialReference)
             }
             id = providers.addConnection(connection)
         }
@@ -268,19 +281,23 @@ private actor MockUsageEndpoint {
 
     func send(_ request: URLRequest) async throws -> (Data, URLResponse) {
         guard !closed, request.url?.absoluteString == "https://ai-gateway.vercel.sh/v1/credits",
-              request.httpMethod == "GET", request.httpBody == nil else { throw URLError(.badURL) }
+            request.httpMethod == "GET", request.httpBody == nil
+        else { throw URLError(.badURL) }
         count += 1
         let index = count
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { pending[index] = $0 }
-        } onCancel: { Task { await self.didCancel(index) } }
+        } onCancel: {
+            Task { await self.didCancel(index) }
+        }
     }
 
     private func didCancel(_ index: Int) { cancelled.insert(index) }
 
     func respond(to index: Int, status: Int = 200, balance: String = "0", retryAfter: String? = nil) {
-        let response = HTTPURLResponse(url: URL(string: "https://ai-gateway.vercel.sh/v1/credits")!, statusCode: status,
-                                       httpVersion: nil, headerFields: retryAfter.map { ["Retry-After": $0] })!
+        let response = HTTPURLResponse(
+            url: URL(string: "https://ai-gateway.vercel.sh/v1/credits")!, statusCode: status,
+            httpVersion: nil, headerFields: retryAfter.map { ["Retry-After": $0] })!
         pending.removeValue(forKey: index)?.resume(returning: (Data(#"{"balance":"\#(balance)","total_used":"1"}"#.utf8), response))
     }
 

@@ -1,6 +1,6 @@
-import MoonreadSettings
 import MoonreadAI
 import MoonreadLibrary
+import MoonreadSettings
 import SwiftUI
 
 @MainActor @Observable
@@ -65,9 +65,15 @@ final class AppShellModel {
     }
     func dismissAIPaths() {
         func withoutAI(_ path: [LibraryRoute]) -> [LibraryRoute] {
-            Array(path.prefix { if case .conversation = $0 { return false }; return true })
+            Array(
+                path.prefix {
+                    if case .conversation = $0 { return false }
+                    return true
+                })
         }
-        libraryPath = withoutAI(libraryPath); statisticsPath = withoutAI(statisticsPath); searchPath = withoutAI(searchPath)
+        libraryPath = withoutAI(libraryPath)
+        statisticsPath = withoutAI(statisticsPath)
+        searchPath = withoutAI(searchPath)
         settingsNavigation.path = withoutAI(settingsNavigation.path)
         aiRequest = nil
     }
@@ -95,8 +101,10 @@ final class AppShellModel {
     }
 
     func readerDestinationLocation(_ id: UUID) -> (tab: AppTab, depth: Int)? {
-        for (tab, path) in [(AppTab.library, libraryPath), (.statistics, statisticsPath),
-                            (.search, searchPath), (.settings, settingsNavigation.path)] {
+        for (tab, path) in [
+            (AppTab.library, libraryPath), (.statistics, statisticsPath),
+            (.search, searchPath), (.settings, settingsNavigation.path),
+        ] {
             if let index = path.firstIndex(where: { $0.readerOpeningID == id }) { return (tab, index + 2) }
         }
         return nil
@@ -104,12 +112,16 @@ final class AppShellModel {
     func containsReaderDestination(_ id: UUID) -> Bool { readerDestinationLocation(id) != nil }
     func removeReaderDestination(_ id: UUID) {
         func removing(_ path: [LibraryRoute]) -> [LibraryRoute] {
-            guard let index = path.firstIndex(where: { route in
-                route.readerOpeningID == id
-            }) else { return path }
+            guard
+                let index = path.firstIndex(where: { route in
+                    route.readerOpeningID == id
+                })
+            else { return path }
             return Array(path[..<index])
         }
-        libraryPath = removing(libraryPath); statisticsPath = removing(statisticsPath)
-        settingsNavigation.path = removing(settingsNavigation.path); searchPath = removing(searchPath)
+        libraryPath = removing(libraryPath)
+        statisticsPath = removing(statisticsPath)
+        settingsNavigation.path = removing(settingsNavigation.path)
+        searchPath = removing(searchPath)
     }
 }

@@ -21,7 +21,9 @@ public struct AboutView: View {
                 VStack(spacing: 16) {
                     BrandSeal(size: 80)
                     Text("月读").font(.title2.bold())
-                    Text(verbatim: "Moonread · \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")") .font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
+                    Text(verbatim: "Moonread · \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")").font(
+                        .caption
+                    ).foregroundStyle(Color(uiColor: theme.secondary))
                 }.frame(maxWidth: .infinity).padding(.vertical, 24)
             }.listRowBackground(Color.clear)
             Section {
@@ -35,7 +37,9 @@ public struct AboutView: View {
                         }
                     }.accessibilityIdentifier("contactDeveloperLink")
                 }
-            } header: { Text("数据与隐私") } footer: {
+            } header: {
+                Text("数据与隐私")
+            } footer: {
                 Text("小说保存在我的书架或你添加的目录；我的书架可接入应用固定的 iCloud 文件目录。阅读数据可选择通过 iCloud 同步，显示与阅读偏好保存在此设备。")
                     .foregroundStyle(Color(uiColor: theme.secondary))
             }.listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))

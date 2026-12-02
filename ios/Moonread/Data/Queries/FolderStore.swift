@@ -1,9 +1,9 @@
-import MoonreadLibrary
-import MoonreadData
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import Combine
 import Foundation
+import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDataTypes
+import MoonreadLibrary
 import Observation
 
 extension AppDataService {
@@ -25,18 +25,18 @@ extension AppDataService {
 
     private func validateFolderRead(_ location: LibraryLocation) throws {
         #if DEBUG
-        if testSession != nil, ProcessInfo.processInfo.arguments.contains("--ui-test-introduction-directory-failure") {
-            throw CocoaError(.fileReadNoPermission)
-        }
+            if testSession != nil, ProcessInfo.processInfo.arguments.contains("--ui-test-introduction-directory-failure") {
+                throw CocoaError(.fileReadNoPermission)
+            }
         #endif
-        do { try validateRelativePath(path: location.path, allowRoot: true) }
-        catch { throw ReaderError.InvalidSettings }
+        do { try validateRelativePath(path: location.path, allowRoot: true) } catch { throw ReaderError.InvalidSettings }
     }
 }
 
 extension FolderStore {
     convenience init(service: AppDataService) {
-        self.init(updates: { try await service.folderUpdates($0, sort: $1) }, beforeRead: AppDataService.libraryTestLatency,
-                  observeAccount: { MainActorNotifications.observe(.readingContinuationInvalidated, object: service, using: $0) })
+        self.init(
+            updates: { try await service.folderUpdates($0, sort: $1) }, beforeRead: AppDataService.libraryTestLatency,
+            observeAccount: { MainActorNotifications.observe(.readingContinuationInvalidated, object: service, using: $0) })
     }
 }

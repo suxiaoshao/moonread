@@ -1,26 +1,31 @@
-@testable import MoonreadReader
-@testable import MoonreadData
-import MoonreadCoreBindings
 import AVFoundation
+import MoonreadCoreBindings
 import Synchronization
-import XCTest
 import UIKit
+import XCTest
+
 @testable import Moonread
+@testable import MoonreadData
+@testable import MoonreadReader
 
 @MainActor final class ListeningTests: ReaderIntegrationFixture {
     func testBoundedSpeechUsesSharedProjectionAndOriginalUTF8Coordinates() throws {
         let raw = "　　原创甲😀，original text。\n\n\t原创乙。\n"
         let firstEnd = UInt64("　　原创甲😀，original text。\n".utf8.count)
         let secondStart = firstEnd + 1, end = UInt64(raw.utf8.count)
-        let window = ReadingWindow.preview(chunks: [.init(index: 0, startUtf8: 100, endUtf8: 100 + end, text: raw)], paragraphs: [
-            .init(startUtf8: 100, endUtf8: 100 + firstEnd, kind: .body, continuation: false, indented: true),
-            .init(startUtf8: 100 + firstEnd, endUtf8: 100 + secondStart, kind: .blank, continuation: false, indented: false),
-            .init(startUtf8: 100 + secondStart, endUtf8: 100 + end, kind: .body, continuation: false, indented: true)
-        ], trailing: .end)
+        let window = ReadingWindow.preview(
+            chunks: [.init(index: 0, startUtf8: 100, endUtf8: 100 + end, text: raw)],
+            paragraphs: [
+                .init(startUtf8: 100, endUtf8: 100 + firstEnd, kind: .body, continuation: false, indented: true),
+                .init(startUtf8: 100 + firstEnd, endUtf8: 100 + secondStart, kind: .blank, continuation: false, indented: false),
+                .init(startUtf8: 100 + secondStart, endUtf8: 100 + end, kind: .body, continuation: false, indented: true),
+            ], trailing: .end)
         let projection = ReadingText(window, indent: .smart)
         var cursor: UInt64 = 100, spoken = ""
         var segments = 0
-        while let segment = ListeningTextProvider.segment(in: window, at: cursor, paragraphStart: false, indent: .smart, identity: .pending(bookId: "synthetic")) {
+        while let segment = ListeningTextProvider.segment(
+            in: window, at: cursor, paragraphStart: false, indent: .smart, identity: .pending(bookId: "synthetic"))
+        {
             XCTAssertGreaterThan(segment.end, cursor)
             let map = segment.text.coordinates
             for index in 0..<map.length {
@@ -29,14 +34,19 @@ import UIKit
                     XCTAssertLessThan(point, segment.end)
                 }
             }
-            spoken += segment.text.text; cursor = segment.end; segments += 1
+            spoken += segment.text.text
+            cursor = segment.end
+            segments += 1
             XCTAssertLessThan(segments, 10)
         }
-        XCTAssertEqual(spoken.trimmingCharacters(in: .whitespacesAndNewlines), projection.text.trimmingCharacters(in: .whitespacesAndNewlines))
-        XCTAssertFalse(spoken.contains("　")); XCTAssertFalse(spoken.contains("\t"))
+        XCTAssertEqual(
+            spoken.trimmingCharacters(in: .whitespacesAndNewlines), projection.text.trimmingCharacters(in: .whitespacesAndNewlines))
+        XCTAssertFalse(spoken.contains("　"))
+        XCTAssertFalse(spoken.contains("\t"))
         XCTAssertEqual(ListeningTextProvider.segment(in: window, at: 109, paragraphStart: true, indent: .smart, identity: nil)?.start, 106)
         let long = String(repeating: "甲😀", count: 700)
-        let large = ReadingWindow.preview(chunks: [.init(index: 0, startUtf8: 0, endUtf8: UInt64(long.utf8.count), text: long)], trailing: .end)
+        let large = ReadingWindow.preview(
+            chunks: [.init(index: 0, startUtf8: 0, endUtf8: UInt64(long.utf8.count), text: long)], trailing: .end)
         let a = try XCTUnwrap(ListeningTextProvider.segment(in: large, at: 0, paragraphStart: true, indent: .smart, identity: nil))
         let b = try XCTUnwrap(ListeningTextProvider.segment(in: large, at: a.end, paragraphStart: false, indent: .smart, identity: nil))
         XCTAssertLessThanOrEqual(a.text.text.utf16.count, 500)
@@ -65,43 +75,66 @@ import UIKit
         let prepared = expectation(description: "current and next queued")
         prepared.expectedFulfillmentCount = 2
         audio.enqueued = { prepared.fulfill() }
-        let session = ListeningSession(defaults: defaults, context: {
-            ListeningContext(bookID: "fixture", readingKey: .pending(bookId: "identity"), generation: 1, offset: offset, indent: .smart, title: "Synthetic", chapter: "One")
-        }, read: { context, offset, _ in
-            reads += 1
-            return ListeningRead(segment: SpeechSegment(text: ReadingText(text: "原创😀。", sourceStart: offset), readingKey: context.readingKey), atEnd: false)
-        }, position: { offset = $0; writes.append($0) }, flush: {}, readabilityChanged: {}, admission: { blocked ? .blocked(.externalPresentation) : .allowed }, willStart: { starts += 1 }, voiceAvailable: { _ in true }, audio: { audio })
+        let session = ListeningSession(
+            defaults: defaults,
+            context: {
+                ListeningContext(
+                    bookID: "fixture", readingKey: .pending(bookId: "identity"), generation: 1, offset: offset, indent: .smart,
+                    title: "Synthetic", chapter: "One")
+            },
+            read: { context, offset, _ in
+                reads += 1
+                return ListeningRead(
+                    segment: SpeechSegment(text: ReadingText(text: "原创😀。", sourceStart: offset), readingKey: context.readingKey),
+                    atEnd: false)
+            },
+            position: {
+                offset = $0
+                writes.append($0)
+            }, flush: {}, readabilityChanged: {}, admission: { blocked ? .blocked(.externalPresentation) : .allowed },
+            willStart: { starts += 1 }, voiceAvailable: { _ in true }, audio: { audio })
         session.start()
         await fulfillment(of: [prepared], timeout: 2)
-        XCTAssertEqual(reads, 2); XCTAssertEqual(audio.items.count, 2)
+        XCTAssertEqual(reads, 2)
+        XCTAssertEqual(audio.items.count, 2)
         let first = try XCTUnwrap(audio.items.first)
         audio.event?(.began(first.id))
         audio.event?(.range(first.id, NSRange(location: 2, length: 2)))
         session.userNavigated()
-        XCTAssertTrue(session.running); XCTAssertEqual(session.following, .detached)
+        XCTAssertTrue(session.running)
+        XCTAssertEqual(session.following, .detached)
         let queued = audio.items.map(\.id), readsBeforeReturn = reads
         session.tick(uptime: 100)
         XCTAssertEqual(session.safeOffset, 6)
         session.returnToSpeech()
         XCTAssertEqual(session.following, .following)
-        XCTAssertEqual(audio.items.map(\.id), queued); XCTAssertEqual(reads, readsBeforeReturn)
-        blocked = true; session.checkPresentation(); blocked = false
+        XCTAssertEqual(audio.items.map(\.id), queued)
+        XCTAssertEqual(reads, readsBeforeReturn)
+        blocked = true
+        session.checkPresentation()
+        blocked = false
         XCTAssertEqual(offset, 6, "UTF16 callback maps to original UTF8, not a UTF16 offset")
         XCTAssertEqual(session.phase, .paused)
         XCTAssertTrue(session.ownsPosition, "The still-old screen cannot reclaim the audio location")
         session.userNavigated()
         XCTAssertTrue(session.ownsPosition, "Paused browsing keeps the audio anchor")
-        session.end(); session.userNavigated(); offset = 80
+        session.end()
+        session.userNavigated()
+        offset = 80
         let count = writes.count
-        audio.event?(.finished(first.id)); audio.event?(.range(first.id, NSRange(location: 0, length: 1)))
-        XCTAssertEqual(writes.count, count); XCTAssertEqual(offset, 80)
+        audio.event?(.finished(first.id))
+        audio.event?(.range(first.id, NSRange(location: 0, length: 1)))
+        XCTAssertEqual(writes.count, count)
+        XCTAssertEqual(offset, 80)
         XCTAssertFalse(session.ownsPosition)
         // Listening alone may outlive its own dismissing accessory. A native
         // task above that accessory, or a task without it, still pauses audio.
         let viewport = ReadingViewportAccess(), controller = ReadingController()
-        let root = ListeningTestModal(); root.addChild(controller)
+        let root = ListeningTestModal()
+        root.addChild(controller)
         let accessory = ListeningTestModal()
-        viewport.controller = controller; root.modal = accessory
+        viewport.controller = controller
+        root.modal = accessory
         XCTAssertTrue(viewport.hasBlockingPresentation(allowingReaderAccessory: false, allowAccessoryTransitions: true))
         XCTAssertTrue(viewport.hasBlockingPresentation(allowingReaderAccessory: true))
         XCTAssertFalse(viewport.hasBlockingPresentation(allowingReaderAccessory: true, allowAccessoryTransitions: true))
@@ -120,7 +153,10 @@ import UIKit
 
     func testPreviousSentenceUsesSourceBeforeAnUnheardMidSentenceStart() async throws {
         let (root, service, core, _, _, _, suite) = try singleBookFixture()
-        defer { try? FileManager.default.removeItem(at: root); UserDefaults.standard.removePersistentDomain(forName: suite) }
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+        }
         let firstHeading = "第一章 合成\n"
         let first = firstHeading + String(repeating: "甲", count: 650) + "。\n"
         let separator = String(repeating: " \n", count: 40_000)
@@ -161,9 +197,11 @@ import UIKit
         try text.write(to: file, atomically: true, encoding: .utf8)
         let book = try importBookFixture(core, filePath: file.path, title: "Synthetic")
         let audio = FakeListeningAudio()
-        let reader = ReaderSession(service: service, makeListening: { owner in
-            owner.makeListeningSession(defaults: defaults, voiceAvailable: { _ in true }, audio: { audio })
-        })
+        let reader = ReaderSession(
+            service: service,
+            makeListening: { owner in
+                owner.makeListeningSession(defaults: defaults, voiceAvailable: { _ in true }, audio: { audio })
+            })
         // The preference is set in an earlier listening session on this device.
         reader.makeListeningSession(defaults: defaults, voiceAvailable: { _ in true }).setTimer(15)
         await reader.open(.book(book.id))
@@ -220,8 +258,10 @@ import UIKit
         let step = UInt64(labels[0].utf8.count)
         func unit(_ index: Int) -> ListeningRead {
             guard labels.indices.contains(index) else { return ListeningRead(segment: nil, atEnd: true) }
-            return ListeningRead(segment: SpeechSegment(text: ReadingText(text: labels[index], sourceStart: UInt64(index) * step),
-                readingKey: nil, atBookStart: index == 0, atBookEnd: index == labels.count - 1), atEnd: false)
+            return ListeningRead(
+                segment: SpeechSegment(
+                    text: ReadingText(text: labels[index], sourceStart: UInt64(index) * step),
+                    readingKey: nil, atBookStart: index == 0, atBookEnd: index == labels.count - 1), atEnd: false)
         }
         var directions: [ReadingDirection] = []
         let entered = expectation(description: "held skip started")
@@ -233,17 +273,20 @@ import UIKit
             audio.enqueued = { [weak audio] in if audio?.items.count == 2 { ready.fulfill() } }
             return ready
         }
-        let session = ListeningSession(defaults: defaults, context: {
-            ListeningContext(bookID: "fixture", readingKey: nil, generation: 1, offset: 0, indent: .original, title: "", chapter: "")
-        }, read: { _, offset, _ in unit(Int(offset / step)) },
-        adjacent: { _, direction, segment in
-            directions.append(direction)
-            if holdSkip {
-                await gate.wait()
-                returned.fulfill()
-            }
-            return unit(Int(segment.start / step) + (direction == .forward ? 1 : -1))
-        }, position: { _ in }, flush: {}, readabilityChanged: {}, admission: { .allowed }, voiceAvailable: { _ in true }, audio: { audio })
+        let session = ListeningSession(
+            defaults: defaults,
+            context: {
+                ListeningContext(bookID: "fixture", readingKey: nil, generation: 1, offset: 0, indent: .original, title: "", chapter: "")
+            }, read: { _, offset, _ in unit(Int(offset / step)) },
+            adjacent: { _, direction, segment in
+                directions.append(direction)
+                if holdSkip {
+                    await gate.wait()
+                    returned.fulfill()
+                }
+                return unit(Int(segment.start / step) + (direction == .forward ? 1 : -1))
+            }, position: { _ in }, flush: {}, readabilityChanged: {}, admission: { .allowed }, voiceAvailable: { _ in true },
+            audio: { audio })
         session.setTimer(15)
         let initial = expectQueue("initial speech queue")
         session.start()
@@ -292,50 +335,64 @@ import UIKit
 
     func testReaderCheckpointsKeepAudioAnchorAcrossBrowsingWindowsAndStop() async throws {
         let (root, service, core, _, _, _, suite) = try singleBookFixture()
-        defer { try? FileManager.default.removeItem(at:root); UserDefaults.standard.removePersistentDomain(forName:suite) }
-        let defaults = try XCTUnwrap(UserDefaults(suiteName:suite)); defaults.set("synthetic",forKey:"Moonread.listening.voice")
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+        }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set("synthetic", forKey: "Moonread.listening.voice")
         let paragraph = "原创正文，春风照亮前路，夜色温柔。\n"
-        let text = "第一章 合成\n" + String(repeating:paragraph,count:8000)
-        let file = root.appendingPathComponent("listening.txt"); try text.write(to:file,atomically:true,encoding:.utf8)
-        let book = try importBookFixture(core, filePath:file.path,title:"Synthetic")
-        let audio = FakeListeningAudio(), queued = expectation(description:"bounded units prepared")
-        queued.expectedFulfillmentCount = 2; audio.enqueued = { queued.fulfill() }
-        let reader = ReaderSession(service:service,makeListening:{ owner in
-            owner.makeListeningSession(defaults:defaults,voiceAvailable:{ _ in true },audio:{ audio })
-        })
-        await reader.open(.book(book.id)); await awaitState { reader.window != nil }
+        let text = "第一章 合成\n" + String(repeating: paragraph, count: 8000)
+        let file = root.appendingPathComponent("listening.txt")
+        try text.write(to: file, atomically: true, encoding: .utf8)
+        let book = try importBookFixture(core, filePath: file.path, title: "Synthetic")
+        let audio = FakeListeningAudio(), queued = expectation(description: "bounded units prepared")
+        queued.expectedFulfillmentCount = 2
+        audio.enqueued = { queued.fulfill() }
+        let reader = ReaderSession(
+            service: service,
+            makeListening: { owner in
+                owner.makeListeningSession(defaults: defaults, voiceAvailable: { _ in true }, audio: { audio })
+            })
+        await reader.open(.book(book.id))
+        await awaitState { reader.window != nil }
         reader.coverVisibilityChanged(false)
-        let listening = reader.selectListening(); listening.start()
-        await fulfillment(of:[queued],timeout:3)
+        let listening = reader.selectListening()
+        listening.start()
+        await fulfillment(of: [queued], timeout: 3)
         let first = try XCTUnwrap(audio.items.first)
-        audio.event?(.began(first.id)); audio.event?(.range(first.id,NSRange(location:1,length:1)))
+        audio.event?(.began(first.id))
+        audio.event?(.range(first.id, NSRange(location: 1, length: 1)))
         let spoken = try XCTUnwrap(listening.safeOffset)
         let far = book.byteCount - UInt64(paragraph.utf8.count * 2)
         reader.beganReadingInteraction()
-        reader.window = ReadingWindow(frame:try await service.frame(book.id,offset:far))
-        reader.moved(to:far,settled:true,userInitiated:false)
-        listening.tick(uptime:100)
+        reader.window = ReadingWindow(frame: try await service.frame(book.id, offset: far))
+        reader.moved(to: far, settled: true, userInitiated: false)
+        listening.tick(uptime: 100)
         await reader.flush()
-        XCTAssertTrue(listening.running); XCTAssertEqual(listening.following,.detached)
-        XCTAssertEqual(reader.anchor,far,"Checkpoint cannot pull a browsed viewport back")
+        XCTAssertTrue(listening.running)
+        XCTAssertEqual(listening.following, .detached)
+        XCTAssertEqual(reader.anchor, far, "Checkpoint cannot pull a browsed viewport back")
         let saved = try await service.snapshot(book.id).book.positionUtf8
-        XCTAssertEqual(saved,spoken,"Browse reports never replace the audio position")
+        XCTAssertEqual(saved, spoken, "Browse reports never replace the audio position")
         let ids = audio.items.map(\.id)
         let returned = await reader.returnToListening()
         XCTAssertTrue(returned)
         await reader.listeningWindowTask?.value
-        XCTAssertEqual(audio.items.map(\.id),ids,"Returning reloads only the reading frame, never speech")
+        XCTAssertEqual(audio.items.map(\.id), ids, "Returning reloads only the reading frame, never speech")
         XCTAssertTrue(try XCTUnwrap(reader.window).start <= spoken && spoken < reader.window!.end)
 
         let opening = try XCTUnwrap(reader.opening.request?.id)
         let nativeRoot = ListeningTestModal(), controller = ReadingController()
-        nativeRoot.addChild(controller); reader.viewportAccess.controller = controller
+        nativeRoot.addChild(controller)
+        reader.viewportAccess.controller = controller
         let tool = ListeningTestModal(), preview = ListeningTestModal()
         let owner = reader.toolsSession
         let registry = owner.host.nativeLayers
         registry.register(tool, origin: .readerTool(opening: opening, visit: nil))
         registry.register(preview, origin: .readerTool(opening: opening, visit: nil))
-        nativeRoot.modal = tool; tool.modal = preview
+        nativeRoot.modal = tool
+        tool.modal = preview
         owner.sampleNativePresentation()
         listening.tick(uptime: 115)
         XCTAssertTrue(listening.running, "Owned reader tools and their previews must survive a tick")
@@ -348,15 +405,18 @@ import UIKit
         owner.sampleNativePresentation()
         XCTAssertEqual(listening.phase, .paused, "Closing a native task never starts speech")
 
-        reader.stopListening(); await reader.navigationTask?.value
-        XCTAssertEqual(reader.anchor,spoken)
-        reader.moved(to:far,settled:true,userInitiated:false)
-        XCTAssertEqual(reader.anchor,spoken,"A late pre-stop viewport cannot undo the final reveal")
+        reader.stopListening()
+        await reader.navigationTask?.value
+        XCTAssertEqual(reader.anchor, spoken)
+        reader.moved(to: far, settled: true, userInitiated: false)
+        XCTAssertEqual(reader.anchor, spoken, "A late pre-stop viewport cannot undo the final reveal")
         await reader.flush()
-        let stopped = try await service.snapshot(book.id).book.positionUtf8; XCTAssertEqual(stopped,spoken)
-        audio.event?(.range(first.id,NSRange(location:0,length:1)))
+        let stopped = try await service.snapshot(book.id).book.positionUtf8
+        XCTAssertEqual(stopped, spoken)
+        audio.event?(.range(first.id, NSRange(location: 0, length: 1)))
         await reader.leave().value
-        let afterExit = try await service.snapshot(book.id).book.positionUtf8; XCTAssertEqual(afterExit,spoken)
+        let afterExit = try await service.snapshot(book.id).book.positionUtf8
+        XCTAssertEqual(afterExit, spoken)
     }
 
     func testContinueReadingAfterListeningBrowseSavesManualPositionAcrossReopen() async throws {
@@ -374,9 +434,11 @@ import UIKit
             let audio = FakeListeningAudio()
             let queued = expectation(description: "speech prepared before browsing")
             audio.enqueued = { if audio.items.count == 1 { queued.fulfill() } }
-            let reader = ReaderSession(service: service, makeListening: { owner in
-                owner.makeListeningSession(defaults: defaults, voiceAvailable: { _ in true }, audio: { audio })
-            })
+            let reader = ReaderSession(
+                service: service,
+                makeListening: { owner in
+                    owner.makeListeningSession(defaults: defaults, voiceAvailable: { _ in true }, audio: { audio })
+                })
             await reader.open(.book(book.id))
             await awaitState { reader.window != nil }
             reader.coverVisibilityChanged(false)
@@ -443,9 +505,11 @@ import UIKit
         let audio = FakeListeningAudio()
         let queued = expectation(description: "first speech segment ready")
         audio.enqueued = { if audio.items.count == 1 { queued.fulfill() } }
-        let reader = ReaderSession(service: service, settingsStore: settingsStore, makeListening: { owner in
-            owner.makeListeningSession(defaults: defaults, voiceAvailable: { _ in true }, audio: { audio })
-        })
+        let reader = ReaderSession(
+            service: service, settingsStore: settingsStore,
+            makeListening: { owner in
+                owner.makeListeningSession(defaults: defaults, voiceAvailable: { _ in true }, audio: { audio })
+            })
         await reader.open(.book(book.id))
         await awaitState { reader.window != nil }
         reader.coverVisibilityChanged(false)
@@ -462,9 +526,11 @@ import UIKit
         let frame = try await service.frame(book.id, offset: target)
         let accepted = frame.projectionAnchor ?? target
         let manual = book.byteCount - UInt64("。\n".utf8.count)
-        reader.presentContinuation(.init(contentSHA: try XCTUnwrap(reader.book?.fixtureSHA256),
-            token: "synthetic-continuation", configuration: await service.userCloudConfigurationRevision,
-            location: .init(offsetUtf8: target, percentage: 50, chapter: nil)))
+        reader.presentContinuation(
+            .init(
+                contentSHA: try XCTUnwrap(reader.book?.fixtureSHA256),
+                token: "synthetic-continuation", configuration: await service.userCloudConfigurationRevision,
+                location: .init(offsetUtf8: target, percentage: 50, chapter: nil)))
 
         var settings = try XCTUnwrap(reader.settings)
         settings.autoReadingSpeed = settings.autoReadingSpeed == 10 ? 11 : 10
@@ -509,48 +575,78 @@ import UIKit
         if UIDevice.current.userInterfaceIdiom == .pad {
             window.frame.size.height = min(window.bounds.height, window.bounds.width * 0.68)
         }
-        window.rootViewController = controller; window.makeKeyAndVisible()
-        defer { window.isHidden = true; window.rootViewController = nil }
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
         var text = "", starts: [UInt64] = []
-        for index in 0..<160 { starts.append(UInt64(text.utf8.count)); text += "原创第\(index)段，春风轻拂，星光照亮书页。 Original words 😀 continue here.\n" }
-        let source = ReadingWindow.preview(chunks: [.init(index: 0, startUtf8: 0, endUtf8: UInt64(text.utf8.count), text: text)], trailing: .end)
-        for dark in [false,true] {
-            for mode in [ReadingMode.scroll,.pages] {
-                var settings = defaultReaderSettings(); settings.mode = mode
-                controller.contentGeometry = UIDevice.current.userInterfaceIdiom == .pad ? ReadingContentGeometry(size: controller.view.bounds.size) : nil
-                controller.configure(window: source, settings: settings, anchor: 0, dark: dark, typeSize: .large,
-                    compactHeaderHeight: 0, controlsVisible: false, toggleControls: {}, readingBegan: {}, changed: { _,_ in })
+        for index in 0..<160 {
+            starts.append(UInt64(text.utf8.count))
+            text += "原创第\(index)段，春风轻拂，星光照亮书页。 Original words 😀 continue here.\n"
+        }
+        let source = ReadingWindow.preview(
+            chunks: [.init(index: 0, startUtf8: 0, endUtf8: UInt64(text.utf8.count), text: text)], trailing: .end)
+        for dark in [false, true] {
+            for mode in [ReadingMode.scroll, .pages] {
+                var settings = defaultReaderSettings()
+                settings.mode = mode
+                controller.contentGeometry =
+                    UIDevice.current.userInterfaceIdiom == .pad ? ReadingContentGeometry(size: controller.view.bounds.size) : nil
+                controller.configure(
+                    window: source, settings: settings, anchor: 0, dark: dark, typeSize: .large,
+                    compactHeaderHeight: 0, controlsVisible: false, toggleControls: {}, readingBegan: {}, changed: { _, _ in })
                 controller.guideHeight = 90
-                controller.view.setNeedsLayout(); controller.view.layoutIfNeeded()
+                controller.view.setNeedsLayout()
+                controller.view.layoutIfNeeded()
                 if let scroll = controller.scrollText {
                     let before = scroll.textStorage.string
-                    let unit = SourceSpan(startUtf8: starts[80], endUtf8: starts[80]+3)
-                    controller.updateListening(cursor: ListeningCursor(sentence: SourceSpan(startUtf8: starts[80], endUtf8: starts[81]),unit: unit), following: true)
+                    let unit = SourceSpan(startUtf8: starts[80], endUtf8: starts[80] + 3)
+                    controller.updateListening(
+                        cursor: ListeningCursor(sentence: SourceSpan(startUtf8: starts[80], endUtf8: starts[81]), unit: unit),
+                        following: true)
                     XCTAssertGreaterThan(scroll.contentOffset.y, 0)
                     let y = scroll.contentOffset.y
-                    controller.updateListening(cursor: ListeningCursor(sentence: SourceSpan(startUtf8: starts[80], endUtf8: starts[81]),unit: SourceSpan(startUtf8: starts[80]+3,endUtf8: starts[80]+6)), following: true)
-                    XCTAssertEqual(scroll.contentOffset.y,y,"A visible word does not repeatedly scroll")
+                    controller.updateListening(
+                        cursor: ListeningCursor(
+                            sentence: SourceSpan(startUtf8: starts[80], endUtf8: starts[81]),
+                            unit: SourceSpan(startUtf8: starts[80] + 3, endUtf8: starts[80] + 6)), following: true)
+                    XCTAssertEqual(scroll.contentOffset.y, y, "A visible word does not repeatedly scroll")
                     let layout = try XCTUnwrap(scroll.layoutManager as? ReadingLayoutManager)
-                    XCTAssertNotNil(layout.listeningDecoration); XCTAssertEqual(scroll.textStorage.string,before)
-                    controller.updateListening(cursor:nil,following:false)
+                    XCTAssertNotNil(layout.listeningDecoration)
+                    XCTAssertEqual(scroll.textStorage.string, before)
+                    controller.updateListening(cursor: nil, following: false)
                     XCTAssertNil(layout.listeningDecoration)
                 } else {
                     let leaves = controller.currentLeaves
-                    if UIDevice.current.userInterfaceIdiom == .pad { XCTAssertEqual(leaves.count,2) }
+                    if UIDevice.current.userInterfaceIdiom == .pad { XCTAssertEqual(leaves.count, 2) }
                     let right = try XCTUnwrap(leaves.last)
                     let positions = leaves.map { $0.page.start }, pageCount = controller.pages.count
                     let offset = right.page.firstVisibleOffset
-                    controller.updateListening(cursor:ListeningCursor(sentence:SourceSpan(startUtf8:right.page.start,endUtf8:right.page.end),unit:SourceSpan(startUtf8:offset,endUtf8:offset+3)),following:true)
-                    XCTAssertEqual(controller.currentLeaves.map { $0.page.start },positions,"The right visible leaf stays in this spread")
-                    let nextIndex = try XCTUnwrap(leaves.map(\.index).max())+1
-                    XCTAssertLessThan(nextIndex,controller.pages.count)
+                    controller.updateListening(
+                        cursor: ListeningCursor(
+                            sentence: SourceSpan(startUtf8: right.page.start, endUtf8: right.page.end),
+                            unit: SourceSpan(startUtf8: offset, endUtf8: offset + 3)), following: true)
+                    XCTAssertEqual(controller.currentLeaves.map { $0.page.start }, positions, "The right visible leaf stays in this spread")
+                    let nextIndex = try XCTUnwrap(leaves.map(\.index).max()) + 1
+                    XCTAssertLessThan(nextIndex, controller.pages.count)
                     let next = controller.pages[nextIndex]
-                    controller.updateListening(cursor:ListeningCursor(sentence:SourceSpan(startUtf8:next.start,endUtf8:next.end),unit:SourceSpan(startUtf8:next.firstVisibleOffset,endUtf8:next.firstVisibleOffset+3)),following:true)
-                    XCTAssertTrue(controller.currentLeaves.contains { $0.page.start == next.start },"Crossing the visible group advances once")
-                    XCTAssertEqual(controller.pages.count,pageCount,"Following changes the visible group without repagination")
+                    controller.updateListening(
+                        cursor: ListeningCursor(
+                            sentence: SourceSpan(startUtf8: next.start, endUtf8: next.end),
+                            unit: SourceSpan(startUtf8: next.firstVisibleOffset, endUtf8: next.firstVisibleOffset + 3)), following: true)
+                    XCTAssertTrue(
+                        controller.currentLeaves.contains { $0.page.start == next.start }, "Crossing the visible group advances once")
+                    XCTAssertEqual(controller.pages.count, pageCount, "Following changes the visible group without repagination")
                 }
-                let image = UIGraphicsImageRenderer(bounds:controller.view.bounds).image { _ in controller.view.drawHierarchy(in:controller.view.bounds,afterScreenUpdates:true) }
-                let attachment = XCTAttachment(image:image); attachment.name = "listening-\(mode)-\(dark ? "dark" : "light")"; attachment.lifetime = .keepAlways; add(attachment)
+                let image = UIGraphicsImageRenderer(bounds: controller.view.bounds).image { _ in
+                    controller.view.drawHierarchy(in: controller.view.bounds, afterScreenUpdates: true)
+                }
+                let attachment = XCTAttachment(image: image)
+                attachment.name = "listening-\(mode)-\(dark ? "dark" : "light")"
+                attachment.lifetime = .keepAlways
+                add(attachment)
             }
         }
     }
@@ -563,13 +659,22 @@ import UIKit
         var sha = "one", requests = 0, writes = 0, flushes = 0
         let ready = expectation(description: "queued")
         audio.enqueued = { if audio.items.count == 1 { ready.fulfill() } }
-        let session = ListeningSession(defaults: defaults, context: {
-            ListeningContext(bookID: "fixture", readingKey: .pending(bookId: sha), generation: 1, offset: 0, indent: .smart, title: "Synthetic", chapter: "One")
-        }, read: { context, offset, _ in
-            requests += 1
-            return ListeningRead(segment: SpeechSegment(text: ReadingText(text: "原创。", sourceStart: offset), readingKey: context.readingKey), atEnd: false)
-        }, position: { _ in writes += 1 }, flush: { flushes += 1 }, readabilityChanged: {}, admission: { .allowed }, voiceAvailable: { _ in true }, audio: { audio })
-        session.setTimer(15); session.start()
+        let session = ListeningSession(
+            defaults: defaults,
+            context: {
+                ListeningContext(
+                    bookID: "fixture", readingKey: .pending(bookId: sha), generation: 1, offset: 0, indent: .smart, title: "Synthetic",
+                    chapter: "One")
+            },
+            read: { context, offset, _ in
+                requests += 1
+                return ListeningRead(
+                    segment: SpeechSegment(text: ReadingText(text: "原创。", sourceStart: offset), readingKey: context.readingKey),
+                    atEnd: false)
+            }, position: { _ in writes += 1 }, flush: { flushes += 1 }, readabilityChanged: {}, admission: { .allowed },
+            voiceAvailable: { _ in true }, audio: { audio })
+        session.setTimer(15)
+        session.start()
         await fulfillment(of: [ready], timeout: 2)
         audio.event?(.interrupted)
         XCTAssertEqual(session.phase, .paused)
@@ -584,7 +689,8 @@ import UIKit
         audio.enqueued = nil
         session.start()
         let priorWrites = writes, priorFlushes = flushes
-        sha = "two"; session.sourceChanged()
+        sha = "two"
+        session.sourceChanged()
         XCTAssertEqual(writes, priorWrites, "Old source coordinates cannot be written to a new identity")
         XCTAssertEqual(flushes, priorFlushes)
         XCTAssertEqual(session.phase, .idle)
@@ -594,7 +700,10 @@ import UIKit
         let system = SystemListeningAudio(notifications: notifications)
         let reset = expectation(description: "background notification safely crosses to MainActor")
         system.event = { event in
-            if case .reset = event { MainActor.preconditionIsolated(); reset.fulfill() }
+            if case .reset = event {
+                MainActor.preconditionIsolated()
+                reset.fulfill()
+            }
         }
         await Task.detached {
             notifications.post(name: AVAudioSession.mediaServicesWereResetNotification, object: AVAudioSession.sharedInstance())
@@ -609,16 +718,18 @@ import UIKit
         let submitted = expectation(description: "new activation requested")
         let release = DispatchSemaphore(value: 0)
         defer { release.signal() }
-        let audioSession = ListeningAudioSessionQueue(activate: {
-            XCTAssertFalse(Thread.isMainThread)
-            operations.withLock { $0.append("activate") }
-        }, deactivate: {
-            XCTAssertFalse(Thread.isMainThread)
-            operations.withLock { $0.append("deactivate begin") }
-            deactivating.fulfill()
-            _ = release.wait(timeout: .now() + 3)
-            operations.withLock { $0.append("deactivate end") }
-        })
+        let audioSession = ListeningAudioSessionQueue(
+            activate: {
+                XCTAssertFalse(Thread.isMainThread)
+                operations.withLock { $0.append("activate") }
+            },
+            deactivate: {
+                XCTAssertFalse(Thread.isMainThread)
+                operations.withLock { $0.append("deactivate begin") }
+                deactivating.fulfill()
+                _ = release.wait(timeout: .now() + 3)
+                operations.withLock { $0.append("deactivate end") }
+            })
         let old = UUID(), current = UUID()
         try await audioSession.activate(old)
         audioSession.deactivate(old)
@@ -730,17 +841,24 @@ import UIKit
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: suite) }
         defaults.set("synthetic", forKey: "Moonread.listening.voice")
-        return ListeningSession(defaults: defaults, context: {
-            ListeningContext(bookID: "fixture", readingKey: nil, generation: 1, offset: 0, indent: .original,
-                title: "Synthetic", chapter: "")
-        }, read: { _, offset, _ in
-            ListeningRead(segment: SpeechSegment(text: ReadingText(text: "原创。", sourceStart: offset), readingKey: nil), atEnd: false)
-        }, position: { _ in }, flush: {}, readabilityChanged: {}, admission: { .allowed }, voiceAvailable: { _ in true }, audio: audio)
+        return ListeningSession(
+            defaults: defaults,
+            context: {
+                ListeningContext(
+                    bookID: "fixture", readingKey: nil, generation: 1, offset: 0, indent: .original,
+                    title: "Synthetic", chapter: "")
+            },
+            read: { _, offset, _ in
+                ListeningRead(segment: SpeechSegment(text: ReadingText(text: "原创。", sourceStart: offset), readingKey: nil), atEnd: false)
+            }, position: { _ in }, flush: {}, readabilityChanged: {}, admission: { .allowed }, voiceAvailable: { _ in true }, audio: audio)
     }
 }
 
 @MainActor private final class FakeListeningAudio: ListeningAudio {
-    struct Item { let id: UUID; let text: String }
+    struct Item {
+        let id: UUID
+        let text: String
+    }
     var event: ((ListeningAudioEvent) -> Void)?
     var activation: (() async throws -> Void)?
     var items: [Item] = []
@@ -753,12 +871,20 @@ import UIKit
         try await activation?()
     }
     func speak(id: UUID, text: String, voice: String, rate: Float) {
-        items.append(Item(id: id, text: text)); spoken.append(text); enqueued?()
+        items.append(Item(id: id, text: text))
+        spoken.append(text)
+        enqueued?()
     }
     func discardUtterances() { items.removeAll() }
-    func silence() { discardUtterances(); deactivations += 1 }
-    func publish(_ metadata: ListeningMetadata, playing: Bool) { }
-    func finish() { silence(); finished = true }
+    func silence() {
+        discardUtterances()
+        deactivations += 1
+    }
+    func publish(_ metadata: ListeningMetadata, playing: Bool) {}
+    func finish() {
+        silence()
+        finished = true
+    }
 }
 
 @MainActor private final class ListeningTestModal: UIViewController {

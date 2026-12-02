@@ -7,7 +7,12 @@ enum StatisticsPeriod: String, CaseIterable, Identifiable {
     case recent, month, year, all
     var id: Self { self }
     var label: LocalizedStringKey {
-        switch self { case .recent: "近 7 天"; case .month: "月"; case .year: "年"; case .all: "全部" }
+        switch self {
+        case .recent: "近 7 天"
+        case .month: "月"
+        case .year: "年"
+        case .all: "全部"
+        }
     }
     /// Only calendar periods have a history to step through.
     var browsable: Bool { self == .month || self == .year }
@@ -17,15 +22,21 @@ public enum StatisticsWindow: Hashable {
     case recent, month(Date), year(Date), all
 
     init(period: StatisticsPeriod = .recent, date: Date = Date()) {
-        self = switch period {
-        case .recent: .recent
-        case .month: .month(date)
-        case .year: .year(date)
-        case .all: .all
-        }
+        self =
+            switch period {
+            case .recent: .recent
+            case .month: .month(date)
+            case .year: .year(date)
+            case .all: .all
+            }
     }
     var period: StatisticsPeriod {
-        switch self { case .recent: .recent; case .month: .month; case .year: .year; case .all: .all }
+        switch self {
+        case .recent: .recent
+        case .month: .month
+        case .year: .year
+        case .all: .all
+        }
     }
     var date: Date {
         get {
@@ -43,7 +54,8 @@ public enum StatisticsWindow: Hashable {
         case .all: return 0...today
         case .month, .year:
             let interval = calendar.dateInterval(of: period == .month ? .month : .year, for: date)!
-            return StatisticsDates.day(interval.start, calendar: calendar)...StatisticsDates.day(interval.end.addingTimeInterval(-1), calendar: calendar)
+            return StatisticsDates.day(
+                interval.start, calendar: calendar)...StatisticsDates.day(interval.end.addingTimeInterval(-1), calendar: calendar)
         }
     }
     func label(today: Int64 = StatisticsDates.day(Date())) -> String {

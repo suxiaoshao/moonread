@@ -1,9 +1,9 @@
-import MoonreadLibrary
-import MoonreadData
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import Combine
 import Foundation
+import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDataTypes
+import MoonreadLibrary
 import Observation
 
 extension AppDataService {
@@ -15,7 +15,8 @@ extension AppDataService {
 
 extension CatalogueStore {
     convenience init(service: AppDataService) {
-        self.init(updates: { try await service.catalogueUpdates($0, grouping: $1) }, beforeRead: AppDataService.libraryTestLatency,
-                  observeAccount: { MainActorNotifications.observe(.readingContinuationInvalidated, object: service, using: $0) })
+        self.init(
+            updates: { try await service.catalogueUpdates($0, grouping: $1) }, beforeRead: AppDataService.libraryTestLatency,
+            observeAccount: { MainActorNotifications.observe(.readingContinuationInvalidated, object: service, using: $0) })
     }
 }

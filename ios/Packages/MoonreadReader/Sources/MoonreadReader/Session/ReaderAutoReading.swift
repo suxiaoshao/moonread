@@ -81,18 +81,23 @@ import UIKit
 
     func startAfterDismissal(opening: UUID?, speed: Double, requestID: UUID? = nil) {
         guard let request = pendingStart, requestID == nil || request.id == requestID,
-              request.opening == nil || request.opening == opening else { return }
+            request.opening == nil || request.opening == opening
+        else { return }
         guard let opening, let controller = viewport?.controller, controller.openingID == opening,
-              readable(), let geometry = controller.automaticReadingGeometry(),
-              let em = try? autoReadingEmPerMinute(speed: speed),
-              let velocity = Self.velocity(emPerMinute: em, geometry: geometry) else {
-            transition(.paused); return
+            readable(), let geometry = controller.automaticReadingGeometry(),
+            let em = try? autoReadingEmPerMinute(speed: speed),
+            let velocity = Self.velocity(emPerMinute: em, geometry: geometry)
+        else {
+            transition(.paused)
+            return
         }
-        lastFrame = nil; lastCheckpoint = nil
+        lastFrame = nil
+        lastCheckpoint = nil
         transition(.running(.init(request: request.id, opening: opening, pointsPerSecond: velocity)))
         let target = DisplayTarget(self)
         let link = CADisplayLink(target: target, selector: #selector(DisplayTarget.frame(_:)))
-        self.target = target; displayLink = link
+        self.target = target
+        displayLink = link
         link.add(to: .main, forMode: .common)
     }
     func pause(showPanel: Bool = false) {
@@ -109,15 +114,24 @@ import UIKit
     }
     func prepared() { if phase == .preparing || phase == .failed { transition(.ready) } }
     func failed(_ message: String) { transition(.failed(message)) }
-    func reachedEnd() { transition(.finished); panelRequest &+= 1 }
+    func reachedEnd() {
+        transition(.finished)
+        panelRequest &+= 1
+    }
     func end() { transition(.idle) }
-    func retrying() { preparationFailure = nil; transition(.preparing) }
+    func retrying() {
+        preparationFailure = nil
+        transition(.preparing)
+    }
 
     private func transition(_ next: State) {
         guard state != next else { return }
         let wasRunning = running
         if next.phase != .running {
-            displayLink?.invalidate(); displayLink = nil; target = nil; lastFrame = nil
+            displayLink?.invalidate()
+            displayLink = nil
+            target = nil
+            lastFrame = nil
         }
         state = next
         viewport?.controller?.deviceControls.setAutomaticReading(running)
@@ -128,7 +142,10 @@ import UIKit
 
     func frame(at timestamp: TimeInterval) {
         guard case .running(let run) = state else { return }
-        guard let controller = viewport?.controller, controller.openingID == run.opening, readable() else { pause(); return }
+        guard let controller = viewport?.controller, controller.openingID == run.opening, readable() else {
+            pause()
+            return
+        }
         defer { if running { lastFrame = timestamp } }
         guard let previous = lastFrame else { return }
         // Keep sub-pixel progress, but never catch up a background interval or a
@@ -142,7 +159,9 @@ import UIKit
                 controller.reportScroll(settled: false)
                 controller.reevaluateWindowRequests()
             }
-        case .preparing: controller.requestMore(.forward); waiting()
+        case .preparing:
+            controller.requestMore(.forward)
+            waiting()
         case .end: reachedEnd()
         case .blocked: pause()
         }
@@ -152,7 +171,10 @@ import UIKit
         weak var owner: ReaderAutoReading?
         init(_ owner: ReaderAutoReading) { self.owner = owner }
         @objc func frame(_ link: CADisplayLink) {
-            guard let owner else { link.invalidate(); return }
+            guard let owner else {
+                link.invalidate()
+                return
+            }
             owner.frame(at: link.timestamp)
         }
     }
@@ -164,6 +186,7 @@ enum AutomaticReadingStep { case advanced(Double), preparing, end, blocked }
 @MainActor final class ReaderTouchObserver: UIGestureRecognizer {
     var began: () -> Void = {}
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-        began(); state = .failed
+        began()
+        state = .failed
     }
 }

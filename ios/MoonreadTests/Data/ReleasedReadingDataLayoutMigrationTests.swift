@@ -1,10 +1,11 @@
-@testable import MoonreadData
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import Foundation
 import GRDB
+import MoonreadCoreBindings
+import MoonreadDataTypes
 import Testing
+
 @testable import Moonread
+@testable import MoonreadData
 
 struct ReleasedReadingDataLayoutMigrationTests {
     @Test func publishedStoreKeepsOfflineReadingAndProductionTransportThroughLayoutUpgrade() async throws {
@@ -19,8 +20,11 @@ struct ReleasedReadingDataLayoutMigrationTests {
             try? files.removeItem(at: root)
         }
         func account(_ name: String, _ environment: DataScope.Environment) throws -> CloudSyncCoordinator.Account {
-            .init(identity: .init(recordName: name), scope: try .confirmed(container: CloudConfiguration.containerID,
-                environment: environment, recordName: name))
+            .init(
+                identity: .init(recordName: name),
+                scope: try .confirmed(
+                    container: CloudConfiguration.containerID,
+                    environment: environment, recordName: name))
         }
         let oldA = try account("fixture-A", .development), newA = try account("fixture-A", .production)
         let oldB = try account("fixture-B", .development), newB = try account("fixture-B", .production)
@@ -39,23 +43,28 @@ struct ReleasedReadingDataLayoutMigrationTests {
         let checkpoint = Data([1, 2, 3]), systemFields = Data([4, 5, 6])
         let stagedInput = Data([7, 8, 9])
         let task = UUID().uuidString
-        let slice = ReadingSlice(id: "save-id", sessionId: "fixture", visitId: "fixture", bookId: "cache-id",
+        let slice = ReadingSlice(
+            id: "save-id", sessionId: "fixture", visitId: "fixture", bookId: "cache-id",
             startedMs: 8_640_001_000, endedMs: 8_640_004_000, localDay: 100, utcOffsetSeconds: 0, preview: false, exposures: [])
         let fact = FactImportColumns(payloadContentKey: book, title: "Fixture", device: "fixture", slice: slice, durationMs: 3_000)
-        let record = try JSONSerialization.data(withJSONObject: ["id": task, "scope": oldA.scope.metadataImportKey,
-                                                                  "sourceExtension": "moonread-metadata"])
+        let record = try JSONSerialization.data(withJSONObject: [
+            "id": task, "scope": oldA.scope.metadataImportKey,
+            "sourceExtension": "moonread-metadata",
+        ])
         try source.writeDeviceTask { db in
-            try db.execute(sql: """
-                INSERT INTO main.books(id,title,content_sha256,encoding) VALUES ('job','Fixture','pending:job','UTF-8');
-                INSERT INTO main.import_jobs(book_id,phase,generation,pending_owner) VALUES ('job','paused',5,?);
-                INSERT INTO main.metadata_import_task VALUES (1,?,?);
-                UPDATE main.library_device_state SET legacy_user_scope=?,legacy_cleanup_done=0;
-                """, arguments: [oldA.scope.key, task, record, oldA.scope.key])
+            try db.execute(
+                sql: """
+                    INSERT INTO main.books(id,title,content_sha256,encoding) VALUES ('job','Fixture','pending:job','UTF-8');
+                    INSERT INTO main.import_jobs(book_id,phase,generation,pending_owner) VALUES ('job','paused',5,?);
+                    INSERT INTO main.metadata_import_task VALUES (1,?,?);
+                    UPDATE main.library_device_state SET legacy_user_scope=?,legacy_cleanup_done=0;
+                    """, arguments: [oldA.scope.key, task, record, oldA.scope.key])
         }
         try stagedInput.write(to: development.root.appending(path: "fixture-attachment"))
         try source.writeUsers(a) { db in
             try UpgradeOrigins.finish(db)
-            _ = try ReadingPositionRows.recordPosition(db, book: book, offset: 42, hint: nil, file: nil,
+            _ = try ReadingPositionRows.recordPosition(
+                db, book: book, offset: 42, hint: nil, file: nil,
                 device: "fixture", now: 1, token: "position-a", scope: a.scope)
             try ReadingFactSettlement.apply(db, values: [(fact, book, 0, .init(source: "fixture", id: slice.id))], scope: a.scope.key)
             try CloudTransportRows.initializeZone(db, zone: zone, exists: true)
@@ -69,7 +78,8 @@ struct ReleasedReadingDataLayoutMigrationTests {
         try source.prepareUsers(b) { nil }
         try source.writeUsers(b) { db in
             try UpgradeOrigins.finish(db)
-            _ = try ReadingPositionRows.recordPosition(db, book: book, offset: 16, hint: nil, file: nil,
+            _ = try ReadingPositionRows.recordPosition(
+                db, book: book, offset: 16, hint: nil, file: nil,
                 device: "fixture", now: 2, token: "position-b", scope: b.scope)
         }
         _ = try source.activate(.confirmed(oldA.scope, syncRequested: false))
@@ -121,24 +131,34 @@ struct ReleasedReadingDataLayoutMigrationTests {
         #expect(try offset(connected) == 42)
         #expect(try await service.publishedUserSource() == newA.scope)
         let (jobOwner, taskScope) = try connected.session.readDeviceTask { db in
-            (try String.fetchOne(db, sql: "SELECT pending_owner FROM main.import_jobs WHERE book_id='job' AND phase='paused'"),
-             try String.fetchOne(db, sql: "SELECT json_extract(CAST(record AS TEXT),'$.scope') FROM main.metadata_import_task WHERE task_id=?", arguments: [task]))
+            (
+                try String.fetchOne(db, sql: "SELECT pending_owner FROM main.import_jobs WHERE book_id='job' AND phase='paused'"),
+                try String.fetchOne(
+                    db, sql: "SELECT json_extract(CAST(record AS TEXT),'$.scope') FROM main.metadata_import_task WHERE task_id=?",
+                    arguments: [task])
+            )
         }
         #expect(jobOwner == newA.scope.key && taskScope == newA.scope.metadataImportKey)
         let transport = try connected.session.readUsers(connected.lease) { db in
-            (try CloudTransportRows.checkpoint(db, zone: zone), try CloudTransportRows.zoneStage(db, zone: zone),
-             try CloudTransportRows.systemFields(db, delete), try CloudTransportRows.pending(db, save)?.intent,
-             try CloudTransportRows.pending(db, delete)?.intent)
+            (
+                try CloudTransportRows.checkpoint(db, zone: zone), try CloudTransportRows.zoneStage(db, zone: zone),
+                try CloudTransportRows.systemFields(db, delete), try CloudTransportRows.pending(db, save)?.intent,
+                try CloudTransportRows.pending(db, delete)?.intent
+            )
         }
         let facts = try connected.session.readUsers(connected.lease) { db in
-            (try String.fetchAll(db, sql: "SELECT fact_id FROM usr.reading_fact WHERE book_key=?", arguments: [book]),
-             try Int.fetchOne(db, sql: "SELECT sum(duration_ms) FROM usr.reading_fact WHERE book_key=?", arguments: [book]))
+            (
+                try String.fetchAll(db, sql: "SELECT fact_id FROM usr.reading_fact WHERE book_key=?", arguments: [book]),
+                try Int.fetchOne(db, sql: "SELECT sum(duration_ms) FROM usr.reading_fact WHERE book_key=?", arguments: [book])
+            )
         }
         #expect(facts.0 == [slice.id] && facts.1 == 3_000)
         #expect(transport.0 == checkpoint && transport.1 == .ready && transport.2 == systemFields)
         #expect(transport.3 == .save(digest: "digest") && transport.4 == .delete)
-        _ = try await service.selectReadingCloudScope(.confirmed(newB.scope, syncRequested: false,
-            verifiedRecordName: newB.identity.recordName), approval: nil, lookup: { .confirmed(newB) })
+        _ = try await service.selectReadingCloudScope(
+            .confirmed(
+                newB.scope, syncRequested: false,
+                verifiedRecordName: newB.identity.recordName), approval: nil, lookup: { .confirmed(newB) })
         let switched = try await service.relationalUserIndex()
         #expect(switched.lease.scope == newB.scope)
         #expect(try offset(switched) == 16)
@@ -146,7 +166,8 @@ struct ReleasedReadingDataLayoutMigrationTests {
         _ = try await service.selectReadingCloudScope(confirmed, approval: nil, lookup: { .confirmed(newA) })
         let returned = try await service.relationalUserIndex()
         try returned.session.writeUsers(returned.lease) { db in
-            _ = try ReadingPositionRows.recordPosition(db, book: book, offset: 56, hint: nil, file: nil,
+            _ = try ReadingPositionRows.recordPosition(
+                db, book: book, offset: 56, hint: nil, file: nil,
                 device: "fixture", now: 3, token: "position-updated", scope: returned.lease.scope)
         }
         try returned.session.close()

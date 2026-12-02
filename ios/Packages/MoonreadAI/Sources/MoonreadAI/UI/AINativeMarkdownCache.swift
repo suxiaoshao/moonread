@@ -1,7 +1,7 @@
-import MarkdownView
-import MarkdownParser
-import Litext
 import CoreText
+import Litext
+import MarkdownParser
+import MarkdownView
 import SwiftUI
 import UIKit
 
@@ -31,7 +31,9 @@ import UIKit
     public init() {}
 
     public func reset() {
-        parsed.removeAll(); retained.removeAll(); measuring.removeAll()
+        parsed.removeAll()
+        retained.removeAll()
+        measuring.removeAll()
     }
     private func content(id: String, text: String, streaming: Bool, theme: MarkdownTheme) -> Parsed {
         let revision = Revision(text: text, hash: text.hashValue, streaming: streaming, theme: theme)
@@ -102,7 +104,10 @@ import UIKit
 
 /// Speech follows the same parsed nodes as rendering, including the streaming tail.
 struct AINativeMarkdownAccessibility {
-    struct Link { let name: String; let destination: String }
+    struct Link {
+        let name: String
+        let destination: String
+    }
     var label = ""
     var links: [Link] = []
 
@@ -175,11 +180,18 @@ final class AINativeMarkdownView: MarkdownTextView {
                 let paragraph = text.paragraphRange(for: NSRange(location: location, length: 0))
                 defer { location = NSMaxRange(paragraph) }
                 guard heading < levels.count,
-                      let style = document.attribute(.paragraphStyle, at: location, effectiveRange: nil) as? NSParagraphStyle,
-                      style.paragraphSpacingBefore == theme.spacings.headingBefore,
-                      style.paragraphSpacingBefore > 0 else { continue }
+                    let style = document.attribute(.paragraphStyle, at: location, effectiveRange: nil) as? NSParagraphStyle,
+                    style.paragraphSpacingBefore == theme.spacings.headingBefore,
+                    style.paragraphSpacingBefore > 0
+                else { continue }
                 // The pinned renderer marks headings with headingBefore; preserve inline code.
-                let base: CGFloat = switch levels[heading] { case 1: 28; case 2: 24; case 3: 20; default: 17 }
+                let base: CGFloat =
+                    switch levels[heading] {
+                    case 1: 28
+                    case 2: 24
+                    case 3: 20
+                    default: 17
+                    }
                 let font = UIFont.systemFont(ofSize: base * theme.fonts.body.pointSize / 17)
                 document.enumerateAttribute(.font, in: paragraph) { value, span, _ in
                     guard (value as? UIFont)?.fontDescriptor.symbolicTraits.contains(.traitMonoSpace) != true else { return }
@@ -190,7 +202,8 @@ final class AINativeMarkdownView: MarkdownTextView {
         }
         document.enumerateAttributes(in: range) { attributes, span, _ in
             guard attributes[.litextLineDrawingAction] != nil,
-                  let attachment = attributes[.litextAttachment] as? TextLabel.Attachment else { return }
+                let attachment = attributes[.litextAttachment] as? TextLabel.Attachment
+            else { return }
             let marker = attachment.attributedStringRepresentation().string.trimmingCharacters(in: .whitespacesAndNewlines)
             guard marker.hasSuffix("."), Int(marker.dropLast()) != nil else { return }
             let drawing = AINativeNumberMarker(text: marker, font: theme.fonts.body, color: theme.colors.body)
@@ -199,7 +212,8 @@ final class AINativeMarkdownView: MarkdownTextView {
                 let paragraph = (document.string as NSString).paragraphRange(for: span)
                 let adjusted = style.mutableCopy() as! NSMutableParagraphStyle
                 let extra = ceil(drawing.width + 8) - 24
-                adjusted.headIndent += extra; adjusted.firstLineHeadIndent += extra
+                adjusted.headIndent += extra
+                adjusted.firstLineHeadIndent += extra
                 output().addAttribute(.paragraphStyle, value: adjusted, range: paragraph)
             }
         }

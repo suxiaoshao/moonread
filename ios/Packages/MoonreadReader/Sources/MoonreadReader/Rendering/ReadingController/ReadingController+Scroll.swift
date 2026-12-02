@@ -14,11 +14,14 @@ extension ReadingController {
         if !rebuilding {
             readingSelectionChanged(textView.selectedRange.length > 0)
             if let selected = retainedSelection {
-                let expected = Self.selectionDisplayRange(start: selected.0, end: selected.1,
+                let expected = Self.selectionDisplayRange(
+                    start: selected.0, end: selected.1,
                     mapping: textCoordinates(textView), base: textBase(textView))
                 if textView === activeTextView {
                     if textView.selectedRange != expected { retainedSelection = nil }
-                } else if textView.selectedRange.length > 0 { retainedSelection = nil }
+                } else if textView.selectedRange.length > 0 {
+                    retainedSelection = nil
+                }
             }
             if textView.selectedRange.length > 0 {
                 let previous = anchorLeaf?.index
@@ -31,13 +34,20 @@ extension ReadingController {
             decorateVisibleText()
         }
         if !rebuilding, textView.selectedRange.length > 0 {
-            statisticsInteraction(); didSelectText()
+            statisticsInteraction()
+            didSelectText()
         }
         guard textView.selectedRange.length == 0 else { return }
-        DispatchQueue.main.async { [weak self] in self?.applyPendingWindow(); self?.reevaluateWindowRequests() }
+        DispatchQueue.main.async { [weak self] in
+            self?.applyPendingWindow()
+            self?.reevaluateWindowRequests()
+        }
     }
 
-    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) { statisticsInteraction(); readingBegan?() }
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        statisticsInteraction()
+        readingBegan?()
+    }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         if scrollView.isDragging { statisticsInteraction() }
@@ -46,10 +56,19 @@ extension ReadingController {
         reportScroll(settled: false)
     }
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
-        if !decelerate { reportScroll(settled: true); applyPendingWindow() }
+        if !decelerate {
+            reportScroll(settled: true)
+            applyPendingWindow()
+        }
     }
-    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { reportScroll(settled: true); applyPendingWindow() }
-    func scrollViewDidScrollToTop(_ scrollView: UIScrollView) { readingBegan?(); reportScroll(settled: true) }
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+        reportScroll(settled: true)
+        applyPendingWindow()
+    }
+    func scrollViewDidScrollToTop(_ scrollView: UIScrollView) {
+        readingBegan?()
+        reportScroll(settled: true)
+    }
 
     func reportScroll(settled: Bool) {
         guard let text = scrollText, window != nil, text.textStorage.length > 0 else { return }
@@ -58,15 +77,16 @@ extension ReadingController {
         if cover { return }
         guard let line = scrollLineGeometry(text) else { return }
         report(line.offset, settled: settled)
-        let height = max(1,text.bounds.height)
-        if text.contentOffset.y + height*2 >= text.contentSize.height { requestMore(.forward) }
+        let height = max(1, text.bounds.height)
+        if text.contentOffset.y + height * 2 >= text.contentSize.height { requestMore(.forward) }
         if text.contentOffset.y < height { requestMore(.backward) }
     }
 
     func automaticLayoutAvailable() -> Bool {
         guard settings?.mode == .scroll, !isCoverVisible, !rebuilding, !needsRebuild,
-              let text = scrollText, text.bounds.height > 0, text.window != nil,
-              text.selectedRange.length == 0, !isInteracting else { return false }
+            let text = scrollText, text.bounds.height > 0, text.window != nil,
+            text.selectedRange.length == 0, !isInteracting
+        else { return false }
         if let scene = text.window?.windowScene, scene.activationState != .foregroundActive { return false }
         return true
     }
@@ -74,7 +94,8 @@ extension ReadingController {
     func automaticReadingGeometry() -> ReaderAutoReading.Geometry? {
         guard automaticLayoutAvailable(), let text = scrollText, let settings else { return nil }
         let metrics = ReadingTypography.bodyMetrics(settings)
-        return .init(bodyWidth: text.textContainer.size.width - 2 * text.textContainer.lineFragmentPadding,
+        return .init(
+            bodyWidth: text.textContainer.size.width - 2 * text.textContainer.lineFragmentPadding,
             fontPointSize: metrics.pointSize, lineAdvance: metrics.lineAdvance)
     }
 
@@ -96,28 +117,35 @@ extension ReadingController {
             text.layoutIfNeeded()
             if text.contentSize.height + text.contentInset.bottom - text.bounds.height - text.contentOffset.y > 0.5 {
                 autoReading.prepared()
-            } else if window.isEndOfBook { autoReading.reachedEnd() }
+            } else if window.isEndOfBook {
+                autoReading.reachedEnd()
+            }
         } else if autoReading.phase == .finished,
-                  text.contentSize.height + text.contentInset.bottom - text.bounds.height - text.contentOffset.y > 1 { autoReading.end() }
+            text.contentSize.height + text.contentInset.bottom - text.bounds.height - text.contentOffset.y > 1
+        {
+            autoReading.end()
+        }
     }
 
     func protectedSourceRange() -> SourceSpan? {
-        guard let visible=statisticsRange(), let viewport=captureViewport(), !viewport.isCover else { return nil }
-        let selected=selectedSourceRange()
-        return SourceSpan(startUtf8:min(viewport.offset,min(visible.0,selected?.0 ?? visible.0)),endUtf8:max(visible.1,selected?.1 ?? visible.1))
+        guard let visible = statisticsRange(), let viewport = captureViewport(), !viewport.isCover else { return nil }
+        let selected = selectedSourceRange()
+        return SourceSpan(
+            startUtf8: min(viewport.offset, min(visible.0, selected?.0 ?? visible.0)), endUtf8: max(visible.1, selected?.1 ?? visible.1))
     }
     func reevaluateWindowRequests() {
-        if let text=scrollText {
-            if text.contentOffset.y+text.bounds.height*2>=text.contentSize.height { requestMore(.forward) }
-            if text.contentOffset.y<text.bounds.height { requestMore(.backward) }
+        if let text = scrollText {
+            if text.contentOffset.y + text.bounds.height * 2 >= text.contentSize.height { requestMore(.forward) }
+            if text.contentOffset.y < text.bounds.height { requestMore(.backward) }
         } else if let current = pageController?.viewControllers?.first, let first = renderedPage(current)?.bodyIndex {
             if (lastPageIndex(current) ?? first) >= pages.count - max(2, leafFrames.count * 2) { requestMore(.forward) }
             if first <= 1 { requestMore(.backward) }
         }
     }
     func requestMore(_ direction: ReadingDirection) {
-        guard let window, let cursor=direction == .forward ? window.nextCursor : window.previousCursor,
-              let keep=protectedSourceRange() else { return }
+        guard let window, let cursor = direction == .forward ? window.nextCursor : window.previousCursor,
+            let keep = protectedSourceRange()
+        else { return }
         let admit = requestWindow
         requestedFrontiers.request(direction, cursor: cursor, keeping: keep) { admit(direction, keep) }
 
@@ -128,10 +156,10 @@ extension ReadingController {
         anchor = offset
         layoutAnchor = offset
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--ui-testing") {
-            scrollText?.accessibilityValue = String(offset)
-            pageController?.viewControllers?.first?.view.accessibilityValue = String(offset)
-        }
+            if ProcessInfo.processInfo.arguments.contains("--ui-testing") {
+                scrollText?.accessibilityValue = String(offset)
+                pageController?.viewControllers?.first?.view.accessibilityValue = String(offset)
+            }
         #endif
         let generation = reportGeneration
         // Delegate callbacks may occur during a SwiftUI representable update.

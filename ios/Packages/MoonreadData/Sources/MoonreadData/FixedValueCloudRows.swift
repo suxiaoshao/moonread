@@ -1,7 +1,7 @@
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import Foundation
 import GRDB
+import MoonreadCoreBindings
+import MoonreadDataTypes
 
 /// Transport for the released per-device value identities. Position tokens,
 /// annotation operations and reading history have their own identities.
@@ -102,7 +102,8 @@ public enum FixedValueCloudRows {
         let key = try UserValueRows.Key(value.logical)
         let transport = self.key(value.family, id: value.id)
         guard Family(key.kind) == value.family, key.logical == value.logical,
-              transport.name == value.name, UserValueRows.recordID(logical: key.logical, device: value.device) == value.id else {
+            transport.name == value.name, UserValueRows.recordID(logical: key.logical, device: value.device) == value.id
+        else {
             throw UserSyncCompatibilityError()
         }
         if let book = key.book, case .pending = try parseReadingKey(value: book) { throw UserSyncCompatibilityError() }
@@ -111,10 +112,16 @@ public enum FixedValueCloudRows {
         if !verifying, try CloudTransportRows.awaitingVerification(db, transport) { return }
         if value.family == .cover {
             if let prior = try missingCoverBarrier(db, name: value.name, id: value.id, logical: key.logical),
-               blocks(head, behind: prior) { return }
+                blocks(head, behind: prior)
+            {
+                return
+            }
             if let cover = try JSONDecoder().decode(UserValueRows.Cover?.self, from: Data(head.value.utf8)) {
-                if let bytes = value.attachment { try UserValueRows.attach(db, id: cover.id, sha: cover.sha256, bytes: bytes, publishRepair: false) }
-                else { throw ReadingDataError.missingAsset }
+                if let bytes = value.attachment {
+                    try UserValueRows.attach(db, id: cover.id, sha: cover.sha256, bytes: bytes, publishRepair: false)
+                } else {
+                    throw ReadingDataError.missingAsset
+                }
             }
         }
         try removeCloudIsolation(db, family: value.family, name: value.name, id: value.id)
@@ -123,30 +130,36 @@ public enum FixedValueCloudRows {
         }
         try CloudTransportRows.recordPresent(db, transport, businessID: value.id, systemFields: value.systemFields)
         if let pending = try CloudTransportRows.pending(db, transport), case .save(let digest) = pending.intent,
-           try currentDigest(db, value.family, id: value.id) != digest {
+            try currentDigest(db, value.family, id: value.id) != digest
+        {
             try CloudTransportRows.withdrawSave(db, transport)
         }
     }
 
     private static func removeCloudIsolation(_ db: Database, family: Family, name: String, id: String) throws {
-        try db.execute(sql: """
-            DELETE FROM usr.quarantined_record WHERE partition=0 AND source='cloud' AND source_type=? AND source_id=?
-              AND (record_id=? OR (record_id=source_id AND raw_format IN ('ck-record-archive','ck-record-summary')))
-            """, arguments: [family.rawValue,name,id])
+        try db.execute(
+            sql: """
+                DELETE FROM usr.quarantined_record WHERE partition=0 AND source='cloud' AND source_type=? AND source_id=?
+                  AND (record_id=? OR (record_id=source_id AND raw_format IN ('ck-record-archive','ck-record-summary')))
+                """, arguments: [family.rawValue, name, id])
     }
 
     private static func material(_ db: Database, _ family: Family, id: String) throws -> Material? {
-        guard let row = try Row.fetchOne(db, sql: """
-            SELECT * FROM usr.\(family.table)
-            WHERE partition=0 AND record_id=? AND schema_version=1\(family.predicate)
-            """, arguments: [id]),
-              let kind = UserSyncJSON.kind(row["logical_key"] as String), Family(kind) == family else { return nil }
+        guard
+            let row = try Row.fetchOne(
+                db,
+                sql: """
+                    SELECT * FROM usr.\(family.table)
+                    WHERE partition=0 AND record_id=? AND schema_version=1\(family.predicate)
+                    """, arguments: [id]),
+            let kind = UserSyncJSON.kind(row["logical_key"] as String), Family(kind) == family
+        else { return nil }
         do {
             let (wire, cover) = try UserValueRows.encodedCandidate(db, row: row, forSync: true)
-            return .init(logical: wire.key, device: wire.device, payload: wire.payload,
-                         cover: cover, creationValue: family.isCreationValue(row))
-        } catch ReadingDataError.missingAsset { return nil }
-          catch ReadingDataError.updateRequired { return nil }
+            return .init(
+                logical: wire.key, device: wire.device, payload: wire.payload,
+                cover: cover, creationValue: family.isCreationValue(row))
+        } catch ReadingDataError.missingAsset { return nil } catch ReadingDataError.updateRequired { return nil }
     }
 
     static func currentDigest(_ db: Database, _ family: Family, id: String) throws -> String? {
@@ -169,45 +182,55 @@ public enum FixedValueCloudRows {
         """
 
     private static func missingCoverBarrier(_ db: Database, name: String, id: String, logical: String) throws -> StoredValue? {
-        guard let raw = try Data.fetchOne(db, sql: """
-            SELECT raw_bytes FROM usr.quarantined_record WHERE partition=0 AND source='cloud' AND source_id=?
-              AND source_type=? AND record_id=? AND raw_format='missing-cover-v1'
-            """, arguments: [name,Family.cover.rawValue,id]) else { return nil }
+        guard
+            let raw = try Data.fetchOne(
+                db,
+                sql: """
+                    SELECT raw_bytes FROM usr.quarantined_record WHERE partition=0 AND source='cloud' AND source_id=?
+                      AND source_type=? AND record_id=? AND raw_format='missing-cover-v1'
+                    """, arguments: [name, Family.cover.rawValue, id])
+        else { return nil }
         return try UserSyncJSON.storedValue(String(decoding: raw, as: UTF8.self), key: logical)
     }
 
     private static func blocks(_ incoming: StoredValue, behind baseline: StoredValue) -> Bool {
-        (incoming.updated,incoming.token) < (baseline.updated,baseline.token)
-            || ((incoming.updated,incoming.token) == (baseline.updated,baseline.token) && incoming.value != baseline.value)
+        (incoming.updated, incoming.token) < (baseline.updated, baseline.token)
+            || ((incoming.updated, incoming.token) == (baseline.updated, baseline.token) && incoming.value != baseline.value)
     }
 
     /// Only the relational missing-asset state from durable intake is a
     /// source of absence. An SDK capture with no asset is never this state.
     private static func missingCoverOffer(_ db: Database, id: String) throws -> Material? {
-        if try Bool.fetchOne(db, sql: """
-            SELECT EXISTS(SELECT 1 FROM usr.cover_candidate c JOIN usr.cover_asset a ON a.asset_id=c.asset_id
-              WHERE c.partition=0 AND c.record_id=? AND c.schema_version=1 AND NOT c.is_empty
-                AND a.availability='missing' AND a.legacy_cover_id IS NOT NULL AND a.expected_sha=c.sha256)
-            """, arguments: [id]) == true,
-           let value = try material(db, .cover, id: id), value.cover != nil, try readable(db, value) {
+        if try Bool.fetchOne(
+            db,
+            sql: """
+                SELECT EXISTS(SELECT 1 FROM usr.cover_candidate c JOIN usr.cover_asset a ON a.asset_id=c.asset_id
+                  WHERE c.partition=0 AND c.record_id=? AND c.schema_version=1 AND NOT c.is_empty
+                    AND a.availability='missing' AND a.legacy_cover_id IS NOT NULL AND a.expected_sha=c.sha256)
+                """, arguments: [id]) == true,
+            let value = try material(db, .cover, id: id), value.cover != nil, try readable(db, value)
+        {
             return try wrappedMissingCover(value.payload, logical: value.logical, device: value.device)
         }
         // A W2 winner may only have the missing evidence originally sent
         // by a peer, with no typed candidate or local legacy asset row.
-        let rows = try Row.fetchAll(db, sql: """
-            SELECT raw_bytes,digest,logical_key,device_id,book_key FROM usr.quarantined_record
-            WHERE partition=0 AND record_id=? AND source_id=? AND \(retainedMissingCoverSQL)
-            """, arguments: [id,key(.cover, id: id).name])
+        let rows = try Row.fetchAll(
+            db,
+            sql: """
+                SELECT raw_bytes,digest,logical_key,device_id,book_key FROM usr.quarantined_record
+                WHERE partition=0 AND record_id=? AND source_id=? AND \(retainedMissingCoverSQL)
+                """, arguments: [id, key(.cover, id: id).name])
         guard rows.count == 1, let row = rows.first,
-              let logical = row["logical_key"] as String?, let device = row["device_id"] as String?,
-              let book = row["book_key"] as String?, let userKey = try? UserValueRows.Key(logical),
-              userKey.kind == .cover, userKey.logical == logical, userKey.book == book,
-              (try? parseSha256(value: book)) == book, UserValueRows.recordID(logical: logical, device: device) == id,
-              let raw = row["raw_bytes"] as Data?, DataIdentity.sha(raw) == (row["digest"] as String),
-              let reference = String(data: raw, encoding: .utf8),
-              let head = try? UserSyncJSON.storedValue(reference, key: logical),
-              let cover = try? JSONDecoder().decode(UserValueRows.Cover?.self, from: Data(head.value.utf8)),
-              (try? parseSha256(value: cover.sha256)) == cover.sha256 else { return nil }
+            let logical = row["logical_key"] as String?, let device = row["device_id"] as String?,
+            let book = row["book_key"] as String?, let userKey = try? UserValueRows.Key(logical),
+            userKey.kind == .cover, userKey.logical == logical, userKey.book == book,
+            (try? parseSha256(value: book)) == book, UserValueRows.recordID(logical: logical, device: device) == id,
+            let raw = row["raw_bytes"] as Data?, DataIdentity.sha(raw) == (row["digest"] as String),
+            let reference = String(data: raw, encoding: .utf8),
+            let head = try? UserSyncJSON.storedValue(reference, key: logical),
+            let cover = try? JSONDecoder().decode(UserValueRows.Cover?.self, from: Data(head.value.utf8)),
+            (try? parseSha256(value: cover.sha256)) == cover.sha256
+        else { return nil }
         return try wrappedMissingCover(reference, logical: logical, device: device)
     }
 
@@ -218,46 +241,56 @@ public enum FixedValueCloudRows {
         return .init(logical: logical, device: device, payload: payload, cover: nil, creationValue: false)
     }
 
-    static func receiveMissingCover(_ db: Database, _ record: CloudInboxRows.Record,
-                                    verifying: Bool) throws -> Bool {
+    static func receiveMissingCover(
+        _ db: Database, _ record: CloudInboxRows.Record,
+        verifying: Bool
+    ) throws -> Bool {
         guard record.type == Family.cover.rawValue, let payload = record.payload,
-              let missing = try? JSONDecoder().decode(MissingCover.self, from: Data(payload.utf8))
+            let missing = try? JSONDecoder().decode(MissingCover.self, from: Data(payload.utf8))
         else { return false }
         guard missing.missingCoverVersion == 1, record.assets.isEmpty,
-              let id = record.id, let logical = record.logical, let device = record.device,
-              let userKey = try? UserValueRows.Key(logical), userKey.kind == .cover,
-              let book = userKey.book, (try? parseSha256(value: book)) == book,
-              logical == userKey.logical, record.name == key(.cover, id: id).name,
-              id == UserValueRows.recordID(logical: logical, device: device)
+            let id = record.id, let logical = record.logical, let device = record.device,
+            let userKey = try? UserValueRows.Key(logical), userKey.kind == .cover,
+            let book = userKey.book, (try? parseSha256(value: book)) == book,
+            logical == userKey.logical, record.name == key(.cover, id: id).name,
+            id == UserValueRows.recordID(logical: logical, device: device)
         else { throw UserSyncCompatibilityError() }
         let head = try UserSyncJSON.storedValue(missing.reference, key: logical)
         guard let cover = try JSONDecoder().decode(UserValueRows.Cover?.self, from: Data(head.value.utf8)),
-              (try? parseSha256(value: cover.sha256)) == cover.sha256 else { throw UserSyncCompatibilityError() }
+            (try? parseSha256(value: cover.sha256)) == cover.sha256
+        else { throw UserSyncCompatibilityError() }
         let route = key(.cover, id: id)
         if try CloudTransportRows.deletionPending(db, route) { return true }
         if !verifying, try CloudTransportRows.awaitingVerification(db, route) { return true }
         if let prior = try missingCoverBarrier(db, name: record.name, id: id, logical: logical),
-           blocks(head, behind: prior) { return true }
+            blocks(head, behind: prior)
+        {
+            return true
+        }
         // The sender already has this incomplete candidate in its durable
         // asset table. Don't turn its own echo into a competing barrier.
         if let local = try material(db, .cover, id: id) {
-            let status = try String.fetchOne(db, sql: """
-               SELECT availability FROM usr.cover_asset WHERE asset_id=?
-               """, arguments: [UserValueRows.assetID(cover.id, sha: cover.sha256)])
+            let status = try String.fetchOne(
+                db,
+                sql: """
+                    SELECT availability FROM usr.cover_asset WHERE asset_id=?
+                    """, arguments: [UserValueRows.assetID(cover.id, sha: cover.sha256)])
             let previous = try UserSyncJSON.storedValue(local.payload, key: logical)
             if (local.payload == missing.reference && (status == "missing" || status == "available"))
-                || blocks(head, behind: previous) {
+                || blocks(head, behind: previous)
+            {
                 try CloudTransportRows.recordPresent(db, route, businessID: id, systemFields: record.systemFields)
                 return true
             }
         }
         try removeCloudIsolation(db, family: .cover, name: record.name, id: id)
         let raw = Data(missing.reference.utf8)
-        try db.execute(sql: """
-            INSERT INTO usr.quarantined_record(partition,source,source_id,source_type,record_id,book_key,logical_key,
-                device_id,schema_version,raw_format,raw_bytes,digest,reason,completeness)
-            VALUES(0,'cloud',?,?,?,?,?,?,1,'missing-cover-v1',?,?,'unavailable-attachment','incomplete')
-            """, arguments: [record.name,Family.cover.rawValue,id,book,logical,device,raw,DataIdentity.sha(raw)])
+        try db.execute(
+            sql: """
+                INSERT INTO usr.quarantined_record(partition,source,source_id,source_type,record_id,book_key,logical_key,
+                    device_id,schema_version,raw_format,raw_bytes,digest,reason,completeness)
+                VALUES(0,'cloud',?,?,?,?,?,?,1,'missing-cover-v1',?,?,'unavailable-attachment','incomplete')
+                """, arguments: [record.name, Family.cover.rawValue, id, book, logical, device, raw, DataIdentity.sha(raw)])
         try userKey.settle(db)
         try CloudTransportRows.recordPresent(db, route, businessID: id, systemFields: record.systemFields)
         return true
@@ -267,11 +300,17 @@ public enum FixedValueCloudRows {
         if family == .cover, let missing = try missingCoverOffer(db, id: id) {
             return .save(missing.digest)
         }
-        if family == .cover, try Bool.fetchOne(db, sql: """
-            SELECT EXISTS(SELECT 1 FROM usr.cover_candidate c LEFT JOIN usr.cover_asset a ON a.asset_id=c.asset_id
-              WHERE c.partition=0 AND c.record_id=? AND c.schema_version=1 AND NOT c.is_empty
-                AND (a.legacy_cover_id IS NULL OR a.availability<>'available'))
-            """, arguments: [id]) == true { return .blocked(.missingAttachment) }
+        if family == .cover,
+            try Bool.fetchOne(
+                db,
+                sql: """
+                    SELECT EXISTS(SELECT 1 FROM usr.cover_candidate c LEFT JOIN usr.cover_asset a ON a.asset_id=c.asset_id
+                      WHERE c.partition=0 AND c.record_id=? AND c.schema_version=1 AND NOT c.is_empty
+                        AND (a.legacy_cover_id IS NULL OR a.availability<>'available'))
+                    """, arguments: [id]) == true
+        {
+            return .blocked(.missingAttachment)
+        }
         guard let value = try material(db, family, id: id), try readable(db, value)
         else { return .blocked(.unrepresented) }
         if let cover = value.cover {
@@ -283,7 +322,8 @@ public enum FixedValueCloudRows {
 
     private static func matchingCoverBytes(_ db: Database, _ cover: UserValueRows.Cover) throws -> Data? {
         guard let bytes = try UserValueRows.coverBytes(db, id: cover.id, sha: cover.sha256),
-              DataIdentity.sha(bytes) == cover.sha256 else { return nil }
+            DataIdentity.sha(bytes) == cover.sha256
+        else { return nil }
         return bytes
     }
 
@@ -298,7 +338,8 @@ public enum FixedValueCloudRows {
             }
             return
         }
-        let explicitlyNew = (previousDigest == nil && value.creationValue && status == deletionReceipt)
+        let explicitlyNew =
+            (previousDigest == nil && value.creationValue && status == deletionReceipt)
             || previousDigest.map { status == freshPrefix + $0 } == true
         try CloudTransportRows.enqueueSave(db, key, businessID: id, digest: digest)
         if explicitlyNew {
@@ -312,23 +353,28 @@ public enum FixedValueCloudRows {
 
     static func queueBookDeletion(_ db: Database, book: String) throws {
         for family in Family.allCases where family.bookOwned {
-            let ids = try String.fetchAll(db, sql: """
-                SELECT record_id FROM usr.\(family.table) WHERE partition=0 AND book_key=?\(family.predicate)
-                """, arguments: [book])
+            let ids = try String.fetchAll(
+                db,
+                sql: """
+                    SELECT record_id FROM usr.\(family.table) WHERE partition=0 AND book_key=?\(family.predicate)
+                    """, arguments: [book])
             for id in ids { try CloudTransportRows.enqueueBookDelete(db, key(family, id: id), businessID: id) }
         }
         // A retained explicit missing cover has no candidate row.
-        let missing = try String.fetchAll(db, sql: """
-            SELECT DISTINCT record_id FROM usr.quarantined_record
-            WHERE partition=0 AND book_key=? AND \(retainedMissingCoverSQL)
-            """, arguments: [book])
+        let missing = try String.fetchAll(
+            db,
+            sql: """
+                SELECT DISTINCT record_id FROM usr.quarantined_record
+                WHERE partition=0 AND book_key=? AND \(retainedMissingCoverSQL)
+                """, arguments: [book])
         for id in missing { try CloudTransportRows.enqueueBookDelete(db, key(.cover, id: id), businessID: id) }
     }
 
     static func didConfirmDeletion(_ db: Database, _ family: Family, sent: CloudTransportRows.Attempt) throws {
         let status = try CloudTransportRows.recordStatus(db, sent.key)
         if let value = try material(db, family, id: sent.businessID),
-           status == waitingPrefix + String(sent.generation) + ":" + value.digest {
+            status == waitingPrefix + String(sent.generation) + ":" + value.digest
+        {
             try CloudTransportRows.enqueueSave(db, sent.key, businessID: sent.businessID, digest: value.digest)
             try setControl(db, sent.key, sent.businessID, freshPrefix + value.digest)
         } else {
@@ -345,19 +391,24 @@ public enum FixedValueCloudRows {
             prepared = .init(attempt: attempt, logical: nil, device: nil, payload: nil, systemFields: nil, attachment: nil)
         case .save(let digest):
             if family == .cover, try !CloudTransportRows.awaitingVerification(db, key), let missing = try missingCoverOffer(db, id: id),
-               missing.digest == digest {
-                return .init(attempt: attempt, logical: missing.logical, device: missing.device, payload: missing.payload,
-                             systemFields: try CloudTransportRows.systemFields(db, key), attachment: nil)
+                missing.digest == digest
+            {
+                return .init(
+                    attempt: attempt, logical: missing.logical, device: missing.device, payload: missing.payload,
+                    systemFields: try CloudTransportRows.systemFields(db, key), attachment: nil)
             }
-            guard try !CloudTransportRows.awaitingVerification(db, key), let value = try material(db, family, id: id), value.digest == digest,
-                  try readable(db, value) else { return nil }
+            guard try !CloudTransportRows.awaitingVerification(db, key), let value = try material(db, family, id: id),
+                value.digest == digest,
+                try readable(db, value)
+            else { return nil }
             var attachment: Data?
             if let cover = value.cover {
                 guard let bytes = try matchingCoverBytes(db, cover) else { return nil }
                 attachment = bytes
             }
-            prepared = .init(attempt: attempt, logical: value.logical, device: value.device, payload: value.payload,
-                             systemFields: try CloudTransportRows.systemFields(db, key), attachment: attachment)
+            prepared = .init(
+                attempt: attempt, logical: value.logical, device: value.device, payload: value.payload,
+                systemFields: try CloudTransportRows.systemFields(db, key), attachment: attachment)
         }
         return prepared
     }
@@ -390,13 +441,19 @@ public enum FixedValueCloudRows {
             return .ignored
         }
 
-        var logical = Set(try String.fetchAll(db, sql: """
-            SELECT logical_key FROM usr.\(family.table) WHERE partition=0 AND record_id=?\(family.predicate)
-            UNION SELECT logical_key FROM usr.quarantined_record WHERE partition=0 AND source='cloud'
-              AND source_type=? AND source_id=? AND record_id=? AND logical_key IS NOT NULL
-            """, arguments: [id,family.rawValue,name,id]))
-        let asset = family == .cover ? try String.fetchOne(db, sql: "SELECT asset_id FROM usr.cover_candidate WHERE partition=0 AND record_id=?",
-                                                            arguments: [id]) : nil
+        var logical = Set(
+            try String.fetchAll(
+                db,
+                sql: """
+                    SELECT logical_key FROM usr.\(family.table) WHERE partition=0 AND record_id=?\(family.predicate)
+                    UNION SELECT logical_key FROM usr.quarantined_record WHERE partition=0 AND source='cloud'
+                      AND source_type=? AND source_id=? AND record_id=? AND logical_key IS NOT NULL
+                    """, arguments: [id, family.rawValue, name, id]))
+        let asset =
+            family == .cover
+            ? try String.fetchOne(
+                db, sql: "SELECT asset_id FROM usr.cover_candidate WHERE partition=0 AND record_id=?",
+                arguments: [id]) : nil
         try db.execute(sql: "DELETE FROM usr.\(family.table) WHERE partition=0 AND record_id=?\(family.predicate)", arguments: [id])
         try removeCloudIsolation(db, family: family, name: name, id: id)
         try CloudTransportRows.applyPeerDeletion(db, key)
@@ -409,9 +466,11 @@ public enum FixedValueCloudRows {
 
     static func rebuildOutbox(_ db: Database) throws {
         for family in Family.allCases {
-            let ids = try String.fetchAll(db, sql: """
-                SELECT record_id FROM usr.\(family.table) WHERE partition=0 AND schema_version=1\(family.predicate)
-                """)
+            let ids = try String.fetchAll(
+                db,
+                sql: """
+                    SELECT record_id FROM usr.\(family.table) WHERE partition=0 AND schema_version=1\(family.predicate)
+                    """)
             for id in ids {
                 guard let value = try material(db, family, id: id), try readable(db, value) else { continue }
                 try CloudTransportRows.enqueueSave(db, key(family, id: id), businessID: id, digest: value.digest)
@@ -422,11 +481,13 @@ public enum FixedValueCloudRows {
     private static func readable(_ db: Database, _ value: Material) throws -> Bool {
         do {
             let key = try UserValueRows.Key(value.logical)
-            if key.kind == .opened { try ReadingPositionRows.requireFormalOpenedReadable(db, book: key.member) }
-            else { try UserValueRows.requireReadable(db, key) }
+            if key.kind == .opened {
+                try ReadingPositionRows.requireFormalOpenedReadable(db, book: key.member)
+            } else {
+                try UserValueRows.requireReadable(db, key)
+            }
             return true
-        }
-        catch is UserSyncCompatibilityError { return false }
+        } catch is UserSyncCompatibilityError { return false }
     }
 
     private static func setControl(_ db: Database, _ key: CloudTransportRows.Key, _ id: String, _ status: String) throws {

@@ -31,7 +31,9 @@ struct ReaderSheetConfiguration: UIViewControllerRepresentable {
     var selectionChanged: (Bool) -> Void
 
     func makeUIViewController(context: Context) -> Controller {
-        let controller = Controller(); reference.controller = controller; return controller
+        let controller = Controller()
+        reference.controller = controller
+        return controller
     }
     func updateUIViewController(_ controller: Controller, context: Context) {
         controller.configuration = self
@@ -80,16 +82,26 @@ struct ReaderSheetConfiguration: UIViewControllerRepresentable {
         }
         private enum Mode: Equatable { case compact, expandable, listening, voices, task, resizableTask, annotationDetails }
 
-        override func loadView() { view = UIView(); view.isUserInteractionEnabled = false }
-        override func didMove(toParent parent: UIViewController?) { super.didMove(toParent: parent); configure() }
+        override func loadView() {
+            view = UIView()
+            view.isUserInteractionEnabled = false
+        }
+        override func didMove(toParent parent: UIViewController?) {
+            super.didMove(toParent: parent)
+            configure()
+        }
         override func viewWillAppear(_ animated: Bool) {
-            super.viewWillAppear(animated); configure()
+            super.viewWillAppear(animated)
+            configure()
         }
         override func viewDidLayoutSubviews() {
-            super.viewDidLayoutSubviews(); configure()
+            super.viewDidLayoutSubviews()
+            configure()
         }
         override func viewDidAppear(_ animated: Bool) {
-            super.viewDidAppear(animated); appeared = true; configure()
+            super.viewDidAppear(animated)
+            appeared = true
+            configure()
         }
         override func viewDidDisappear(_ animated: Bool) {
             super.viewDidDisappear(animated)
@@ -97,7 +109,10 @@ struct ReaderSheetConfiguration: UIViewControllerRepresentable {
         }
 
         private func sampleListeningHeight(_ enabled: Bool) {
-            guard enabled else { stopSamplingListeningHeight(); return }
+            guard enabled else {
+                stopSamplingListeningHeight()
+                return
+            }
             guard displayLink == nil else { return }
             let link = CADisplayLink(target: self, selector: #selector(readListeningHeight))
             link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
@@ -107,7 +122,8 @@ struct ReaderSheetConfiguration: UIViewControllerRepresentable {
 
         @objc private func readListeningHeight() {
             guard let configuration, configuration.listeningPage != nil, let window = view.window,
-                  let visible = view.layer.presentation() else { return }
+                let visible = view.layer.presentation()
+            else { return }
             let transition = configuration.currentListeningTransition()
             if case .stopping = transition { return }
             guard !configuration.dismissing, sheet?.presentedViewController.isBeingDismissed != true else { return }
@@ -162,72 +178,89 @@ struct ReaderSheetConfiguration: UIViewControllerRepresentable {
             guard !applying, let configuration, !configuration.dismissing else { return }
             if case .stopping = configuration.currentListeningTransition() { return }
             guard let owner = ReaderNativeLayerRegistry.presentedRoot(containing: self),
-                  !owner.isBeingDismissed, let sheet = owner.sheetPresentationController else { return }
+                !owner.isBeingDismissed, let sheet = owner.sheetPresentationController
+            else { return }
             if configuration.scope.registry.origin(for: owner) != configuration.scope.origin {
                 configuration.scope.attach(owner)
             }
             applying = true
             defer { applying = false }
-            if self.sheet !== sheet { detach(); self.sheet = sheet; mode = nil }
-            if sheet.delegate !== self { forwardedDelegate = sheet.delegate; sheet.delegate = self }
-            if appeared { confirmInstallation() }
-            let next: Mode = switch configuration.taskID {
-            case "ai": .resizableTask
-            case "annotationDetails": .annotationDetails
-            case .some: .task
-            case nil:
-                switch configuration.listeningPage {
-                case .voices: .voices
-                case .controls: configuration.expanded && configuration.holdsVoiceHeight ? .voices : .listening
-                case nil: configuration.canExpand ? .expandable : .compact
-                }
+            if self.sheet !== sheet {
+                detach()
+                self.sheet = sheet
+                mode = nil
             }
+            if sheet.delegate !== self {
+                forwardedDelegate = sheet.delegate
+                sheet.delegate = self
+            }
+            if appeared { confirmInstallation() }
+            let next: Mode =
+                switch configuration.taskID {
+                case "ai": .resizableTask
+                case "annotationDetails": .annotationDetails
+                case .some: .task
+                case nil:
+                    switch configuration.listeningPage {
+                    case .voices: .voices
+                    case .controls: configuration.expanded && configuration.holdsVoiceHeight ? .voices : .listening
+                    case nil: configuration.canExpand ? .expandable : .compact
+                    }
+                }
             sampleListeningHeight(configuration.listeningPage != nil)
             let large = next == .task || ((next == .expandable || next == .listening || next == .voices) && configuration.expanded)
             let changedMode = mode != next
-            let changedHeight = abs(resolverHeight - configuration.height) > 1
+            let changedHeight =
+                abs(resolverHeight - configuration.height) > 1
                 || (next == .listening && abs(listeningHeight - configuration.listeningHeight) > 1)
             let isListening = next == .listening || next == .voices
-            let changedSelection = isListening
+            let changedSelection =
+                isListening
                 ? listeningExpansion != large
                 : next != .resizableTask && requestedLarge != large
             guard changedMode || changedHeight || changedSelection else { return }
             let first = mode == nil
-            mode = next; requestedLarge = large
+            mode = next
+            requestedLarge = large
             listeningExpansion = isListening ? large : nil
             let changes = {
                 self.resolverHeight = configuration.height
                 self.listeningHeight = configuration.listeningHeight
                 if changedMode {
-                    sheet.detents = switch next {
-                    case .resizableTask: [.medium(), .large()]
-                    case .annotationDetails: [self.annotation]
-                    case .compact: [self.compact]
-                    case .listening: [self.compact, self.listening]
-                    case .expandable, .voices, .task: [self.compact, .large()]
-                    }
-                    sheet.largestUndimmedDetentIdentifier = next == .task || next == .annotationDetails || next == .resizableTask
+                    sheet.detents =
+                        switch next {
+                        case .resizableTask: [.medium(), .large()]
+                        case .annotationDetails: [self.annotation]
+                        case .compact: [self.compact]
+                        case .listening: [self.compact, self.listening]
+                        case .expandable, .voices, .task: [self.compact, .large()]
+                        }
+                    sheet.largestUndimmedDetentIdentifier =
+                        next == .task || next == .annotationDetails || next == .resizableTask
                         ? nil : Self.compactID
                     sheet.prefersScrollingExpandsWhenScrolledToEdge = false
                     sheet.prefersGrabberVisible = true
                     sheet.preferredCornerRadius = 32
                 }
                 if changedMode || changedSelection {
-                    let selected: UISheetPresentationController.Detent.Identifier = switch next {
-                    case .resizableTask: .medium
-                    case .annotationDetails: Self.annotationID
-                    case .listening: large ? Self.listeningID : Self.compactID
-                    default: large ? .large : Self.compactID
-                    }
+                    let selected: UISheetPresentationController.Detent.Identifier =
+                        switch next {
+                        case .resizableTask: .medium
+                        case .annotationDetails: Self.annotationID
+                        case .listening: large ? Self.listeningID : Self.compactID
+                        default: large ? .large : Self.compactID
+                        }
                     if !isListening || sheet.selectedDetentIdentifier != selected { sheet.selectedDetentIdentifier = selected }
                 }
                 if !isListening || changedHeight { sheet.invalidateDetents() }
             }
-            if first || (isListening && !changedMode && !changedSelection) { changes() }
-            else { sheet.animateChanges(changes) }
+            if first || (isListening && !changedMode && !changedSelection) { changes() } else { sheet.animateChanges(changes) }
         }
         func resize(to height: CGFloat, listeningStart: UUID?, alongside: () -> Void) {
-            guard let sheet, mode != nil, !sheet.presentedViewController.isBeingDismissed else { alongside(); return }
+            guard let sheet, mode != nil, !sheet.presentedViewController.isBeingDismissed else {
+                alongside()
+                return
+            }
             // A native invalidation can lay out this child synchronously,
             // before SwiftUI sends the updated configuration. Do not let that
             // re-enter configure() with the previous height.
@@ -247,7 +280,8 @@ struct ReaderSheetConfiguration: UIViewControllerRepresentable {
             stopSamplingListeningHeight()
             maximumDetentHeight = nil
             if let sheet, sheet.delegate === self { sheet.delegate = forwardedDelegate }
-            sheet = nil; forwardedDelegate = nil
+            sheet = nil
+            forwardedDelegate = nil
         }
         func sheetPresentationControllerDidChangeSelectedDetentIdentifier(_ sheetPresentationController: UISheetPresentationController) {
             if !applying, mode != .resizableTask, mode != .annotationDetails {

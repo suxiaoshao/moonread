@@ -16,10 +16,17 @@ public struct LoadingActivity: View {
     var waitingLabel: LocalizedStringKey = "正在准备"
     var delay: Duration? = nil
 
-    public init(size: CGFloat = 24, fullPage: Bool = false, fraction: Double? = nil, showsValue: Bool = false,
-                progressLabel: LocalizedStringKey = "正文准备进度", waitingLabel: LocalizedStringKey = "正在准备", delay: Duration? = nil) {
-        self.size = size; self.fullPage = fullPage; self.fraction = fraction; self.showsValue = showsValue
-        self.progressLabel = progressLabel; self.waitingLabel = waitingLabel; self.delay = delay
+    public init(
+        size: CGFloat = 24, fullPage: Bool = false, fraction: Double? = nil, showsValue: Bool = false,
+        progressLabel: LocalizedStringKey = "正文准备进度", waitingLabel: LocalizedStringKey = "正在准备", delay: Duration? = nil
+    ) {
+        self.size = size
+        self.fullPage = fullPage
+        self.fraction = fraction
+        self.showsValue = showsValue
+        self.progressLabel = progressLabel
+        self.waitingLabel = waitingLabel
+        self.delay = delay
     }
     @Environment(\.theme) private var theme
     public var body: some View {
@@ -72,7 +79,11 @@ public struct DeferredLoading<Content: View>: View {
             .task(id: delay) {
                 elapsed = false
                 guard delay != .zero else { return }
-                do { try await Task.sleep(for: delay); try Task.checkCancellation(); elapsed = true } catch { }
+                do {
+                    try await Task.sleep(for: delay)
+                    try Task.checkCancellation()
+                    elapsed = true
+                } catch {}
             }
             .onDisappear { elapsed = false }
     }
@@ -98,7 +109,10 @@ public struct PageLoadingOverlay: ViewModifier {
     var label: LocalizedStringKey = "正在加载"
     var immediate = false
     public init(request: UUID?, hasContent: Bool, label: LocalizedStringKey = "正在加载", immediate: Bool = false) {
-        self.request = request; self.hasContent = hasContent; self.label = label; self.immediate = immediate
+        self.request = request
+        self.hasContent = hasContent
+        self.label = label
+        self.immediate = immediate
     }
     @Environment(\.theme) private var theme
     @State private var delayedRequest: UUID?
@@ -110,10 +124,10 @@ public struct PageLoadingOverlay: ViewModifier {
                 ZStack {
                     if presented && !hasContent {
                         PageSpinner(label: label)
-                        .accessibilityHidden(request == nil)
-                        .accessibilityIdentifier("page-loading")
-                        .transition(.opacity)
-                        .zIndex(1)
+                            .accessibilityHidden(request == nil)
+                            .accessibilityIdentifier("page-loading")
+                            .transition(.opacity)
+                            .zIndex(1)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -129,16 +143,16 @@ public struct PageLoadingOverlay: ViewModifier {
                     }
                 }
             }
-        .task(id: request) {
-            delayedRequest = nil
-            guard let request else { return }
-            do {
-                try await Task.sleep(for: LoadingTiming.inlineDelay)
-                try Task.checkCancellation()
-                delayedRequest = request
-            } catch { }
-        }
-        .onDisappear { delayedRequest = nil }
+            .task(id: request) {
+                delayedRequest = nil
+                guard let request else { return }
+                do {
+                    try await Task.sleep(for: LoadingTiming.inlineDelay)
+                    try Task.checkCancellation()
+                    delayedRequest = request
+                } catch {}
+            }
+            .onDisappear { delayedRequest = nil }
     }
 
     private var inlineIndicator: some View {

@@ -1,18 +1,20 @@
+import Foundation
+import MoonreadCoreBindings
 import MoonreadData
 import MoonreadDataTypes
-import MoonreadCoreBindings
-import Foundation
 
 extension AppDataService {
     func bookInformation(_ target: BookTarget, fileID: String?, includeRecordSource: Bool) async throws
-        -> (LibraryEntry?, BookDetailsResult) {
+        -> (LibraryEntry?, BookDetailsResult)
+    {
         try await fixedReaderRead {
             try $0.bookInformation(target, fileID: fileID, includeRecordSource: includeRecordSource).resolved()
         }
     }
 
     func bookInformationUpdates(_ target: BookTarget, fileID: String?, includeRecordSource: Bool) throws
-        -> AsyncThrowingStream<BookInformationRead.Update, Error> {
+        -> AsyncThrowingStream<BookInformationRead.Update, Error>
+    {
         try relationalUserIndex().bookInformationUpdates(target, fileID: fileID, includeRecordSource: includeRecordSource)
     }
 }

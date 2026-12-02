@@ -1,7 +1,7 @@
-import MoonreadDataTypes
-import MoonreadCoreBindings
-import SwiftUI
 import Charts
+import MoonreadCoreBindings
+import MoonreadDataTypes
+import SwiftUI
 
 /// The selected range's day-level rhythm: seven daily bars, a month calendar,
 /// a year's monthly bars, or all-time monthly or yearly bars.
@@ -17,10 +17,17 @@ struct StatisticsRhythm: View {
     private let allByMonth: Bool
     @State private var selectedBucket: Int64?
 
-    init(period: StatisticsPeriod, bounds: ClosedRange<Int64>, days: [StatisticsDay], today: Int64,
-         book: ReadingKey?, theme: StatisticsAppearance, open: @escaping (StatisticsDayRoute) -> Void) {
-        self.period = period; self.bounds = bounds; self.days = days
-        self.today = today; self.book = book; self.theme = theme; self.open = open
+    init(
+        period: StatisticsPeriod, bounds: ClosedRange<Int64>, days: [StatisticsDay], today: Int64,
+        book: ReadingKey?, theme: StatisticsAppearance, open: @escaping (StatisticsDayRoute) -> Void
+    ) {
+        self.period = period
+        self.bounds = bounds
+        self.days = days
+        self.today = today
+        self.book = book
+        self.theme = theme
+        self.open = open
         let years = period == .all ? StatisticsBuckets.years(days, today: today) : []
         allByMonth = years.count == 1
         switch period {
@@ -30,7 +37,9 @@ struct StatisticsRhythm: View {
         case .all:
             if let year = years.first, allByMonth {
                 buckets = StatisticsBuckets.months(days, year: year.first...year.last, today: today)
-            } else { buckets = years }
+            } else {
+                buckets = years
+            }
         }
     }
 
@@ -42,14 +51,17 @@ struct StatisticsRhythm: View {
     @ViewBuilder private var chart: some View {
         switch period {
         case .recent:
-            StatisticsBarChart(buckets: buckets, today: today, theme: theme, label: { $0.first == today ? String(localized: "今天") : StatisticsDates.format($0.first, template: "EE") },
-                               accessibilityLabel: { StatisticsDates.dateLabel($0.first, full: true) },
-                               open: { bucket in if bucket.durationMs > 0 { open(StatisticsDayRoute(day: bucket.first, book: book)) } })
+            StatisticsBarChart(
+                buckets: buckets, today: today, theme: theme,
+                label: { $0.first == today ? String(localized: "今天") : StatisticsDates.format($0.first, template: "EE") },
+                accessibilityLabel: { StatisticsDates.dateLabel($0.first, full: true) },
+                open: { bucket in if bucket.durationMs > 0 { open(StatisticsDayRoute(day: bucket.first, book: book)) } })
         case .month:
             ReadingCalendarChart(days: days, month: bounds, today: today, theme: theme) { open(StatisticsDayRoute(day: $0, book: book)) }
         case .year:
-            StatisticsBarChart(buckets: buckets, today: today, theme: theme, slots: 12, label: { StatisticsDates.format($0.first, template: "MMM") },
-                               accessibilityLabel: { StatisticsDates.format($0.first, template: "yMMMM") })
+            StatisticsBarChart(
+                buckets: buckets, today: today, theme: theme, slots: 12, label: { StatisticsDates.format($0.first, template: "MMM") },
+                accessibilityLabel: { StatisticsDates.format($0.first, template: "yMMMM") })
         case .all:
             VStack(alignment: .leading, spacing: 12) {
                 if let selection = buckets.first(where: { $0.first == selectedBucket }) {
@@ -59,10 +71,11 @@ struct StatisticsRhythm: View {
                 } else {
                     Text("各年阅读时长")
                 }
-                StatisticsBarChart(buckets: buckets, today: today, theme: theme, slots: allByMonth ? 12 : nil,
-                                   label: { StatisticsDates.format($0.first, template: allByMonth ? "MMM" : "y") },
-                                   accessibilityLabel: bucketDate, selectable: true, selected: selectedBucket,
-                                   open: { selectedBucket = selectedBucket == $0.first ? nil : $0.first })
+                StatisticsBarChart(
+                    buckets: buckets, today: today, theme: theme, slots: allByMonth ? 12 : nil,
+                    label: { StatisticsDates.format($0.first, template: allByMonth ? "MMM" : "y") },
+                    accessibilityLabel: bucketDate, selectable: true, selected: selectedBucket,
+                    open: { selectedBucket = selectedBucket == $0.first ? nil : $0.first })
             }.font(.subheadline)
         }
     }
@@ -89,11 +102,16 @@ private struct StatisticsBarChart: View {
     private func bucket(_ key: String) -> StatisticsBucket? { buckets.first { String($0.first) == key } }
     var body: some View {
         Chart(buckets) { bucket in
-            BarMark(x: .value(String(localized: "日期"), String(bucket.first)), y: .value(String(localized: "阅读分钟"), Double(bucket.durationMs) / 60_000), width: .ratio(0.6))
-                .foregroundStyle(Color(uiColor: theme.accent).opacity(
+            BarMark(
+                x: .value(String(localized: "日期"), String(bucket.first)),
+                y: .value(String(localized: "阅读分钟"), Double(bucket.durationMs) / 60_000), width: .ratio(0.6)
+            )
+            .foregroundStyle(
+                Color(uiColor: theme.accent).opacity(
                     (selectable ? bucket.first == selected : bucket.last == today) ? 1 : 0.18
-                ))
-                .cornerRadius(5)
+                )
+            )
+            .cornerRadius(5)
         }
         .chartXScale(domain: keys)
         .chartYScale(domain: 0...(StatisticsDates.axisSteps(maximum).last ?? maximum))
@@ -119,8 +137,9 @@ private struct StatisticsBarChart: View {
                         let plot = geometry[frame]
                         let x = location.x - plot.minX
                         guard x >= 0, x < plot.width,
-                              let key = proxy.value(atX: x, as: String.self),
-                              let bucket = bucket(key) else { return }
+                            let key = proxy.value(atX: x, as: String.self),
+                            let bucket = bucket(key)
+                        else { return }
                         open(bucket)
                     }
                 }
@@ -178,28 +197,37 @@ private struct ReadingCalendarChart: View {
     var body: some View {
         Chart(cells) { cell in
             let place = position(cell.first)
-            RectangleMark(xStart: .value(String(localized: "星期"), Double(place.column) - 0.43), xEnd: .value(String(localized: "星期"), Double(place.column) + 0.43),
-                          yStart: .value(String(localized: "周"), Double(place.row) - 0.43), yEnd: .value(String(localized: "周"), Double(place.row) + 0.43))
-                .foregroundStyle(fill(cell))
-                .cornerRadius(4)
-                .annotation(position: .overlay) {
-                    Text("\(cell.first - first + 1)").font(.caption).fontWeight(cell.first == today ? .bold : .regular)
-                        .foregroundStyle(ink(cell))
-                }
+            RectangleMark(
+                xStart: .value(String(localized: "星期"), Double(place.column) - 0.43),
+                xEnd: .value(String(localized: "星期"), Double(place.column) + 0.43),
+                yStart: .value(String(localized: "周"), Double(place.row) - 0.43),
+                yEnd: .value(String(localized: "周"), Double(place.row) + 0.43)
+            )
+            .foregroundStyle(fill(cell))
+            .cornerRadius(4)
+            .annotation(position: .overlay) {
+                Text("\(cell.first - first + 1)").font(.caption).fontWeight(cell.first == today ? .bold : .regular)
+                    .foregroundStyle(ink(cell))
+            }
         }
         .chartXScale(domain: -0.5...6.5)
         .chartYScale(domain: -0.5...(Double(rows) - 0.5), range: .plotDimension(startPadding: 0, endPadding: 0))
         .chartYAxis(.hidden).chartXAxis {
             AxisMarks(position: .top, values: Array(0...6)) { value in
-                AxisValueLabel { if let value = value.as(Int.self) { Text(Calendar.current.veryShortStandaloneWeekdaySymbols[(value + Calendar.current.firstWeekday - 1) % 7]) } }
+                AxisValueLabel {
+                    if let value = value.as(Int.self) {
+                        Text(Calendar.current.veryShortStandaloneWeekdaySymbols[(value + Calendar.current.firstWeekday - 1) % 7])
+                    }
+                }
             }
         }
         .chartOverlay { proxy in
             GeometryReader { geometry in
                 Rectangle().fill(.clear).contentShape(Rectangle()).onTapGesture { location in
                     guard let frame = proxy.plotFrame,
-                          let x = proxy.value(atX: location.x - geometry[frame].origin.x, as: Double.self),
-                          let y = proxy.value(atY: location.y - geometry[frame].origin.y, as: Double.self) else { return }
+                        let x = proxy.value(atX: location.x - geometry[frame].origin.x, as: Double.self),
+                        let y = proxy.value(atY: location.y - geometry[frame].origin.y, as: Double.self)
+                    else { return }
                     let day = first + Int64((rows - 1 - Int(y.rounded())) * 7 + Int(x.rounded()) - shift)
                     if month.contains(day), day <= today, cells.first(where: { $0.first == day })?.durationMs ?? 0 > 0 { open(day) }
                 }

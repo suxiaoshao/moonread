@@ -1,7 +1,7 @@
-import MoonreadDataTypes
-import MoonreadSettings
 import AppIntents
 import Foundation
+import MoonreadDataTypes
+import MoonreadSettings
 import UniformTypeIdentifiers
 
 /// Whole-library reading data for Shortcuts. Where the file goes (Files, a server,
@@ -12,8 +12,7 @@ struct ExportReadingDataIntent: AppIntent {
 
     @MainActor func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
         let data: Data
-        do { data = try await AppDataService.shared.shortcutReadingBackup() }
-        catch { throw ShortcutReadingDataError(error) }
+        do { data = try await AppDataService.shared.shortcutReadingBackup() } catch { throw ShortcutReadingDataError(error) }
         return .result(value: IntentFile(data: data, filename: "Moonread.moonread-backup", type: .moonreadBackup))
     }
 }
@@ -28,7 +27,8 @@ struct ImportReadingDataIntent: AppIntent {
     static var parameterSummary: some ParameterSummary { Summary("导入 \(\.$file) 到月读阅读数据") }
 
     @MainActor func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("shortcut-import-" + UUID().uuidString, isDirectory: true)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "shortcut-import-" + UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let record: ShortcutBackupImportRecord
         do {

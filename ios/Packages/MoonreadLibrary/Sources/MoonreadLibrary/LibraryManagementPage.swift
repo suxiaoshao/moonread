@@ -17,11 +17,13 @@ public struct LibraryManagementPage<ReferenceRow: View, ShelfRow: View>: View {
     let referenceRow: (ShelfReference) -> ReferenceRow
     let shelfRow: (LibraryShelf, ManagedShelfRow) -> ShelfRow
 
-    public init(automaticIndex: Binding<Bool>, shelves: [LibraryShelf], references: [ShelfReference],
-                loading: UUID?, immediate: Bool, processingFiles: Bool, refresh: @escaping () async -> Void, add: @escaping () -> Void,
-                remove: @escaping (LibraryShelf) -> Void, open: @escaping (LibraryShelf) -> Void,
-                @ViewBuilder referenceRow: @escaping (ShelfReference) -> ReferenceRow,
-                @ViewBuilder shelfRow: @escaping (LibraryShelf, ManagedShelfRow) -> ShelfRow) {
+    public init(
+        automaticIndex: Binding<Bool>, shelves: [LibraryShelf], references: [ShelfReference],
+        loading: UUID?, immediate: Bool, processingFiles: Bool, refresh: @escaping () async -> Void, add: @escaping () -> Void,
+        remove: @escaping (LibraryShelf) -> Void, open: @escaping (LibraryShelf) -> Void,
+        @ViewBuilder referenceRow: @escaping (ShelfReference) -> ReferenceRow,
+        @ViewBuilder shelfRow: @escaping (LibraryShelf, ManagedShelfRow) -> ShelfRow
+    ) {
         _automaticIndex = automaticIndex
         self.shelves = shelves
         self.references = references
@@ -37,14 +39,19 @@ public struct LibraryManagementPage<ReferenceRow: View, ShelfRow: View>: View {
     }
     @Environment(\.theme) private var theme
     public var body: some View {
-        ThemedGroupedList(sections: managementSections, theme: theme,
-                          topInset: LayoutTokens.content,
-                          refresh: refresh)
+        ThemedGroupedList(
+            sections: managementSections, theme: theme,
+            topInset: LayoutTokens.content,
+            refresh: refresh
+        )
         .underNavigationBar()
         .themedPage()
         .navigationTitle("书架管理").navigationBarTitleDisplayMode(.inline)
-        .modifier(PageLoadingOverlay(request: loading,
-                                     hasContent: !shelves.isEmpty, label: "正在加载书架", immediate: immediate))
+        .modifier(
+            PageLoadingOverlay(
+                request: loading,
+                hasContent: !shelves.isEmpty, label: "正在加载书架", immediate: immediate)
+        )
         .modifier(LibraryFileActivity(active: processingFiles))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -55,34 +62,47 @@ public struct LibraryManagementPage<ReferenceRow: View, ShelfRow: View>: View {
     }
     private var managementSections: [ThemedGroupedList.Section] {
         var result: [ThemedGroupedList.Section] = [
-            .init(id: "index", title: String(localized: "索引", table: "FullIndex"), rows: [
-                .init("automaticFullIndex") {
-                    Toggle(isOn: $automaticIndex) {
-                        Text("新加入的书自动建立索引", tableName: "FullIndex")
-                    }.accessibilityIdentifier("automaticFullIndex")
-                }
-            ])
+            .init(
+                id: "index", title: String(localized: "索引", table: "FullIndex"),
+                rows: [
+                    .init("automaticFullIndex") {
+                        Toggle(isOn: $automaticIndex) {
+                            Text("新加入的书自动建立索引", tableName: "FullIndex")
+                        }.accessibilityIdentifier("automaticFullIndex")
+                    }
+                ])
         ]
         if !references.isEmpty {
-            result.append(.init(id: "references", title: String(localized: "你之前添加过这些书架", table: "ShelfRecovery"),
-                                footer: String(localized: "重新选择原来的文件夹，即可恢复对此书架的访问。"),
-                                rows: references.map { reference in
-                .init("reference-" + reference.id) {
-                    referenceRow(reference)
-                }
-            }))
+            result.append(
+                .init(
+                    id: "references", title: String(localized: "你之前添加过这些书架", table: "ShelfRecovery"),
+                    footer: String(localized: "重新选择原来的文件夹，即可恢复对此书架的访问。"),
+                    rows: references.map { reference in
+                        .init("reference-" + reference.id) {
+                            referenceRow(reference)
+                        }
+                    }))
         }
-        result.append(.init(id: "shelves", rows: shelves.map { shelf in
-            let actions: [ThemedGroupedList.Action] = shelf.builtin ? [] : [
-                .init(title: String(localized: "移除"), symbol: "minus.circle", destructive: true,
-                      perform: { remove(shelf) })
-            ]
-            return .init("shelf-" + shelf.id,
-                         action: shelf.error == nil ? { open(shelf) } : nil,
-                         disclosure: shelf.error == nil, actions: actions, allowsFullSwipe: false) {
-                shelfRow(shelf, ManagedShelfRow(shelf: shelf))
-            }
-        }))
+        result.append(
+            .init(
+                id: "shelves",
+                rows: shelves.map { shelf in
+                    let actions: [ThemedGroupedList.Action] =
+                        shelf.builtin
+                        ? []
+                        : [
+                            .init(
+                                title: String(localized: "移除"), symbol: "minus.circle", destructive: true,
+                                perform: { remove(shelf) })
+                        ]
+                    return .init(
+                        "shelf-" + shelf.id,
+                        action: shelf.error == nil ? { open(shelf) } : nil,
+                        disclosure: shelf.error == nil, actions: actions, allowsFullSwipe: false
+                    ) {
+                        shelfRow(shelf, ManagedShelfRow(shelf: shelf))
+                    }
+                }))
         return result
     }
 }
@@ -100,8 +120,10 @@ public struct ManagedShelfRow: View {
                 if shelf.error != nil {
                     Text("需要重新连接").font(.footnote).foregroundStyle(Color(uiColor: theme.destructive))
                 } else {
-                    Text("\(shelf.bookCount) 本 · \(shelf.location == "icloud" ? "iCloud Drive" : shelf.builtin ? String(localized: "本机") : String(localized: "文件夹"))")
-                        .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
+                    Text(
+                        "\(shelf.bookCount) 本 · \(shelf.location == "icloud" ? "iCloud Drive" : shelf.builtin ? String(localized: "本机") : String(localized: "文件夹"))"
+                    )
+                    .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
                 }
             }
         } icon: {

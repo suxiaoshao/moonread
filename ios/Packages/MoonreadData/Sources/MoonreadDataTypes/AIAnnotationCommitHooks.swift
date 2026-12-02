@@ -11,8 +11,10 @@ public struct AIAnnotationCommitTicket {
 }
 
 public struct AIAnnotationCommitHooks {
-    public init(begin: @escaping @MainActor () throws -> AIAnnotationCommitTicket,
-                saved: @escaping @MainActor () -> Void, finish: @escaping @MainActor (AIAnnotationCommitTicket) -> Void) {
+    public init(
+        begin: @escaping @MainActor () throws -> AIAnnotationCommitTicket,
+        saved: @escaping @MainActor () -> Void, finish: @escaping @MainActor (AIAnnotationCommitTicket) -> Void
+    ) {
         self.begin = begin
         self.saved = saved
         self.finish = finish

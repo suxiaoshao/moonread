@@ -1,6 +1,6 @@
-import MoonreadCoreBindings
 import AISDKProvider
 import Foundation
+import MoonreadCoreBindings
 
 /// Display names already established by earlier committed tools within this turn.
 struct AIToolRequestNames: Equatable {
@@ -31,7 +31,8 @@ struct AIToolRequestNames: Equatable {
 
         func record(_ item: AIProcessItem) {
             guard let output = item.output,
-                  ["ok", "partial"].contains(output.object["status"]?.string ?? "") else { return }
+                ["ok", "partial"].contains(output.object["status"]?.string ?? "")
+            else { return }
             let data = output.object["data"] ?? .null
             let rows = data.object["items"]?.array ?? []
             switch item.name {
@@ -49,7 +50,9 @@ struct AIToolRequestNames: Equatable {
                 // A single mark arrives in items; older single-mark results were the data itself.
                 for mark in data.object["items"] == nil ? [data] : rows {
                     let fields = mark.object
-                    remember(fields["markRef"]?.string, AIToolResultDetails.snippet(fields["noteText"]?.string ?? fields["note"]?.string ?? fields["excerpt"]?.string))
+                    remember(
+                        fields["markRef"]?.string,
+                        AIToolResultDetails.snippet(fields["noteText"]?.string ?? fields["note"]?.string ?? fields["excerpt"]?.string))
                     for variant in fields["variants"]?.array ?? [] {
                         remember(variant.object["variantRef"]?.string, AIToolResultDetails.snippet(variant.object["noteSnippet"]?.string))
                     }
@@ -93,8 +96,9 @@ struct AIToolRequestNames: Equatable {
             for ref in values { names.references[ref] = history[ref] }
             let books = input["bookRefs"]?.array ?? []
             if let book = input["bookRef"]?.string ?? (books.count == 1 ? books.first?.string : nil),
-               let offset = ["around", "at", "near"].lazy.compactMap({ input[$0]?.string.flatMap(AIPosition.offset(of:)) }).first,
-               let saved = chapters[book] {
+                let offset = ["around", "at", "near"].lazy.compactMap({ input[$0]?.string.flatMap(AIPosition.offset(of:)) }).first,
+                let saved = chapters[book]
+            {
                 let matches = saved.values.filter { chapter in
                     chapter.level != 0 && chapter.range.startUtf8 <= offset && offset < chapter.range.endUtf8
                 }

@@ -1,6 +1,6 @@
-import MoonreadDesign
-import MoonreadData
 import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDesign
 import SwiftUI
 import UIKit
 
@@ -29,10 +29,16 @@ struct ReaderCompactHeader: View {
             if sharingExcerpt {
                 InlineTaskProgress(title: Text("正在准备分享")).fixedSize()
             } else if session.atPreparedEdge {
-                Button { showControls() } label: {
-                    Text(session.preparing ? String(localized: "后续准备中") : (session.snapshot?.preparation.isFailed == true ? String(localized: "查看问题") : String(localized: "准备已暂停")))
-                        .fixedSize()
-                        .frame(minHeight: 44)
+                Button {
+                    showControls()
+                } label: {
+                    Text(
+                        session.preparing
+                            ? String(localized: "后续准备中")
+                            : (session.snapshot?.preparation.isFailed == true ? String(localized: "查看问题") : String(localized: "准备已暂停"))
+                    )
+                    .fixedSize()
+                    .frame(minHeight: 44)
                 }
                 .accessibilityIdentifier("preparedEdge")
             }
@@ -69,11 +75,12 @@ struct ReaderCompactHeader: View {
             .accessibilityLabel("阅读进度")
             .accessibilityIdentifier("readingProgress")
             #if DEBUG
-            .accessibilityValue(ProcessInfo.processInfo.arguments.contains("--ui-testing")
-                                ? String(session.anchor)
-                                : fraction.formatted(.percent.precision(.fractionLength(1))))
+                .accessibilityValue(
+                    ProcessInfo.processInfo.arguments.contains("--ui-testing")
+                        ? String(session.anchor)
+                        : fraction.formatted(.percent.precision(.fractionLength(1))))
             #else
-            .accessibilityValue(fraction.formatted(.percent.precision(.fractionLength(1))))
+                .accessibilityValue(fraction.formatted(.percent.precision(.fractionLength(1))))
             #endif
     }
 

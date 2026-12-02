@@ -1,21 +1,40 @@
-import MoonreadSettings
-import MoonreadDataTypes
 import MoonreadData
+import MoonreadDataTypes
+import MoonreadSettings
 import SwiftUI
 
 extension CloudSyncCard {
     init(_ status: CloudSyncStatus) {
-        guard status.requested else { self = .off; return }
+        guard status.requested else {
+            self = .off
+            return
+        }
         switch status.activation {
-        case .local: self = .waiting; return
-        case .checking: self = .checking; return
-        case .awaitingAccountConfirmation: self = .confirmAccount; return
-        case .signedOut: self = .signedOut; return
-        case .unavailable(let issue): self = .unavailable(issue); return
+        case .local:
+            self = .waiting
+            return
+        case .checking:
+            self = .checking
+            return
+        case .awaitingAccountConfirmation:
+            self = .confirmAccount
+            return
+        case .signedOut:
+            self = .signedOut
+            return
+        case .unavailable(let issue):
+            self = .unavailable(issue)
+            return
         case .enabled: break
         }
-        if let issue = status.transportIssue { self = .error(issue); return }
-        if status.phase == .waitingForDevice { self = .waitingForDevice; return }
+        if let issue = status.transportIssue {
+            self = .error(issue)
+            return
+        }
+        if status.phase == .waitingForDevice {
+            self = .waitingForDevice
+            return
+        }
         if status.syncing {
             switch status.phase {
             case .firstUpload(let progress): self = .firstUpload(progress)
@@ -23,8 +42,11 @@ extension CloudSyncCard {
             case .finishing: self = .finishing
             default: self = .syncing
             }
-        } else if let lastSync = status.lastSync { self = .synced(lastSync) }
-        else { self = .waiting }
+        } else if let lastSync = status.lastSync {
+            self = .synced(lastSync)
+        } else {
+            self = .waiting
+        }
     }
 }
 
@@ -46,7 +68,10 @@ final class CloudStore {
         return String(localized: "阅读数据已开启")
     }
     var syncCard: CloudSyncCard { .init(status) }
-    func refresh() async { await coordinator.resume(); await updateStatus() }
+    func refresh() async {
+        await coordinator.resume()
+        await updateStatus()
+    }
     func updateStatus() async {
         await updateReadingStatus()
         libraryStatus = await AppDataService.shared.cloudLibraryStatus()
@@ -56,11 +81,16 @@ final class CloudStore {
         status = await coordinator.currentStatus()
         guard confirmationAccount != nil else { return }
         if case .awaitingAccountConfirmation(let account, let revision) = status.activation,
-           revision == confirmationRevision, account.recordName == confirmationAccount { return }
-        confirmationAccount = nil; confirmationRevision = nil
+            revision == confirmationRevision, account.recordName == confirmationAccount
+        {
+            return
+        }
+        confirmationAccount = nil
+        confirmationRevision = nil
     }
     func replaceCloudFile(_ path: String) {
-        guard !busy else { return }; busy = true
+        guard !busy else { return }
+        busy = true
         Task {
             defer { busy = false }
             do {
@@ -80,23 +110,33 @@ final class CloudStore {
     /// A chosen setup value is not dropped when unrelated cloud work is busy.
     @discardableResult func saveIntroductionChoice(_ enabled: Bool) -> Task<Void, Never> {
         coordinator.persistIntent(enabled)
-        busy = true; status.requested = enabled
+        busy = true
+        status.requested = enabled
         return Task {
             defer { busy = false }
             await coordinator.resume()
             await updateStatus()
         }
     }
-    func identityChanged() async { await coordinator.identityChanged(); await updateStatus() }
-    func scene(active: Bool) async { await coordinator.scene(active: active); await updateStatus() }
+    func identityChanged() async {
+        await coordinator.identityChanged()
+        await updateStatus()
+    }
+    func scene(active: Bool) async {
+        await coordinator.scene(active: active)
+        await updateStatus()
+    }
     func localDataChanged() async { await coordinator.localDataChanged() }
     func requestConfirmation() {
         guard case .awaitingAccountConfirmation(let account, let revision) = status.activation else { return }
-        confirmationAccount = account.recordName; confirmationRevision = revision
+        confirmationAccount = account.recordName
+        confirmationRevision = revision
     }
     func confirmAccount(_ account: String) {
         guard !busy, let revision = confirmationRevision else { return }
-        busy = true; confirmationAccount = nil; confirmationRevision = nil
+        busy = true
+        confirmationAccount = nil
+        confirmationRevision = nil
         Task {
             defer { busy = false }
             await coordinator.confirmAccount(account, revision: revision)
@@ -106,6 +146,9 @@ final class CloudStore {
     func retry() {
         guard !busy else { return }
         busy = true
-        Task { defer { busy = false }; await refresh() }
+        Task {
+            defer { busy = false }
+            await refresh()
+        }
     }
 }

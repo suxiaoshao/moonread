@@ -1,6 +1,6 @@
+import MoonreadCoreBindings
 import MoonreadDataTypes
 import MoonreadReader
-import MoonreadCoreBindings
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -13,23 +13,33 @@ extension LibraryModel {
         // not cancel preparation needed by another caller (including Open URL).
         let task = Task<Bool, Never> { [self] in
             let request = loading.begin()
-            defer { loading.finish(request); initialization = nil }
+            defer {
+                loading.finish(request)
+                initialization = nil
+            }
             do {
                 try await prepareLibrary()
                 try await reload()
                 initialized = true
                 self.error = nil
-                Task { await service.startUserRecovery(); await refresh() }
+                Task {
+                    await service.startUserRecovery()
+                    await refresh()
+                }
                 return true
-            } catch is CancellationError { return false }
-            catch { self.error = ReaderMessages.error(error); return false }
+            } catch is CancellationError { return false } catch {
+                self.error = ReaderMessages.error(error)
+                return false
+            }
         }
         initialization = task
         return await task.value
     }
     func reload() async throws {
-        let request = summaries.begin(); defer { summaries.finish(request) }
-        let token = UUID(); homeRequest = token
+        let request = summaries.begin()
+        defer { summaries.finish(request) }
+        let token = UUID()
+        homeRequest = token
         let structure = try await service.libraryStructure()
         let hasUserBooks = try await service.hasUserImportedBooks()
         let localShelves = try await service.shelves()
@@ -57,8 +67,12 @@ extension LibraryModel {
     private func publishHome(_ next: HomeSnapshot) {
         guard next != home else { return }
         let shelfChanged = next.shelves != home.shelves
-        var transaction = Transaction(); transaction.disablesAnimations = true
-        withTransaction(transaction) { home = next; if shelfChanged { revision += 1 } }
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            home = next
+            if shelfChanged { revision += 1 }
+        }
     }
     /// Readers still update legacy consumers that have not moved to
     /// observation. Recents follows the committed database on its own.
@@ -66,7 +80,10 @@ extension LibraryModel {
         readingInputRevision &+= 1
     }
     func returnedToLibrary() {
-        if automaticRefreshDeferred, !shell.path.contains(where: \.isReader) { automaticRefreshDeferred = false; scheduleRefresh() }
+        if automaticRefreshDeferred, !shell.path.contains(where: \.isReader) {
+            automaticRefreshDeferred = false
+            scheduleRefresh()
+        }
     }
     /// One library refresh at a time. A caller arriving while one runs asks for
     /// another pass and waits for the shared work, so a pull's spinner ends with it.
@@ -76,25 +93,37 @@ extension LibraryModel {
             await service.scheduleRecentRestoration(retry: true)
         }
         guard !busy else { return }
-        if !userInitiated, shell.path.contains(where: \.isReader) { automaticRefreshDeferred = true; return }
-        guard initialized else { _ = await load(); return }
+        if !userInitiated, shell.path.contains(where: \.isReader) {
+            automaticRefreshDeferred = true
+            return
+        }
+        guard initialized else {
+            _ = await load()
+            return
+        }
         if !showIndicator || !userInitiated { nativeRefreshing = true }
         if userInitiated { explicitRefresh = true }
-        if let refreshWork { if userInitiated { refreshAgain = true }; await refreshWork.value; return }
+        if let refreshWork {
+            if userInitiated { refreshAgain = true }
+            await refreshWork.value
+            return
+        }
         let request = showIndicator && userInitiated ? refreshing.begin() : nil
         let work = Task { [self] in
             do {
                 repeat {
                     refreshAgain = false
-                    try await refreshLibrary(); try await reload(); retryPendingCloudDiscovery()
+                    try await refreshLibrary()
+                    try await reload()
+                    retryPendingCloudDiscovery()
                 } while refreshAgain && !Task.isCancelled
-            }
-            catch is CancellationError { }
-            catch { self.error = ReaderMessages.error(error) }
+            } catch is CancellationError {} catch { self.error = ReaderMessages.error(error) }
         }
         refreshWork = work
         await work.value
-        refreshWork = nil; nativeRefreshing = false; explicitRefresh = false
+        refreshWork = nil
+        nativeRefreshing = false
+        explicitRefresh = false
         if let request { refreshing.finish(request) }
     }
     func scheduleRefresh() {
@@ -102,16 +131,17 @@ extension LibraryModel {
         refreshTask?.cancel()
         refreshTask = Task {
             do {
-                try await Task.sleep(for: .milliseconds(250)); try Task.checkCancellation()
+                try await Task.sleep(for: .milliseconds(250))
+                try Task.checkCancellation()
                 refreshTask = nil
                 await refresh()
-            }
-            catch { }
+            } catch {}
         }
     }
     func reloadBooks() async {
-        do { revision += 1; try await reload() }
-        catch is CancellationError { }
-        catch { self.error = ReaderMessages.error(error) }
+        do {
+            revision += 1
+            try await reload()
+        } catch is CancellationError {} catch { self.error = ReaderMessages.error(error) }
     }
 }

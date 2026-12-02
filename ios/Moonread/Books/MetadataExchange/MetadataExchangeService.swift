@@ -1,120 +1,128 @@
-import MoonreadDesign
-import MoonreadData
-import MoonreadLibrary
-import MoonreadDataTypes
-import MoonreadCoreBindings
-import MoonreadAI
-import Foundation
 import CryptoKit
+import Foundation
+import MoonreadAI
+import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDataTypes
+import MoonreadDesign
+import MoonreadLibrary
 
 #if MOONREAD_INTERNAL_TOOLS
-enum MetadataCleanupError: LocalizedError {
-    case busy
+    enum MetadataCleanupError: LocalizedError {
+        case busy
 
-    var errorDescription: String? {
-        String(localized: "小说资料任务尚未结束，请结束任务后再清理。", table: "DeveloperTools")
-    }
-}
-
-struct MetadataCleanupInventory: Sendable {
-    struct Book: Identifiable, Sendable {
-        let id: String
-        let title: String
-        let shelf: String
-        let copies: UInt64
-    }
-
-    let lease: DataSessionLease
-    let configuration: UUID
-    let books: [Book]
-    let inputs: MetadataExchangeRows.Result
-
-    static let fields: [MetadataField] = [.author, .description, .tags, .cover, .readingState]
-
-    func confirmation(selected: Set<String>, fields: Set<MetadataField>) throws -> MetadataCleanupConfirmation {
-        try .init(lease: lease, configuration: configuration, selected: selected, fields: fields,
-                  values: Self.selectedValues(from: inputs, selected: selected, fields: fields))
-    }
-
-    static func empty(sha: String) -> BookMetadata {
-        .init(sha: sha, author: "", synopsis: "", tags: [], cover: nil, status: .unread)
-    }
-
-    static func selectedValues(from inputs: MetadataExchangeRows.Result, selected: Set<String>,
-                               fields: Set<MetadataField>) throws -> [BookMetadata] {
-        guard selected.isDisjoint(with: inputs.formalBlockedMetadata) else { throw UserSyncCompatibilityError() }
-        let books = inputs.read.books.filter { selected.contains($0.metadata.sha) }
-        guard selected.count == books.count else { throw ReadingDataError.changed }
-        return try books.map { book in
-            let source = book.metadata
-            var selected = empty(sha: source.sha)
-            if fields.contains(.author) { selected.author = source.author }
-            if fields.contains(.description) { selected.synopsis = source.synopsis }
-            if fields.contains(.tags) { selected.tags = source.tags }
-            if fields.contains(.cover) { selected.cover = source.cover }
-            if fields.contains(.readingState) {
-                let status = inputs.storedStatuses[source.sha] ?? .unread
-                if case .other = status { throw UserSyncCompatibilityError() }
-                selected.status = status
-            }
-            return selected
+        var errorDescription: String? {
+            String(localized: "小说资料任务尚未结束，请结束任务后再清理。", table: "DeveloperTools")
         }
     }
-}
 
-struct MetadataCleanupConfirmation: Sendable {
-    let lease: DataSessionLease
-    let configuration: UUID
-    let selected: Set<String>
-    let fields: Set<MetadataField>
-    fileprivate let values: [BookMetadata]
-
-    fileprivate var changes: [BookMetadata] {
-        values.filter { $0 != MetadataCleanupInventory.empty(sha: $0.sha) }
-    }
-    var count: Int { changes.count }
-}
-
-extension AppDataService {
-    func metadataCleanupInventory() async throws -> MetadataCleanupInventory {
-        let index = try relationalUserIndex()
-        let lease = index.lease, configuration = userCloudConfigurationRevision
-        let inputs = try await index.metadataExchangeSnapshot(.export(shelfId: nil))
-        guard configuration == userCloudConfigurationRevision else { throw ReadingDataError.changed }
-        let counts = Dictionary(uniqueKeysWithValues: inputs.read.books.map { ($0.metadata.sha, $0.sourceCount) })
-        var seen = Set<String>()
-        let books: [MetadataCleanupInventory.Book] = inputs.read.exportFiles.compactMap { entry in
-            guard let sha = entry.sha, let copies = counts[sha], seen.insert(sha).inserted else { return nil }
-            return .init(id: sha, title: (entry.file.name as NSString).deletingPathExtension,
-                         shelf: entry.file.shelfName, copies: copies)
+    struct MetadataCleanupInventory: Sendable {
+        struct Book: Identifiable, Sendable {
+            let id: String
+            let title: String
+            let shelf: String
+            let copies: UInt64
         }
-        return .init(lease: lease, configuration: configuration, books: books, inputs: inputs)
-    }
 
-    func cleanMetadata(_ confirmation: MetadataCleanupConfirmation) async throws -> Int {
-        guard confirmation.count > 0 else { return 0 }
-        try await acquireCancellableUserDataOperation()
-        defer { releaseUserDataOperation() }
-        try Task.checkCancellation()
-        let index = try relationalUserIndex(), lease = index.lease
-        guard confirmation.configuration == userCloudConfigurationRevision,
-              confirmation.lease == lease else { throw ReadingDataError.changed }
-        let device = userDevice, now = userValueClock
-        let (plans, reclaimed) = try index.commitMetadataCleanup(shas: confirmation.selected.sorted(),
-                                                                  device: device, now: now) { inputs in
-            let current = try MetadataCleanupInventory.selectedValues(from: inputs, selected: confirmation.selected,
-                                                                      fields: confirmation.fields)
-            guard current == confirmation.values else { throw ReadingDataError.changed }
-            let fields = Set(confirmation.fields.map(\.metadataKey))
-            return try confirmation.changes.map { base in
-                try BookMetadataEditPlan.make(base: base, edited: MetadataCleanupInventory.empty(sha: base.sha), fields: fields)
+        let lease: DataSessionLease
+        let configuration: UUID
+        let books: [Book]
+        let inputs: MetadataExchangeRows.Result
+
+        static let fields: [MetadataField] = [.author, .description, .tags, .cover, .readingState]
+
+        func confirmation(selected: Set<String>, fields: Set<MetadataField>) throws -> MetadataCleanupConfirmation {
+            try .init(
+                lease: lease, configuration: configuration, selected: selected, fields: fields,
+                values: Self.selectedValues(from: inputs, selected: selected, fields: fields))
+        }
+
+        static func empty(sha: String) -> BookMetadata {
+            .init(sha: sha, author: "", synopsis: "", tags: [], cover: nil, status: .unread)
+        }
+
+        static func selectedValues(
+            from inputs: MetadataExchangeRows.Result, selected: Set<String>,
+            fields: Set<MetadataField>
+        ) throws -> [BookMetadata] {
+            guard selected.isDisjoint(with: inputs.formalBlockedMetadata) else { throw UserSyncCompatibilityError() }
+            let books = inputs.read.books.filter { selected.contains($0.metadata.sha) }
+            guard selected.count == books.count else { throw ReadingDataError.changed }
+            return try books.map { book in
+                let source = book.metadata
+                var selected = empty(sha: source.sha)
+                if fields.contains(.author) { selected.author = source.author }
+                if fields.contains(.description) { selected.synopsis = source.synopsis }
+                if fields.contains(.tags) { selected.tags = source.tags }
+                if fields.contains(.cover) { selected.cover = source.cover }
+                if fields.contains(.readingState) {
+                    let status = inputs.storedStatuses[source.sha] ?? .unread
+                    if case .other = status { throw UserSyncCompatibilityError() }
+                    selected.status = status
+                }
+                return selected
             }
         }
-        publishMetadataCommit(plans)
-        await removeReclaimedCoverCopies(reclaimed, index: index)
-        return plans.count
     }
-}
+
+    struct MetadataCleanupConfirmation: Sendable {
+        let lease: DataSessionLease
+        let configuration: UUID
+        let selected: Set<String>
+        let fields: Set<MetadataField>
+        fileprivate let values: [BookMetadata]
+
+        fileprivate var changes: [BookMetadata] {
+            values.filter { $0 != MetadataCleanupInventory.empty(sha: $0.sha) }
+        }
+        var count: Int { changes.count }
+    }
+
+    extension AppDataService {
+        func metadataCleanupInventory() async throws -> MetadataCleanupInventory {
+            let index = try relationalUserIndex()
+            let lease = index.lease, configuration = userCloudConfigurationRevision
+            let inputs = try await index.metadataExchangeSnapshot(.export(shelfId: nil))
+            guard configuration == userCloudConfigurationRevision else { throw ReadingDataError.changed }
+            let counts = Dictionary(uniqueKeysWithValues: inputs.read.books.map { ($0.metadata.sha, $0.sourceCount) })
+            var seen = Set<String>()
+            let books: [MetadataCleanupInventory.Book] = inputs.read.exportFiles.compactMap { entry in
+                guard let sha = entry.sha, let copies = counts[sha], seen.insert(sha).inserted else { return nil }
+                return .init(
+                    id: sha, title: (entry.file.name as NSString).deletingPathExtension,
+                    shelf: entry.file.shelfName, copies: copies)
+            }
+            return .init(lease: lease, configuration: configuration, books: books, inputs: inputs)
+        }
+
+        func cleanMetadata(_ confirmation: MetadataCleanupConfirmation) async throws -> Int {
+            guard confirmation.count > 0 else { return 0 }
+            try await acquireCancellableUserDataOperation()
+            defer { releaseUserDataOperation() }
+            try Task.checkCancellation()
+            let index = try relationalUserIndex(), lease = index.lease
+            guard confirmation.configuration == userCloudConfigurationRevision,
+                confirmation.lease == lease
+            else { throw ReadingDataError.changed }
+            let device = userDevice, now = userValueClock
+            let (plans, reclaimed) = try index.commitMetadataCleanup(
+                shas: confirmation.selected.sorted(),
+                device: device, now: now
+            ) { inputs in
+                let current = try MetadataCleanupInventory.selectedValues(
+                    from: inputs, selected: confirmation.selected,
+                    fields: confirmation.fields)
+                guard current == confirmation.values else { throw ReadingDataError.changed }
+                let fields = Set(confirmation.fields.map(\.metadataKey))
+                return try confirmation.changes.map { base in
+                    try BookMetadataEditPlan.make(base: base, edited: MetadataCleanupInventory.empty(sha: base.sha), fields: fields)
+                }
+            }
+            publishMetadataCommit(plans)
+            await removeReclaimedCoverCopies(reclaimed, index: index)
+            return plans.count
+        }
+    }
 #endif
 
 extension AppDataService {
@@ -122,8 +130,11 @@ extension AppDataService {
         guard let scope = try? indexStore().lease.scope else { return "unavailable" }
         return scope.metadataImportKey
     }
-    func exportMetadata(shelfID: String?, format: MetadataFormat, progress: @escaping @Sendable (Int, Int) async -> Void = { _, _ in }) async throws -> MetadataExportResult {
-        try await acquireCancellableUserDataOperation(); defer { releaseUserDataOperation() }
+    func exportMetadata(shelfID: String?, format: MetadataFormat, progress: @escaping @Sendable (Int, Int) async -> Void = { _, _ in })
+        async throws -> MetadataExportResult
+    {
+        try await acquireCancellableUserDataOperation()
+        defer { releaseUserDataOperation() }
         try Task.checkCancellation()
         let configuration = userCloudConfigurationRevision
         let inputs = try await metadataExchangeInputs(.export(shelfId: shelfID), configuration: configuration)
@@ -160,7 +171,15 @@ extension AppDataService {
             let base = bases[sha]!
             let metadata = base.metadata
             let state: String?
-            switch metadata.status { case .unread: state = "unread"; case .reading: state = "reading"; case .finished: state = "finished"; case .paused: state = "paused"; case .other: state = nil; warning.append(String(localized: "有较新版本的阅读状态，未导出该状态", table: "MetadataExchange")) }
+            switch metadata.status {
+            case .unread: state = "unread"
+            case .reading: state = "reading"
+            case .finished: state = "finished"
+            case .paused: state = "paused"
+            case .other:
+                state = nil
+                warning.append(String(localized: "有较新版本的阅读状态，未导出该状态", table: "MetadataExchange"))
+            }
             var coverPath: String?
             if let cover = metadata.cover {
                 // Missing user assets fail visibly; never export a fallback as a user cover.
@@ -172,13 +191,20 @@ extension AppDataService {
                 coverPath = name
             }
             let first = sources[0]
-            let references = sources.map { MetadataFileReference(title: ($0.name as NSString).deletingPathExtension, shelf: $0.shelfName, path: $0.relativePath) }
-            let book = MetadataBook(v: 1, contentSha256: sha,
-                reference: .init(title: (first.name as NSString).deletingPathExtension, author: metadata.author.isEmpty ? nil : metadata.author, files: references),
+            let references = sources.map {
+                MetadataFileReference(title: ($0.name as NSString).deletingPathExtension, shelf: $0.shelfName, path: $0.relativePath)
+            }
+            let book = MetadataBook(
+                v: 1, contentSha256: sha,
+                reference: .init(
+                    title: (first.name as NSString).deletingPathExtension, author: metadata.author.isEmpty ? nil : metadata.author,
+                    files: references),
                 title: base.sourceCount == 1 ? (first.name as NSString).deletingPathExtension : nil,
                 author: metadata.author.isEmpty ? nil : metadata.author, tags: metadata.tags,
-                description: metadata.synopsis.isEmpty ? nil : metadata.synopsis, cover: coverPath, readingState: state, clear: [], requires: [])
-            try writer.append(book: book); count += 1
+                description: metadata.synopsis.isEmpty ? nil : metadata.synopsis, cover: coverPath, readingState: state, clear: [],
+                requires: [])
+            try writer.append(book: book)
+            count += 1
             await progress(count, grouped.count)
         }
         try writer.finish()
@@ -187,7 +213,10 @@ extension AppDataService {
         try Task.checkCancellation()
         let file = try ShareFiles { directory in
             if hasCovers {
-                try Data("Moonread metadata v1\nFormat: https://suxiaoshao.github.io/moonread/metadata-format/\nSchema: https://suxiaoshao.github.io/moonread/schema/moonread-metadata-v1.schema.json\nSkill: https://suxiaoshao.github.io/moonread/skills/moonread-metadata/SKILL.md\nAgent: https://suxiaoshao.github.io/moonread/agent.txt\nWhen editing this exported manifest, preserve content_sha256 and reference unchanged. New manifests may be generated directly from TXT using normalization-v1. Use the same text encoding as Moonread. Reference: https://suxiaoshao.github.io/moonread/skills/moonread-metadata/identity/README.md\nThis is not a reading-data backup.\n".utf8).write(to: stage.appendingPathComponent("README.txt"))
+                try Data(
+                    "Moonread metadata v1\nFormat: https://suxiaoshao.github.io/moonread/metadata-format/\nSchema: https://suxiaoshao.github.io/moonread/schema/moonread-metadata-v1.schema.json\nSkill: https://suxiaoshao.github.io/moonread/skills/moonread-metadata/SKILL.md\nAgent: https://suxiaoshao.github.io/moonread/agent.txt\nWhen editing this exported manifest, preserve content_sha256 and reference unchanged. New manifests may be generated directly from TXT using normalization-v1. Use the same text encoding as Moonread. Reference: https://suxiaoshao.github.io/moonread/skills/moonread-metadata/identity/README.md\nThis is not a reading-data backup.\n"
+                        .utf8
+                ).write(to: stage.appendingPathComponent("README.txt"))
                 let output = directory.appendingPathComponent("Moonread.moonread-metadata")
                 try writeMetadataArchive(stagingDirectory: stage, destination: output)
                 return [output]
@@ -200,8 +229,10 @@ extension AppDataService {
         return .init(file: file, count: count, skipped: skipped, warnings: Array(Set(warning)).sorted())
     }
 
-    func previewMetadata(_ url: URL, expectedScope: String? = nil,
-                         progress: (@Sendable (MetadataPreparationProgress) -> Void)? = nil) async throws -> MetadataImportPreview {
+    func previewMetadata(
+        _ url: URL, expectedScope: String? = nil,
+        progress: (@Sendable (MetadataPreparationProgress) -> Void)? = nil
+    ) async throws -> MetadataImportPreview {
         if let expectedScope, expectedScope != metadataImportScope() { throw ReadingDataError.changed }
         let configuration = userCloudConfigurationRevision
         let source = ProtectedFileAccess.Source(selectedFile: url)
@@ -214,14 +245,17 @@ extension AppDataService {
         let session = MetadataImportSession(document: document, configuration: configuration)
         return try await metadataPreview(session, progress: progress)
     }
-    func metadataPreview(_ session: MetadataImportSession,
-                         progress: (@Sendable (MetadataPreparationProgress) -> Void)? = nil) async throws -> MetadataImportPreview {
+    func metadataPreview(
+        _ session: MetadataImportSession,
+        progress: (@Sendable (MetadataPreparationProgress) -> Void)? = nil
+    ) async throws -> MetadataImportPreview {
         guard session.configuration == userCloudConfigurationRevision else { throw ReadingDataError.changed }
         var diagnostics: [MetadataDiagnostic] = [], cursor: UInt64 = 0
         repeat {
             try Task.checkCancellation()
             let page = try session.document.diagnostics(cursor: cursor, count: 100)
-            diagnostics += page.diagnostics; cursor = page.nextCursor
+            diagnostics += page.diagnostics
+            cursor = page.nextCursor
             if page.done { break }
         } while true
         let messagesBySHA = Dictionary(grouping: diagnostics.filter { $0.contentSha256 != nil }, by: { $0.contentSha256! })
@@ -229,7 +263,8 @@ extension AppDataService {
         repeat {
             try Task.checkCancellation()
             let page = try session.document.bookKeys(after: after, count: 100)
-            shas += page.keys; after = page.keys.last
+            shas += page.keys
+            after = page.keys.last
             if page.done { break }
         } while true
         progress?(.matchingBooks(shas.count))
@@ -254,14 +289,20 @@ extension AppDataService {
                 let message = String(localized: "找不到这本书", table: "MetadataExchange")
                 books.append(.init(id: sha, title: message, match: .unmatched, messages: [message]))
                 let record = try session.document.records(sha: sha, cursor: 0, count: 1).records.first
-                diagnostics.append(.init(sourceLine: record?.sourceLine, recordIndex: record?.recordIndex, code: "book_not_found", field: "content_sha256", contentSha256: sha, message: message)); continue
+                diagnostics.append(
+                    .init(
+                        sourceLine: record?.sourceLine, recordIndex: record?.recordIndex, code: "book_not_found", field: "content_sha256",
+                        contentSha256: sha, message: message))
+                continue
             }
             let source = MetadataPreviewBook.Source(matched)
             let title = (matched.firstSourceName as NSString).deletingPathExtension
             if inputs.formalBlockedMetadata.contains(sha) {
                 let message = String(localized: "这本书的资料无法读取，未导入", table: "MetadataExchange")
                 books.append(.init(id: sha, title: title, match: .skipped(reason: message, source), messages: [message]))
-                diagnostics.append(.init(sourceLine: nil, recordIndex: nil, code: "metadata_unreadable", field: nil, contentSha256: sha, message: message)); continue
+                diagnostics.append(
+                    .init(sourceLine: nil, recordIndex: nil, code: "metadata_unreadable", field: nil, contentSha256: sha, message: message))
+                continue
             }
             let base = matched.metadata
             let hasPosition = matched.hasReadingPosition
@@ -287,13 +328,20 @@ extension AppDataService {
                         case .title: text = book.title
                         case .readingState: text = book.readingState
                         case .tags:
-                            if let incoming = book.tags { var normalized = base; normalized.tags = incoming; tags = normalized.normalizedForSaving.tags; text = "tags" }
+                            if let incoming = book.tags {
+                                var normalized = base
+                                normalized.tags = incoming
+                                tags = normalized.normalizedForSaving.tags
+                                text = "tags"
+                            }
                         case .cover:
                             if let path = book.cover {
                                 if coverPaths.insert(path).inserted { item.coverFiles.append(path) }
                                 do {
-                                    cover = try await importedCover(path: path, base: base.cover, cache: &coverCache,
-                                        candidates: &acceptedCovers, read: {
+                                    cover = try await importedCover(
+                                        path: path, base: base.cover, cache: &coverCache,
+                                        candidates: &acceptedCovers,
+                                        read: {
                                             try Data(contentsOf: session.document.coverURL(path))
                                         }, drafts: &newDrafts)
                                     text = "cover"
@@ -303,37 +351,52 @@ extension AppDataService {
                                     item.coverUnavailable = true
                                     let message = String(localized: "封面无法读取；其他资料仍可导入", table: "MetadataExchange")
                                     item.messages.append(message)
-                                    diagnostics.append(.init(sourceLine: record.sourceLine, recordIndex: record.recordIndex, code: "cover_invalid", field: "cover", contentSha256: sha, message: message))
+                                    diagnostics.append(
+                                        .init(
+                                            sourceLine: record.sourceLine, recordIndex: record.recordIndex, code: "cover_invalid",
+                                            field: "cover", contentSha256: sha, message: message))
                                 }
                             }
                         }
                         guard clear || text != nil else { continue }
                         if field == .title && matched.sourceCount != 1 {
-                            item.messages.append(String(localized: "同一正文对应多个文件，已跳过改名建议", table: "MetadataExchange")); continue
+                            item.messages.append(String(localized: "同一正文对应多个文件，已跳过改名建议", table: "MetadataExchange"))
+                            continue
                         }
                         if field == .readingState && text == "unread" && hasPosition {
-                            item.messages.append(String(localized: "这本书有阅读记录，不能改为未读；不会删除阅读记录", table: "MetadataExchange")); continue
+                            item.messages.append(String(localized: "这本书有阅读记录，不能改为未读；不会删除阅读记录", table: "MetadataExchange"))
+                            continue
                         }
                         // Reuse the form owner for byte limits and normalization, including invalid imported fields.
                         var validation = base
                         if field == .author { validation.author = text ?? "" }
                         if field == .description { validation.synopsis = text ?? "" }
                         if field == .tags { validation.tags = tags }
-                        do { _ = try BookMetadataEditPlan.make(base: base, edited: validation) }
-                        catch {
+                        do { _ = try BookMetadataEditPlan.make(base: base, edited: validation) } catch {
                             let message = String(localized: "资料超出当前编辑限制，未采用该字段", table: "MetadataExchange")
                             item.messages.append(message)
-                            diagnostics.append(.init(sourceLine: record.sourceLine, recordIndex: record.recordIndex, code: "field_limit", field: field.transportKey, contentSha256: sha, message: message)); continue
+                            diagnostics.append(
+                                .init(
+                                    sourceLine: record.sourceLine, recordIndex: record.recordIndex, code: "field_limit",
+                                    field: field.transportKey, contentSha256: sha, message: message))
+                            continue
                         }
                         let id: String
-                        if clear { id = "clear" }
-                        else if let cover { id = "cover:" + cover.id }
-                        else if field == .tags { id = "tags:" + String(decoding: try JSONEncoder().encode(tags), as: UTF8.self) }
-                        else { id = "value:" + text! }
-                        if let index = choiceIndices[field]?[id] { choices[field]![index].sources.append(origin) }
-                        else {
+                        if clear {
+                            id = "clear"
+                        } else if let cover {
+                            id = "cover:" + cover.id
+                        } else if field == .tags {
+                            id = "tags:" + String(decoding: try JSONEncoder().encode(tags), as: UTF8.self)
+                        } else {
+                            id = "value:" + text!
+                        }
+                        if let index = choiceIndices[field]?[id] {
+                            choices[field]![index].sources.append(origin)
+                        } else {
                             choiceIndices[field, default: [:]][id] = choices[field]?.count ?? 0
-                            choices[field, default: []].append(.init(id: id, text: clear ? nil : text, tags: tags, cover: cover, sources: [origin], clearing: clear))
+                            choices[field, default: []].append(
+                                .init(id: id, text: clear ? nil : text, tags: tags, cover: cover, sources: [origin], clearing: clear))
                         }
                     }
                 }
@@ -343,12 +406,22 @@ extension AppDataService {
             for field in MetadataField.allCases {
                 guard let options = choices[field] else { continue }
                 let empty: Bool
-                switch field { case .author: empty = base.author.isEmpty; case .description: empty = base.synopsis.isEmpty; case .tags: empty = true; case .cover: empty = base.cover == nil; default: empty = false }
+                switch field {
+                case .author: empty = base.author.isEmpty
+                case .description: empty = base.synopsis.isEmpty
+                case .tags: empty = true
+                case .cover: empty = base.cover == nil
+                default: empty = false
+                }
                 let selected = options.count == 1 && !options[0].clearing && field != .title && empty ? options[0].id : nil
                 item.fields.append(.init(field: field, options: options, selected: selected))
             }
-            item.messages += messagesBySHA[sha, default: []].map { String(localized: String.LocalizationValue($0.message), table: "MetadataExchange") }
-            item.messages = Array(Set(item.messages)).sorted(); item.validateSelection(); books.append(item)
+            item.messages += messagesBySHA[sha, default: []].map {
+                String(localized: String.LocalizationValue($0.message), table: "MetadataExchange")
+            }
+            item.messages = Array(Set(item.messages)).sorted()
+            item.validateSelection()
+            books.append(item)
         }
         guard session.configuration == userCloudConfigurationRevision else { throw ReadingDataError.changed }
         try Task.checkCancellation()
@@ -362,15 +435,17 @@ extension AppDataService {
         guard preview.session.configuration == userCloudConfigurationRevision else { throw ReadingDataError.changed }
         let books = preview.books.filter { !$0.changedFields.isEmpty }
         guard Set(books.map(\.id)).count == books.count,
-              books.allSatisfy({ $0.selectionError == nil }) else { throw ReaderError.InvalidSettings }
+            books.allSatisfy({ $0.selectionError == nil })
+        else { throw ReaderError.InvalidSettings }
         let deletionTokens = Dictionary(uniqueKeysWithValues: books.map { ($0.id, localReadingWriteLease($0.id)) })
         let lease = try relationalUserIndex().lease
         guard preview.session.configuration == userCloudConfigurationRevision else { throw ReadingDataError.changed }
         try Task.checkCancellation()
-        return .init(session: preview.session, books: books,
-                     writeIndices: books.indices.filter { !books[$0].changedMetadataFields.isEmpty },
-                     renameIndices: books.indices.filter { books[$0].renameName != nil },
-                     lease: lease, deletionTokens: deletionTokens)
+        return .init(
+            session: preview.session, books: books,
+            writeIndices: books.indices.filter { !books[$0].changedMetadataFields.isEmpty },
+            renameIndices: books.indices.filter { books[$0].renameName != nil },
+            lease: lease, deletionTokens: deletionTokens)
     }
 
     private struct PreparedMetadataBook: Sendable {
@@ -383,8 +458,9 @@ extension AppDataService {
 
     private func prepareMetadataBook(_ index: Int, _ book: MetadataPreviewBook) throws -> PreparedMetadataBook {
         guard let base = book.base, let edited = book.edited else { throw ReaderError.InvalidSettings }
-        let plan = try BookMetadataEditPlan.make(base: base, edited: edited,
-                                        fields: Set(book.fields.compactMap { $0.chosen == nil ? nil : $0.field.metadataKey }))
+        let plan = try BookMetadataEditPlan.make(
+            base: base, edited: edited,
+            fields: Set(book.fields.compactMap { $0.chosen == nil ? nil : $0.field.metadataKey }))
         guard !plan.values.isEmpty else { throw ReaderError.InvalidSettings }
         var text = 0
         for (key, value) in plan.values {
@@ -403,12 +479,15 @@ extension AppDataService {
             }
             size = length
         }
-        return .init(index: index, plan: plan, asset: asset, url: url,
-                     budget: .init(keys: plan.values.count, text: text, covers: size))
+        return .init(
+            index: index, plan: plan, asset: asset, url: url,
+            budget: .init(keys: plan.values.count, text: text, covers: size))
     }
 
-    func applyMetadata(_ preview: MetadataImportPreview,
-                       progress: @Sendable (Int, Int) -> Void = { _, _ in }) async -> MetadataBatchResult {
+    func applyMetadata(
+        _ preview: MetadataImportPreview,
+        progress: @Sendable (Int, Int) -> Void = { _, _ in }
+    ) async -> MetadataBatchResult {
         do {
             let confirmed = try await confirmMetadata(preview)
             return await applyMetadata(confirmed) { update in
@@ -428,15 +507,19 @@ extension AppDataService {
         }
     }
 
-    func applyMetadata(_ confirmed: MetadataConfirmedImport,
-                       progress: @Sendable (MetadataApplyProgress) -> Void = { _ in }) async
-    -> (checkpoint: MetadataConfirmedImport, result: MetadataBatchResult) {
+    func applyMetadata(
+        _ confirmed: MetadataConfirmedImport,
+        progress: @Sendable (MetadataApplyProgress) -> Void = { _ in }
+    ) async
+        -> (checkpoint: MetadataConfirmedImport, result: MetadataBatchResult)
+    {
         var checkpoint = confirmed
         var result = MetadataBatchResult()
         var wroteThisRun = false
         let catalogueBatch = beginSystemReadingBatch()
         defer {
-            endSystemReadingBatch(catalogueBatch, committed: wroteThisRun && confirmed.session.configuration == userCloudConfigurationRevision)
+            endSystemReadingBatch(
+                catalogueBatch, committed: wroteThisRun && confirmed.session.configuration == userCloudConfigurationRevision)
         }
         let bookAt = confirmed.books
         let writes = confirmed.writeIndices
@@ -455,8 +538,12 @@ extension AppDataService {
                     let index = writes[checkpoint.committed + prepared.count]
                     let candidate = try next ?? prepareMetadataBook(index, bookAt[index])
                     guard let combined = budget.adding(candidate.budget, within: .target) else {
-                        if prepared.isEmpty { prepared.append(candidate); next = nil }
-                        else { next = candidate }
+                        if prepared.isEmpty {
+                            prepared.append(candidate)
+                            next = nil
+                        } else {
+                            next = candidate
+                        }
                         break
                     }
                     next = nil
@@ -468,7 +555,9 @@ extension AppDataService {
                     let cover: UserValueRows.CoverWrite?
                     if let asset = item.asset, let url = item.url {
                         cover = try Self.readCoverDraft(asset, url: url, length: item.budget.covers)
-                    } else { cover = nil }
+                    } else {
+                        cover = nil
+                    }
                     return UserValueRows.MetadataWrite(plan: item.plan, cover: cover)
                 }
                 try await acquireCancellableUserDataOperation()
@@ -477,13 +566,15 @@ extension AppDataService {
                     try Task.checkCancellation()
                     try validateMetadataScope(confirmed, indices: prepared.map(\.index))
                     let writer = try relationalUserIndex()
-                    let reclaimed = try writer.commitBookMetadata(entries, admission: confirmed.lease, device: userDevice, now: { userValueClock })
+                    let reclaimed = try writer.commitBookMetadata(
+                        entries, admission: confirmed.lease, device: userDevice, now: { userValueClock })
                     // A successful save is a fact even when a stop raced the return.
                     checkpoint.committed += prepared.count
                     wroteThisRun = true
                     for item in prepared {
                         let book = bookAt[item.index]
-                        checkpoint.outcomes[item.index] = .init(id: book.id, title: book.title, saved: true,
+                        checkpoint.outcomes[item.index] = .init(
+                            id: book.id, title: book.title, saved: true,
                             message: nil, cover: book.edited?.cover, savedFieldCount: book.changedMetadataFields.count)
                     }
                     publishMetadataCommit(prepared.map(\.plan))
@@ -501,22 +592,26 @@ extension AppDataService {
                 try validateMetadataScope(confirmed, indices: [index])
                 let book = bookAt[index]
                 guard let name = book.renameName, let source = book.source else { throw ReaderError.InvalidSettings }
-                var outcome = checkpoint.outcomes[index] ?? .init(id: book.id, title: book.title, saved: false, message: nil, cover: book.base?.cover)
+                var outcome =
+                    checkpoint.outcomes[index] ?? .init(id: book.id, title: book.title, saved: false, message: nil, cover: book.base?.cover)
                 do {
-                    try await renameLibraryBook(source, name: name, expected: .formal(sha256: book.id),
-                                                configuration: confirmed.session.configuration,
-                                                deletionToken: confirmed.deletionTokens[book.id])
+                    try await renameLibraryBook(
+                        source, name: name, expected: .formal(sha256: book.id),
+                        configuration: confirmed.session.configuration,
+                        deletionToken: confirmed.deletionTokens[book.id])
                     outcome.renamed = true
                     wroteThisRun = true
-                } catch is CancellationError { throw CancellationError() }
-                catch let error as ReadingDataError { throw error }
-                catch let error as AIFileExecutionError {
+                } catch is CancellationError { throw CancellationError() } catch let error as ReadingDataError { throw error } catch let
+                    error as AIFileExecutionError
+                {
                     switch error.stage {
                     case .movedButIndexFailed:
                         outcome.renamed = true
-                        outcome.message = String(localized: outcome.saved ? "资料已保存，文件已改名，但索引未更新；请刷新书架" : "文件已改名，但索引未更新；请刷新书架", table: "MetadataExchange")
+                        outcome.message = String(
+                            localized: outcome.saved ? "资料已保存，文件已改名，但索引未更新；请刷新书架" : "文件已改名，但索引未更新；请刷新书架", table: "MetadataExchange")
                     case .uncertain, .copiedSourceRemains:
-                        outcome.message = String(localized: outcome.saved ? "资料已保存，文件操作未完成；请检查书架中的文件" : "文件操作未完成；请检查书架中的文件", table: "MetadataExchange")
+                        outcome.message = String(
+                            localized: outcome.saved ? "资料已保存，文件操作未完成；请检查书架中的文件" : "文件操作未完成；请检查书架中的文件", table: "MetadataExchange")
                     default: outcome.message = Self.metadataRenameFailure(error.underlying, saved: outcome.saved)
                     }
                 } catch { outcome.message = Self.metadataRenameFailure(error, saved: outcome.saved) }
@@ -525,8 +620,7 @@ extension AppDataService {
                 checkpoint.renamedThrough += 1
                 progress(.init(phase: .renaming, completed: checkpoint.renamedThrough, total: renames.count))
             }
-        } catch is CancellationError { result.cancelled = true }
-        catch {
+        } catch is CancellationError { result.cancelled = true } catch {
             result.requiresNewPreview = error is ReadingDataError
             result.failure = ReaderMessages.error(error)
         }
@@ -544,19 +638,21 @@ extension AppDataService {
 
     private func validateMetadataScope(_ confirmed: MetadataConfirmedImport, indices: [Int]) throws {
         guard confirmed.session.configuration == userCloudConfigurationRevision, try confirmed.lease == indexStore().lease,
-              indices.allSatisfy({ index in
-                  let key = confirmed.books[index].id
-                  return confirmed.deletionTokens[key] == localReadingWriteLease(key)
-              }) else { throw ReadingDataError.changed }
+            indices.allSatisfy({ index in
+                let key = confirmed.books[index].id
+                return confirmed.deletionTokens[key] == localReadingWriteLease(key)
+            })
+        else { throw ReadingDataError.changed }
     }
     private nonisolated static func metadataRenameFailure(_ error: Error, saved: Bool) -> String {
         if let error = error as? AIToolError, error.code == "needs_preparation" {
             return String(localized: saved ? "资料已保存，文件未改名：原文件尚未下载；本次不会下载" : "文件未改名：原文件尚未下载；本次不会下载", table: "MetadataExchange")
         }
-        if case LibraryFileError.conflict = error { return String(localized: saved ? "资料已保存，文件未改名：目标名称已存在" : "文件未改名：目标名称已存在", table: "MetadataExchange") }
+        if case LibraryFileError.conflict = error {
+            return String(localized: saved ? "资料已保存，文件未改名：目标名称已存在" : "文件未改名：目标名称已存在", table: "MetadataExchange")
+        }
         let changed: Bool
-        if case ReaderError.SourceChanged = error { changed = true }
-        else { changed = (error as? AIToolError)?.code == "stale_reference" }
+        if case ReaderError.SourceChanged = error { changed = true } else { changed = (error as? AIToolError)?.code == "stale_reference" }
         if changed { return String(localized: saved ? "资料已保存，文件未改名：原文件已变化" : "文件未改名：原文件已变化", table: "MetadataExchange") }
         return String(localized: saved ? "资料已保存，文件未改名：原文件不可用、无权限或名称无效" : "文件未改名：原文件不可用、无权限或名称无效", table: "MetadataExchange")
     }

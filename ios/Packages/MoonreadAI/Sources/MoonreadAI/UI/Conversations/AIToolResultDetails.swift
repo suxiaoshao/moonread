@@ -1,8 +1,8 @@
-import MoonreadDataTypes
-import MoonreadData
-import MoonreadCoreBindings
 import AISDKProvider
 import Foundation
+import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDataTypes
 
 /// Read-only presentation of the saved output. Only committed conversation rows own actions.
 struct AIToolResultDetails {
@@ -110,7 +110,8 @@ struct AIToolResultDetails {
     /// Search and image services save a reader-facing reason (sign-in, connection, provider failure).
     private var serviceMessage: String? {
         guard ["web_search", "search_cover", "generate_image"].contains(item.name),
-              let message = result.object["error"]?.object["message"]?.string, !message.isEmpty else { return nil }
+            let message = result.object["error"]?.object["message"]?.string, !message.isEmpty
+        else { return nil }
         return message
     }
 
@@ -124,11 +125,13 @@ struct AIToolResultDetails {
         data = result.object["data"] ?? .null
         bytes = try? JSONEncoder().encode(data)
         // The stored card keeps the flat form; a request writes the nested form that find_books and propose_book_filter accept.
-        bookFilterInput = switch item.name {
-        case "propose_book_filter": (item.output?.object["data"]?.object["filter"]).flatMap { $0 == .null ? nil : $0 } ?? Self.storedFilter(item.input)
-        case "find_books": input["filter"] == nil && input["sorts"] == nil ? nil : Self.storedFilter(item.input)
-        default: nil
-        }
+        bookFilterInput =
+            switch item.name {
+            case "propose_book_filter":
+                (item.output?.object["data"]?.object["filter"]).flatMap { $0 == .null ? nil : $0 } ?? Self.storedFilter(item.input)
+            case "find_books": input["filter"] == nil && input["sorts"] == nil ? nil : Self.storedFilter(item.input)
+            default: nil
+            }
         if let bookFilterInput { requestedFilter = Self.filterSummary(bookFilterInput) }
         let request = projectRequest()
         if !request.isEmpty { requestSection = .init(id: ["request"], title: String(localized: "请求"), rows: request) }
@@ -199,7 +202,8 @@ struct AIToolResultDetails {
                 if code == "invalid_argument" { return String(localized: "书单须包含 1–5 个不同的书目引用。") }
             }
             if item.name == "find_books", code == "invalid_argument",
-               ["shelf", "shelves"].contains(result.object["error"]?.object["field"]?.string) {
+                ["shelf", "shelves"].contains(result.object["error"]?.object["field"]?.string)
+            {
                 return String(localized: "有多个同名书架，无法确定要查哪一个。")
             }
             return switch code {
@@ -241,11 +245,12 @@ struct AIToolResultDetails {
         }
         func query() { put("query", String(localized: "关键词"), field("query")) }
         func sort() {
-            let value: String? = switch field("sort") {
-            case "name": String(localized: "名称")
-            case "recent": String(localized: "最近阅读")
-            default: nil
-            }
+            let value: String? =
+                switch field("sort") {
+                case "name": String(localized: "名称")
+                case "recent": String(localized: "最近阅读")
+                default: nil
+                }
             put("sort", String(localized: "排序"), value)
         }
         let book = String(localized: "小说")
@@ -279,8 +284,9 @@ struct AIToolResultDetails {
             if input["around"]?.string != nil {
                 let before = input["beforeParagraphs"]?.int ?? 3
                 let after = input["afterParagraphs"]?.int ?? 3
-                put("scope", String(localized: "范围"), before == after ? String(localized: "前后各 \(before) 段") :
-                    String(localized: "前 \(before) 段、后 \(after) 段"))
+                put(
+                    "scope", String(localized: "范围"),
+                    before == after ? String(localized: "前后各 \(before) 段") : String(localized: "前 \(before) 段、后 \(after) 段"))
             }
         case "search_text":
             query()
@@ -290,18 +296,20 @@ struct AIToolResultDetails {
             put("chapter", String(localized: "章节"), chapterName)
             put("mode", String(localized: "匹配方式"), field("mode") == "literal" ? String(localized: "普通文本") : String(localized: "正则表达式"))
             if field("query").map({ $0.lowercased() != $0.uppercased() }) == true {
-                put("case", String(localized: "大小写"), input["caseSensitive"] == .bool(false) ?
-                    String(localized: "不区分大小写") : String(localized: "区分大小写"))
+                put(
+                    "case", String(localized: "大小写"),
+                    input["caseSensitive"] == .bool(false) ? String(localized: "不区分大小写") : String(localized: "区分大小写"))
             }
             limit("maxHits", label: String(localized: "最多命中数"))
         case "list_marks":
             target(book, "bookRef")
             if input["markRef"] == nil {
-                let type = switch field("kind") {
-                case "bookmark": String(localized: "书签")
-                case "annotation": String(localized: "批注")
-                default: String(localized: "书签与批注")
-                }
+                let type =
+                    switch field("kind") {
+                    case "bookmark": String(localized: "书签")
+                    case "annotation": String(localized: "批注")
+                    default: String(localized: "书签与批注")
+                    }
                 put("kind", String(localized: "类型"), type)
                 query()
                 put("chapter", String(localized: "章节"), chapterName)
@@ -349,22 +357,29 @@ struct AIToolResultDetails {
             put("chapter", String(localized: "章节"), chapterName)
             put("operation", String(localized: "操作"), item.name == "propose_bookmark" ? String(localized: "添加书签") : noteAction)
             if item.name == "propose_note" {
-                if case .some(.notes) = decode(AIProposalSnapshot.self) {} else {
+                if case .some(.notes) = decode(AIProposalSnapshot.self) {
+                } else {
                     put("draft", String(localized: "批注草稿"), field("note"))
                 }
             }
         case "propose_library_organization":
             target(String(localized: "范围"), "scopeRef")
             let placements = input["placements"]?.array ?? []
-            put("operation", String(localized: "操作"), organizationSummary(folders: input["folders"]?.array?.count ?? 0,
-                                                                moves: placements.count,
-                                                                includesRename: placements.contains { $0.object["name"]?.string != nil }))
+            put(
+                "operation", String(localized: "操作"),
+                organizationSummary(
+                    folders: input["folders"]?.array?.count ?? 0,
+                    moves: placements.count,
+                    includesRename: placements.contains { $0.object["name"]?.string != nil }))
             if status != "ok" {
                 let folders = input["folders"]?.array ?? []
                 put("folders", String(localized: "文件夹"), list(folders.compactMap { $0.object["name"]?.string }))
-                put("placements", String(localized: "建议移动的项目"), list(placements.compactMap {
-                    $0.object["name"]?.string ?? names[$0.object["fileRef"]?.string]
-                }))
+                put(
+                    "placements", String(localized: "建议移动的项目"),
+                    list(
+                        placements.compactMap {
+                            $0.object["name"]?.string ?? names[$0.object["fileRef"]?.string]
+                        }))
             }
         case "show_books":
             let shown = decode(AIShownBooksResult.self)?.items ?? []
@@ -422,9 +437,11 @@ struct AIToolResultDetails {
     }
 
     private func metadataFields(_ values: [String: JSONValue]) -> [String] {
-        [("author", String(localized: "作者")), ("synopsis", String(localized: "简介")),
-         ("tags", String(localized: "标签")), ("readingStatus", String(localized: "阅读状态")),
-         ("rename", String(localized: "文件名"))].compactMap { values[$0.0] == nil ? nil : $0.1 }
+        [
+            ("author", String(localized: "作者")), ("synopsis", String(localized: "简介")),
+            ("tags", String(localized: "标签")), ("readingStatus", String(localized: "阅读状态")),
+            ("rename", String(localized: "文件名")),
+        ].compactMap { values[$0.0] == nil ? nil : $0.1 }
     }
 
     private func readingStatus(_ value: String?) -> String? {
@@ -442,7 +459,8 @@ struct AIToolResultDetails {
         let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
         let firstLine = text.prefix { !$0.isNewline }
-        let length = firstLine.firstIndex(where: { "。！？.!?".contains($0) })
+        let length =
+            firstLine.firstIndex(where: { "。！？.!?".contains($0) })
             .map { firstLine.distance(from: firstLine.startIndex, to: $0) + 1 } ?? firstLine.count
         return String(firstLine.prefix(min(72, length))) + (length > 72 ? "…" : "")
     }
@@ -480,8 +498,7 @@ struct AIToolResultDetails {
         empty = value.items.isEmpty
         let folders = value.items.filter { $0.kind == "folder" }.count
         let files = value.items.filter { $0.kind == "file" }.count
-        fact = folders > 0 && files > 0 ? String(localized: "\(folders) 个文件夹、\(files) 个文件") :
-            list(Array(value.items.prefix(3).map(\.name)))
+        fact = folders > 0 && files > 0 ? String(localized: "\(folders) 个文件夹、\(files) 个文件") : list(Array(value.items.prefix(3).map(\.name)))
         add(["directory"], String(localized: "目录"), value.items.map(file))
     }
 
@@ -489,16 +506,24 @@ struct AIToolResultDetails {
         guard let value = decode(AIBooksResult.self) else { return }
         let count = value.items.count
         empty = count == 0
-        fact = if input["limit"]?.int != nil, count > 0 {
-            joined([input["query"]?.string, String(localized: "列出 \(count) 本")])
-        } else { list(Array(value.items.prefix(3).map(\.title))) }
-        add(["matches"], String(localized: "匹配的小说"), value.items.map { book in
-            let sources = book.files.map { file in joined([file.name, availability(file.availability)]) }.compactMap { $0 }
-            let fileRefs = book.files.compactMap { $0.fileRef ?? $0.ref }.sorted()
-            let key: [String?] = book.bookRef == nil && fileRefs.isEmpty ? ["name", book.title, book.author] :
-                ["book", book.bookRef] + fileRefs.map(Optional.some)
-            return .init(key: key, text: book.title, subtitle: joined([book.author, availability(book.availability), sources.isEmpty ? nil : sources.joined(separator: "\n")], separator: "\n"))
-        })
+        fact =
+            if input["limit"]?.int != nil, count > 0 {
+                joined([input["query"]?.string, String(localized: "列出 \(count) 本")])
+            } else { list(Array(value.items.prefix(3).map(\.title))) }
+        add(
+            ["matches"], String(localized: "匹配的小说"),
+            value.items.map { book in
+                let sources = book.files.map { file in joined([file.name, availability(file.availability)]) }.compactMap { $0 }
+                let fileRefs = book.files.compactMap { $0.fileRef ?? $0.ref }.sorted()
+                let key: [String?] =
+                    book.bookRef == nil && fileRefs.isEmpty
+                    ? ["name", book.title, book.author] : ["book", book.bookRef] + fileRefs.map(Optional.some)
+                return .init(
+                    key: key, text: book.title,
+                    subtitle: joined(
+                        [book.author, availability(book.availability), sources.isEmpty ? nil : sources.joined(separator: "\n")],
+                        separator: "\n"))
+            })
     }
 
     private mutating func filterOptions() {
@@ -515,17 +540,19 @@ struct AIToolResultDetails {
         let words = value.wordCount.map { String(localized: "\($0) 字") }
         let chapters = value.chapterCount.map { String(localized: "\($0) 章") }
         let progress = value.progress.map { ($0.percent / 100).formatted(.percent.precision(.fractionLength(0...1))) }
-        add(["book"], String(localized: "书籍资料"), [
-            .init(key: ["title"], text: value.title),
-            .fact("author", String(localized: "作者"), value.author),
-            .fact("tags", String(localized: "标签"), value.tags?.joined(separator: String(localized: "、"))),
-            .fact("status", String(localized: "阅读状态"), status),
-            .fact("words", String(localized: "正文字数"), words),
-            .fact("chapterCount", String(localized: "章节"), chapters),
-            .fact("progress", String(localized: "阅读进度"), progress),
-            .fact("chapter", String(localized: "当时所在章节"), value.progress?.chapterTitle),
-            .fact("availability", String(localized: "当时的文件状态"), availability(value.availability)),
-        ])
+        add(
+            ["book"], String(localized: "书籍资料"),
+            [
+                .init(key: ["title"], text: value.title),
+                .fact("author", String(localized: "作者"), value.author),
+                .fact("tags", String(localized: "标签"), value.tags?.joined(separator: String(localized: "、"))),
+                .fact("status", String(localized: "阅读状态"), status),
+                .fact("words", String(localized: "正文字数"), words),
+                .fact("chapterCount", String(localized: "章节"), chapters),
+                .fact("progress", String(localized: "阅读进度"), progress),
+                .fact("chapter", String(localized: "当时所在章节"), value.progress?.chapterTitle),
+                .fact("availability", String(localized: "当时的文件状态"), availability(value.availability)),
+            ])
         if let synopsis = value.synopsis ?? value.synopsisSnippet, !synopsis.isEmpty {
             let abbreviated = value.synopsisTruncated == true || value.synopsis == nil
             let heading = abbreviated ? String(localized: "简介摘录") : String(localized: "简介")
@@ -539,13 +566,14 @@ struct AIToolResultDetails {
     private mutating func chapters(_ value: AIChaptersResult, statistics: Bool = false) {
         let volume = value.items.first { $0.level == 0 }
         let titles = list(Array(value.items.filter { $0.level != 0 }.prefix(2).map(\.title)))
-        fact = statistics ? joined([statisticsDates, String(localized: "累计章节覆盖（估算）")]) :
-            joined([volume?.title, titles])
+        fact = statistics ? joined([statisticsDates, String(localized: "累计章节覆盖（估算）")]) : joined([volume?.title, titles])
         if !value.outlineComplete { notice = String(localized: "目录尚未完整") }
         empty = value.items.isEmpty && value.outlineComplete
         if statistics {
-            add(["chapterStatistics"], String(localized: "累计章节覆盖（估算）"), [.init(key: ["estimate"], text: String(localized: "累计章节覆盖（估算）"))]
-                + chapterRows(value, statistics: true))
+            add(
+                ["chapterStatistics"], String(localized: "累计章节覆盖（估算）"),
+                [.init(key: ["estimate"], text: String(localized: "累计章节覆盖（估算）"))]
+                    + chapterRows(value, statistics: true))
         } else {
             add(["chapters"], String(localized: "章节"), chapterRows(value, statistics: false))
         }
@@ -556,18 +584,24 @@ struct AIToolResultDetails {
             if chapter.level == 0 { return .init(key: ["chapter", chapter.chapterRef], text: chapter.title) }
             let words = chapter.countComplete ? String(localized: "\(chapter.wordCount) 字") : String(localized: "至少 \(chapter.wordCount) 字")
             let coverage = chapter.estimatedCoveragePercent.map { ($0 / 100).formatted(.percent.precision(.fractionLength(0...1))) }
-            return .init(key: ["chapter", chapter.chapterRef], text: chapter.title,
-                         subtitle: statistics ? joined([words, coverage.map { String(localized: "估算覆盖 \($0)") }]) : words,
-                         indent: chapter.parentChapterRef == nil ? 0 : 1)
+            return .init(
+                key: ["chapter", chapter.chapterRef], text: chapter.title,
+                subtitle: statistics ? joined([words, coverage.map { String(localized: "估算覆盖 \($0)") }]) : words,
+                indent: chapter.parentChapterRef == nil ? 0 : 1)
         }
     }
 
     private mutating func read() {
         guard let value = decode(AIReadResult.self) else { return }
-        if value.text.isEmpty { empty = true; return }
+        if value.text.isEmpty {
+            empty = true
+            return
+        }
         let source = result.object["sources"]?.array?.first { $0.object["sourceRef"]?.string == value.sourceRef }
-        let title = [data.object["title"]?.string, data.object["chapterTitle"]?.string, source?.object["title"]?.string,
-                     names[input["chapterRef"]?.string], names.chapterAtPosition].compactMap { $0 }.first { !$0.isEmpty }
+        let title = [
+            data.object["title"]?.string, data.object["chapterTitle"]?.string, source?.object["title"]?.string,
+            names[input["chapterRef"]?.string], names.chapterAtPosition,
+        ].compactMap { $0 }.first { !$0.isEmpty }
         fact = title ?? Self.snippet(value.text)
         add(["passage"], String(localized: "正文片段"), [.init(key: ["passage"], text: value.text)])
     }
@@ -582,8 +616,11 @@ struct AIToolResultDetails {
             fact = joined([query, String(localized: "另 \(unsearched) 本未搜索")])
         } else {
             let match = value.hits.first
-            fact = joined([query, match?.chapterTitle ?? Self.snippet(match?.excerpt)
-                ?? (incomplete ? String(localized: "已搜索范围内没有命中") : nil)])
+            fact = joined([
+                query,
+                match?.chapterTitle ?? Self.snippet(match?.excerpt)
+                    ?? (incomplete ? String(localized: "已搜索范围内没有命中") : nil),
+            ])
         }
         if unresolvedPartial { notice = String(localized: "搜索覆盖范围未完整记录") }
         if value.hits.isEmpty && incomplete {
@@ -592,7 +629,7 @@ struct AIToolResultDetails {
         empty = value.hits.isEmpty && notice == nil && !value.coverage.isEmpty
         var books: [String] = []
         for ref in strings(input["bookRefs"]) + value.coverage.map(\.bookRef) + value.hits.map(\.bookRef)
-            where !books.contains(ref) { books.append(ref) }
+        where !books.contains(ref) { books.append(ref) }
         for (index, book) in books.enumerated() {
             let group = value.hits.filter { $0.bookRef == book }
             let coverage = value.coverage.first { $0.bookRef == book }
@@ -612,32 +649,41 @@ struct AIToolResultDetails {
             let bookmarks = value.items.filter { $0.kind == "bookmark" }.count
             let annotations = value.items.filter { $0.kind == "annotation" }.count
             let onlyMark = value.items.count == 1 ? value.items.first : nil
-            fact = Self.snippet(onlyMark?.note ?? onlyMark?.excerpt) ?? joined([
-                bookmarks > 0 ? String(localized: "\(bookmarks) 个书签") : nil,
-                annotations > 0 ? String(localized: "\(annotations) 条批注") : nil,
-            ], separator: String(localized: "、"))
+            fact =
+                Self.snippet(onlyMark?.note ?? onlyMark?.excerpt)
+                ?? joined(
+                    [
+                        bookmarks > 0 ? String(localized: "\(bookmarks) 个书签") : nil,
+                        annotations > 0 ? String(localized: "\(annotations) 条批注") : nil,
+                    ], separator: String(localized: "、"))
             empty = value.items.isEmpty
             add(["marks"], String(localized: "书签与批注"), value.items.map(markRow))
         } else if let mark = list?.items.first ?? decode(AIMarkResult.self) {
             let variants = mark.variants ?? []
             let note = mark.noteText ?? mark.note
-            fact = variants.isEmpty ? (Self.snippet(note) ?? Self.snippet(mark.excerpt) ?? markKind(mark)) :
-                String(localized: "\(variants.count) 个批注版本")
+            fact =
+                variants.isEmpty
+                ? (Self.snippet(note) ?? Self.snippet(mark.excerpt) ?? markKind(mark)) : String(localized: "\(variants.count) 个批注版本")
             let type = Row.fact("kind", String(localized: "类型"), markKind(mark))
             if let note, !note.isEmpty {
                 let excerpt = mark.noteTruncated == true || hasUnreturnedPage
-                add(["note"], excerpt ? String(localized: "批注摘录") : String(localized: "批注"),
+                add(
+                    ["note"], excerpt ? String(localized: "批注摘录") : String(localized: "批注"),
                     [type, .init(key: ["note"], text: excerpt ? abbreviatedText(note) : note)])
             }
             if let excerpt = mark.excerpt, !excerpt.isEmpty {
                 let kind = (note?.isEmpty ?? true) ? type : nil
-                add(["excerpt"], String(localized: "摘录"), [kind, .init(key: ["excerpt"], text: mark.excerptTruncated == true ? abbreviatedText(excerpt) : excerpt)])
+                add(
+                    ["excerpt"], String(localized: "摘录"),
+                    [kind, .init(key: ["excerpt"], text: mark.excerptTruncated == true ? abbreviatedText(excerpt) : excerpt)])
             } else if mark.range != nil && (note?.isEmpty ?? true) {
                 add(["location"], String(localized: "位置"), [markRow(mark)])
             }
-            add(["variants"], String(localized: "批注版本"), variants.enumerated().map { index, variant in
-                Row(key: ["variant", variant.variantRef], text: variant.noteSnippet, label: String(localized: "版本 \(index + 1)"))
-            })
+            add(
+                ["variants"], String(localized: "批注版本"),
+                variants.enumerated().map { index, variant in
+                    Row(key: ["variant", variant.variantRef], text: variant.noteSnippet, label: String(localized: "版本 \(index + 1)"))
+                })
         }
     }
 
@@ -646,36 +692,46 @@ struct AIToolResultDetails {
         let dates = statisticsDates
         guard let value = decode(AIStatisticsResult.self) else { return }
         if value.incomplete == true { notice = String(localized: "部分阅读记录未计入") }
-        if let value = value.chapters { chapters(value, statistics: true); return }
+        if let value = value.chapters {
+            chapters(value, statistics: true)
+            return
+        }
         if let duration = value.durationMs {
             let time = StatisticsDates.duration(duration)
             fact = joined([dates, time])
-            add(["statisticsSummary"], heading, [
-                .fact("duration", String(localized: "阅读时长"), time),
-                .fact("dayCount", String(localized: "阅读日"), value.readingDays?.formatted()),
-                .fact("bookCount", String(localized: "小说"), value.bookCount?.formatted()),
-                .fact("recording", String(localized: "统计记录"), value.recordingEnabledOnDevice == false ? String(localized: "阅读统计已暂停") : nil),
-            ])
+            add(
+                ["statisticsSummary"], heading,
+                [
+                    .fact("duration", String(localized: "阅读时长"), time),
+                    .fact("dayCount", String(localized: "阅读日"), value.readingDays?.formatted()),
+                    .fact("bookCount", String(localized: "小说"), value.bookCount?.formatted()),
+                    .fact(
+                        "recording", String(localized: "统计记录"), value.recordingEnabledOnDevice == false ? String(localized: "阅读统计已暂停") : nil
+                    ),
+                ])
         }
         if let rows = value.items {
             fact = joined([dates, heading])
             empty = rows.isEmpty && notice == nil
-            add(["statisticsItems", statisticsView], heading, rows.map { row in
-                let date = row.date ?? row.recordedDate
-                let duration = StatisticsDates.duration(row.durationMs)
-                let zone = row.utcOffsetSeconds.flatMap { TimeZone(secondsFromGMT: Int($0)) }
-                let started = row.startedAt.map { displayDate($0, zone: zone) }
-                let ended = row.endedAt.map { displayDate($0, zone: zone) }
-                let days = row.readingDays.map { String(localized: "\($0) 个阅读日") }
-                let books = row.bookCount.map { String(localized: "\($0) 本小说") }
-                let status = row.preview == true ? String(localized: "查阅") : nil
-                let key: [String?] = if let ref = row.sessionRef { ["session", ref] }
-                else if let ref = row.bookRef { ["book", ref] }
-                else if let date { ["date", date, row.startedAt, row.endedAt] }
-                else { ["time", row.startedAt, row.endedAt, row.title] }
-                return .init(key: key, text: joined([row.title, date, duration]) ?? duration,
-                             subtitle: joined([joined([started, ended], separator: " – "), days, books, status]))
-            })
+            add(
+                ["statisticsItems", statisticsView], heading,
+                rows.map { row in
+                    let date = row.date ?? row.recordedDate
+                    let duration = StatisticsDates.duration(row.durationMs)
+                    let zone = row.utcOffsetSeconds.flatMap { TimeZone(secondsFromGMT: Int($0)) }
+                    let started = row.startedAt.map { displayDate($0, zone: zone) }
+                    let ended = row.endedAt.map { displayDate($0, zone: zone) }
+                    let days = row.readingDays.map { String(localized: "\($0) 个阅读日") }
+                    let books = row.bookCount.map { String(localized: "\($0) 本小说") }
+                    let status = row.preview == true ? String(localized: "查阅") : nil
+                    let key: [String?] =
+                        if let ref = row.sessionRef { ["session", ref] } else if let ref = row.bookRef { ["book", ref] } else if let date {
+                            ["date", date, row.startedAt, row.endedAt]
+                        } else { ["time", row.startedAt, row.endedAt, row.title] }
+                    return .init(
+                        key: key, text: joined([row.title, date, duration]) ?? duration,
+                        subtitle: joined([joined([started, ended], separator: " – "), days, books, status]))
+                })
         }
     }
 
@@ -685,19 +741,23 @@ struct AIToolResultDetails {
         let language = value.appLanguage.map { Locale.current.localizedString(forIdentifier: $0) ?? $0 }
         let region = value.region.map { Locale.current.localizedString(forRegionCode: $0) ?? $0 }
         fact = time ?? joined([language, region])
-        add(["environment"], String(localized: "时间与语言"), [
-            .fact("time", String(localized: "本地时间"), time),
-            .fact("zone", String(localized: "时区"), value.timeZone),
-            .fact("language", String(localized: "语言"), language),
-            .fact("region", String(localized: "地区"), region),
-        ])
+        add(
+            ["environment"], String(localized: "时间与语言"),
+            [
+                .fact("time", String(localized: "本地时间"), time),
+                .fact("zone", String(localized: "时区"), value.timeZone),
+                .fact("language", String(localized: "语言"), language),
+                .fact("region", String(localized: "地区"), region),
+            ])
     }
 
     private mutating func web() {
         let sources = AIWebSource.committed(in: result, tool: item.name)
         let answer = data.object["answer"]?.string
         if let answer, !answer.isEmpty { add(["answer"], String(localized: "搜索回答"), [.init(key: ["answer"], text: answer)]) }
-        add(["web"], String(localized: "网页来源"), sources.map { .init(key: ["url", $0.url], text: $0.title, subtitle: URL(string: $0.url)?.host, web: $0) })
+        add(
+            ["web"], String(localized: "网页来源"),
+            sources.map { .init(key: ["url", $0.url], text: $0.title, subtitle: URL(string: $0.url)?.host, web: $0) })
         if item.name == "search_cover", let value = decode(AIFindCoverResult.self) {
             let candidates = value.candidates.count
             let count = sources.count
@@ -728,7 +788,8 @@ struct AIToolResultDetails {
 
     private mutating func filterProposal() {
         guard let suggestion = decode(AIBookFilterSuggestion.self),
-              let configuration = try? suggestion.filter.configuration(resolveShelf: { $0 }) else { return }
+            let configuration = try? suggestion.filter.configuration(resolveShelf: { $0 })
+        else { return }
         let summary = Self.ruleSummary(configuration.root)
         fact = summary ?? configuration.sortDescription(hasTerm: false)
         resultRecorded = true
@@ -750,19 +811,22 @@ struct AIToolResultDetails {
         if value.object["nodes"] != nil { return value }
         if let filter = value.object["filter"], filter.object["nodes"] != nil { return filter }
         guard let arguments = try? JSONDecoder().decode(AIBookFilterArguments.self, from: JSONEncoder().encode(value)),
-              let stored = try? arguments.stored(), let data = try? JSONEncoder().encode(stored) else { return nil }
+            let stored = try? arguments.stored(), let data = try? JSONEncoder().encode(stored)
+        else { return nil }
         return try? JSONDecoder().decode(JSONValue.self, from: data)
     }
     private static func filterSummary(_ value: JSONValue) -> FilterSummary? {
         if let filter = try? JSONDecoder().decode(AIBookFilterInput.self, from: JSONEncoder().encode(value)),
-           let configuration = try? filter.configuration(resolveShelf: { $0 }) {
+            let configuration = try? filter.configuration(resolveShelf: { $0 })
+        {
             return .init(root: configuration.root, sorts: configuration.sorts)
         }
         var fields: Set<BookSearchSortField> = []
         let sorts = (value.object["sorts"]?.array ?? []).compactMap { row -> BookSearchSort? in
             guard let raw = row.object["field"]?.string, ["name", "recent", "author"].contains(raw),
-                  let field = BookSearchSortField(rawValue: raw), fields.insert(field).inserted,
-                  case .some(.bool(let descending)) = row.object["descending"] else { return nil }
+                let field = BookSearchSortField(rawValue: raw), fields.insert(field).inserted,
+                case .some(.bool(let descending)) = row.object["descending"]
+            else { return nil }
             return .init(field: field, descending: descending)
         }
         return sorts.isEmpty ? nil : .init(root: nil, sorts: sorts)
@@ -773,8 +837,7 @@ struct AIToolResultDetails {
         let rule = root.expression { $0 }
         guard rule.count > 72 else { return rule }
         let groups = root.children.filter { $0.group != nil }.count
-        return groups > 0 ? String(localized: "\(groups) 个条件组") :
-            String(localized: "\(root.children.count) 项筛选条件")
+        return groups > 0 ? String(localized: "\(groups) 个条件组") : String(localized: "\(root.children.count) 项筛选条件")
     }
 
     private static func queryRuleSummary(_ root: BookSearchNode) -> String? {
@@ -805,12 +868,16 @@ struct AIToolResultDetails {
         }
         let rule = requestedFilter?.root.flatMap { Self.queryRuleSummary($0) }
         fact = value.unknownCount == 0 && value.totalMatches > 0 ? joined([rule, count]) : count
-        bookResult = .init(id: ["matches"], title: count, rows: value.items.map { book in
-            .init(key: ["file", book.fileRef], text: book.title, subtitle: joined([
-                book.author, book.readingStatus.flatMap { BookSearchStatus(rawValue: $0)?.title },
-                book.availability == "ready" ? nil : availability(book.availability)
-            ]))
-        })
+        bookResult = .init(
+            id: ["matches"], title: count,
+            rows: value.items.map { book in
+                .init(
+                    key: ["file", book.fileRef], text: book.title,
+                    subtitle: joined([
+                        book.author, book.readingStatus.flatMap { BookSearchStatus(rawValue: $0)?.title },
+                        book.availability == "ready" ? nil : availability(book.availability),
+                    ]))
+            })
         resultRecorded = true
     }
 
@@ -828,8 +895,7 @@ struct AIToolResultDetails {
         guard let snapshot = decode(AIProposalSnapshot.self) else { return }
         switch (item.name, snapshot) {
         case ("propose_cover", .cover(let value)):
-            if case .generated = value.origin { fact = String(localized: "建议使用生成的图片作封面") }
-            else { fact = String(localized: "1 张候选封面") }
+            if case .generated = value.origin { fact = String(localized: "建议使用生成的图片作封面") } else { fact = String(localized: "1 张候选封面") }
             add(["covers"], String(localized: "封面候选"), [cover(value)])
         case ("propose_book_metadata", .metadata(let value)):
             let changes = [
@@ -843,10 +909,12 @@ struct AIToolResultDetails {
             if let fields = list(fields) { fact = String(localized: "建议修改\(fields)") }
             add(["metadata"], String(localized: "资料变更"), changes)
             if let rename = value.rename, let target = try? rename.filename(stem: rename.name) {
-                add(["rename"], String(localized: "文件名变更"), [
-                    .fact("originalFilename", String(localized: "原文件名"), rename.originalName),
-                    .fact("proposedFilename", String(localized: "建议文件名"), target),
-                ])
+                add(
+                    ["rename"], String(localized: "文件名变更"),
+                    [
+                        .fact("originalFilename", String(localized: "原文件名"), rename.originalName),
+                        .fact("proposedFilename", String(localized: "建议文件名"), target),
+                    ])
             }
         case ("propose_note", .notes(let value)) where value.kind == .note:
             fact = Self.snippet(value.note) ?? noteAction
@@ -858,18 +926,27 @@ struct AIToolResultDetails {
             let folders = value.input.folders.count
             let moves = value.input.placements.count
             fact = organizationSummary(folders: folders, moves: moves, includesRename: value.input.placements.contains { $0.name != nil })
-            add(["folders"], String(localized: "建议新建的文件夹"), value.input.folders.map { .init(key: ["folder", $0.temporaryRef], text: $0.name) })
-            add(["placements"], String(localized: "建议移动的项目"), value.input.placements.enumerated().map { index, placement in
-                .init(key: ["placement", placement.fileRef], text: placement.name ?? names[placement.fileRef] ?? String(localized: "第 \(index + 1) 项"),
-                      subtitle: value.input.folders.first { $0.temporaryRef == placement.parentRef }?.name ?? names[placement.parentRef])
-            })
+            add(
+                ["folders"], String(localized: "建议新建的文件夹"),
+                value.input.folders.map { .init(key: ["folder", $0.temporaryRef], text: $0.name) })
+            add(
+                ["placements"], String(localized: "建议移动的项目"),
+                value.input.placements.enumerated().map { index, placement in
+                    .init(
+                        key: ["placement", placement.fileRef],
+                        text: placement.name ?? names[placement.fileRef] ?? String(localized: "第 \(index + 1) 项"),
+                        subtitle: value.input.folders.first { $0.temporaryRef == placement.parentRef }?.name ?? names[placement.parentRef])
+                })
         default: break
         }
     }
 
     private func organizationSummary(folders: Int, moves: Int, includesRename: Bool) -> String? {
-        joined([folders > 0 ? String(localized: "新建 \(folders) 个文件夹") : nil,
-                moves > 0 ? (includesRename ? String(localized: "移动或改名 \(moves) 项") : String(localized: "移动 \(moves) 项")) : nil], separator: String(localized: "、"))
+        joined(
+            [
+                folders > 0 ? String(localized: "新建 \(folders) 个文件夹") : nil,
+                moves > 0 ? (includesRename ? String(localized: "移动或改名 \(moves) 项") : String(localized: "移动 \(moves) 项")) : nil,
+            ], separator: String(localized: "、"))
     }
 
     private func abbreviatedText(_ value: String) -> String {
@@ -877,15 +954,16 @@ struct AIToolResultDetails {
     }
 
     private func file(_ value: AIFileResult) -> Row {
-        let kind: String? = switch value.kind {
-        case "folder": String(localized: "文件夹")
-        case "file": String(localized: "文件")
-        case "shelf": String(localized: "书架")
-        default: nil
-        }
+        let kind: String? =
+            switch value.kind {
+            case "folder": String(localized: "文件夹")
+            case "file": String(localized: "文件")
+            case "shelf": String(localized: "书架")
+            default: nil
+            }
         let children = value.kind == "folder" || value.kind == "shelf" ? value.childBookCount.map { String(localized: "\($0) 本小说") } : nil
-        let key: [String?] = if let ref = value.ref ?? value.fileRef { ["file", ref] }
-        else { ["name", value.parentRef, value.kind, value.name] }
+        let key: [String?] =
+            if let ref = value.ref ?? value.fileRef { ["file", ref] } else { ["name", value.parentRef, value.kind, value.name] }
         return .init(key: key, text: value.name, subtitle: joined([kind, children, availability(value.availability)]))
     }
 
@@ -912,12 +990,15 @@ struct AIToolResultDetails {
         let title = markKind(value) ?? String(localized: "标注")
         let note = (value.noteText ?? value.note).map { value.noteTruncated == true && !$0.isEmpty ? abbreviatedText($0) : $0 }
         let excerpt = value.excerpt.map { value.excerptTruncated == true && !$0.isEmpty ? abbreviatedText($0) : $0 }
-        return .init(key: ["mark", value.markRef], text: joined([note, excerpt], separator: "\n") ?? title,
-                     label: title, subtitle: subtitle)
+        return .init(
+            key: ["mark", value.markRef], text: joined([note, excerpt], separator: "\n") ?? title,
+            label: title, subtitle: subtitle)
     }
 
     private func cover(_ value: AICoverProposal) -> Row {
-        .init(key: ["attachment", value.attachment.id], text: dimensions(value.attachment), subtitle: value.origin.caption, web: value.origin.webSource, image: value.attachment)
+        .init(
+            key: ["attachment", value.attachment.id], text: dimensions(value.attachment), subtitle: value.origin.caption,
+            web: value.origin.webSource, image: value.attachment)
     }
 
     private func dimensions(_ value: AIImageAttachment) -> String {

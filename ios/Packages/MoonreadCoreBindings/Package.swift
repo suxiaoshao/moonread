@@ -8,6 +8,6 @@ let package = Package(
     products: [.library(name: "MoonreadCoreBindings", targets: ["MoonreadCoreBindings"])],
     targets: [
         .systemLibrary(name: "moonread_coreFFI"),
-        .target(name: "MoonreadCoreBindings", dependencies: ["moonread_coreFFI"])
+        .target(name: "MoonreadCoreBindings", dependencies: ["moonread_coreFFI"]),
     ]
 )

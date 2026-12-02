@@ -1,8 +1,8 @@
+import MoonreadDataTypes
 import MoonreadDesign
 import MoonreadLibrary
-import MoonreadDataTypes
-import TipKit
 import SwiftUI
+import TipKit
 
 struct LibraryView: View {
     @Bindable var model: LibraryModel
@@ -26,10 +26,12 @@ struct LibraryView: View {
             addShelf: { model.chooseFiles(.folder(nil)) }
         ) { entry in
             ContinueReadingRow(entry: entry, open: { model.openRecent(entry) }) {
-                BookCoverView(title: entry.title, compact: true, cover: entry.displayMetadata?.cover,
-                              contentSHA256: entry.readingIdentity?.formalSHA256, author: entry.displayMetadata?.author)
-                    .frame(width: 60, height: 84)
-                    .overlay { LibraryFileAvailability(entry: entry, compact: true) }
+                BookCoverView(
+                    title: entry.title, compact: true, cover: entry.displayMetadata?.cover,
+                    contentSHA256: entry.readingIdentity?.formalSHA256, author: entry.displayMetadata?.author
+                )
+                .frame(width: 60, height: 84)
+                .overlay { LibraryFileAvailability(entry: entry, compact: true) }
             }
             .contextMenu { RecentBookActions(model: model, entry: entry) }
             .accessibilityActions { RecentBookActions(model: model, entry: entry) }
@@ -48,12 +50,12 @@ struct LibraryView: View {
             }
         } debugToolbar: {
             #if DEBUG
-            if ReaderSmokeFixture.enabled {
-                Menu("测试接收") {
-                    Button("导入TXT") { Task { await model.receiveSmokeTXT(shared: false) } }.accessibilityIdentifier("smokeImportTXT")
-                    Button("分享TXT") { Task { await model.receiveSmokeTXT(shared: true) } }.accessibilityIdentifier("smokeShareTXT")
-                }.accessibilityIdentifier("smokeReceive")
-            }
+                if ReaderSmokeFixture.enabled {
+                    Menu("测试接收") {
+                        Button("导入TXT") { Task { await model.receiveSmokeTXT(shared: false) } }.accessibilityIdentifier("smokeImportTXT")
+                        Button("分享TXT") { Task { await model.receiveSmokeTXT(shared: true) } }.accessibilityIdentifier("smokeShareTXT")
+                    }.accessibilityIdentifier("smokeReceive")
+                }
             #endif
         }
     }
@@ -65,8 +67,11 @@ struct LibraryView: View {
 
     private var homeEditorDetent: PresentationDetent {
         #if DEBUG
-        if let capture = StoreShotCapture.requested,
-           capture.scene == StoreShotScene.homeEditor.rawValue, capture.group.hasPrefix("duo-") { return .large }
+            if let capture = StoreShotCapture.requested,
+                capture.scene == StoreShotScene.homeEditor.rawValue, capture.group.hasPrefix("duo-")
+            {
+                return .large
+            }
         #endif
         return .medium
     }

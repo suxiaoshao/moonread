@@ -12,15 +12,19 @@ public struct AIMoonMark: View {
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
-    public init(pose: MoonPose) { self.pose = pose; _shown = State(initialValue: pose == .answering ? .idle : pose) }
+    public init(pose: MoonPose) {
+        self.pose = pose
+        _shown = State(initialValue: pose == .answering ? .idle : pose)
+    }
     private var reduced: Bool { appReduceMotion || systemReduceMotion }
 
     public var body: some View {
         let animating = !reduced && scenePhase == .active && (shown == .answering || (shown.completed && !completionFinished))
         ZStack {
             TimelineView(.animation(minimumInterval: 1 / 30, paused: !animating)) { context in
-                MoonCharacter(pose: shown, discSize: 40,
-                              time: animating ? max(0, context.date.timeIntervalSince(since)) : nil, floating: true)
+                MoonCharacter(
+                    pose: shown, discSize: 40,
+                    time: animating ? max(0, context.date.timeIntervalSince(since)) : nil, floating: true)
             }
             .id(shown)
             .transition(.opacity)
@@ -30,7 +34,11 @@ public struct AIMoonMark: View {
         .task(id: shown) {
             completionFinished = false
             guard shown.completed else { return }
-            do { try await Task.sleep(for: .milliseconds(900)); try Task.checkCancellation(); completionFinished = true } catch { }
+            do {
+                try await Task.sleep(for: .milliseconds(900))
+                try Task.checkCancellation()
+                completionFinished = true
+            } catch {}
         }
         .task(id: pose) {
             guard pose != shown else { return }
@@ -40,7 +48,8 @@ public struct AIMoonMark: View {
                 let wait = max(0.3, hold)
                 do { try await Task.sleep(for: .seconds(wait)) } catch { return }
             }
-            shown = pose; since = .now
+            shown = pose
+            since = .now
         }
     }
 }

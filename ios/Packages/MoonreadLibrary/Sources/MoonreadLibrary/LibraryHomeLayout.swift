@@ -9,9 +9,11 @@ public struct LibraryHomeLayout<SectionContent: View>: View {
     let homeSection: (LibraryHomeSection) -> SectionContent
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    public init(enabledSections: [LibraryHomeSection], showsSection: @escaping (LibraryHomeSection) -> Bool,
-                editHome: @escaping () -> Void, refresh: @escaping () async -> Void,
-                @ViewBuilder section: @escaping (LibraryHomeSection) -> SectionContent) {
+    public init(
+        enabledSections: [LibraryHomeSection], showsSection: @escaping (LibraryHomeSection) -> Bool,
+        editHome: @escaping () -> Void, refresh: @escaping () async -> Void,
+        @ViewBuilder section: @escaping (LibraryHomeSection) -> SectionContent
+    ) {
         self.enabledSections = enabledSections
         self.showsSection = showsSection
         self.editHome = editHome
@@ -33,8 +35,9 @@ public struct LibraryHomeLayout<SectionContent: View>: View {
                     .frame(maxWidth: 1040).frame(maxWidth: .infinity)
                 } else {
                     ContentUnavailableView {
-                        Label(enabledSections.isEmpty ? "首页区块已全部隐藏" : "暂无可显示的区块",
-                              systemImage: "rectangle.3.group")
+                        Label(
+                            enabledSections.isEmpty ? "首页区块已全部隐藏" : "暂无可显示的区块",
+                            systemImage: "rectangle.3.group")
                     } actions: {
                         Button("编辑首页", systemImage: "pencil", action: editHome).buttonStyle(.bordered)
                     }

@@ -1,101 +1,113 @@
-@testable import MoonreadLibrary
-@testable import MoonreadData
-import MoonreadDataTypes
-import MoonreadCoreBindings
+import CryptoKit
 import Foundation
 import GRDB
-import CryptoKit
+import MoonreadCoreBindings
+import MoonreadDataTypes
 import SwiftData
-import XCTest
-import UIKit
 import Synchronization
+import UIKit
+import XCTest
+
 @testable import Moonread
+@testable import MoonreadData
+@testable import MoonreadLibrary
 
 final class MetadataExchangeTests: ReaderIntegrationFixture {
     #if MOONREAD_INTERNAL_TOOLS
-    @MainActor func testInternalCleanupRechecksScopeAndRestoresOnlySelectedInformation() async throws {
-        let (root, service, core, _, first, second, suite) = try singleBookFixture()
-        defer {
-            try? core.session.close()
-            UserDefaults.standard.removePersistentDomain(forName: suite)
-            try? FileManager.default.removeItem(at: root)
+        @MainActor func testInternalCleanupRechecksScopeAndRestoresOnlySelectedInformation() async throws {
+            let (root, service, core, _, first, second, suite) = try singleBookFixture()
+            defer {
+                try? core.session.close()
+                UserDefaults.standard.removePersistentDomain(forName: suite)
+                try? FileManager.default.removeItem(at: root)
+            }
+            let key = first.fixtureSHA256, other = second.fixtureSHA256
+            let old = try core.catalogue("builtin", grouping: .name).entries
+            let copies =
+                old.map {
+                    ScannedLibraryItem(
+                        relativePath: $0.relativePath, directory: false, size: $0.size,
+                        modified: $0.modified, needsDownload: $0.needsDownload)
+                }
+                + [.init(relativePath: "duplicate.txt", directory: false, size: first.byteCount, modified: 0, needsDownload: true)]
+            try core.scanLibraryShelf(shelfId: "builtin", items: copies)
+            let duplicate = try XCTUnwrap(core.sourceFiles(shelfId: "builtin").first { $0.relativePath == "duplicate.txt" })
+            try core.linkLibraryFile(fileId: duplicate.id, bookId: first.id)
+            try await service.savePosition(bookID: first.id, offset: 12)
+            try await service.savePosition(bookID: second.id, offset: 10)
+
+            let before = try await service.details(sha: key)
+            let position = try XCTUnwrap(before.book?.positionUtf8)
+            XCTAssertGreaterThan(position, 0)
+            let image = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 6)).pngData {
+                UIColor.blue.setFill()
+                $0.fill(CGRect(x: 0, y: 0, width: 4, height: 6))
+            }
+            let cover = try await service.makeCover(image)
+            var edited = before.metadata
+            edited.author = "Fixture author"
+            edited.synopsis = "Fixture synopsis"
+            edited.tags = ["Fixture tag"]
+            edited.cover = cover
+            edited.status = .finished
+            try await service.saveMetadata(base: before.metadata, edited: edited)
+            let exported = try await service.exportMetadata(shelfID: nil, format: .jsonl)
+            let inventory = try await service.metadataCleanupInventory()
+            XCTAssertEqual(inventory.books.count, 2)
+            XCTAssertEqual(inventory.books.first { $0.id == key }?.copies, 2)
+            XCTAssertEqual(try inventory.confirmation(selected: [key, other], fields: [.readingState]).count, 1)
+            XCTAssertEqual(try inventory.confirmation(selected: [], fields: [.cover]).count, 0)
+
+            let model = MetadataExchangeModel(service: service)
+            let coverOnly = try inventory.confirmation(selected: [key, other], fields: [.cover])
+            model.review(try await service.previewMetadata(exported.file.urls[0]))
+            do {
+                _ = try await model.cleanMetadata(coverOnly, service: service)
+                XCTFail("An import preview must exclude cleanup")
+            } catch MetadataCleanupError.busy {}
+            model.clear()
+            let cleared = try await model.cleanMetadata(coverOnly, service: service)
+            XCTAssertEqual(cleared, 1)
+            let afterCover = try await service.details(sha: key)
+            XCTAssertNil(afterCover.metadata.cover)
+            XCTAssertEqual(afterCover.metadata.author, edited.author)
+            XCTAssertEqual(afterCover.metadata.status, .finished)
+            XCTAssertEqual(afterCover.book?.positionUtf8, position)
+            let assets = try core.session.readUsers(core.lease) { db in
+                try Int.fetchOne(db, sql: "SELECT count(*) FROM usr.cover_asset")
+            }
+            XCTAssertEqual(assets, 0)
+
+            let beforeEdit = try await service.metadataCleanupInventory()
+            let stale = try beforeEdit.confirmation(selected: [key], fields: [.author])
+            var newer = afterCover.metadata
+            newer.author = "Newer fixture author"
+            try await service.saveMetadata(base: afterCover.metadata, edited: newer)
+            do {
+                _ = try await model.cleanMetadata(stale, service: service)
+                XCTFail("A stale confirmation must never erase a newer edit")
+            } catch ReadingDataError.changed {}
+            let fresh = try await service.metadataCleanupInventory()
+            let all = try fresh.confirmation(selected: [key, other], fields: Set(MetadataCleanupInventory.fields))
+            let restoredToDefaults = try await model.cleanMetadata(all, service: service)
+            XCTAssertEqual(restoredToDefaults, 1)
+            let after = try await service.details(sha: key)
+            XCTAssertEqual(after.metadata.status, .reading, "The default state still derives from position")
+            XCTAssertEqual(after.book?.positionUtf8, position)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("a.txt").path))
+
+            var preview = try await service.previewMetadata(exported.file.urls[0])
+            let match = try XCTUnwrap(preview.books.firstIndex { $0.id == key })
+            preview.books[match].adopt(true)
+            preview.books[match].validateSelection()
+            let restored = await service.applyMetadata(preview) { _, _ in }
+            XCTAssertNil(restored.failure)
+            let final = try await service.details(sha: key)
+            XCTAssertEqual(final.metadata.author, edited.author)
+            XCTAssertEqual(final.metadata.tags, edited.tags)
+            XCTAssertEqual(final.metadata.cover?.sha256, cover.sha256)
+            XCTAssertEqual(final.book?.positionUtf8, position)
         }
-        let key = first.fixtureSHA256, other = second.fixtureSHA256
-        let old = try core.catalogue("builtin", grouping: .name).entries
-        let copies = old.map { ScannedLibraryItem(relativePath: $0.relativePath, directory: false, size: $0.size,
-                                                  modified: $0.modified, needsDownload: $0.needsDownload) }
-            + [.init(relativePath: "duplicate.txt", directory: false, size: first.byteCount, modified: 0, needsDownload: true)]
-        try core.scanLibraryShelf(shelfId: "builtin", items: copies)
-        let duplicate = try XCTUnwrap(core.sourceFiles(shelfId: "builtin").first { $0.relativePath == "duplicate.txt" })
-        try core.linkLibraryFile(fileId: duplicate.id, bookId: first.id)
-        try await service.savePosition(bookID: first.id, offset: 12)
-        try await service.savePosition(bookID: second.id, offset: 10)
-
-        let before = try await service.details(sha: key)
-        let position = try XCTUnwrap(before.book?.positionUtf8)
-        XCTAssertGreaterThan(position, 0)
-        let image = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 6)).pngData {
-            UIColor.blue.setFill()
-            $0.fill(CGRect(x: 0, y: 0, width: 4, height: 6))
-        }
-        let cover = try await service.makeCover(image)
-        var edited = before.metadata
-        edited.author = "Fixture author"; edited.synopsis = "Fixture synopsis"; edited.tags = ["Fixture tag"]
-        edited.cover = cover; edited.status = .finished
-        try await service.saveMetadata(base: before.metadata, edited: edited)
-        let exported = try await service.exportMetadata(shelfID: nil, format: .jsonl)
-        let inventory = try await service.metadataCleanupInventory()
-        XCTAssertEqual(inventory.books.count, 2)
-        XCTAssertEqual(inventory.books.first { $0.id == key }?.copies, 2)
-        XCTAssertEqual(try inventory.confirmation(selected: [key, other], fields: [.readingState]).count, 1)
-        XCTAssertEqual(try inventory.confirmation(selected: [], fields: [.cover]).count, 0)
-
-        let model = MetadataExchangeModel(service: service)
-        let coverOnly = try inventory.confirmation(selected: [key, other], fields: [.cover])
-        model.review(try await service.previewMetadata(exported.file.urls[0]))
-        do { _ = try await model.cleanMetadata(coverOnly, service: service); XCTFail("An import preview must exclude cleanup") }
-        catch MetadataCleanupError.busy {}
-        model.clear()
-        let cleared = try await model.cleanMetadata(coverOnly, service: service)
-        XCTAssertEqual(cleared, 1)
-        let afterCover = try await service.details(sha: key)
-        XCTAssertNil(afterCover.metadata.cover)
-        XCTAssertEqual(afterCover.metadata.author, edited.author)
-        XCTAssertEqual(afterCover.metadata.status, .finished)
-        XCTAssertEqual(afterCover.book?.positionUtf8, position)
-        let assets = try core.session.readUsers(core.lease) { db in
-            try Int.fetchOne(db, sql: "SELECT count(*) FROM usr.cover_asset")
-        }
-        XCTAssertEqual(assets, 0)
-
-        let beforeEdit = try await service.metadataCleanupInventory()
-        let stale = try beforeEdit.confirmation(selected: [key], fields: [.author])
-        var newer = afterCover.metadata
-        newer.author = "Newer fixture author"
-        try await service.saveMetadata(base: afterCover.metadata, edited: newer)
-        do { _ = try await model.cleanMetadata(stale, service: service); XCTFail("A stale confirmation must never erase a newer edit") }
-        catch ReadingDataError.changed {}
-        let fresh = try await service.metadataCleanupInventory()
-        let all = try fresh.confirmation(selected: [key, other], fields: Set(MetadataCleanupInventory.fields))
-        let restoredToDefaults = try await model.cleanMetadata(all, service: service)
-        XCTAssertEqual(restoredToDefaults, 1)
-        let after = try await service.details(sha: key)
-        XCTAssertEqual(after.metadata.status, .reading, "The default state still derives from position")
-        XCTAssertEqual(after.book?.positionUtf8, position)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("a.txt").path))
-
-        var preview = try await service.previewMetadata(exported.file.urls[0])
-        let match = try XCTUnwrap(preview.books.firstIndex { $0.id == key })
-        preview.books[match].adopt(true)
-        preview.books[match].validateSelection()
-        let restored = await service.applyMetadata(preview) { _, _ in }
-        XCTAssertNil(restored.failure)
-        let final = try await service.details(sha: key)
-        XCTAssertEqual(final.metadata.author, edited.author)
-        XCTAssertEqual(final.metadata.tags, edited.tags)
-        XCTAssertEqual(final.metadata.cover?.sha256, cover.sha256)
-        XCTAssertEqual(final.book?.positionUtf8, position)
-    }
     #endif
 
     @MainActor func testSavedImportRestoresAsInterruptedUsingTheFinalInputFile() throws {
@@ -121,9 +133,10 @@ final class MetadataExchangeTests: ReaderIntegrationFixture {
                 "inputComplete": !finalFileExists, "hints": [String: Any](), "finished": false,
             ])
             try core.session.writeDeviceTask { db in
-                try db.execute(sql: """
-                    INSERT OR REPLACE INTO main.metadata_import_task VALUES(1,?,?)
-                    """, arguments: [id.uuidString, data])
+                try db.execute(
+                    sql: """
+                        INSERT OR REPLACE INTO main.metadata_import_task VALUES(1,?,?)
+                        """, arguments: [id.uuidString, data])
             }
             let model = MetadataExchangeModel(service: service, directory: directory)
             try model.restoreTask(core.session)
@@ -134,12 +147,18 @@ final class MetadataExchangeTests: ReaderIntegrationFixture {
 
     @MainActor func testIndexOnlyImportConflictsUnreadAndReimportNoOp() async throws {
         let (root, service, _, store, first, second, suite) = try singleBookFixture()
-        defer { UserDefaults.standard.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: root) }
+        defer {
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
         try await service.savePosition(bookID: first.id, offset: 12)
         // A missing local original must not prevent a metadata-only preview/save.
         try FileManager.default.removeItem(at: root.appendingPathComponent("a.txt"))
         let input = root.appendingPathComponent("input.jsonl")
-        let a: [String: Any] = ["v": 1, "content_sha256": first.fixtureSHA256, "author": "  林舟  ", "tags": ["海边", "海边"], "reading_state": "unread", "title": "New Name", "reference": ["files": [["path": "not-a-selector.txt"]]]]
+        let a: [String: Any] = [
+            "v": 1, "content_sha256": first.fixtureSHA256, "author": "  林舟  ", "tags": ["海边", "海边"], "reading_state": "unread",
+            "title": "New Name", "reference": ["files": [["path": "not-a-selector.txt"]]],
+        ]
         try (JSONSerialization.data(withJSONObject: a) + Data([10])).write(to: input)
         let duplicateFixture = root.appendingPathComponent("duplicates.jsonl")
         let firstLine = try JSONSerialization.data(withJSONObject: a) + Data([10])
@@ -201,7 +220,9 @@ final class MetadataExchangeTests: ReaderIntegrationFixture {
                     XCTAssertEqual(book.edited?.cover, coverChoice.chosen?.cover)
                     var retained = book
                     retained.fields[try XCTUnwrap(retained.fields.firstIndex { $0.field == .cover })].selected = nil
-                    XCTAssertEqual(retained.incomingCovers.first?.cover, coverChoice.chosen?.cover, "Turning adoption off must not discard the comparison image")
+                    XCTAssertEqual(
+                        retained.incomingCovers.first?.cover, coverChoice.chosen?.cover,
+                        "Turning adoption off must not discard the comparison image")
                     XCTAssertEqual(retained.edited?.cover, retained.base?.cover, "The list reflects the unselected import result")
                     XCTAssertFalse(retained.changedFields.contains(.cover))
                 }
@@ -253,18 +274,20 @@ final class MetadataExchangeTests: ReaderIntegrationFixture {
         model.review(try await service.previewMetadata(input))
         XCTAssertTrue(model.pending.isEmpty)
         XCTAssertEqual(model.reviewCompletion, .unselected(changedBooks: 1))
-        var b = a; b["author"] = "另一位作者"
+        var b = a
+        b["author"] = "另一位作者"
         try (JSONSerialization.data(withJSONObject: a) + Data([10]) + JSONSerialization.data(withJSONObject: b)).write(to: input)
         var conflicted = try await service.previewMetadata(input)
         conflicted.books[0].adopt(true)
         let choice = try XCTUnwrap(conflicted.books[0].fields.first { $0.field == .author })
-        XCTAssertEqual(choice.options.count, 2); XCTAssertNil(choice.selected)
+        XCTAssertEqual(choice.options.count, 2)
+        XCTAssertNil(choice.selected)
 
         // An unmatched identity or an intentionally skipped state is not an unchanged book.
         let classifications: [[String: Any]] = [
             ["v": 1, "content_sha256": first.fixtureSHA256, "reading_state": "unread"],
             ["v": 1, "content_sha256": second.fixtureSHA256],
-            ["v": 1, "content_sha256": String(repeating: "f", count: 64)]
+            ["v": 1, "content_sha256": String(repeating: "f", count: 64)],
         ]
         try classifications.map { String(decoding: try JSONSerialization.data(withJSONObject: $0), as: UTF8.self) }
             .joined(separator: "\n").write(to: input, atomically: true, encoding: .utf8)
@@ -280,16 +303,21 @@ final class MetadataExchangeTests: ReaderIntegrationFixture {
     }
     @MainActor func testFailedBatchRollsBackAllBooksAndNewCover() async throws {
         let (root, service, _, store, first, second, suite) = try singleBookFixture()
-        defer { UserDefaults.standard.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: root) }
+        defer {
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
         func coverBytes(_ color: UIColor) throws -> Data {
             let image = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 6)).image { context in
-                color.setFill(); context.fill(CGRect(x: 0, y: 0, width: 4, height: 6))
+                color.setFill()
+                context.fill(CGRect(x: 0, y: 0, width: 4, height: 6))
             }
             return try XCTUnwrap(image.jpegData(compressionQuality: 0.9))
         }
         let existingDraft = try await service.makeCover(coverBytes(.blue))
         let oldMetadata = try await service.details(sha: second.fixtureSHA256).metadata
-        var oldWithCover = oldMetadata; oldWithCover.cover = existingDraft
+        var oldWithCover = oldMetadata
+        oldWithCover.cover = existingDraft
         try await service.saveMetadata(base: oldMetadata, edited: oldWithCover)
         let committed = try await service.details(sha: second.fixtureSHA256).metadata
         let existingCover = try XCTUnwrap(committed.cover)
@@ -302,14 +330,17 @@ final class MetadataExchangeTests: ReaderIntegrationFixture {
         let firstWrite = try BookMetadataEditPlan.make(base: firstBase, edited: firstEdit)
         let draft = await service.coverDraftURL(proposedCover)
         let validCover = try Data(contentsOf: draft)
-        let badField = BookMetadataEditPlan(sha: second.fixtureSHA256,
+        let badField = BookMetadataEditPlan(
+            sha: second.fixtureSHA256,
             values: ["metadata/\(second.fixtureSHA256)/author": "not JSON"])
         do {
             try store.index.session.writeUsers(store.index.lease) {
-                try UserValueRows.putMetadata($0, [
-                    .init(plan: firstWrite, cover: .init(id: proposedCover.id, bytes: validCover)),
-                    .init(plan: badField, cover: nil),
-                ], device: "fixture", now: 1, scope: store.index.lease.scope)
+                try UserValueRows.putMetadata(
+                    $0,
+                    [
+                        .init(plan: firstWrite, cover: .init(id: proposedCover.id, bytes: validCover)),
+                        .init(plan: badField, cover: nil),
+                    ], device: "fixture", now: 1, scope: store.index.lease.scope)
             }
             XCTFail("Failure after inserting a cover and fields must roll back the whole batch")
         } catch {}
@@ -320,12 +351,16 @@ final class MetadataExchangeTests: ReaderIntegrationFixture {
         XCTAssertEqual(assetCount, 1)
         XCTAssertEqual(initialValues, after)
         let input = root.appendingPathComponent("batch.jsonl")
-        try [first, second].map { "{\"v\":1,\"content_sha256\":\"\($0.fixtureSHA256)\",\"author\":\"Imported\"}" }.joined(separator: "\n").write(to: input, atomically: true, encoding: .utf8)
+        try [first, second].map { "{\"v\":1,\"content_sha256\":\"\($0.fixtureSHA256)\",\"author\":\"Imported\"}" }.joined(separator: "\n")
+            .write(to: input, atomically: true, encoding: .utf8)
         var preview = try await service.previewMetadata(input)
         preview.books.sort { $0.id == first.fixtureSHA256 && $1.id != first.fixtureSHA256 }
         preview.session.retainDrafts([await service.coverDraftURL(proposedCover)])
         for index in preview.books.indices {
-            preview.books[index].fields.append(.init(field: .cover, options: [.init(id: "incoming-cover", cover: proposedCover, sources: ["synthetic"])], selected: "incoming-cover"))
+            preview.books[index].fields.append(
+                .init(
+                    field: .cover, options: [.init(id: "incoming-cover", cover: proposedCover, sources: ["synthetic"])],
+                    selected: "incoming-cover"))
         }
         try store.quarantineValue("metadata/\(second.fixtureSHA256)/author", payload: "{\"v\":2}")
         let result = await service.applyMetadata(preview) { _, _ in }
@@ -345,8 +380,11 @@ final class MetadataExchangeTests: ReaderIntegrationFixture {
             return await service.applyMetadata(preview) { _, _ in }
         }
         let cancelled = await task.value
-        XCTAssertTrue(cancelled.cancelled); XCTAssertEqual(cancelled.remaining.count, 2)
-        XCTAssertEqual(cancelled.remaining.first { $0.id == second.fixtureSHA256 }?.cover, existingCover, "An unprocessed book keeps its existing cover")
+        XCTAssertTrue(cancelled.cancelled)
+        XCTAssertEqual(cancelled.remaining.count, 2)
+        XCTAssertEqual(
+            cancelled.remaining.first { $0.id == second.fixtureSHA256 }?.cover, existingCover,
+            "An unprocessed book keeps its existing cover")
     }
     @MainActor func testMetadataImportSkipsRenameWhenSourceWasReplacedAfterPreview() async throws {
         let (root, service, _, _, first, second, suite) = try singleBookFixture()
@@ -356,10 +394,11 @@ final class MetadataExchangeTests: ReaderIntegrationFixture {
             try? fm.removeItem(at: root)
         }
         let input = root.appendingPathComponent("import.jsonl")
-        let records = [
-            ["v": 1, "content_sha256": first.fixtureSHA256, "title": "Rename Fixture", "author": "Updated A"],
-            ["v": 1, "content_sha256": second.fixtureSHA256, "author": "Updated B"],
-        ] as [[String: Any]]
+        let records =
+            [
+                ["v": 1, "content_sha256": first.fixtureSHA256, "title": "Rename Fixture", "author": "Updated A"],
+                ["v": 1, "content_sha256": second.fixtureSHA256, "author": "Updated B"],
+            ] as [[String: Any]]
         let jsonl = try records.map { String(decoding: try JSONSerialization.data(withJSONObject: $0), as: UTF8.self) }
         try jsonl.joined(separator: "\n").write(to: input, atomically: true, encoding: .utf8)
         var preview = try await service.previewMetadata(input)
@@ -388,9 +427,15 @@ final class MetadataExchangeTests: ReaderIntegrationFixture {
 
     @MainActor func testExportCountsUnindexedFilesAndRejectsRenameForGlobalDuplicates() async throws {
         let (root, service, core, _, first, second, suite) = try singleBookFixture()
-        defer { UserDefaults.standard.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: root) }
+        defer {
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
         let old = try core.catalogue("builtin", grouping: .name).entries
-        var items = old.map { ScannedLibraryItem(relativePath: $0.relativePath, directory: false, size: $0.size, modified: $0.modified, needsDownload: $0.needsDownload) }
+        var items = old.map {
+            ScannedLibraryItem(
+                relativePath: $0.relativePath, directory: false, size: $0.size, modified: $0.modified, needsDownload: $0.needsDownload)
+        }
         items.append(.init(relativePath: "duplicate.TXT", directory: false, size: first.byteCount, modified: 0, needsDownload: true))
         items.append(.init(relativePath: "unindexed.txt", directory: false, size: 1, modified: 0, needsDownload: false))
         try core.scanLibraryShelf(shelfId: "builtin", items: items)
@@ -412,8 +457,10 @@ final class MetadataExchangeTests: ReaderIntegrationFixture {
                 if done == 1 { withUnsafeCurrentTask { $0?.cancel() } }
             }
         }
-        do { _ = try await cancelled.value; XCTFail("A cancelled export must not return an unfinished file") }
-        catch is CancellationError {}
+        do {
+            _ = try await cancelled.value
+            XCTFail("A cancelled export must not return an unfinished file")
+        } catch is CancellationError {}
         XCTAssertEqual(exported.count, 2)
         XCTAssertEqual(exported.skipped.map(\.path), ["unindexed.txt"])
         let document = try MetadataImportDocument(input: exported.file.urls[0], stagingRoot: root.appendingPathComponent("check"))
@@ -423,25 +470,31 @@ final class MetadataExchangeTests: ReaderIntegrationFixture {
         let raw = try rawLines.map { try JSONSerialization.jsonObject(with: Data($0.utf8)) as! [String: Any] }
         let reference = try XCTUnwrap(raw.first { $0["content_sha256"] as? String == first.fixtureSHA256 }?["reference"] as? [String: Any])
         XCTAssertEqual((reference["files"] as? [[String: Any]])?.count, 2)
-        let share = try exported.shareCopy(); share.finish()
-        XCTAssertTrue(FileManager.default.fileExists(atPath: exported.file.urls[0].path), "Finishing a share must not remove the result retained for sharing again")
+        let share = try exported.shareCopy()
+        share.finish()
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: exported.file.urls[0].path),
+            "Finishing a share must not remove the result retained for sharing again")
         XCTAssertNil(record.book.title)
         let input = root.appendingPathComponent("multi.jsonl")
-        try "{\"v\":1,\"content_sha256\":\"\(first.fixtureSHA256)\",\"title\":\"Suggestion\",\"author\":\"Writer\"}".write(to: input, atomically: true, encoding: .utf8)
+        try "{\"v\":1,\"content_sha256\":\"\(first.fixtureSHA256)\",\"title\":\"Suggestion\",\"author\":\"Writer\"}".write(
+            to: input, atomically: true, encoding: .utf8)
         let preview = try await service.previewMetadata(input)
         XCTAssertEqual(preview.books[0].sourceCount, 2)
         XCTAssertFalse(preview.books[0].fields.contains { $0.field == .title })
 
         // A real rename followed by an index failure is a partial success, not an unmoved file.
-        try "{\"v\":1,\"content_sha256\":\"\(second.fixtureSHA256)\",\"title\":\"Renamed\",\"author\":\"Writer\"}".write(to: input, atomically: true, encoding: .utf8)
+        try "{\"v\":1,\"content_sha256\":\"\(second.fixtureSHA256)\",\"title\":\"Renamed\",\"author\":\"Writer\"}".write(
+            to: input, atomically: true, encoding: .utf8)
         var rename = try await service.previewMetadata(input)
         let title = try XCTUnwrap(rename.books[0].fields.firstIndex { $0.field == .title })
         rename.books[0].fields[title].selected = rename.books[0].fields[title].options[0].id
         try core.write { db in
-            try db.execute(sql: """
-                CREATE TRIGGER main.fail_metadata_rename BEFORE UPDATE OF relative_path ON library_files
-                BEGIN SELECT RAISE(ABORT, 'synthetic relocation failure'); END
-                """)
+            try db.execute(
+                sql: """
+                    CREATE TRIGGER main.fail_metadata_rename BEFORE UPDATE OF relative_path ON library_files
+                    BEGIN SELECT RAISE(ABORT, 'synthetic relocation failure'); END
+                    """)
         }
         let renamed = await service.applyMetadata(rename) { _, _ in }
         let outcome = try XCTUnwrap(renamed.outcomes.first)
@@ -454,7 +507,10 @@ final class MetadataExchangeTests: ReaderIntegrationFixture {
 
     @MainActor func testNarrowExchangeMatchesCatalogueAndUsesFormalReadability() async throws {
         let (root, service, core, rows, first, second, suite) = try singleBookFixture()
-        defer { UserDefaults.standard.removePersistentDomain(forName: suite); try? FileManager.default.removeItem(at: root) }
+        defer {
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
         let sha = first.fixtureSHA256, blockedSHA = second.fixtureSHA256
         let alias = "pending:" + first.id
         try rows.seedPosition(alias, offset: 12, time: 10, token: "alias")
@@ -492,15 +548,18 @@ final class MetadataExchangeTests: ReaderIntegrationFixture {
         } catch is UserSyncCompatibilityError {}
     }
 
-
 }
 
 extension MetadataExchangeTests {
     @MainActor func testPreviewCoverOwnerPreservesEqualityAndBookPriority() async throws {
         let (root, service, _, _, _, _, suite) = try singleBookFixture()
-        defer { try? FileManager.default.removeItem(at: root); UserDefaults.standard.removePersistentDomain(forName: suite) }
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+        }
         let format = UIGraphicsImageRendererFormat()
-        format.scale = 1; format.opaque = true
+        format.scale = 1
+        format.opaque = true
         let image = UIGraphicsImageRenderer(size: CGSize(width: 37, height: 39), format: format).image { context in
             for i in 0..<37 {
                 UIColor(red: Double(i * 7 % 39) / 39, green: Double(i * 3 % 37) / 37, blue: 0.37, alpha: 1).setFill()
@@ -523,25 +582,37 @@ extension MetadataExchangeTests {
         var cache = AppDataService.PreviewCoverCache()
         var first = AppDataService.PreviewCoverCandidates(), second = AppDataService.PreviewCoverCandidates()
         let reads = Atomic<Int>(0)
-        let firstResult = try await service.importedCover(path: "same", base: base1, cache: &cache, candidates: &first,
-            read: { _ = reads.wrappingAdd(1, ordering: .relaxed); return encoded }, drafts: &drafts)
-        let secondResult = try await service.importedCover(path: "same", base: base2, cache: &cache, candidates: &second,
-            read: { _ = reads.wrappingAdd(1, ordering: .relaxed); return encoded }, drafts: &drafts)
-        XCTAssertEqual(firstResult, base1); XCTAssertEqual(secondResult, base2)
-        XCTAssertEqual(reads.load(ordering: .relaxed), 1); XCTAssertEqual(cache.normalizationCount, 0, "Exact valid old bytes never re-encode")
+        let firstResult = try await service.importedCover(
+            path: "same", base: base1, cache: &cache, candidates: &first,
+            read: {
+                _ = reads.wrappingAdd(1, ordering: .relaxed)
+                return encoded
+            }, drafts: &drafts)
+        let secondResult = try await service.importedCover(
+            path: "same", base: base2, cache: &cache, candidates: &second,
+            read: {
+                _ = reads.wrappingAdd(1, ordering: .relaxed)
+                return encoded
+            }, drafts: &drafts)
+        XCTAssertEqual(firstResult, base1)
+        XCTAssertEqual(secondResult, base2)
+        XCTAssertEqual(reads.load(ordering: .relaxed), 1)
+        XCTAssertEqual(cache.normalizationCount, 0, "Exact valid old bytes never re-encode")
 
         // Pre-encode JPEG is already pixel-equal to base1, but the normalized
         // output from another PNG encoding of those pixels can be different.
         let decoded = try XCTUnwrap(UIImage(data: encoded))
         let equivalentPNG = try XCTUnwrap(decoded.pngData())
         let inputEqual = await service.sameCoverPixels(encoded, equivalentPNG)
-        XCTAssertTrue(inputEqual); XCTAssertNotEqual(encoded, equivalentPNG)
+        XCTAssertTrue(inputEqual)
+        XCTAssertNotEqual(encoded, equivalentPNG)
         let expected = try await service.makeCover(equivalentPNG)
         let expectedURL = await service.coverDraftURL(expected)
         drafts.append(expectedURL)
         let expectedBytes = try Data(contentsOf: expectedURL)
         let oldMatchesOutput = await service.sameCoverPixels(encoded, expectedBytes)
-        let result = try await service.importedCover(path: "pixel-equivalent-input", base: base1, cache: &cache, candidates: &first,
+        let result = try await service.importedCover(
+            path: "pixel-equivalent-input", base: base1, cache: &cache, candidates: &first,
             read: { equivalentPNG }, drafts: &drafts)
         XCTAssertEqual(result == base1, oldMatchesOutput)
         XCTAssertEqual(result.sha256, oldMatchesOutput ? base1.sha256 : expected.sha256)
@@ -549,7 +620,8 @@ extension MetadataExchangeTests {
         // An opaque JPEG already written by the owner is not required here:
         // two encodings of an alpha-preserving input compare after PNG normalization.
         let alphaFormat = UIGraphicsImageRendererFormat()
-        alphaFormat.scale = 1; alphaFormat.opaque = false
+        alphaFormat.scale = 1
+        alphaFormat.opaque = false
         let alphaImage = UIGraphicsImageRenderer(size: CGSize(width: 12, height: 18), format: alphaFormat).image { context in
             UIColor.green.withAlphaComponent(0.5).setFill()
             context.fill(CGRect(x: 2, y: 2, width: 6, height: 12))
@@ -564,22 +636,28 @@ extension MetadataExchangeTests {
         let equivalent = await service.sameCoverPixels(alphaBytes, alternate)
         XCTAssertTrue(equivalent)
         var alphaCandidates = AppDataService.PreviewCoverCandidates()
-        let alphaResult = try await service.importedCover(path: "alpha", base: alphaBase, cache: &cache, candidates: &alphaCandidates,
+        let alphaResult = try await service.importedCover(
+            path: "alpha", base: alphaBase, cache: &cache, candidates: &alphaCandidates,
             read: { alternate }, drafts: &drafts)
         XCTAssertEqual(alphaResult, alphaBase)
 
         try FileManager.default.removeItem(at: drafts[1])
         var fresh = AppDataService.PreviewCoverCandidates()
-        let missingReplacement = try await service.importedCover(path: "same", base: base2, cache: &cache, candidates: &fresh,
+        let missingReplacement = try await service.importedCover(
+            path: "same", base: base2, cache: &cache, candidates: &fresh,
             read: { encoded }, drafts: &drafts)
         XCTAssertNotEqual(missingReplacement.id, base2.id, "Missing assets must not be reused from a previous read")
     }
 
     @MainActor func testPreviewCoverPixelWorkIsLazyAndReusesLocalOldPixels() async throws {
         let (root, service, _, _, _, _, suite) = try singleBookFixture()
-        defer { try? FileManager.default.removeItem(at: root); UserDefaults.standard.removePersistentDomain(forName: suite) }
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+        }
         let format = UIGraphicsImageRendererFormat()
-        format.scale = 1; format.opaque = false
+        format.scale = 1
+        format.opaque = false
         func image(_ color: UIColor) throws -> Data {
             let value = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 22), format: format).image { ctx in
                 color.withAlphaComponent(0.6).setFill()
@@ -595,10 +673,12 @@ extension MetadataExchangeTests {
         try await AppDataService.PreviewCoverCache.$pixelConversionFixture.withValue({
             _ = count.wrappingAdd(1, ordering: .relaxed)
         }) {
-            let first = try await service.importedCover(path: "first", base: nil, cache: &cache, candidates: &candidates,
+            let first = try await service.importedCover(
+                path: "first", base: nil, cache: &cache, candidates: &candidates,
                 read: { red }, drafts: &drafts)
             XCTAssertEqual(count.load(ordering: .relaxed), 0, "First new cover has no comparison target")
-            let same = try await service.importedCover(path: "first", base: nil, cache: &cache, candidates: &candidates,
+            let same = try await service.importedCover(
+                path: "first", base: nil, cache: &cache, candidates: &candidates,
                 read: { red }, drafts: &drafts)
             XCTAssertEqual(same, first)
             XCTAssertEqual(count.load(ordering: .relaxed), 0, "First exact candidate needs no pixel work")
@@ -607,39 +687,51 @@ extension MetadataExchangeTests {
             let sha = SHA256.hash(data: oldBytes).map { String(format: "%02x", $0) }.joined()
             let old = BookCoverAsset(id: UUID().uuidString, sha256: sha, extension: "png", width: 20, height: 22)
             let oldURL = await service.coverDraftURL(old)
-            try oldBytes.write(to: oldURL); drafts.append(oldURL)
-            let result = try await service.importedCover(path: "first", base: old, cache: &cache, candidates: &candidates,
+            try oldBytes.write(to: oldURL)
+            drafts.append(oldURL)
+            let result = try await service.importedCover(
+                path: "first", base: old, cache: &cache, candidates: &candidates,
                 read: { red }, drafts: &drafts)
             XCTAssertEqual(result, old, "Old pixel-equivalent asset beats the exact normalized candidate")
             XCTAssertEqual(count.load(ordering: .relaxed), 2, "First pixel match transforms each side exactly once")
-            let exactOld = try await service.importedCover(path: "old-bytes", base: old, cache: &cache, candidates: &candidates,
+            let exactOld = try await service.importedCover(
+                path: "old-bytes", base: old, cache: &cache, candidates: &candidates,
                 read: { oldBytes }, drafts: &drafts)
-            XCTAssertEqual(exactOld, old); XCTAssertEqual(count.load(ordering: .relaxed), 2)
+            XCTAssertEqual(exactOld, old)
+            XCTAssertEqual(count.load(ordering: .relaxed), 2)
 
             // The first draft has not been indexed because all preceding calls
             // returned at the byte/base checks. Force a later search to index it.
             var fresh = AppDataService.PreviewCoverCandidates()
-            let a = try await service.importedCover(path: "blue", base: nil, cache: &cache, candidates: &fresh,
+            let a = try await service.importedCover(
+                path: "blue", base: nil, cache: &cache, candidates: &fresh,
                 read: { blue }, drafts: &drafts)
-            let b = try await service.importedCover(path: "green", base: nil, cache: &cache, candidates: &fresh,
+            let b = try await service.importedCover(
+                path: "green", base: nil, cache: &cache, candidates: &fresh,
                 read: { green }, drafts: &drafts)
-            let greenAgain = try await service.importedCover(path: "green", base: nil, cache: &cache, candidates: &fresh,
+            let greenAgain = try await service.importedCover(
+                path: "green", base: nil, cache: &cache, candidates: &fresh,
                 read: { green }, drafts: &drafts)
-            XCTAssertNotEqual(a, b); XCTAssertEqual(greenAgain, b)
+            XCTAssertNotEqual(a, b)
+            XCTAssertEqual(greenAgain, b)
             XCTAssertEqual(count.load(ordering: .relaxed), 4, "Build the deferred prefix only when a real comparison needs it")
         }
     }
 
     @MainActor func testPreviewCoverReuseOrderAndCancelledDraftCleanup() async throws {
         let (root, service, _, _, first, second, suite) = try singleBookFixture()
-        defer { try? FileManager.default.removeItem(at: root); UserDefaults.standard.removePersistentDomain(forName: suite) }
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+        }
         let staging = root.appendingPathComponent("cover-fixture", isDirectory: true)
         try FileManager.default.createDirectory(at: staging.appendingPathComponent("covers"), withIntermediateDirectories: true)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         func png(_ color: UIColor) throws -> Data {
             let image = UIGraphicsImageRenderer(size: CGSize(width: 24, height: 32), format: format).image { context in
-                color.setFill(); context.fill(CGRect(x: 0, y: 0, width: 24, height: 32))
+                color.setFill()
+                context.fill(CGRect(x: 0, y: 0, width: 24, height: 32))
             }
             return try XCTUnwrap(image.pngData())
         }
@@ -648,13 +740,13 @@ extension MetadataExchangeTests {
             try data.write(to: staging.appendingPathComponent("covers/\(name).png"))
         }
         let records: [[String: Any]] = [
-            ["v":1,"content_sha256":first.fixtureSHA256,"cover":"covers/red.png","author":"First"],
-            ["v":1,"content_sha256":first.fixtureSHA256,"cover":"covers/blue.png","author":"Second"],
-            ["v":1,"content_sha256":first.fixtureSHA256,"cover":"covers/red.png","author":"Third"],
-            ["v":1,"content_sha256":first.fixtureSHA256,"cover":"covers/copy.png","author":"Fourth"],
-            ["v":1,"content_sha256":second.fixtureSHA256,"cover":"covers/red.png"],
+            ["v": 1, "content_sha256": first.fixtureSHA256, "cover": "covers/red.png", "author": "First"],
+            ["v": 1, "content_sha256": first.fixtureSHA256, "cover": "covers/blue.png", "author": "Second"],
+            ["v": 1, "content_sha256": first.fixtureSHA256, "cover": "covers/red.png", "author": "Third"],
+            ["v": 1, "content_sha256": first.fixtureSHA256, "cover": "covers/copy.png", "author": "Fourth"],
+            ["v": 1, "content_sha256": second.fixtureSHA256, "cover": "covers/red.png"],
         ]
-        try JSONSerialization.data(withJSONObject: ["format":"moonread-metadata","version":1,"books":records])
+        try JSONSerialization.data(withJSONObject: ["format": "moonread-metadata", "version": 1, "books": records])
             .write(to: staging.appendingPathComponent("metadata.json"))
         let package = root.appendingPathComponent("cover-fixture.moonread-metadata")
         try writeMetadataArchive(stagingDirectory: staging, destination: package)
@@ -690,13 +782,27 @@ extension MetadataExchangeTests {
         let reads = Atomic<Int>(0)
         var drafts: [URL] = []
         defer { for url in drafts { try? FileManager.default.removeItem(at: url) } }
-        let a1 = try await service.importedCover(path: "red", base: nil, cache: &cache, candidates: &one,
-            read: { _ = reads.wrappingAdd(1, ordering: .relaxed); return red }, drafts: &drafts)
-        let a2 = try await service.importedCover(path: "copy", base: nil, cache: &cache, candidates: &one,
-            read: { _ = reads.wrappingAdd(1, ordering: .relaxed); return red }, drafts: &drafts)
-        let b1 = try await service.importedCover(path: "red", base: nil, cache: &cache, candidates: &two,
-            read: { _ = reads.wrappingAdd(1, ordering: .relaxed); return red }, drafts: &drafts)
-        XCTAssertEqual(a1, a2); XCTAssertNotEqual(a1.id, b1.id)
-        XCTAssertEqual(reads.load(ordering: .relaxed), 2); XCTAssertEqual(cache.normalizationCount, 1)
+        let a1 = try await service.importedCover(
+            path: "red", base: nil, cache: &cache, candidates: &one,
+            read: {
+                _ = reads.wrappingAdd(1, ordering: .relaxed)
+                return red
+            }, drafts: &drafts)
+        let a2 = try await service.importedCover(
+            path: "copy", base: nil, cache: &cache, candidates: &one,
+            read: {
+                _ = reads.wrappingAdd(1, ordering: .relaxed)
+                return red
+            }, drafts: &drafts)
+        let b1 = try await service.importedCover(
+            path: "red", base: nil, cache: &cache, candidates: &two,
+            read: {
+                _ = reads.wrappingAdd(1, ordering: .relaxed)
+                return red
+            }, drafts: &drafts)
+        XCTAssertEqual(a1, a2)
+        XCTAssertNotEqual(a1.id, b1.id)
+        XCTAssertEqual(reads.load(ordering: .relaxed), 2)
+        XCTAssertEqual(cache.normalizationCount, 1)
     }
 }

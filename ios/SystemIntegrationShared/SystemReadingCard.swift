@@ -1,7 +1,7 @@
+import CoreText
 import MoonreadInstalledFonts
 import SwiftUI
 import WidgetKit
-import CoreText
 
 /// One display decision for the App, widgets and system thumbnails. Providers
 /// supply decoded user images; missing assets never become a second cover fact.
@@ -20,7 +20,9 @@ struct SystemBookCover: View {
                     Image(uiImage: userImage).resizable().widgetAccentedRenderingMode(.desaturated)
                         .aspectRatio(contentMode: contentMode).accessibilityIdentifier("bookCoverImage")
                 } else {
-                    SystemDefaultBookCover(title: title, compact: compact, contentSHA256: contentSHA256, author: author, rendersSynchronously: rendersSynchronously)
+                    SystemDefaultBookCover(
+                        title: title, compact: compact, contentSHA256: contentSHA256, author: author,
+                        rendersSynchronously: rendersSynchronously)
                 }
             }.frame(width: geometry.size.width, height: geometry.size.height)
                 .clipShape(.rect(cornerRadius: compact ? 3 : 6))
@@ -39,20 +41,29 @@ private struct SystemDefaultBookCover: View {
     var body: some View {
         Group {
             if let id = presetCoverID(contentSHA256: contentSHA256) {
-                SystemPresetBookCover(id: id, title: title, author: author, chineseFace: chineseFace, rendersSynchronously: rendersSynchronously)
-            } else { textCover }
+                SystemPresetBookCover(
+                    id: id, title: title, author: author, chineseFace: chineseFace, rendersSynchronously: rendersSynchronously)
+            } else {
+                textCover
+            }
         }.accessibilityHidden(true)
-            .onReceive(NotificationCenter.default.publisher(for: Notification.Name(kCTFontManagerRegisteredFontsChangedNotification as String)).receive(on: DispatchQueue.main)) { _ in chineseFace = SystemInstalledFont.coverFace }
+            .onReceive(
+                NotificationCenter.default.publisher(for: Notification.Name(kCTFontManagerRegisteredFontsChangedNotification as String))
+                    .receive(on: DispatchQueue.main)
+            ) { _ in chineseFace = SystemInstalledFont.coverFace }
     }
     private var textCover: some View {
         ZStack(alignment: .leading) {
             RoundedRectangle(cornerRadius: compact ? 3 : 6).fill(Color(uiColor: SystemCoverTypography.fallbackPaper))
-            Rectangle().fill(Color(uiColor: SystemCoverTypography.fallbackInk).opacity(0.18)).frame(width: 1).padding(.leading, compact ? 4 : 7)
+            Rectangle().fill(Color(uiColor: SystemCoverTypography.fallbackInk).opacity(0.18)).frame(width: 1).padding(
+                .leading, compact ? 4 : 7)
             GeometryReader { geometry in
-              Text(verbatim: title)
-                .font(Font(SystemCoverTypography.chineseFont(face: chineseFace, size: titleSize(width: geometry.size.width))))
-                .foregroundStyle(Color(uiColor: SystemCoverTypography.fallbackInk)).multilineTextAlignment(.center).lineLimit(compact ? 4 : 5)
-                .minimumScaleFactor(0.8).frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text(verbatim: title)
+                    .font(Font(SystemCoverTypography.chineseFont(face: chineseFace, size: titleSize(width: geometry.size.width))))
+                    .foregroundStyle(Color(uiColor: SystemCoverTypography.fallbackInk)).multilineTextAlignment(.center).lineLimit(
+                        compact ? 4 : 5
+                    )
+                    .minimumScaleFactor(0.8).frame(maxWidth: .infinity, maxHeight: .infinity)
             }.padding(compact ? 6 : 12)
         }.accessibilityHidden(true)
     }
@@ -61,7 +72,8 @@ private struct SystemDefaultBookCover: View {
         let font = SystemCoverTypography.chineseFont(face: chineseFace, size: base)
         // Fit whole Latin words before wrapping, rather than splitting a word
         // across cover lines. CJK continues to use its natural character wraps.
-        let longest = title.split(whereSeparator: \.isWhitespace).filter { $0.unicodeScalars.allSatisfy(\.isASCII) }
+        let longest =
+            title.split(whereSeparator: \.isWhitespace).filter { $0.unicodeScalars.allSatisfy(\.isASCII) }
             .map { ($0.description as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
         return longest > width && longest > 0 ? base * width / longest : base
     }
@@ -86,8 +98,12 @@ struct SystemWidgetBrand: View {
     let title: LocalizedStringKey
     let colors: SystemWidgetColors
     var body: some View {
-        Label { Text("月读 · \(Text(title))") } icon: { Image(systemName: "moon") }
-            .font(.caption2).foregroundStyle(colors.secondary).lineLimit(1)
+        Label {
+            Text("月读 · \(Text(title))")
+        } icon: {
+            Image(systemName: "moon")
+        }
+        .font(.caption2).foregroundStyle(colors.secondary).lineLimit(1)
     }
 }
 
@@ -98,7 +114,9 @@ struct SystemWidgetCover: View {
     var compact = true
     var body: some View {
         let image = book.coverThumbnail.flatMap { (file ?? (try? .shared()))?.coverData($0) }.flatMap { UIImage(data: $0) }
-        SystemBookCover(title: book.title, compact: compact, contentSHA256: SystemReadingLink.contentSHA256(bookID: book.id), author: book.author, userImage: image)
+        SystemBookCover(
+            title: book.title, compact: compact, contentSHA256: SystemReadingLink.contentSHA256(bookID: book.id), author: book.author,
+            userImage: image)
     }
 }
 
@@ -170,27 +188,34 @@ struct SystemReadingCard: View {
     @ViewBuilder private func chapter(_ book: SystemReadingSnapshot.Book) -> some View {
         if book.availability == .reconnectRequired {
             Text("需要重新连接书架", tableName: "SystemReading").foregroundStyle(colors.secondary).lineLimit(1)
-        } else if let chapter = book.chapterLabel { Text(verbatim: chapter).foregroundStyle(colors.secondary).lineLimit(1) }
+        } else if let chapter = book.chapterLabel {
+            Text(verbatim: chapter).foregroundStyle(colors.secondary).lineLimit(1)
+        }
     }
     @ViewBuilder private func percentage(_ book: SystemReadingSnapshot.Book) -> some View {
-        if let value = book.progress { Text(value / 100, format: .percent.precision(.fractionLength(0))).monospacedDigit().foregroundStyle(colors.accent) }
+        if let value = book.progress {
+            Text(value / 100, format: .percent.precision(.fractionLength(0))).monospacedDigit().foregroundStyle(colors.accent)
+        }
     }
     @ViewBuilder private func progress(_ book: SystemReadingSnapshot.Book) -> some View {
         if let value = book.progress {
             VStack(spacing: 5) {
-                HStack { Text("全书进度").foregroundStyle(colors.secondary); Spacer(); percentage(book) }.font(.caption2)
+                HStack {
+                    Text("全书进度").foregroundStyle(colors.secondary)
+                    Spacer()
+                    percentage(book)
+                }.font(.caption2)
                 SystemWidgetProgress(value: value, colors: colors)
             }
         }
     }
     private func continuation(_ book: SystemReadingSnapshot.Book) -> some View {
         HStack(spacing: 4) {
-            if book.availability == .reconnectRequired { Text("打开月读处理", tableName: "SystemReading") }
-            else { Text("继续阅读") }
+            if book.availability == .reconnectRequired { Text("打开月读处理", tableName: "SystemReading") } else { Text("继续阅读") }
             Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold))
         }
-            .font(.caption2.weight(.semibold)).foregroundStyle(colors.accent).lineLimit(1)
-            .frame(maxWidth: .infinity).padding(.vertical, 6).background(colors.accentSurface, in: .capsule)
+        .font(.caption2.weight(.semibold)).foregroundStyle(colors.accent).lineLimit(1)
+        .frame(maxWidth: .infinity).padding(.vertical, 6).background(colors.accentSurface, in: .capsule)
     }
 }
 
@@ -210,7 +235,11 @@ struct SystemRecentReadingCard: View {
                             HStack(spacing: 12) {
                                 SystemWidgetCover(book: book, colors: colors).frame(width: 32, height: 46)
                                 labels(book)
-                                if let value = book.progress { Text(value / 100, format: .percent.precision(.fractionLength(0))).font(.caption).foregroundStyle(colors.accent).monospacedDigit() }
+                                if let value = book.progress {
+                                    Text(value / 100, format: .percent.precision(.fractionLength(0))).font(.caption).foregroundStyle(
+                                        colors.accent
+                                    ).monospacedDigit()
+                                }
                                 Image(systemName: "chevron.right").font(.caption2).foregroundStyle(colors.secondary)
                             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).contentShape(.rect)
                         }.buttonStyle(.plain)
@@ -226,7 +255,10 @@ struct SystemRecentReadingCard: View {
                                 SystemWidgetCover(book: book, colors: colors).frame(width: 38, height: 56)
                                 VStack(alignment: .leading, spacing: 5) {
                                     labels(book)
-                                    if let value = book.progress { Text(value / 100, format: .percent.precision(.fractionLength(0))).font(.caption2).foregroundStyle(colors.secondary) }
+                                    if let value = book.progress {
+                                        Text(value / 100, format: .percent.precision(.fractionLength(0))).font(.caption2).foregroundStyle(
+                                            colors.secondary)
+                                    }
                                 }
                             }.frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
                         }.buttonStyle(.plain)

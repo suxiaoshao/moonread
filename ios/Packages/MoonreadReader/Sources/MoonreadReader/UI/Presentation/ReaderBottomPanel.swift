@@ -1,5 +1,5 @@
-import MoonreadDesign
 import MoonreadCoreBindings
+import MoonreadDesign
 import SwiftUI
 import UIKit
 
@@ -24,8 +24,11 @@ struct ReaderBottomPanel<Compact: View, Footer: View, Details: View, TaskContent
     let closeTask: () -> Void
     @ViewBuilder let compact: (_ keepsStartControls: Bool) -> Compact
     @ViewBuilder let footer: (_ keepsStartControls: Bool) -> Footer
-    @ViewBuilder let details: (_ readyForInput: Bool, _ voices: Bool, _ keepsStartControls: Bool,
-        _ measureListening: @escaping (CGFloat) -> Void, _ voicePageVisible: @escaping (Bool) -> Void) -> Details
+    @ViewBuilder let details:
+        (
+            _ readyForInput: Bool, _ voices: Bool, _ keepsStartControls: Bool,
+            _ measureListening: @escaping (CGFloat) -> Void, _ voicePageVisible: @escaping (Bool) -> Void
+        ) -> Details
     @ViewBuilder let taskContent: (_ measureAnnotations: @escaping (ReaderAnnotationPanelSize) -> Void) -> TaskContent
     @Environment(\.moonreadReduceMotion) private var reduceMotion
     @Environment(\.theme) private var theme
@@ -62,11 +65,11 @@ struct ReaderBottomPanel<Compact: View, Footer: View, Details: View, TaskContent
                     taskContent { measurement in
                         updateAnnotationHeight(measurement, sheetHeight: sheetHeight)
                     }
-                        .id(taskID)
-                        .allowsHitTesting(input.enabled)
-                        .accessibilityHidden(!input.enabled)
-                        .frame(width: geometry.size.width, height: geometry.size.height)
-                        .transition(MotionTokens.accessoryContent(reduced: reduceMotion))
+                    .id(taskID)
+                    .allowsHitTesting(input.enabled)
+                    .accessibilityHidden(!input.enabled)
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+                    .transition(MotionTokens.accessoryContent(reduced: reduceMotion))
                 } else {
                     if listeningPage != nil {
                         listeningAccessory(in: geometry)
@@ -80,23 +83,31 @@ struct ReaderBottomPanel<Compact: View, Footer: View, Details: View, TaskContent
             }
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .bottom)
         }
-        .overlay(ReaderSheetConfiguration(reference: nativeSheet, height: detentHeight, canExpand: canExpand,
-            listeningPage: listeningPage, holdsVoiceHeight: nativeVoicePageVisible,
-            listeningHeight: listeningHeight, currentListeningTransition: currentListeningTransition,
-            listeningStartChanged: { id, ready, finished in
-                if ready { revealedStart = id }
-                if finished {
-                    listeningDetailsVisible = false
-                    completeListeningStart(id)
-                }
-            }, listeningVisibilityChanged: { visible in
-                listeningDetailsVisible = visible
-            },
-            dismissing: dismissing, expanded: wantsExpanded, taskID: taskID, scope: scope, token: token, confirm: confirm) { large in
+        .overlay(
+            ReaderSheetConfiguration(
+                reference: nativeSheet, height: detentHeight, canExpand: canExpand,
+                listeningPage: listeningPage, holdsVoiceHeight: nativeVoicePageVisible,
+                listeningHeight: listeningHeight, currentListeningTransition: currentListeningTransition,
+                listeningStartChanged: { id, ready, finished in
+                    if ready { revealedStart = id }
+                    if finished {
+                        listeningDetailsVisible = false
+                        completeListeningStart(id)
+                    }
+                },
+                listeningVisibilityChanged: { visible in
+                    listeningDetailsVisible = visible
+                },
+                dismissing: dismissing, expanded: wantsExpanded, taskID: taskID, scope: scope, token: token, confirm: confirm
+            ) { large in
                 guard input.enabled else { return }
-                if taskID != nil { if !large { closeTask() }; return }
+                if taskID != nil {
+                    if !large { closeTask() }
+                    return
+                }
                 if canExpand, expanded != large { expanded = large }
-            }.allowsHitTesting(false).accessibilityHidden(true))
+            }.allowsHitTesting(false).accessibilityHidden(true)
+        )
         .background { Color(uiColor: theme.surface).ignoresSafeArea() }
         .presentationBackground(Color(uiColor: theme.surface))
         .onPreferenceChange(ReaderPanelSize.self, perform: updateMeasurement)
@@ -104,7 +115,10 @@ struct ReaderBottomPanel<Compact: View, Footer: View, Details: View, TaskContent
         .onChange(of: showsAnnotations) { _, showing in if !showing { annotationHeight = nil } }
         .onChange(of: listeningPage == nil) { _, inactive in
             if inactive {
-                listeningHeight = 0; listeningDetailsVisible = nil; retainedVoices = false; nativeVoicePageVisible = false
+                listeningHeight = 0
+                listeningDetailsVisible = nil
+                retainedVoices = false
+                nativeVoicePageVisible = false
                 startSettingsHeight = 0
             }
         }
@@ -143,12 +157,13 @@ struct ReaderBottomPanel<Compact: View, Footer: View, Details: View, TaskContent
     private func listeningAccessory(in geometry: GeometryProxy) -> some View {
         let showingStart = listeningStart.map { $0 != revealedStart } ?? false
         let startingFromDetails: Bool = if case .starting(_, let fromDetails) = listeningTransition { fromDetails } else { false }
-        let detailsVisible = if stoppingListening { false }
-            else if listeningStart != nil { showingStart && startingFromDetails }
+        let detailsVisible =
+            if stoppingListening { false } else if listeningStart != nil { showingStart && startingFromDetails }
             // At accessibility sizes, the preplay settings may already fill
             // the compact detent. An explicit navigation still opens details.
-            else if wantsExpanded && !showsPlayback { true }
-            else { listeningDetailsVisible ?? (geometry.size.height >= compactHeight + listeningHandoff) }
+            else if wantsExpanded && !showsPlayback { true } else {
+                listeningDetailsVisible ?? (geometry.size.height >= compactHeight + listeningHandoff)
+            }
         let interactive = input.enabled && listeningTransition == nil
         let detailsInteractive = detailsVisible && wantsExpanded && interactive
         let compactInteractive = !detailsVisible && !wantsExpanded && interactive
@@ -157,10 +172,13 @@ struct ReaderBottomPanel<Compact: View, Footer: View, Details: View, TaskContent
         return Color.clear
             .frame(width: geometry.size.width, height: geometry.size.height)
             .overlay(alignment: .top) {
-                details(detailsInteractive, voices, showingStart && startingFromDetails, { measured in
-                    let height = ceil(measured)
-                    if height > 0, abs(listeningHeight - height) > 1 { listeningHeight = height }
-                }, { nativeVoicePageVisible = $0 })
+                details(
+                    detailsInteractive, voices, showingStart && startingFromDetails,
+                    { measured in
+                        let height = ceil(measured)
+                        if height > 0, abs(listeningHeight - height) > 1 { listeningHeight = height }
+                    }, { nativeVoicePageVisible = $0 }
+                )
                 .frame(width: geometry.size.width, height: max(240, geometry.size.height), alignment: .top)
                 .opacity(detailsVisible ? 1 : 0)
                 .allowsHitTesting(detailsInteractive)
@@ -180,7 +198,9 @@ struct ReaderBottomPanel<Compact: View, Footer: View, Details: View, TaskContent
                 if showsStartControls {
                     // Keep the same settings view laid out at its outgoing
                     // size while UIKit shrinks the surrounding sheet.
-                    let height = showingStart ? max(geometry.size.height, startSettingsHeight)
+                    let height =
+                        showingStart
+                        ? max(geometry.size.height, startSettingsHeight)
                         : min(geometry.size.height, compactHeight)
                     compactContents(keepsStartControls: true, measuresHeight: !showsPlayback)
                         .frame(height: height)
@@ -212,7 +232,8 @@ struct ReaderBottomPanel<Compact: View, Footer: View, Details: View, TaskContent
                 .background {
                     if measuresHeight {
                         GeometryReader { content in
-                            Color.clear.preference(key: ReaderPanelSize.self,
+                            Color.clear.preference(
+                                key: ReaderPanelSize.self,
                                 value: .init(content: content.size.height, footer: footerHeight, playback: showsPlayback))
                         }
                     }
@@ -235,7 +256,9 @@ struct ReaderBottomPanel<Compact: View, Footer: View, Details: View, TaskContent
         guard !wantsExpanded, abs(measurement.detent - compactHeight) > 1 || listeningStart != nil else { return }
         if let controller = nativeSheet.controller {
             controller.resize(to: measurement.detent, listeningStart: listeningStart) { compactHeight = measurement.detent }
-        } else { compactHeight = measurement.detent }
+        } else {
+            compactHeight = measurement.detent
+        }
     }
 
     private func setExpanded(_ expanded: Bool) {
@@ -287,8 +310,14 @@ private enum PanelLayoutPhase {
         default: nil
         }
     }
-    var focusReady: Bool { if case .expanded = self { return true }; return false }
-    var retainsDetails: Bool { if case .compact = self { return false }; return true }
+    var focusReady: Bool {
+        if case .expanded = self { return true }
+        return false
+    }
+    var retainsDetails: Bool {
+        if case .compact = self { return false }
+        return true
+    }
     func measured(_ size: PanelMeasurement) -> Self {
         switch self {
         case .compact: .compact(size)

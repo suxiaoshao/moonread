@@ -1,7 +1,7 @@
+import Foundation
+import MoonreadCoreBindings
 import MoonreadData
 import MoonreadDataTypes
-import MoonreadCoreBindings
-import Foundation
 
 struct SystemReadingBookID: Hashable, Sendable {
     let sha: String
@@ -40,16 +40,24 @@ struct SystemPublicationLane: Sendable {
     var commits: SystemReadingRead.CommitClock?
 
     mutating func request(immediate: Bool) {
-        revision = UUID(); dirty = true; urgent = urgent || immediate
+        revision = UUID()
+        dirty = true
+        urgent = urgent || immediate
         if urgent && waiting {
-            task?.cancel(); task = nil; taskID = nil; waiting = false
+            task?.cancel()
+            task = nil
+            taskID = nil
+            waiting = false
         }
     }
 
     func delay(now: Date) -> TimeInterval { urgent ? 0 : max(0, 30 - now.timeIntervalSince(lastStarted)) }
 
     mutating func begin(at now: Date) {
-        waiting = false; dirty = false; urgent = false; lastStarted = now
+        waiting = false
+        dirty = false
+        urgent = false
+        lastStarted = now
     }
 }
 
@@ -94,7 +102,10 @@ struct SystemReadingPublication {
     var spotlightAdapter: SystemSpotlightAdapter?
     var spotlightMetadata: [String: SystemSpotlightMetadata] = [:]
     let spotlightThumbnails: NSCache<NSString, NSData> = {
-        let cache = NSCache<NSString, NSData>(); cache.totalCostLimit = 16 * 1024 * 1024; cache.countLimit = 128; return cache
+        let cache = NSCache<NSString, NSData>()
+        cache.totalCostLimit = 16 * 1024 * 1024
+        cache.countLimit = 128
+        return cache
     }()
     var spotlightThumbnailFailures = Set<String>()
     var verifiedScopePublicationPending: Bool?
@@ -104,27 +115,38 @@ extension AppDataService {
     func startSystemReadingCatalog(file: SystemReadingSnapshotFile? = nil) {
         guard systemPublication.catalog == nil else { return }
         #if DEBUG
-        if file == nil, NSClassFromString("XCTestCase") != nil { return }
+            if file == nil, NSClassFromString("XCTestCase") != nil { return }
         #endif
         do {
             // Tests and screenshot fixtures may only publish into their own directory.
-            let isolatedRoot = libraryDirectoryOverride ?? testSession.map {
-                FileManager.default.temporaryDirectory.appendingPathComponent("Moonread-SystemReading-" + $0, isDirectory: true)
-            }
-            let output = try file ?? (isolatedRoot.map {
-                SystemReadingSnapshotFile(directory: $0.appendingPathComponent(".SystemReading/v1"))
-            } ?? SystemReadingSnapshotFile.shared())
+            let isolatedRoot =
+                libraryDirectoryOverride
+                ?? testSession.map {
+                    FileManager.default.temporaryDirectory.appendingPathComponent("Moonread-SystemReading-" + $0, isDirectory: true)
+                }
+            let output =
+                try file
+                ?? (isolatedRoot.map {
+                    SystemReadingSnapshotFile(directory: $0.appendingPathComponent(".SystemReading/v1"))
+                } ?? SystemReadingSnapshotFile.shared())
             reportSystemSpotlightProgress(String(localized: "正在准备系统搜索…"))
             let scope = try indexStore().systemCatalogScope()
-            systemPublication.catalog = SystemReadingCatalog(file: output, scope: scope,
-                accountPending: systemPublication.verifiedScopePublicationPending ?? (cloudSyncRequested() && hasPreviouslyApprovedReadingAccount()))
-            if systemPublication.catalog?.accountPending == true { resetSystemReadingCatalog() }
-            else { resumeSystemReadingPublication(); refreshSystemWidgetConfigurations() }
+            systemPublication.catalog = SystemReadingCatalog(
+                file: output, scope: scope,
+                accountPending: systemPublication.verifiedScopePublicationPending
+                    ?? (cloudSyncRequested() && hasPreviouslyApprovedReadingAccount()))
+            if systemPublication.catalog?.accountPending == true {
+                resetSystemReadingCatalog()
+            } else {
+                resumeSystemReadingPublication()
+                refreshSystemWidgetConfigurations()
+            }
         } catch { publishSystemCatalogError(error) }
     }
     func systemExposurePolicy() -> SystemReadingSnapshot.ExposurePolicy {
-        .init(systemSearchEnabled: sourceDefaults.object(forKey: "Moonread.systemSearch.v1") as? Bool ?? true,
-              excludedShelfIDs: sourceDefaults.stringArray(forKey: "Moonread.systemSearchExcludedShelves.v1") ?? [])
+        .init(
+            systemSearchEnabled: sourceDefaults.object(forKey: "Moonread.systemSearch.v1") as? Bool ?? true,
+            excludedShelfIDs: sourceDefaults.stringArray(forKey: "Moonread.systemSearchExcludedShelves.v1") ?? [])
     }
     func refreshOfflineSystemReadingPolicy() {
         setSystemReadingAccountPending(cloudSyncRequested() && hasPreviouslyApprovedReadingAccount())
@@ -132,8 +154,12 @@ extension AppDataService {
     func setSystemReadingAccountPending(_ pending: Bool) {
         guard systemPublication.catalog?.accountPending != pending else { return }
         systemPublication.catalog?.accountPending = pending
-        if pending { resetSystemReadingCatalog() }
-        else { resumeSystemReadingPublication(); refreshSystemWidgetConfigurations() }
+        if pending {
+            resetSystemReadingCatalog()
+        } else {
+            resumeSystemReadingPublication()
+            refreshSystemWidgetConfigurations()
+        }
     }
     func resetSystemReadingCatalog() {
         // Scope transitions retire both artifacts and any queued old work.
@@ -145,16 +171,17 @@ extension AppDataService {
             catalog[output].observation?.cancel()
             catalog[output] = .init()
         }
-        catalog.spotlightCovers.removeAll(); catalog.coverSizes.removeAll()
-        catalog.displaySnapshot = nil; catalog.statisticsSnapshot = nil
-        catalog.configuredBooks.removeAll(); catalog.pendingDonation = nil
+        catalog.spotlightCovers.removeAll()
+        catalog.coverSizes.removeAll()
+        catalog.displaySnapshot = nil
+        catalog.statisticsSnapshot = nil
+        catalog.configuredBooks.removeAll()
+        catalog.pendingDonation = nil
         catalog.scope = UUID().uuidString
-        do { try persistSystemCatalogScope(catalog.scope) }
-        catch { publishSystemCatalogError(error) }
+        do { try persistSystemCatalogScope(catalog.scope) } catch { publishSystemCatalogError(error) }
         systemPublication.catalog = catalog
 
-        do { try publishSystemWidgetStatistics(.init(storeScope: catalog.scope), file: catalog.file) }
-        catch {
+        do { try publishSystemWidgetStatistics(.init(storeScope: catalog.scope), file: catalog.file) } catch {
             try? FileManager.default.removeItem(at: catalog.file.statisticsURL)
             requestSystemStatisticsWidgetReload(scope: catalog.scope)
         }
@@ -199,7 +226,10 @@ extension AppDataService {
             }
         }
         if catalog[.books].observation != nil, catalog[.books].task == nil,
-           catalog.displaySnapshot == nil || systemPublication.readingLastError != nil { scheduleSystemReadingCatalog(immediate: true) }
+            catalog.displaySnapshot == nil || systemPublication.readingLastError != nil
+        {
+            scheduleSystemReadingCatalog(immediate: true)
+        }
         if catalog[.statistics].observation != nil { refreshSystemWidgetCalendarIfNeeded() }
     }
 
@@ -215,8 +245,9 @@ extension AppDataService {
                 requestSystemReading(output, immediate: initial)
                 initial = false
             }
-        } catch is CancellationError { }
-        catch { if output == .books, systemPublication.catalog?.scope == scope { publishSystemCatalogError(error) } }
+        } catch is CancellationError {} catch {
+            if output == .books, systemPublication.catalog?.scope == scope { publishSystemCatalogError(error) }
+        }
     }
 
     func scheduleSystemReadingCatalog(immediate: Bool = false) {
@@ -235,7 +266,8 @@ extension AppDataService {
 
     private func pumpSystemReading(_ output: SystemReadingOutput) {
         guard let catalog = systemPublication.catalog, !catalog.accountPending,
-              output != .books || systemPublication.readingBatches.isEmpty else { return }
+            output != .books || systemPublication.readingBatches.isEmpty
+        else { return }
         let lane = catalog[output]
         guard lane.task == nil, lane.dirty else { return }
         let id = UUID(), delay = lane.delay(now: Date())
@@ -243,8 +275,7 @@ extension AppDataService {
         systemPublication.catalog?[output].waiting = delay > 0
         systemPublication.catalog?[output].task = Task(priority: .utility) { [weak self] in
             if delay > 0 {
-                do { try await Task.sleep(for: .seconds(delay)) }
-                catch { /* Always clear the slot if this timer still owns it. */ }
+                do { try await Task.sleep(for: .seconds(delay)) } catch { /* Always clear the slot if this timer still owns it. */  }
             }
             await self?.runSystemReading(output, id: id, scope: catalog.scope)
         }
@@ -261,7 +292,8 @@ extension AppDataService {
             }
         }
         guard !Task.isCancelled, !catalog.accountPending,
-              output != .books || systemPublication.readingBatches.isEmpty else { return }
+            output != .books || systemPublication.readingBatches.isEmpty
+        else { return }
         systemPublication.catalog?[output].begin(at: Date())
         let revision = catalog[output].revision, configuration = userCloudConfigurationRevision
         let commit = catalog[output].commits?.value
@@ -272,18 +304,23 @@ extension AppDataService {
             case .statistics:
                 let summary = try await systemWidgetStatistics()
                 let appearance = await systemWidgetAppearance()
-                guard canPublishSystemReading(output, scope: scope, id: id, revision: revision, commit: commit, configuration: configuration) else { return }
+                guard
+                    canPublishSystemReading(output, scope: scope, id: id, revision: revision, commit: commit, configuration: configuration)
+                else { return }
                 try publishSystemWidgetStatistics(.init(storeScope: scope, appearance: appearance, statistics: summary), file: catalog.file)
             }
-        } catch is CancellationError { }
-        catch {
-            if output == .books, canPublishSystemReading(output, scope: scope, id: id, revision: revision, commit: commit, configuration: configuration) {
+        } catch is CancellationError {} catch {
+            if output == .books,
+                canPublishSystemReading(output, scope: scope, id: id, revision: revision, commit: commit, configuration: configuration)
+            {
                 publishSystemCatalogError(error)
             }
         }
     }
 
-    private func canPublishSystemReading(_ output: SystemReadingOutput, scope: String, id: UUID, revision: UUID, commit: UInt64?, configuration: UUID) -> Bool {
+    private func canPublishSystemReading(
+        _ output: SystemReadingOutput, scope: String, id: UUID, revision: UUID, commit: UInt64?, configuration: UUID
+    ) -> Bool {
         guard let catalog = systemPublication.catalog else { return false }
         return catalog.scope == scope && !catalog.accountPending && catalog[output].taskID == id
             && catalog[output].revision == revision && catalog[output].commits?.value == commit
@@ -301,9 +338,12 @@ extension AppDataService {
         systemPublication.readingLastError = Self.systemReadingRefreshMessage(error)
         NotificationCenter.default.post(name: .systemReadingCatalogChanged, object: nil)
     }
-    private func rebuildSystemReadingCatalog(_ catalog: SystemReadingCatalog, id: UUID, revision: UUID, commit: UInt64?, configuration: UUID) async throws {
+    private func rebuildSystemReadingCatalog(
+        _ catalog: SystemReadingCatalog, id: UUID, revision: UUID, commit: UInt64?, configuration: UUID
+    ) async throws {
         let current = {
-            self.canPublishSystemReading(.books, scope: catalog.scope, id: id, revision: revision, commit: commit, configuration: configuration)
+            self.canPublishSystemReading(
+                .books, scope: catalog.scope, id: id, revision: revision, commit: commit, configuration: configuration)
         }
         let projected = try await systemBookCatalogue().systemBookCatalogue
         guard current() else { return }
@@ -312,7 +352,8 @@ extension AppDataService {
         guard current() else { return }
         var books = try projected.map { book -> SystemReadingSnapshot.Book in
             guard let copies = UInt64(book.sourceCount), let ordinal = UInt64(book.naturalOrdinal) else { throw ReaderError.InvalidRange }
-            return .init(id: try SystemReadingBookID(sha: book.readingKey).rawValue,
+            return .init(
+                id: try SystemReadingBookID(sha: book.readingKey).rawValue,
                 title: book.title, author: book.author, tags: book.tags,
                 availability: book.reconnectRequired ? .reconnectRequired : book.needsDownload ? .downloadRequired : .available,
                 sourceCount: copies, naturalOrdinal: ordinal, progress: book.percentage, chapterLabel: book.chapterTitle,
@@ -322,36 +363,50 @@ extension AppDataService {
         let recent = books.filter { $0.recentRank != nil }.sorted { $0.recentRank! < $1.recentRank! }.map(\.id)
         // Prioritize explicit configurations, then recent books; never trim the catalogue.
         let indices = Dictionary(uniqueKeysWithValues: books.enumerated().map { ($0.element.id, $0.offset) })
-        let covers = try Dictionary(uniqueKeysWithValues: projected.compactMap { book -> (String, BookCoverAsset)? in
-            guard let cover = book.cover else { return nil }
-            guard let width = UInt32(exactly: cover.width), let height = UInt32(exactly: cover.height) else { throw ReaderError.InvalidRange }
-            let asset = BookCoverAsset(id: cover.id, sha256: cover.sha256, extension: cover.fileExtension, width: width, height: height)
-            return (SystemReadingLink.bookIDPrefix + book.readingKey, asset)
-        })
-        let oldReferences = Dictionary(uniqueKeysWithValues: (catalog.displaySnapshot?.books ?? []).compactMap { book in book.coverThumbnail.map { (book.id, $0) } })
+        let covers = try Dictionary(
+            uniqueKeysWithValues: projected.compactMap { book -> (String, BookCoverAsset)? in
+                guard let cover = book.cover else { return nil }
+                guard let width = UInt32(exactly: cover.width), let height = UInt32(exactly: cover.height) else {
+                    throw ReaderError.InvalidRange
+                }
+                let asset = BookCoverAsset(id: cover.id, sha256: cover.sha256, extension: cover.fileExtension, width: width, height: height)
+                return (SystemReadingLink.bookIDPrefix + book.readingKey, asset)
+            })
+        let oldReferences = Dictionary(
+            uniqueKeysWithValues: (catalog.displaySnapshot?.books ?? []).compactMap { book in book.coverThumbnail.map { (book.id, $0) } })
         var coverSizes = catalog.coverSizes
         var used = 0, references: [String: SystemReadingSnapshot.CoverThumbnail] = [:], visited = Set<String>()
         for id in catalog.configuredBooks + recent + books.map(\.id) where visited.insert(id).inserted {
             guard let index = indices[id], let cover = covers[id] else { continue }
             guard current() else { return }
-            if let reference = references[cover.sha256] { books[index].coverThumbnail = reference; continue }
+            if let reference = references[cover.sha256] {
+                books[index].coverThumbnail = reference
+                continue
+            }
             // Already-published thumbnails avoid re-encoding on position-only updates.
             if let previous = oldReferences[id], previous.revision == "r1-" + cover.sha256,
-               let url = catalog.file.coverURL(previous), FileManager.default.fileExists(atPath: url.path) {
+                let url = catalog.file.coverURL(previous), FileManager.default.fileExists(atPath: url.path)
+            {
                 let size = coverSizes[previous.fileName] ?? catalog.file.coverData(previous)?.count
                 if let size, used + size <= SystemReadingSnapshotFile.coverBudget {
                     coverSizes[previous.fileName] = size
-                    books[index].coverThumbnail = previous; references[cover.sha256] = previous; used += size; continue
+                    books[index].coverThumbnail = previous
+                    references[cover.sha256] = previous
+                    used += size
+                    continue
                 }
             }
             guard used + SystemReadingSnapshotFile.maximumCoverBytes <= SystemReadingSnapshotFile.coverBudget else { break }
             guard let value = await systemDerivedCover(cover), used + value.data.count <= SystemReadingSnapshotFile.coverBudget else {
                 // A failed replacement keeps this book's prior valid resource, never another book's.
                 if let previous = oldReferences[id], let url = catalog.file.coverURL(previous),
-                   FileManager.default.fileExists(atPath: url.path),
-                   let size = coverSizes[previous.fileName] ?? catalog.file.coverData(previous)?.count,
-                   used + size <= SystemReadingSnapshotFile.coverBudget {
-                    books[index].coverThumbnail = previous; used += size; coverSizes[previous.fileName] = size
+                    FileManager.default.fileExists(atPath: url.path),
+                    let size = coverSizes[previous.fileName] ?? catalog.file.coverData(previous)?.count,
+                    used + size <= SystemReadingSnapshotFile.coverBudget
+                {
+                    books[index].coverThumbnail = previous
+                    used += size
+                    coverSizes[previous.fileName] = size
                 }
                 continue
             }
@@ -359,11 +414,14 @@ extension AppDataService {
             do {
                 try catalog.file.publishCover(value)
                 coverSizes[value.reference.fileName] = value.data.count
-                books[index].coverThumbnail = value.reference; references[cover.sha256] = value.reference; used += value.data.count
-            } catch { /* A derived-image failure uses the shared text cover, never drops a book. */ }
+                books[index].coverThumbnail = value.reference
+                references[cover.sha256] = value.reference
+                used += value.data.count
+            } catch { /* A derived-image failure uses the shared text cover, never drops a book. */  }
         }
-        let snapshot = SystemReadingSnapshot(storeScope: catalog.scope, books: books, recentIDs: recent,
-                                             exposurePolicy: policy, appearance: appearance)
+        let snapshot = SystemReadingSnapshot(
+            storeScope: catalog.scope, books: books, recentIDs: recent,
+            exposurePolicy: policy, appearance: appearance)
         // Encode and stage potentially megabytes of data off the service actor.
         // The final rename is conditional on the scope/input still being current.
         let staged = try await Task.detached(priority: .utility) { try catalog.file.stage(snapshot) }.value
@@ -375,8 +433,9 @@ extension AppDataService {
         systemPublication.catalog?.publishedGeneration = snapshot.generation
         let previous = systemPublication.catalog?.displaySnapshot
         systemPublication.catalog?.displaySnapshot = snapshot
-        catalog.file.cleanupCovers(current: Set(books.compactMap { $0.coverThumbnail?.fileName }),
-                                  previous: Set(previous?.books.compactMap { $0.coverThumbnail?.fileName } ?? []))
+        catalog.file.cleanupCovers(
+            current: Set(books.compactMap { $0.coverThumbnail?.fileName }),
+            previous: Set(previous?.books.compactMap { $0.coverThumbnail?.fileName } ?? []))
         systemReadingSnapshotPublished(snapshot)
         systemPublication.readingLastError = nil
         NotificationCenter.default.post(name: .systemReadingCatalogChanged, object: nil)
@@ -387,7 +446,7 @@ extension AppDataService {
         if automatic {
             let policy = systemExposurePolicy()
             guard systemPublication.catalog?.accountPending != true, policy.systemSearchEnabled,
-                  Set(policy.excludedShelfIDs).isDisjoint(with: sources.map { $0.entry.shelfId })
+                Set(policy.excludedShelfIDs).isDisjoint(with: sources.map { $0.entry.shelfId })
             else { throw SystemReadingRouteError.searchDisabled }
         }
         guard let source = sources.first(where: { !$0.reconnect }) else { throw SystemReadingRouteError.reconnect }

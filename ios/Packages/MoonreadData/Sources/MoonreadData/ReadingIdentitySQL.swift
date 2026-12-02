@@ -1,4 +1,3 @@
-
 public enum ReadingIdentitySQL {
     public static let completedReadingIdentitySQL = completedReadingIdentityClause(scopeParameter: "?")
 

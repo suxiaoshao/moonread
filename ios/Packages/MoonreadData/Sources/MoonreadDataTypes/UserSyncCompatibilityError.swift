@@ -12,7 +12,6 @@ public struct UserSyncCompatibilityError: LocalizedError, Sendable {
 
     public var errorDescription: String? {
         if reason == .unreadable { return String(localized: "阅读数据无法读取，原始记录已保留。", table: "DataManagement") }
-        return statistics ? String(localized: "统计数据来自更新版本，请更新 App。") :
-            String(localized: "部分阅读数据当前版本无法理解，已保留并设为只读，请更新 App。")
+        return statistics ? String(localized: "统计数据来自更新版本，请更新 App。") : String(localized: "部分阅读数据当前版本无法理解，已保留并设为只读，请更新 App。")
     }
 }

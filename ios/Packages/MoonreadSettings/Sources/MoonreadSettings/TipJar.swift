@@ -1,7 +1,7 @@
-import MoonreadDesign
 import MoonreadCoreBindings
-import SwiftUI
+import MoonreadDesign
 import StoreKit
+import SwiftUI
 
 struct TipProduct: Identifiable, Equatable, Sendable {
     let id: String
@@ -35,19 +35,27 @@ enum TipPurchaseResult: Sendable { case success(TipTransaction), pending, userCa
     func products() async throws -> [TipProduct] {
         let values = try await Product.products(for: TipJar.productIDs)
         catalog = Dictionary(uniqueKeysWithValues: values.map { ($0.id, $0) })
-        return values.map { TipProduct(id: $0.id, displayName: $0.displayName, description: $0.description,
-                                      displayPrice: $0.displayPrice, consumable: $0.type == .consumable) }
+        return values.map {
+            TipProduct(
+                id: $0.id, displayName: $0.displayName, description: $0.description,
+                displayPrice: $0.displayPrice, consumable: $0.type == .consumable)
+        }
     }
     private func adapt(_ result: VerificationResult<StoreKit.Transaction>) -> TipTransaction {
         let transaction: StoreKit.Transaction, verified: Bool
         switch result {
-        case .verified(let value): transaction = value; verified = true
-        case .unverified(let value, _): transaction = value; verified = false
+        case .verified(let value):
+            transaction = value
+            verified = true
+        case .unverified(let value, _):
+            transaction = value
+            verified = false
         }
         if verified { received[transaction.id] = transaction }
-        return TipTransaction(id: transaction.id, productID: transaction.productID,
-                              consumable: transaction.productType == .consumable,
-                              revoked: transaction.revocationDate != nil, verified: verified)
+        return TipTransaction(
+            id: transaction.id, productID: transaction.productID,
+            consumable: transaction.productType == .consumable,
+            revoked: transaction.revocationDate != nil, verified: verified)
     }
     func purchase(_ id: String) async throws -> TipPurchaseResult {
         guard let product = catalog[id] else { throw TipPurchaseError.invalidResponse }
@@ -75,7 +83,10 @@ enum TipPurchaseResult: Sendable { case success(TipTransaction), pending, userCa
                 }
                 continuation.finish()
             }
-            continuation.onTermination = { _ in unfinished.cancel(); updates.cancel() }
+            continuation.onTermination = { _ in
+                unfinished.cancel()
+                updates.cancel()
+            }
         }
     }
     func finish(_ id: UInt64) async {
@@ -103,14 +114,20 @@ enum TipPurchaseResult: Sendable { case success(TipTransaction), pending, userCa
     private var listening = false
     public convenience init() { self.init(gateway: nil) }
 
-    init(gateway: (any PurchaseGateway)?,
-         thanksDelay: @escaping @Sendable () async throws -> Void = { try await Task.sleep(for: .seconds(4)) }) {
-        self.gateway = gateway ?? StoreKitPurchaseGateway(); self.thanksDelay = thanksDelay
+    init(
+        gateway: (any PurchaseGateway)?,
+        thanksDelay: @escaping @Sendable () async throws -> Void = { try await Task.sleep(for: .seconds(4)) }
+    ) {
+        self.gateway = gateway ?? StoreKitPurchaseGateway()
+        self.thanksDelay = thanksDelay
     }
     isolated deinit { thanksTask?.cancel() }
     func enterPage() async { if catalog != .ready { await load() } }
     func load() async {
-        if let loadTask { await loadTask.value; return }
+        if let loadTask {
+            await loadTask.value
+            return
+        }
         catalog = .loading
         let task = Task {
             defer { loadTask = nil }
@@ -120,22 +137,28 @@ enum TipPurchaseResult: Sendable { case success(TipTransaction), pending, userCa
                 catalog = products.count == Self.productIDs.count ? .ready : .unavailable
             } catch { catalog = .unavailable }
         }
-        loadTask = task; await task.value
+        loadTask = task
+        await task.value
     }
     public func listenForTransactions() async {
         guard !listening else { return }
-        listening = true; defer { listening = false }
+        listening = true
+        defer { listening = false }
         for await result in gateway.transactions() {
             guard !Task.isCancelled else { break }
             await complete(result)
         }
     }
-    func leavePage() { pending.removeAll(); pendingGeneration = UUID() }
+    func leavePage() {
+        pending.removeAll()
+        pendingGeneration = UUID()
+    }
     func buy(_ product: TipProduct) async {
         guard purchasing == nil, catalog == .ready, products.contains(where: { $0.id == product.id }) else { return }
         pending.remove(product.id)
         let generation = pendingGeneration
-        purchasing = product.id; errors[product.id] = nil
+        purchasing = product.id
+        errors[product.id] = nil
         defer { purchasing = nil }
         do {
             switch try await gateway.purchase(product.id) {
@@ -143,15 +166,17 @@ enum TipPurchaseResult: Sendable { case success(TipTransaction), pending, userCa
             case .pending: if generation == pendingGeneration { pending.insert(product.id) }
             case .userCancelled: break
             }
-        } catch is CancellationError { }
-        catch { errors[product.id] = String(localized: "暂时无法完成付款，请重试") }
+        } catch is CancellationError {} catch { errors[product.id] = String(localized: "暂时无法完成付款，请重试") }
     }
     private func complete(_ transaction: TipTransaction) async {
         guard transaction.verified, Self.productIDs.contains(transaction.productID), transaction.consumable,
-              !transaction.revoked, handledTransactions.insert(transaction.id).inserted else { return }
+            !transaction.revoked, handledTransactions.insert(transaction.id).inserted
+        else { return }
         await gateway.finish(transaction.id)
-        pending.remove(transaction.productID); errors[transaction.productID] = nil
-        thanked = true; celebrationID = UUID()
+        pending.remove(transaction.productID)
+        errors[transaction.productID] = nil
+        thanked = true
+        celebrationID = UUID()
         thanksTask?.cancel()
         let delay = thanksDelay
         thanksTask = Task { [weak self] in
@@ -183,7 +208,8 @@ public struct TipJarView: View {
                     VStack(spacing: LayoutTokens.control) {
                         Text("暂时无法连接 App Store")
                         Button("重试") { Task { await store.load() } }.buttonStyle(ThemedProminentButtonStyle())
-                    }.frame(maxWidth: .infinity).padding().background(Color(uiColor: theme.surface), in: .rect(cornerRadius: LayoutTokens.inputRadius))
+                    }.frame(maxWidth: .infinity).padding().background(
+                        Color(uiColor: theme.surface), in: .rect(cornerRadius: LayoutTokens.inputRadius))
                 case .ready:
                     ForEach(store.products, id: \.id) { product in row(product) }
                 }
@@ -217,7 +243,10 @@ public struct TipJarView: View {
                     .accessibilityIdentifier("tipJarError-" + product.id)
             }
         }.padding(LayoutTokens.content).background(Color(uiColor: theme.surface), in: .rect(cornerRadius: LayoutTokens.inputRadius))
-            .overlay { RoundedRectangle(cornerRadius: LayoutTokens.inputRadius).stroke(Color(uiColor: theme.border), lineWidth: LayoutTokens.border) }
+            .overlay {
+                RoundedRectangle(cornerRadius: LayoutTokens.inputRadius).stroke(
+                    Color(uiColor: theme.border), lineWidth: LayoutTokens.border)
+            }
             .accessibilityElement(children: .contain).accessibilityIdentifier("tipJarRow-" + product.id)
     }
     private func description(_ product: TipProduct) -> some View {

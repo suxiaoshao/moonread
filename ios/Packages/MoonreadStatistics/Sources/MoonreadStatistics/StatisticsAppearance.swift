@@ -6,8 +6,10 @@ public struct StatisticsAppearance {
     let canvas, surface, raised, ink, secondary, accent, onAccent, separator, destructive: UIColor
     let scheme: ColorScheme
 
-    public init(canvas: UIColor, surface: UIColor, raised: UIColor, ink: UIColor, secondary: UIColor,
-                accent: UIColor, onAccent: UIColor, separator: UIColor, destructive: UIColor, scheme: ColorScheme) {
+    public init(
+        canvas: UIColor, surface: UIColor, raised: UIColor, ink: UIColor, secondary: UIColor,
+        accent: UIColor, onAccent: UIColor, separator: UIColor, destructive: UIColor, scheme: ColorScheme
+    ) {
         self.canvas = canvas
         self.surface = surface
         self.raised = raised

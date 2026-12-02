@@ -1,6 +1,6 @@
-import MoonreadDesign
-import MoonreadDataTypes
 import MoonreadCoreBindings
+import MoonreadDataTypes
+import MoonreadDesign
 import SwiftUI
 import UIKit
 
@@ -22,9 +22,12 @@ struct ReaderPreparationContent: View {
     }
 
     private var preparationView: some View {
-        ReaderTitlePage(title: session.book?.title ?? route.title, information: information, contentSHA256: session.book?.readingKey.formalSHA256, renderCover: renderCover)
-            .overlay(alignment: .bottom) {
-                VStack(spacing: 12) {
+        ReaderTitlePage(
+            title: session.book?.title ?? route.title, information: information, contentSHA256: session.book?.readingKey.formalSHA256,
+            renderCover: renderCover
+        )
+        .overlay(alignment: .bottom) {
+            VStack(spacing: 12) {
                 if session.preparing && session.error == nil {
                     if session.opening.showsProgress {
                         HStack(spacing: 12) {
@@ -49,12 +52,12 @@ struct ReaderPreparationContent: View {
                         Button("重试") { Task { await session.retry(route) } }.buttonStyle(.bordered)
                     }
                 }
-                }
-                .padding(.horizontal, 28).padding(.vertical, 20)
-                .frame(maxWidth: .infinity)
-                .background(Color(uiColor: theme.paper))
-                .padding(.bottom, 12)
             }
+            .padding(.horizontal, 28).padding(.vertical, 20)
+            .frame(maxWidth: .infinity)
+            .background(Color(uiColor: theme.paper))
+            .padding(.bottom, 12)
+        }
         .accessibilityIdentifier("preparingBook")
     }
 
@@ -63,8 +66,12 @@ struct ReaderPreparationContent: View {
             HStack(spacing: 10) {
                 if session.preparing { LoadingActivity(size: 28, fraction: preparationFraction) }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(session.preparing ? String(localized: "正在准备后续内容") : (session.snapshot?.preparation.isFailed == true ? String(localized: "准备失败") : String(localized: "准备已暂停")))
-                        .font(.subheadline.weight(.medium))
+                    Text(
+                        session.preparing
+                            ? String(localized: "正在准备后续内容")
+                            : (session.snapshot?.preparation.isFailed == true ? String(localized: "准备失败") : String(localized: "准备已暂停"))
+                    )
+                    .font(.subheadline.weight(.medium))
                     if let fraction = preparationFraction {
                         Text(fraction, format: .percent.precision(.fractionLength(0)))
                             .font(.caption).monospacedDigit().foregroundStyle(Color(uiColor: theme.secondary))

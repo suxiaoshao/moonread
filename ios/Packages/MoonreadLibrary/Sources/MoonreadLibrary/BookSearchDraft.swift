@@ -13,7 +13,10 @@ import SwiftUI
         var node: BookSearchNode
     }
     private var pendingGroups: [UUID: PendingGroup] = [:]
-    public init(_ value: BookSearchConfiguration) { original = value; self.value = value }
+    public init(_ value: BookSearchConfiguration) {
+        original = value
+        self.value = value
+    }
     public var changed: Bool { value != original || pendingRuleChanged }
     public func node(_ id: UUID) -> BookSearchNode? {
         pendingGroups[id]?.node ?? find(value.root, id)
@@ -42,17 +45,24 @@ import SwiftUI
         }
     }
     public func exclusion(of node: BookSearchNode) -> Binding<Bool> {
-        Binding(get: { self.node(node.id)?.excluded ?? node.excluded },
-                set: { excluded in self.edit(node.id) { $0.excluded = excluded } })
+        Binding(
+            get: { self.node(node.id)?.excluded ?? node.excluded },
+            set: { excluded in self.edit(node.id) { $0.excluded = excluded } })
     }
     private func edit(_ node: inout BookSearchNode, id: UUID, _ mutation: (inout BookSearchNode) -> Void) {
-        if node.id == id { mutation(&node); return }
+        if node.id == id {
+            mutation(&node)
+            return
+        }
         for index in node.children.indices { edit(&node.children[index], id: id, mutation) }
     }
     public func save(_ node: BookSearchNode, parent: UUID) {
         edit(parent) { group in
-            if let i = group.children.firstIndex(where: { $0.id == node.id }) { group.children[i] = node }
-            else { group.children.append(node) }
+            if let i = group.children.firstIndex(where: { $0.id == node.id }) {
+                group.children[i] = node
+            } else {
+                group.children.append(node)
+            }
         }
         // A first valid condition also completes any pending ancestor groups.
         if let pending = pendingGroups[parent], pending.node.validation() == nil {

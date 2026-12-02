@@ -1,17 +1,19 @@
-@testable import MoonreadReader
-@testable import MoonreadData
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import Foundation
 import GRDB
+import MoonreadCoreBindings
+import MoonreadDataTypes
 import UIKit
 import XCTest
+
 @testable import Moonread
+@testable import MoonreadData
+@testable import MoonreadReader
 
 @MainActor final class CacheManagementTests: RecentReadingRestorationFixture {
     func testBatchSourceLookupMatchesTheFirstIndexedSource() async throws {
         let shared = Data("第一章　同一份正文\n".utf8), other = Data("第一章　另一份正文\n".utf8)
-        let f = try await fixture(["a.txt": shared, "b.txt": shared, "c.txt": other]); defer { f.clean() }
+        let f = try await fixture(["a.txt": shared, "b.txt": shared, "c.txt": other])
+        defer { f.clean() }
         try await scan(f)
         let probe = SourceIdentityProbe()
         var shas = Set<String>()
@@ -32,7 +34,10 @@ import XCTest
     func testUserDatabaseMaintenanceReclaimsOnlyTheAttachedUserDatabase() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         let index = try makeReaderIndexFixture(at: root)
-        defer { try? index.session.close(); try? FileManager.default.removeItem(at: root) }
+        defer {
+            try? index.session.close()
+            try? FileManager.default.removeItem(at: root)
+        }
         let payload = Data(repeating: 0x61, count: 262_144)
         let kept = UUID().uuidString, orphan = UUID().uuidString, sha = DataIdentity.sha(payload)
         try index.session.writeUsers(index.lease) { db in
@@ -61,7 +66,10 @@ import XCTest
     func testUnknownMetadataPackageOwnershipKeepsTheSource() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         let index = try makeReaderIndexFixture(at: root)
-        defer { try? index.session.close(); try? FileManager.default.removeItem(at: root) }
+        defer {
+            try? index.session.close()
+            try? FileManager.default.removeItem(at: root)
+        }
         let packages = root.appending(path: "MetadataImport", directoryHint: .isDirectory)
         let active = UUID(), obsolete = UUID()
         for id in [active, obsolete] {
@@ -134,7 +142,8 @@ import XCTest
         let a = Data("第一章 原创甲\n测试正文。\n".utf8)
         let b = Data("第一章 原创乙\n原文件随后移除。\n".utf8)
         let c = Data("第一章 原创丙\n等待关联的正文。\n".utf8)
-        let f = try await fixture(["a.txt": a, "b.txt": b, "c.txt": c]); defer { f.clean() }
+        let f = try await fixture(["a.txt": a, "b.txt": b, "c.txt": c])
+        defer { f.clean() }
         try await scan(f)
         let first = try importBookFixture(f.core, filePath: f.directory.appendingPathComponent("a.txt").path, title: "A")
         let second = try importBookFixture(f.core, filePath: f.directory.appendingPathComponent("b.txt").path, title: "B")
@@ -145,7 +154,8 @@ import XCTest
         try await f.service.reclaimImports(f.core)
         let awaitingPromotion = try importBookFixture(f.core, filePath: f.directory.appendingPathComponent("c.txt").path, title: "C")
         for file in try f.core.sourceFileSnapshots(fileId: nil) {
-            let identity = try SourceIdentityProbe().identify(filePath: f.directory.appendingPathComponent(file.relativePath).path, decoding: "auto")
+            let identity = try SourceIdentityProbe().identify(
+                filePath: f.directory.appendingPathComponent(file.relativePath).path, decoding: "auto")
             XCTAssertTrue(try f.core.publishSourceIdentity(file: file, identity: identity))
         }
         let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 12)).pngData {
@@ -154,7 +164,8 @@ import XCTest
         }
         let draft = try await f.service.makeCover(image)
         let original = try await f.service.details(sha: first.fixtureSHA256).metadata
-        var edited = original; edited.cover = draft
+        var edited = original
+        edited.cover = draft
         try await f.service.saveMetadata(base: original, edited: edited)
         let committed = try await f.service.details(sha: first.fixtureSHA256).metadata
         let cover = try XCTUnwrap(committed.cover)
@@ -165,9 +176,13 @@ import XCTest
         _ = try await f.service.saveNote(annotation, text: "Saved note")
         let marks = try f.rows.annotationHeads(first.fixtureSHA256)
         XCTAssertEqual(marks.count, 2)
-        try await f.service.saveReading([.init(id: "cleanup-fact", sessionId: "session", visitId: "visit", bookId: first.id,
-            startedMs: 1_728_000_000_000, endedMs: 1_728_000_000_015, localDay: 20000, utcOffsetSeconds: 0,
-            preview: false, exposures: [.init(startUtf8: 0, endUtf8: 6, durationMs: 15)])], generation: 0)
+        try await f.service.saveReading(
+            [
+                .init(
+                    id: "cleanup-fact", sessionId: "session", visitId: "visit", bookId: first.id,
+                    startedMs: 1_728_000_000_000, endedMs: 1_728_000_000_015, localDay: 20000, utcOffsetSeconds: 0,
+                    preview: false, exposures: [.init(startUtf8: 0, endUtf8: 6, durationMs: 15)])
+            ], generation: 0)
         let before = try snapshot(f)
         let changedSource = Data("第一章 原件已变更\n".utf8)
         try changedSource.write(to: f.directory.appendingPathComponent("a.txt"))
@@ -194,7 +209,8 @@ import XCTest
         }
         XCTAssertNoThrow(try f.core.importStatus(bookId: awaitingPromotion.id))
         let after = try snapshot(f), retainedCover = try await f.service.coverBytes(cover)
-        XCTAssertEqual(before, after); XCTAssertEqual(retainedCover, savedCover)
+        XCTAssertEqual(before, after)
+        XCTAssertEqual(retainedCover, savedCover)
         XCTAssertEqual(try f.rows.annotationHeads(first.fixtureSHA256), marks)
         let facts = try f.core.session.readUsers(f.core.lease) { db in
             try String.fetchAll(db, sql: "SELECT fact_id FROM usr.reading_fact_current")

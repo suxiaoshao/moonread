@@ -1,10 +1,10 @@
-import MoonreadDataTypes
-import MoonreadCoreBindings
-import Combine
-import Foundation
-import Observation
 import AISDKProvider
 import AISDKProviderUtils
+import Combine
+import Foundation
+import MoonreadCoreBindings
+import MoonreadDataTypes
+import Observation
 
 @MainActor @Observable public final class AIConversation {
     nonisolated public let id: String
@@ -31,7 +31,11 @@ import AISDKProviderUtils
     @ObservationIgnored private var committedTurns: [AIConversationTurn] = []
     var turns: [AIConversationTurn] {
         _ = entries
-        return hasLater ? committedTurns : AIConversationTurn.live(committedTurns, head: head, parts: activity.parts, step: activity.step, reasoningActive: activity.reasoningActive, running: running)
+        return hasLater
+            ? committedTurns
+            : AIConversationTurn.live(
+                committedTurns, head: head, parts: activity.parts, step: activity.step, reasoningActive: activity.reasoningActive,
+                running: running)
     }
     public var processExpansion: [String: Bool] = [:]
     var processItemExpansion = Set<AIProcessExpansionID>()
@@ -48,7 +52,8 @@ import AISDKProviderUtils
             switch object["role"]?.string {
             case "assistant":
                 let parts = object["content"]?.object["parts"]?.array ?? []
-                let text = parts.filter { $0.object["type"]?.string == "text" }.compactMap { $0.object["text"]?.string }.joined()
+                let text =
+                    parts.filter { $0.object["type"]?.string == "text" }.compactMap { $0.object["text"]?.string }.joined()
                     + (object["content"]?.object["value"]?.string ?? "")
                 if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return Self.plain(text) }
             case "user":
@@ -77,15 +82,21 @@ import AISDKProviderUtils
                 }
             } else if insertingNew {
                 decodeResults(entry)
-                if let index = entries.firstIndex(where: { $0.sequence > entry.sequence }) { entries.insert(entry, at: index) }
-                else { entries.append(entry) }
+                if let index = entries.firstIndex(where: { $0.sequence > entry.sequence }) {
+                    entries.insert(entry, at: index)
+                } else {
+                    entries.append(entry)
+                }
             }
         }
     }
     /// Replaces the loaded history with one contiguous page window.
     func showWindow(_ page: [AIAgentEntry], newestSequence: Int) {
-        entries = []; entryResults = [:]
-        messageTurnCache = [:]; messageVersions = [:]; messagePresentation.resetHistory()
+        entries = []
+        entryResults = [:]
+        messageTurnCache = [:]
+        messageVersions = [:]
+        messagePresentation.resetHistory()
         mergeEntries(page, updatingExisting: false)
         hasEarlier = (entries.first?.sequence ?? 0) > 0
         hasLater = (entries.last?.sequence ?? -1) < newestSequence
@@ -104,8 +115,13 @@ import AISDKProviderUtils
     var sendTask: Task<Void, Never>?
     public var submitting: Bool { sendTask != nil }
     init(_ value: AISessionValue) {
-        id = value.id; title = value.title; context = value.context; updated = value.updated
-        origin = value.origin; kind = value.kind; listed = value.listed
+        id = value.id
+        title = value.title
+        context = value.context
+        updated = value.updated
+        origin = value.origin
+        kind = value.kind
+        listed = value.listed
         hasSentMessage = value.hasSentMessage == true
         allowsAutomaticTitle = value.allowsAutomaticTitle == true
     }
@@ -148,7 +164,8 @@ public struct AISessionSummary: Identifiable {
     public var error: String?
     public func notify(_ error: Error, sessionID: String? = nil) {
         guard availability.isAvailable, !(error is CancellationError) else { return }
-        NotificationCenter.default.post(name: .aiActionFailed, object: AIActionNotice(sessionID: sessionID, message: AIRequestError.message(error)))
+        NotificationCenter.default.post(
+            name: .aiActionFailed, object: AIActionNotice(sessionID: sessionID, message: AIRequestError.message(error)))
     }
     public var loaded = false
     @ObservationIgnored private var repository: AIRepository?
@@ -161,14 +178,23 @@ public struct AISessionSummary: Identifiable {
     private var closedOwners: Set<String> = []
     private var admittedApplications: [String: Set<UUID>] = [:]
     #if DEBUG
-    @ObservationIgnored public var fixtureObserver: AnyCancellable?
-    @ObservationIgnored public var fixtureSeeding = false
-    @ObservationIgnored public var fixtureSeeded = false
+        @ObservationIgnored public var fixtureObserver: AnyCancellable?
+        @ObservationIgnored public var fixtureSeeding = false
+        @ObservationIgnored public var fixtureSeeded = false
     #endif
-    public init(repository: AIRepository? = nil, defaults suppliedDefaults: UserDefaults? = nil, storefront: AIStorefrontSource = .live, auth: AIAuthentication = AIAuthentication(), proposals: AIProposalRegistry, readingAccess: AIReadingAccess, privacyPolicy: @escaping @MainActor () -> URL, makeTransport: @escaping @Sendable () -> AITransport = { AITransport() }, availability suppliedAvailability: AIAvailability? = nil, didLoad: (@MainActor (AIService) -> Void)? = nil) {
+    public init(
+        repository: AIRepository? = nil, defaults suppliedDefaults: UserDefaults? = nil, storefront: AIStorefrontSource = .live,
+        auth: AIAuthentication = AIAuthentication(), proposals: AIProposalRegistry, readingAccess: AIReadingAccess,
+        privacyPolicy: @escaping @MainActor () -> URL, makeTransport: @escaping @Sendable () -> AITransport = { AITransport() },
+        availability suppliedAvailability: AIAvailability? = nil, didLoad: (@MainActor (AIService) -> Void)? = nil
+    ) {
         let defaults = suppliedDefaults ?? AIAvailability.applicationDefaults
-        self.repository = repository; self.makeTransport = makeTransport; self.readingAccess = readingAccess
-        self.proposals = proposals; self.privacyPolicy = privacyPolicy; self.didLoad = didLoad
+        self.repository = repository
+        self.makeTransport = makeTransport
+        self.readingAccess = readingAccess
+        self.proposals = proposals
+        self.privacyPolicy = privacyPolicy
+        self.didLoad = didLoad
         availability = suppliedAvailability ?? AIAvailability(defaults: defaults, storefront: storefront)
         sharing = AIDataSharingConsent(defaults: defaults)
         usage = AIConnectionUsageService(availability: availability, now: auth.now)
@@ -188,25 +214,40 @@ public struct AISessionSummary: Identifiable {
     }
     public func load() async {
         guard availability.isAvailable, !loaded else { return }
-        if let loading { await loading.value; return }
+        if let loading {
+            await loading.value
+            return
+        }
         let work = Task { @MainActor in
             do {
                 if self.repository == nil { self.repository = try await AIRepository.open() }
                 guard self.availability.isAvailable, let repository = self.repository else { return }
                 self.proposals.canEdit = { [weak self] id in self?.admissionOpen(id) == true }
-                self.proposals.beginApplication = { [weak self] id in guard let self else { throw AIError.storage }; return try self.beginApplication(id) }
+                self.proposals.beginApplication = { [weak self] id in
+                    guard let self else { throw AIError.storage }
+                    return try self.beginApplication(id)
+                }
                 self.proposals.endApplication = { [weak self] id, token in self?.endApplication(id, token: token) }
-                self.proposals.attach = { [weak self] id, attachment, staged in try await self?.addReadingAttachment(id, attachment: attachment, staged: staged) }
+                self.proposals.attach = { [weak self] id, attachment, staged in
+                    try await self?.addReadingAttachment(id, attachment: attachment, staged: staged)
+                }
                 let coordinator = AIAgentCoordinator(
                     repository: repository, providers: self.providers,
-                    appTools: { [readingAccess = self.readingAccess, proposals = self.proposals, providers = self.providers, makeTransport = self.makeTransport] id in
-                        AIReadingTools(reader: readingAccess, owner: id).definitions() + proposals.definitions(owner: id, providers: providers, makeTransport: makeTransport)
+                    appTools: {
+                        [
+                            readingAccess = self.readingAccess, proposals = self.proposals, providers = self.providers,
+                            makeTransport = self.makeTransport
+                        ] id in
+                        AIReadingTools(reader: readingAccess, owner: id).definitions()
+                            + proposals.definitions(owner: id, providers: providers, makeTransport: makeTransport)
                     },
                     classifyToolError: { error in
                         guard let issue = error as? ReaderError else { return nil }
                         switch issue {
                         case .NotFound: return AIToolError("not_found")
-                        case .InvalidRange: return AIToolError("invalid_argument", field: "startUtf8/endUtf8", message: "Use UTF-8 boundaries from tool results.")
+                        case .InvalidRange:
+                            return AIToolError(
+                                "invalid_argument", field: "startUtf8/endUtf8", message: "Use UTF-8 boundaries from tool results.")
                         default: return AIToolError("storage")
                         }
                     },
@@ -214,7 +255,8 @@ public struct AISessionSummary: Identifiable {
                     entriesCommitted: { [weak self] id, entries, head in
                         guard let value = self?.conversation(id) else { return }
                         if entries.contains(where: \.isUserInput) { value.didSendMessage() }
-                        value.head = head; value.mergeEntries(entries, insertingNew: !value.hasLater)
+                        value.head = head
+                        value.mergeEntries(entries, insertingNew: !value.hasLater)
                     },
                     initialTitleCommitted: { [weak self] id, title in self?.conversation(id)?.applyInitialTitle(title) },
                     titleRequested: { [weak self] request, destination in self?.generateTitle(request, destination: destination) },
@@ -226,40 +268,45 @@ public struct AISessionSummary: Identifiable {
                     await AIImageStore.shared.bind(value.id, repository: repository)
                     try await self.connect(value)
                 }
-                self.error = nil; self.loaded = true
+                self.error = nil
+                self.loaded = true
                 self.didLoad?(self)
             } catch { self.error = AIRequestError.message(error) }
         }
-        loading = work; await work.value; loading = nil
+        loading = work
+        await work.value
+        loading = nil
     }
     #if DEBUG || AI_TESTING
-    public func fixtureRepository(_ value: AISessionValue) async throws -> AIRepository {
-        guard let repository else { throw AIError.storage }
-        if conversation(value.id) == nil {
-            try await repository.create(value)
-            sessions.append(AIConversation(value))
+        public func fixtureRepository(_ value: AISessionValue) async throws -> AIRepository {
+            guard let repository else { throw AIError.storage }
+            if conversation(value.id) == nil {
+                try await repository.create(value)
+                sessions.append(AIConversation(value))
+            }
+            await AIImageStore.shared.bind(value.id, repository: repository)
+            return repository
         }
-        await AIImageStore.shared.bind(value.id, repository: repository)
-        return repository
-    }
-    public func installFixtureSession(_ value: AISessionValue, entries: [AIAgentEntry]) async throws {
-        guard let repository else { throw AIError.storage }
-        if conversation(value.id) == nil {
-            try await repository.create(value)
-            sessions.append(AIConversation(value))
+        public func installFixtureSession(_ value: AISessionValue, entries: [AIAgentEntry]) async throws {
+            guard let repository else { throw AIError.storage }
+            if conversation(value.id) == nil {
+                try await repository.create(value)
+                sessions.append(AIConversation(value))
+            }
+            await AIImageStore.shared.bind(value.id, repository: repository)
+            let store = AIAgentStore(repository: repository)
+            var head = AIAgentHead()
+            head.nextSequence = entries.count
+            head.status = .completed
+            let changes = try await store.commit(value.id, head: head, entries: entries)
+            guard let projection = conversation(value.id) else { return }
+            if changes.contains(where: \.isUserInput) { projection.didSendMessage() }
+            if projection.historyLoaded { projection.mergeEntries(changes) }
+            try await connect(projection)
         }
-        await AIImageStore.shared.bind(value.id, repository: repository)
-        let store = AIAgentStore(repository: repository)
-        var head = AIAgentHead(); head.nextSequence = entries.count; head.status = .completed
-        let changes = try await store.commit(value.id, head: head, entries: entries)
-        guard let projection = conversation(value.id) else { return }
-        if changes.contains(where: \.isUserInput) { projection.didSendMessage() }
-        if projection.historyLoaded { projection.mergeEntries(changes) }
-        try await connect(projection)
-    }
     #endif
     #if DEBUG || AI_TESTING
-    @ObservationIgnored var taskPersisted: (@MainActor () -> Void)?
+        @ObservationIgnored var taskPersisted: (@MainActor () -> Void)?
     #endif
     private func ownsSession(_ id: String) -> Bool { !closedOwners.contains(id) && conversation(id) != nil }
     private func admissionOpen(_ id: String) -> Bool { availability.isAvailable && ownsSession(id) }
@@ -269,19 +316,24 @@ public struct AISessionSummary: Identifiable {
     }
     private func beginApplication(_ id: String) throws -> UUID {
         try requireAdmission(id)
-        let token = UUID(); admittedApplications[id, default: []].insert(token); return token
+        let token = UUID()
+        admittedApplications[id, default: []].insert(token)
+        return token
     }
     private func endApplication(_ id: String, token: UUID) { admittedApplications[id]?.remove(token) }
     public func summary(_ id: String) -> AISessionSummary? {
         guard let value = conversation(id) else { return nil }
-        return .init(id: id, title: value.title, origin: value.origin, kind: value.kind, listed: value.listed,
+        return .init(
+            id: id, title: value.title, origin: value.origin, kind: value.kind, listed: value.listed,
             running: value.running, waitingConfirmation: !value.confirmations.isEmpty || value.activity.status == .waitingDataSharing,
             deleting: value.deleting)
     }
     public func session(origin: AITaskOrigin, family: AIQuickTaskRequest.Family) -> AISessionSummary? {
-        guard let locator = try? origin.locator(), let value = sessions.last(where: {
-            !$0.listed && $0.kind.map(AIQuickTaskRequest.family) == family && (try? $0.origin?.locator()) == locator
-        }) else { return nil }
+        guard let locator = try? origin.locator(),
+            let value = sessions.last(where: {
+                !$0.listed && $0.kind.map(AIQuickTaskRequest.family) == family && (try? $0.origin?.locator()) == locator
+            })
+        else { return nil }
         return summary(value.id)
     }
     public func conversation(_ id: String) -> AIConversation? { sessions.first { $0.id == id } }
@@ -301,11 +353,15 @@ public struct AISessionSummary: Identifiable {
             guard let self else { return }
             let title: String?
             if let destination, self.admissionOpen(request.id) {
-                title = try? await AIProviderRequest.conversationTitle(request, destination: destination,
+                title = try? await AIProviderRequest.conversationTitle(
+                    request, destination: destination,
                     providers: self.providers, makeTransport: self.makeTransport)
-            } else { title = nil }
+            } else {
+                title = nil
+            }
             guard (try? await repository.finishAutomaticTitle(request.id, title: title)) == true,
-                  let value = self.conversation(request.id), value.allowsAutomaticTitle else { return }
+                let value = self.conversation(request.id), value.allowsAutomaticTitle
+            else { return }
             value.allowsAutomaticTitle = false
             if let title { value.title = title }
         }
@@ -317,11 +373,16 @@ public struct AISessionSummary: Identifiable {
             try availability.requireAvailable()
             guard let repository else { throw AIError.storage }
             let value = AISessionValue(title: AIConversationTitle.untitled, context: context, listed: false)
-            let projection = AIConversation(value); projection.persisted = false
-            sessions.append(projection); selectedID = value.id
+            let projection = AIConversation(value)
+            projection.persisted = false
+            sessions.append(projection)
+            selectedID = value.id
             await AIImageStore.shared.bind(value.id, repository: repository)
             return projection
-        } catch { notify(error, sessionID: noticeOwner); return nil }
+        } catch {
+            notify(error, sessionID: noticeOwner)
+            return nil
+        }
     }
     public func openDraft(context: AIContext = .general) async -> AIConversation? {
         guard availability.isAvailable else { return nil }
@@ -329,12 +390,20 @@ public struct AISessionSummary: Identifiable {
         if let draft = sessions.last(where: { !$0.listed && $0.kind == nil && $0.context == context }) { return draft }
         return await create(context: context)
     }
-    @discardableResult public func startTask(origin: AITaskOrigin, kind: AITaskKind, attachments: [AIReadingAttachment], instruction: String, selection: AIModelSelection, consentOwner: String? = nil) async throws -> AIConversation {
+    @discardableResult public func startTask(
+        origin: AITaskOrigin, kind: AITaskKind, attachments: [AIReadingAttachment], instruction: String, selection: AIModelSelection,
+        consentOwner: String? = nil
+    ) async throws -> AIConversation {
         try await availability.perform {
-            try await self.startAvailableTask(origin: origin, kind: kind, attachments: attachments, instruction: instruction, selection: selection, consentOwner: consentOwner)
+            try await self.startAvailableTask(
+                origin: origin, kind: kind, attachments: attachments, instruction: instruction, selection: selection,
+                consentOwner: consentOwner)
         }
     }
-    private func startAvailableTask(origin: AITaskOrigin, kind: AITaskKind, attachments: [AIReadingAttachment], instruction: String, selection: AIModelSelection, consentOwner: String?) async throws -> AIConversation {
+    private func startAvailableTask(
+        origin: AITaskOrigin, kind: AITaskKind, attachments: [AIReadingAttachment], instruction: String, selection: AIModelSelection,
+        consentOwner: String?
+    ) async throws -> AIConversation {
         try availability.requireAvailable()
         await load()
         try availability.requireAvailable()
@@ -346,10 +415,12 @@ public struct AISessionSummary: Identifiable {
             return value
         }
         let value = AISessionValue(title: attachments.first?.title ?? kind.purpose, origin: origin, kind: kind, listed: false)
-        try await authorizeSubmission(selection, owner: consentOwner ?? value.id, attachments: attachments,
-                                      purpose: kind.purpose, webSources: kind == .cover(mode: .find))
+        try await authorizeSubmission(
+            selection, owner: consentOwner ?? value.id, attachments: attachments,
+            purpose: kind.purpose, webSources: kind == .cover(mode: .find))
         try Task.checkCancellation()
-        var head = AIAgentHead(); head.selection = .init(connectionID: selection.connectionID, modelID: selection.modelID, thinking: selection.thinking)
+        var head = AIAgentHead()
+        head.selection = .init(connectionID: selection.connectionID, modelID: selection.modelID, thinking: selection.thinking)
         head.queue = [.init(text: kind.initialRequest(instruction), mode: .steering, readingAttachments: attachments)]
         await AIImageStore.shared.bind(value.id, repository: repository)
         let refs = AIAssetReferences.head(head)
@@ -357,10 +428,16 @@ public struct AISessionSummary: Identifiable {
         do {
             try await repository.create(value, head: head, assets: staged)
             await AIImageStore.shared.didCommit(owner: value.id, refs: refs)
-        } catch { await AIImageStore.shared.forget(value.id); throw error }
-        let projection = AIConversation(value); projection.head = head; projection.didSendMessage(); sessions.append(projection)
+        } catch {
+            await AIImageStore.shared.forget(value.id)
+            throw error
+        }
+        let projection = AIConversation(value)
+        projection.head = head
+        projection.didSendMessage()
+        sessions.append(projection)
         #if DEBUG || AI_TESTING
-        taskPersisted?()
+            taskPersisted?()
         #endif
         try await connect(projection)
         try availability.requireAvailable()
@@ -376,7 +453,8 @@ public struct AISessionSummary: Identifiable {
         defer { endApplication(id, token: reservation) }
         try await repository.list(id)
         guard admissionOpen(id), conversation(id) === value else { throw CancellationError() }
-        value.listed = true; value.origin = nil
+        value.listed = true
+        value.origin = nil
         return id
     }
     public func removeTask(_ id: String) async throws {
@@ -388,22 +466,31 @@ public struct AISessionSummary: Identifiable {
     }
     public func deleteSession(_ id: String) async throws {
         try requireAdmission(id)
-        guard admittedApplications[id, default: []].isEmpty else { throw AIToolError("busy", message: String(localized: "操作正在保存，请完成后再删除。")) }
+        guard admittedApplications[id, default: []].isEmpty else {
+            throw AIToolError("busy", message: String(localized: "操作正在保存，请完成后再删除。"))
+        }
         guard let repository, let value = conversation(id) else { throw AIError.storage }
         // Close synchronously before any suspension; terminal persistence still drains.
-        closedOwners.insert(id); value.deleting = true
-        sharing.cancel(owner: id); value.sendTask?.cancel()
+        closedOwners.insert(id)
+        value.deleting = true
+        sharing.cancel(owner: id)
+        value.sendTask?.cancel()
         await value.sendTask?.value
         await coordinator?.stopAndWait(id)
         await AIImageStore.shared.close(id)
         do {
             if value.persisted { try await repository.delete(id) }
-            coordinator?.forget(id); proposals.remove(id)
-            sessions.removeAll { $0.id == id }; admittedApplications[id] = nil
+            coordinator?.forget(id)
+            proposals.remove(id)
+            sessions.removeAll { $0.id == id }
+            admittedApplications[id] = nil
             await AIImageStore.shared.forget(id)
-            closedOwners.remove(id); if selectedID == id { selectedID = nil }
+            closedOwners.remove(id)
+            if selectedID == id { selectedID = nil }
         } catch {
-            value.running = false; value.deleting = false; closedOwners.remove(id)
+            value.running = false
+            value.deleting = false
+            closedOwners.remove(id)
             await AIImageStore.shared.reopen(id)
             throw error
         }
@@ -413,7 +500,8 @@ public struct AISessionSummary: Identifiable {
         let runtime = try await coordinator.session(value.id)
         runtime.setObserver { [weak self, weak value, weak runtime] activity in
             guard self != nil, let value, let runtime else { return }
-            value.activity = activity; value.partialText = activity.text
+            value.activity = activity
+            value.partialText = activity.text
             if value.head != runtime.head { value.head = runtime.head }
             if value.running != runtime.isRunning { value.running = runtime.isRunning }
             if value.confirmations != runtime.pendingConfirmations { value.confirmations = runtime.pendingConfirmations }
@@ -422,7 +510,8 @@ public struct AISessionSummary: Identifiable {
             let entries = try await runtime.history(before: Int.max)
             guard conversation(value.id) === value else { return }
             value.mergeEntries(entries, updatingExisting: false)
-            value.historyLoaded = true; value.hasEarlier = (value.entries.first?.sequence ?? 0) > 0
+            value.historyLoaded = true
+            value.hasEarlier = (value.entries.first?.sequence ?? 0) > 0
         }
     }
     public func loadEarlier(_ id: String) {
@@ -432,7 +521,8 @@ public struct AISessionSummary: Identifiable {
                 let runtime = try await coordinator.session(id)
                 let entries = try await runtime.history(before: value.entries.first?.sequence ?? Int.max)
                 guard conversation(id) === value else { return }
-                value.mergeEntries(entries, updatingExisting: false); value.hasEarlier = (value.entries.first?.sequence ?? 0) > 0
+                value.mergeEntries(entries, updatingExisting: false)
+                value.hasEarlier = (value.entries.first?.sequence ?? 0) > 0
             } catch { notify(error, sessionID: value.id) }
         }
     }
@@ -482,10 +572,11 @@ public struct AISessionSummary: Identifiable {
         return listed.compactMap { value in
             let entry = matches[value.id]
             guard entry != nil || value.title.localizedStandardContains(term) else { return nil }
-            return AIConversationSearchHit(id: value.id, title: value.title,
-                                           snippet: entry.map { AIConversationSearchHit.snippet($0.searchableText, term: term) },
-                                           fromUser: entry?.message.object["role"]?.string == "user",
-                                           anchor: entry.map { AIConversationAnchor(sequence: $0.sequence, turn: $0.turn) })
+            return AIConversationSearchHit(
+                id: value.id, title: value.title,
+                snippet: entry.map { AIConversationSearchHit.snippet($0.searchableText, term: term) },
+                fromUser: entry?.message.object["role"]?.string == "user",
+                anchor: entry.map { AIConversationAnchor(sequence: $0.sequence, turn: $0.turn) })
         }
     }
     private func requireEditableDraft(_ id: String) throws -> AIConversation {
@@ -495,19 +586,24 @@ public struct AISessionSummary: Identifiable {
     }
     public func seedReadingDraft(_ id: String, attachments: [AIReadingAttachment]) {
         guard admissionOpen(id), let value = conversation(id), !value.submitting,
-              !value.readingDraftInitialized, value.draft.isEmpty, value.readingDraft.isEmpty else { return }
-        value.readingDraft = attachments; value.readingDraftInitialized = true
+            !value.readingDraftInitialized, value.draft.isEmpty, value.readingDraft.isEmpty
+        else { return }
+        value.readingDraft = attachments
+        value.readingDraftInitialized = true
     }
     public func addReadingAttachment(_ id: String, attachment: AIReadingAttachment, staged: AIStagedAsset? = nil) async throws {
         _ = try requireEditableDraft(id)
         if let staged { try await AIImageStore.shared.stageInput(staged) }
         let value = try requireEditableDraft(id)
-        var occurrence = attachment; occurrence.id = UUID().uuidString
-        value.readingDraft.append(occurrence); value.readingDraftInitialized = true
+        var occurrence = attachment
+        occurrence.id = UUID().uuidString
+        value.readingDraft.append(occurrence)
+        value.readingDraftInitialized = true
     }
     public func removeReadingAttachment(_ id: String, attachmentID: String) {
         guard let value = try? requireEditableDraft(id) else { return }
-        value.readingDraft.removeAll { $0.id == attachmentID }; value.readingDraftInitialized = true
+        value.readingDraft.removeAll { $0.id == attachmentID }
+        value.readingDraftInitialized = true
     }
     public func updateDraft(_ id: String, text: String) {
         guard let value = try? requireEditableDraft(id) else { return }
@@ -517,13 +613,17 @@ public struct AISessionSummary: Identifiable {
         guard admissionOpen(id), let value = conversation(id), !value.submitting, let coordinator, let repository else { return }
         let text = value.draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        guard let selection = modelSelection(for: .session(id)) else { notify(AIError.noModel, sessionID: id); return }
+        guard let selection = modelSelection(for: .session(id)) else {
+            notify(AIError.noModel, sessionID: id)
+            return
+        }
         let attachments = value.readingDraft
         value.sendTask = Task {
             defer { value.sendTask = nil }
             do {
                 try requireAdmission(id)
-                try await authorizeSubmission(selection, owner: id, attachments: attachments, purpose: String(localized: "阅读问答"), entries: value.entries)
+                try await authorizeSubmission(
+                    selection, owner: id, attachments: attachments, purpose: String(localized: "阅读问答"), entries: value.entries)
                 try requireAdmission(id)
                 guard modelSelection(for: .session(id)) == selection else { throw CancellationError() }
                 if !value.persisted {
@@ -536,8 +636,12 @@ public struct AISessionSummary: Identifiable {
                     let staged = await AIImageStore.shared.staged(owner: id, refs: refs)
                     try requireAdmission(id)
                     try await repository.create(session, head: head, assets: staged)
-                    value.persisted = true; value.applyInitialTitle(session.title); value.head = head
-                    value.draft = ""; value.readingDraft = []; value.readingDraftInitialized = false
+                    value.persisted = true
+                    value.applyInitialTitle(session.title)
+                    value.head = head
+                    value.draft = ""
+                    value.readingDraft = []
+                    value.readingDraftInitialized = false
                     await AIImageStore.shared.didCommit(owner: id, refs: refs)
                     try requireAdmission(id)
                     try await connect(value)
@@ -548,34 +652,55 @@ public struct AISessionSummary: Identifiable {
                 }
                 let runtime = try await coordinator.session(id)
                 try requireAdmission(id)
-                try await runtime.enqueue(text, mode: mode, attachments: attachments,
+                try await runtime.enqueue(
+                    text, mode: mode, attachments: attachments,
                     selection: .init(connectionID: selection.connectionID, modelID: selection.modelID, thinking: selection.thinking),
                     listed: value.kind == nil ? true : nil)
-                value.draft = ""; value.readingDraft = []; value.readingDraftInitialized = false
+                value.draft = ""
+                value.readingDraft = []
+                value.readingDraftInitialized = false
                 value.didSendMessage()
                 if value.kind == nil { value.listed = true }
                 value.updated = Date()
             } catch { notify(error, sessionID: value.id) }
         }
     }
-    private func authorizeSubmission(_ selection: AIModelSelection, owner: String, attachments: [AIReadingAttachment], purpose: String, webSources: Bool = false, entries: [AIAgentEntry] = []) async throws {
+    private func authorizeSubmission(
+        _ selection: AIModelSelection, owner: String, attachments: [AIReadingAttachment], purpose: String, webSources: Bool = false,
+        entries: [AIAgentEntry] = []
+    ) async throws {
         guard let connection = providers.connections.first(where: { $0.id == selection.connectionID }),
-              let model = providers.model(selection.modelID, in: connection) else { throw AIError.noModel }
-        let tools = providers.catalog.resolve(model, providerID: connection.catalogID, authentication: connection.authMethod).capabilities.tools == true
+            let model = providers.model(selection.modelID, in: connection)
+        else { throw AIError.noModel }
+        let tools =
+            providers.catalog.resolve(model, providerID: connection.catalogID, authentication: connection.authMethod).capabilities.tools
+            == true
         var scopes = AIDataSharingConsent.chatScopes(tools: tools, attachments: attachments, entries: entries)
         if webSources { scopes.insert(.webSources) }
         let sharingGeneration = try providers.sharing.destination(connection).accountGeneration
         let credential = try await providers.credential(connection)
-        try await providers.authorizeSharing(connection: connection, model: model, credential: credential,
-                                             owner: owner, purpose: purpose, scopes: scopes, accountGeneration: sharingGeneration)
+        try await providers.authorizeSharing(
+            connection: connection, model: model, credential: credential,
+            owner: owner, purpose: purpose, scopes: scopes, accountGeneration: sharingGeneration)
     }
     func selectRuntime(_ selection: AIModelSelection, conversation: AIConversation) async throws {
-        _ = try requireEditableDraft(conversation.id); guard let coordinator else { throw AIError.storage }
-        if !conversation.persisted { conversation.head.selection = .init(connectionID: selection.connectionID, modelID: selection.modelID, thinking: selection.thinking); return }
-        try await coordinator.select(.init(connectionID: selection.connectionID, modelID: selection.modelID, thinking: selection.thinking), conversationID: conversation.id)
+        _ = try requireEditableDraft(conversation.id)
+        guard let coordinator else { throw AIError.storage }
+        if !conversation.persisted {
+            conversation.head.selection = .init(
+                connectionID: selection.connectionID, modelID: selection.modelID, thinking: selection.thinking)
+            return
+        }
+        try await coordinator.select(
+            .init(connectionID: selection.connectionID, modelID: selection.modelID, thinking: selection.thinking),
+            conversationID: conversation.id)
         conversation.head = try await coordinator.session(conversation.id).head
     }
-    public func stop(_ id: String) { sharing.cancel(owner: id); conversation(id)?.sendTask?.cancel(); coordinator?.stop(id) }
+    public func stop(_ id: String) {
+        sharing.cancel(owner: id)
+        conversation(id)?.sendTask?.cancel()
+        coordinator?.stop(id)
+    }
     public func answer(_ id: String, confirmationID: String, approved: Bool) {
         guard admissionOpen(id), let coordinator else { return }
         Task { try? await coordinator.session(id).answer(confirmationID, approved: approved) }
@@ -592,7 +717,9 @@ public struct AISessionSummary: Identifiable {
         for value in sessions where value.connectionID == id { stop(value.id) }
         return await providers.logout(id)
     }
-    public func resolveSources(_ refs: [String], session: String) async throws -> [AIResolvedSource] { try await proposals.resolveSources(refs, owner: session) }
+    public func resolveSources(_ refs: [String], session: String) async throws -> [AIResolvedSource] {
+        try await proposals.resolveSources(refs, owner: session)
+    }
 }
 
 /// Provider failures may contain private bodies/headers. Only expose known safe causes.

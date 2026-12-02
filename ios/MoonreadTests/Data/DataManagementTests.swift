@@ -1,17 +1,21 @@
-@testable import MoonreadSettings
-@testable import MoonreadReader
-@testable import MoonreadData
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import GRDB
+import MoonreadCoreBindings
+import MoonreadDataTypes
 import UIKit
 import XCTest
+
 @testable import Moonread
+@testable import MoonreadData
+@testable import MoonreadReader
+@testable import MoonreadSettings
 
 @MainActor final class DataManagementTests: UserDataFixture {
     func testBackupValueRejectsAConflictingSiblingWithTheSameToken() async throws {
         let (root, _, book, rows) = try await editorFixture()
-        defer { try? rows.index.session.close(); try? FileManager.default.removeItem(at: root) }
+        defer {
+            try? rows.index.session.close()
+            try? FileManager.default.removeItem(at: root)
+        }
         let key = try UserValueRows.Key("metadata/\(book.fixtureSHA256)/author")
         let head = StoredValue(updated: 42, token: "shared-token", value: try UserSyncJSON.encode("Author"))
         try rows.index.session.writeUsers(rows.index.lease) { db in
@@ -22,9 +26,10 @@ import XCTest
             XCTAssertEqual(try UserValueRows.assessBackup(db, key: key, head: head, device: devices[0]), .same)
 
             let last = devices.map { UserValueRows.recordID(logical: key.logical, device: $0) }.max()
-            try db.execute(sql: """
-                UPDATE usr.metadata_text_candidate SET value_text='Conflicting author' WHERE partition=0 AND record_id=?
-                """, arguments: [try XCTUnwrap(last)])
+            try db.execute(
+                sql: """
+                    UPDATE usr.metadata_text_candidate SET value_text='Conflicting author' WHERE partition=0 AND record_id=?
+                    """, arguments: [try XCTUnwrap(last)])
             XCTAssertThrowsError(try UserValueRows.assessBackup(db, key: key, head: head, device: devices[0])) { error in
                 guard case .invalid? = error as? ReadingDataError else { return XCTFail("Expected a same-token conflict") }
             }
@@ -41,9 +46,13 @@ import XCTest
         try await source.savePosition(bookID: book.id, offset: 12)
         let edit = try await source.prepareAnnotation(book.id, start: 0, end: 8)
         _ = try await source.saveNote(edit, text: "Saved note")
-        try await source.saveReading([.init(id: "original-fact", sessionId: "session", visitId: "visit", bookId: book.id,
-            startedMs: 1_728_000_000_000, endedMs: 1_728_000_000_015, localDay: 20000,
-            utcOffsetSeconds: 0, preview: false, exposures: [.init(startUtf8: 0, endUtf8: 8, durationMs: 15)])], generation: 0)
+        try await source.saveReading(
+            [
+                .init(
+                    id: "original-fact", sessionId: "session", visitId: "visit", bookId: book.id,
+                    startedMs: 1_728_000_000_000, endedMs: 1_728_000_000_015, localDay: 20000,
+                    utcOffsetSeconds: 0, preview: false, exposures: [.init(startUtf8: 0, endUtf8: 8, durationMs: 15)])
+            ], generation: 0)
 
         let exporter = DataManagementModel(service: source).backupExport
         exporter.start(())
@@ -68,11 +77,12 @@ import XCTest
         let stagingRoot = preview.staging.ownedRoot
         XCTAssertEqual(preview.review.updates, 1)
         let changes = try XCTUnwrap(preview.review.books.first?.changes)
-        XCTAssertTrue(changes.isSuperset(of: [
-            .init(kind: .progress, disposition: .restore),
-            .init(kind: .annotation, disposition: .restore),
-            .init(kind: .history, disposition: .restore),
-        ]))
+        XCTAssertTrue(
+            changes.isSuperset(of: [
+                .init(kind: .progress, disposition: .restore),
+                .init(kind: .annotation, disposition: .restore),
+                .init(kind: .history, disposition: .restore),
+            ]))
         await target.acquireUserDataOperation()
         task.confirm()
         guard case .working(.importing) = task.phase else { return XCTFail("Confirmation starts restore") }
@@ -100,7 +110,10 @@ import XCTest
 
     func testBackupQueuesOnlyRestoredRecordsForReadyCloudSync() async throws {
         let (sourceRoot, source, book, sourceRows) = try await editorFixture()
-        defer { try? sourceRows.index.session.close(); try? FileManager.default.removeItem(at: sourceRoot) }
+        defer {
+            try? sourceRows.index.session.close()
+            try? FileManager.default.removeItem(at: sourceRoot)
+        }
         let sha = book.fixtureSHA256
         let author = "metadata/\(sha)/author"
         let synopsis = "metadata/\(sha)/synopsis"
@@ -123,7 +136,10 @@ import XCTest
         let account = try DataScope.confirmed(container: "fixture.invalid", environment: .production, recordName: "backup-account")
         for (requested, ready, initializing) in [(true, false, false), (false, true, false), (true, true, true), (true, true, false)] {
             let (root, target, _, rows) = try await editorFixture(account: account)
-            defer { try? rows.index.session.close(); try? FileManager.default.removeItem(at: root) }
+            defer {
+                try? rows.index.session.close()
+                try? FileManager.default.removeItem(at: root)
+            }
             target.cloudSyncIntent.set(requested)
             try rows.index.session.writeUsers(rows.index.lease) { db in
                 try UpgradeOrigins.finish(db)
@@ -237,9 +253,12 @@ import XCTest
             XCTAssertEqual(head.token, token)
             XCTAssertEqual(head.updated, 20)
             XCTAssertEqual(try JSONDecoder().decode(PositionValue.self, from: Data(head.value.utf8)).offset, 12)
-            XCTAssertEqual(try String.fetchAll(db, sql: """
-                SELECT intent FROM usr.cloud_outbox WHERE business_id=? AND after_name IS NULL
-                """, arguments: [id]), ["save"])
+            XCTAssertEqual(
+                try String.fetchAll(
+                    db,
+                    sql: """
+                        SELECT intent FROM usr.cloud_outbox WHERE business_id=? AND after_name IS NULL
+                        """, arguments: [id]), ["save"])
             XCTAssertFalse(try CloudTransportRows.acknowledge(db, deletion, systemFields: nil))
             XCTAssertEqual(try CloudTransportRows.pending(db, key), prepared.attempt)
         }
@@ -257,29 +276,40 @@ import XCTest
         let started: Int64 = 1_728_000_000_000
         let factID = "backup-fact"
         let segmentID = "backup-segment"
-        let clear = ReadingClearRows.Value(v: 2, scopeKind: .captured, book: sha, session: nil,
-                                          throughMs: started - 1, factIds: [], segments: [])
-        let segment = ReadingSegment(header: .init(id: segmentID,
-            author: .init(ownerInstanceId: "fixture", sessionId: "new", title: "Fixture", device: "fixture"),
-            visitId: "new", startedMs: started + 2_000, endedMs: started + 3_000, localDay: 20000,
-            utcOffsetSeconds: 0, preview: false, revision: 1, durationMs: 1_000, sealed: true),
+        let clear = ReadingClearRows.Value(
+            v: 2, scopeKind: .captured, book: sha, session: nil,
+            throughMs: started - 1, factIds: [], segments: [])
+        let segment = ReadingSegment(
+            header: .init(
+                id: segmentID,
+                author: .init(ownerInstanceId: "fixture", sessionId: "new", title: "Fixture", device: "fixture"),
+                visitId: "new", startedMs: started + 2_000, endedMs: started + 3_000, localDay: 20000,
+                utcOffsetSeconds: 0, preview: false, revision: 1, durationMs: 1_000, sealed: true),
             firstExposureStart: 0, exposuresText: #"[{"start_utf8":0,"end_utf8":8,"duration_ms":1000}]"#)
-        try await source.saveReading([.init(id: factID, sessionId: "legacy", visitId: "legacy", bookId: book.id,
-            startedMs: started, endedMs: started + 1_000, localDay: 20000,
-            utcOffsetSeconds: 0, preview: false, exposures: [])], generation: 0)
+        try await source.saveReading(
+            [
+                .init(
+                    id: factID, sessionId: "legacy", visitId: "legacy", bookId: book.id,
+                    startedMs: started, endedMs: started + 1_000, localDay: 20000,
+                    utcOffsetSeconds: 0, preview: false, exposures: [])
+            ], generation: 0)
         try sourceRows.index.session.writeUsers(sourceRows.index.lease) { db in
             let origin = ReadingFactSettlement.Origin(source: "fixture", id: segmentID)
-            XCTAssertTrue(try ReadingSegmentRows.ingest(db, value: segment, book: sha, partition: 0,
-                                                       intake: .local(owner: "fixture"), origin: origin))
+            XCTAssertTrue(
+                try ReadingSegmentRows.ingest(
+                    db, value: segment, book: sha, partition: 0,
+                    intake: .local(owner: "fixture"), origin: origin))
             XCTAssertTrue(try ReadingClearRows.insert(db, clear, partition: 0))
         }
         let archive = try await source.exportReadingData()
         defer { try? FileManager.default.removeItem(at: archive.deletingLastPathComponent()) }
         let index = targetRows.index
         let zone = ReadingHistoryTransport.zone
-        let keys = [ReadingHistoryTransport.key(.fact, id: factID),
-                    ReadingHistoryTransport.key(.segment, id: segmentID),
-                    ReadingHistoryTransport.key(.clear, id: clear.stableID)]
+        let keys = [
+            ReadingHistoryTransport.key(.fact, id: factID),
+            ReadingHistoryTransport.key(.segment, id: segmentID),
+            ReadingHistoryTransport.key(.clear, id: clear.stableID),
+        ]
         target.cloudSyncIntent.set(true)
         XCTAssertEqual(try index.session.activate(.confirmed(account, syncRequested: true)).0, index.lease)
         try index.session.writeUsers(index.lease) { db in
@@ -375,8 +405,11 @@ import XCTest
         }
         let sha = book.fixtureSHA256
         try sourceRows.index.session.writeUsers(sourceRows.index.lease) { db in
-            _ = try ReadingClearRows.insert(db, .init(v: 2, scopeKind: .captured, book: nil, session: nil,
-                throughMs: 1, factIds: [], segments: []), partition: 0)
+            _ = try ReadingClearRows.insert(
+                db,
+                .init(
+                    v: 2, scopeKind: .captured, book: nil, session: nil,
+                    throughMs: 1, factIds: [], segments: []), partition: 0)
         }
         let globalArchive = try await source.exportReadingData()
         let task = DataManagementModel(service: target).backupImport
@@ -403,7 +436,8 @@ import XCTest
         }
         let draft = try await source.makeCover(XCTUnwrap(image.pngData()))
         let base = try await source.details(sha: sha).metadata
-        var edited = base; edited.cover = draft
+        var edited = base
+        edited.cover = draft
         try await source.saveMetadata(base: base, edited: edited)
         let committed = try await source.details(sha: sha).metadata
         let cover = try XCTUnwrap(committed.cover)
@@ -414,16 +448,19 @@ import XCTest
         let staged = try await target.stageReadingBackup(.init(selectedFile: archive))
         try await target.importReadingBackup(target.previewReadingBackup(staged))
         try targetRows.index.session.writeUsers(targetRows.index.lease) { db in
-            try db.execute(sql: "UPDATE usr.cover_asset SET bytes=NULL,availability='missing' WHERE asset_id=?",
-                           arguments: [UserValueRows.assetID(cover.id, sha: cover.sha256)])
+            try db.execute(
+                sql: "UPDATE usr.cover_asset SET bytes=NULL,availability='missing' WHERE asset_id=?",
+                arguments: [UserValueRows.assetID(cover.id, sha: cover.sha256)])
         }
         let review = try await target.previewReadingBackup(staged)
         XCTAssertEqual(review.review.updates, 1)
-        XCTAssertEqual(review.review.books.first?.changes, [
-            .init(kind: .cover, disposition: .same),
-            .init(kind: .cover, disposition: .restore),
-            .init(kind: .progress, disposition: .keepLocal),
-        ])
+        XCTAssertEqual(
+            review.review.books.first?.changes,
+            [
+                .init(kind: .cover, disposition: .same),
+                .init(kind: .cover, disposition: .restore),
+                .init(kind: .progress, disposition: .keepLocal),
+            ])
         XCTAssertFalse(review.review.hasGlobalChanges)
         try await target.importReadingBackup(review)
         let restored = try await target.coverBytes(cover)
@@ -436,7 +473,10 @@ import XCTest
     func testBackupImportsOnlyFinalCoverReferencesAndExportsOnlyReferencedAttachments() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         let session = try makeReaderIndexFixture(at: root.appending(path: "schema"))
-        defer { try? session.session.close(); try? FileManager.default.removeItem(at: root) }
+        defer {
+            try? session.session.close()
+            try? FileManager.default.removeItem(at: root)
+        }
         let source = root.appending(path: "source", directoryHint: .isDirectory)
         let exported = root.appending(path: "exported", directoryHint: .isDirectory)
         for name in ["records", "assets"] {
@@ -459,8 +499,9 @@ import XCTest
                 referenced.insert(cover.id)
                 let book = String(format: "%064x", i)
                 let head = StoredValue(updated: 1, token: UUID().uuidString, value: try UserSyncJSON.encode(cover))
-                let row = BackupRecord(key: "metadata/\(book)/cover", device: "fixture",
-                                       payload: try UserSyncJSON.encode(head, envelope: true))
+                let row = BackupRecord(
+                    key: "metadata/\(book)/cover", device: "fixture",
+                    payload: try UserSyncJSON.encode(head, envelope: true))
                 try records.append(JSONEncoder().encode(row))
                 records.append(10)
             }
@@ -495,11 +536,13 @@ import XCTest
         let bytes = Data("fixture attachment 300".utf8)
         try session.session.writeUsers(session.lease) { db in
             try UserValueRows.attach(db, id: retained.id, sha: retained.sha256, bytes: bytes)
-            _ = try UserValueRows.merge(db, key: key,
+            _ = try UserValueRows.merge(
+                db, key: key,
                 head: .init(updated: 2, token: UUID().uuidString, value: UserSyncJSON.encode(retained)), device: "fixture")
             try UserValueRows.reclaimCovers(db, ids: [UserValueRows.assetID(first.id, sha: first.sha256)])
-            try db.execute(sql: "UPDATE usr.cover_asset SET bytes=NULL,availability='missing' WHERE legacy_cover_id=?",
-                           arguments: [retained.id])
+            try db.execute(
+                sql: "UPDATE usr.cover_asset SET bytes=NULL,availability='missing' WHERE legacy_cover_id=?",
+                arguments: [retained.id])
             try restore.merge(db, scope: .local, syncRequested: false, cancellation: cancellation)
             XCTAssertNil(try UserValueRows.coverBytes(db, id: first.id, sha: first.sha256))
             XCTAssertEqual(try UserValueRows.coverBytes(db, id: retained.id, sha: retained.sha256), bytes)
@@ -510,14 +553,18 @@ import XCTest
     func testLocalCoverWritesReuseBytesAndReclaimOnlyTheFinalReference() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         let index = try makeReaderIndexFixture(at: root)
-        defer { try? index.session.close(); try? FileManager.default.removeItem(at: root) }
+        defer {
+            try? index.session.close()
+            try? FileManager.default.removeItem(at: root)
+        }
         let first = String(repeating: "a", count: 64), second = String(repeating: "b", count: 64)
         let bytes = Data("cover fixture".utf8), digest = DataIdentity.sha(bytes)
         func write(_ book: String) throws -> UserValueRows.MetadataWrite {
             let draft = UserValueRows.Cover(id: UUID().uuidString, sha256: digest, format: "png", width: 8, height: 8)
             let key = "metadata/\(book)/cover"
-            return .init(plan: .init(sha: book, values: [key: try UserSyncJSON.encode(draft)]),
-                         cover: .init(id: draft.id, bytes: bytes))
+            return .init(
+                plan: .init(sha: book, values: [key: try UserSyncJSON.encode(draft)]),
+                cover: .init(id: draft.id, bytes: bytes))
         }
         try index.session.writeUsers(index.lease) { db in
             try UserValueRows.putMetadata(db, [write(first)], device: "fixture", now: 1)
@@ -527,8 +574,9 @@ import XCTest
             let ids = try String.fetchAll(db, sql: "SELECT asset_id FROM usr.cover_candidate")
             XCTAssertEqual(ids.count, 2)
             XCTAssertEqual(Set(ids), Set([try XCTUnwrap(currentID)]))
-            XCTAssertEqual(try String.fetchOne(db, sql: "SELECT token FROM usr.cover_candidate WHERE book_key=?", arguments: [first]),
-                           currentToken)
+            XCTAssertEqual(
+                try String.fetchOne(db, sql: "SELECT token FROM usr.cover_candidate WHERE book_key=?", arguments: [first]),
+                currentToken)
             for (book, count) in [(first, 1), (second, 0)] {
                 let clear = UserValueRows.MetadataWrite(plan: .init(sha: book, values: ["metadata/\(book)/cover": "null"]), cover: nil)
                 try UserValueRows.putMetadata(db, [clear], device: "fixture", now: 3)
@@ -539,7 +587,10 @@ import XCTest
 
     func testDeletionRefusesActiveBookAndKeepsSharedCover() async throws {
         let (root, service, book, rows) = try await editorFixture()
-        defer { try? rows.index.session.close(); try? FileManager.default.removeItem(at: root) }
+        defer {
+            try? rows.index.session.close()
+            try? FileManager.default.removeItem(at: root)
+        }
         try await service.savePosition(bookID: book.id, offset: 12)
         let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 12)).pngData {
             UIColor.blue.setFill()
@@ -548,14 +599,16 @@ import XCTest
         let draft = try await service.makeCover(image)
         let sha = book.fixtureSHA256
         let base = try await service.details(sha: sha).metadata
-        var edited = base; edited.cover = draft
+        var edited = base
+        edited.cover = draft
         try await service.saveMetadata(base: base, edited: edited)
         let committed = try await service.details(sha: sha).metadata
         let cover = try XCTUnwrap(committed.cover)
         let bytes = try await service.coverBytes(cover)
         let sibling = String(repeating: "a", count: 64)
-        let reference = UserValueRows.Cover(id: cover.id, sha256: cover.sha256, format: cover.extension,
-                                           width: cover.width, height: cover.height)
+        let reference = UserValueRows.Cover(
+            id: cover.id, sha256: cover.sha256, format: cover.extension,
+            width: cover.width, height: cover.height)
         try rows.seedValue("metadata/\(sibling)/cover", value: UserSyncJSON.encode(reference))
         var reading: ReadingLease? = try await service.openReading(book.id)
         do {
@@ -573,18 +626,31 @@ import XCTest
     }
     func testReadingDataFilteringClearsHiddenSelectionsAndKeepsHistoricalTitles() {
         let model = DataManagementModel()
-        model.updateInventory(.init(items: [.init(id: "a", title: "归途", lastRead: 20, linked: true), .init(id: "b", title: "星灯", lastRead: 10)], pending: 0, unsupported: 0))
+        model.updateInventory(
+            .init(
+                items: [.init(id: "a", title: "归途", lastRead: 20, linked: true), .init(id: "b", title: "星灯", lastRead: 10)], pending: 0,
+                unsupported: 0))
         model.selected = ["a", "b"]
         model.unlinkedOnly = true
-        XCTAssertEqual(model.visible.map(\.id), ["b"]); XCTAssertTrue(model.selected.isEmpty)
+        XCTAssertEqual(model.visible.map(\.id), ["b"])
+        XCTAssertTrue(model.selected.isEmpty)
         XCTAssertEqual(model.visible.first?.title, "星灯", "An unlinked book keeps its known title")
-        model.selected = ["b"]; model.query = "归途"
-        XCTAssertTrue(model.selected.isEmpty); XCTAssertTrue(model.visible.isEmpty)
-        model.query = ""; model.unlinkedOnly = false; model.recent = false
+        model.selected = ["b"]
+        model.query = "归途"
+        XCTAssertTrue(model.selected.isEmpty)
+        XCTAssertTrue(model.visible.isEmpty)
+        model.query = ""
+        model.unlinkedOnly = false
+        model.recent = false
         XCTAssertEqual(model.visible.count, 2)
-        model.updateInventory(.init(items: [.init(id: "a", title: "同名", lastRead: 20), .init(id: "b", title: "同名", lastRead: 10)], pending: 0, unsupported: 0))
-        XCTAssertEqual(model.duplicateNames["a"]?.index, 1); XCTAssertEqual(model.duplicateNames["b"]?.count, 2)
-        model.toggleVisibleSelection(); XCTAssertEqual(model.selected, ["a", "b"])
-        model.toggleVisibleSelection(); XCTAssertTrue(model.selected.isEmpty)
+        model.updateInventory(
+            .init(
+                items: [.init(id: "a", title: "同名", lastRead: 20), .init(id: "b", title: "同名", lastRead: 10)], pending: 0, unsupported: 0))
+        XCTAssertEqual(model.duplicateNames["a"]?.index, 1)
+        XCTAssertEqual(model.duplicateNames["b"]?.count, 2)
+        model.toggleVisibleSelection()
+        XCTAssertEqual(model.selected, ["a", "b"])
+        model.toggleVisibleSelection()
+        XCTAssertTrue(model.selected.isEmpty)
     }
 }

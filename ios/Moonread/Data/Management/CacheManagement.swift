@@ -1,7 +1,7 @@
+import Foundation
+import MoonreadCoreBindings
 import MoonreadData
 import MoonreadDataTypes
-import MoonreadCoreBindings
-import Foundation
 
 extension AppDataService {
     func bodyCacheInventory() async throws -> BodyCacheInventory {
@@ -9,12 +9,18 @@ extension AppDataService {
         let index = try relationalUserIndex(), protected = cacheImportBookIDs()
         let directory = try coverDirectory(), thumbnails = try thumbnailCacheDirectory()
         let work = Task.detached(priority: .utility) {
-            let (bodies, files) = try await index.bodyCacheSnapshot(protectedBookIDs: protected, directory: directory,
-                                                                   thumbnails: thumbnails)
-            return BodyCacheInventory(lease: index.lease, clearable: bodies.filter { !$0.protected },
-                                      held: bodies.filter(\.protected), coverFiles: files)
+            let (bodies, files) = try await index.bodyCacheSnapshot(
+                protectedBookIDs: protected, directory: directory,
+                thumbnails: thumbnails)
+            return BodyCacheInventory(
+                lease: index.lease, clearable: bodies.filter { !$0.protected },
+                held: bodies.filter(\.protected), coverFiles: files)
         }
-        let inventory = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+        let inventory = try await withTaskCancellationHandler {
+            try await work.value
+        } onCancel: {
+            work.cancel()
+        }
         let idle = await coverResources.idleCacheFiles(inventory.coverFiles)
         try Task.checkCancellation()
         guard try indexStore().lease == inventory.lease else { throw CancellationError() }
@@ -40,14 +46,20 @@ extension AppDataService {
     }
 
     func clearStorageCoverCaches(_ confirmed: [StorageFile], lease: DataSessionLease) async throws -> UInt64 {
-        try await acquireCancellableUserDataOperation(); defer { releaseUserDataOperation() }
+        try await acquireCancellableUserDataOperation()
+        defer { releaseUserDataOperation() }
         let index = try relationalUserIndex()
         guard index.lease == lease else { throw ReadingDataError.changed }
         let directory = try coverDirectory(), thumbnails = try thumbnailCacheDirectory()
         let work = Task.detached(priority: .utility) {
             try await index.clearableCoverCacheFiles(directory: directory, thumbnails: thumbnails)
         }
-        let current = Set(try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() })
+        let current = Set(
+            try await withTaskCancellationHandler {
+                try await work.value
+            } onCancel: {
+                work.cancel()
+            })
         try Task.checkCancellation()
         guard try indexStore().lease == lease else { throw ReadingDataError.changed }
         return await coverResources.removeCacheFiles(confirmed.filter(current.contains))

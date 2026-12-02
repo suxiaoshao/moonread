@@ -1,6 +1,6 @@
-import MoonreadData
-import MoonreadCoreBindings
 import Foundation
+import MoonreadCoreBindings
+import MoonreadData
 
 enum PaletteSaveIssue: LocalizedError, Equatable {
     case customLimit, missingTarget
@@ -28,10 +28,12 @@ struct PaletteDeletionImpact: Equatable {
 extension AppDataService {
     nonisolated static func paletteDeletionImpact(_ id: String, in preferences: ThemePreferences) -> PaletteDeletionImpact {
         let app = [preferences.appLight, preferences.appDark].contains { source in
-            if case let .palette(value) = source { return value == id }; return false
+            if case let .palette(value) = source { return value == id }
+            return false
         }
         let reader = [preferences.readerLight, preferences.readerDark].contains { source in
-            if case let .palette(value) = source { return value == id }; return false
+            if case let .palette(value) = source { return value == id }
+            return false
         }
         return .init(appSlots: app, readerSlots: reader)
     }
@@ -70,27 +72,33 @@ extension AppDataService {
             scheduleSystemReadingCatalog()
             scheduleSystemWidgetStatistics()
         }
-        dataChanged(); return snapshot
+        dataChanged()
+        return snapshot
     }
     func savePalette(_ value: ThemePalette, creating: Bool) async throws -> ThemePalette {
         let configuration = userCloudConfigurationRevision
-        try await acquireCancellableUserDataOperation(); defer { releaseUserDataOperation() }
+        try await acquireCancellableUserDataOperation()
+        defer { releaseUserDataOperation() }
         guard configuration == userCloudConfigurationRevision else { throw ReadingDataError.changed }
         let snapshot = try await themes()
         if let issue = Self.paletteSaveIssue(in: snapshot, editing: creating ? nil : value) { throw issue }
-        let palette = try makeThemePalette(id: creating ? "custom-\(UUID().uuidString)" : value.id, name: value.name, appearance: value.appearance, colors: value.colors)
+        let palette = try makeThemePalette(
+            id: creating ? "custom-\(UUID().uuidString)" : value.id, name: value.name, appearance: value.appearance, colors: value.colors)
         let json = try encodeThemePalette(value: palette)
         let index = try relationalUserIndex()
         try index.savePalette(id: palette.id, json: json, device: userDevice, now: { userValueClock })
-        dataChanged(); return palette
+        dataChanged()
+        return palette
     }
     func deletePalette(_ id: String) async throws -> ThemeSnapshot {
         let configuration = userCloudConfigurationRevision
-        try await acquireCancellableUserDataOperation(); defer { releaseUserDataOperation() }
+        try await acquireCancellableUserDataOperation()
+        defer { releaseUserDataOperation() }
         guard configuration == userCloudConfigurationRevision else { throw ReadingDataError.changed }
         guard try await themes().palettes.contains(where: { $0.custom && $0.id == id }) else { throw ReaderError.NotFound }
         let index = try relationalUserIndex()
         try index.savePalette(id: id, json: "null", device: userDevice, now: { userValueClock })
-        dataChanged(); return try await themes()
+        dataChanged()
+        return try await themes()
     }
 }
