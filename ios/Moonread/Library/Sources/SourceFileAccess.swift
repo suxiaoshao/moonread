@@ -33,46 +33,41 @@ final class SourceFileAccess: @unchecked Sendable {
         if lock.withLock({ cancelled }) { throw CancellationError() }
     }
     func prepare() async throws -> SourceCopyAvailability {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<SourceCopyAvailability, Error>) in
-            DispatchQueue.global(qos: .userInitiated).async { [self] in
-                continuation.resume(
-                    with: Result {
-                        try checkCancellation()
-                        let source = try ProtectedFileAccess.Source(bookmark: bookmark, relativePath: path)
-                        defer { withExtendedLifetime(source) {} }
-                        let file = source.url
-                        // Metadata queries need a run loop. Only start/stop runs on
-                        // main; coordinated access continues on this worker queue.
-                        let isCloud = (try? file.resourceValues(forKeys: [.isUbiquitousItemKey]).isUbiquitousItem) == true
-                        let monitor = DispatchQueue.main.sync { () -> SourceDownloadProgress? in
-                            guard isCloud else { return nil }
-                            let monitor = SourceDownloadProgress(url: file, report: progress)
-                            let start = lock.withLock { () -> Bool in
-                                guard !cancelled else { return false }
-                                self.monitor = monitor
-                                return true
-                            }
-                            guard start else { return nil }
-                            monitor.start()
-                            return monitor
-                        }
-                        defer {
-                            lock.withLock { self.monitor = nil }
-                            DispatchQueue.main.async { monitor?.stop() }
-                        }
-                        let result = Result {
-                            try access.read(at: file) { url in
-                                try checkCancellation()
-                                // Opening a handle verifies accessibility without loading the novel.
-                                let handle = try FileHandle(forReadingFrom: url)
-                                try handle.close()
-                                return SourceCopyAvailability(try url.resourceValues(forKeys: SourceCopyAvailability.keys))
-                            }
-                        }
-                        try checkCancellation()
-                        return try result.get()
-                    })
+        try await BlockingWork.serial("moonread.source-access", qos: .userInitiated).perform { [self] in
+            try checkCancellation()
+            let source = try ProtectedFileAccess.Source(bookmark: bookmark, relativePath: path)
+            defer { withExtendedLifetime(source) {} }
+            let file = source.url
+            // Metadata queries need a run loop. Only start/stop runs on
+            // main; coordinated access continues on this worker queue.
+            let isCloud = (try? file.resourceValues(forKeys: [.isUbiquitousItemKey]).isUbiquitousItem) == true
+            let monitor = DispatchQueue.main.sync { () -> SourceDownloadProgress? in
+                guard isCloud else { return nil }
+                let monitor = SourceDownloadProgress(url: file, report: progress)
+                let start = lock.withLock { () -> Bool in
+                    guard !cancelled else { return false }
+                    self.monitor = monitor
+                    return true
+                }
+                guard start else { return nil }
+                monitor.start()
+                return monitor
             }
+            defer {
+                lock.withLock { self.monitor = nil }
+                DispatchQueue.main.async { monitor?.stop() }
+            }
+            let result = Result {
+                try access.read(at: file) { url in
+                    try checkCancellation()
+                    // Opening a handle verifies accessibility without loading the novel.
+                    let handle = try FileHandle(forReadingFrom: url)
+                    try handle.close()
+                    return SourceCopyAvailability(try url.resourceValues(forKeys: SourceCopyAvailability.keys))
+                }
+            }
+            try checkCancellation()
+            return try result.get()
         }
     }
 }

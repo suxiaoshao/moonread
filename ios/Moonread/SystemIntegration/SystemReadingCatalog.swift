@@ -420,7 +420,9 @@ extension AppDataService {
             exposurePolicy: policy, appearance: appearance)
         // Encode and stage potentially megabytes of data off the service actor.
         // The final rename is conditional on the scope/input still being current.
-        let staged = try await Task.detached(priority: .utility) { try catalog.file.stage(snapshot) }.value
+        let staged = try await Task.detached(executorPreference: BlockingWork.background, priority: .utility) {
+            try catalog.file.stage(snapshot)
+        }.value
         defer { try? FileManager.default.removeItem(at: staged) }
         guard current(), systemExposurePolicy() == policy else { return }
         try catalog.file.publishStaged(staged)

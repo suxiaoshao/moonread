@@ -977,7 +977,7 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
     }
 
     nonisolated static func captureOffMain(_ records: [CKRecord]) async throws -> [CloudInboxRows.Record] {
-        try await Task.detached {
+        try await Task.detached(executorPreference: BlockingWork.background, priority: .utility) {
             var pageRemaining = attachmentLimit * 2
             return try records.map { record in
                 // CKAsset URLs are temporary. Capture bytes before returning

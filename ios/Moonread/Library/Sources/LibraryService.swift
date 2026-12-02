@@ -310,7 +310,8 @@ extension AppDataService {
         do {
             let shelf = try libraryShelf(id), root = try resolveShelf(shelf)
             let cloudItems = shelf.builtin && root == cloudLibraryRoot ? cloudDocumentItems : []
-            let items = try await Task.detached(priority: .userInitiated) { [self] in
+            let lane = BlockingWork.serial("moonread.library-scan", qos: .userInitiated)
+            let items = try await Task.detached(executorPreference: lane, priority: .userInitiated) { [self] in
                 #if DEBUG
                     if launchEnvironment.has(.slowScan) {
                         try await Task.sleep(for: .seconds(6))

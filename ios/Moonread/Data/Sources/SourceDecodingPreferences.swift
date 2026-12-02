@@ -106,7 +106,8 @@ final class SourceDecodingRead: @unchecked Sendable {
         bookmark: Data, relativePath: String, progress: (@Sendable (Double?) -> Void)? = nil,
         currentCopyOnly: Bool = false
     ) async throws -> RawSourceIdentity {
-        let work = Task.detached(priority: .userInitiated) { [self] in
+        let lane = BlockingWork.serial("moonread.source-read", qos: .userInitiated)
+        let work = Task.detached(executorPreference: lane, priority: .userInitiated) { [self] in
             try checkCancellation()
             let source = try ProtectedFileAccess.Source(bookmark: bookmark, relativePath: relativePath)
             defer { withExtendedLifetime(source) {} }

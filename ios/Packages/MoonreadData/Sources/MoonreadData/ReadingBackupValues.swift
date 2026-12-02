@@ -14,7 +14,7 @@ public final class BackupStaging: Sendable {
     }
     deinit {
         let directory = ownedRoot
-        Task.detached { try? FileManager.default.removeItem(at: directory) }
+        BlockingWork.background.submit { try? FileManager.default.removeItem(at: directory) }
     }
 }
 public struct ReadingBackupReview: Sendable {

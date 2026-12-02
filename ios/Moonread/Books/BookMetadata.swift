@@ -400,7 +400,7 @@ extension AppDataService {
     /// Produce a list-sized snapshot from an existing local cover attachment.
     func aiBookListThumbnail(_ cover: BookCoverAsset) async -> Data? {
         guard let bytes = try? await coverBytes(cover) else { return nil }
-        return await Task.detached(priority: .utility) {
+        return await Task.detached(executorPreference: BlockingWork.background, priority: .utility) {
             guard let thumbnail = try? self.normalizedCoverImage(bytes, pixels: 240) else { return nil }
             let image = UIImage(cgImage: thumbnail)
             return cover.extension == "png" ? image.pngData() : image.jpegData(compressionQuality: 0.86)

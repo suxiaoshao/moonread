@@ -684,16 +684,12 @@ actor AppDataService: ReaderDataAccess {
     func fixedReaderRead<Value: Sendable>(_ read: @escaping @Sendable (ReaderIndex) throws -> Value) async throws -> Value {
         let configuration = userCloudConfigurationRevision
         let index = try relationalUserIndex()
-        let work = Task.detached(priority: Task.currentPriority) {
-            try Task.checkCancellation()
-            return try read(index)
-        }
-        let result = await withTaskCancellationHandler {
-            await work.result
-        } onCancel: {
-            work.cancel()
+        let result: Result<Value, Error>
+        do { result = .success(try await BlockingWork.lane(for: Task.currentPriority).run { try read(index) }) } catch {
+            result = .failure(error)
         }
         try Task.checkCancellation()
+        // A stale account must cancel even if the old reader already failed.
         guard configuration == userCloudConfigurationRevision, core === index else { throw CancellationError() }
         return try result.get()
     }
@@ -1227,7 +1223,7 @@ private final class SourceImportWork: @unchecked Sendable {
     }
 
     func start(event: @escaping @Sendable (SourceImportEvent) -> Void) {
-        DispatchQueue(label: "moonread.import.\(control.bookId())", qos: .userInitiated).async { [self] in
+        BlockingWork.serial("moonread.import.\(control.bookId())", qos: .userInitiated).submit { [self] in
             var changedShelf: String?
             defer { event(.finished(changedShelf: changedShelf)) }
             do {

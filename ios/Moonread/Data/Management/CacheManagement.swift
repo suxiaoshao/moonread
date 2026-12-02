@@ -8,7 +8,7 @@ extension AppDataService {
         try Task.checkCancellation()
         let index = try relationalUserIndex(), protected = cacheImportBookIDs()
         let directory = try coverDirectory(), thumbnails = try thumbnailCacheDirectory()
-        let work = Task.detached(priority: .utility) {
+        let work = Task.detached(executorPreference: BlockingWork.background, priority: .utility) {
             let (bodies, files) = try await index.bodyCacheSnapshot(
                 protectedBookIDs: protected, directory: directory,
                 thumbnails: thumbnails)
@@ -51,7 +51,7 @@ extension AppDataService {
         let index = try relationalUserIndex()
         guard index.lease == lease else { throw ReadingDataError.changed }
         let directory = try coverDirectory(), thumbnails = try thumbnailCacheDirectory()
-        let work = Task.detached(priority: .utility) {
+        let work = Task.detached(executorPreference: BlockingWork.background, priority: .utility) {
             try await index.clearableCoverCacheFiles(directory: directory, thumbnails: thumbnails)
         }
         let current = Set(
@@ -69,7 +69,7 @@ extension AppDataService {
     func removeReclaimedCoverCopies(_ copies: [UserValueRows.CoverCopy], index: ReaderIndex) async {
         guard !copies.isEmpty, let directory = try? coverDirectory() else { return }
         let reclaimed = Set(copies)
-        let files = await Task.detached(priority: .utility) { () -> [StorageFile] in
+        let files = await Task.detached(executorPreference: BlockingWork.background, priority: .utility) { () -> [StorageFile] in
             await index.reclaimedCoverFiles(reclaimed, directory: directory)
         }.value
         guard (try? indexStore().lease) == index.lease else { return }

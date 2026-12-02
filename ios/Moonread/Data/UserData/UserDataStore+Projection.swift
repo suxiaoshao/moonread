@@ -165,7 +165,8 @@ extension UserDataStore {
         diagnostic?.mark(diagnosticScope + ".fetch.return")
         // No ModelContext or @Model escapes this actor. Only immutable value
         // copies enter JSON/candidate computation, so saves can proceed meanwhile.
-        let task = Task.detached(priority: Task.currentPriority) {
+        let priority = Task.currentPriority
+        let task = Task.detached(executorPreference: BlockingWork.lane(for: priority), priority: priority) {
             diagnostic?.mark(diagnosticScope + ".json.begin")
             defer { diagnostic?.mark(diagnosticScope + ".json.return") }
             let blockedMetadata = Set(

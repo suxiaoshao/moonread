@@ -30,6 +30,7 @@
 		148B00000000000000000005 /* AIConnectionUsageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 148A00000000000000000005 /* AIConnectionUsageTests.swift */; };
 		6FE86863DC904E4183EE7017 /* MainActorNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8E67FFF06C64902B16D3A2D /* MainActorNotifications.swift */; };
 		6FE466A10D361A647F688D3A /* SourceDecodingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B52B2668125D1619DF27BF6A /* SourceDecodingTests.swift */; };
+		3347D95F702748BE918BFD0C /* BlockingWorkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71C4B1D06CAF401897A049B4 /* BlockingWorkTests.swift */; };
 		FF97A598EBE17BAA6A938B5F /* SourceDecodingPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F3544F22AA3B4C3242F849D /* SourceDecodingPreferences.swift */; };
 		CE9F8CE75AFE42C28ECC1229 /* AppThemePreferencesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF7A36A33FED40B1B0F6D237 /* AppThemePreferencesView.swift */; };
 		A37606000000000000000012 /* SettingsPaletteHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = A37606000000000000000002; };
@@ -336,6 +337,7 @@ D31000000000000000000005 = {isa = PBXBuildFile; fileRef = D320000000000000000000
 		148A00000000000000000005 /* AIConnectionUsageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIConnectionUsageTests.swift"; sourceTree = "SOURCE_ROOT"; };
 		D8E67FFF06C64902B16D3A2D /* MainActorNotifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainActorNotifications.swift; sourceTree = "<group>"; };
 		B52B2668125D1619DF27BF6A /* SourceDecodingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SourceDecodingTests.swift"; sourceTree = "<group>"; };
+		71C4B1D06CAF401897A049B4 /* BlockingWorkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BlockingWorkTests.swift"; sourceTree = "<group>"; };
 		2F3544F22AA3B4C3242F849D /* SourceDecodingPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SourceDecodingPreferences.swift"; sourceTree = "<group>"; };
 		FF7A36A33FED40B1B0F6D237 /* AppThemePreferencesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppThemePreferencesView.swift"; sourceTree = "<group>"; };
 		A37606000000000000000002 /* SettingsPaletteHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SettingsPaletteHost.swift"; sourceTree = "<group>"; };
@@ -1272,6 +1274,7 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 				D50620000000000000000006 /* DataManagementTests.swift */,
 				92A0440947A91EDD1FD0BB84 /* RecentReadingRestorationTests.swift */,
 				B52B2668125D1619DF27BF6A /* SourceDecodingTests.swift */,
+				71C4B1D06CAF401897A049B4 /* BlockingWorkTests.swift */,
 				A723932B98F96B1B0C890B9B /* SyncCompatibilityTests.swift */,
 				ED575D4FB40600C79376B30D /* UserDataConflictTests.swift */,
 				5DD6B800901BD6C290FD4CBA /* UserPersistenceTests.swift */,
@@ -1785,6 +1788,7 @@ F01900000000000000000001,
                 89E96FFFF6571AEF936D682A /* MetadataExchangeTests.swift in Sources */,
                 D50610000000000000000006 /* DataManagementTests.swift in Sources */,
 				6FE466A10D361A647F688D3A /* SourceDecodingTests.swift in Sources */,
+				3347D95F702748BE918BFD0C /* BlockingWorkTests.swift in Sources */,
 				660000000000000000000004,
                 1324E15761CF5ED68712722E,
                 2E2559685C214716AEE5F325,
