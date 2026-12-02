@@ -150,6 +150,7 @@ final class LibraryModel {
     var systemImports: [SystemImport] = []
     let lookupDropEntry: @MainActor (String) async throws -> LibraryEntry
     @ObservationIgnored lazy var systemReading = SystemReadingRouter(library: self, service: service)
+    @ObservationIgnored lazy var coldLaunchReading = ColdLaunchReading(service: service)
     let service: AppDataService
     let fileMutationReload: (@Sendable () async throws -> Void)?
     let prepareLibrary: @Sendable () async throws -> Void
@@ -219,6 +220,8 @@ final class LibraryModel {
     var refreshAgain = false
     func prepareUserScopeChange() async throws {
         changingUserScope = true
+        coldLaunchReading.cancel(in: self)
+        coldLaunchReading.clearRecord()
         try await systemReading.prepareForUserScopeChange()
         try Task.checkCancellation()
         for request in systemImports { request.files.forEach { $0.finish() } }

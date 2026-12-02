@@ -165,6 +165,33 @@ import XCTest
     readableBody()
     waitUntil { self.anchor() == saved }
   }
+  func testColdLaunchResumesReaderAndDefersToExplicitDestination() {
+    launch()
+    shelf()
+    open()
+    controls()
+    app.buttons["showChapters"].tap()
+    ready(app.buttons["第二話 归途"]).tap()
+    ready(app.buttons["continueFromHere"]).tap()
+    let saved = anchor()
+
+    XCUIDevice.shared.press(.home)
+    app.activate()
+    XCTAssertEqual(anchor(), saved)
+    XCUIDevice.shared.press(.home)
+    app.terminate()
+    app.launch()
+    readableBody()
+    waitUntil { self.anchor() == saved }
+
+    XCUIDevice.shared.press(.home)
+    app.terminate()
+    app.open(URL(string: "moonread://reading/statistics")!)
+    let statistics = ready(app.tabBars.buttons["统计"])
+    waitUntil { statistics.isSelected }
+    XCTAssertFalse(app.textViews["scrollText"].exists)
+    XCTAssertFalse(app.textViews["pageText"].exists)
+  }
   func testU05DeleteOnlySelectedBook() {
     launch()
     shelf()

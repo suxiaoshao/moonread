@@ -48,6 +48,7 @@ App Group `SystemReading/v1/` 同目录暂存后分别原子替换。书目在�
 
 输入包括 `continueReading`、`openBook(entityID)`、`showStatistics`、`showLibrary`、`searchBooks(query)`。深链只作路由，严格校验 scheme/host/path/SHA；仅搜索允许一个受限的 query 参数，无任意文件 URL 或 offset 参数。待主 App 容器/引导/导航 ready 再执行。
 
+- 外部 URL、聚焦搜索、交给 App 的快捷指令与分享收件箱优先于普通冷启动回书。已收到的显式请求取消普通恢复，即使该请求本身打不开，也不补开上次的书。
 - 继续阅读执行时重新取最近书；无记录到书架，已打开同书保持当前会话，不重开或跳页。
 - 指定书重新核验 SHA、授权和来源，复用 LibraryModel/OpeningRequest/ReaderSession 的下载、取消与错误；快照不授访问权。同名不同正文不接旧进度。
 - iCloud 未下载只在用户打开后走正常下载；外部根失效由主 App 重新授权，扩展不弹文件选择器。仅有云位置时沿受限最近恢复，不把 source_hint 当权限。

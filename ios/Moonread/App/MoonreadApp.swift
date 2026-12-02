@@ -30,6 +30,7 @@ struct MoonreadApp: App {
     @State private var startupAttempt = 0
     @State private var startupFiles: [LibraryImportFile] = []
     @State private var startupSystemRequest: SystemReadingRequest?
+    @State private var startupRoutesReady = false
     private static let upgradeNoticeKey = "Moonread.readingDataUpgradeNotice.v1"
     @State private var showsUpgradeNotice = false
     @Environment(\.scenePhase) private var scenePhase
@@ -134,6 +135,7 @@ struct MoonreadApp: App {
             catch { startup = .failed(ReaderMessages.error(error)) }
         }
         .onOpenURL { url in
+            library.coldLaunchReading.cancel(in: library)
             if url.scheme == "moonread" {
                 do { deliverSystemRequest(try SystemReadingRequest(url: url)) }
                 catch { library.error = ReaderMessages.error(error) }
@@ -144,9 +146,13 @@ struct MoonreadApp: App {
             }
         }
         .onContinueUserActivity(CSSearchableItemActionType) { activity in
+            library.coldLaunchReading.cancel(in: library)
             guard let id = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
             do { deliverSystemRequest(.openSearchBook(try SystemReadingBookID(rawValue: id))) }
             catch { library.error = ReaderMessages.error(error) }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { library.coldLaunchReading.cancel(in: library) }
         }
     }
 
@@ -174,7 +180,14 @@ struct MoonreadApp: App {
                     library.fullIndex.scene(active: scenePhase == .active)
                     if Onboarding.shared.completed { await library.receiveSharedInbox() }
                     await cloud.refresh()
+                    startupRoutesReady = true
                 }
+            }
+            .task(id: startupRoutesReady && scenePhase == .active) {
+                guard startupRoutesReady, scenePhase == .active else { return }
+                library.systemReading.receiveIntent()
+                if Onboarding.shared.completed && !showsUpgradeNotice { library.coldLaunchReading.start(in: library) }
+                else { library.coldLaunchReading.cancel(in: library) }
             }
             .onReceive(NotificationCenter.default.publisher(for: .libraryIndexScanCommitted).receive(on: DispatchQueue.main)) { note in
                 if let scan = note.object as? LibraryIndexScan { Task { await library.indexScanCommitted(scan) } }
@@ -277,7 +290,7 @@ struct MoonreadApp: App {
                     Task {
                         await library.service.resumeSystemReadingPublication()
                         await AppDataService.shared.resumePausedImports(); await library.refresh()
-                        if Onboarding.shared.completed { await library.receiveSharedInbox() }
+                        if startupRoutesReady && Onboarding.shared.completed { await library.receiveSharedInbox() }
                         await cloud.refresh()
                     }
                 }

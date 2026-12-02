@@ -36,6 +36,7 @@ extension LibraryModel {
     }
     func open(_ entry: LibraryEntry, expectedContentSHA: String? = nil, tap: TimeInterval = ProcessInfo.processInfo.systemUptime, push: ((LibraryRoute) -> Void)? = nil, isCurrent: @escaping () -> Bool = { true }) {
         guard isCurrent() else { return }
+        coldLaunchReading.cancel(in: self)
         if entry.directory {
             if let push { push(.folder(entry.location)) } else { shell.path.append(.folder(entry.location)) }
             return

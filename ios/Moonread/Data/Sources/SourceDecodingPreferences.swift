@@ -2,6 +2,7 @@ import MoonreadData
 import MoonreadLibrary
 import MoonreadDataTypes
 import MoonreadCoreBindings
+import Darwin
 import Foundation
 import OSLog
 
@@ -18,6 +19,14 @@ enum SourceCopyAvailability: Error {
         case .notDownloaded: self = .missing
         default: self = .unknown
         }
+    }
+
+    static func requireCurrent(at url: URL) throws {
+        let availability = Self(try url.resourceValues(forKeys: keys))
+        guard availability == .current else { throw availability }
+        // File Provider placeholders may not be marked as iCloud items.
+        var status = stat()
+        if lstat(url.path, &status) == 0, status.st_flags & UInt32(SF_DATALESS) != 0 { throw Self.missing }
     }
 }
 
@@ -50,8 +59,7 @@ final class SourceDecodingRead: @unchecked Sendable {
             let keys = SourceCopyAvailability.keys.union([.fileSizeKey, .contentModificationDateKey, .isRegularFileKey, .isSymbolicLinkKey])
             let before = try url.resourceValues(forKeys: keys)
             guard before.isRegularFile == true, before.isSymbolicLink != true else { throw LibraryFileError.invalidDestination }
-            let initial = SourceCopyAvailability(before)
-            if currentCopyOnly && initial != .current { throw initial }
+            if currentCopyOnly { try SourceCopyAvailability.requireCurrent(at: url) }
             let raw = try probe.rawSha256(filePath: url.path)
             url.removeAllCachedResourceValues()
             let after = try url.resourceValues(forKeys: keys)
@@ -79,12 +87,18 @@ final class SourceDecodingRead: @unchecked Sendable {
             return identity
         }
     }
-    func read(bookmark: Data, relativePath: String, progress: (@Sendable (Double?) -> Void)? = nil) async throws -> RawSourceIdentity {
+    func read(bookmark: Data, relativePath: String, progress: (@Sendable (Double?) -> Void)? = nil,
+              currentCopyOnly: Bool = false) async throws -> RawSourceIdentity {
         let work = Task.detached(priority: .userInitiated) { [self] in
             try checkCancellation()
             let source = try ProtectedFileAccess.Source(bookmark: bookmark, relativePath: relativePath)
             defer { withExtendedLifetime(source) {} }
             try source.requireContained()
+            if currentCopyOnly {
+                try source.validateRestoration()
+                try SourceCopyAvailability.requireCurrent(at: source.url)
+                return try await hash(at: source.url, currentCopyOnly: true)
+            }
             guard let progress, (try? source.url.resourceValues(forKeys: [.isUbiquitousItemKey]).isUbiquitousItem) == true else {
                 return try await hash(at: source.url)
             }

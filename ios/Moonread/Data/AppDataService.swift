@@ -770,8 +770,32 @@ actor AppDataService: ReaderDataAccess {
         return try await readSourceForOpening(file, trackReadingSource: trackReadingSource, progress: nil)
     }
 
+    func prepareColdLaunchReading(_ record: ColdLaunchReading.Record) async throws -> (LibraryEntry, ReadingLease) {
+        try await withForegroundOpening {
+            try await self.readColdLaunchSource(record)
+        }
+    }
+
+    private func readColdLaunchSource(_ record: ColdLaunchReading.Record) async throws -> (LibraryEntry, ReadingLease) {
+        let index = try indexStore()
+        guard record.environment == readingCloudEnvironment, record.source.scope == index.lease.scope,
+              systemPublication.verifiedScopePublicationPending != true else { throw ReaderError.NotFound }
+        let sources = try await fixedReaderRead { try $0.systemBookSources(sha: record.source.sha) }
+        guard let entry = sources.first(where: { $0.entry.id == record.source.fileID && !$0.reconnect })?.entry,
+              try indexStore() === index else { throw ReaderError.NotFound }
+        let lease = try await readSourceForOpening(entry.source, trackReadingSource: true, progress: nil, currentCopyOnly: true)
+        try await waitForImportFinish(lease.id)
+        let snapshot = try await snapshot(lease.id)
+        guard snapshot.preparation.isComplete, snapshot.readablePrefix == .readable,
+              snapshot.book.readingKey.formalSHA256 == record.source.sha,
+              lease.writeAdmission == index.lease, try indexStore() === index,
+              systemPublication.verifiedScopePublicationPending != true else { throw ReaderError.NotFound }
+        return (entry, lease)
+    }
+
     private func readSourceForOpening(_ file: SourceFile, trackReadingSource: Bool,
-                                      progress: (@Sendable (Double?) -> Void)?) async throws -> ReadingLease {
+                                      progress: (@Sendable (Double?) -> Void)?,
+                                      currentCopyOnly: Bool = false) async throws -> ReadingLease {
         if recentRestorationWork?.fileID == file.id { recentRestorationWork?.cancel() }
 
         let core = try indexStore()
@@ -782,13 +806,13 @@ actor AppDataService: ReaderDataAccess {
         let configuration = userCloudConfigurationRevision
         let read = SourceDecodingRead()
         if let progress { try await simulateSourceDownload(progress) }
-        let raw = try await read.read(bookmark: root, relativePath: entry.relativePath, progress: progress)
+        let raw = try await read.read(bookmark: root, relativePath: entry.relativePath, progress: progress, currentCopyOnly: currentCopyOnly)
         try confirmSourceLocation(entry, shelf: shelf, configuration: configuration, core: core)
         let decoding = try await prepareSourceDecoding(raw: raw)
         try confirmSourceLocation(entry, shelf: shelf, configuration: configuration, core: core)
         try updateSourceAvailability(raw.availability, entry: entry, bookmark: root, core: core)
         let encoding = decoding == "auto" ? nil : decoding
-        if let previous = try core.fileImportDraft(file.id) {
+        if !currentCopyOnly, let previous = try core.fileImportDraft(file.id) {
             if let old = try core.importSource(previous),
                try normalizeSourceDecoding(decoding: old.encoding ?? "auto") == decoding,
                old.expectedRawSHA == nil || old.expectedRawSHA == raw.sha {
@@ -800,7 +824,7 @@ actor AppDataService: ReaderDataAccess {
         }
         let descriptor = ImportSource(rootBookmark: root, relativePath: entry.relativePath, encoding: encoding,
                                       fileID: file.id, expectedRawSHA: raw.sha)
-        let id = try startImport(title: file.title, descriptor: descriptor, encoding: encoding)
+        let id = try startImport(title: file.title, descriptor: descriptor, encoding: encoding, currentCopyOnly: currentCopyOnly)
         if trackReadingSource { readingSourceIDs[id] = file.id }
         return retainReading(id, index: core)
     }
@@ -862,17 +886,18 @@ actor AppDataService: ReaderDataAccess {
         for id in Array(changeRevisions.keys) where !remaining.contains(id) && readers[id] == nil && imports[id] == nil && changeWaiters[id] == nil { changeRevisions[id] = nil }
     }
 
-    private func startImport(title: String, descriptor: ImportSource, encoding: String?) throws -> String {
+    private func startImport(title: String, descriptor: ImportSource, encoding: String?, currentCopyOnly: Bool = false) throws -> String {
         let core = try indexStore()
         var source = descriptor
         source.encoding = encoding
         let control = try core.createImport(title: title, source: source)
-        launchImport(core: core, control: control, descriptor: source, encoding: encoding)
+        launchImport(core: core, control: control, descriptor: source, encoding: encoding, currentCopyOnly: currentCopyOnly)
         return control.bookId()
     }
 
-    private func launchImport(core: ReaderIndex, control: ImportControl, descriptor: ImportSource, encoding: String?) {
-        let work = SourceImportWork(core: core, control: control, source: descriptor, encoding: encoding)
+    private func launchImport(core: ReaderIndex, control: ImportControl, descriptor: ImportSource, encoding: String?,
+                              currentCopyOnly: Bool = false) {
+        let work = SourceImportWork(core: core, control: control, source: descriptor, encoding: encoding, currentCopyOnly: currentCopyOnly)
         let id = control.bookId()
         imports[id] = work
         work.start { [weak self] event in
@@ -1032,6 +1057,7 @@ private final class SourceImportWork: @unchecked Sendable {
     let control: ImportControl
     let source: ImportSource
     let encoding: String?
+    let currentCopyOnly: Bool
     private let access = ProtectedFileAccess()
 
     private let gate = NSCondition()
@@ -1049,8 +1075,9 @@ private final class SourceImportWork: @unchecked Sendable {
         #endif
     }
 
-    init(core: ReaderIndex, control: ImportControl, source: ImportSource, encoding: String?) {
+    init(core: ReaderIndex, control: ImportControl, source: ImportSource, encoding: String?, currentCopyOnly: Bool) {
         self.core = core; self.control = control; self.source = source; self.encoding = encoding
+        self.currentCopyOnly = currentCopyOnly
     }
 
     func start(event: @escaping @Sendable (SourceImportEvent) -> Void) {
@@ -1061,10 +1088,18 @@ private final class SourceImportWork: @unchecked Sendable {
                 try waitForDiagnosticGate()
                 let authorized = try ProtectedFileAccess.Source(bookmark: source.rootBookmark, relativePath: source.relativePath)
                 defer { withExtendedLifetime(authorized) {} }
+                if currentCopyOnly {
+                    try authorized.validateRestoration()
+                    try SourceCopyAvailability.requireCurrent(at: authorized.url)
+                }
                 let file = try source.fileID.flatMap { id in
                     try core.sourceFileSnapshots(fileId: id).first
                 }.flatMap { $0.relativePath.utf8.elementsEqual(source.relativePath.utf8) ? $0 : nil }
                 try access.read(at: authorized.url) { coordinatedURL in
+                    if currentCopyOnly {
+                        try authorized.validateRestoration(coordinatedURL)
+                        try SourceCopyAvailability.requireCurrent(at: coordinatedURL)
+                    }
                     ReaderOpenDiagnostics.worker(control.bookId(), "accessor")
                     var url = coordinatedURL
                     let keys = SourceCopyAvailability.keys.union([.fileSizeKey, .contentModificationDateKey])

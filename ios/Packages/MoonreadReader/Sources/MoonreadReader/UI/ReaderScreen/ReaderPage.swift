@@ -317,7 +317,10 @@ public struct ReaderPage: View {
                     coverInformation = .hint(hint)
                 }
             }
-            await session.open(route, request: openingRequest)
+            await session.open(route, request: openingRequest, preparedSource: host.takePreparedSource(openingRequest?.id))
+        }
+        .onChange(of: session.error) { _, error in
+            if error != nil, let id = openingRequest?.id { host.openingFailed(id) }
         }
         .onChange(of: host.pendingSystemRead) { _, request in
             if request != nil { sendTool(.systemRequest) }
@@ -390,6 +393,9 @@ public struct ReaderPage: View {
 
     private var lifecycleReader: some View {
         presentationAwareReader
+        .onChange(of: resumeSource, initial: true) { _, source in
+            if let id = openingRequest?.id { host.resumeSourceChanged(id, source) }
+        }
         .onChange(of: session.readingID, initial: true) { _, bookID in
             guard let id = openingRequest?.id else { return }
             if let bookID {
@@ -434,6 +440,7 @@ public struct ReaderPage: View {
             }
         }
         .onDisappear {
+            if let id = openingRequest?.id { host.resumeSourceChanged(id, nil) }
             sendTool(.backgrounded)
             contentVisible = false; session.opening.visibility(false, active: false)
             session.activity.update(visibility: .init(body: false), preview: session.browseOrigin != nil)
@@ -442,6 +449,14 @@ public struct ReaderPage: View {
             // Only leaving its navigation destination ends the reading session.
             if session.isLeaving { completeReturning() }
         }
+    }
+
+    private var resumeSource: ReaderResumeSource? {
+        guard contentVisible, sourceCurrent, sourceSelected, render.sourcePage == nil,
+              !session.isLeaving, session.opening.contentReady, session.error == nil,
+              case .source(let file) = route, let sha = session.book?.readingKey.formalSHA256,
+              let scope = session.readingLease?.writeAdmission?.scope else { return nil }
+        return ReaderResumeSource(fileID: file.id, sha: sha, scope: scope)
     }
 
     private var readingErrorPresented: Binding<Bool> {

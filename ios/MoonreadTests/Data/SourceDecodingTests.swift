@@ -1,4 +1,5 @@
 @testable import MoonreadData
+@testable import MoonreadReader
 import MoonreadCoreBindings
 import Foundation
 import GRDB
@@ -6,6 +7,33 @@ import XCTest
 @testable import Moonread
 
 @MainActor final class SourceDecodingTests: RecentReadingRestorationFixture {
+    func testColdLaunchRequiresItsOriginalSourceAndDataScope() async throws {
+        let f = try await fixture(["sample.txt": Data("Chapter 1\nA synthetic reading source.\n".utf8)])
+        defer { f.clean() }
+        try await scan(f)
+        let file = try XCTUnwrap(f.core.sourceFileSnapshots(fileId: nil).first)
+        let url = f.directory.appendingPathComponent(file.relativePath)
+        let identity = try SourceIdentityProbe().identify(filePath: url.path, decoding: file.decoding)
+        XCTAssertTrue(try f.core.publishSourceIdentity(file: file, identity: identity))
+        let record = ColdLaunchReading.Record(source: .init(fileID: file.id, sha: identity.contentSha256, scope: f.core.lease.scope),
+                                              environment: .production)
+        let (opened, lease) = try await f.service.prepareColdLaunchReading(record)
+        XCTAssertEqual(opened.id, file.id)
+        let wrongScope = ColdLaunchReading.Record(source: .init(fileID: file.id, sha: identity.contentSha256,
+                                                                scope: .account(String(repeating: "a", count: 64))),
+                                                  environment: .production)
+        do {
+            _ = try await f.service.prepareColdLaunchReading(wrongScope)
+            XCTFail("An account change must invalidate the saved destination")
+        } catch ReaderError.NotFound { }
+        try FileManager.default.moveItem(at: url, to: f.directory.appendingPathComponent("moved.txt"))
+        do {
+            _ = try await f.service.prepareColdLaunchReading(record)
+            XCTFail("Cached text must not replace a missing original")
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile { }
+        withExtendedLifetime(lease) {}
+    }
+
     func testCompleteAndReusedReadingPublishSameIdentityAsBatch() async throws {
         let bytes = Data("Chapter 1\nA synthetic source for identity indexing.\n".utf8)
         let f = try await fixture(["decode.txt": bytes, "reuse.txt": bytes, "batch.txt": bytes])
