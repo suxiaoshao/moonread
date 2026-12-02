@@ -82,7 +82,7 @@ final class AnnotationEditingApplicationStateTests: ApplicationStateFixture {
     func testUndoCountsOnlyVisibleTimeAndRejectsCancelledOldTimer() async {
         let clock = ManualTestClock()
         let tools = ReaderToolsModel(
-            service: AppDataService.shared,
+            service: AppDataService.shared.reader,
             uptime: { .seconds(clock.now.timeIntervalSince1970 - 1_800_000_000) },
             sleep: { duration in
                 let value = duration.components
@@ -123,7 +123,7 @@ final class AnnotationEditingUserDataTests: UserDataFixture {
         }
         let edit = try await service.prepareAnnotation(book.id, start: 0, end: 2)
         XCTAssertEqual(Set(edit.baselines.keys), ["a", "b", "c"])
-        let model = NoteEditorModel(edit: edit, service: service)
+        let model = NoteEditorModel(edit: edit, service: service.reader)
         await model.loadConflicts()
         XCTAssertEqual(model.conflicts.count, 4)
         await model.keepBoth()
@@ -167,7 +167,7 @@ final class AnnotationEditingUserDataTests: UserDataFixture {
                 try store.seedAnnotation(key: book.fixtureSHA256, mark: "m", candidate: value)
             }
             let edit = try await service.prepareAnnotation(book.id, start: 0, end: 2)
-            let model = NoteEditorModel(edit: edit, service: service)
+            let model = NoteEditorModel(edit: edit, service: service.reader)
             await model.loadConflicts()
             model.choose(deletion)
             XCTAssertTrue(model.deleteChoice)
@@ -175,7 +175,7 @@ final class AnnotationEditingUserDataTests: UserDataFixture {
             let afterClose = try store.annotationHeads(book.fixtureSHA256)["m"] ?? []
             XCTAssertEqual(afterClose.count, 2)
             let reopened = NoteEditorModel(
-                edit: try await service.prepareAnnotation(book.id, start: 0, end: 2), service: service)
+                edit: try await service.prepareAnnotation(book.id, start: 0, end: 2), service: service.reader)
             await reopened.loadConflicts()
             XCTAssertFalse(reopened.deleteChoice)
             XCTAssertFalse(reopened.conflictChoice)
@@ -188,7 +188,7 @@ final class AnnotationEditingUserDataTests: UserDataFixture {
             try store.seedAnnotation(
                 key: book.fixtureSHA256, mark: "m", candidate: candidate("delete-again", content: nil))
             let final = NoteEditorModel(
-                edit: try await service.prepareAnnotation(book.id, start: 0, end: 2), service: service)
+                edit: try await service.prepareAnnotation(book.id, start: 0, end: 2), service: service.reader)
             await final.loadConflicts()
             final.choose(candidate("delete-again", content: nil))
             let removed = await final.commit()
@@ -207,7 +207,7 @@ final class AnnotationEditingUserDataTests: UserDataFixture {
         let (root, service, book, store) = try await editorFixture()
         defer { try? FileManager.default.removeItem(at: root) }
         let fresh = try await service.prepareAnnotation(book.id, start: 0, end: 8)
-        var session: NoteEditorModel? = NoteEditorModel(edit: fresh, service: service)
+        var session: NoteEditorModel? = NoteEditorModel(edit: fresh, service: service.reader)
         session?.text = "unconfirmed new comment"
         session?.edit.endUtf8 = 18
         session = nil  // X and swipe simply release the editing session.
@@ -218,7 +218,7 @@ final class AnnotationEditingUserDataTests: UserDataFixture {
         XCTAssertEqual(empty.endUtf8, 8)
         let saved = try await service.saveNote(empty, text: "confirmed")
         session = NoteEditorModel(
-            edit: try await service.prepareAnnotation(book.id, start: 0, end: 8), service: service)
+            edit: try await service.prepareAnnotation(book.id, start: 0, end: 8), service: service.reader)
         session?.text = "unconfirmed edit"
         session?.edit.endUtf8 = 28
         session = nil

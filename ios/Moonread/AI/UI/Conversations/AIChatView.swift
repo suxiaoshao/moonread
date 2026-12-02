@@ -57,7 +57,7 @@ struct AIChatView: View {
             shelves: { library.shelves },
             readingInputRevision: { library.readingInputRevision },
             noteEditor: { edit, hooks, dismiss in
-                AnyView(NoteEditor(edit: edit, service: AppDataService.shared, aiCommit: hooks, close: dismiss))
+                AnyView(NoteEditor(edit: edit, service: AppDataService.shared.reader, aiCommit: hooks, close: dismiss))
             },
             replyFeedbackRecipient: AppLinks.supportEmail,
             searchSummary: renderSearchSummary,

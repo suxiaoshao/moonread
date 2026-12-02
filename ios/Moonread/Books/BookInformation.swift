@@ -25,7 +25,7 @@ extension BookInformationModel {
                 updates: {
                     try await service.bookInformationUpdates($0.target, fileID: $0.fileID, includeRecordSource: !$0.fromReader)
                 },
-                observeCoverage: { try await service.observeChapterCoverage($0, receive: $1) },
+                observeCoverage: { try await service.reader.observeChapterCoverage($0, receive: $1) },
                 prepareMetadata: { try await prepareBookMetadata(service: service, source: $0, cachedBookID: $1, progress: $2) },
                 makeDraft: { base in
                     .init(

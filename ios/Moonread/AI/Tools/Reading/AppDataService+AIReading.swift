@@ -147,10 +147,10 @@ extension AIReadingAccess {
             chapters: { try await service.chapters($0) },
             book: { try await service.book($0) },
             textContext: { try await service.textContext($0, at: $1, before: $2, after: $3) },
-            textRange: { try await service.textRange($0, start: $1, end: $2) },
-            paragraph: { try await service.paragraph($0, at: $1) },
+            textRange: { try await service.reader.textRange($0, start: $1, end: $2) },
+            paragraph: { try await service.reader.paragraph($0, at: $1) },
             paragraphContaining: { try await service.paragraph($0, containing: $1) },
-            search: { try await service.search($0, query: $1, regex: $2, caseSensitive: $3, range: $4) },
+            search: { try await service.reader.search($0, query: $1, regex: $2, caseSensitive: $3, range: $4) },
             searchBatch: { try await service.aiSearchBatch($0) },
             statisticsRead: { first, last, book in
                 let result = try await service.statisticsRead(first: first, last: last, book: book)

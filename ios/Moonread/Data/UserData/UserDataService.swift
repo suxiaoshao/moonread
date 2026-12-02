@@ -58,6 +58,7 @@ extension AppDataService {
             }
             return snapshot
         }
+        scopeAuthority.markUsersPrepared(index)
     }
 
     /// The root cannot mount normal reading, settings or import views before
@@ -169,12 +170,6 @@ extension AppDataService {
         }
     }
 
-    func readingCompatibilityNotice(_ id: String) async throws -> String? {
-        let identity = try userKey(id)
-        let index = try relationalUserIndex()
-        let blocked = try index.hasReaderCompatibilityBarrier(keys: [identity.storageKey, ReadingKey.pending(bookId: id).storageKey])
-        return blocked ? UserSyncCompatibilityError().localizedDescription : nil
-    }
     /// Separate LWW fact: never manufactures a reading position or activity.
     func recordBookOpened(_ id: String, at milliseconds: Int64, admission offered: DataSessionLease? = nil) async throws {
         let admission = try offered ?? indexStore().lease

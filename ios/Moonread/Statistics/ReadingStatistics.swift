@@ -73,7 +73,7 @@ extension AppDataService {
 
     private func changeReadingCapture(enabled: Bool? = nil, clear: (String?, String?)? = nil) async throws {
         let configuration = userCloudConfigurationRevision
-        let handoff = try await ReadingActivityRecorder.pauseForMutation(service: self)
+        let handoff = try await ReadingActivityRecorder.pauseForMutation(service: reader)
         do {
             await acquireUserDataOperation()
             let next: StatisticsPreferences

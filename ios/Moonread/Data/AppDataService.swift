@@ -8,7 +8,7 @@ import OSLog
 import SwiftData
 
 /// Serializes blocking Rust and file-provider calls away from the main actor.
-actor AppDataService: ReaderDataAccess {
+actor AppDataService {
     let coverResources = CoverResourceLoader()
     static let shared = AppDataServiceFactory.make(launchEnvironment: MoonreadApp.launchEnvironment)
     nonisolated let launchEnvironment: LaunchEnvironment
@@ -16,9 +16,18 @@ actor AppDataService: ReaderDataAccess {
         nonisolated let storeShotCapture: StoreShotCapture?
     #endif
     var systemPublication = SystemReadingPublication()
-    private var core: ReaderIndex?
+    nonisolated let reader: ReaderDataCoordinator
+    nonisolated let scopeAuthority: DataScopeAuthority
+    let scopedReads: ScopedReads
+    private var core: ReaderIndex? {
+        get { scopeAuthority.index }
+        set { scopeAuthority.index = newValue }
+    }
     private var dataSession: DataSession?
-    private(set) var changingUserScope = false
+    private(set) var changingUserScope: Bool {
+        get { scopeAuthority.changing }
+        set { scopeAuthority.changing = newValue }
+    }
     private var prepareUserScopePresentation: (@MainActor @Sendable () async throws -> Void)?
     private var finishUserScopePresentation: (@MainActor @Sendable (Bool) -> Void)?
     var recoveryTask: Task<Void, Never>?
@@ -32,7 +41,10 @@ actor AppDataService: ReaderDataAccess {
     var recentRestorationBeforeCommit: (@Sendable () async -> Void)?
 
     nonisolated let settingsCache: ReaderSettingsCache
-    private(set) var userCloudConfigurationRevision = UUID()
+    private(set) var userCloudConfigurationRevision: UUID {
+        get { scopeAuthority.configuration }
+        set { scopeAuthority.configuration = newValue }
+    }
     #if DEBUG
         var injectedLegacyReadFailure = false
     #endif
@@ -85,7 +97,12 @@ actor AppDataService: ReaderDataAccess {
         },
         libraryScan: (@Sendable (URL, [CloudDocumentItem]) throws -> [ScannedLibraryItem])? = nil
     ) {
-        self.core = core
+        let scope = DataScopeAuthority(index: core)
+        let facade = ReaderFacadeLink()
+        let reads = ScopedReads(scope: scope, facade: facade)
+        scopeAuthority = scope
+        scopedReads = reads
+        reader = ReaderDataCoordinator(reads: reads, facade: facade)
         dataSession = core?.session
         libraryDirectoryOverride = libraryDirectory
         self.libraryDeletion = libraryDeletion
@@ -104,6 +121,7 @@ actor AppDataService: ReaderDataAccess {
         userDevice = (try? core?.deviceAuthor()) ?? UUID().uuidString
         cloudSyncIntent = CloudSyncIntent(defaults: defaults, environment: readingCloudEnvironment)
         settingsCache = ReaderSettingsCache(defaults: defaults)
+        facade.attach(self)
     }
     deinit { for observer in libraryObservers.values { observer.stop() } }
     var libraryObservers: [String: LibraryDirectoryObserver] = [:]
@@ -324,7 +342,7 @@ actor AppDataService: ReaderDataAccess {
                     try prepareUserIndex(index)
                     try session.prepareReadingHistory(lease, owner: session.readingInstallationID())
                     try cancellation.check()
-                    core = index
+                    scopeAuthority.installPrepared(index)
                     installed = true
                 }
                 if let approval, selected.scope == approval.scope, selected.maySync {
@@ -352,7 +370,7 @@ actor AppDataService: ReaderDataAccess {
                             (try? session.prepareIndex(dataDirectoryURL().appending(path: "reader.sqlite3"), token: lease)) != nil
                         {
                             let index = ReaderIndex(session: session, lease: lease)
-                            if (try? prepareUserIndex(index)) != nil { core = index }
+                            if (try? prepareUserIndex(index)) != nil { scopeAuthority.installPrepared(index) }
                         }
                     }
                 }
@@ -597,9 +615,6 @@ actor AppDataService: ReaderDataAccess {
         return try await book(text.id)
     }
     func book(_ id: String) async throws -> BookInfo { try await snapshot(id).book }
-    func chapter(bookID: String, offset: UInt64) async throws -> ChapterInfo? {
-        try await fixedReaderRead { try $0.readerChapter(bookID, offset: offset) }
-    }
     nonisolated func settings() throws -> ReaderSettings { try settingsCache.get() }
     func saveSettings(_ value: ReaderSettings) throws {
         let json = try encodeReaderSettings(value: value)
@@ -607,12 +622,6 @@ actor AppDataService: ReaderDataAccess {
         sourceDefaults.set(json, forKey: "Moonread.readerSettings")
         settingsCache.set(value)
         dataChanged()
-    }
-    func location(_ id: String, percentage: Double) async throws -> ReadingLocation {
-        try await fixedReaderRead { try $0.readerLocation(id, percentage: percentage) }
-    }
-    func adjacentChapter(_ id: String, offset: UInt64, forward: Bool) async throws -> ChapterInfo? {
-        try await fixedReaderRead { try $0.readerChapter(id, offset: offset, adjacent: forward) }
     }
     func correctChapter(_ id: String, offset: UInt64, title: String, level: UInt32, excluded: Bool = false) async throws {
         guard level <= 1, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, title.count <= 80,
@@ -639,19 +648,12 @@ actor AppDataService: ReaderDataAccess {
         try index.restoreChapterCorrections(bookID: id, device: userDevice, now: { userValueClock })
         dataChanged()
     }
-    func rebuildChapters(_ id: String) throws -> any ChapterRebuildJob { try indexStore().rebuildChapters(bookId: id) }
-    func advanceRebuild(_ job: any ChapterRebuildJob) throws -> ChapterRebuildProgress { try job.nextBatch() }
-    func rebuildPreview(_ job: any ChapterRebuildJob) throws -> [ChapterInfo] { try job.preview() }
-    func applyRebuild(_ job: any ChapterRebuildJob) throws {
-        try job.apply()
-        dataChanged()
-    }
     func savePosition(bookID: String, offset: UInt64, at now: Int64? = nil, admission: DataSessionLease? = nil) async throws {
         try await writePosition(bookID, offset: offset, at: now, admission: admission)
     }
 
     func window(book: BookInfo, offset: UInt64) async throws -> ReadingWindow {
-        let frame = try await frame(book.id, offset: offset)
+        let frame = try await reader.frame(book.id, offset: offset)
         return ReadingWindow(frame: frame)
     }
 
@@ -679,51 +681,19 @@ actor AppDataService: ReaderDataAccess {
         }
     #endif
 
-    /// The DataSession capability selects the account; any CPU work runs
-    /// outside the service actor, and a late result cannot survive a rebind.
+    func prepareReadAdmission(requiresUsers: Bool = true) throws -> DataScopeAuthority.Admission {
+        if let admission = try scopeAuthority.readAdmission(requiresUsers: requiresUsers) { return admission }
+        if requiresUsers { _ = try relationalUserIndex() } else { _ = try indexStore() }
+        guard let admission = try scopeAuthority.readAdmission(requiresUsers: requiresUsers) else { throw CancellationError() }
+        return admission
+    }
+
     func fixedReaderRead<Value: Sendable>(_ read: @escaping @Sendable (ReaderIndex) throws -> Value) async throws -> Value {
-        let configuration = userCloudConfigurationRevision
-        let index = try relationalUserIndex()
-        let result: Result<Value, Error>
-        do { result = .success(try await BlockingWork.lane(for: Task.currentPriority).run { try read(index) }) } catch {
-            result = .failure(error)
-        }
-        try Task.checkCancellation()
-        // A stale account must cancel even if the old reader already failed.
-        guard configuration == userCloudConfigurationRevision, core === index else { throw CancellationError() }
-        return try result.get()
+        try await scopedReads.run(on: prepareReadAdmission(), read)
     }
 
     func snapshot(_ id: String) async throws -> ReadingSnapshot {
-        try await fixedReaderRead { try $0.readerSnapshot(id) }
-    }
-
-    func frame(_ id: String, offset: UInt64) async throws -> ReadingFrame {
-        try await fixedReaderRead { try $0.readerFrame(id, offset: offset) }
-    }
-    func extensionFrame(_ id: String, cursor: UInt64, direction: ReadingDirection, retaining: SourceSpan? = nil) async throws
-        -> ReadingFrame
-    {
-        try await fixedReaderRead { try $0.readerFrame(id, offset: cursor, direction: direction, locate: false, keep: retaining) }
-    }
-
-    /// Header, current position and bounded payload use one read snapshot.
-    func openingFrame(_ id: String, offset: UInt64?, attempt: UUID? = nil, diagnostic: ReaderOpenTrace? = nil) async throws -> (
-        ReadingSnapshot, ReadingFrame?
-    ) {
-        diagnostic?.mark("openingFrame.actor.begin")
-        defer { diagnostic?.mark("openingFrame.actor.return") }
-        ReaderOpenDiagnostics.mark(attempt, "actorOpeningBegin")
-        diagnostic?.mark("fixedReaderOpening.queued")
-        ReaderOpenDiagnostics.mark(attempt, "actorFrameBegin")
-        let result = try await fixedReaderRead { try $0.readerOpening(id, offset: offset) }
-        ReaderOpenDiagnostics.mark(attempt, "actorFrameEnd")
-        diagnostic?.mark("fixedReaderOpening.resumed")
-        return result
-    }
-
-    func chapterStructure(_ id: String) async throws -> ChapterOutline {
-        try await fixedReaderRead { try $0.readerChapterStructure(id) }
+        try await scopedReads.snapshot(id, on: prepareReadAdmission())
     }
 
     func marks(_ id: String, kind: MarkKind, offset: UInt32, snapshot: NoteCandidates? = nil) async throws -> MarkPage {
@@ -748,18 +718,15 @@ actor AppDataService: ReaderDataAccess {
     func hasBookmark(_ id: String, at offset: UInt64) async throws -> Bool {
         try await userMarks(id, kind: .bookmark).contains { $0.startUtf8 == offset }
     }
-    func textRange(_ id: String, start: UInt64, end: UInt64) throws -> TextRange {
-        try indexStore().textRange(bookId: id, startUtf8: start, endUtf8: end)
+    func textContext(_ id: String, at offset: UInt64, before: UInt32, after: UInt32) async throws -> TextRange {
+        try await scopedReads.run(on: prepareReadAdmission(requiresUsers: false)) {
+            try $0.textContext(bookId: id, offsetUtf8: offset, beforeParagraphs: before, afterParagraphs: after)
+        }
     }
-    func displayTextRange(_ id: String, start: UInt64, end: UInt64, indent: ReadingIndent = .original) async throws -> TextRange {
-        try await fixedReaderRead { try $0.displayTextRange(bookId: id, startUtf8: start, endUtf8: end, indent: indent) }
-    }
-    func textContext(_ id: String, at offset: UInt64, before: UInt32, after: UInt32) throws -> TextRange {
-        try indexStore().textContext(bookId: id, offsetUtf8: offset, beforeParagraphs: before, afterParagraphs: after)
-    }
-    func paragraph(_ id: String, at offset: UInt64) throws -> TextRange { try indexStore().paragraphRange(bookId: id, offsetUtf8: offset) }
-    func paragraph(_ id: String, containing offset: UInt64) throws -> TextRange {
-        try indexStore().paragraphRange(bookId: id, containingUtf8: offset)
+    func paragraph(_ id: String, containing offset: UInt64) async throws -> TextRange {
+        try await scopedReads.run(on: prepareReadAdmission(requiresUsers: false)) {
+            try $0.paragraphRange(bookId: id, containingUtf8: offset)
+        }
     }
     func annotate(_ id: String, start: UInt64, end: UInt64, admission: DataSessionLease? = nil) async throws -> ReaderMark {
         let edit = try await prepareUserAnnotation(id, start: start, end: end, admission: admission)
@@ -776,14 +743,6 @@ actor AppDataService: ReaderDataAccess {
     func deleteMarks(_ ids: [String], deleted: Bool, expected: NoteCandidates? = nil) async throws {
         try await userDeleteMarks(ids, deleted: deleted, expected: expected)
     }
-    func search(_ id: String, query: String, regex: Bool, caseSensitive: Bool, range: SearchRange? = nil) async throws
-        -> any ReadingSearchJob
-    {
-        try await fixedReaderRead {
-            try $0.startSearch(bookId: id, query: query, regularExpression: regex, caseSensitive: caseSensitive, range: range)
-        }
-    }
-
     /// Verify access for callers that need the original without opening a reader.
     func prepareSourceFile(_ file: SourceFile, progress: @escaping @Sendable (Double?) -> Void = { _ in }) async throws {
         try await withForegroundOpening { try await self.prepareOriginalSourceFile(file, progress: progress) }
@@ -952,7 +911,7 @@ actor AppDataService: ReaderDataAccess {
 
     private func retainReading(_ id: String, index: ReaderIndex) -> ReadingLease {
         holdForeground("book:" + id)
-        return ReadingLease(id: id, service: self, writeAdmission: index.lease)
+        return ReadingLease(id: id, service: reader, writeAdmission: index.lease)
     }
 
     func releaseReading(_ id: String) {

@@ -216,9 +216,26 @@ final class CloudAccountCloudAccountTests: XCTestCase {
             try session.readUsers(ownedA.lease) { try String.fetchOne($0, sql: "SELECT book_key FROM usr.local_hidden_book") } == "fixture",
             "D1 data belongs to A")
 
+        let readStarted = expectation(description: "Read captured the old account")
+        let finishRead = DispatchSemaphore(value: 0)
+        defer { finishRead.signal() }
+        let lateRead = Task {
+            try await service.fixedReaderRead { index -> Bool in
+                XCTAssertEqual(index.lease, ownedA.lease)
+                readStarted.fulfill()
+                XCTAssertEqual(finishRead.wait(timeout: .now() + 5), .success)
+                throw DataV2Error.leaseExpired
+            }
+        }
+        await fulfillment(of: [readStarted], timeout: 3)
         let switched = try await service.selectReadingCloudScope(
             .confirmed(b.scope, syncRequested: false),
             approval: nil, lookup: { .confirmed(b) })
+        finishRead.signal()
+        do {
+            _ = try await lateRead.value
+            XCTFail("A read from the retired account must be discarded")
+        } catch is CancellationError {}
         let ownedB = try await service.relationalUserIndex()
         try Self.require(
             switched.scope == b.scope && !switched.maySync && ownedB.session === session, "B uses a distinct attached user file")

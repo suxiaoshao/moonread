@@ -243,9 +243,9 @@ import MoonreadLibrary
             // Seed the actual synthetic file's identity, never an unrelated sample.
             let prepared = try await aiPrepare(entry.source)
             let actual = try await snapshot(prepared.id).book
-            let local = try await location(prepared.id, percentage: 10)
+            let local = try await reader.location(prepared.id, percentage: 10)
             try await savePosition(bookID: prepared.id, offset: local.offsetUtf8)
-            let target = try await location(prepared.id, percentage: 75)
+            let target = try await reader.location(prepared.id, percentage: 75)
             let value = PositionValue(content_key: actual.readingKey.storageKey, offset: target.offsetUtf8)
             try writeFixtureValue("position/" + actual.readingKey.storageKey, value: UserSyncJSON.encode(value), device: "synthetic-remote")
             sourceDefaults.set(true, forKey: marker)

@@ -103,6 +103,9 @@ C21000000000000000000001 = {isa = PBXBuildFile; fileRef = C220000000000000000000
 		6330E9327FF2417A990DB18A /* AppShellModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32EF7CA859B141099ECA688E /* AppShellModel.swift */; };
 		11F261A418D747E693C33F18 /* ColdLaunchReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = B223DA8DC00D4F70BB89629A /* ColdLaunchReading.swift */; };
 		A10000000000000000000002 /* AppDataService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* AppDataService.swift */; };
+		919FA150649B4232AB981C89 /* DataScopeAuthority.swift in Sources */ = {isa = PBXBuildFile; fileRef = 919FA150649B4232AB981C8A /* DataScopeAuthority.swift */; };
+		919FA150649B4232AB981C8B /* ScopedReads.swift in Sources */ = {isa = PBXBuildFile; fileRef = 919FA150649B4232AB981C8C /* ScopedReads.swift */; };
+		919FA150649B4232AB981C8D /* ReaderDataCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 919FA150649B4232AB981C8E /* ReaderDataCoordinator.swift */; };
 		A10000000000000000000003 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000003 /* LibraryView.swift */; };
 		A10000000000000000000004 /* ReaderScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000004 /* ReaderScreen.swift */; };
 		A10000000000000000000008 /* ../assets/icon/Moonread.icon in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000008 /* ../assets/icon/Moonread.icon */; };
@@ -412,6 +415,9 @@ C22000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourceco
 		32EF7CA859B141099ECA688E /* AppShellModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppShellModel.swift; sourceTree = "<group>"; };
 		B223DA8DC00D4F70BB89629A /* ColdLaunchReading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColdLaunchReading.swift; sourceTree = "<group>"; };
 		A20000000000000000000002 /* AppDataService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDataService.swift; sourceTree = "<group>"; };
+		919FA150649B4232AB981C8A /* DataScopeAuthority.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataScopeAuthority.swift; sourceTree = "<group>"; };
+		919FA150649B4232AB981C8C /* ScopedReads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScopedReads.swift; sourceTree = "<group>"; };
+		919FA150649B4232AB981C8E /* ReaderDataCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reader/ReaderDataCoordinator.swift; sourceTree = "<group>"; };
 		A20000000000000000000003 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryView.swift"; sourceTree = "<group>"; };
 		A20000000000000000000004 /* ReaderScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ReaderScreen.swift"; sourceTree = "<group>"; };
 		A20000000000000000000008 /* ../assets/icon/Moonread.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = ../assets/icon/Moonread.icon; sourceTree = SOURCE_ROOT; };
@@ -875,6 +881,9 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
                 270D00000000000000000040, 270E30000000000000000000,
 				E237B1E2BAF2109F635ED408 /* UserData */,
 				A20000000000000000000002 /* AppDataService.swift */,
+				919FA150649B4232AB981C8A /* DataScopeAuthority.swift */,
+				919FA150649B4232AB981C8C /* ScopedReads.swift */,
+				919FA150649B4232AB981C8E /* ReaderDataCoordinator.swift */,
 				2AABE76052D0D231A8ACA8DF /* Cloud */,
 				6A33186914892ECAE8FC0AA0 /* Restoration */,
 				E5A0C22F71F5B7838D74C9D2 /* Management */,
@@ -1750,6 +1759,9 @@ F01900000000000000000001,
                 AC1000000000000000000002,
                 F01600000000000000000001,
 				A10000000000000000000002 /* AppDataService.swift in Sources */,
+				919FA150649B4232AB981C89 /* DataScopeAuthority.swift in Sources */,
+				919FA150649B4232AB981C8B /* ScopedReads.swift in Sources */,
+				919FA150649B4232AB981C8D /* ReaderDataCoordinator.swift in Sources */,
 				A24F794D4BB7412191A19329 /* ReadingContinuation.swift in Sources */,
 				FF97A598EBE17BAA6A938B5F /* SourceDecodingPreferences.swift in Sources */,
 				A10000000000000000000003 /* LibraryView.swift in Sources */,

@@ -167,7 +167,7 @@ import XCTest
         let book = try importBookFixture(core, filePath: file.path, title: "Synthetic")
         let lease = try await service.openReading(book.id, diagnostic: nil)
         defer { Task { await service.releaseReading(lease.id) } }
-        let provider = ListeningTextProvider(service: service)
+        let provider = ListeningTextProvider(service: service.reader)
         let middle = UInt64((first + separator + "第二章 合成\n这是").utf8.count)
         let reading = try await provider.next(bookID: lease.id, offset: middle, start: .exact, indent: .smart)
         let spoken = try XCTUnwrap(reading.segment)
@@ -367,7 +367,7 @@ import XCTest
         let spoken = try XCTUnwrap(listening.safeOffset)
         let far = book.byteCount - UInt64(paragraph.utf8.count * 2)
         reader.beganReadingInteraction()
-        reader.window = ReadingWindow(frame: try await service.frame(book.id, offset: far))
+        reader.window = ReadingWindow(frame: try await service.reader.frame(book.id, offset: far))
         reader.moved(to: far, settled: true, userInitiated: false)
         listening.tick(uptime: 100)
         await reader.flush()
@@ -524,7 +524,7 @@ import XCTest
         XCTAssertTrue(listening.ownsPosition)
 
         let target = UInt64("第一章 合成甲\n春风吹过合成的书页。\n".utf8.count)
-        let frame = try await service.frame(book.id, offset: target)
+        let frame = try await service.reader.frame(book.id, offset: target)
         let accepted = frame.projectionAnchor ?? target
         let manual = book.byteCount - UInt64("。\n".utf8.count)
         reader.presentContinuation(

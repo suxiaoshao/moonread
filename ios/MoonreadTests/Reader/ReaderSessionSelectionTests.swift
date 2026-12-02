@@ -53,19 +53,19 @@ final class ReaderSessionReaderSelectionTests: ReaderSelectionFixture {
         let held = SourceSpan(
             startUtf8: previous.projectionAnchor ?? anchor,
             endUtf8: (previous.projectionAnchor ?? anchor) + 1)
-        let deferred = try await service.extensionFrame(
+        let deferred = try await service.reader.extensionFrame(
             imported.id, cursor: imported.byteCount - 1, direction: .backward, retaining: held)
         XCTAssertEqual(deferred.status, .deferred)
         session.acceptExtension(deferred, direction: .backward)
         XCTAssertEqual(session.window, previous)
-        let ready = try await service.extensionFrame(
+        let ready = try await service.reader.extensionFrame(
             imported.id, cursor: imported.byteCount - 1, direction: .backward)
         XCTAssertEqual(ready.status, .ready)
         session.acceptExtension(ready, direction: .forward)
         XCTAssertEqual(
             session.window, previous,
             "Prefetch cannot silently relocate an anchor outside its finite payload")
-        let end = try await service.extensionFrame(
+        let end = try await service.reader.extensionFrame(
             imported.id, cursor: imported.byteCount, direction: .forward)
         XCTAssertEqual(end.status, .end)
         session.acceptExtension(end, direction: .forward)
@@ -87,7 +87,7 @@ final class ReaderSessionReaderSelectionTests: ReaderSelectionFixture {
         // move; prefetch itself must not perform that move to escape Deferred.
         let distant = imported.byteCount - UInt64("合成正文。\n".utf8.count)
         session.moved(to: distant, settled: false)
-        let moved = try await service.extensionFrame(
+        let moved = try await service.reader.extensionFrame(
             imported.id, cursor: imported.byteCount - 1, direction: .backward,
             retaining: SourceSpan(startUtf8: distant, endUtf8: distant + 1))
         XCTAssertEqual(moved.status, .ready)
