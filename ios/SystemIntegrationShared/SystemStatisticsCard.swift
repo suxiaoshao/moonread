@@ -12,7 +12,8 @@ struct SystemStatisticsCard: View {
                 if statistics?.recordingEnabled == false { Text("记录已暂停").font(.caption2).foregroundStyle(colors.secondary) }
             }
             if let value = statistics, value.hasValues(at: date),
-               let today = value.todayDurationMs, let week = value.weekDurationMs, let streak = value.currentStreakDays {
+                let today = value.todayDurationMs, let week = value.weekDurationMs, let streak = value.currentStreakDays
+            {
                 HStack(alignment: .firstTextBaseline, spacing: 16) {
                     metric("今天", value: duration(today))
                     metric("本周", value: duration(week))
@@ -40,18 +41,22 @@ struct SystemStatisticsCard: View {
     private func metric(_ title: LocalizedStringKey, value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.caption2).foregroundStyle(colors.secondary)
-            Text(verbatim: value).font(.system(.headline, design: .rounded)).foregroundStyle(colors.ink).lineLimit(1).minimumScaleFactor(0.75)
+            Text(verbatim: value).font(.system(.headline, design: .rounded)).foregroundStyle(colors.ink).lineLimit(1).minimumScaleFactor(
+                0.75)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
     private func duration(_ ms: UInt64) -> String {
         if ms > 0 && ms < 60_000 { return String(localized: "不足 1 分钟") }
         let formatter = DateComponentsFormatter()
-        formatter.allowedUnits = [.hour, .minute]; formatter.unitsStyle = .abbreviated; formatter.maximumUnitCount = 2
+        formatter.allowedUnits = [.hour, .minute]
+        formatter.unitsStyle = .abbreviated
+        formatter.maximumUnitCount = 2
         return formatter.string(from: Double(ms) / 1000) ?? String(localized: "0 分钟")
     }
     private func dayLabel(_ day: Int64) -> String {
         let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian); formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
         formatter.setLocalizedDateFormatFromTemplate("EEEEE")
         return formatter.string(from: Date(timeIntervalSince1970: Double(day) * 86_400))
     }

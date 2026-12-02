@@ -1,8 +1,8 @@
-import MoonreadDesign
-import MoonreadData
-import MoonreadSearchText
-import MoonreadDataTypes
 import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDataTypes
+import MoonreadDesign
+import MoonreadSearchText
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -72,8 +72,10 @@ public struct LibraryCollectionFolder {
     @Binding var selection: Set<String>
     var emptyView: AnyView?
 
-    public init(location: LibraryLocation, disabled: Bool, editing: Binding<EditMode>, selection: Binding<Set<String>>,
-                emptyView: AnyView? = nil) {
+    public init(
+        location: LibraryLocation, disabled: Bool, editing: Binding<EditMode>, selection: Binding<Set<String>>,
+        emptyView: AnyView? = nil
+    ) {
         self.location = location
         self.disabled = disabled
         self._editing = editing
@@ -101,21 +103,34 @@ public struct LibraryCollection: View {
     let coverSize: CGSize
     let textLeading: CGFloat
 
-    public init(layout: LibraryLayout, sections: [LibraryCollectionSection], folder: LibraryCollectionFolder? = nil,
-                matches: [String: LibraryQueryRules.SearchMatch] = [:], accessibilityID: String? = nil, isSearch: Bool = false, hasSearchDrawer: Bool = false,
-                hasTopAccessory: Bool = false, onRefresh: (() async -> Void)? = nil,
-                open: @escaping (LibraryEntry) -> Void, delete: @escaping (LibraryEntry) -> Void,
-                canAcceptDrop: @escaping (LibraryLocation) -> Bool, acceptDrop: @escaping (LibraryDropRequest, LibraryLocation) -> Void,
-                coverSize: CGSize, textLeading: CGFloat,
-                renderFile: @escaping (LibraryEntry, LibraryCollectionSection.Format, Bool, Bool) -> AnyView,
-                attachEnvironment: @escaping (AnyView) -> AnyView) {
-        self.layout = layout; self.sections = sections; self.folder = folder
+    public init(
+        layout: LibraryLayout, sections: [LibraryCollectionSection], folder: LibraryCollectionFolder? = nil,
+        matches: [String: LibraryQueryRules.SearchMatch] = [:], accessibilityID: String? = nil, isSearch: Bool = false,
+        hasSearchDrawer: Bool = false,
+        hasTopAccessory: Bool = false, onRefresh: (() async -> Void)? = nil,
+        open: @escaping (LibraryEntry) -> Void, delete: @escaping (LibraryEntry) -> Void,
+        canAcceptDrop: @escaping (LibraryLocation) -> Bool, acceptDrop: @escaping (LibraryDropRequest, LibraryLocation) -> Void,
+        coverSize: CGSize, textLeading: CGFloat,
+        renderFile: @escaping (LibraryEntry, LibraryCollectionSection.Format, Bool, Bool) -> AnyView,
+        attachEnvironment: @escaping (AnyView) -> AnyView
+    ) {
+        self.layout = layout
+        self.sections = sections
+        self.folder = folder
         self.matches = matches
-        self.accessibilityID = accessibilityID; self.isSearch = isSearch; self.hasSearchDrawer = hasSearchDrawer
-        self.hasTopAccessory = hasTopAccessory; self.onRefresh = onRefresh
-        self.open = open; self.delete = delete; self.canAcceptDrop = canAcceptDrop; self.acceptDrop = acceptDrop
-        self.coverSize = coverSize; self.textLeading = textLeading
-        self.renderFile = renderFile; self.attachEnvironment = attachEnvironment
+        self.accessibilityID = accessibilityID
+        self.isSearch = isSearch
+        self.hasSearchDrawer = hasSearchDrawer
+        self.hasTopAccessory = hasTopAccessory
+        self.onRefresh = onRefresh
+        self.open = open
+        self.delete = delete
+        self.canAcceptDrop = canAcceptDrop
+        self.acceptDrop = acceptDrop
+        self.coverSize = coverSize
+        self.textLeading = textLeading
+        self.renderFile = renderFile
+        self.attachEnvironment = attachEnvironment
     }
     @Environment(\.theme) private var theme
     @State private var alphabet = LibraryCollectionAlphabet()
@@ -165,7 +180,9 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
             case row(Section, String)
 
             var section: Section {
-                switch self { case .file(let section, _), .row(let section, _): section }
+                switch self {
+                case .file(let section, _), .row(let section, _): section
+                }
             }
         }
         private final class DataSource: UICollectionViewDiffableDataSource<Section, Item> {
@@ -173,7 +190,9 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
             override func indexTitles(for collectionView: UICollectionView) -> [String]? {
                 letters.isEmpty ? nil : letters
             }
-            override func collectionView(_ collectionView: UICollectionView, indexPathForIndexTitle title: String, at index: Int) -> IndexPath {
+            override func collectionView(_ collectionView: UICollectionView, indexPathForIndexTitle title: String, at index: Int)
+                -> IndexPath
+            {
                 IndexPath(item: 0, section: snapshot().indexOfSection(.name(title)) ?? 0)
             }
         }
@@ -209,7 +228,9 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
             collectionView.allowsMultipleSelectionDuringEditing = true
             collectionView.alwaysBounceVertical = true
             collectionView.register(FileCell.self, forCellWithReuseIdentifier: "file")
-            collectionView.register(UICollectionViewListCell.self, forSupplementaryViewOfKind: LibraryCollectionLayout.headerKind, withReuseIdentifier: "header")
+            collectionView.register(
+                UICollectionViewListCell.self, forSupplementaryViewOfKind: LibraryCollectionLayout.headerKind, withReuseIdentifier: "header"
+            )
             source = DataSource(collectionView: collectionView) { [weak self] collection, path, item in
                 let cell = collection.dequeueReusableCell(withReuseIdentifier: "file", for: path)
                 self?.configure(cell, item: item)
@@ -222,9 +243,11 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
             }
             let layout = UICollectionViewCompositionalLayoutConfiguration()
             layout.contentInsetsReference = .layoutMargins
-            collectionView.setCollectionViewLayout(UICollectionViewCompositionalLayout(sectionProvider: { [weak self] index, environment in
-                self?.makeSection(index, environment: environment)
-            }, configuration: layout), animated: false)
+            collectionView.setCollectionViewLayout(
+                UICollectionViewCompositionalLayout(
+                    sectionProvider: { [weak self] index, environment in
+                        self?.makeSection(index, environment: environment)
+                    }, configuration: layout), animated: false)
             refresh.addTarget(self, action: #selector(refreshFiles), for: .valueChanged)
         }
 
@@ -246,12 +269,16 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
             collectionView.backgroundColor = config.theme.canvas
             collectionView.tintColor = config.theme.accent
             if let emptyView = folder?.emptyView {
-                if collectionView.backgroundView == nil || layoutChanged || editabilityChanged || old?.content.folder?.location != folder?.location {
+                if collectionView.backgroundView == nil || layoutChanged || editabilityChanged
+                    || old?.content.folder?.location != folder?.location
+                {
                     collectionView.backgroundView = UIHostingConfiguration {
                         emptyView.disabled(folder?.disabled == true || editing).environment(\.theme, config.theme)
                     }.margins(.all, 0).makeContentView()
                 }
-            } else { collectionView.backgroundView = nil }
+            } else {
+                collectionView.backgroundView = nil
+            }
             collectionView.isUserInteractionEnabled = folder?.disabled != true
             if collectionView.isEditing != editing { collectionView.isEditing = editing }
             if collectionView.allowsMultipleSelection != editing { collectionView.allowsMultipleSelection = editing }
@@ -261,7 +288,8 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
             collectionView.isSpringLoaded = folder != nil
             collectionView.refreshControl = config.content.onRefresh != nil && !editing ? refresh : nil
             collectionView.keyboardDismissMode = config.content.isSearch ? .onDrag : .none
-            collectionView.accessibilityIdentifier = config.content.accessibilityID ?? (config.layout == .grid ? "libraryGrid" : "libraryList")
+            collectionView.accessibilityIdentifier =
+                config.content.accessibilityID ?? (config.layout == .grid ? "libraryGrid" : "libraryList")
             overrideUserInterfaceStyle = config.theme.style
 
             var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
@@ -273,16 +301,18 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
                 newSections[section.id] = section
                 switch section.content {
                 case .files(let files, _):
-                    snapshot.appendItems(files.map {
-                        newEntries[$0.id] = $0
-                        return .file(section.id, $0.id)
-                    }, toSection: section.id)
+                    snapshot.appendItems(
+                        files.map {
+                            newEntries[$0.id] = $0
+                            return .file(section.id, $0.id)
+                        }, toSection: section.id)
                 case .rows(let rows):
-                    snapshot.appendItems(rows.map {
-                        let item = Item.row(section.id, $0.id)
-                        newRows[item] = $0.view
-                        return item
-                    }, toSection: section.id)
+                    snapshot.appendItems(
+                        rows.map {
+                            let item = Item.row(section.id, $0.id)
+                            newRows[item] = $0.view
+                            return item
+                        }, toSection: section.id)
                 }
             }
 
@@ -292,8 +322,11 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
             entriesByID.merge(newEntries) { _, current in current }
             rowsByID.merge(newRows) { _, current in current }
             let previous = source.snapshot()
-            let structureChanged = previous.sectionIdentifiers != snapshot.sectionIdentifiers
-                || previous.sectionIdentifiers.contains { previous.itemIdentifiers(inSection: $0) != snapshot.itemIdentifiers(inSection: $0) }
+            let structureChanged =
+                previous.sectionIdentifiers != snapshot.sectionIdentifiers
+                || previous.sectionIdentifiers.contains {
+                    previous.itemIdentifiers(inSection: $0) != snapshot.itemIdentifiers(inSection: $0)
+                }
             let letters = config.layout == .list ? config.letters : []
             let indexChanged = source.letters != letters
             source.letters = letters
@@ -319,7 +352,8 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
                     let isFirst = newSections[section]?.firstFileID == id
                     if layoutChanged || editabilityChanged || selectionChanges.contains(id)
                         || wasFirst != isFirst
-                        || oldEntries[id] != entriesByID[id] || old?.content.matches[id] != config.content.matches[id] {
+                        || oldEntries[id] != entriesByID[id] || old?.content.matches[id] != config.content.matches[id]
+                    {
                         configure(cell, item: item)
                     }
                 }
@@ -366,10 +400,10 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
                 (cell as? FileCell)?.alignSeparator(to: grid || selecting ? nil : config.content.textLeading)
                 let hosting = UIHostingConfiguration {
                     config.content.renderFile(entry, format, selecting, selected)
-                    .environment(\.theme, config.theme)
-                    .disabled(config.content.folder?.disabled == true)
-                    .allowsHitTesting(!selecting)
-                    .frame(maxHeight: grid ? .infinity : nil, alignment: .topLeading)
+                        .environment(\.theme, config.theme)
+                        .disabled(config.content.folder?.disabled == true)
+                        .allowsHitTesting(!selecting)
+                        .frame(maxHeight: grid ? .infinity : nil, alignment: .topLeading)
                 }
                 if grid {
                     cell.contentConfiguration = hosting.margins(.all, 0).minSize(height: 0)
@@ -409,11 +443,11 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
 
         private func configureHeader(_ view: UICollectionReusableView, at path: IndexPath) {
             guard let config = configuration, let cell = view as? UICollectionViewCell,
-                  let id = source.sectionIdentifier(for: path.section), let section = sectionsByID[id],
-                  let header = section.header else { return }
+                let id = source.sectionIdentifier(for: path.section), let section = sectionsByID[id],
+                let header = section.header
+            else { return }
             let usesList: Bool
-            if case .files(_, let format) = section.content { usesList = !format.usesGrid(config.layout) }
-            else { usesList = false }
+            if case .files(_, let format) = section.content { usesList = !format.usesGrid(config.layout) } else { usesList = false }
             let leading = usesList ? cell.directionalLayoutMargins.leading : 0
             let trailing = usesList ? cell.directionalLayoutMargins.trailing : 0
             switch header {
@@ -452,7 +486,8 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
 
         private func makeSection(_ index: Int, environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection? {
             guard let config = configuration, let id = source.sectionIdentifier(for: index),
-                  let content = sectionsByID[id] else { return nil }
+                let content = sectionsByID[id]
+            else { return nil }
             return LibraryCollectionLayout.section(
                 for: content, layout: config.layout, environment: environment,
                 canvas: config.theme.canvas, indexWidth: config.letters.isEmpty ? 0 : 20
@@ -463,23 +498,33 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
 
         private func trailingSwipeActions(at path: IndexPath) -> UISwipeActionsConfiguration? {
             guard let config = configuration, let folder = config.content.folder,
-                  !folder.editing.isEditing, !folder.disabled, let entry = entry(at: path) else { return nil }
+                !folder.editing.isEditing, !folder.disabled, let entry = entry(at: path)
+            else { return nil }
             let delete = UIContextualAction(style: .destructive, title: String(localized: "删除")) { _, _, completion in
-                config.content.delete(entry); completion(true)
+                config.content.delete(entry)
+                completion(true)
             }
             delete.image = UIImage(systemName: "trash")
             delete.backgroundColor = config.theme.destructive
-            let actions = UISwipeActionsConfiguration(actions: [delete]); actions.performsFirstActionWithFullSwipe = false
+            let actions = UISwipeActionsConfiguration(actions: [delete])
+            actions.performsFirstActionWithFullSwipe = false
             return actions
         }
 
         func jump(to letter: String) {
             guard let section = source.snapshot().indexOfSection(.name(letter)),
-                  source.snapshot().numberOfItems(inSection: .name(letter)) > 0 else { return }
+                source.snapshot().numberOfItems(inSection: .name(letter)) > 0
+            else { return }
             let path = IndexPath(item: 0, section: section)
-            if let frame = collectionView.collectionViewLayout.layoutAttributesForSupplementaryView(ofKind: LibraryCollectionLayout.headerKind, at: path)?.frame {
-                let end = max(-collectionView.adjustedContentInset.top, collectionView.contentSize.height - collectionView.bounds.height + collectionView.adjustedContentInset.bottom)
-                collectionView.setContentOffset(CGPoint(x: collectionView.contentOffset.x, y: min(end, frame.minY - collectionView.adjustedContentInset.top)), animated: false)
+            if let frame = collectionView.collectionViewLayout.layoutAttributesForSupplementaryView(
+                ofKind: LibraryCollectionLayout.headerKind, at: path)?.frame
+            {
+                let end = max(
+                    -collectionView.adjustedContentInset.top,
+                    collectionView.contentSize.height - collectionView.bounds.height + collectionView.adjustedContentInset.bottom)
+                collectionView.setContentOffset(
+                    CGPoint(x: collectionView.contentOffset.x, y: min(end, frame.minY - collectionView.adjustedContentInset.top)),
+                    animated: false)
             } else {
                 collectionView.scrollToItem(at: path, at: .top, animated: false)
             }
@@ -489,7 +534,8 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
 
         private func updateAlphabet() {
             guard let config = configuration, config.layout == .grid,
-                  !config.letters.isEmpty else { return }
+                !config.letters.isEmpty
+            else { return }
             let visible = collectionView.indexPathsForVisibleItems
             let current = visible.sorted().lazy.compactMap { path -> String? in
                 if case .name(let letter) = self.source.sectionIdentifier(for: path.section) { return letter }
@@ -523,17 +569,21 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
         }
         override func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
             guard let config = configuration, let folder = config.content.folder, let entry = entry(at: indexPath) else { return }
-            if folder.editing.isEditing { folder.selection.insert(entry.id) }
-            else if let session = droppingSession, entry.directory, springOpenedID != entry.id, canDrop(session, at: entry.location) {
+            if folder.editing.isEditing {
+                folder.selection.insert(entry.id)
+            } else if let session = droppingSession, entry.directory, springOpenedID != entry.id, canDrop(session, at: entry.location) {
                 springOpenedID = entry.id
                 config.content.open(entry)
             }
         }
         override func collectionView(_ collectionView: UICollectionView, didDeselectItemAt indexPath: IndexPath) {
-            guard let config = configuration, let folder = config.content.folder, folder.editing.isEditing, let entry = entry(at: indexPath) else { return }
+            guard let config = configuration, let folder = config.content.folder, folder.editing.isEditing, let entry = entry(at: indexPath)
+            else { return }
             folder.selection.remove(entry.id)
         }
-        override func collectionView(_ collectionView: UICollectionView, shouldBeginMultipleSelectionInteractionAt indexPath: IndexPath) -> Bool {
+        override func collectionView(_ collectionView: UICollectionView, shouldBeginMultipleSelectionInteractionAt indexPath: IndexPath)
+            -> Bool
+        {
             configuration?.content.folder?.disabled == false && entry(at: indexPath) != nil
         }
         override func collectionView(_ collectionView: UICollectionView, didBeginMultipleSelectionInteractionAt indexPath: IndexPath) {
@@ -550,25 +600,38 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
             guard acceptsFiles else { return false }
             let local = session.items.compactMap { $0.localObject as? LibraryEntry }
             if !local.isEmpty {
-                return local.count == session.items.count && local.allSatisfy { LibraryDropPolicy.canMove($0, to: destination, available: true) }
+                return local.count == session.items.count
+                    && local.allSatisfy { LibraryDropPolicy.canMove($0, to: destination, available: true) }
             }
-            return !session.items.isEmpty && session.items.allSatisfy { LibraryDropPolicy.candidate($0.itemProvider, at: destination) != nil }
+            return !session.items.isEmpty
+                && session.items.allSatisfy { LibraryDropPolicy.candidate($0.itemProvider, at: destination) != nil }
         }
         private func highlight(_ id: String?) {
             guard hoverID != id else { return }
-            let old = hoverID; hoverID = id
+            let old = hoverID
+            hoverID = id
             for candidate in [old, id].compactMap({ $0 }) {
-                if let path = source.indexPath(for: .file(.folderEntries, candidate)), let cell = collectionView.cellForItem(at: path) { configure(cell, item: .file(.folderEntries, candidate)) }
+                if let path = source.indexPath(for: .file(.folderEntries, candidate)), let cell = collectionView.cellForItem(at: path) {
+                    configure(cell, item: .file(.folderEntries, candidate))
+                }
             }
         }
-        func collectionView(_ collectionView: UICollectionView, itemsForBeginning session: any UIDragSession, at indexPath: IndexPath) -> [UIDragItem] {
-            guard acceptsFiles, let entry = entry(at: indexPath), let provider = try? LibraryDragPayload(fileID: entry.id).provider() else { return [] }
-            let item = UIDragItem(itemProvider: provider); item.localObject = entry
+        func collectionView(_ collectionView: UICollectionView, itemsForBeginning session: any UIDragSession, at indexPath: IndexPath)
+            -> [UIDragItem]
+        {
+            guard acceptsFiles, let entry = entry(at: indexPath), let provider = try? LibraryDragPayload(fileID: entry.id).provider() else {
+                return []
+            }
+            let item = UIDragItem(itemProvider: provider)
+            item.localObject = entry
             return [item]
         }
-        func collectionView(_ collectionView: UICollectionView, dragPreviewParametersForItemAt indexPath: IndexPath) -> UIDragPreviewParameters? {
+        func collectionView(_ collectionView: UICollectionView, dragPreviewParametersForItemAt indexPath: IndexPath)
+            -> UIDragPreviewParameters?
+        {
             guard let config = configuration, let entry = entry(at: indexPath),
-                  let cell = collectionView.cellForItem(at: indexPath) else { return nil }
+                let cell = collectionView.cellForItem(at: indexPath)
+            else { return nil }
             let bounds = cell.contentView.bounds
             let cover: CGRect
             let radius: CGFloat
@@ -577,8 +640,9 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
                 radius = entry.directory ? 7 : 6
             } else {
                 let size = config.content.coverSize
-                cover = CGRect(x: bounds.minX + LayoutTokens.page, y: bounds.midY - size.height / 2,
-                               width: size.width, height: size.height)
+                cover = CGRect(
+                    x: bounds.minX + LayoutTokens.page, y: bounds.midY - size.height / 2,
+                    width: size.width, height: size.height)
                 radius = entry.directory ? 7 : 3
             }
             let parameters = UIDragPreviewParameters()
@@ -588,15 +652,32 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
             parameters.visiblePath = UIBezierPath(roundedRect: cell.contentView.convert(cover, to: cell), cornerRadius: radius)
             return parameters
         }
-        func collectionView(_ collectionView: UICollectionView, dragSessionIsRestrictedToDraggingApplication session: any UIDragSession) -> Bool { true }
+        func collectionView(_ collectionView: UICollectionView, dragSessionIsRestrictedToDraggingApplication session: any UIDragSession)
+            -> Bool
+        { true }
         func collectionView(_ collectionView: UICollectionView, canHandle session: any UIDropSession) -> Bool {
             guard acceptsFiles, let folder = configuration?.content.folder else { return false }
-            return session.items.contains { $0.localObject is LibraryEntry || LibraryDropPolicy.candidate($0.itemProvider, at: folder.location) != nil }
+            return session.items.contains {
+                $0.localObject is LibraryEntry || LibraryDropPolicy.candidate($0.itemProvider, at: folder.location) != nil
+            }
         }
-        func collectionView(_ collectionView: UICollectionView, dropSessionDidEnter session: any UIDropSession) { droppingSession = session; springOpenedID = nil }
-        func collectionView(_ collectionView: UICollectionView, dropSessionDidExit session: any UIDropSession) { droppingSession = nil; highlight(nil) }
-        func collectionView(_ collectionView: UICollectionView, dropSessionDidEnd session: any UIDropSession) { droppingSession = nil; springOpenedID = nil; highlight(nil) }
-        func collectionView(_ collectionView: UICollectionView, dropSessionDidUpdate session: any UIDropSession, withDestinationIndexPath destinationIndexPath: IndexPath?) -> UICollectionViewDropProposal {
+        func collectionView(_ collectionView: UICollectionView, dropSessionDidEnter session: any UIDropSession) {
+            droppingSession = session
+            springOpenedID = nil
+        }
+        func collectionView(_ collectionView: UICollectionView, dropSessionDidExit session: any UIDropSession) {
+            droppingSession = nil
+            highlight(nil)
+        }
+        func collectionView(_ collectionView: UICollectionView, dropSessionDidEnd session: any UIDropSession) {
+            droppingSession = nil
+            springOpenedID = nil
+            highlight(nil)
+        }
+        func collectionView(
+            _ collectionView: UICollectionView, dropSessionDidUpdate session: any UIDropSession,
+            withDestinationIndexPath destinationIndexPath: IndexPath?
+        ) -> UICollectionViewDropProposal {
             guard let folder = configuration?.content.folder else { return UICollectionViewDropProposal(operation: .forbidden) }
             droppingSession = session
             let hit = collectionView.indexPathForItem(at: session.location(in: collectionView)).flatMap { entry(at: $0) }
@@ -614,17 +695,30 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
             let local = coordinator.items.compactMap { $0.dragItem.localObject as? LibraryEntry }
             if !local.isEmpty {
                 config.content.acceptDrop(.moveIDs(local.map(\.id)), destination)
-            } else { config.content.acceptDrop(.importProviders(coordinator.items.map { $0.dragItem.itemProvider }), destination) }
+            } else {
+                config.content.acceptDrop(.importProviders(coordinator.items.map { $0.dragItem.itemProvider }), destination)
+            }
             highlight(nil)
         }
-        override func collectionView(_ collectionView: UICollectionView, shouldSpringLoadItemAt indexPath: IndexPath, with context: any UISpringLoadedInteractionContext) -> Bool {
-            guard let session = droppingSession, let entry = entry(at: indexPath), entry.directory, springOpenedID != entry.id else { return false }
+        override func collectionView(
+            _ collectionView: UICollectionView, shouldSpringLoadItemAt indexPath: IndexPath,
+            with context: any UISpringLoadedInteractionContext
+        ) -> Bool {
+            guard let session = droppingSession, let entry = entry(at: indexPath), entry.directory, springOpenedID != entry.id else {
+                return false
+            }
             return canDrop(session, at: entry.location)
         }
 
         @objc private func refreshFiles() {
-            guard let onRefresh = configuration?.content.onRefresh else { refresh.endRefreshing(); return }
-            Task { await onRefresh(); refresh.endRefreshing() }
+            guard let onRefresh = configuration?.content.onRefresh else {
+                refresh.endRefreshing()
+                return
+            }
+            Task {
+                await onRefresh()
+                refresh.endRefreshing()
+            }
         }
     }
 

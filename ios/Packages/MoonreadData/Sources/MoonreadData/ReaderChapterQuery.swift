@@ -1,7 +1,8 @@
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import Foundation
 import GRDB
+import MoonreadCoreBindings
+import MoonreadDataTypes
+
 import struct MoonreadQueries.ChapterAtQuery
 import struct MoonreadQueries.ChapterStructureQuery
 
@@ -45,33 +46,35 @@ public enum ReaderChapterRead {
 
     private static func detected(body: String, key: String, where range: String = "") -> String {
         """
-            SELECT ch.start_utf8 AS start,coalesce(co.title,ch.title) AS title,coalesce(co.level,ch.level) AS level,
-                   ch.start_char_count,ch.body_char_count
-            FROM main.import_chapters ch
-            LEFT JOIN usr.chapter_override_current ov ON ov.book_key=\(key) AND ov.offset=printf('%020lld',ch.start_utf8)
-            LEFT JOIN usr.chapter_override_candidate co ON co.partition=ov.source_partition AND co.record_id=ov.candidate_id
-            WHERE ch.book_id=\(body) AND coalesce(co.excluded,0)=0 \(range)
-            """
+        SELECT ch.start_utf8 AS start,coalesce(co.title,ch.title) AS title,coalesce(co.level,ch.level) AS level,
+               ch.start_char_count,ch.body_char_count
+        FROM main.import_chapters ch
+        LEFT JOIN usr.chapter_override_current ov ON ov.book_key=\(key) AND ov.offset=printf('%020lld',ch.start_utf8)
+        LEFT JOIN usr.chapter_override_candidate co ON co.partition=ov.source_partition AND co.record_id=ov.candidate_id
+        WHERE ch.book_id=\(body) AND coalesce(co.excluded,0)=0 \(range)
+        """
     }
 
     private static func manual(body: String, key: String, where range: String = "") -> String {
         """
-            SELECT CAST(ov.offset AS INTEGER) AS start,co.title,co.level,NULL AS start_char_count,NULL AS body_char_count
-            FROM usr.chapter_override_current ov JOIN usr.chapter_override_candidate co
-                ON co.partition=ov.source_partition AND co.record_id=ov.candidate_id
-            WHERE \(body) IS NOT NULL AND ov.book_key=\(key) AND co.excluded=0 \(range)
-              AND NOT EXISTS(SELECT 1 FROM main.import_chapters ch
-                  WHERE ch.book_id=\(body) AND ch.start_utf8=CAST(ov.offset AS INTEGER))
-            """
+        SELECT CAST(ov.offset AS INTEGER) AS start,co.title,co.level,NULL AS start_char_count,NULL AS body_char_count
+        FROM usr.chapter_override_current ov JOIN usr.chapter_override_candidate co
+            ON co.partition=ov.source_partition AND co.record_id=ov.candidate_id
+        WHERE \(body) IS NOT NULL AND ov.book_key=\(key) AND co.excluded=0 \(range)
+          AND NOT EXISTS(SELECT 1 FROM main.import_chapters ch
+              WHERE ch.book_id=\(body) AND ch.start_utf8=CAST(ov.offset AS INTEGER))
+        """
     }
 
     static func fetchPoint(_ db: Database, body: IndexedBookBody, offset: UInt64, bound: Bound = .atOrBefore) throws -> Point {
-        let row = try Row.fetchOne(db, sql: headingSQL(body: "?1", key: "?2", offset: "?3", bound: bound),
-                                   arguments: [body.id, body.sha, Int64(clamping: offset)])
-        return try .init(chapterAt: row.map { row in
-            let value = try heading(row)
-            return .init(start: String(value.startUtf8), title: value.title, level: Int(value.level))
-        })
+        let row = try Row.fetchOne(
+            db, sql: headingSQL(body: "?1", key: "?2", offset: "?3", bound: bound),
+            arguments: [body.id, body.sha, Int64(clamping: offset)])
+        return try .init(
+            chapterAt: row.map { row in
+                let value = try heading(row)
+                return .init(start: String(value.startUtf8), title: value.title, level: Int(value.level))
+            })
     }
 
     public static func point(_ db: Database, body: IndexedBookBody, offset: UInt64, bound: Bound = .atOrBefore) throws -> ChapterInfo? {
@@ -82,7 +85,8 @@ public enum ReaderChapterRead {
 
     private static func heading(_ row: Row) throws -> ChapterInfo {
         guard let start = UInt64(exactly: row["start"] as Int64),
-              let level = UInt32(exactly: row["level"] as Int64) else { throw ReaderError.InvalidRange }
+            let level = UInt32(exactly: row["level"] as Int64)
+        else { throw ReaderError.InvalidRange }
         return .init(title: row["title"], startUtf8: start, level: level)
     }
 
@@ -92,21 +96,26 @@ public enum ReaderChapterRead {
     }
 
     public static func inRange(_ db: Database, body: IndexedBookBody, range: SourceSpan) throws -> [ChapterInfo] {
-        try Row.fetchAll(db, sql: """
-            \(detected(body: "?1", key: "?2", where: "AND ch.start_utf8>=?3 AND ch.start_utf8<?4"))
-            UNION ALL
-            \(manual(body: "?1", key: "?2", where: "AND ov.offset>=printf('%020lld',?3) AND ov.offset<printf('%020lld',?4)"))
-            ORDER BY start
-            """, arguments: [body.id, body.sha, range.startUtf8, range.endUtf8]).map(heading)
+        try Row.fetchAll(
+            db,
+            sql: """
+                \(detected(body: "?1", key: "?2", where: "AND ch.start_utf8>=?3 AND ch.start_utf8<?4"))
+                UNION ALL
+                \(manual(body: "?1", key: "?2", where: "AND ov.offset>=printf('%020lld',?3) AND ov.offset<printf('%020lld',?4)"))
+                ORDER BY start
+                """, arguments: [body.id, body.sha, range.startUtf8, range.endUtf8]
+        ).map(heading)
     }
 
     public static func chapterCount(_ db: Database, body: IndexedBookBody) throws -> UInt64 {
-        try UInt64.fetchOne(db, sql: """
-            SELECT count(*) FROM (
-                \(detected(body: "?1", key: "?2"))
-                UNION ALL \(manual(body: "?1", key: "?2"))
-            ) WHERE level=1
-            """, arguments: [body.id,body.sha]) ?? 0
+        try UInt64.fetchOne(
+            db,
+            sql: """
+                SELECT count(*) FROM (
+                    \(detected(body: "?1", key: "?2"))
+                    UNION ALL \(manual(body: "?1", key: "?2"))
+                ) WHERE level=1
+                """, arguments: [body.id, body.sha]) ?? 0
     }
 
     public static func fetchStructure(_ db: Database, body: IndexedBookBody) throws -> Structure {
@@ -115,17 +124,25 @@ public enum ReaderChapterRead {
 
     public static func geometry(_ db: Database, body: IndexedBookBody) throws -> (Structure, [SourceSpan]) {
         // A completed alias uses its canonical body's index and completeness.
-        let complete = try Bool.fetchOne(db, sql: """
-            SELECT NOT EXISTS(SELECT 1 FROM main.import_jobs WHERE book_id=? AND phase<>'complete')
-            """, arguments: [body.id]) == true
-        let total = try UInt64.fetchOne(db, sql: """
-            SELECT end_char_count FROM main.chunks WHERE book_id=? ORDER BY chunk_index DESC LIMIT 1
-            """, arguments: [body.id]) ?? 0
-        let rows = try Row.fetchAll(db, sql: """
-            \(detected(body: "?1", key: "?2"))
-            UNION ALL \(manual(body: "?1", key: "?2"))
-            ORDER BY start
-            """, arguments: [body.id, body.sha])
+        let complete =
+            try Bool.fetchOne(
+                db,
+                sql: """
+                    SELECT NOT EXISTS(SELECT 1 FROM main.import_jobs WHERE book_id=? AND phase<>'complete')
+                    """, arguments: [body.id]) == true
+        let total =
+            try UInt64.fetchOne(
+                db,
+                sql: """
+                    SELECT end_char_count FROM main.chunks WHERE book_id=? ORDER BY chunk_index DESC LIMIT 1
+                    """, arguments: [body.id]) ?? 0
+        let rows = try Row.fetchAll(
+            db,
+            sql: """
+                \(detected(body: "?1", key: "?2"))
+                UNION ALL \(manual(body: "?1", key: "?2"))
+                ORDER BY start
+                """, arguments: [body.id, body.sha])
         let headings = try rows.map { row -> (ChapterInfo, UInt64, UInt64) in
             let info = try heading(row)
             if let start: UInt64 = row["start_char_count"], let end: UInt64 = row["body_char_count"] {
@@ -144,9 +161,10 @@ public enum ReaderChapterRead {
             guard end >= bodyStart else { throw ReaderError.InvalidRange }
             bounds.append(.init(startUtf8: bodyStart, endUtf8: end))
             if info.level == 0 { parent = nil }
-            let result = Entry(heading: .init(start: String(info.startUtf8), title: info.title, level: Int(info.level)),
-                               wordCount: String(end - bodyStart), countComplete: hasNext || complete,
-                               parentStart: parent.map { String($0.startUtf8) }, parentTitle: parent?.title)
+            let result = Entry(
+                heading: .init(start: String(info.startUtf8), title: info.title, level: Int(info.level)),
+                wordCount: String(end - bodyStart), countComplete: hasNext || complete,
+                parentStart: parent.map { String($0.startUtf8) }, parentTitle: parent?.title)
             if info.level == 0 { parent = info }
             return result
         }
@@ -155,13 +173,15 @@ public enum ReaderChapterRead {
 
     public static func outline(_ result: Structure) throws -> ChapterOutline {
         let value = result.chapterStructure
-        return try .init(items: value.entries.map { item in
-            let info = try chapter(start: item.heading.start, title: item.heading.title, level: item.heading.level)
-            guard let words = UInt64(item.wordCount) else { throw ReaderError.InvalidRange }
-            return .init(startUtf8: info.startUtf8, title: info.title, wordCount: words, countComplete: item.countComplete,
-                         level: info.level, parentUtf8: item.parentStart.flatMap(UInt64.init), parentTitle: item.parentTitle,
-                         coveredCharacters: nil)
-        }, isComplete: value.complete)
+        return try .init(
+            items: value.entries.map { item in
+                let info = try chapter(start: item.heading.start, title: item.heading.title, level: item.heading.level)
+                guard let words = UInt64(item.wordCount) else { throw ReaderError.InvalidRange }
+                return .init(
+                    startUtf8: info.startUtf8, title: info.title, wordCount: words, countComplete: item.countComplete,
+                    level: info.level, parentUtf8: item.parentStart.flatMap(UInt64.init), parentTitle: item.parentTitle,
+                    coveredCharacters: nil)
+            }, isComplete: value.complete)
     }
 }
 
@@ -172,7 +192,9 @@ extension ReaderChapterRead {
         _ = try chapterCorrectionLine(db, body: body, offset: offset)
     }
 
-    private static func chapterCorrectionLine(_ db: Database, body: IndexedBookBody, offset: UInt64) throws -> (chunk: TextChunk, bytes: Data) {
+    private static func chapterCorrectionLine(_ db: Database, body: IndexedBookBody, offset: UInt64) throws -> (
+        chunk: TextChunk, bytes: Data
+    ) {
         guard offset < body.bytes else { throw ReaderError.InvalidRange }
         let text = try IndexedBookBody.chunk(db, id: body.id, at: offset)
         let bytes = text.text.utf8, relative = Int(offset - text.startUtf8)
@@ -180,7 +202,8 @@ extension ReaderChapterRead {
         if relative == 0 {
             if text.index > 0 {
                 guard let previous = try IndexedBookBody.chunks(db, id: body.id, from: text.index - 1, limit: 1).first,
-                      previous.index == text.index - 1, previous.text.utf8.last == 10 else { throw ReaderError.InvalidRange }
+                    previous.index == text.index - 1, previous.text.utf8.last == 10
+                else { throw ReaderError.InvalidRange }
             }
         } else {
             guard bytes[bytes.index(before: start)] == 10 else { throw ReaderError.InvalidRange }
@@ -189,7 +212,8 @@ extension ReaderChapterRead {
         var line = Data(tail.prefix { $0 != 10 })
         if line.count == tail.count, text.index + 1 < body.count {
             guard let next = try IndexedBookBody.chunks(db, id: body.id, from: text.index + 1, limit: 1).first,
-                  next.index == text.index + 1 else { throw ReaderError.InvalidRange }
+                next.index == text.index + 1
+            else { throw ReaderError.InvalidRange }
             let prefix = next.text.utf8.prefix { $0 != 10 }
             guard prefix.count < next.text.utf8.count || text.index + 2 >= body.count else { throw ReaderError.InvalidRange }
             line.append(contentsOf: prefix)
@@ -201,15 +225,22 @@ extension ReaderChapterRead {
         return (text, line)
     }
 
-    public static func chapterCorrectionCounts(_ db: Database, body: IndexedBookBody, offset: UInt64) throws -> (start: UInt64, body: UInt64) {
+    public static func chapterCorrectionCounts(_ db: Database, body: IndexedBookBody, offset: UInt64) throws -> (
+        start: UInt64, body: UInt64
+    ) {
         let (text, line) = try chapterCorrectionLine(db, body: body, offset: offset)
         let bytes = text.text.utf8
         let start = bytes.index(bytes.startIndex, offsetBy: Int(offset - text.startUtf8))
-        guard let prefix = try UInt64.fetchOne(db, sql: """
-            SELECT start_char_count FROM main.chunks WHERE book_id=? AND chunk_index=?
-            """, arguments: [body.id, text.index]) else { throw ReaderError.SourceChanged }
-        let counts = chapterTextCounts(blockPrefix: prefix, linePrefix: String(decoding: bytes[..<start], as: UTF8.self),
-                                       title: String(decoding: line, as: UTF8.self))
+        guard
+            let prefix = try UInt64.fetchOne(
+                db,
+                sql: """
+                    SELECT start_char_count FROM main.chunks WHERE book_id=? AND chunk_index=?
+                    """, arguments: [body.id, text.index])
+        else { throw ReaderError.SourceChanged }
+        let counts = chapterTextCounts(
+            blockPrefix: prefix, linePrefix: String(decoding: bytes[..<start], as: UTF8.self),
+            title: String(decoding: line, as: UTF8.self))
         return (counts.titleStart, counts.bodyStart)
     }
 }
@@ -220,8 +251,9 @@ extension ReaderIndex {
             let body = try IndexedBookBody.fetch(db, id: id, scope: self.lease.scope.key)
             let current = try ReaderChapterRead.point(db, body: body, offset: offset)
             guard let adjacent else { return current }
-            return try ReaderChapterRead.point(db, body: body, offset: current?.startUtf8 ?? 0,
-                                               bound: adjacent ? .after : .before)
+            return try ReaderChapterRead.point(
+                db, body: body, offset: current?.startUtf8 ?? 0,
+                bound: adjacent ? .after : .before)
         }
     }
 
@@ -271,54 +303,73 @@ public enum ChapterCoverageRead {
 
     public static func stamp(_ db: Database, id: String, scope: DataScope) throws -> Stamp {
         let body = try IndexedBookBody.fetch(db, id: id, scope: scope.key)
-        guard let boundary = try Row.fetchOne(db, sql: """
-            SELECT b.projection_revision,b.projection_end,j.generation
-            FROM main.books b LEFT JOIN main.import_jobs j ON j.book_id=b.id WHERE b.id=?
-            """, arguments: [body.id]) else { throw ReaderError.NotFound }
-        let aliases = try String.fetchAll(db, sql: """
-            SELECT alias FROM (\(ReadingIdentitySQL.verifiedReadingAliasPairs(scopeParameter: "?1"))) WHERE book_key=?2 ORDER BY alias
-            """, arguments: [scope.key, body.sha])
+        guard
+            let boundary = try Row.fetchOne(
+                db,
+                sql: """
+                    SELECT b.projection_revision,b.projection_end,j.generation
+                    FROM main.books b LEFT JOIN main.import_jobs j ON j.book_id=b.id WHERE b.id=?
+                    """, arguments: [body.id])
+        else { throw ReaderError.NotFound }
+        let aliases = try String.fetchAll(
+            db,
+            sql: """
+                SELECT alias FROM (\(ReadingIdentitySQL.verifiedReadingAliasPairs(scopeParameter: "?1"))) WHERE book_key=?2 ORDER BY alias
+                """, arguments: [scope.key, body.sha])
         let keys = [body.sha] + aliases
         let encoded = try UserSyncJSON.encode(keys)
         let (structure, bounds) = try ReaderChapterRead.geometry(db, body: body)
         var incomplete = false, unknownClear = false
-        do { incomplete = try HistoryCompatibility.incomplete(db, encodedKeys: encoded) }
-        catch is UserSyncCompatibilityError { unknownClear = true }
-        let heads: [Head] = try incomplete || unknownClear ? [] : Row.fetchAll(db, sql: """
-            SELECT 0 AS kind,h.fact_id AS id,h.source_partition,h.session_id AS session_id,h.visit_id AS visit_id,
-                h.started_ms AS started_ms,h.ended_ms,'' AS revision,0 AS trim \(selected)
-            UNION ALL
-            SELECT 1,h.segment_id,h.source_partition,h.session_id AS session_id,h.visit_id AS visit_id,
-                h.started_ms AS started_ms,h.ended_ms,h.revision,h.trim_prefix_ms \(selectedSegments)
-            ORDER BY session_id,visit_id,started_ms,kind,id
-            """, arguments: [encoded]).map {
-            .init(kind: $0["kind"], id: $0["id"], partition: $0["source_partition"],
-                  session: $0["session_id"], visit: $0["visit_id"], start: $0["started_ms"],
-                  end: $0["ended_ms"], revision: $0["revision"], trim: $0["trim"])
+        do { incomplete = try HistoryCompatibility.incomplete(db, encodedKeys: encoded) } catch is UserSyncCompatibilityError {
+            unknownClear = true
         }
-        return try .init(body: body, projectionRevision: boundary["projection_revision"], projectionEnd: boundary["projection_end"],
-                         importGeneration: boundary["generation"], keys: keys, outline: ReaderChapterRead.outline(structure),
-                         bounds: bounds, heads: heads, incomplete: incomplete, unknownClear: unknownClear)
+        let heads: [Head] =
+            try incomplete || unknownClear
+            ? []
+            : Row.fetchAll(
+                db,
+                sql: """
+                    SELECT 0 AS kind,h.fact_id AS id,h.source_partition,h.session_id AS session_id,h.visit_id AS visit_id,
+                        h.started_ms AS started_ms,h.ended_ms,'' AS revision,0 AS trim \(selected)
+                    UNION ALL
+                    SELECT 1,h.segment_id,h.source_partition,h.session_id AS session_id,h.visit_id AS visit_id,
+                        h.started_ms AS started_ms,h.ended_ms,h.revision,h.trim_prefix_ms \(selectedSegments)
+                    ORDER BY session_id,visit_id,started_ms,kind,id
+                    """, arguments: [encoded]
+            ).map {
+                .init(
+                    kind: $0["kind"], id: $0["id"], partition: $0["source_partition"],
+                    session: $0["session_id"], visit: $0["visit_id"], start: $0["started_ms"],
+                    end: $0["ended_ms"], revision: $0["revision"], trim: $0["trim"])
+            }
+        return try .init(
+            body: body, projectionRevision: boundary["projection_revision"], projectionEnd: boundary["projection_end"],
+            importGeneration: boundary["generation"], keys: keys, outline: ReaderChapterRead.outline(structure),
+            bounds: bounds, heads: heads, incomplete: incomplete, unknownClear: unknownClear)
     }
 
     public static func exposures(_ db: Database, stamp: Stamp) throws -> [CoverageExposureText] {
         // Join only the winner from each current head. The SQL order is also
         // the continuity order used by Rust; spaces between sessions never join.
-        try Row.fetchAll(db, sql: """
-            WITH wanted(key) AS (SELECT value FROM json_each(?1))
-            SELECT 0 AS kind,h.fact_id AS id,h.session_id AS session_id,h.visit_id AS visit_id,h.started_ms AS started_ms,h.ended_ms,
-                0 AS trim,r.exposure_version,r.exposures_text
-            FROM wanted JOIN usr.reading_fact_current h ON h.book_key=wanted.key
-            JOIN usr.reading_fact r ON r.partition=h.source_partition AND r.fact_id=h.fact_id
-            UNION ALL
-            SELECT 1,h.segment_id,h.session_id,h.visit_id,h.started_ms,h.ended_ms,
-                h.trim_prefix_ms,r.exposure_version,r.exposures_text
-            FROM wanted JOIN usr.reading_segment_current h ON h.book_key=wanted.key
-            JOIN usr.reading_segment r ON r.partition=h.source_partition AND r.segment_id=h.segment_id
-            ORDER BY session_id,visit_id,started_ms,kind,id
-            """, arguments: [UserSyncJSON.encode(stamp.keys)]).map {
-            .init(session: $0["session_id"], visit: $0["visit_id"], startedMs: $0["started_ms"], endedMs: $0["ended_ms"],
-                  version: $0["exposure_version"], trimPrefixMs: $0["trim"], text: $0["exposures_text"])
+        try Row.fetchAll(
+            db,
+            sql: """
+                WITH wanted(key) AS (SELECT value FROM json_each(?1))
+                SELECT 0 AS kind,h.fact_id AS id,h.session_id AS session_id,h.visit_id AS visit_id,h.started_ms AS started_ms,h.ended_ms,
+                    0 AS trim,r.exposure_version,r.exposures_text
+                FROM wanted JOIN usr.reading_fact_current h ON h.book_key=wanted.key
+                JOIN usr.reading_fact r ON r.partition=h.source_partition AND r.fact_id=h.fact_id
+                UNION ALL
+                SELECT 1,h.segment_id,h.session_id,h.visit_id,h.started_ms,h.ended_ms,
+                    h.trim_prefix_ms,r.exposure_version,r.exposures_text
+                FROM wanted JOIN usr.reading_segment_current h ON h.book_key=wanted.key
+                JOIN usr.reading_segment r ON r.partition=h.source_partition AND r.segment_id=h.segment_id
+                ORDER BY session_id,visit_id,started_ms,kind,id
+                """, arguments: [UserSyncJSON.encode(stamp.keys)]
+        ).map {
+            .init(
+                session: $0["session_id"], visit: $0["visit_id"], startedMs: $0["started_ms"], endedMs: $0["ended_ms"],
+                version: $0["exposure_version"], trimPrefixMs: $0["trim"], text: $0["exposures_text"])
         }
     }
 
@@ -327,22 +378,24 @@ public enum ChapterCoverageRead {
         // Find the indexed chunk for each distinct endpoint, then fetch each
         // selected text once while preserving endpoints (including duplicates).
         let offsets = ranges.flatMap { [min($0.startUtf8, body.bytes), min($0.endUtf8, body.bytes)] }
-        let rows = try Row.fetchAll(db, sql: """
-            WITH points AS MATERIALIZED (
-                SELECT key AS ordinal, value AS offset FROM json_each(?2)
-            ), positions AS MATERIALIZED (
-                SELECT ordinal,offset,(SELECT c.chunk_index FROM main.chunks c
-                    WHERE c.book_id=?1 AND c.start_utf8<=points.offset
-                    ORDER BY c.start_utf8 DESC,c.chunk_index DESC LIMIT 1) AS idx
-                FROM points
-            ), selected AS (
-                SELECT idx,min(ordinal) AS first FROM positions GROUP BY idx
-            )
-            SELECT c.start_utf8,c.start_char_count,c.text,
-                   (SELECT json_group_array(offset) FROM (SELECT offset FROM positions WHERE idx=selected.idx ORDER BY ordinal)) AS offsets
-            FROM selected JOIN main.chunks c ON c.book_id=?1 AND c.chunk_index=selected.idx
-            ORDER BY selected.first
-            """, arguments: [body.id, UserSyncJSON.encode(offsets)])
+        let rows = try Row.fetchAll(
+            db,
+            sql: """
+                WITH points AS MATERIALIZED (
+                    SELECT key AS ordinal, value AS offset FROM json_each(?2)
+                ), positions AS MATERIALIZED (
+                    SELECT ordinal,offset,(SELECT c.chunk_index FROM main.chunks c
+                        WHERE c.book_id=?1 AND c.start_utf8<=points.offset
+                        ORDER BY c.start_utf8 DESC,c.chunk_index DESC LIMIT 1) AS idx
+                    FROM points
+                ), selected AS (
+                    SELECT idx,min(ordinal) AS first FROM positions GROUP BY idx
+                )
+                SELECT c.start_utf8,c.start_char_count,c.text,
+                       (SELECT json_group_array(offset) FROM (SELECT offset FROM positions WHERE idx=selected.idx ORDER BY ordinal)) AS offsets
+                FROM selected JOIN main.chunks c ON c.book_id=?1 AND c.chunk_index=selected.idx
+                ORDER BY selected.first
+                """, arguments: [body.id, UserSyncJSON.encode(offsets)])
         let chunks = try rows.map { row -> CoveragePrefixChunk in
             let json: String = row["offsets"]
             let points = try JSONDecoder().decode([UInt64].self, from: Data(json.utf8))
@@ -373,7 +426,8 @@ public enum ChapterCoverageRead {
             "SELECT schema_version,book_key FROM usr.statistics_clear",
             "SELECT source_type,book_key FROM usr.quarantined_record",
         ]
-        let token = try index.session.observePublicationCommits(index.lease,
+        let token = try index.session.observePublicationCommits(
+            index.lease,
             DatabaseRegionObservation(tracking: sql.map { SQLRequest<Row>(sql: $0) }),
             changed: { sink.yield(()) }, failed: { sink.finish(throwing: $0) })
         sink.onTermination = { _ in token.cancel() }
@@ -382,7 +436,6 @@ public enum ChapterCoverageRead {
     }
 }
 
-
 extension ReaderIndex {
     public func noteLocationDetails(_ id: String, offsets: [UInt64]) throws -> [UInt64: (ChapterInfo?, Double?)] {
         try session.readUsers(lease) { db in
@@ -390,10 +443,11 @@ extension ReaderIndex {
             let total = try ReaderIndex.normalizedLength(db, sha: body.sha)
             let headings = try ReaderChapterRead.inRange(db, body: body, range: .init(startUtf8: 0, endUtf8: Int64.max.magnitude))
             var i = 0
-            return Dictionary(uniqueKeysWithValues: Set(offsets).sorted().map { offset in
-                while i < headings.count, headings[i].startUtf8 <= offset { i += 1 }
-                return (offset, (i == 0 ? nil : headings[i - 1], total.map { ReadingProgress.percentage(offset, of: $0) }))
-            })
+            return Dictionary(
+                uniqueKeysWithValues: Set(offsets).sorted().map { offset in
+                    while i < headings.count, headings[i].startUtf8 <= offset { i += 1 }
+                    return (offset, (i == 0 ? nil : headings[i - 1], total.map { ReadingProgress.percentage(offset, of: $0) }))
+                })
         }
     }
 }
@@ -410,8 +464,10 @@ extension ReaderIndex {
         }
     }
 
-    public func chapterCoverageChunks(_ id: String, matching stamp: ChapterCoverageRead.Stamp,
-                                      ranges: [SourceSpan]) async throws -> [CoveragePrefixChunk]? {
+    public func chapterCoverageChunks(
+        _ id: String, matching stamp: ChapterCoverageRead.Stamp,
+        ranges: [SourceSpan]
+    ) async throws -> [CoveragePrefixChunk]? {
         try await session.readUsersForPublication(lease) { db in
             guard try ChapterCoverageRead.stamp(db, id: id, scope: self.lease.scope) == stamp else { return nil }
             return try ChapterCoverageRead.chunks(db, body: stamp.body, ranges: ranges)

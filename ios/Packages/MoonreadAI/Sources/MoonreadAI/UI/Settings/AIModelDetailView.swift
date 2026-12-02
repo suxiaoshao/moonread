@@ -1,5 +1,5 @@
-import MoonreadDesign
 import MoonreadCoreBindings
+import MoonreadDesign
 import SwiftUI
 
 struct AIModelDetailView: View {
@@ -28,7 +28,9 @@ struct AIModelDetailView: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(verbatim: model.name).font(.title2.weight(.semibold))
                             if model.id != model.name {
-                                Button { UIPasteboard.general.string = model.id } label: {
+                                Button {
+                                    UIPasteboard.general.string = model.id
+                                } label: {
                                     Label(model.id, systemImage: "doc.on.doc").font(.caption)
                                 }.buttonStyle(.plain).foregroundStyle(Color(uiColor: theme.secondary))
                                     .accessibilityLabel(Text("复制模型 ID"))
@@ -42,7 +44,9 @@ struct AIModelDetailView: View {
                     }
                     VStack(alignment: .leading, spacing: 12) {
                         Text("能力").font(.headline)
-                        let data = ai.providers.catalog.resolve(model, providerID: connection.catalogID, authentication: connection.authMethod).capabilities
+                        let data = ai.providers.catalog.resolve(
+                            model, providerID: connection.catalogID, authentication: connection.authMethod
+                        ).capabilities
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 24) {
                             capability("文字对话", symbol: "bubble.left.and.bubble.right", supported: data.text == true)
                             capability("图片输入", symbol: "photo", supported: data.imageInput == true)
@@ -65,20 +69,33 @@ struct AIModelDetailView: View {
                             .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
                     }
                     if let raw = connection.models.first(where: { $0.id == modelID }), raw.isManual == true,
-                       raw.contextWindow != model.contextWindow || raw.maxOutput != model.maxOutput {
+                        raw.contextWindow != model.contextWindow || raw.maxOutput != model.maxOutput
+                    {
                         Text("已保留你填写的预算；实际请求按预算与连接已知上限中的较小值使用。")
                             .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
                     }
                     if let selection, !model.thinking.isEmpty {
                         VStack(spacing: 8) {
-                            HStack { Text("思考程度").font(.headline); Spacer(); Text(AIThinkingLabel.label(selection.thinking ?? "")).foregroundStyle(Color(uiColor: theme.accent)) }
+                            HStack {
+                                Text("思考程度").font(.headline)
+                                Spacer()
+                                Text(AIThinkingLabel.label(selection.thinking ?? "")).foregroundStyle(Color(uiColor: theme.accent))
+                            }
                             if model.thinking.count > 1 {
-                                AIThinkingSlider(levels: model.thinking, selection: Binding(get: { self.selection?.thinking ?? "" }, set: { self.selection?.thinking = $0 }), accent: theme.accent)
-                                HStack { Text(AIThinkingLabel.label(model.thinking.first!)); Spacer(); Text(AIThinkingLabel.label(model.thinking.last!)) }.font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
+                                AIThinkingSlider(
+                                    levels: model.thinking,
+                                    selection: Binding(get: { self.selection?.thinking ?? "" }, set: { self.selection?.thinking = $0 }),
+                                    accent: theme.accent)
+                                HStack {
+                                    Text(AIThinkingLabel.label(model.thinking.first!))
+                                    Spacer()
+                                    Text(AIThinkingLabel.label(model.thinking.last!))
+                                }.font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
                             }
                         }
                     }
-                    let limits = ai.providers.catalog.resolve(model, providerID: connection.catalogID, authentication: connection.authMethod)
+                    let limits = ai.providers.catalog.resolve(
+                        model, providerID: connection.catalogID, authentication: connection.authMethod)
                     if connection.authMethod == .chatGPT, model.contextWindow == nil || model.isManual == true {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("账户目录未提供容量，请按服务说明填写").font(.subheadline)
@@ -86,7 +103,8 @@ struct AIModelDetailView: View {
                                 .font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
                             Button("编辑上下文预算") {
                                 contextBudget = model.contextWindow.map(String.init) ?? ""
-                                invalidContextBudget = false; editingContextBudget = true
+                                invalidContextBudget = false
+                                editingContextBudget = true
                             }.accessibilityIdentifier("editChatGPTContextBudget")
                         }
                     }
@@ -94,7 +112,9 @@ struct AIModelDetailView: View {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("容量").font(.headline)
                             HStack(spacing: 16) {
-                                if let context = limits.context { capacity(context, label: model.contextIsInputLimit == true ? "输入上限 · tokens" : "上下文 · tokens") }
+                                if let context = limits.context {
+                                    capacity(context, label: model.contextIsInputLimit == true ? "输入上限 · tokens" : "上下文 · tokens")
+                                }
                                 if let output = limits.output { capacity(output, label: "最大输出 · tokens") }
                             }.padding(20).frame(maxWidth: .infinity)
                                 .background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 22))
@@ -105,23 +125,48 @@ struct AIModelDetailView: View {
                         guard let selection else { return }
                         // Explicitly using a model is also choosing to offer it again.
                         let enable = { ai.providers.setModels([modelID], enabled: true, connectionID: connectionID) }
-                        if let onUse { error = !onUse(selection); if !error { enable() } }
-                        else if model.capabilities?.text == false && model.capabilities?.imageOutput == true {
+                        if let onUse {
+                            error = !onUse(selection)
+                            if !error { enable() }
+                        } else if model.capabilities?.text == false && model.capabilities?.imageOutput == true {
                             error = !ai.providers.setPurpose(.image, selection: .init(connectionID: connectionID, modelID: modelID))
-                            if !error { enable(); dismiss() }
+                            if !error {
+                                enable()
+                                dismiss()
+                            }
+                        } else {
+                            Task {
+                                if await ai.applyModelSelection(selection, to: target) {
+                                    enable()
+                                    dismiss()
+                                } else {
+                                    error = true
+                                }
+                            }
                         }
-                        else { Task { if await ai.applyModelSelection(selection, to: target) { enable(); dismiss() } else { error = true } } }
-                    } label: { Text("使用此模型").frame(maxWidth: .infinity).padding(.vertical, 6) }
-                        .buttonStyle(.borderedProminent).tint(Color(uiColor: theme.accent)).foregroundStyle(Color(uiColor: theme.onAccent))
-                        .frame(maxWidth: .infinity).disabled(model.isListed == false || (!AINativeCapabilities.supportsText(connection: connection, model: model) && !AINativeCapabilities.supports(.image, connection: connection, model: model)))
-                        .accessibilityIdentifier("applyAIModelDetail")
+                    } label: {
+                        Text("使用此模型").frame(maxWidth: .infinity).padding(.vertical, 6)
+                    }
+                    .buttonStyle(.borderedProminent).tint(Color(uiColor: theme.accent)).foregroundStyle(Color(uiColor: theme.onAccent))
+                    .frame(maxWidth: .infinity).disabled(
+                        model.isListed == false
+                            || (!AINativeCapabilities.supportsText(connection: connection, model: model)
+                                && !AINativeCapabilities.supports(.image, connection: connection, model: model))
+                    )
+                    .accessibilityIdentifier("applyAIModelDetail")
                 }.padding([.horizontal, .top], 20).padding(.bottom).frame(maxWidth: .infinity, alignment: .leading)
-            } else { ContentUnavailableView("模型不可用", systemImage: "sparkles") }
+            } else {
+                ContentUnavailableView("模型不可用", systemImage: "sparkles")
+            }
         }.accessibilityIdentifier("aiModelDetails").themedPage().navigationTitle("模型详情").navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 guard !initialized, let connection, let model else { return }
-                var value = initialSelection ?? ai.modelSelection(for: target) ?? AIModelSelection(connectionID: connectionID, modelID: modelID, thinking: nil)
-                value.select(model, connection: connection); selection = value; initialized = true
+                var value =
+                    initialSelection ?? ai.modelSelection(for: target)
+                    ?? AIModelSelection(connectionID: connectionID, modelID: modelID, thinking: nil)
+                value.select(model, connection: connection)
+                selection = value
+                initialized = true
             }
             .sheet(isPresented: $editingContextBudget) {
                 NavigationStack {
@@ -130,17 +175,23 @@ struct AIModelDetailView: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 TextField("上下文 · tokens", text: $contextBudget).keyboardType(.numberPad)
                                     .accessibilityIdentifier("chatGPTContextBudget")
-                                if invalidContextBudget { Label("请填写正整数。", systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(Color(uiColor: theme.destructive)) }
+                                if invalidContextBudget {
+                                    Label("请填写正整数。", systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(
+                                        Color(uiColor: theme.destructive))
+                                }
                             }
                         } footer: {
                             Text("账户目录未提供容量，请按服务说明填写。这是你配置的上下文预算，不代表服务端确认的模型上限。")
                         }.listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))
                     }.themedPage().navigationTitle("上下文预算")
                         .toolbar {
-                            ToolbarItem(placement: .cancellationAction) { SystemToolbarButton("取消", role: .cancel) { editingContextBudget = false } }
+                            ToolbarItem(placement: .cancellationAction) {
+                                SystemToolbarButton("取消", role: .cancel) { editingContextBudget = false }
+                            }
                             ToolbarItem(placement: .confirmationAction) {
                                 SystemToolbarButton("保存", role: .confirm) {
-                                    invalidContextBudget = !ai.providers.setChatGPTContextBudget(connectionID: connectionID, modelID: modelID, value: contextBudget)
+                                    invalidContextBudget = !ai.providers.setChatGPTContextBudget(
+                                        connectionID: connectionID, modelID: modelID, value: contextBudget)
                                     if !invalidContextBudget { editingContextBudget = false }
                                 }.accessibilityIdentifier("saveChatGPTContextBudget")
                             }
@@ -150,11 +201,14 @@ struct AIModelDetailView: View {
     }
     @ViewBuilder private func status(_ connection: AIConnection) -> some View {
         Text(ai.providers.isLoggedIn(connection) ? "已连接" : "尚未连接").foregroundStyle(Color(uiColor: theme.secondary))
-        if ai.modelSelection(for: target)?.connectionID == connectionID && ai.modelSelection(for: target)?.modelID == modelID { Text("正在使用").foregroundStyle(Color(uiColor: theme.accent)) }
+        if ai.modelSelection(for: target)?.connectionID == connectionID && ai.modelSelection(for: target)?.modelID == modelID {
+            Text("正在使用").foregroundStyle(Color(uiColor: theme.accent))
+        }
     }
     private func capacity(_ value: Int, label: LocalizedStringKey) -> some View {
         VStack(spacing: 8) {
-            Text(value.formatted(.number.notation(.compactName).precision(.significantDigits(2...4)))).font(.title.weight(.semibold)).minimumScaleFactor(0.7).lineLimit(1)
+            Text(value.formatted(.number.notation(.compactName).precision(.significantDigits(2...4)))).font(.title.weight(.semibold))
+                .minimumScaleFactor(0.7).lineLimit(1)
             Text(label).font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
         }.frame(maxWidth: .infinity)
     }

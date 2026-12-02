@@ -1,13 +1,15 @@
+import Foundation
+import MoonreadCoreBindings
 import MoonreadData
 import MoonreadDataTypes
-import MoonreadCoreBindings
-import Foundation
 
 extension AppDataService {
     /// Run all SQL on the existing pool and compute only after the SQLite
     /// reader has returned. A new commit can be observed while Rust runs.
-    private func coverageRead<T: Sendable>(_ configuration: UUID,
-        _ read: () async throws -> T) async throws -> T {
+    private func coverageRead<T: Sendable>(
+        _ configuration: UUID,
+        _ read: () async throws -> T
+    ) async throws -> T {
         guard configuration == userCloudConfigurationRevision else { throw CancellationError() }
         let value = try await read()
         guard configuration == userCloudConfigurationRevision else { throw CancellationError() }
@@ -19,22 +21,30 @@ extension AppDataService {
             try Task.checkCancellation()
             return try run()
         }
-        let result = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+        let result = try await withTaskCancellationHandler {
+            try await work.value
+        } onCancel: {
+            work.cancel()
+        }
         try Task.checkCancellation()
         return result
     }
 
     // Return the byte ranges only, so exposure strings are released before
     // loading endpoint text. Outer nil means the captured request is stale.
-    private func coverageRanges(_ id: String, stamp: ChapterCoverageRead.Stamp, index: ReaderIndex,
-        configuration: UUID) async throws -> [SourceSpan]?? {
+    private func coverageRanges(
+        _ id: String, stamp: ChapterCoverageRead.Stamp, index: ReaderIndex,
+        configuration: UUID
+    ) async throws -> [SourceSpan]?? {
         let rows = try await coverageRead(configuration) { try await index.chapterCoverageExposures(id, matching: stamp) }
         guard let rows else { return nil }
         return try await Self.coverageCPU { .some(try visibleDwellFromText(rows: rows)) }
     }
 
-    private func makeCoverage(_ id: String, stamp: ChapterCoverageRead.Stamp, index: ReaderIndex,
-        configuration: UUID) async throws -> ChapterOutline? {
+    private func makeCoverage(
+        _ id: String, stamp: ChapterCoverageRead.Stamp, index: ReaderIndex,
+        configuration: UUID
+    ) async throws -> ChapterOutline? {
         guard !stamp.unknownClear, !stamp.incomplete else { throw UserSyncCompatibilityError(statistics: true) }
         guard !stamp.outline.items.isEmpty else { return stamp.outline }
         guard let ranges = try await coverageRanges(id, stamp: stamp, index: index, configuration: configuration)
@@ -49,7 +59,9 @@ extension AppDataService {
                 let counts = try chapterCoverageCounts(chunks: chunks, chapters: stamp.bounds)
                 return ChapterCoverageRead.outline(stamp, counts: counts)
             }
-        } else { result = stamp.outline }
+        } else {
+            result = stamp.outline
+        }
         let latest = try await coverageRead(configuration) { try await index.chapterCoverageStamp(id) }
         return latest == stamp ? result : nil
     }
@@ -64,8 +76,10 @@ extension AppDataService {
 
     /// Lifetime belongs to the visible consumer. A general table commit is
     /// only a wakeup: unchanged selected-book inputs don't restart Rust work.
-    func observeChapterCoverage(_ id: String,
-        receive: @escaping @MainActor @Sendable (Result<ChapterOutline?, Error>) -> Void) async throws {
+    func observeChapterCoverage(
+        _ id: String,
+        receive: @escaping @MainActor @Sendable (Result<ChapterOutline?, Error>) -> Void
+    ) async throws {
         let index = try relationalUserIndex(), configuration = userCloudConfigurationRevision
         let events = try ChapterCoverageRead.events(index)
         var last: ChapterCoverageRead.Stamp?
@@ -77,8 +91,7 @@ extension AppDataService {
             do {
                 let value = try await makeCoverage(id, stamp: current, index: index, configuration: configuration)
                 if let value { await receive(.success(value)) }
-            } catch is CancellationError { throw CancellationError() }
-            catch { await receive(.failure(error)) }
+            } catch is CancellationError { throw CancellationError() } catch { await receive(.failure(error)) }
         }
     }
 }

@@ -1,5 +1,5 @@
-import MoonreadCoreBindings
 import Foundation
+import MoonreadCoreBindings
 
 public extension PreparationState {
     var isComplete: Bool { if case .complete = self { true } else { false } }

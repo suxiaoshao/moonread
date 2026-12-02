@@ -33,13 +33,15 @@ public struct AIThinkingSlider: View {
     }
 
     private var value: Binding<Double> {
-        Binding(get: { Double(levels.firstIndex(of: selection) ?? 0) }, set: { value in
-            guard !levels.isEmpty else { return }
-            let next = levels[Self.index(value, count: levels.count)]
-            guard next != selection else { return }
-            selection = next
-            feedbackChange += 1
-        })
+        Binding(
+            get: { Double(levels.firstIndex(of: selection) ?? 0) },
+            set: { value in
+                guard !levels.isEmpty else { return }
+                let next = levels[Self.index(value, count: levels.count)]
+                guard next != selection else { return }
+                selection = next
+                feedbackChange += 1
+            })
     }
 
     public var body: some View {
@@ -47,7 +49,9 @@ public struct AIThinkingSlider: View {
             if #available(iOS 26.0, *) {
                 Slider(value: value, in: 0...Double(max(1, levels.count - 1)), step: 1) {
                     Text("思考强度")
-                } tick: { SliderTick($0) }
+                } tick: {
+                    SliderTick($0)
+                }
             } else {
                 Slider(value: value, in: 0...Double(max(1, levels.count - 1)), step: 1) {
                     Text("思考强度")

@@ -1,7 +1,7 @@
-import MoonreadDataTypes
-import MoonreadReader
-import MoonreadDesign
 import MoonreadCoreBindings
+import MoonreadDataTypes
+import MoonreadDesign
+import MoonreadReader
 import SwiftUI
 
 struct ReaderSettingsView: View {
@@ -54,9 +54,16 @@ struct ReaderSettingsView: View {
         nonmutating set { editor.appeared = newValue }
     }
 
-    init(settings: Binding<ReaderSettings>, preview: ReadingPreviewSource = .sample, encoding: String? = nil, isRestartingEncoding: Bool = false, changeEncoding: ((String?) -> Void)? = nil,
-         editing: ReadingSettingsEditing? = nil, editorClosed: @escaping () -> Void = {}) {
-        _settings = settings; self.preview = preview; self.encoding = encoding; self.isRestartingEncoding = isRestartingEncoding; self.changeEncoding = changeEncoding
+    init(
+        settings: Binding<ReaderSettings>, preview: ReadingPreviewSource = .sample, encoding: String? = nil,
+        isRestartingEncoding: Bool = false, changeEncoding: ((String?) -> Void)? = nil,
+        editing: ReadingSettingsEditing? = nil, editorClosed: @escaping () -> Void = {}
+    ) {
+        _settings = settings
+        self.preview = preview
+        self.encoding = encoding
+        self.isRestartingEncoding = isRestartingEncoding
+        self.changeEncoding = changeEncoding
         self.editing = editing
         self.editorClosed = editorClosed
     }
@@ -65,12 +72,16 @@ struct ReaderSettingsView: View {
     private var previewCollapsed: Bool { verticalSizeClass != .compact && previewDetent == .height(60) }
     private var previewTheme: ThemeSurface {
         if let draft {
-            return ThemeSurface(plan: ResolvedTheme(highContrast: themes.highContrast,
-                surface: .palette(appearance: draft.palette.appearance, id: draft.palette.id, colors: draft.palette.colors)))
+            return ThemeSurface(
+                plan: ResolvedTheme(
+                    highContrast: themes.highContrast,
+                    surface: .palette(appearance: draft.palette.appearance, id: draft.palette.id, colors: draft.palette.colors)))
         }
         var snapshot = themes.snapshot
         snapshot.preferences.readerMode = appearance == .light ? .light : .dark
-        guard let plan = try? resolveThemes(value: snapshot, system: themes.system, highContrast: themes.highContrast) else { return themes.reader }
+        guard let plan = try? resolveThemes(value: snapshot, system: themes.system, highContrast: themes.highContrast) else {
+            return themes.reader
+        }
         return ThemeSurface(plan: plan.reader, readerTexture: plan.readerTexture)
     }
     var body: some View {
@@ -81,16 +92,21 @@ struct ReaderSettingsView: View {
             let compact = horizontalSizeClass == .compact
             // The system sheet covers a full-height control viewport. Only the
             // scrollable content needs room to move its last row above it.
-            let bottomContentInset = compact && !wide && previewVisible
+            let bottomContentInset =
+                compact && !wide && previewVisible
                 ? min(geometry.size.height, max(0, previewHeight - geometry.safeAreaInsets.bottom)) : 0
             HStack(spacing: 0) {
-                ReadingSettingsControls(settings: $settings, tab: $tab, editedAppearance: $editing.editedAppearance, encoding: encoding, isRestartingEncoding: isRestartingEncoding, changeEncoding: changeEncoding,
-                                     bottomContentInset: bottomContentInset, editPalette: { value in
-                                         if compact && !wide && previewPresented { previewDetent = .large }
-                                         editor.beginPalette(value, presenter: previewVisible ? .preview : .settings)
-                                     })
-                    .frame(width: wide ? min(400, geometry.size.width * 0.46) : nil)
-                    .frame(maxHeight: .infinity, alignment: .top)
+                ReadingSettingsControls(
+                    settings: $settings, tab: $tab, editedAppearance: $editing.editedAppearance, encoding: encoding,
+                    isRestartingEncoding: isRestartingEncoding, changeEncoding: changeEncoding,
+                    bottomContentInset: bottomContentInset,
+                    editPalette: { value in
+                        if compact && !wide && previewPresented { previewDetent = .large }
+                        editor.beginPalette(value, presenter: previewVisible ? .preview : .settings)
+                    }
+                )
+                .frame(width: wide ? min(400, geometry.size.width * 0.46) : nil)
+                .frame(maxHeight: .infinity, alignment: .top)
                 if wide && !editor.previewPalettePresented {
                     readingPreview
                         .background {
@@ -141,10 +157,11 @@ struct ReaderSettingsView: View {
             .toolbarVisibility(compact ? .hidden : .automatic, for: .tabBar)
             .statusBarHidden(false)
             .background {
-                readerNavigationObserver(willLeave: { _ in
-                    previewPosition.capture()
-                    navigation.begin(hasPresentation: previewVisible)
-                }, completed: { _, cancelled in navigation.finish(cancelled: cancelled) })
+                readerNavigationObserver(
+                    willLeave: { _ in
+                        previewPosition.capture()
+                        navigation.begin(hasPresentation: previewVisible)
+                    }, completed: { _, cancelled in navigation.finish(cancelled: cancelled) })
             }
             .onAppear {
                 navigation.appear()
@@ -156,20 +173,27 @@ struct ReaderSettingsView: View {
             .sheet(item: editor.paletteBinding(.settings), onDismiss: editorClosed) { value in
                 paletteEditor(value)
             }
-            .sheet(isPresented: Binding(get: { editor.previewPalettePresented || (compact && !wide && previewPresented && !navigation.isSuspended) }, set: {
-                guard !editor.previewPalettePresented else { return }
-                if compact && !wide && !navigation.isSuspended { previewPresented = $0 }
-            }), onDismiss: {
-                previewVisible = false
-                navigation.presentationDismissed()
-            }) {
+            .sheet(
+                isPresented: Binding(
+                    get: { editor.previewPalettePresented || (compact && !wide && previewPresented && !navigation.isSuspended) },
+                    set: {
+                        guard !editor.previewPalettePresented else { return }
+                        if compact && !wide && !navigation.isSuspended { previewPresented = $0 }
+                    }),
+                onDismiss: {
+                    previewVisible = false
+                    navigation.presentationDismissed()
+                }
+            ) {
                 VStack(spacing: 0) {
                     Button {
                         if verticalSizeClass == .compact {
                             previewPresented = false
-                        } else { withAnimation(MotionTokens.panel(reduced: reduceMotion)) {
-                            previewDetent = previewCollapsed ? .medium : (previewDetent == .medium ? .large : .height(60))
-                        } }
+                        } else {
+                            withAnimation(MotionTokens.panel(reduced: reduceMotion)) {
+                                previewDetent = previewCollapsed ? .medium : (previewDetent == .medium ? .large : .height(60))
+                            }
+                        }
                     } label: {
                         HStack {
                             Text("阅读预览 · \(Int(settings.fontSize))").font(.caption.weight(.medium))
@@ -184,8 +208,9 @@ struct ReaderSettingsView: View {
                     .accessibilityIdentifier("toggleReadingPreview")
                     .accessibilityLabel(previewExpanded ? "收起预览" : "展开预览")
                     #if DEBUG
-                    .accessibilityValue(ProcessInfo.processInfo.arguments.contains("--ui-testing")
-                        ? (previewExpanded ? "full" : previewDetent == .medium ? "half" : "compact") : "")
+                        .accessibilityValue(
+                            ProcessInfo.processInfo.arguments.contains("--ui-testing")
+                                ? (previewExpanded ? "full" : previewDetent == .medium ? "half" : "compact") : "")
                     #endif
                     readingPreview
                         .opacity(previewCollapsed ? 0 : 1)
@@ -211,10 +236,13 @@ struct ReaderSettingsView: View {
                 .readerToolPresentation()
                 .interactiveDismissDisabled()
                 .onAppear { previewVisible = true }
-                .sheet(item: editor.paletteBinding(.preview), onDismiss: {
-                    if verticalSizeClass != .compact { previewDetent = .height(60) }
-                    editorClosed()
-                }) { value in
+                .sheet(
+                    item: editor.paletteBinding(.preview),
+                    onDismiss: {
+                        if verticalSizeClass != .compact { previewDetent = .height(60) }
+                        editorClosed()
+                    }
+                ) { value in
                     paletteEditor(value)
                 }
             }
@@ -227,29 +255,31 @@ struct ReaderSettingsView: View {
     }
     private func paletteEditor(_ value: PaletteDraft) -> some View {
         PaletteEditor(draft: value, showsAppPreview: false)
-        .readerToolPresentation()
-        .themeScope(theme)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Color(uiColor: theme.canvas))
+            .readerToolPresentation()
+            .themeScope(theme)
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .presentationBackground(Color(uiColor: theme.canvas))
     }
 }
 
 #if DEBUG
-/// The isolated screenshot route uses the same app preference owner.
-struct PageShotReaderSettings: View {
-    @Environment(ReaderSettingsStore.self) private var settings
-    @State private var error: String?
-    var body: some View {
-        Group {
-            if settings.value != nil {
-                ReaderSettingsView(settings: settings.binding)
-            } else if let error { Text(verbatim: error) }
-            else { ProgressView() }
-        }.task {
-            do { try settings.load() }
-            catch { self.error = ReaderMessages.error(error) }
+    /// The isolated screenshot route uses the same app preference owner.
+    struct PageShotReaderSettings: View {
+        @Environment(ReaderSettingsStore.self) private var settings
+        @State private var error: String?
+        var body: some View {
+            Group {
+                if settings.value != nil {
+                    ReaderSettingsView(settings: settings.binding)
+                } else if let error {
+                    Text(verbatim: error)
+                } else {
+                    ProgressView()
+                }
+            }.task {
+                do { try settings.load() } catch { self.error = ReaderMessages.error(error) }
+            }
         }
     }
-}
 #endif

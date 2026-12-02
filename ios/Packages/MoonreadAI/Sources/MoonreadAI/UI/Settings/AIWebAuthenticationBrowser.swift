@@ -14,7 +14,8 @@ public struct AIWebAuthenticationBrowser: UIViewRepresentable {
     let url: URL
     let onFailure: (Error) -> Void
     public init(url: URL, onFailure: @escaping (Error) -> Void) {
-        self.url = url; self.onFailure = onFailure
+        self.url = url
+        self.onFailure = onFailure
     }
     public func makeCoordinator() -> Coordinator { Coordinator(url: url, onFailure: onFailure) }
     public func makeUIView(context: Context) -> AnchorView {
@@ -45,11 +46,19 @@ public struct AIWebAuthenticationBrowser: UIViewRepresentable {
         private var presentation: (any ASWebAuthenticationPresentationContextProviding)?
         private let makePresentation: (AnyObject) -> any ASWebAuthenticationPresentationContextProviding
         private var stopped = false
-        init(url: URL, makeSession: @escaping Factory = { url, completion in
-            ASWebAuthenticationSession(url: url, callback: Coordinator.callback, completionHandler: completion)
-        }, makePresentation: @escaping (AnyObject) -> any ASWebAuthenticationPresentationContextProviding = { Presentation(window: $0 as! UIWindow) }, onFailure: @escaping (Error) -> Void) {
+        init(
+            url: URL,
+            makeSession: @escaping Factory = { url, completion in
+                ASWebAuthenticationSession(url: url, callback: Coordinator.callback, completionHandler: completion)
+            },
+            makePresentation: @escaping (AnyObject) -> any ASWebAuthenticationPresentationContextProviding = {
+                Presentation(window: $0 as! UIWindow)
+            }, onFailure: @escaping (Error) -> Void
+        ) {
             self.makePresentation = makePresentation
-            self.url = url; self.makeSession = makeSession; self.onFailure = onFailure
+            self.url = url
+            self.makeSession = makeSession
+            self.onFailure = onFailure
         }
         func start(in anchor: AnyObject) {
             guard session == nil, !stopped else { return }
@@ -64,7 +73,8 @@ public struct AIWebAuthenticationBrowser: UIViewRepresentable {
         }
         func stop() {
             stopped = true
-            let session = session; self.session = nil
+            let session = session
+            self.session = nil
             session?.cancel()
             presentation = nil
         }
@@ -73,9 +83,12 @@ public struct AIWebAuthenticationBrowser: UIViewRepresentable {
             stop()
             let value = error as NSError?
             if value?.domain == ASWebAuthenticationSessionErrorDomain,
-               value?.code == ASWebAuthenticationSessionError.canceledLogin.rawValue {
+                value?.code == ASWebAuthenticationSessionError.canceledLogin.rawValue
+            {
                 onFailure(AIChatGPTError.loginCancelled)
-            } else { onFailure(error ?? AIError.invalidResponse) }
+            } else {
+                onFailure(error ?? AIError.invalidResponse)
+            }
         }
         final class Presentation: NSObject, ASWebAuthenticationPresentationContextProviding {
             let window: UIWindow

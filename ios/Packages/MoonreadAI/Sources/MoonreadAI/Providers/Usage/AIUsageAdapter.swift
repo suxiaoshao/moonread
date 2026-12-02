@@ -27,7 +27,7 @@ public enum AIUsageAdapter: Equatable, Sendable {
         case ("deepseek", .apiKey, "https://api.deepseek.com/v1"):
             return .query(.deepSeek, console: console["deepseek"]!)
         case ("openrouter", .apiKey, "https://openrouter.ai/api/v1"),
-             ("openrouter", .openrouter, "https://openrouter.ai/api/v1"):
+            ("openrouter", .openrouter, "https://openrouter.ai/api/v1"):
             return .query(.openRouter, console: console["openrouter"]!)
         case ("vercel", .apiKey, "https://ai-gateway.vercel.sh/v1"):
             return .query(.vercel, console: console["vercel"]!)
@@ -48,7 +48,7 @@ public enum AIUsageAdapter: Equatable, Sendable {
         "alibaba": "Model Studio",
         "alibaba-token-plan": "Model Studio",
         "alibaba-cn": String(localized: "百炼"),
-        "alibaba-token-plan-cn": String(localized: "百炼")
+        "alibaba-token-plan-cn": String(localized: "百炼"),
     ]
 
     private static let console: [String: URL] = [
@@ -89,15 +89,16 @@ public enum AIUsageAdapter: Equatable, Sendable {
         "xiaomi-token-plan-ams": "https://platform.xiaomimimo.com/",
         "xiaomi-token-plan-sgp": "https://platform.xiaomimimo.com/",
         "alibaba-token-plan": "https://modelstudio.console.alibabacloud.com/",
-        "alibaba-token-plan-cn": "https://bailian.console.aliyun.com/"
+        "alibaba-token-plan-cn": "https://bailian.console.aliyun.com/",
     ].mapValues { URL(string: $0)! }
 
     public func request(credential: AISecret) -> URLRequest {
-        let endpoint: String = switch self {
-        case .deepSeek: "https://api.deepseek.com/user/balance"
-        case .openRouter: "https://openrouter.ai/api/v1/key"
-        case .vercel: "https://ai-gateway.vercel.sh/v1/credits"
-        }
+        let endpoint: String =
+            switch self {
+            case .deepSeek: "https://api.deepseek.com/user/balance"
+            case .openRouter: "https://openrouter.ai/api/v1/key"
+            case .vercel: "https://ai-gateway.vercel.sh/v1/credits"
+            }
         var request = URLRequest(url: URL(string: endpoint)!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         request.httpMethod = "GET"
         request.httpShouldHandleCookies = false
@@ -127,7 +128,8 @@ public enum AIUsageAdapter: Equatable, Sendable {
                 else { throw AIUsageFailure.unreadable }
                 let amounts = try wallet.balanceInfos.map { entry in
                     guard entry.currency.wholeMatch(of: /[A-Za-z0-9]{1,12}/) != nil else { throw AIUsageFailure.unreadable }
-                    return try AIUsageSnapshot.Wallet(currency: entry.currency, total: Self.money(entry.totalBalance),
+                    return try AIUsageSnapshot.Wallet(
+                        currency: entry.currency, total: Self.money(entry.totalBalance),
                         toppedUp: Self.money(entry.toppedUpBalance), granted: Self.money(entry.grantedBalance))
                 }
                 return .wallet(amounts, serviceAvailable: wallet.isAvailable)
@@ -146,7 +148,7 @@ public enum AIUsageAdapter: Equatable, Sendable {
 
     private static func money(_ text: String) throws -> Decimal {
         guard text.wholeMatch(of: /-?[0-9]+(?:\.[0-9]+)?/) != nil,
-              let value = Decimal(string: text, locale: Locale(identifier: "en_US_POSIX")), !value.isNaN
+            let value = Decimal(string: text, locale: Locale(identifier: "en_US_POSIX")), !value.isNaN
         else { throw AIUsageFailure.unreadable }
         return value
     }
@@ -190,13 +192,14 @@ public enum AIUsageAdapter: Equatable, Sendable {
                 let remaining = try fields.decodeIfPresent(Decimal.self, forKey: .limitRemaining)
                 limit = amount.map { .limited(amount: $0, remaining: remaining) } ?? .unlimited
                 usage = try fields.decode(Decimal.self, forKey: .usage)
-                reset = switch try fields.decodeIfPresent(String.self, forKey: .limitReset) {
-                case "daily": .daily
-                case "weekly": .weekly
-                case "monthly": .monthly
-                case nil where fields.contains(.limitReset): .none
-                default: .unknown
-                }
+                reset =
+                    switch try fields.decodeIfPresent(String.self, forKey: .limitReset) {
+                    case "daily": .daily
+                    case "weekly": .weekly
+                    case "monthly": .monthly
+                    case nil where fields.contains(.limitReset): .none
+                    default: .unknown
+                    }
                 includeByokInLimit = try fields.decodeIfPresent(Bool.self, forKey: .includeByokInLimit)
             }
         }
@@ -210,6 +213,8 @@ public enum AIUsageAdapter: Equatable, Sendable {
 
 /// Billing credentials are authorized only for the exact documented request URL.
 public final class AIUsageRedirectPolicy: NSObject, URLSessionTaskDelegate {
-    public func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-                    newRequest request: URLRequest) async -> URLRequest? { nil }
+    public func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest
+    ) async -> URLRequest? { nil }
 }

@@ -12,7 +12,10 @@ public struct ThemedGroupedList: UIViewControllerRepresentable {
         var perform: () -> Void
 
         public init(title: String, symbol: String? = nil, destructive: Bool = false, perform: @escaping () -> Void) {
-            self.title = title; self.symbol = symbol; self.destructive = destructive; self.perform = perform
+            self.title = title
+            self.symbol = symbol
+            self.destructive = destructive
+            self.perform = perform
         }
     }
     public struct Row {
@@ -25,13 +28,21 @@ public struct ThemedGroupedList: UIViewControllerRepresentable {
         var reorderable: Bool
         var allowsFullSwipe: Bool
         var accessibilityID: String
-        public init<Content: View>(_ id: String, action: (() -> Void)? = nil, disclosure: Bool = false,
-                            actions: [Action] = [], clear: Bool = false, reorderable: Bool = false,
-                            allowsFullSwipe: Bool = true, accessibilityID: String? = nil,
-                            @ViewBuilder content: () -> Content) {
-            self.id = id; self.content = AnyView(content()); self.action = action
-            self.disclosure = disclosure; self.actions = actions; self.clear = clear; self.reorderable = reorderable
-            self.allowsFullSwipe = allowsFullSwipe; self.accessibilityID = accessibilityID ?? id
+        public init<Content: View>(
+            _ id: String, action: (() -> Void)? = nil, disclosure: Bool = false,
+            actions: [Action] = [], clear: Bool = false, reorderable: Bool = false,
+            allowsFullSwipe: Bool = true, accessibilityID: String? = nil,
+            @ViewBuilder content: () -> Content
+        ) {
+            self.id = id
+            self.content = AnyView(content())
+            self.action = action
+            self.disclosure = disclosure
+            self.actions = actions
+            self.clear = clear
+            self.reorderable = reorderable
+            self.allowsFullSwipe = allowsFullSwipe
+            self.accessibilityID = accessibilityID ?? id
         }
     }
     public struct Section {
@@ -41,7 +52,10 @@ public struct ThemedGroupedList: UIViewControllerRepresentable {
         public var rows: [Row]
 
         public init(id: String, title: String? = nil, footer: String? = nil, rows: [Row]) {
-            self.id = id; self.title = title; self.footer = footer; self.rows = rows
+            self.id = id
+            self.title = title
+            self.footer = footer
+            self.rows = rows
         }
     }
     var sections: [Section]
@@ -55,12 +69,21 @@ public struct ThemedGroupedList: UIViewControllerRepresentable {
     var refresh: (() async -> Void)?
     var header: AnyView?
 
-    public init(sections: [Section], theme: ThemeSurface, topInset: CGFloat = 16, bottomInset: CGFloat = 0,
-                selecting: Bool = false, selected: Set<String> = [], selectionChanged: ((Set<String>) -> Void)? = nil,
-                reordered: (([String]) -> Void)? = nil, refresh: (() async -> Void)? = nil, header: AnyView? = nil) {
-        self.sections = sections; self.theme = theme; self.topInset = topInset; self.bottomInset = bottomInset
-        self.selecting = selecting; self.selected = selected; self.selectionChanged = selectionChanged
-        self.reordered = reordered; self.refresh = refresh; self.header = header
+    public init(
+        sections: [Section], theme: ThemeSurface, topInset: CGFloat = 16, bottomInset: CGFloat = 0,
+        selecting: Bool = false, selected: Set<String> = [], selectionChanged: ((Set<String>) -> Void)? = nil,
+        reordered: (([String]) -> Void)? = nil, refresh: (() async -> Void)? = nil, header: AnyView? = nil
+    ) {
+        self.sections = sections
+        self.theme = theme
+        self.topInset = topInset
+        self.bottomInset = bottomInset
+        self.selecting = selecting
+        self.selected = selected
+        self.selectionChanged = selectionChanged
+        self.reordered = reordered
+        self.refresh = refresh
+        self.header = header
     }
 
     public func makeUIViewController(context: Context) -> Controller { Controller() }
@@ -92,7 +115,8 @@ public struct ThemedGroupedList: UIViewControllerRepresentable {
                 if kind == Self.hostedHeaderKind {
                     return collection.dequeueConfiguredReusableSupplementary(using: hostedHeader, for: path)
                 }
-                return collection.dequeueConfiguredReusableSupplementary(using: kind == UICollectionView.elementKindSectionFooter ? footer : header, for: path)
+                return collection.dequeueConfiguredReusableSupplementary(
+                    using: kind == UICollectionView.elementKindSectionFooter ? footer : header, for: path)
             }
             source.reorderingHandlers.canReorderItem = { [weak self] id in self?.rows[id]?.reorderable == true }
             source.reorderingHandlers.didReorder = { [weak self] transaction in
@@ -110,7 +134,8 @@ public struct ThemedGroupedList: UIViewControllerRepresentable {
             cell.backgroundConfiguration = .clear()
         }
         private func supplementary(footer: Bool) -> UICollectionView.SupplementaryRegistration<UICollectionViewListCell> {
-            .init(elementKind: footer ? UICollectionView.elementKindSectionFooter : UICollectionView.elementKindSectionHeader) { [weak self] cell, _, path in
+            .init(elementKind: footer ? UICollectionView.elementKindSectionFooter : UICollectionView.elementKindSectionHeader) {
+                [weak self] cell, _, path in
                 guard let self, let value = self.value else { return }
                 let section = self.section(at: path.section)
                 var content = footer ? UIListContentConfiguration.footer() : .header()
@@ -140,7 +165,8 @@ public struct ThemedGroupedList: UIViewControllerRepresentable {
                     result.contentInsets.top = value.topInset
                     if value.header != nil {
                         let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(64))
-                        let header = NSCollectionLayoutBoundarySupplementaryItem(layoutSize: size, elementKind: Self.hostedHeaderKind, alignment: .top)
+                        let header = NSCollectionLayoutBoundarySupplementaryItem(
+                            layoutSize: size, elementKind: Self.hostedHeaderKind, alignment: .top)
                         header.pinToVisibleBounds = false
                         result.boundarySupplementaryItems.append(header)
                     }
@@ -149,7 +175,9 @@ public struct ThemedGroupedList: UIViewControllerRepresentable {
             }
         }
         private func swipes(at path: IndexPath) -> UISwipeActionsConfiguration? {
-            guard let value, !value.selecting, let id = source.itemIdentifier(for: path), let row = rows[id], !row.actions.isEmpty else { return nil }
+            guard let value, !value.selecting, let id = source.itemIdentifier(for: path), let row = rows[id], !row.actions.isEmpty else {
+                return nil
+            }
             let actions = row.actions.map { item in
                 let action = UIContextualAction(style: item.destructive ? .destructive : .normal, title: item.title) { _, _, completion in
                     // The page owns confirmation and mutation; never remove a
@@ -167,9 +195,11 @@ public struct ThemedGroupedList: UIViewControllerRepresentable {
         }
         func update(_ value: ThemedGroupedList) {
             loadViewIfNeeded()
-            let layoutChanged = self.value?.theme != value.theme || self.value?.topInset != value.topInset
+            let layoutChanged =
+                self.value?.theme != value.theme || self.value?.topInset != value.topInset
                 || (self.value?.header != nil) != (value.header != nil)
-                || self.value?.sections.map { [$0.id, $0.title ?? "", $0.footer ?? ""] } != value.sections.map { [$0.id, $0.title ?? "", $0.footer ?? ""] }
+                || self.value?.sections.map { [$0.id, $0.title ?? "", $0.footer ?? ""] }
+                    != value.sections.map { [$0.id, $0.title ?? "", $0.footer ?? ""] }
             layoutNeedsUpdate = layoutNeedsUpdate || layoutChanged
             self.value = value
             sections = Dictionary(uniqueKeysWithValues: value.sections.map { ($0.id, $0) })
@@ -183,12 +213,14 @@ public struct ThemedGroupedList: UIViewControllerRepresentable {
             collectionView.allowsMultipleSelectionDuringEditing = value.selecting
             collectionView.isEditing = value.selecting || value.reordered != nil
             if value.refresh != nil, collectionView.refreshControl == nil {
-                let control = UIRefreshControl(); control.addTarget(self, action: #selector(refreshRequested), for: .valueChanged)
+                let control = UIRefreshControl()
+                control.addTarget(self, action: #selector(refreshRequested), for: .valueChanged)
                 collectionView.refreshControl = control
             }
             var snapshot = NSDiffableDataSourceSnapshot<String, String>()
             for section in value.sections {
-                snapshot.appendSections([section.id]); snapshot.appendItems(section.rows.map(\.id), toSection: section.id)
+                snapshot.appendSections([section.id])
+                snapshot.appendItems(section.rows.map(\.id), toSection: section.id)
             }
             let previous = Set(source.snapshot().itemIdentifiers)
             snapshot.reconfigureItems(snapshot.itemIdentifiers.filter { previous.contains($0) })
@@ -246,7 +278,10 @@ public struct ThemedGroupedList: UIViewControllerRepresentable {
                 cell.accessories.append(.reorder(displayed: .always))
             }
             cell.accessibilityCustomActions = row.actions.map { item in
-                UIAccessibilityCustomAction(name: item.title) { _ in item.perform(); return true }
+                UIAccessibilityCustomAction(name: item.title) { _ in
+                    item.perform()
+                    return true
+                }
             }
         }
         @ViewBuilder private func hostedContent(_ row: Row, selecting: Bool) -> some View {
@@ -256,7 +291,9 @@ public struct ThemedGroupedList: UIViewControllerRepresentable {
                 row.content.accessibilityElement(children: .combine)
                     .accessibilityAddTraits(.isButton).accessibilityIdentifier(row.accessibilityID)
                     .accessibilityAction { action() }
-            } else { row.content }
+            } else {
+                row.content
+            }
         }
         public override func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {
             guard let id = source.itemIdentifier(for: indexPath) else { return false }
@@ -264,14 +301,21 @@ public struct ThemedGroupedList: UIViewControllerRepresentable {
         }
         public override func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
             guard let id = source.itemIdentifier(for: indexPath) else { return }
-            if let value, value.selecting { value.selectionChanged?(value.selected.union([id])) }
-            else { collectionView.deselectItem(at: indexPath, animated: true); rows[id]?.action?() }
+            if let value, value.selecting {
+                value.selectionChanged?(value.selected.union([id]))
+            } else {
+                collectionView.deselectItem(at: indexPath, animated: true)
+                rows[id]?.action?()
+            }
         }
         public override func collectionView(_ collectionView: UICollectionView, didDeselectItemAt indexPath: IndexPath) {
             guard let value, value.selecting, let id = source.itemIdentifier(for: indexPath) else { return }
             value.selectionChanged?(value.selected.subtracting([id]))
         }
-        public override func collectionView(_ collectionView: UICollectionView, targetIndexPathForMoveOfItemFromOriginalIndexPath originalIndexPath: IndexPath, atCurrentIndexPath currentIndexPath: IndexPath, toProposedIndexPath proposedIndexPath: IndexPath) -> IndexPath {
+        public override func collectionView(
+            _ collectionView: UICollectionView, targetIndexPathForMoveOfItemFromOriginalIndexPath originalIndexPath: IndexPath,
+            atCurrentIndexPath currentIndexPath: IndexPath, toProposedIndexPath proposedIndexPath: IndexPath
+        ) -> IndexPath {
             // Sorting may reorder its keys, never the reset/add section.
             guard proposedIndexPath.section == originalIndexPath.section else { return currentIndexPath }
             return proposedIndexPath

@@ -15,11 +15,13 @@ public struct NoteCandidates: Sendable {
         return groups.filter { ids?.contains($0.key) ?? true }
     }
 
-    public init(key: String,
-                groups: [String: [AnnotationCandidate]],
-                blocked: Set<String>,
-                unknownMarks: Bool = false,
-                admission: DataSessionLease? = nil) {
+    public init(
+        key: String,
+        groups: [String: [AnnotationCandidate]],
+        blocked: Set<String>,
+        unknownMarks: Bool = false,
+        admission: DataSessionLease? = nil
+    ) {
         self.key = key
         self.groups = groups
         self.blocked = blocked

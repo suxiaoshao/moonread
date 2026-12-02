@@ -1,5 +1,5 @@
-import MoonreadDataTypes
 import MoonreadCoreBindings
+import MoonreadDataTypes
 import MoonreadDesign
 import SwiftUI
 import UIKit
@@ -26,19 +26,20 @@ final class ThemeStore {
     init(persistPreferences: @escaping @MainActor (ThemePreferences) async throws -> ThemeSnapshot) {
         self.persistPreferences = persistPreferences
         #if DEBUG
-        let args = ProcessInfo.processInfo.arguments
-        let session = args.firstIndex(of: "--ui-test-session").flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil }
+            let args = ProcessInfo.processInfo.arguments
+            let session = args.firstIndex(of: "--ui-test-session").flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil }
         #else
-        let session: String? = nil
+            let session: String? = nil
         #endif
         cacheKey = "Moonread.appearanceCache.\(session ?? "library")"
         snapshot = UserDefaults.standard.string(forKey: cacheKey).flatMap { try? decodeThemeSnapshot(json: $0) } ?? defaultThemeSnapshot()
         #if DEBUG
-        if args.contains("--ui-testing"), let index = args.firstIndex(of: "--ui-test-app-appearance"), args.indices.contains(index + 1) {
-            snapshot.preferences.appMode = args[index + 1] == "dark" ? .dark : .light
-            // Seed both the first frame and the normal asynchronous preferences load.
-            UserDefaults.standard.set(try? encodeThemePreferences(value: snapshot.preferences), forKey: "Moonread.themePreferences")
-        }
+            if args.contains("--ui-testing"), let index = args.firstIndex(of: "--ui-test-app-appearance"), args.indices.contains(index + 1)
+            {
+                snapshot.preferences.appMode = args[index + 1] == "dark" ? .dark : .light
+                // Seed both the first frame and the normal asynchronous preferences load.
+                UserDefaults.standard.set(try? encodeThemePreferences(value: snapshot.preferences), forKey: "Moonread.themePreferences")
+            }
         #endif
     }
 
@@ -55,8 +56,10 @@ final class ThemeStore {
 
     func load() async {
         await preferencesTask?.value
-        do { accept(try await AppDataService.shared.themes()); loaded = true }
-        catch { self.error = ReaderMessages.error(error) }
+        do {
+            accept(try await AppDataService.shared.themes())
+            loaded = true
+        } catch { self.error = ReaderMessages.error(error) }
     }
     private func accept(_ value: ThemeSnapshot) {
         if snapshot != value { snapshot = value }
@@ -83,8 +86,7 @@ final class ThemeStore {
                 do {
                     persisted = try await persistPreferences(next)
                     // A finished older write must not undo a newer selection.
-                    if pendingPreferences == nil { accept(persisted) }
-                    else { cache(persisted) }
+                    if pendingPreferences == nil { accept(persisted) } else { cache(persisted) }
                 } catch {
                     if pendingPreferences == nil { accept(persisted) }
                     self.error = ReaderMessages.error(error)
@@ -108,8 +110,7 @@ final class ThemeStore {
         saving = true
         defer { saving = false }
         await flushPreferences()
-        do { accept(try await AppDataService.shared.deletePalette(id)) }
-        catch { self.error = ReaderMessages.error(error) }
+        do { accept(try await AppDataService.shared.deletePalette(id)) } catch { self.error = ReaderMessages.error(error) }
     }
 }
 

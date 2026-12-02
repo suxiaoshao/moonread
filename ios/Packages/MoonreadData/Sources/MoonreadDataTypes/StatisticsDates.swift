@@ -12,14 +12,16 @@ public enum StatisticsDates {
         return calendar
     }
     public static func day(_ date: Date, calendar: Calendar = .current) -> Int64 {
-        var local = Calendar(identifier: .gregorian); local.timeZone = calendar.timeZone
+        var local = Calendar(identifier: .gregorian)
+        local.timeZone = calendar.timeZone
         let parts = local.dateComponents([.year, .month, .day], from: date)
         return Int64((civilCalendar.date(from: parts) ?? date).timeIntervalSince1970 / 86_400)
     }
     public static func date(_ day: Int64) -> Date { Date(timeIntervalSince1970: Double(day) * 86_400) }
     public static func dateLabel(_ day: Int64, full: Bool = false) -> String {
         let formatter = DateFormatter()
-        formatter.calendar = civilCalendar; formatter.timeZone = civilCalendar.timeZone
+        formatter.calendar = civilCalendar
+        formatter.timeZone = civilCalendar.timeZone
         formatter.setLocalizedDateFormatFromTemplate(full ? "yMMMd" : "MMMd")
         return formatter.string(from: date(day))
     }
@@ -27,7 +29,8 @@ public enum StatisticsDates {
     public static func civilDay(_ date: Date) -> Int64 { Int64((date.timeIntervalSince1970 / 86_400).rounded(.down)) }
     public static func format(_ day: Int64, template: String) -> String {
         let formatter = DateFormatter()
-        formatter.calendar = civilCalendar; formatter.timeZone = civilCalendar.timeZone
+        formatter.calendar = civilCalendar
+        formatter.timeZone = civilCalendar.timeZone
         formatter.setLocalizedDateFormatFromTemplate(template)
         return formatter.string(from: date(day))
     }
@@ -54,7 +57,8 @@ public enum StatisticsDates {
     }
     public static func clock(_ ms: Int64, offset: Int32) -> String {
         let formatter = DateFormatter()
-        formatter.locale = .current; formatter.timeZone = TimeZone(secondsFromGMT: Int(offset))
+        formatter.locale = .current
+        formatter.timeZone = TimeZone(secondsFromGMT: Int(offset))
         formatter.dateFormat = "HH:mm"
         return formatter.string(from: Date(timeIntervalSince1970: Double(ms) / 1000))
     }

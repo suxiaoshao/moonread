@@ -13,11 +13,15 @@ public struct ShelfRow: View {
                     .foregroundStyle(Color(uiColor: theme.accent))
             }.frame(width: 46, height: 48)
             VStack(alignment: .leading, spacing: 5) {
-                Text(shelf.builtin ? String(localized: "我的书架") : shelf.name).font(.body.weight(.medium)).foregroundStyle(Color(uiColor: theme.ink))
-                if shelf.error != nil { Label("需要重新连接", systemImage: "exclamationmark.circle").font(.caption).foregroundStyle(Color(uiColor: theme.destructive)) }
-                else {
-                    Text("\(shelf.bookCount) 本 · \(shelf.location == "icloud" ? "iCloud Drive" : shelf.builtin ? String(localized: "本机") : String(localized: "文件夹"))")
-                        .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
+                Text(shelf.builtin ? String(localized: "我的书架") : shelf.name).font(.body.weight(.medium)).foregroundStyle(
+                    Color(uiColor: theme.ink))
+                if shelf.error != nil {
+                    Label("需要重新连接", systemImage: "exclamationmark.circle").font(.caption).foregroundStyle(Color(uiColor: theme.destructive))
+                } else {
+                    Text(
+                        "\(shelf.bookCount) 本 · \(shelf.location == "icloud" ? "iCloud Drive" : shelf.builtin ? String(localized: "本机") : String(localized: "文件夹"))"
+                    )
+                    .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
                 }
             }
         }.padding(.vertical, 12)

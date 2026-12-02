@@ -9,19 +9,23 @@ import UIKit
 public protocol ReaderDataAccess: Actor {
     func releaseReading(_ id: String)
     func openReading(_ id: String, diagnostic: ReaderOpenTrace?) throws -> ReadingLease
-    func openSourceFile(_ file: SourceFile, diagnostic: ReaderOpenTrace?, progress: (@Sendable (Double?) -> Void)?) async throws -> ReadingLease
+    func openSourceFile(_ file: SourceFile, diagnostic: ReaderOpenTrace?, progress: (@Sendable (Double?) -> Void)?) async throws
+        -> ReadingLease
     func restartImport(_ id: String, encoding: String?) async throws -> ReadingLease
     func resumeImport(_ id: String) throws
     func waitForImportFinish(_ id: String) async throws
     func readingDecoding(_ id: String) -> String?
     func readingChangeRevision(_ id: String) -> UInt64
-    func waitForChange(_ id: String, after: UInt64, timeout: Duration, sleep: @escaping @Sendable (Duration) async throws -> Void) async throws
+    func waitForChange(_ id: String, after: UInt64, timeout: Duration, sleep: @escaping @Sendable (Duration) async throws -> Void)
+        async throws
     func readingCompatibilityNotice(_ id: String) async throws -> String?
     func readingResumeContext(_ id: String, currentOffset: UInt64?) async throws -> ReadingResumeContext
 
     func frame(_ id: String, offset: UInt64) async throws -> ReadingFrame
     func extensionFrame(_ id: String, cursor: UInt64, direction: ReadingDirection, retaining: SourceSpan?) async throws -> ReadingFrame
-    func openingFrame(_ id: String, offset: UInt64?, attempt: UUID?, diagnostic: ReaderOpenTrace?) async throws -> (ReadingSnapshot, ReadingFrame?)
+    func openingFrame(_ id: String, offset: UInt64?, attempt: UUID?, diagnostic: ReaderOpenTrace?) async throws -> (
+        ReadingSnapshot, ReadingFrame?
+    )
     func textRange(_ id: String, start: UInt64, end: UInt64) throws -> TextRange
     func displayTextRange(_ id: String, start: UInt64, end: UInt64, indent: ReadingIndent) async throws -> TextRange
     func paragraph(_ id: String, at offset: UInt64) throws -> TextRange

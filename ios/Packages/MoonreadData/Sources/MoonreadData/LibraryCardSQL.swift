@@ -1,5 +1,5 @@
-import MoonreadDataTypes
 import MoonreadCoreBindings
+import MoonreadDataTypes
 
 /// Fixed card reads share current position, alias, chapter and metadata
 /// rules. Callers supply only their file scope and whether card fields are
@@ -88,15 +88,15 @@ enum LibraryCardSQL {
     static func joins(onlyWhen condition: String? = nil) -> String {
         let detailPredicate = condition.map { $0 + " AND " } ?? ""
         return """
-        LEFT JOIN main.books body ON \(detailPredicate)body.id=f.body_id
-        LEFT JOIN lengths l ON \(detailPredicate)l.content_sha256=f.book_key
-        LEFT JOIN positions p ON \(detailPredicate)p.book_key=f.book_key
-        LEFT JOIN usr.local_preferred_file pref ON \(detailPredicate)pref.book_key=p.book_key
-        LEFT JOIN usr.local_preferred_file source_pref ON \(detailPredicate)source_pref.book_key=p.raw_key
-        LEFT JOIN usr.metadata_current m ON m.book_key=f.book_key
-        LEFT JOIN usr.metadata_text_candidate author ON author.partition=m.source_partition AND author.record_id=m.author_id
-        LEFT JOIN usr.cover_candidate cover ON cover.partition=m.source_partition AND cover.record_id=m.cover_id
-        LEFT JOIN usr.cover_asset asset ON asset.asset_id=cover.asset_id
-        """
+            LEFT JOIN main.books body ON \(detailPredicate)body.id=f.body_id
+            LEFT JOIN lengths l ON \(detailPredicate)l.content_sha256=f.book_key
+            LEFT JOIN positions p ON \(detailPredicate)p.book_key=f.book_key
+            LEFT JOIN usr.local_preferred_file pref ON \(detailPredicate)pref.book_key=p.book_key
+            LEFT JOIN usr.local_preferred_file source_pref ON \(detailPredicate)source_pref.book_key=p.raw_key
+            LEFT JOIN usr.metadata_current m ON m.book_key=f.book_key
+            LEFT JOIN usr.metadata_text_candidate author ON author.partition=m.source_partition AND author.record_id=m.author_id
+            LEFT JOIN usr.cover_candidate cover ON cover.partition=m.source_partition AND cover.record_id=m.cover_id
+            LEFT JOIN usr.cover_asset asset ON asset.asset_id=cover.asset_id
+            """
     }
 }

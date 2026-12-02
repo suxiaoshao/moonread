@@ -56,7 +56,8 @@ public struct SurfaceDivider: View {
 
 public extension UIColor {
     convenience init(rgb: UInt32) {
-        self.init(red: CGFloat((rgb >> 16) & 255) / 255,
-                  green: CGFloat((rgb >> 8) & 255) / 255, blue: CGFloat(rgb & 255) / 255, alpha: 1)
+        self.init(
+            red: CGFloat((rgb >> 16) & 255) / 255,
+            green: CGFloat((rgb >> 8) & 255) / 255, blue: CGFloat(rgb & 255) / 255, alpha: 1)
     }
 }

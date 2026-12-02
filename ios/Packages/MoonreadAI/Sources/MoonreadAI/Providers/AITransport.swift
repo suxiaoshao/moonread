@@ -1,5 +1,5 @@
-import Foundation
 import AISDKProviderUtils
+import Foundation
 
 /// One session per running conversation. Byte delivery is independent of view
 /// lifetime and does not inherit the SDK default's 16 KB streaming threshold.
@@ -26,7 +26,8 @@ public final class AITransport: @unchecked Sendable {
     public func fetch(_ request: URLRequest) async throws -> FetchResponse {
         if let (availability, token) = access { try await availability.validate(token) }
         let (bytes, response) = try await network.perform { [session] in try await session.bytes(for: request) }
-        let isSSE = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Type")?.lowercased().contains("text/event-stream") == true
+        let isSSE =
+            (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Type")?.lowercased().contains("text/event-stream") == true
         let stream = AsyncThrowingStream<Data, Error> { continuation in
             let pump = Task {
                 do {
@@ -35,7 +36,8 @@ public final class AITransport: @unchecked Sendable {
                         try Task.checkCancellation()
                         buffer.append(byte)
                         if (isSSE && byte == 10) || buffer.count >= 4096 {
-                            continuation.yield(buffer); buffer.removeAll(keepingCapacity: true)
+                            continuation.yield(buffer)
+                            buffer.removeAll(keepingCapacity: true)
                         }
                     }
                     if !buffer.isEmpty { continuation.yield(buffer) }

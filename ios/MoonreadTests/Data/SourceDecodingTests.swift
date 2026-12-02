@@ -1,10 +1,11 @@
-@testable import MoonreadData
-@testable import MoonreadReader
-import MoonreadCoreBindings
 import Foundation
 import GRDB
+import MoonreadCoreBindings
 import XCTest
+
 @testable import Moonread
+@testable import MoonreadData
+@testable import MoonreadReader
 
 @MainActor final class SourceDecodingTests: RecentReadingRestorationFixture {
     func testColdLaunchRequiresItsOriginalSourceAndDataScope() async throws {
@@ -15,22 +16,25 @@ import XCTest
         let url = f.directory.appendingPathComponent(file.relativePath)
         let identity = try SourceIdentityProbe().identify(filePath: url.path, decoding: file.decoding)
         XCTAssertTrue(try f.core.publishSourceIdentity(file: file, identity: identity))
-        let record = ColdLaunchReading.Record(source: .init(fileID: file.id, sha: identity.contentSha256, scope: f.core.lease.scope),
-                                              environment: .production)
+        let record = ColdLaunchReading.Record(
+            source: .init(fileID: file.id, sha: identity.contentSha256, scope: f.core.lease.scope),
+            environment: .production)
         let (opened, lease) = try await f.service.prepareColdLaunchReading(record)
         XCTAssertEqual(opened.id, file.id)
-        let wrongScope = ColdLaunchReading.Record(source: .init(fileID: file.id, sha: identity.contentSha256,
-                                                                scope: .account(String(repeating: "a", count: 64))),
-                                                  environment: .production)
+        let wrongScope = ColdLaunchReading.Record(
+            source: .init(
+                fileID: file.id, sha: identity.contentSha256,
+                scope: .account(String(repeating: "a", count: 64))),
+            environment: .production)
         do {
             _ = try await f.service.prepareColdLaunchReading(wrongScope)
             XCTFail("An account change must invalidate the saved destination")
-        } catch ReaderError.NotFound { }
+        } catch ReaderError.NotFound {}
         try FileManager.default.moveItem(at: url, to: f.directory.appendingPathComponent("moved.txt"))
         do {
             _ = try await f.service.prepareColdLaunchReading(record)
             XCTFail("Cached text must not replace a missing original")
-        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile { }
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {}
         withExtendedLifetime(lease) {}
     }
 
@@ -71,10 +75,12 @@ import XCTest
             filePath: f.directory.appendingPathComponent(file.relativePath).path, decoding: file.decoding)
         XCTAssertTrue(try f.core.publishSourceIdentity(file: file, identity: identity))
 
-        let stale = ScannedLibraryItem(relativePath: file.relativePath, directory: false, size: file.size,
-                                       modified: file.modified, needsDownload: true)
-        try f.core.scanLibraryShelfPartial(shelfId: file.shelfId, items: [stale], failedPaths: [],
-                                          staleCloudPaths: [Data(file.relativePath.utf8)])
+        let stale = ScannedLibraryItem(
+            relativePath: file.relativePath, directory: false, size: file.size,
+            modified: file.modified, needsDownload: true)
+        try f.core.scanLibraryShelfPartial(
+            shelfId: file.shelfId, items: [stale], failedPaths: [],
+            staleCloudPaths: [Data(file.relativePath.utf8)])
         XCTAssertFalse(try f.core.publishSourceIdentity(file: file, identity: identity))
 
         // Reporting the same stamp after download cannot revive the retired mapping.
@@ -113,8 +119,9 @@ import XCTest
 
     private func queue(_ f: Fixture, file: SourceFileSnapshot, raw: String) throws {
         try f.core.write { db in
-            try db.execute(sql: "INSERT INTO main.source_decoding_migration VALUES(?,?,?,?,?,'gb18030',?)",
-                           arguments: [file.id,file.shelfId,file.relativePath,file.size,file.modified,raw])
+            try db.execute(
+                sql: "INSERT INTO main.source_decoding_migration VALUES(?,?,?,?,?,'gb18030',?)",
+                arguments: [file.id, file.shelfId, file.relativePath, file.size, file.modified, raw])
         }
     }
     func testMigratesKnownRawIdentityWithoutOpeningOriginal() async throws {

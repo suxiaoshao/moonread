@@ -27,12 +27,13 @@ private struct OutsideInputFocus: ViewModifier {
                 }.allowsHitTesting(false)
             }
             .onPreferenceChange(InputFramePreference.self) { inputFrames = $0 }
-            .simultaneousGesture(SpatialTapGesture().onEnded { tap in
-                guard focus.wrappedValue, !inputFrames.contains(where: { $0.contains(tap.location) }) else { return }
-                // Only the local field gives up focus. Buttons keep their tap,
-                // input selection keeps its gestures, and other sheets are untouched.
-                focus.wrappedValue = false
-            })
+            .simultaneousGesture(
+                SpatialTapGesture().onEnded { tap in
+                    guard focus.wrappedValue, !inputFrames.contains(where: { $0.contains(tap.location) }) else { return }
+                    // Only the local field gives up focus. Buttons keep their tap,
+                    // input selection keeps its gestures, and other sheets are untouched.
+                    focus.wrappedValue = false
+                })
     }
 }
 

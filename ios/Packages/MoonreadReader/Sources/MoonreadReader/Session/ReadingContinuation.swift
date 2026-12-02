@@ -1,6 +1,6 @@
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import Foundation
+import MoonreadCoreBindings
+import MoonreadDataTypes
 
 public struct ReadingContinuationCandidate: Sendable {
     public let contentSHA: String

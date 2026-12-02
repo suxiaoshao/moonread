@@ -1,6 +1,6 @@
+import CryptoKit
 import Foundation
 import Security
-import CryptoKit
 
 public enum AIError: LocalizedError {
     case loginRequired, authorizationExpired, invalidResponse, http(Int), storage, noModel, cancelled, unsupported
@@ -51,12 +51,16 @@ public struct AIOAuthCredential: Sendable, CustomStringConvertible, CustomDebugS
     public let chatGPT: AIChatGPTAccount?
 
     public init(_ storage: AICredentialStorage) {
-        access = AISecret(storage.accessToken); refresh = AISecret(storage.refreshToken)
-        expires = storage.expires; accountID = storage.accountID; chatGPT = storage.chatGPT
+        access = AISecret(storage.accessToken)
+        refresh = AISecret(storage.refreshToken)
+        expires = storage.expires
+        accountID = storage.accountID
+        chatGPT = storage.chatGPT
     }
     public var storage: AICredentialStorage {
-        .init(accessToken: access.authorizationValue, refreshToken: refresh.authorizationValue,
-              expires: expires, accountID: accountID, chatGPT: chatGPT)
+        .init(
+            accessToken: access.authorizationValue, refreshToken: refresh.authorizationValue,
+            expires: expires, accountID: accountID, chatGPT: chatGPT)
     }
 }
 
@@ -118,7 +122,10 @@ public final class MemoryCredentialStore: CredentialStore, @unchecked Sendable {
     }
     public func read(_ reference: String) throws -> Data? { lock.withLock { values[reference] } }
     public func write(_ data: Data, reference: String) throws {
-        try lock.withLock { if failingWrites { throw AIError.storage }; values[reference] = data }
+        try lock.withLock {
+            if failingWrites { throw AIError.storage }
+            values[reference] = data
+        }
     }
     public func remove(_ reference: String) throws { _ = lock.withLock { values.removeValue(forKey: reference) } }
 }
@@ -128,7 +135,7 @@ public final class MemoryCredentialStore: CredentialStore, @unchecked Sendable {
 public enum AIKeychain {
     public static let store: any CredentialStore = {
         #if DEBUG
-        if ProcessInfo.processInfo.environment["MOONREAD_TEST_CREDENTIALS"] == "memory" { return MemoryCredentialStore() }
+            if ProcessInfo.processInfo.environment["MOONREAD_TEST_CREDENTIALS"] == "memory" { return MemoryCredentialStore() }
         #endif
         return KeychainCredentialStore()
     }()
@@ -143,8 +150,11 @@ public struct KeychainCredentialStore: CredentialStore {
     public let service: String
     public init(service: String = "dev.moonread.Moonread.ai") { self.service = service }
     public func read(_ reference: String) throws -> Data? {
-        var query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: reference]
-        query[kSecReturnData as String] = true; query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: reference,
+        ]
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         if status == errSecItemNotFound { return nil }
@@ -152,17 +162,24 @@ public struct KeychainCredentialStore: CredentialStore {
         return data
     }
     public func write(_ data: Data, reference: String) throws {
-        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: reference]
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: reference,
+        ]
         let attributes: [String: Any] = [kSecValueData as String: data]
         let status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
         if status == errSecItemNotFound {
-            var insertion = query; insertion[kSecValueData as String] = data
+            var insertion = query
+            insertion[kSecValueData as String] = data
             insertion[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
             guard SecItemAdd(insertion as CFDictionary, nil) == errSecSuccess else { throw AIError.storage }
-        } else if status != errSecSuccess { throw AIError.storage }
+        } else if status != errSecSuccess {
+            throw AIError.storage
+        }
     }
     public func remove(_ reference: String) throws {
-        let status = SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: reference] as CFDictionary)
+        let status = SecItemDelete(
+            [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: reference]
+                as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw AIError.storage }
     }
 }
@@ -180,13 +197,21 @@ public actor AIAuthentication {
     public var chatGPTIssuedClients: [String: String] = [:]
     private let credentialResolver: (@Sendable (AIConnection) async throws -> AICredentialStorage)?
     private let credentialSaver: (@Sendable (AICredentialStorage, String) throws -> Void)?
-    public init(now: @escaping @Sendable () -> Date = { Date() }, makeCallbackSource: @escaping @Sendable () -> any AIChatGPTCallbackSource = { AIChatGPTLoopback(validate: { _ in false }) }, session: URLSession = URLSession(configuration: .ephemeral), credentials: any CredentialStore = AIKeychain.store, chatGPTHostReference: String = "chatgpt/host", credentialSaver: (@Sendable (AICredentialStorage, String) throws -> Void)? = nil, credentialResolver: (@Sendable (AIConnection) async throws -> AICredentialStorage)? = nil, availability: AIAvailability? = nil) {
+    public init(
+        now: @escaping @Sendable () -> Date = { Date() },
+        makeCallbackSource: @escaping @Sendable () -> any AIChatGPTCallbackSource = { AIChatGPTLoopback(validate: { _ in false }) },
+        session: URLSession = URLSession(configuration: .ephemeral), credentials: any CredentialStore = AIKeychain.store,
+        chatGPTHostReference: String = "chatgpt/host", credentialSaver: (@Sendable (AICredentialStorage, String) throws -> Void)? = nil,
+        credentialResolver: (@Sendable (AIConnection) async throws -> AICredentialStorage)? = nil, availability: AIAvailability? = nil
+    ) {
         self.makeCallbackSource = makeCallbackSource
         self.now = now
         self.credentials = credentials
         network = AINetworkAccess(availability: availability)
         self.chatGPTHostReference = chatGPTHostReference
-        self.session = session; self.credentialResolver = credentialResolver; self.credentialSaver = credentialSaver
+        self.session = session
+        self.credentialResolver = credentialResolver
+        self.credentialSaver = credentialSaver
     }
     public func requestData(_ request: URLRequest, delegate: (any URLSessionTaskDelegate)? = nil) async throws -> (Data, URLResponse) {
         try await network.perform { [session] in try await session.data(for: request, delegate: delegate) }
@@ -194,20 +219,30 @@ public actor AIAuthentication {
     public func saveAPIKey(_ key: String, connection: AIConnection) throws {
         guard !signingOut.contains(connection.credentialReference) else { throw AIError.loginRequired }
         #if DEBUG
-        let args = ProcessInfo.processInfo.arguments
-        if args.contains("--ui-testing"), args.contains("--ui-test-session"), args.contains("--ui-test-ai-key-write-failure") { throw AIError.storage }
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("--ui-testing"), args.contains("--ui-test-session"), args.contains("--ui-test-ai-key-write-failure") {
+                throw AIError.storage
+            }
         #endif
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { throw AIError.loginRequired }
         let value = RuntimeCredential.apiKey(AISecret(key)).storage
-        if let credentialSaver { try credentialSaver(value, connection.credentialReference) }
-        else { try credentials.save(value, reference: connection.credentialReference) }
+        if let credentialSaver {
+            try credentialSaver(value, connection.credentialReference)
+        } else {
+            try credentials.save(value, reference: connection.credentialReference)
+        }
     }
     public func saveCredential(_ credential: AICredentialStorage, reference: String) throws {
-        if let credentialSaver { try credentialSaver(credential, reference) }
-        else { try credentials.save(credential, reference: reference) }
+        if let credentialSaver {
+            try credentialSaver(credential, reference)
+        } else {
+            try credentials.save(credential, reference: reference)
+        }
     }
-    public func credential(_ connection: AIConnection, availability: AIAvailability? = nil, generation: UUID? = nil) async throws -> RuntimeCredential {
+    public func credential(_ connection: AIConnection, availability: AIAvailability? = nil, generation: UUID? = nil) async throws
+        -> RuntimeCredential
+    {
         try Task.checkCancellation()
         guard !signingOut.contains(connection.credentialReference) else { throw AIError.loginRequired }
         if let credentialResolver {
@@ -220,7 +255,8 @@ public actor AIAuthentication {
         if oauth.expires > now().addingTimeInterval(60) { return current }
         func accept(_ value: RuntimeCredential) throws -> RuntimeCredential {
             guard let latest = value.oauth, !signingOut.contains(reference),
-                  try credentials.load(reference)?.refreshToken == latest.refresh.authorizationValue else { throw AIError.loginRequired }
+                try credentials.load(reference)?.refreshToken == latest.refresh.authorizationValue
+            else { throw AIError.loginRequired }
             guard latest.chatGPT?.scopes.contains("chatgpt.tokens.use.direct") == true else { throw AIChatGPTError.planPermission }
             return value
         }
@@ -231,7 +267,9 @@ public actor AIAuthentication {
                 if let availability {
                     // The shared refresh keeps its original cancellation ownership.
                     refreshed = try await availability.perform(generation: generation) { try await self.refreshChatGPT(oauth) }
-                } else { refreshed = try await self.refreshChatGPT(oauth) }
+                } else {
+                    refreshed = try await self.refreshChatGPT(oauth)
+                }
                 try Task.checkCancellation()
                 guard try credentials.load(reference)?.refreshToken == oauth.refresh.authorizationValue else { throw CancellationError() }
                 try credentials.save(refreshed.storage, reference: reference)
@@ -291,7 +329,8 @@ public actor AIAuthentication {
         guard let response = response as? HTTPURLResponse else { throw AIError.invalidResponse }
         guard response.statusCode == 200 else { throw AIError.http(response.statusCode) }
         guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let list = (object["models"] ?? object["data"]) as? [[String: Any]] else { throw AIError.invalidResponse }
+            let list = (object["models"] ?? object["data"]) as? [[String: Any]]
+        else { throw AIError.invalidResponse }
         return try Self.chatGPTModels(list)
     }
 
@@ -314,11 +353,17 @@ public actor AIAuthentication {
         try await network.perform {}
         var random = [UInt8](repeating: 0, count: 32)
         guard SecRandomCopyBytes(kSecRandomDefault, random.count, &random) == errSecSuccess else { throw AIError.storage }
-        func base64(_ bytes: Data) -> String { bytes.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") }
+        func base64(_ bytes: Data) -> String {
+            bytes.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
+                .replacingOccurrences(of: "=", with: "")
+        }
         let verifier = base64(Data(random))
         let challenge = base64(Data(SHA256.hash(data: Data(verifier.utf8))))
         var url = URLComponents(string: "https://openrouter.ai/auth")!
-        url.queryItems = [URLQueryItem(name: "code_challenge", value: challenge), URLQueryItem(name: "code_challenge_method", value: "S256"), URLQueryItem(name: "key_label", value: "Moonread")]
+        url.queryItems = [
+            URLQueryItem(name: "code_challenge", value: challenge), URLQueryItem(name: "code_challenge_method", value: "S256"),
+            URLQueryItem(name: "key_label", value: "Moonread"),
+        ]
         let request = BrowserAuthorization(id: UUID().uuidString, url: url.url!, expires: now().addingTimeInterval(600))
         browserVerifiers = [request.id: (verifier, request.expires)]
         return request
@@ -329,8 +374,11 @@ public actor AIAuthentication {
         let code = code.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !code.isEmpty, code.count < 4096 else { throw AIError.invalidResponse }
         var request = URLRequest(url: URL(string: "https://openrouter.ai/api/v1/auth/keys")!)
-        request.httpMethod = "POST"; request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: ["code": code, "code_verifier": pending.verifier, "code_challenge_method": "S256"])
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "code": code, "code_verifier": pending.verifier, "code_challenge_method": "S256",
+        ])
         let body = try await requestObject(request)
         guard let key = body["key"] as? String, !key.isEmpty else { throw AIError.invalidResponse }
         try Task.checkCancellation()

@@ -1,5 +1,5 @@
-import MoonreadCoreBindings
 import Foundation
+import MoonreadCoreBindings
 
 /// Coordinated access and task cancellation stay with the caller. EOF means a
 /// zero-byte read, not a short read from a file provider.
@@ -62,7 +62,9 @@ public final class SourceIdentityProbe: @unchecked Sendable {
             if policy == "auto" {
                 encoding = try IndexInput.encoding { try checkedRead(file, maximum: $0) }
                 try file.seek(toOffset: 0)
-            } else { encoding = policy }
+            } else {
+                encoding = policy
+            }
             var state = try beginTextImport(encoding: encoding, mode: .identity, publishedChunkCount: 0)
             while true {
                 let bytes = try checkedRead(file, maximum: 8192)

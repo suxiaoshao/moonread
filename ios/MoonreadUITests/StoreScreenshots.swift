@@ -1,5 +1,5 @@
-import XCTest
 import UIKit
+import XCTest
 
 /// Opt-in synthetic photography; never part of the critical UI test plan.
 @MainActor final class StoreScreenshots: XCTestCase {
@@ -34,17 +34,25 @@ import UIKit
             if XCUIDevice.shared.orientation != target { XCUIDevice.shared.orientation = target }
         }
         let json = String(decoding: try JSONEncoder().encode(capture), as: UTF8.self)
-        app.launchArguments = ["--ui-testing", "--ui-test-session", UUID().uuidString,
+        app.launchArguments = [
+            "--ui-testing", "--ui-test-session", UUID().uuidString,
             "--ui-test-reader-fixture", "--ui-test-store-screenshots", "--ui-test-store-capture", json,
             "--disable-tips", "--ui-test-storefront", capture.storefront,
-            "-AppleLanguages", "(\(language))", "-AppleLocale", capture.locale]
+            "-AppleLanguages", "(\(language))", "-AppleLocale", capture.locale,
+        ]
         app.launchEnvironment["MOONREAD_TEST_CREDENTIALS"] = "memory"
         app.launch()
         if capture.isPage {
-            let readyID = ["book-details": "statisticsSummary", "reader-settings": "readerTypographyControls",
-                           "settings": "readerThemeSettings", "library-home": "shelf-builtin"]
-            if let id = readyID[capture.scene] { settled(ready(element(id), timeout: 40)) }
-            else { readableBody(); settled(body()) }
+            let readyID = [
+                "book-details": "statisticsSummary", "reader-settings": "readerTypographyControls",
+                "settings": "readerThemeSettings", "library-home": "shelf-builtin",
+            ]
+            if let id = readyID[capture.scene] {
+                settled(ready(element(id), timeout: 40))
+            } else {
+                readableBody()
+                settled(body())
+            }
         } else {
             switch try XCTUnwrap(StoreShotScene.scene(for: capture)) {
             case .backup:
@@ -61,11 +69,16 @@ import UIKit
                     }
                 }
             case .typography:
-                readableBody(); controls(); ready(app.buttons["readingSettings"]).tap()
+                readableBody()
+                controls()
+                ready(app.buttons["readingSettings"]).tap()
                 ready(app.buttons["moreReadingSettings"]).tap()
                 settled(ready(element("readerTypographyControls"), timeout: 30))
                 let toggle = app.buttons["toggleReadingPreview"]
-                if toggle.waitForExistence(timeout: 3) { toggle.tap(); settled(toggle) }
+                if toggle.waitForExistence(timeout: 3) {
+                    toggle.tap()
+                    settled(toggle)
+                }
             case .statistics: settled(ready(element("statisticsRhythmChart"), timeout: 40))
             case .shelf:
                 ready(element("libraryGrid"), timeout: 40)
@@ -117,23 +130,36 @@ import UIKit
                 settled(ready(app.staticTexts[f.notes[0][1]]))
             case .recap:
                 ready(app.buttons["aiConversation-store-shot-recap"], timeout: 40).tap()
-                settled(ready(app.tables["aiMessages"], timeout: 20)); app.tables["aiMessages"].swipeDown()
-            case .widget: ready(app.buttons["shelf-builtin"], timeout: 40); try homeWidget(fixture: f)
+                settled(ready(app.tables["aiMessages"], timeout: 20))
+                app.tables["aiMessages"].swipeDown()
+            case .widget:
+                ready(app.buttons["shelf-builtin"], timeout: 40)
+                try homeWidget(fixture: f)
             case .notes:
-                readableBody(); controls(); ready(app.buttons["readerMore"]).tap()
+                readableBody()
+                controls()
+                ready(app.buttons["readerMore"]).tap()
                 ready(app.buttons["openNotes"]).tap()
-                settled(ready(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'noteRow-' ")).firstMatch, timeout: 20))
+                settled(
+                    ready(
+                        app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'noteRow-' ")).firstMatch,
+                        timeout: 20))
                 // Keep the production export menu closed so it cannot cover the title.
                 let options = ready(app.buttons.matching(NSPredicate(format: "label IN %@", ["小说选项", "小說選項", "Book Options"])).firstMatch)
                 settled(options)
                 XCTAssertTrue(options.isHittable)
             case .search:
-                readableBody(); controls(); ready(app.buttons["showSearch"]).tap()
+                readableBody()
+                controls()
+                ready(app.buttons["showSearch"]).tap()
                 let query = ready(app.searchFields.firstMatch)
-                query.tap(); query.typeText((language == "en" ? "Lin Zhou" : "林舟") + "\n")
+                query.tap()
+                query.typeText((language == "en" ? "Lin Zhou" : "林舟") + "\n")
                 ready(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'searchHit-' ")).firstMatch, timeout: 20)
                 settled(ready(element("searchStatus"), timeout: 20))
-            case .continuation: readableBody(); settled(ready(app.buttons["acceptSyncedProgress"], timeout: 20))
+            case .continuation:
+                readableBody()
+                settled(ready(app.buttons["acceptSyncedProgress"], timeout: 20))
             case .listening:
                 let interruption = addUIInterruptionMonitor(withDescription: "Defer Apple Account verification for R15") { alert in
                     self.deferAccountVerification(in: alert)
@@ -162,9 +188,12 @@ import UIKit
                 let next = app.buttons["listeningNextSentence"]
                 waitUntil { previous.exists && next.exists && !previous.frame.isEmpty && !next.frame.isEmpty }
                 settled(playback)
-                XCTAssertFalse(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists,
-                               "R15 cannot capture a system alert")
-            default: readableBody(); settled(body())
+                XCTAssertFalse(
+                    XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists,
+                    "R15 cannot capture a system alert")
+            default:
+                readableBody()
+                settled(body())
             }
         }
         if capture.scene != "R04" { XCTAssertFalse(app.alerts.firstMatch.exists, "Unexpected alert is not a valid scene") }
@@ -177,10 +206,14 @@ import UIKit
         let titles = ["Apple Account Verification", "Apple 账户验证", "Apple 帳號驗證"]
         guard alert.exists else { return false }
         let title = alert.label.replacingOccurrences(of: "\u{00a0}", with: " ")
-        guard titles.contains(title) ||
-            alert.staticTexts.matching(NSPredicate(format: "label IN %@", titles)).firstMatch.exists else { return false }
-        let later = alert.buttons.matching(NSPredicate(format: "label IN %@",
-            ["Not Now", "现在不要", "稍后", "現在不要", "稍後"])).firstMatch
+        guard titles.contains(title) || alert.staticTexts.matching(NSPredicate(format: "label IN %@", titles)).firstMatch.exists else {
+            return false
+        }
+        let later = alert.buttons.matching(
+            NSPredicate(
+                format: "label IN %@",
+                ["Not Now", "现在不要", "稍后", "現在不要", "稍後"])
+        ).firstMatch
         guard later.isHittable else { return false }
         later.tap()
         return true
@@ -201,7 +234,8 @@ import UIKit
         for _ in 0..<8 {
             if heading.exists { break }
             if let next = [title, "Moonread", "月读", phone].map(pickerItem)
-                .first(where: { $0.exists && $0.isHittable }) {
+                .first(where: { $0.exists && $0.isHittable })
+            {
                 next.tap()
                 continue
             }
@@ -211,9 +245,11 @@ import UIKit
         }
         ready(heading)
         if !files[0].exists {
-            let options = app.navigationBars.buttons.matching(NSPredicate(
-                format: "identifier BEGINSWITH %@", "DOC.itemCollectionMenuButton"
-            )).firstMatch
+            let options = app.navigationBars.buttons.matching(
+                NSPredicate(
+                    format: "identifier BEGINSWITH %@", "DOC.itemCollectionMenuButton"
+                )
+            ).firstMatch
             ready(options).tap()
             ready(app.buttons[english ? "View Options" : "显示选项"].firstMatch).tap()
             let row = ready(app.switches["Show All Filename Extensions"])
@@ -242,17 +278,19 @@ import UIKit
         // some runtimes, so photography does not automate its edit/gallery UI.
         XCUIDevice.shared.press(.home)
         let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let widgets = home.descendants(matching: .any).matching(NSPredicate(
-            format: "label IN %@ AND value IN %@", ["月读", "月讀", "Moonread"], ["小组件", "小工具", "Widget"]))
+        let widgets = home.descendants(matching: .any).matching(
+            NSPredicate(
+                format: "label IN %@ AND value IN %@", ["月读", "月讀", "Moonread"], ["小组件", "小工具", "Widget"]))
         func visible(_ element: XCUIElement) -> Bool {
             element.exists && !element.frame.isEmpty && home.frame.contains(element.frame)
         }
         // The last Home page hosts the retained development icons. Its
         // previous page is the dedicated widget page; do not edit/uninstall.
         if !widgets.allElementsBoundByIndex.contains(where: visible) { home.swipeRight() }
-        let content = home.descendants(matching: .any).matching(NSPredicate(
-            format: "label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@",
-            fixture.books[0].title, fixture.mainChapters[1], "42%"))
+        let content = home.descendants(matching: .any).matching(
+            NSPredicate(
+                format: "label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@",
+                fixture.books[0].title, fixture.mainChapters[1], "42%"))
         // WidgetKit can replace the remote view during the wait. Require a
         // visible widget and the current localized content in the same check.
         waitUntil(timeout: 45, message: "R04: open the widget-only page (before the runner page) and check the system language") {
@@ -305,9 +343,11 @@ import UIKit
         try? FileManager.default.removeItem(at: ack)
         let item = fields.merging(["token": token]) { _, new in new }
         try JSONSerialization.data(withJSONObject: item).write(to: gate.appendingPathComponent("request.json"), options: .atomic)
-        let received = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            (try? String(contentsOf: ack, encoding: .utf8)) == token || FileManager.default.fileExists(atPath: self.gate.appendingPathComponent("error.txt").path)
-        }, object: nil)
+        let received = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in
+                (try? String(contentsOf: ack, encoding: .utf8)) == token
+                    || FileManager.default.fileExists(atPath: self.gate.appendingPathComponent("error.txt").path)
+            }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [received], timeout: 60), .completed, "Exporter timeout; see build/StoreScreenshots/export.log")
         if let error = try? String(contentsOf: gate.appendingPathComponent("error.txt"), encoding: .utf8) { XCTFail(error) }
         XCTAssertEqual(try String(contentsOf: ack, encoding: .utf8), token)

@@ -1,5 +1,5 @@
-import MoonreadDesign
 import MoonreadCoreBindings
+import MoonreadDesign
 import SwiftUI
 
 struct AIConnectionView: View {
@@ -62,7 +62,6 @@ struct AIConnectionView: View {
                         Button("添加模型", systemImage: "plus") { addingModel = true }
                     }
 
-
                 }.padding([.horizontal, .top], 24).padding(.bottom).frame(maxWidth: 600, alignment: .leading).frame(maxWidth: .infinity)
             }
         }.themedPage().navigationTitle("AI 连接").navigationBarTitleDisplayMode(.inline)
@@ -73,38 +72,51 @@ struct AIConnectionView: View {
             .alert("移除这个连接？", isPresented: $confirmingRemoval) {
                 Button("移除连接", role: .destructive) {
                     removing = true
-                    Task { if await ai.removeConnection(connectionID) { dismiss() } else { removalFailed = true }; removing = false }
+                    Task {
+                        if await ai.removeConnection(connectionID) { dismiss() } else { removalFailed = true }
+                        removing = false
+                    }
                 }
                 Button("取消", role: .cancel) {}
-            } message: { Text("移除配置和本机凭证，保留已有对话。") }
+            } message: {
+                Text("移除配置和本机凭证，保留已有对话。")
+            }
             .alert("修改连接名称", isPresented: $renaming) {
                 TextField("名称", text: $name)
                 Button("取消", role: .cancel) {}
                 Button("保存") {
-                    if let index = ai.providers.connections.firstIndex(where: { $0.id == connectionID }), !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        ai.providers.connections[index].name = name.trimmingCharacters(in: .whitespacesAndNewlines); ai.providers.saveConnections()
+                    if let index = ai.providers.connections.firstIndex(where: { $0.id == connectionID }),
+                        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    {
+                        ai.providers.connections[index].name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                        ai.providers.saveConnections()
                     }
                 }
             }
             .sheet(isPresented: $addingModel) {
                 NavigationStack {
                     Form {
-                      Section {
-                        TextField("模型 ID", text: $manualModel).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        VStack(alignment: .leading, spacing: 8) {
-                            TextField("上下文容量（tokens，必填）", text: $manualContext).keyboardType(.numberPad)
-                            if manualError { Label("请填写有效容量，最大输出不能超过上下文容量。", systemImage: "exclamationmark.circle")
-                                .font(.footnote).foregroundStyle(Color(uiColor: theme.destructive)) }
+                        Section {
+                            TextField("模型 ID", text: $manualModel).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            VStack(alignment: .leading, spacing: 8) {
+                                TextField("上下文容量（tokens，必填）", text: $manualContext).keyboardType(.numberPad)
+                                if manualError {
+                                    Label("请填写有效容量，最大输出不能超过上下文容量。", systemImage: "exclamationmark.circle")
+                                        .font(.footnote).foregroundStyle(Color(uiColor: theme.destructive))
+                                }
+                            }
+                            TextField("最大输出（tokens，选填）", text: $manualOutput).keyboardType(.numberPad)
+                        } footer: {
+                            Text("最大输出不能超过上下文容量。")
                         }
-                        TextField("最大输出（tokens，选填）", text: $manualOutput).keyboardType(.numberPad)
-                      } footer: { Text("最大输出不能超过上下文容量。") }
                         .listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))
                     }.themedPage().navigationTitle("添加模型")
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) { SystemToolbarButton("取消", role: .cancel) { addingModel = false } }
                             ToolbarItem(placement: .confirmationAction) {
                                 SystemToolbarButton("保存", role: .confirm) {
-                                    manualError = !ai.providers.addManualModel(connectionID: connectionID, id: manualModel, context: manualContext, output: manualOutput)
+                                    manualError = !ai.providers.addManualModel(
+                                        connectionID: connectionID, id: manualModel, context: manualContext, output: manualOutput)
                                     if !manualError { addingModel = false }
                                 }.disabled(manualModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || manualContext.isEmpty)
                             }
@@ -118,7 +130,12 @@ struct AIConnectionView: View {
                 ai.providers.login(connectionID)
             }
             .onChange(of: addingModel) { _, presented in
-                if !presented { manualModel = ""; manualContext = ""; manualOutput = ""; manualError = false }
+                if !presented {
+                    manualModel = ""
+                    manualContext = ""
+                    manualOutput = ""
+                    manualError = false
+                }
             }
             .background {
                 if let browser {
@@ -129,8 +146,11 @@ struct AIConnectionView: View {
                 }
             }
             .onChange(of: authorizationURL) { _, url in
-                if let url, connection?.authMethod == .chatGPT { browser = AILoginBrowserPage(url: url) }
-                else if url == nil { browser = nil }
+                if let url, connection?.authMethod == .chatGPT {
+                    browser = AILoginBrowserPage(url: url)
+                } else if url == nil {
+                    browser = nil
+                }
             }
             .onChange(of: ai.providers.showingChatGPTWelcome) { _, value in showingChatGPTWelcome = value }
             .onAppear {
@@ -140,7 +160,9 @@ struct AIConnectionView: View {
             .onDisappear { ai.usage.leaveDetail(connectionID, visit: usageVisit) }
             .alert("正在使用你的 ChatGPT 套餐", isPresented: $showingChatGPTWelcome) {
                 Button("知道了") { ai.providers.acknowledgeChatGPTWelcome() }
-            } message: { Text("此连接的 AI 请求使用你的 ChatGPT 套餐，用量与权限由 ChatGPT 管理。") }
+            } message: {
+                Text("此连接的 AI 请求使用你的 ChatGPT 套餐，用量与权限由 ChatGPT 管理。")
+            }
 
     }
     private func identity(_ connection: AIConnection) -> some View {
@@ -151,8 +173,11 @@ struct AIConnectionView: View {
                 HStack {
                     Text(connection.name).font(.title2.weight(.semibold))
                     Spacer(minLength: 8)
-                    Button("修改连接名称", systemImage: "pencil") { name = connection.name; renaming = true }
-                        .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+                    Button("修改连接名称", systemImage: "pencil") {
+                        name = connection.name
+                        renaming = true
+                    }
+                    .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
                 }
                 Text(verbatim: connection.serviceName + " · " + (connection.authMethod == .apiKey ? "API Key" : String(localized: "账户登录")))
                     .font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary))
@@ -187,18 +212,37 @@ struct AIConnectionView: View {
                         Task {
                             let saved = await ai.providers.saveAPIKey(apiKey, for: connectionID)
                             savingKey = false
-                            if saved { apiKey = ""; editingKey = false }
+                            if saved {
+                                apiKey = ""
+                                editingKey = false
+                            }
                         }
-                    } label: { Text("保存 API Key").frame(maxWidth: .infinity).padding(.vertical, 6) }
-                        .buttonStyle(ThemedProminentButtonStyle()).disabled(apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || savingKey).accessibilityIdentifier("saveAIAPIKey")
+                    } label: {
+                        Text("保存 API Key").frame(maxWidth: .infinity).padding(.vertical, 6)
+                    }
+                    .buttonStyle(ThemedProminentButtonStyle()).disabled(
+                        apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || savingKey
+                    ).accessibilityIdentifier("saveAIAPIKey")
                     if savingKey { ProgressView() }
-                    if let error = ai.providers.credentialErrors[connectionID] { Text(verbatim: error).font(.footnote).foregroundStyle(Color(uiColor: theme.destructive)).accessibilityIdentifier("aiAPIKeyWriteError") }
-                    if connected { Button("取消", role: .cancel) { editingKey = false; apiKey = "" } }
+                    if let error = ai.providers.credentialErrors[connectionID] {
+                        Text(verbatim: error).font(.footnote).foregroundStyle(Color(uiColor: theme.destructive)).accessibilityIdentifier(
+                            "aiAPIKeyWriteError")
+                    }
+                    if connected {
+                        Button("取消", role: .cancel) {
+                            editingKey = false
+                            apiKey = ""
+                        }
+                    }
                 } else {
                     Text("API Key 已安全保存").font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary))
                 }
-                if !connected, let error = ai.providers.modelError(connectionID) { Text(error).font(.footnote).foregroundStyle(Color(uiColor: theme.destructive)) }
-            } else { statusContent(connection) }
+                if !connected, let error = ai.providers.modelError(connectionID) {
+                    Text(error).font(.footnote).foregroundStyle(Color(uiColor: theme.destructive))
+                }
+            } else {
+                statusContent(connection)
+            }
             if case .linkOnly(.chatGPT(let url)) = AIUsageAdapter.capability(for: connection), ai.providers.isUsingChatGPTPlan(connection) {
                 Label("正在使用 ChatGPT 套餐", systemImage: "checkmark.shield")
                     .font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary))
@@ -209,7 +253,10 @@ struct AIConnectionView: View {
             ThemedDivider()
             HStack {
                 if connected && !editingKey {
-                    Button(connection.authMethod == .apiKey ? "更换 API Key" : "重新登录", systemImage: connection.authMethod == .apiKey ? "key" : "person.crop.circle.badge.checkmark") {
+                    Button(
+                        connection.authMethod == .apiKey ? "更换 API Key" : "重新登录",
+                        systemImage: connection.authMethod == .apiKey ? "key" : "person.crop.circle.badge.checkmark"
+                    ) {
                         if connection.authMethod == .apiKey { editingKey = true } else { ai.providers.login(connectionID) }
                     }.font(.subheadline).disabled(savingKey || ai.providers.loginConnectionID != nil)
                         .accessibilityIdentifier("replaceAICredential")
@@ -225,7 +272,9 @@ struct AIConnectionView: View {
     @ViewBuilder private func statusContent(_ connection: AIConnection) -> some View {
         switch ai.providers.connectionState(connection) {
         case .signedOut:
-            primary(connection.authMethod == .chatGPT ? "使用 ChatGPT 继续" : "登录账户") { ai.providers.login(connectionID) }.disabled(ai.providers.loginConnectionID != nil).accessibilityIdentifier("loginAIConnection")
+            primary(connection.authMethod == .chatGPT ? "使用 ChatGPT 继续" : "登录账户") { ai.providers.login(connectionID) }.disabled(
+                ai.providers.loginConnectionID != nil
+            ).accessibilityIdentifier("loginAIConnection")
         case .planPermissionRequired:
             Text("你没有允许月读使用 ChatGPT 套餐")
                 .foregroundStyle(Color(uiColor: theme.ink))
@@ -242,16 +291,22 @@ struct AIConnectionView: View {
             VStack(alignment: .leading, spacing: 12) {
                 primary("打开登录页") { if let url = authorizationURL { browser = AILoginBrowserPage(url: url) } }
                 if connection.authMethod == .openrouter {
-                TextField("粘贴授权码", text: $authorizationCode)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .padding(12).background(Color(uiColor: theme.input), in: .rect(cornerRadius: 12))
-                    .accessibilityIdentifier("aiAuthorizationCode")
-                primary("完成授权") {
-                    let code = authorizationCode; authorizationCode = ""
-                    ai.providers.submitAuthorizationCode(code, connectionID: connectionID)
-                }.disabled(authorizationCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                } else { ProgressView("等待授权").tint(Color(uiColor: theme.accent)) }
-                Button("取消登录", role: .cancel) { authorizationCode = ""; ai.providers.cancelLogin(connectionID) }
+                    TextField("粘贴授权码", text: $authorizationCode)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .padding(12).background(Color(uiColor: theme.input), in: .rect(cornerRadius: 12))
+                        .accessibilityIdentifier("aiAuthorizationCode")
+                    primary("完成授权") {
+                        let code = authorizationCode
+                        authorizationCode = ""
+                        ai.providers.submitAuthorizationCode(code, connectionID: connectionID)
+                    }.disabled(authorizationCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                } else {
+                    ProgressView("等待授权").tint(Color(uiColor: theme.accent))
+                }
+                Button("取消登录", role: .cancel) {
+                    authorizationCode = ""
+                    ai.providers.cancelLogin(connectionID)
+                }
             }
         case .loadingModels, .connected:
             EmptyView()
@@ -291,7 +346,9 @@ struct AIConnectionView: View {
         ai.providers.isLoggedIn(connection) || !connection.models.isEmpty || ai.providers.modelError(connection.id) != nil
     }
     private func modelSettings(_ connection: AIConnection) -> some View {
-        let models = AIModelSearch.filter(connection.models.map { ai.providers.model($0.id, in: connection) ?? $0 }, query: modelQuery, connection: connection, ai.providers)
+        let models = AIModelSearch.filter(
+            connection.models.map { ai.providers.model($0.id, in: connection) ?? $0 }, query: modelQuery, connection: connection,
+            ai.providers)
         let enabled = connection.models.filter { ai.providers.isEnabled(modelID: $0.id, in: connection) }.count
         let searching = editingModels || connection.models.count > 12
         return VStack(alignment: .leading, spacing: 10) {
@@ -304,14 +361,22 @@ struct AIConnectionView: View {
                 if editingModels {
                     Menu {
                         let ids = models.map(\.id)
-                        Button(modelQuery.isEmpty ? String(localized: "启用全部") : String(localized: "启用 \(ids.count) 个结果"), systemImage: "checkmark.circle") {
+                        Button(
+                            modelQuery.isEmpty ? String(localized: "启用全部") : String(localized: "启用 \(ids.count) 个结果"),
+                            systemImage: "checkmark.circle"
+                        ) {
                             ai.providers.setModels(ids, enabled: true, connectionID: connectionID)
                         }
-                        Button(modelQuery.isEmpty ? String(localized: "停用全部") : String(localized: "停用 \(ids.count) 个结果"), systemImage: "circle") {
+                        Button(
+                            modelQuery.isEmpty ? String(localized: "停用全部") : String(localized: "停用 \(ids.count) 个结果"), systemImage: "circle"
+                        ) {
                             ai.providers.setModels(ids, enabled: false, connectionID: connectionID)
                         }
-                    } label: { Text("全部") }.disabled(models.isEmpty).frame(minHeight: 44).accessibilityIdentifier("bulkAIModels")
-                    Button("完成") { editingModels = false }.fontWeight(.semibold).frame(minHeight: 44).accessibilityIdentifier("finishEditingAIModels")
+                    } label: {
+                        Text("全部")
+                    }.disabled(models.isEmpty).frame(minHeight: 44).accessibilityIdentifier("bulkAIModels")
+                    Button("完成") { editingModels = false }.fontWeight(.semibold).frame(minHeight: 44).accessibilityIdentifier(
+                        "finishEditingAIModels")
                 } else {
                     if ai.providers.isRefreshing(connectionID) {
                         ProgressView().accessibilityLabel("正在载入模型…").frame(width: 44, height: 44)
@@ -342,8 +407,9 @@ struct AIConnectionView: View {
             }
             LazyVStack(spacing: 0) {
                 if connection.models.isEmpty {
-                    if ai.providers.isRefreshing(connectionID) { ProgressView("正在载入模型…").padding(20) }
-                    else if ai.providers.modelError(connection.id) == nil {
+                    if ai.providers.isRefreshing(connectionID) {
+                        ProgressView("正在载入模型…").padding(20)
+                    } else if ai.providers.modelError(connection.id) == nil {
                         ContentUnavailableView("当前目录未列出模型", systemImage: "sparkles")
                     }
                 } else if models.isEmpty {
@@ -364,8 +430,11 @@ struct AIConnectionView: View {
         let disabled = !ai.providers.isEnabled(modelID: model.id, in: connection)
         let isDefault = ai.providers.defaultTextConnectionID == connection.id && connection.modelID == model.id
         if editingModels {
-            Toggle(isOn: Binding(get: { ai.providers.isEnabled(modelID: model.id, in: connection) },
-                                 set: { ai.providers.setModels([model.id], enabled: $0, connectionID: connection.id) })) {
+            Toggle(
+                isOn: Binding(
+                    get: { ai.providers.isEnabled(modelID: model.id, in: connection) },
+                    set: { ai.providers.setModels([model.id], enabled: $0, connectionID: connection.id) })
+            ) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: model.name)
                     if isDefault { Text("默认对话").font(.caption).foregroundStyle(Color(uiColor: theme.secondary)) }
@@ -373,12 +442,17 @@ struct AIConnectionView: View {
             }.tint(Color(uiColor: theme.accent)).padding(.horizontal, 18).padding(.vertical, 10).frame(minHeight: 44)
                 .accessibilityIdentifier("aiModelEnabled-\(connection.id)-\(model.id)")
         } else {
-            NavigationLink { AIModelDetailView(connectionID: connection.id, modelID: model.id) } label: {
+            NavigationLink {
+                AIModelDetailView(connectionID: connection.id, modelID: model.id)
+            } label: {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(verbatim: model.name)
-                        if model.isListed == false { Text("此连接的目录未列出该型号").font(.caption).foregroundStyle(Color(uiColor: theme.secondary)) }
-                        else if let resolved = ai.providers.model(model.id, in: connection), resolved.capabilities?.text == nil && resolved.capabilities?.imageOutput == nil {
+                        if model.isListed == false {
+                            Text("此连接的目录未列出该型号").font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
+                        } else if let resolved = ai.providers.model(model.id, in: connection),
+                            resolved.capabilities?.text == nil && resolved.capabilities?.imageOutput == nil
+                        {
                             Text("能力资料尚未补齐").font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)

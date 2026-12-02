@@ -1,14 +1,12 @@
-import MoonreadDesign
-import MoonreadLibrary
-import MoonreadData
-import MoonreadDataTypes
-import MoonreadCoreBindings
-import MoonreadAI
-import Foundation
 import CryptoKit
 import Darwin
-
-
+import Foundation
+import MoonreadAI
+import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDataTypes
+import MoonreadDesign
+import MoonreadLibrary
 
 extension Notification.Name {
     static let libraryFilesChanged = Notification.Name("Moonread.libraryFilesChanged")
@@ -40,9 +38,9 @@ extension AppDataService {
     /// Deterministic latency for UI checks; release builds never delay queries.
     nonisolated static func libraryTestLatency() async throws {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--ui-test-slow-library") {
-            try await Task.sleep(for: .seconds(2))
-        }
+            if ProcessInfo.processInfo.arguments.contains("--ui-test-slow-library") {
+                try await Task.sleep(for: .seconds(2))
+            }
         #endif
         try Task.checkCancellation()
     }
@@ -52,7 +50,10 @@ extension AppDataService {
         // Normal cached startup is identical in Debug and Release; isolated
         // fixtures still need full preparation to seed their temporary library.
         if testSession == nil, libraryDirectoryOverride == nil,
-           try indexStore().libraryShelves().contains(where: { $0.builtin }) { return }
+            try indexStore().libraryShelves().contains(where: { $0.builtin })
+        {
+            return
+        }
         try await prepareLibrary(localOnly: true)
     }
     func prepareLibrary(localOnly: Bool = false) async throws {
@@ -65,8 +66,13 @@ extension AppDataService {
         var seededStory: URL?
         var usesFixture = false
         #if DEBUG
-        let arguments = ProcessInfo.processInfo.arguments
-        usesFixture = testSession != nil && ["--ui-test-smoke", "--ui-test-bookshelf", "--ui-test-progressive", "--ui-test-reader-fixture", "--ui-test-onboarding-cloud", "--ui-test-recent-restoration"].contains(where: arguments.contains)
+            let arguments = ProcessInfo.processInfo.arguments
+            usesFixture =
+                testSession != nil
+                && [
+                    "--ui-test-smoke", "--ui-test-bookshelf", "--ui-test-progressive", "--ui-test-reader-fixture",
+                    "--ui-test-onboarding-cloud", "--ui-test-recent-restoration",
+                ].contains(where: arguments.contains)
         #endif
         // A new iCloud device must discover the existing library before
         // seeding a local story that could collide on the first handoff.
@@ -85,39 +91,51 @@ extension AppDataService {
             }
         }
         let bookmark = try url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
-        try core.saveLibraryShelf(id: "builtin", name: "我的书架", bookmark: bookmark, location: cloudLibraryRoot == nil ? "local" : "icloud", builtin: true)
+        try core.saveLibraryShelf(
+            id: "builtin", name: "我的书架", bookmark: bookmark, location: cloudLibraryRoot == nil ? "local" : "icloud", builtin: true)
         if let story = seededStory {
             let values = try story.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
-            try core.scanLibraryShelf(shelfId: "builtin", items: [.init(relativePath: story.lastPathComponent, directory: false, size: UInt64(values.fileSize ?? 0), modified: Int64((values.contentModificationDate?.timeIntervalSince1970 ?? 0) * 1000), needsDownload: false)])
+            try core.scanLibraryShelf(
+                shelfId: "builtin",
+                items: [
+                    .init(
+                        relativePath: story.lastPathComponent, directory: false, size: UInt64(values.fileSize ?? 0),
+                        modified: Int64((values.contentModificationDate?.timeIntervalSince1970 ?? 0) * 1000), needsDownload: false)
+                ])
         }
-        if let story = seededStory, let file = try core.sourceFiles(shelfId: "builtin").first(where: { $0.relativePath == story.lastPathComponent }) {
+        if let story = seededStory,
+            let file = try core.sourceFiles(shelfId: "builtin").first(where: { $0.relativePath == story.lastPathComponent })
+        {
             try core.markExampleFile(file.id)
         }
         #if DEBUG
-        if arguments.contains("--ui-test-store-screenshots") { try await createLocalizedStoreShotFixture(); return }
-        if ReaderSmokeFixture.enabled {
-            try await createSmokeFixture()
-            if arguments.contains("--ui-test-sync-continuation") { try await createContinuationFixture() }
-            try await createShelfRecoveryFixture()
-            return
-        }
-        try importFixture()
-        if arguments.contains("--ui-test-onboarding-local"), testSession != nil {
-            try "第一章 合成\n已存在的本机测试内容。".write(to: url.appendingPathComponent("本机已有合成.txt"), atomically: true, encoding: .utf8)
-            try refreshLibraryShelf("builtin")
-        }
-        if arguments.contains("--ui-test-bookshelf") { try await createLibraryFixture() }
-        if arguments.contains("--ui-test-reader-fixture") { try await createReaderFixture() }
-        if arguments.contains("--ui-test-statistics-fixture") { try await createStatisticsFixture() }
-        if arguments.contains("--ui-test-chapter-catalogue") { try await createChapterCatalogueFixture() }
-        if arguments.contains("--ui-test-recent-restoration") { try await createRecentRestorationFixture() }
+            if arguments.contains("--ui-test-store-screenshots") {
+                try await createLocalizedStoreShotFixture()
+                return
+            }
+            if ReaderSmokeFixture.enabled {
+                try await createSmokeFixture()
+                if arguments.contains("--ui-test-sync-continuation") { try await createContinuationFixture() }
+                try await createShelfRecoveryFixture()
+                return
+            }
+            try importFixture()
+            if arguments.contains("--ui-test-onboarding-local"), testSession != nil {
+                try "第一章 合成\n已存在的本机测试内容。".write(to: url.appendingPathComponent("本机已有合成.txt"), atomically: true, encoding: .utf8)
+                try refreshLibraryShelf("builtin")
+            }
+            if arguments.contains("--ui-test-bookshelf") { try await createLibraryFixture() }
+            if arguments.contains("--ui-test-reader-fixture") { try await createReaderFixture() }
+            if arguments.contains("--ui-test-statistics-fixture") { try await createStatisticsFixture() }
+            if arguments.contains("--ui-test-chapter-catalogue") { try await createChapterCatalogueFixture() }
+            if arguments.contains("--ui-test-recent-restoration") { try await createRecentRestorationFixture() }
         #endif
         if !localOnly { scheduleCloudLibraryUpdate() }
         #if DEBUG
-        if arguments.contains("--ui-test-ai-tasks"), testSession != nil {
-            try createAITaskLibraryFixture()
-            NotificationCenter.default.post(name: .aiTaskFixtureReady, object: nil)
-        }
+            if arguments.contains("--ui-test-ai-tasks"), testSession != nil {
+                try createAITaskLibraryFixture()
+                NotificationCenter.default.post(name: .aiTaskFixtureReady, object: nil)
+            }
         #endif
     }
 
@@ -129,7 +147,8 @@ extension AppDataService {
         let core = try indexStore()
         let existing = try core.sourceFiles(shelfId: "builtin")
         if let id = try core.exampleFileID(),
-           existing.contains(where: { $0.id == id }) {
+            existing.contains(where: { $0.id == id })
+        {
             return try await libraryEntry(id)
         }
         guard existing.isEmpty else { return nil }
@@ -185,9 +204,9 @@ extension AppDataService {
     /// One folder's children for consumers that only need a snapshot.
     func libraryEntries(_ location: LibraryLocation, sort: LibrarySort = .reading) async throws -> [LibraryEntry] {
         #if DEBUG
-        if testSession != nil, ProcessInfo.processInfo.arguments.contains("--ui-test-introduction-directory-failure") {
-            throw CocoaError(.fileReadNoPermission)
-        }
+            if testSession != nil, ProcessInfo.processInfo.arguments.contains("--ui-test-introduction-directory-failure") {
+                throw CocoaError(.fileReadNoPermission)
+            }
         #endif
         return try await fixedFolderEntries(location, sort: sort)
     }
@@ -202,12 +221,15 @@ extension AppDataService {
 
     func hideRecent(_ value: String) async throws {
         let configuration = userCloudConfigurationRevision
-        try await acquireCancellableUserDataOperation(); defer { releaseUserDataOperation() }
+        try await acquireCancellableUserDataOperation()
+        defer { releaseUserDataOperation() }
         try Task.checkCancellation()
         guard configuration == userCloudConfigurationRevision else { throw CancellationError() }
         let index = try relationalUserIndex()
-        let key = if let parsed = try? parseReadingKey(value: value) { serializeReadingKey(key: parsed) }
-            else { try index.resolveBookIdentity(bookId: value).key.storageKey }
+        let key =
+            if let parsed = try? parseReadingKey(value: value) { serializeReadingKey(key: parsed) } else {
+                try index.resolveBookIdentity(bookId: value).key.storageKey
+            }
         try index.hideRecent(key)
         dataChanged()
     }
@@ -225,15 +247,18 @@ extension AppDataService {
         if shelfID == "builtin" { throw LibraryFileError.invalidDestination }
         let id = shelfID ?? UUID().uuidString
         let bookmark = try url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
-        try indexStore().saveLibraryShelf(id: id, name: url.lastPathComponent, bookmark: bookmark,
-                                     location: values.isUbiquitousItem == true ? "icloud" : "external", builtin: false)
+        try indexStore().saveLibraryShelf(
+            id: id, name: url.lastPathComponent, bookmark: bookmark,
+            location: values.isUbiquitousItem == true ? "icloud" : "external", builtin: false)
         return id
     }
 
     func removeLibraryShelf(_ id: String) throws {
         try indexStore().removeLibraryShelf(shelfId: id)
         try? forgetShelfReference(id)
-        indexScanFiles[id] = nil; indexScanRoots[id] = nil; indexScanRevisions[id] = nil
+        indexScanFiles[id] = nil
+        indexScanRoots[id] = nil
+        indexScanRevisions[id] = nil
         libraryScans[id] = nil
         libraryObservers[id]?.stop()
         libraryObservers[id] = nil
@@ -243,9 +268,8 @@ extension AppDataService {
         if libraryDirectoryOverride == nil, testSession == nil { try await prepareLibrary() }
         for shelf in try shelves() {
             try Task.checkCancellation()
-            do { try await scanLibraryShelf(shelf.id) }
-            catch is CancellationError { throw CancellationError() }
-            catch { /* Each shelf keeps its own error and remains retryable. */ }
+            do { try await scanLibraryShelf(shelf.id) } catch is CancellationError { throw CancellationError() } catch
+            { /* Each shelf keeps its own error and remains retryable. */  }
         }
     }
 
@@ -253,10 +277,15 @@ extension AppDataService {
     /// actor: cached entries and the newly opened page remain available.
     @discardableResult
     func scanLibraryShelf(_ id: String) async throws -> Bool {
-        let request = UUID(); libraryScans[id] = request
+        let request = UUID()
+        libraryScans[id] = request
         let task = Task { try await self.performLibraryScan(id, request: request) }
         libraryScanTasks[id] = (request, task)
-        return try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
+        return try await withTaskCancellationHandler {
+            try await task.value
+        } onCancel: {
+            task.cancel()
+        }
     }
 
     func prepareIndexScan(_ id: String) async throws {
@@ -285,9 +314,9 @@ extension AppDataService {
             let cloudItems = shelf.builtin && root == cloudLibraryRoot ? cloudDocumentItems : []
             let items = try await Task.detached(priority: .userInitiated) { [self] in
                 #if DEBUG
-                if ProcessInfo.processInfo.arguments.contains("--ui-test-slow-scan") {
-                    try await Task.sleep(for: .seconds(6))
-                }
+                    if ProcessInfo.processInfo.arguments.contains("--ui-test-slow-scan") {
+                        try await Task.sleep(for: .seconds(6))
+                    }
                 #endif
                 return try scanLibraryDirectory(root, cloudItems: cloudItems)
             }.value
@@ -295,10 +324,11 @@ extension AppDataService {
             guard libraryScans[id] == request else { return false }
             try applyLibraryScan(id, root: root, scan: items)
             return true
-        } catch is CancellationError { throw CancellationError() }
-        catch {
+        } catch is CancellationError { throw CancellationError() } catch {
             if libraryScans[id] == request {
-                indexScanFiles[id] = nil; indexScanRoots[id] = nil; indexScanRevisions[id] = nil
+                indexScanFiles[id] = nil
+                indexScanRoots[id] = nil
+                indexScanRevisions[id] = nil
                 try indexStore().setLibraryShelfError(shelfId: id, message: ReaderMessages.error(error))
             }
             throw error
@@ -343,7 +373,8 @@ extension AppDataService {
                 let access = url.startAccessingSecurityScopedResource()
                 defer { if access { url.stopAccessingSecurityScopedResource() } }
                 let data = try url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
-                try indexStore().saveLibraryShelf(id: shelf.id, name: url.lastPathComponent, bookmark: data, location: shelf.location, builtin: false)
+                try indexStore().saveLibraryShelf(
+                    id: shelf.id, name: url.lastPathComponent, bookmark: data, location: shelf.location, builtin: false)
             }
             return url
         }
@@ -352,7 +383,9 @@ extension AppDataService {
     func refreshLibraryShelf(_ id: String) throws {
         libraryScans[id] = UUID()
         let shelf = try libraryShelf(id), root = try resolveShelf(shelf)
-        try applyLibraryScan(id, root: root, scan: scanLibraryDirectory(root, cloudItems: shelf.builtin && root == cloudLibraryRoot ? cloudDocumentItems : []))
+        try applyLibraryScan(
+            id, root: root,
+            scan: scanLibraryDirectory(root, cloudItems: shelf.builtin && root == cloudLibraryRoot ? cloudDocumentItems : []))
     }
 
     nonisolated private func scanLibraryDirectory(_ root: URL, cloudItems: [CloudDocumentItem] = []) throws -> LibraryScanSnapshot {
@@ -374,8 +407,10 @@ extension AppDataService {
         // coordinated root uses /var. Compare the same filesystem spelling.
         let directory = directory.resolvingSymlinksInPath()
         let prefix = directory.path.hasSuffix("/") ? directory.path : directory.path + "/"
-        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey, .isPackageKey,
-            .fileSizeKey, .contentModificationDateKey, .isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]
+        let keys: Set<URLResourceKey> = [
+            .isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey, .isPackageKey,
+            .fileSizeKey, .contentModificationDateKey, .isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey,
+        ]
         guard try directory.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else { throw LibraryFileError.missingShelf }
         var failedPaths: [String] = [], failures: [String] = []
         func record(_ url: URL, _ error: Error) {
@@ -384,8 +419,15 @@ extension AppDataService {
             failedPaths.append(relative)
             failures.append(url.lastPathComponent + ": " + error.localizedDescription)
         }
-        guard let enumerator = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: Array(keys),
-            options: [.skipsHiddenFiles, .skipsPackageDescendants], errorHandler: { url, error in record(url, error); return true }) else {
+        guard
+            let enumerator = FileManager.default.enumerator(
+                at: directory, includingPropertiesForKeys: Array(keys),
+                options: [.skipsHiddenFiles, .skipsPackageDescendants],
+                errorHandler: { url, error in
+                    record(url, error)
+                    return true
+                })
+        else {
             throw CocoaError(.fileReadNoPermission)
         }
         var result: [ScannedLibraryItem] = []
@@ -393,9 +435,15 @@ extension AppDataService {
         var unknownCloudPaths = Set<Data>()
         for case let file as URL in enumerator {
             let value: URLResourceValues
-            do { value = try file.resourceValues(forKeys: keys) }
-            catch { record(file, error); enumerator.skipDescendants(); continue }
-            if value.isSymbolicLink == true || value.isPackage == true { enumerator.skipDescendants(); continue }
+            do { value = try file.resourceValues(forKeys: keys) } catch {
+                record(file, error)
+                enumerator.skipDescendants()
+                continue
+            }
+            if value.isSymbolicLink == true || value.isPackage == true {
+                enumerator.skipDescendants()
+                continue
+            }
             let folder = value.isDirectory == true
             guard folder || (value.isRegularFile == true && file.pathExtension.lowercased() == "txt") else { continue }
             let path = file.resolvingSymlinksInPath().path
@@ -406,9 +454,12 @@ extension AppDataService {
                 if availability == .stale { staleCloudPaths.insert(Data(relative.utf8)) }
                 if availability == .unknown { unknownCloudPaths.insert(Data(relative.utf8)) }
             }
-            result.append(ScannedLibraryItem(relativePath: relative, directory: folder,
-                size: UInt64(max(0, value.fileSize ?? 0)), modified: Int64((value.contentModificationDate?.timeIntervalSince1970 ?? 0) * 1000),
-                needsDownload: !folder && availability != .current))
+            result.append(
+                ScannedLibraryItem(
+                    relativePath: relative, directory: folder,
+                    size: UInt64(max(0, value.fileSize ?? 0)),
+                    modified: Int64((value.contentModificationDate?.timeIntervalSince1970 ?? 0) * 1000),
+                    needsDownload: !folder && availability != .current))
         }
         var paths = Set(result.map(\.relativePath))
         for item in cloudItems {
@@ -418,8 +469,10 @@ extension AppDataService {
             let relativeBytes = Data(relative.utf8)
             guard !relative.split(separator: "/").contains(where: { $0.hasPrefix(".") }) else { continue }
             if paths.insert(relative).inserted {
-                result.append(ScannedLibraryItem(relativePath: relative, directory: false,
-                    size: item.size, modified: item.modified, needsDownload: item.needsDownload))
+                result.append(
+                    ScannedLibraryItem(
+                        relativePath: relative, directory: false,
+                        size: item.size, modified: item.modified, needsDownload: item.needsDownload))
                 if item.stale { staleCloudPaths.insert(relativeBytes) }
             } else if item.stale && unknownCloudPaths.contains(relativeBytes) {
                 staleCloudPaths.insert(relativeBytes)
@@ -427,8 +480,10 @@ extension AppDataService {
             var parent = (relative as NSString).deletingLastPathComponent
             while !parent.isEmpty {
                 if paths.insert(parent).inserted {
-                    result.append(ScannedLibraryItem(relativePath: parent, directory: true,
-                        size: 0, modified: item.modified, needsDownload: false))
+                    result.append(
+                        ScannedLibraryItem(
+                            relativePath: parent, directory: true,
+                            size: 0, modified: item.modified, needsDownload: false))
                 }
                 parent = (parent as NSString).deletingLastPathComponent
             }
@@ -437,8 +492,9 @@ extension AppDataService {
     }
 
     func applyLibraryScan(_ id: String, root: URL, scan: LibraryScanSnapshot) throws {
-        try indexStore().scanLibraryShelfPartial(shelfId: id, items: scan.items, failedPaths: scan.failedPaths,
-                                                  staleCloudPaths: scan.staleCloudPaths)
+        try indexStore().scanLibraryShelfPartial(
+            shelfId: id, items: scan.items, failedPaths: scan.failedPaths,
+            staleCloudPaths: scan.staleCloudPaths)
         if !scan.failures.isEmpty { try indexStore().setLibraryShelfError(shelfId: id, message: scan.failures.joined(separator: "\n")) }
         observeLibraryRoot(id, root: root)
         scheduleRecentRestoration()
@@ -458,21 +514,26 @@ extension AppDataService {
     }
     private func publishIndexScan(_ id: String, root: URL, items: [ScannedLibraryItem]) {
         let revision = UUID(), files = Set(items.filter { !$0.directory }.map(\.relativePath))
-        indexScanFiles[id] = files; indexScanRoots[id] = root.standardizedFileURL; indexScanRevisions[id] = revision
+        indexScanFiles[id] = files
+        indexScanRoots[id] = root.standardizedFileURL
+        indexScanRevisions[id] = revision
         publishLibraryIndexChange(shelfID: id)
-        NotificationCenter.default.post(name: .libraryIndexScanCommitted, object: LibraryIndexScan(shelfID: id, revision: revision, files: files))
+        NotificationCenter.default.post(
+            name: .libraryIndexScanCommitted, object: LibraryIndexScan(shelfID: id, revision: revision, files: files))
     }
 
     /// The index is already committed. Consumers reread it without triggering
     /// filesystem scans or automatic-index admission for a source-only update.
     func publishLibraryIndexChange(shelfID: String? = nil) {
-        NotificationCenter.default.post(name: .libraryIndexChanged, object: self,
-                                        userInfo: shelfID.map { ["shelfID": $0] })
+        NotificationCenter.default.post(
+            name: .libraryIndexChanged, object: self,
+            userInfo: shelfID.map { ["shelfID": $0] })
     }
 
     func observeLibraryRoot(_ id: String, root: URL) {
         if libraryObservers[id]?.presentedItemURL != root {
-            libraryObservers[id]?.stop(); libraryObservers[id] = LibraryDirectoryObserver(url: root)
+            libraryObservers[id]?.stop()
+            libraryObservers[id] = LibraryDirectoryObserver(url: root)
         }
     }
 
@@ -482,24 +543,34 @@ extension AppDataService {
         return UInt64(status.st_dev)
     }
     nonisolated private static func requirePreparedFile(_ url: URL) throws {
-        var fresh = url; fresh.removeAllCachedResourceValues()
+        var fresh = url
+        fresh.removeAllCachedResourceValues()
         let v = try fresh.resourceValues(forKeys: [.isDirectoryKey, .isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey])
-        guard v.isDirectory == true || v.isUbiquitousItem != true || v.ubiquitousItemDownloadingStatus == .current else { throw AIToolError("needs_preparation") }
+        guard v.isDirectory == true || v.isUbiquitousItem != true || v.ubiquitousItemDownloadingStatus == .current else {
+            throw AIToolError("needs_preparation")
+        }
     }
-    nonisolated private static func aiSnapshot(_ url: URL, location: LibraryLocation,
-                                               fileHash: (URL) throws -> String = CloudDocumentHandoff.bytesHash) throws -> AIFileSnapshot {
+    nonisolated private static func aiSnapshot(
+        _ url: URL, location: LibraryLocation,
+        fileHash: (URL) throws -> String = CloudDocumentHandoff.bytesHash
+    ) throws -> AIFileSnapshot {
         var status = stat()
         guard url.withUnsafeFileSystemRepresentation({ $0.map { Darwin.lstat($0, &status) } ?? -1 }) == 0,
-              [S_IFDIR, S_IFREG].contains(status.st_mode & S_IFMT) else { throw AIToolError("permission_denied") }
-        var fresh = url; fresh.removeAllCachedResourceValues()
+            [S_IFDIR, S_IFREG].contains(status.st_mode & S_IFMT)
+        else { throw AIToolError("permission_denied") }
+        var fresh = url
+        fresh.removeAllCachedResourceValues()
         let resources = try fresh.resourceValues(forKeys: [.isWritableKey, .isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey])
         guard resources.isWritable == true else { throw AIToolError("permission_denied") }
         let directory = status.st_mode & S_IFMT == S_IFDIR
-        guard directory || resources.isUbiquitousItem != true || resources.ubiquitousItemDownloadingStatus == .current else { throw AIToolError("needs_preparation") }
+        guard directory || resources.isUbiquitousItem != true || resources.ubiquitousItemDownloadingStatus == .current else {
+            throw AIToolError("needs_preparation")
+        }
         let hash = directory ? nil : try fileHash(url)
         var root = url
         for _ in location.path.split(separator: "/") { root.deleteLastPathComponent() }
-        return .init(shelfID: location.shelfID, path: location.path, root: root.resolvingSymlinksInPath().path, directory: directory, hash: hash)
+        return .init(
+            shelfID: location.shelfID, path: location.path, root: root.resolvingSymlinksInPath().path, directory: directory, hash: hash)
     }
     nonisolated private static func aiValidateSnapshot(_ url: URL, expected: AIFileSnapshot) throws {
         guard try aiSnapshot(url, location: expected.location) == expected else { throw AIToolError("stale_reference") }
@@ -537,7 +608,11 @@ extension AppDataService {
             }
             try refreshLibraryShelf(parent.shelfID)
             return .init(id: id, stage: .completed)
-        } catch { return .init(id: id, stage: created ? .movedButIndexFailed : .notMoved, message: AIRequestError.message(error), reason: aiFailureReason(error)) }
+        } catch {
+            return .init(
+                id: id, stage: created ? .movedButIndexFailed : .notMoved, message: AIRequestError.message(error),
+                reason: aiFailureReason(error))
+        }
     }
 
     func createLibraryFolder(at location: LibraryLocation, name: String) throws {
@@ -587,14 +662,17 @@ extension AppDataService {
     }
 
     func renameLibraryItem(_ entry: LibraryEntry, name: String, replace: Bool, expected: AIFileSnapshot? = nil) throws {
-        try performLibraryMove(entry, to: entry.parent, name: name, replace: replace,
-                               renameValidation: expected.map(RenameValidation.snapshot) ?? .none)
+        try performLibraryMove(
+            entry, to: entry.parent, name: name, replace: replace,
+            renameValidation: expected.map(RenameValidation.snapshot) ?? .none)
     }
 
     /// Resolve the live file's decoding by raw bytes; the coordinated move then
     /// proves both those bytes and the preview's normalized reading identity.
-    func renameLibraryBook(_ entry: MetadataExchangeFile, name: String, expected key: ReadingKey,
-                           configuration: UUID, deletionToken: UUID?) async throws {
+    func renameLibraryBook(
+        _ entry: MetadataExchangeFile, name: String, expected key: ReadingKey,
+        configuration: UUID, deletionToken: UUID?
+    ) async throws {
         guard configuration == userCloudConfigurationRevision else { throw ReadingDataError.changed }
         guard case .formal(let sha) = key else { throw ReaderError.SourceChanged }
         let snapshot = try aiFileSnapshot(.init(shelfID: entry.shelfId, path: entry.relativePath))
@@ -602,17 +680,21 @@ extension AppDataService {
         let decoding = try await resolveSourceDecoding(rawSHA: hash)
         try Task.checkCancellation()
         guard configuration == userCloudConfigurationRevision,
-              deletionToken == localReadingWriteLease(sha) else { throw ReadingDataError.changed }
+            deletionToken == localReadingWriteLease(sha)
+        else { throw ReadingDataError.changed }
         let current: SourceFileLocation
-        do { current = try indexStore().sourceFileLocation(fileId: entry.id) }
-        catch ReaderError.NotFound { throw ReaderError.SourceChanged }
+        do { current = try indexStore().sourceFileLocation(fileId: entry.id) } catch ReaderError.NotFound {
+            throw ReaderError.SourceChanged
+        }
         guard !current.directory, current.shelfId == entry.shelfId, current.relativePath == entry.relativePath else {
             throw ReaderError.SourceChanged
         }
-        let source = MoveSource(id: entry.id, shelfId: entry.shelfId, relativePath: entry.relativePath,
-                                name: entry.name, directory: false)
-        try performLibraryMove(source, to: .init(shelfID: entry.shelfId, path: entry.parentPath), name: name, replace: false,
-                               renameValidation: .book(key, snapshot: snapshot, decoding: decoding))
+        let source = MoveSource(
+            id: entry.id, shelfId: entry.shelfId, relativePath: entry.relativePath,
+            name: entry.name, directory: false)
+        try performLibraryMove(
+            source, to: .init(shelfID: entry.shelfId, path: entry.parentPath), name: name, replace: false,
+            renameValidation: .book(key, snapshot: snapshot, decoding: decoding))
     }
 
     func moveLibraryItem(_ entry: LibraryEntry, to destination: LibraryLocation, name: String? = nil, replace: Bool) throws {
@@ -627,12 +709,16 @@ extension AppDataService {
         if case ReaderError.SourceChanged = error { return .changed }
         return .other
     }
-    func aiMoveLibraryItem(_ entry: LibraryEntry, to destination: LibraryLocation, name: String, check: AIFileMoveCheck) -> AIFileExecutionResult {
+    func aiMoveLibraryItem(_ entry: LibraryEntry, to destination: LibraryLocation, name: String, check: AIFileMoveCheck)
+        -> AIFileExecutionResult
+    {
         do {
             try performLibraryMove(entry, to: destination, name: name, replace: false, check: check)
             return .init(id: entry.id, stage: .completed)
         } catch let error as AIFileExecutionError {
-            return .init(id: entry.id, stage: error.stage, message: AIRequestError.message(error.underlying), reason: aiFailureReason(error.underlying))
+            return .init(
+                id: entry.id, stage: error.stage, message: AIRequestError.message(error.underlying),
+                reason: aiFailureReason(error.underlying))
         } catch { return .init(id: entry.id, stage: .notMoved, message: AIRequestError.message(error), reason: aiFailureReason(error)) }
     }
     private struct MoveSource {
@@ -643,57 +729,68 @@ extension AppDataService {
         let directory: Bool
         var location: LibraryLocation { .init(shelfID: shelfId, path: relativePath) }
     }
-    private func performLibraryMove(_ entry: LibraryEntry, to destination: LibraryLocation, name: String? = nil, replace: Bool, check: AIFileMoveCheck? = nil, renameValidation: RenameValidation = .none) throws {
-        try performLibraryMove(MoveSource(id: entry.id, shelfId: entry.shelfId, relativePath: entry.relativePath,
-                                         name: entry.name, directory: entry.directory),
-                               to: destination, name: name, replace: replace, check: check, renameValidation: renameValidation)
+    private func performLibraryMove(
+        _ entry: LibraryEntry, to destination: LibraryLocation, name: String? = nil, replace: Bool, check: AIFileMoveCheck? = nil,
+        renameValidation: RenameValidation = .none
+    ) throws {
+        try performLibraryMove(
+            MoveSource(
+                id: entry.id, shelfId: entry.shelfId, relativePath: entry.relativePath,
+                name: entry.name, directory: entry.directory),
+            to: destination, name: name, replace: replace, check: check, renameValidation: renameValidation)
     }
-    private func performLibraryMove(_ entry: MoveSource, to destination: LibraryLocation, name: String?, replace: Bool, check: AIFileMoveCheck? = nil, renameValidation: RenameValidation = .none) throws {
+    private func performLibraryMove(
+        _ entry: MoveSource, to destination: LibraryLocation, name: String?, replace: Bool, check: AIFileMoveCheck? = nil,
+        renameValidation: RenameValidation = .none
+    ) throws {
         var stage: AIFileExecutionStage = .notMoved
         do {
-        let target = try libraryChildPath(parent: destination.path, name: name ?? entry.name)
-        if entry.shelfId == destination.shelfID {
-            if target == entry.relativePath { return }
-            if destination.path == entry.relativePath || destination.path.hasPrefix(entry.relativePath + "/") {
-                throw LibraryFileError.invalidDestination
+            let target = try libraryChildPath(parent: destination.path, name: name ?? entry.name)
+            if entry.shelfId == destination.shelfID {
+                if target == entry.relativePath { return }
+                if destination.path == entry.relativePath || destination.path.hasPrefix(entry.relativePath + "/") {
+                    throw LibraryFileError.invalidDestination
+                }
             }
-        }
-        let children = try indexStore().sourceFiles(shelfId: entry.shelfId)
-        pauseFileImports(Set(children.filter { $0.id == entry.id || $0.relativePath.hasPrefix(entry.relativePath + "/") }.map(\.id)))
-        try withLibraryURL(entry.location) { source in
-            if check != nil || renameValidation.required { try Self.requirePreparedFile(source) }
-            try withLibraryURL(destination) { parent in
-                try LibraryFileOperations.move(
-                    source, into: parent, name: name ?? entry.name, directory: entry.directory, replace: replace,
-                    validate: { from, coordinatedParent in
-                        try renameValidation.validate(from)
-                        if let check {
+            let children = try indexStore().sourceFiles(shelfId: entry.shelfId)
+            pauseFileImports(Set(children.filter { $0.id == entry.id || $0.relativePath.hasPrefix(entry.relativePath + "/") }.map(\.id)))
+            try withLibraryURL(entry.location) { source in
+                if check != nil || renameValidation.required { try Self.requirePreparedFile(source) }
+                try withLibraryURL(destination) { parent in
+                    try LibraryFileOperations.move(
+                        source, into: parent, name: name ?? entry.name, directory: entry.directory, replace: replace,
+                        validate: { from, coordinatedParent in
+                            try renameValidation.validate(from)
+                            if let check {
+                                try Self.aiValidateSnapshot(from, expected: check.source)
+                                try Self.aiValidateSnapshot(from.deletingLastPathComponent(), expected: check.sourceParent)
+                                try Self.aiValidateSnapshot(coordinatedParent, expected: check.destination)
+                            }
+                        },
+                        requiresCopy: { from, coordinatedParent in
+                            check != nil
+                                && (entry.shelfId != destination.shelfID || Self.aiVolume(from) != Self.aiVolume(coordinatedParent))
+                        },
+                        validateCopy: { from, to in
+                            guard let check, let expectedHash = check.source.hash,
+                                try CloudDocumentHandoff.bytesHash(to) == expectedHash
+                            else { throw ReaderError.SourceChanged }
                             try Self.aiValidateSnapshot(from, expected: check.source)
-                            try Self.aiValidateSnapshot(from.deletingLastPathComponent(), expected: check.sourceParent)
-                            try Self.aiValidateSnapshot(coordinatedParent, expected: check.destination)
+                        },
+                        progress: { progress in
+                            stage =
+                                switch progress {
+                                case .uncertain: .uncertain
+                                case .copiedSourceRemains: .copiedSourceRemains
+                                case .moved: .movedButIndexFailed
+                                }
                         }
-                    },
-                    requiresCopy: { from, coordinatedParent in
-                        check != nil && (entry.shelfId != destination.shelfID || Self.aiVolume(from) != Self.aiVolume(coordinatedParent))
-                    },
-                    validateCopy: { from, to in
-                        guard let check, let expectedHash = check.source.hash,
-                              try CloudDocumentHandoff.bytesHash(to) == expectedHash else { throw ReaderError.SourceChanged }
-                        try Self.aiValidateSnapshot(from, expected: check.source)
-                    },
-                    progress: { progress in
-                        stage = switch progress {
-                        case .uncertain: .uncertain
-                        case .copiedSourceRemains: .copiedSourceRemains
-                        case .moved: .movedButIndexFailed
-                        }
-                    }
-                )
+                    )
+                }
             }
-        }
-        try indexStore().relocateLibraryEntry(fileId: entry.id, targetShelf: destination.shelfID, targetPath: target)
-        try refreshLibraryShelf(entry.shelfId)
-        if destination.shelfID != entry.shelfId { try refreshLibraryShelf(destination.shelfID) }
+            try indexStore().relocateLibraryEntry(fileId: entry.id, targetShelf: destination.shelfID, targetPath: target)
+            try refreshLibraryShelf(entry.shelfId)
+            if destination.shelfID != entry.shelfId { try refreshLibraryShelf(destination.shelfID) }
         } catch {
             if check != nil || renameValidation.required { throw AIFileExecutionError(stage: stage, underlying: error) }
             throw error
@@ -704,7 +801,8 @@ extension AppDataService {
     func deleteLibraryItem(_ entry: LibraryEntry, permanently: Bool = false) async throws -> LibraryDeletionResult {
         let current = try indexStore().sourceFileLocation(fileId: entry.id)
         guard current.shelfId == entry.shelfId, current.relativePath == entry.relativePath,
-              !entry.relativePath.isEmpty else { throw LibraryFileError.invalidDestination }
+            !entry.relativePath.isEmpty
+        else { throw LibraryFileError.invalidDestination }
         let root = try resolveShelf(libraryShelf(entry.shelfId))
         let children = try indexStore().sourceFiles(shelfId: entry.shelfId)
         pauseFileImports(Set(children.filter { $0.id == entry.id || $0.relativePath.hasPrefix(entry.relativePath + "/") }.map(\.id)))
@@ -719,8 +817,7 @@ extension AppDataService {
             guard try shelves().contains(where: { $0.id == entry.shelfId }) else { return .init() }
             try await scanLibraryShelf(entry.shelfId)
             return .init()
-        }
-        catch { return .init(refreshError: error) }
+        } catch { return .init(refreshError: error) }
     }
 
     /// Copy original bytes into the built-in directory, using a staging sibling
@@ -734,9 +831,14 @@ extension AppDataService {
         try withLibraryURL(destination) { parent in
             try LibraryFileOperations.copyForImport(source, into: parent, name: name, replace: replace)
         }
-        if cloudLibraryRoot == nil { cloudLibraryCheckNeeded = true; cloudLibraryRetryAfterImport = true }
+        if cloudLibraryRoot == nil {
+            cloudLibraryCheckNeeded = true
+            cloudLibraryRetryAfterImport = true
+        }
         try refreshLibraryShelf("builtin")
-        guard let entry = try indexStore().sourceFiles(shelfId: destination.shelfID).first(where: { $0.relativePath == relative }) else { throw ReaderError.NotFound }
+        guard let entry = try indexStore().sourceFiles(shelfId: destination.shelfID).first(where: { $0.relativePath == relative }) else {
+            throw ReaderError.NotFound
+        }
         return entry.id
     }
 
@@ -746,20 +848,24 @@ extension AppDataService {
     }
 
     func copyToBuiltin(_ entry: LibraryEntry, replace: Bool) async throws -> LibraryEntry {
-        let id = try withLibraryURL(entry.location) { try receiveLibraryFileID($0, at: LibraryLocation(shelfID: "builtin"), replace: replace) }
+        let id = try withLibraryURL(entry.location) {
+            try receiveLibraryFileID($0, at: LibraryLocation(shelfID: "builtin"), replace: replace)
+        }
         return try await libraryEntry(id)
     }
 
     func exportLibraryFiles(_ entries: [LibraryEntry]) throws -> ShareFiles {
-        try ShareFiles { directory in try entries.map { entry in
-            let targetDirectory = directory.appendingPathComponent(entry.id)
-            try FileManager.default.createDirectory(at: targetDirectory, withIntermediateDirectories: true)
-            let target = targetDirectory.appendingPathComponent(entry.name)
-            try withLibraryURL(entry.location) { url in
-                try LibraryFileOperations.read(url) { try FileManager.default.copyItem(at: $0, to: target) }
+        try ShareFiles { directory in
+            try entries.map { entry in
+                let targetDirectory = directory.appendingPathComponent(entry.id)
+                try FileManager.default.createDirectory(at: targetDirectory, withIntermediateDirectories: true)
+                let target = targetDirectory.appendingPathComponent(entry.name)
+                try withLibraryURL(entry.location) { url in
+                    try LibraryFileOperations.read(url) { try FileManager.default.copyItem(at: $0, to: target) }
+                }
+                return target
             }
-            return target
-        } }
+        }
     }
 
     private func withLibraryURL<T>(_ location: LibraryLocation, operation: (URL) throws -> T) throws -> T {
@@ -768,6 +874,5 @@ extension AppDataService {
         defer { if access { root.stopAccessingSecurityScopedResource() } }
         return try operation(LibraryFileOperations.url(location, root: root))
     }
-
 
 }

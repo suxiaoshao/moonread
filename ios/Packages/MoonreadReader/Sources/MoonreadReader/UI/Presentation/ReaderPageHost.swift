@@ -67,8 +67,10 @@ public struct ReaderPassageContext {
     let title: (ThemePalette) -> String
     let choose: (ReaderPaletteSource) -> Void
 
-    public init(selected: ReaderPaletteSource, palettes: [ThemePalette], title: @escaping (ThemePalette) -> String,
-                choose: @escaping (ReaderPaletteSource) -> Void) {
+    public init(
+        selected: ReaderPaletteSource, palettes: [ThemePalette], title: @escaping (ThemePalette) -> String,
+        choose: @escaping (ReaderPaletteSource) -> Void
+    ) {
         self.selected = selected
         self.palettes = palettes
         self.title = title

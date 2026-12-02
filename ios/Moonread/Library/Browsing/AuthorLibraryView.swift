@@ -2,8 +2,8 @@ import Combine
 import MoonreadCoreBindings
 import MoonreadDataTypes
 import MoonreadDesign
-import MoonreadStatistics
 import MoonreadLibrary
+import MoonreadStatistics
 import SwiftUI
 
 struct AuthorLibraryView: View {
@@ -29,7 +29,8 @@ struct AuthorLibraryView: View {
     private var works: [LibraryEntry] { results.entries }
     private var statisticsRequest: StatisticsRequest {
         let keys = Set(works.compactMap { $0.readingIdentity?.formalSHA256 })
-        return .init(bounds: StatisticsWindow.all.bounds(today: today), target: keys.isEmpty ? nil : .books(keys), revision: statistics.revision)
+        return .init(
+            bounds: StatisticsWindow.all.bounds(today: today), target: keys.isEmpty ? nil : .books(keys), revision: statistics.revision)
     }
 
     private struct StatisticsRequest: Hashable {
@@ -38,13 +39,14 @@ struct AuthorLibraryView: View {
         let revision: UInt64
     }
 
-
     var body: some View {
         let request = statisticsRequest
-        AuthorLibraryPage(credit: credit, layout: $model.layout, processingFiles: model.processingFiles,
-                          results: results, readingSummary: readingSummary(request),
-                          observeWorks: { await $0.observeLibrary($1, service: model.service) },
-                          openFilter: { host.navigate(.search(.init(seeds: [.author(credit.name)])), in: model) }) { sections in
+        AuthorLibraryPage(
+            credit: credit, layout: $model.layout, processingFiles: model.processingFiles,
+            results: results, readingSummary: readingSummary(request),
+            observeWorks: { await $0.observeLibrary($1, service: model.service) },
+            openFilter: { host.navigate(.search(.init(seeds: [.author(credit.name)])), in: model) }
+        ) { sections in
             HostedLibraryCollection(model: model, host: host, sections: sections, accessibilityID: "authorWorks")
         }
         .task(id: request) {
@@ -52,7 +54,9 @@ struct AuthorLibraryView: View {
         }
         .onChange(of: scenePhase) { _, phase in if phase == .active { refreshToday() } }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in refreshToday() }
-        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange).receive(on: DispatchQueue.main)) { _ in refreshToday() }
+        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange).receive(on: DispatchQueue.main)) { _ in
+            refreshToday()
+        }
     }
 
     private func refreshToday() { today = StatisticsDates.day(StatisticsClock.now) }
@@ -84,9 +88,13 @@ struct AuthorLibraryView: View {
                 .foregroundStyle(Color(uiColor: theme.secondary))
                 .accessibilityIdentifier("authorReadingSummary")
             if let mostRecent = overview.books.first(where: { $0.lastFormalMs > 0 }),
-               let entry = works.first(where: { $0.readingKey == mostRecent.contentKey.storageKey }) {
-                Button { host.open(entry, in: model) } label: {
-                    let layout = dynamicTypeSize.isAccessibilitySize
+                let entry = works.first(where: { $0.readingKey == mostRecent.contentKey.storageKey })
+            {
+                Button {
+                    host.open(entry, in: model)
+                } label: {
+                    let layout =
+                        dynamicTypeSize.isAccessibilitySize
                         ? AnyLayout(VStackLayout(alignment: .leading))
                         : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
                     let arrow = Text(Image(systemName: "chevron.right")).font(.caption.weight(.semibold))

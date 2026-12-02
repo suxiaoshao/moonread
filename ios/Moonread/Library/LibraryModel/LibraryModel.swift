@@ -1,9 +1,9 @@
-import MoonreadSearchText
-import MoonreadData
-import MoonreadLibrary
-import MoonreadDesign
-import MoonreadDataTypes
 import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDataTypes
+import MoonreadDesign
+import MoonreadLibrary
+import MoonreadSearchText
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -18,10 +18,11 @@ final class LibraryModel {
     }
     var homeSections: LibraryHomeSections {
         didSet {
-            defaults.set([
-                "visible": homeSections.visible.map(\.rawValue),
-                "hidden": homeSections.hidden.map(\.rawValue),
-            ], forKey: homeSectionsKey)
+            defaults.set(
+                [
+                    "visible": homeSections.visible.map(\.rawValue),
+                    "hidden": homeSections.hidden.map(\.rawValue),
+                ], forKey: homeSectionsKey)
         }
     }
     private let homeSectionsKey: String
@@ -39,7 +40,10 @@ final class LibraryModel {
     }
     var homeReady = false
     var hasUserImportedBooks = false
-    var showsImportTip: Bool { Onboarding.shared.enabled && !Onboarding.shared.imported && !hasUserImportedBooks && homeReady && (builtinDiscovery == .notRequired || adoptedDiscoveryRevision == discoveryRevision) }
+    var showsImportTip: Bool {
+        Onboarding.shared.enabled && !Onboarding.shared.imported && !hasUserImportedBooks && homeReady
+            && (builtinDiscovery == .notRequired || adoptedDiscoveryRevision == discoveryRevision)
+    }
     var homeRequest = UUID()
     private(set) var changingUserScope = false
     var automaticRefreshDeferred = false
@@ -73,7 +77,8 @@ final class LibraryModel {
     }
     func finishImportOpening() {
         guard indexPrompt == nil, deferredIndexPrompt == nil, sheet == nil,
-              let entry = importedBookToOpen else { return }
+            let entry = importedBookToOpen
+        else { return }
         guard let work = fileWork else { return }
         work.stage = .finished(.completed)
         open(entry)
@@ -81,12 +86,20 @@ final class LibraryModel {
     }
     func offerIndex(_ shelfID: String) async {
         guard let inventory = try? await service.identityInventory(shelfID), !inventory.local.isEmpty else { return }
-        if fullIndex.automatic { pendingIndexScans.insert(shelfID); await coordinatePendingIndexes() }
-        else if (shell.path.last?.isReader == true && importedBookToOpen == nil) || sheet != nil { deferredIndexPrompt = inventory }
-        else { indexPrompt = inventory }
+        if fullIndex.automatic {
+            pendingIndexScans.insert(shelfID)
+            await coordinatePendingIndexes()
+        } else if (shell.path.last?.isReader == true && importedBookToOpen == nil) || sheet != nil {
+            deferredIndexPrompt = inventory
+        } else {
+            indexPrompt = inventory
+        }
     }
     func showDeferredIndexPrompt() {
-        if shell.path.last?.isReader != true || importedBookToOpen != nil, sheet == nil, let prompt = deferredIndexPrompt { deferredIndexPrompt = nil; indexPrompt = prompt }
+        if shell.path.last?.isReader != true || importedBookToOpen != nil, sheet == nil, let prompt = deferredIndexPrompt {
+            deferredIndexPrompt = nil
+            indexPrompt = prompt
+        }
     }
     var sheet: LibrarySheet?
     private(set) var filePicker: LibraryFilePicker?
@@ -157,28 +170,33 @@ final class LibraryModel {
     private let scanShelf: @Sendable (String) async throws -> Void
     let refreshLibrary: @Sendable () async throws -> Void
 
-
-    init(service: AppDataService = .shared, fullIndex: FullIndexController? = nil,
-         prepareLibrary: (@Sendable () async throws -> Void)? = nil,
-         scanShelf: (@Sendable (String) async throws -> Void)? = nil,
-         refreshLibrary: (@Sendable () async throws -> Void)? = nil,
-         fileMutationReload: (@Sendable () async throws -> Void)? = nil,
-         lookupDropEntry: (@MainActor (String) async throws -> LibraryEntry)? = nil,
-         defaults: UserDefaults = .standard,
-         cloudDiscoveryRequired: Bool? = nil,
-         cloudDiscoverySource: any CloudDiscoverySource = CloudDocumentQuery.shared,
-         waitForDiscoveryTimeout: @escaping @Sendable () async throws -> Void = { try await Task.sleep(for: .seconds(15)) },
-         adoptCloudDocuments: (@Sendable ([CloudDocumentItem]) async throws -> Void)? = nil) {
+    init(
+        service: AppDataService = .shared, fullIndex: FullIndexController? = nil,
+        prepareLibrary: (@Sendable () async throws -> Void)? = nil,
+        scanShelf: (@Sendable (String) async throws -> Void)? = nil,
+        refreshLibrary: (@Sendable () async throws -> Void)? = nil,
+        fileMutationReload: (@Sendable () async throws -> Void)? = nil,
+        lookupDropEntry: (@MainActor (String) async throws -> LibraryEntry)? = nil,
+        defaults: UserDefaults = .standard,
+        cloudDiscoveryRequired: Bool? = nil,
+        cloudDiscoverySource: any CloudDiscoverySource = CloudDocumentQuery.shared,
+        waitForDiscoveryTimeout: @escaping @Sendable () async throws -> Void = { try await Task.sleep(for: .seconds(15)) },
+        adoptCloudDocuments: (@Sendable ([CloudDocumentItem]) async throws -> Void)? = nil
+    ) {
         self.cloudDiscoverySource = cloudDiscoverySource
         self.waitForDiscoveryTimeout = waitForDiscoveryTimeout
         requiresCloudDiscovery = { cloudDiscoveryRequired ?? Self.deviceNeedsCloudDiscovery }
         builtinDiscovery = requiresCloudDiscovery() ? .discovering : .notRequired
-        self.adoptCloudDocuments = adoptCloudDocuments ?? { items in
-            #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--ui-test-onboarding-cloud") { try await service.prepareOnboardingCloudFixture(); return }
-            #endif
-            try await service.adoptCloudDiscovery(items)
-        }
+        self.adoptCloudDocuments =
+            adoptCloudDocuments ?? { items in
+                #if DEBUG
+                    if ProcessInfo.processInfo.arguments.contains("--ui-test-onboarding-cloud") {
+                        try await service.prepareOnboardingCloudFixture()
+                        return
+                    }
+                #endif
+                try await service.adoptCloudDiscovery(items)
+            }
         self.service = service
         recentReading = RecentReadingStore(service: service)
         savedFilters = SavedFilters(service: service)
@@ -191,17 +209,18 @@ final class LibraryModel {
         self.scanShelf = scanShelf ?? { try await service.scanLibraryShelf($0) }
         self.refreshLibrary = refreshLibrary ?? { try await service.refreshLibrary() }
         #if DEBUG
-        let arguments = ProcessInfo.processInfo.arguments
-        let session = arguments.firstIndex(of: "--ui-test-session").flatMap {
-            arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil
-        }
+            let arguments = ProcessInfo.processInfo.arguments
+            let session = arguments.firstIndex(of: "--ui-test-session").flatMap {
+                arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil
+            }
         #else
-        let session: String? = nil
+            let session: String? = nil
         #endif
         homeSectionsKey = "Moonread.homeSections.\(session ?? "device")"
         let homePreference = defaults.dictionary(forKey: homeSectionsKey)
-        homeSections = .init(visible: homePreference?["visible"] as? [String] ?? [],
-                             hidden: homePreference?["hidden"] as? [String] ?? [])
+        homeSections = .init(
+            visible: homePreference?["visible"] as? [String] ?? [],
+            hidden: homePreference?["hidden"] as? [String] ?? [])
         layoutKey = "Moonread.libraryLayout.\(session ?? "device")"
         layout = defaults.string(forKey: layoutKey).flatMap(LibraryLayout.init(rawValue:)) ?? .grid
         groupingKey = "Moonread.libraryGrouping.\(session ?? "device")"
@@ -210,7 +229,11 @@ final class LibraryModel {
 
     private static var deviceNeedsCloudDiscovery: Bool {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--ui-testing"), ProcessInfo.processInfo.arguments.contains("--ui-test-onboarding-cloud") { return true }
+            if ProcessInfo.processInfo.arguments.contains("--ui-testing"),
+                ProcessInfo.processInfo.arguments.contains("--ui-test-onboarding-cloud")
+            {
+                return true
+            }
         #endif
         return CloudConfiguration.availableInBuild && FileManager.default.ubiquityIdentityToken != nil
     }
@@ -226,7 +249,8 @@ final class LibraryModel {
         try Task.checkCancellation()
         for request in systemImports { request.files.forEach { $0.finish() } }
         systemImports.removeAll()
-        cancelFilePicker(); cancelFileWork()
+        cancelFilePicker()
+        cancelFileWork()
         if fullIndex.shelfID != nil { fullIndex.cancel() }
         await MetadataExchangeModel.shared.prepareUserScopeChange()
         await waitForFileWork()
@@ -237,8 +261,13 @@ final class LibraryModel {
     func finishUserScopeChange(rebound: Bool) {
         if rebound {
             savedFilters.rebind()
-            shell.libraryPath = []; shell.statisticsPath = []; shell.searchPath = []; shell.settingsNavigation.path = []
-            sheet = nil; indexPrompt = nil; deferredIndexPrompt = nil
+            shell.libraryPath = []
+            shell.statisticsPath = []
+            shell.searchPath = []
+            shell.settingsNavigation.path = []
+            sheet = nil
+            indexPrompt = nil
+            deferredIndexPrompt = nil
             releaseImportFailures()
             MetadataExchangeModel.shared.invalidateUserScope()
         }
@@ -246,11 +275,16 @@ final class LibraryModel {
         systemReading.finishUserScopeChange()
     }
     func chooseFiles(_ picker: LibraryFilePicker) {
-        guard canAcceptFileWork else { _ = rejectFileWork(); return }
-        filePicker = picker; filePickerPresented = true
+        guard canAcceptFileWork else {
+            _ = rejectFileWork()
+            return
+        }
+        filePicker = picker
+        filePickerPresented = true
     }
     func cancelFilePicker() {
-        filePickerPresented = false; filePicker = nil
+        filePickerPresented = false
+        filePicker = nil
         if Onboarding.shared.completed { Task { await receiveSharedInbox() } }
     }
     func completeFilePicker(_ result: Result<[URL], Error>) {
@@ -281,24 +315,29 @@ final class LibraryModel {
         launch(work) {
             defer { access.finish() }
             let id: String
-            if let reference, let scope { id = try await self.service.registerRecoveredShelf(url, reference: reference, scope: scope) }
-            else {
+            if let reference, let scope {
+                id = try await self.service.registerRecoveredShelf(url, reference: reference, scope: scope)
+            } else {
                 id = try await self.service.registerLibraryShelf(url, replacing: replacing)
                 if replacing != nil { try? await self.service.requestShelfRecoveryGuidance(id) }
             }
             try await self.reload()
             if self.shell.selectedTab == tab, self.shell.path == origin { self.shell.path.append(.folder(LibraryLocation(shelfID: id))) }
-            let request = UUID(); self.shelfScans[id] = request
+            let request = UUID()
+            self.shelfScans[id] = request
             work.stage = .finished(.completed)
             self.finish(work)
             // Registration is owned; the subsequent scan has its existing page feedback.
             Task {
                 defer { if self.shelfScans[id] == request { self.shelfScans[id] = nil } }
                 do {
-                    try await self.scanShelf(id); try await self.reload()
+                    try await self.scanShelf(id)
+                    try await self.reload()
                     if reference == nil && replacing == nil { await self.offerIndex(id) }
+                } catch {
+                    try? await self.reload()
+                    self.error = ReaderMessages.error(error)
                 }
-                catch { try? await self.reload(); self.error = ReaderMessages.error(error) }
             }
         }
         return true
@@ -306,7 +345,10 @@ final class LibraryModel {
     @discardableResult
     func removeShelf(_ shelf: LibraryShelf) -> Bool {
         guard let work = acquire(.shelf) else { return rejectFileWork() }
-        launch(work) { try await self.service.removeLibraryShelf(shelf.id); try await self.reload() }
+        launch(work) {
+            try await self.service.removeLibraryShelf(shelf.id)
+            try await self.reload()
+        }
         return true
     }
     /// Opens a result in the current tab's stack, or through a host's own `push`

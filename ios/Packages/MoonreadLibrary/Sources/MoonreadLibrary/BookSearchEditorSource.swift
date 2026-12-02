@@ -12,11 +12,17 @@ public struct BookSearchEditorSource {
     let untaggedCount: () async throws -> Int
     let describeError: (Error) -> String
 
-    public init(shelfTitle: @escaping (String) -> String, shelves: @escaping () -> [LibraryShelf],
-                metadataOptions: @escaping () async throws -> AsyncThrowingStream<LibraryMetadataOptions, Error>,
-                accountChanges: AnyPublisher<Notification, Never>, untaggedCount: @escaping () async throws -> Int,
-                describeError: @escaping (Error) -> String) {
-        self.shelfTitle = shelfTitle; self.shelves = shelves; self.metadataOptions = metadataOptions
-        self.accountChanges = accountChanges; self.untaggedCount = untaggedCount; self.describeError = describeError
+    public init(
+        shelfTitle: @escaping (String) -> String, shelves: @escaping () -> [LibraryShelf],
+        metadataOptions: @escaping () async throws -> AsyncThrowingStream<LibraryMetadataOptions, Error>,
+        accountChanges: AnyPublisher<Notification, Never>, untaggedCount: @escaping () async throws -> Int,
+        describeError: @escaping (Error) -> String
+    ) {
+        self.shelfTitle = shelfTitle
+        self.shelves = shelves
+        self.metadataOptions = metadataOptions
+        self.accountChanges = accountChanges
+        self.untaggedCount = untaggedCount
+        self.describeError = describeError
     }
 }

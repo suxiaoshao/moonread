@@ -1,8 +1,8 @@
-import MoonreadDesign
 import Combine
+import MarkdownView
+import MoonreadDesign
 import SwiftUI
 import UIKit
-import MarkdownView
 
 public typealias AIMessageRowRenderer = @MainActor (String, @escaping AIProcessExpansionHandler) -> AnyView
 
@@ -31,11 +31,13 @@ public struct AIMessageList: UIViewControllerRepresentable {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.moonreadReduceMotion) private var reduceMotion
 
-    public init(rows: [AIMessageViewportRow], presentation: AIMessagePresentation, background: UIColor,
-                bottomInset: CGFloat, request: AIMessageListRequest, highlightedTurn: String?, atBottom: Binding<Bool>,
-                dismissKeyboard: @escaping () -> Void, toggleProcess: @escaping AIProcessExpansionHandler,
-                replyFeedback: @escaping (String) -> (text: String, present: (UIViewController, ThemeSurface) -> Void)?,
-                content: @escaping AIMessageRowRenderer) {
+    public init(
+        rows: [AIMessageViewportRow], presentation: AIMessagePresentation, background: UIColor,
+        bottomInset: CGFloat, request: AIMessageListRequest, highlightedTurn: String?, atBottom: Binding<Bool>,
+        dismissKeyboard: @escaping () -> Void, toggleProcess: @escaping AIProcessExpansionHandler,
+        replyFeedback: @escaping (String) -> (text: String, present: (UIViewController, ThemeSurface) -> Void)?,
+        content: @escaping AIMessageRowRenderer
+    ) {
         self.rows = rows
         self.presentation = presentation
         self.background = background
@@ -57,8 +59,10 @@ public struct AIMessageList: UIViewControllerRepresentable {
         controller.replyFeedback = replyFeedback
         controller.reportBottom = { atBottom = $0 }
         controller.dismissKeyboard = dismissKeyboard
-        controller.update(rows: rows, render: content, background: background, bottomInset: bottomInset,
-                          request: request, appearance: .init(theme: theme, typeSize: typeSize, highlightedTurn: highlightedTurn, reduceMotion: reduceMotion))
+        controller.update(
+            rows: rows, render: content, background: background, bottomInset: bottomInset,
+            request: request,
+            appearance: .init(theme: theme, typeSize: typeSize, highlightedTurn: highlightedTurn, reduceMotion: reduceMotion))
     }
 }
 
@@ -75,7 +79,10 @@ private final class AIAnchoredTableView: UITableView {
     var afterLayout: (() -> Void)?
     private(set) var performingLayout = false
     override func layoutSubviews() {
-        guard !performingLayout else { super.layoutSubviews(); return }
+        guard !performingLayout else {
+            super.layoutSubviews()
+            return
+        }
         performingLayout = true
         beforeLayout?()
         super.layoutSubviews()
@@ -93,13 +100,20 @@ private final class AIHostedMessageCell: UITableViewCell {
     private(set) var rowID: String?
     private(set) var retainsToolGroupChildren = false
     var processToggleLabelFrame: CGRect?
-    func configure(_ content: AnyView, row: AIMessageViewportRow, height: CGFloat, parent: UIViewController,
-                   retainingToolGroupChildren: Bool = false) {
-        if rowID != row.id { processToggleLabelFrame = nil; rowID = row.id }
+    func configure(
+        _ content: AnyView, row: AIMessageViewportRow, height: CGFloat, parent: UIViewController,
+        retainingToolGroupChildren: Bool = false
+    ) {
+        if rowID != row.id {
+            processToggleLabelFrame = nil
+            rowID = row.id
+        }
         retainsToolGroupChildren = retainingToolGroupChildren
-        self.height = height; parentController = parent
-        if let host { host.rootView = content }
-        else {
+        self.height = height
+        parentController = parent
+        if let host {
+            host.rootView = content
+        } else {
             let host = UIHostingController(rootView: content)
             host.safeAreaRegions = []
             host.view.backgroundColor = .clear
@@ -108,7 +122,8 @@ private final class AIHostedMessageCell: UITableViewCell {
         }
         contentView.clipsToBounds = true
         attachHost()
-        setNeedsLayout(); layoutIfNeeded()
+        setNeedsLayout()
+        layoutIfNeeded()
     }
     override func prepareForReuse() {
         super.prepareForReuse()
@@ -122,13 +137,17 @@ private final class AIHostedMessageCell: UITableViewCell {
     }
     private func attachHost() {
         guard window != nil, let host, host.parent == nil, let parentController else { return }
-        parentController.addChild(host); host.didMove(toParent: parentController)
+        parentController.addChild(host)
+        host.didMove(toParent: parentController)
     }
     override func didMoveToWindow() {
         super.didMoveToWindow()
         if window == nil, let host, host.parent != nil {
-            host.willMove(toParent: nil); host.removeFromParent()
-        } else { attachHost() }
+            host.willMove(toParent: nil)
+            host.removeFromParent()
+        } else {
+            attachHost()
+        }
     }
     override func layoutSubviews() {
         super.layoutSubviews()
@@ -142,13 +161,19 @@ private final class AIHostedMessageCell: UITableViewCell {
 @MainActor private final class AIStreamFrameTarget: NSObject {
     weak var owner: AIMessageListController?
     @objc func tick(_ link: CADisplayLink) {
-        guard let owner else { link.invalidate(); return }
+        guard let owner else {
+            link.invalidate()
+            return
+        }
         owner.streamFrame(link)
     }
 }
 
 final class AIMessageListController: UITableViewController, UIGestureRecognizerDelegate {
-    private struct Anchor { let id: String; let offset: CGFloat }
+    private struct Anchor {
+        let id: String
+        let offset: CGFloat
+    }
     private var render: AIMessageRowRenderer?
     weak var presentation: AIMessagePresentation?
     var toggleProcess: AIProcessExpansionHandler?
@@ -187,27 +212,39 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
     private var reducedMotion: Bool { (appearance?.reduceMotion ?? false) || UIAccessibility.isReduceMotionEnabled }
 
     override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated); streamVisible = true
+        super.viewDidAppear(animated)
+        streamVisible = true
     }
     override func viewWillDisappear(_ animated: Bool) {
-        super.viewWillDisappear(animated); finishStreamPresentation()
+        super.viewWillDisappear(animated)
+        finishStreamPresentation()
     }
     private func finishStreamPresentation() {
-        streamVisible = false; presentation?.streamDisplay.flush(); replayDisplay?()
-        stopStreamClock(); presentation?.streamDisplay.reset()
+        streamVisible = false
+        presentation?.streamDisplay.flush()
+        replayDisplay?()
+        stopStreamClock()
+        presentation?.streamDisplay.reset()
     }
     private var lifecycleNotifications: [AnyCancellable] = []
     private func streamBackgrounded() { finishStreamPresentation() }
     private func streamForegrounded() { streamVisible = viewIfLoaded?.window != nil }
     private func startStreamClock() {
         guard streamLink == nil, streamVisible else { return }
-        let target = AIStreamFrameTarget(); target.owner = self; streamTarget = target
+        let target = AIStreamFrameTarget()
+        target.owner = self
+        streamTarget = target
         let link = CADisplayLink(target: target, selector: #selector(AIStreamFrameTarget.tick(_:)))
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
-        streamLink = link; scrollTime = CACurrentMediaTime(); link.add(to: .main, forMode: .common)
+        streamLink = link
+        scrollTime = CACurrentMediaTime()
+        link.add(to: .main, forMode: .common)
     }
     private func stopStreamClock() {
-        streamLink?.invalidate(); streamLink = nil; streamTarget = nil; scrollVelocity = 0
+        streamLink?.invalidate()
+        streamLink = nil
+        streamTarget = nil
+        scrollVelocity = 0
     }
     fileprivate func streamFrame(_ link: CADisplayLink) {
         let now = link.timestamp
@@ -239,14 +276,19 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
     private func followBottom() {
         if smoothFollowing && streamVisible && !reducedMotion {
             if bottomGap > 0.25 { startStreamClock() }
-        } else { move(to: bottomOffset) }
+        } else {
+            move(to: bottomOffset)
+        }
     }
 
     private var anchoredTable: AIAnchoredTableView { tableView as! AIAnchoredTableView }
 
-    override func tableView(_ tableView: UITableView, contextMenuConfigurationForRowAt indexPath: IndexPath, point: CGPoint) -> UIContextMenuConfiguration? {
+    override func tableView(_ tableView: UITableView, contextMenuConfigurationForRowAt indexPath: IndexPath, point: CGPoint)
+        -> UIContextMenuConfiguration?
+    {
         guard let id = source.itemIdentifier(for: indexPath),
-              let feedback = replyFeedback?(id), let appearance, let window = tableView.window else { return nil }
+            let feedback = replyFeedback?(id), let appearance, let window = tableView.window
+        else { return nil }
         let theme = appearance.theme
         let traits = traitCollection
         let markdown = appearance.markdownTheme(traits: traits)
@@ -254,15 +296,20 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
         var available = window.bounds.inset(by: window.safeAreaInsets).size
         available.width = min(available.width, tableView.bounds.width)
         let previewSize = available
-        return UIContextMenuConfiguration(identifier: id as NSString, previewProvider: {
-            AIReplyPreviewController(text: feedback.text, theme: markdown, background: background, availableSize: previewSize)
-        }) { [weak self] _ in
+        return UIContextMenuConfiguration(
+            identifier: id as NSString,
+            previewProvider: {
+                AIReplyPreviewController(text: feedback.text, theme: markdown, background: background, availableSize: previewSize)
+            }
+        ) { [weak self] _ in
             UIMenu(children: [
-                UIAction(title: String(localized: "复制回复"), image: UIImage(systemName: "doc.on.doc")) { _ in UIPasteboard.general.string = feedback.text },
+                UIAction(title: String(localized: "复制回复"), image: UIImage(systemName: "doc.on.doc")) { _ in
+                    UIPasteboard.general.string = feedback.text
+                },
                 UIAction(title: String(localized: "反馈这条回复"), image: UIImage(systemName: "envelope")) { [weak self] _ in
                     guard let self else { return }
                     feedback.present(self, theme)
-                }
+                },
             ])
         }
     }
@@ -272,7 +319,7 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
         super.viewDidLoad()
         lifecycleNotifications = [
             MainActorNotifications.observe(UIApplication.didEnterBackgroundNotification) { [weak self] in self?.streamBackgrounded() },
-            MainActorNotifications.observe(UIApplication.didBecomeActiveNotification) { [weak self] in self?.streamForegrounded() }
+            MainActorNotifications.observe(UIApplication.didBecomeActiveNotification) { [weak self] in self?.streamForegrounded() },
         ]
         tableView.separatorStyle = .none
         tableView.rowHeight = UITableView.automaticDimension
@@ -292,13 +339,15 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
         source = UITableViewDiffableDataSource(tableView: tableView) { [weak self] table, path, id in
             if let self, let row = rows[id], let text = row.nativeText, let appearance, let presentation {
                 let cell = table.dequeueReusableCell(withIdentifier: "markdown", for: path) as! AINativeMarkdownCell
-                let view = presentation.nativeMarkdown.view(id: id, text: text.text, streaming: text.streaming,
-                                                            theme: appearance.markdownTheme(traits: traitCollection))
+                let view = presentation.nativeMarkdown.view(
+                    id: id, text: text.text, streaming: text.streaming,
+                    theme: appearance.markdownTheme(traits: traitCollection))
                 view.trackedScrollView = table
                 cell.mount(view)
                 cell.selectionStyle = .none
                 cell.backgroundColor = table.backgroundColor
-                cell.contentView.backgroundColor = appearance.highlightedTurn != nil && row.turnID == appearance.highlightedTurn
+                cell.contentView.backgroundColor =
+                    appearance.highlightedTurn != nil && row.turnID == appearance.highlightedTurn
                     ? appearance.theme.accent.withAlphaComponent(0.12) : .clear
                 return cell
             }
@@ -306,58 +355,84 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
             if let self, let row = rows[id] {
                 cell.configure(hostedContent(id, displayedIn: cell), row: row, height: hostedHeight(row), parent: self)
             }
-            cell.selectionStyle = .none; cell.backgroundColor = table.backgroundColor
+            cell.selectionStyle = .none
+            cell.backgroundColor = table.backgroundColor
             return cell
         }
         source.defaultRowAnimation = .top
         anchoredTable.beforeLayout = { [weak self] in
             guard let self, !adjusting, !animatingExpansion, !animatingProcessRows else { return }
             if following {
-                adjusting = true; followBottom(); adjusting = false
-            } else if !applying { layoutAnchor = expansionAnchor ?? stableAnchor ?? captureAnchor() }
+                adjusting = true
+                followBottom()
+                adjusting = false
+            } else if !applying {
+                layoutAnchor = expansionAnchor ?? stableAnchor ?? captureAnchor()
+            }
         }
         anchoredTable.afterLayout = { [weak self] in
             guard let self, !adjusting, !animatingExpansion else { return }
-            if animatingProcessRows { alignAnimatingProcess(); return }
+            if animatingProcessRows {
+                alignAnimatingProcess()
+                return
+            }
             if applying {
-                if following { adjusting = true; followBottom(); adjusting = false }
-                else if let expansionAnchor { settle(anchor: expansionAnchor) }
-            } else { settle(anchor: layoutAnchor) }
+                if following {
+                    adjusting = true
+                    followBottom()
+                    adjusting = false
+                } else if let expansionAnchor {
+                    settle(anchor: expansionAnchor)
+                }
+            } else {
+                settle(anchor: layoutAnchor)
+            }
         }
         let tap = UITapGestureRecognizer(target: self, action: #selector(tappedTable))
-        tap.cancelsTouchesInView = false; tap.delegate = self
+        tap.cancelsTouchesInView = false
+        tap.delegate = self
         tableView.addGestureRecognizer(tap)
     }
-    private func hostedContent(_ id: String, displayedIn cell: AIHostedMessageCell? = nil,
-                               retainingToolGroupChildren: Bool = false) -> AnyView {
+    private func hostedContent(
+        _ id: String, displayedIn cell: AIHostedMessageCell? = nil,
+        retainingToolGroupChildren: Bool = false
+    ) -> AnyView {
         let processToggle: Bool
         if case .processToggle? = rows[id]?.kind { processToggle = true } else { processToggle = false }
-        let content = render?(id, { [weak self] item in
-            self?.toggleProcessItem(rowID: id, item: item)
-        }).id(id)
+        let content = render?(
+            id,
+            { [weak self] item in
+                self?.toggleProcessItem(rowID: id, item: item)
+            }
+        ).id(id)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .padding(.horizontal, LayoutTokens.content).padding(.vertical, LayoutTokens.compact)
             .environment(\.moonreadReduceMotion, reducedMotion)
             .environment(\.aiRetainsCollapsingToolGroup, retainingToolGroupChildren)
         if processToggle, let cell {
-            return AnyView(content.coordinateSpace(.named(AIProcessToggleHitShape.rowSpace))
-                .environment(\.aiProcessToggleLabelFrame, { [weak cell] frame in
-                    guard cell?.rowID == id else { return }
-                    cell?.processToggleLabelFrame = frame
-                }))
+            return AnyView(
+                content.coordinateSpace(.named(AIProcessToggleHitShape.rowSpace))
+                    .environment(
+                        \.aiProcessToggleLabelFrame,
+                        { [weak cell] frame in
+                            guard cell?.rowID == id else { return }
+                            cell?.processToggleLabelFrame = frame
+                        }))
         }
         // Result cards can resize without a new row version. Only the displayed
         // content observes those changes; the offscreen sizer uses sizeThatFits.
         guard cell != nil, let row = rows[id], case .result = row.kind else { return AnyView(content) }
         let version = row.version
-        return AnyView(content.onGeometryChange(for: CGSize.self, of: { $0.size }) { [weak self] size in
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.rows[id]?.version == version,
-                      abs(size.width - self.tableView.bounds.width) < 0.5 else { return }
-                self.hostedContentResized(id, height: size.height)
-            }
-        })
+        return AnyView(
+            content.onGeometryChange(for: CGSize.self, of: { $0.size }) { [weak self] size in
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.rows[id]?.version == version,
+                        abs(size.width - self.tableView.bounds.width) < 0.5
+                    else { return }
+                    self.hostedContentResized(id, height: size.height)
+                }
+            })
     }
     private func measureHosted(_ content: AnyView) -> CGFloat {
         if rowSizer == nil {
@@ -401,7 +476,9 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
         let point = tap.location(in: tableView)
         if let target = processToggleOverflow(at: point) {
             toggleProcessItem(rowID: target.row, item: .turn(target.turn))
-        } else if tableView.indexPathForRow(at: point) == nil { dismissKeyboard?() }
+        } else if tableView.indexPathForRow(at: point) == nil {
+            dismissKeyboard?()
+        }
     }
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         // Interactive cell contents keep taps, links, text selection and their own menus.
@@ -413,33 +490,43 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
         // SwiftUI interaction shape that falls outside the toggle's own cell.
         for path in tableView.indexPathsForVisibleRows ?? [] {
             guard let id = source.itemIdentifier(for: path), let row = rows[id], case .processToggle = row.kind,
-                  let turn = row.turnID, !tableView.rectForRow(at: path).contains(point),
-                  let cell = tableView.cellForRow(at: path) as? AIHostedMessageCell, cell.rowID == id,
-                  let label = cell.processToggleLabelFrame, !label.isEmpty,
-                  cell.convert(AIProcessToggleHitShape.target(for: label), to: tableView).contains(point) else { continue }
+                let turn = row.turnID, !tableView.rectForRow(at: path).contains(point),
+                let cell = tableView.cellForRow(at: path) as? AIHostedMessageCell, cell.rowID == id,
+                let label = cell.processToggleLabelFrame, !label.isEmpty,
+                cell.convert(AIProcessToggleHitShape.target(for: label), to: tableView).contains(point)
+            else { continue }
             return (id, turn)
         }
         return nil
     }
 
-    func update(rows nextRows: [AIMessageViewportRow], render: @escaping AIMessageRowRenderer, background: UIColor,
-                bottomInset: CGFloat, request: AIMessageListRequest, appearance nextAppearance: AIMessageListAppearance) {
+    func update(
+        rows nextRows: [AIMessageViewportRow], render: @escaping AIMessageRowRenderer, background: UIColor,
+        bottomInset: CGFloat, request: AIMessageListRequest, appearance nextAppearance: AIMessageListAppearance
+    ) {
         loadViewIfNeeded()
         let buffer = presentation?.streamDisplay
-        buffer?.receive(nextRows, enabled: streamVisible && !nextAppearance.reduceMotion && !UIAccessibility.isReduceMotionEnabled, now: CACurrentMediaTime())
+        buffer?.receive(
+            nextRows, enabled: streamVisible && !nextAppearance.reduceMotion && !UIAccessibility.isReduceMotionEnabled,
+            now: CACurrentMediaTime())
         replayDisplay = { [weak self] in
             guard let self else { return }
-            self.applyDisplay(rows: buffer?.project(nextRows) ?? nextRows, render: render, background: background,
-                              bottomInset: bottomInset, request: request, appearance: nextAppearance)
+            self.applyDisplay(
+                rows: buffer?.project(nextRows) ?? nextRows, render: render, background: background,
+                bottomInset: bottomInset, request: request, appearance: nextAppearance)
         }
         replayDisplay?()
         if buffer?.pending == true { startStreamClock() }
     }
-    private func applyDisplay(rows nextRows: [AIMessageViewportRow], render: @escaping AIMessageRowRenderer, background: UIColor,
-                              bottomInset: CGFloat, request: AIMessageListRequest, appearance nextAppearance: AIMessageListAppearance) {
+    private func applyDisplay(
+        rows nextRows: [AIMessageViewportRow], render: @escaping AIMessageRowRenderer, background: UIColor,
+        bottomInset: CGFloat, request: AIMessageListRequest, appearance nextAppearance: AIMessageListAppearance
+    ) {
         if applying {
             pendingUpdate = { [weak self] in
-                self?.applyDisplay(rows: nextRows, render: render, background: background, bottomInset: bottomInset, request: request, appearance: nextAppearance)
+                self?.applyDisplay(
+                    rows: nextRows, render: render, background: background, bottomInset: bottomInset, request: request,
+                    appearance: nextAppearance)
             }
             return
         }
@@ -449,7 +536,8 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
         if tableView.contentInset != insets {
             let previousGap = bottomGap
             UIView.performWithoutAnimation {
-                tableView.contentInset = insets; tableView.verticalScrollIndicatorInsets = insets
+                tableView.contentInset = insets
+                tableView.verticalScrollIndicatorInsets = insets
                 tableView.layoutIfNeeded()
                 // Composer/queue geometry remains atomic; only streaming growth is smoothed.
                 if following {
@@ -463,7 +551,10 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
         if streamVisible && !nextAppearance.reduceMotion && nextRows.contains(where: { $0.nativeText?.streaming == true }) {
             smoothFollowing = true
         }
-        if nextAppearance.reduceMotion { smoothFollowing = false; scrollVelocity = 0 }
+        if nextAppearance.reduceMotion {
+            smoothFollowing = false
+            scrollVelocity = 0
+        }
         let backgroundChanged = tableView.backgroundColor != background
         let force = appearance != nextAppearance || backgroundChanged
         if force { streamLineHeight = nextAppearance.markdownTheme(traits: traitCollection).fonts.body.lineHeight }
@@ -471,7 +562,8 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
             pendingResizes = .init()
             presentation?.messageHeights.removeAll()
         }
-        appearance = nextAppearance; self.render = render
+        appearance = nextAppearance
+        self.render = render
         rows = Dictionary(uniqueKeysWithValues: nextRows.map { ($0.id, $0) })
         if backgroundChanged {
             tableView.backgroundColor = background
@@ -482,35 +574,49 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
             appliedRequest = request.id
             expansionAnchor = nil
             switch request.target {
-            case .bottom: following = true; searchTarget = nil; smoothFollowing = false; scrollVelocity = 0
-            case .preserve: following = false; scrollVelocity = 0; searchTarget = nil
-            case .row(let id): following = false; searchTarget = id
+            case .bottom:
+                following = true
+                searchTarget = nil
+                smoothFollowing = false
+                scrollVelocity = 0
+            case .preserve:
+                following = false
+                scrollVelocity = 0
+                searchTarget = nil
+            case .row(let id):
+                following = false
+                searchTarget = id
             }
         }
         let ids = nextRows.map(\.id)
         let previous = source.snapshot().itemIdentifiers
         let existing = Set(previous)
-        let processChange = previous != ids && searchTarget == nil
+        let processChange =
+            previous != ids && searchTarget == nil
             ? processExpansionChange(nextRows, old: old, previous: previous) : nil
         if let processChange, processChange.automatic,
-           let reply = nextRows.last(where: { $0.turnID == processChange.turn && $0.nativeText != nil }),
-           let replyAnchor = captureAnchor(where: { $0 == reply.id }) {
+            let reply = nextRows.last(where: { $0.turnID == processChange.turn && $0.nativeText != nil }),
+            let replyAnchor = captureAnchor(where: { $0 == reply.id })
+        {
             pinExpansion(to: replyAnchor)
         }
-        let anchor = expansionAnchor
+        let anchor =
+            expansionAnchor
             ?? stableAnchor.flatMap { rows[$0.id] == nil ? nil : $0 }
             ?? captureAnchor(where: { rows[$0] != nil })
         var completionAnchor: Anchor?
         if following && smoothFollowing && streamVisible && !reducedMotion && previous != ids {
             // The process control can first appear above visible prose.
-            let completedTurns = Set(nextRows.compactMap { row -> String? in
-                guard !existing.contains(row.id), case .processToggle = row.kind else { return nil }
-                return row.turnID
-            })
+            let completedTurns = Set(
+                nextRows.compactMap { row -> String? in
+                    guard !existing.contains(row.id), case .processToggle = row.kind else { return nil }
+                    return row.turnID
+                })
             if !completedTurns.isEmpty {
                 completionAnchor = captureAnchor { id in
                     guard old[id]?.nativeText != nil, let row = rows[id], row.nativeText != nil,
-                          let turnID = row.turnID else { return false }
+                        let turnID = row.turnID
+                    else { return false }
                     return completedTurns.contains(turnID)
                 }
             }
@@ -523,20 +629,24 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
             return force || old[id] != rows[id]
         }
         if expansionAnimationPending, previous == ids, let anchor = expansionAnchor, changed == [anchor.id], let row = rows[anchor.id],
-           let path = source.indexPath(for: anchor.id), let cell = tableView.cellForRow(at: path) as? AIHostedMessageCell {
+            let path = source.indexPath(for: anchor.id), let cell = tableView.cellForRow(at: path) as? AIHostedMessageCell
+        {
             expansionAnimationPending = false
-            applying = true; animatingExpansion = true
+            applying = true
+            animatingExpansion = true
             let viewport = tableView.superview!
-            let oldFrames = Dictionary(uniqueKeysWithValues: (tableView.indexPathsForVisibleRows ?? []).compactMap { path -> (String, CGRect)? in
-                guard let id = source.itemIdentifier(for: path), let cell = tableView.cellForRow(at: path) else { return nil }
-                return (id, cell.convert(cell.bounds, to: viewport))
-            })
+            let oldFrames = Dictionary(
+                uniqueKeysWithValues: (tableView.indexPathsForVisibleRows ?? []).compactMap { path -> (String, CGRect)? in
+                    guard let id = source.itemIdentifier(for: path), let cell = tableView.cellForRow(at: path) else { return nil }
+                    return (id, cell.convert(cell.bounds, to: viewport))
+                })
             let content = hostedContent(anchor.id)
             let height = measureHosted(content)
             storeMeasuredHeight(height, for: heightKey(row))
             let oldHeight = tableView.rectForRow(at: path).height
             let oldHostHeight = cell.height
-            let collapsingGroup = old[anchor.id]?.toolGroupExpanded == true && row.toolGroupExpanded == false
+            let collapsingGroup =
+                old[anchor.id]?.toolGroupExpanded == true && row.toolGroupExpanded == false
                 && height < oldHeight && !reducedMotion
             expansionHeights = [anchor.id: oldHeight]
             CATransaction.begin()
@@ -548,7 +658,8 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
                 move(to: tableView.rectForRow(at: path).minY - tableView.adjustedContentInset.top - anchor.offset)
                 tableView.layoutIfNeeded()
             }
-            let actual = Anchor(id: anchor.id, offset: tableView.rectForRow(at: path).minY - tableView.adjustedContentInset.top - tableView.contentOffset.y)
+            let actual = Anchor(
+                id: anchor.id, offset: tableView.rectForRow(at: path).minY - tableView.adjustedContentInset.top - tableView.contentOffset.y)
             let clamped = abs(actual.offset - anchor.offset) > 0.5
             let duration = reducedMotion || clamped ? 0.0 : 0.25
             if collapsingGroup, cell.rowID == row.id, tableView.cellForRow(at: path) === cell {
@@ -557,9 +668,12 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
                 UIView.performWithoutAnimation {
                     if duration > 0 {
                         collapsingToolGroup = (row.id, false)
-                        cell.configure(hostedContent(row.id, retainingToolGroupChildren: true),
-                                       row: row, height: oldHostHeight, parent: self, retainingToolGroupChildren: true)
-                    } else { cell.configure(content, row: row, height: height, parent: self) }
+                        cell.configure(
+                            hostedContent(row.id, retainingToolGroupChildren: true),
+                            row: row, height: oldHostHeight, parent: self, retainingToolGroupChildren: true)
+                    } else {
+                        cell.configure(content, row: row, height: height, parent: self)
+                    }
                 }
             }
             let targetVersion = row.version
@@ -569,20 +683,29 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
                     let collapse = self.collapsingToolGroup
                     self.collapsingToolGroup = nil
                     if let collapse, !collapse.reopened, let cell, cell.retainsToolGroupChildren,
-                       cell.rowID == collapse.id, let current = self.rows[collapse.id],
-                       current.version == targetVersion, current.toolGroupExpanded == false,
-                       let currentPath = self.source.indexPath(for: collapse.id),
-                       self.tableView.cellForRow(at: currentPath) === cell {
+                        cell.rowID == collapse.id, let current = self.rows[collapse.id],
+                        current.version == targetVersion, current.toolGroupExpanded == false,
+                        let currentPath = self.source.indexPath(for: collapse.id),
+                        self.tableView.cellForRow(at: currentPath) === cell
+                    {
                         UIView.performWithoutAnimation {
                             cell.configure(self.hostedContent(collapse.id), row: current, height: height, parent: self)
                         }
                     }
-                    self.animatingExpansion = false; self.applying = false
+                    self.animatingExpansion = false
+                    self.applying = false
                     self.tableView.selfSizingInvalidation = .enabledIncludingConstraints
-                    if self.expansionAnchor?.id == anchor.id { self.expansionAnchor = actual; self.stableAnchor = actual }
-                    else { self.stableAnchor = self.expansionAnchor ?? self.captureAnchor() }
-                    self.replayPendingResizes(); self.publishBottom()
-                    let next = self.pendingUpdate; self.pendingUpdate = nil; next?()
+                    if self.expansionAnchor?.id == anchor.id {
+                        self.expansionAnchor = actual
+                        self.stableAnchor = actual
+                    } else {
+                        self.stableAnchor = self.expansionAnchor ?? self.captureAnchor()
+                    }
+                    self.replayPendingResizes()
+                    self.publishBottom()
+                    let next = self.pendingUpdate
+                    self.pendingUpdate = nil
+                    next?()
                 }
             }
             // Register before adding the tool group's animations so its retained children
@@ -593,21 +716,27 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
             if duration > 0 {
                 func animate(_ layer: CALayer, key: String, from: Any, to: Any) {
                     let animation = CABasicAnimation(keyPath: key)
-                    animation.fromValue = from; animation.toValue = to
+                    animation.fromValue = from
+                    animation.toValue = to
                     animation.duration = duration
                     animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
                     layer.add(animation, forKey: "process-" + key)
                 }
                 for visible in tableView.indexPathsForVisibleRows ?? [] {
                     guard let id = source.itemIdentifier(for: visible), let cell = tableView.cellForRow(at: visible) else { continue }
-                    let old = oldFrames[id].map { tableView.convert($0, from: viewport) }
+                    let old =
+                        oldFrames[id].map { tableView.convert($0, from: viewport) }
                         ?? cell.frame.offsetBy(dx: 0, dy: visible.row > path.row ? oldHeight - height : 0)
-                    var bounds = cell.bounds; bounds.size = old.size
+                    var bounds = cell.bounds
+                    bounds.size = old.size
                     animate(cell.layer, key: "bounds", from: bounds, to: cell.bounds)
                     animate(cell.layer, key: "position", from: CGPoint(x: old.midX, y: old.midY), to: cell.layer.position)
-                    var contentBounds = cell.contentView.bounds; contentBounds.size.height = old.height
+                    var contentBounds = cell.contentView.bounds
+                    contentBounds.size.height = old.height
                     animate(cell.contentView.layer, key: "bounds", from: contentBounds, to: cell.contentView.bounds)
-                    animate(cell.contentView.layer, key: "position", from: CGPoint(x: cell.contentView.layer.position.x, y: old.height / 2), to: cell.contentView.layer.position)
+                    animate(
+                        cell.contentView.layer, key: "position", from: CGPoint(x: cell.contentView.layer.position.x, y: old.height / 2),
+                        to: cell.contentView.layer.position)
                 }
             }
             if row.toolGroupExpanded == nil { CATransaction.setCompletionBlock(finish) }
@@ -622,7 +751,9 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
             return
         }
         var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
-        snapshot.appendSections([0]); snapshot.appendItems(ids); snapshot.reconfigureItems(changed)
+        snapshot.appendSections([0])
+        snapshot.appendItems(ids)
+        snapshot.reconfigureItems(changed)
         applying = true
         let finish = { [weak self] in
             guard let self else { return }
@@ -632,7 +763,9 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
             replayPendingResizes()
             settle(anchor: expansionAnchor ?? anchor, followingInsertion: completionAnchor)
             completionAnchor = nil
-            let next = pendingUpdate; pendingUpdate = nil; next?()
+            let next = pendingUpdate
+            pendingUpdate = nil
+            next?()
         }
         if processChange != nil && streamVisible && !reducedMotion {
             animatingProcessRows = true
@@ -653,8 +786,10 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
         }
     }
 
-    private func processExpansionChange(_ nextRows: [AIMessageViewportRow], old: [String: AIMessageViewportRow],
-                                        previous: [String]) -> (turn: String, automatic: Bool)? {
+    private func processExpansionChange(
+        _ nextRows: [AIMessageViewportRow], old: [String: AIMessageViewportRow],
+        previous: [String]
+    ) -> (turn: String, automatic: Bool)? {
         for row in nextRows {
             guard case .processToggle(let expanded, let completed) = row.kind, let turn = row.turnID else { continue }
             if case .processToggle(let wasExpanded, let wasCompleted)? = old[row.id]?.kind {
@@ -669,7 +804,8 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
 
     func toggleProcessItem(rowID: String, item: AIProcessExpansionID) {
         guard let path = source.indexPath(for: rowID), let toggleProcess else { return }
-        let anchor = Anchor(id: rowID, offset: tableView.rectForRow(at: path).minY - tableView.adjustedContentInset.top - tableView.contentOffset.y)
+        let anchor = Anchor(
+            id: rowID, offset: tableView.rectForRow(at: path).minY - tableView.adjustedContentInset.top - tableView.contentOffset.y)
         pinExpansion(to: anchor)
         if case .group(let id) = item, collapsingToolGroup?.id == id {
             // SwiftUI may publish the replacement row after the old completion.
@@ -685,8 +821,12 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
     }
 
     private func pinExpansion(to anchor: Anchor) {
-        following = false; scrollVelocity = 0; searchTarget = nil
-        expansionAnchor = anchor; stableAnchor = anchor; layoutAnchor = anchor
+        following = false
+        scrollVelocity = 0
+        searchTarget = nil
+        expansionAnchor = anchor
+        stableAnchor = anchor
+        layoutAnchor = anchor
     }
     private func alignAnimatingProcess() {
         guard let expansionAnchor else { return }
@@ -696,7 +836,9 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
     }
 
     private var minimumOffset: CGFloat { -tableView.adjustedContentInset.top }
-    private var bottomOffset: CGFloat { max(minimumOffset, tableView.contentSize.height + tableView.adjustedContentInset.bottom - tableView.bounds.height) }
+    private var bottomOffset: CGFloat {
+        max(minimumOffset, tableView.contentSize.height + tableView.adjustedContentInset.bottom - tableView.bounds.height)
+    }
     var bottomGap: CGFloat { max(0, bottomOffset - tableView.contentOffset.y) }
     private func move(to offset: CGFloat) {
         let y = min(bottomOffset, max(minimumOffset, offset))
@@ -723,31 +865,45 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
         UIView.performWithoutAnimation {
             if let id = searchTarget, let path = source.indexPath(for: id) {
                 tableView.scrollToRow(at: path, at: .middle, animated: false)
-                tableView.layoutIfNeeded(); searchTarget = nil
+                tableView.layoutIfNeeded()
+                searchTarget = nil
             } else if following {
                 // Restore the same visible prose once after an insertion above it.
                 // Trailing growth and the final bottom gap still use the stream clock.
                 if let followingInsertion { move(to: followingInsertion) }
                 followBottom()
-            } else if let anchor { move(to: anchor) }
+            } else if let anchor {
+                move(to: anchor)
+            }
         }
         if let anchor = expansionAnchor, let path = source.indexPath(for: anchor.id) {
             // A bottom clamp may legitimately lower this row after collapse. Keep that
             // new position rather than moving it back when later content arrives.
-            let actual = Anchor(id: anchor.id, offset: tableView.rectForRow(at: path).minY - tableView.adjustedContentInset.top - tableView.contentOffset.y)
-            expansionAnchor = actual; stableAnchor = actual
-        } else { stableAnchor = captureAnchor() }
+            let actual = Anchor(
+                id: anchor.id, offset: tableView.rectForRow(at: path).minY - tableView.adjustedContentInset.top - tableView.contentOffset.y)
+            expansionAnchor = actual
+            stableAnchor = actual
+        } else {
+            stableAnchor = captureAnchor()
+        }
         adjusting = false
         publishBottom()
     }
     private func publishBottom() {
         let value = following || bottomGap <= 24
-        guard value != reportedBottom else { return }; reportedBottom = value
-        Task { @MainActor [weak self] in guard let self, reportedBottom == value else { return }; reportBottom?(value) }
+        guard value != reportedBottom else { return }
+        reportedBottom = value
+        Task { @MainActor [weak self] in
+            guard let self, reportedBottom == value else { return }
+            reportBottom?(value)
+        }
     }
     override func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
         expansionAnchor = nil
-        following = false; scrollVelocity = 0; searchTarget = nil; stableAnchor = captureAnchor()
+        following = false
+        scrollVelocity = 0
+        searchTarget = nil
+        stableAnchor = captureAnchor()
     }
     override func scrollViewDidScroll(_ scrollView: UIScrollView) {
         guard !adjusting, !applying, !anchoredTable.performingLayout else { return }
@@ -759,8 +915,10 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
     }
     override func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { finishUserScroll() }
     private func finishUserScroll() {
-        following = bottomGap <= 24; stableAnchor = captureAnchor()
-        if following { settle(anchor: nil) }; publishBottom()
+        following = bottomGap <= 24
+        stableAnchor = captureAnchor()
+        if following { settle(anchor: nil) }
+        publishBottom()
     }
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
@@ -786,12 +944,15 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
         if let id = source.itemIdentifier(for: indexPath), let height = expansionHeights[id] { return height }
         if let id = source.itemIdentifier(for: indexPath), let row = rows[id], row.nativeText == nil { return hostedHeight(row) }
         guard let id = source.itemIdentifier(for: indexPath), let row = rows[id], let text = row.nativeText,
-              let appearance, let presentation else { return UITableView.automaticDimension }
+            let appearance, let presentation
+        else { return UITableView.automaticDimension }
         let key = heightKey(row)
         if let cached = presentation.messageHeights[key] { return cached }
-        let height = presentation.nativeMarkdown.height(id: id, text: text.text, streaming: text.streaming,
-                                                       theme: appearance.markdownTheme(traits: traitCollection),
-                                                       width: tableView.bounds.width - 2 * LayoutTokens.content) + 2 * LayoutTokens.compact
+        let height =
+            presentation.nativeMarkdown.height(
+                id: id, text: text.text, streaming: text.streaming,
+                theme: appearance.markdownTheme(traits: traitCollection),
+                width: tableView.bounds.width - 2 * LayoutTokens.content) + 2 * LayoutTokens.compact
         storeMeasuredHeight(height, for: key)
         return height
     }

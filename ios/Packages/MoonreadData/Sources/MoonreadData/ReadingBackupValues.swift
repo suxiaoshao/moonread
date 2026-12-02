@@ -6,8 +6,16 @@ public final class BackupStaging: Sendable {
     public let manifest: BackupManifest
     public let configuration: UUID
     public let ownedRoot: URL
-    public init(directory: URL, manifest: BackupManifest, configuration: UUID, ownedRoot: URL? = nil) { self.directory = directory; self.manifest = manifest; self.configuration = configuration; self.ownedRoot = ownedRoot ?? directory }
-    deinit { let directory = ownedRoot; Task.detached { try? FileManager.default.removeItem(at: directory) } }
+    public init(directory: URL, manifest: BackupManifest, configuration: UUID, ownedRoot: URL? = nil) {
+        self.directory = directory
+        self.manifest = manifest
+        self.configuration = configuration
+        self.ownedRoot = ownedRoot ?? directory
+    }
+    deinit {
+        let directory = ownedRoot
+        Task.detached { try? FileManager.default.removeItem(at: directory) }
+    }
 }
 public struct ReadingBackupReview: Sendable {
     public struct Book: Identifiable, Sendable {
@@ -16,7 +24,10 @@ public struct ReadingBackupReview: Sendable {
         public let linked: Bool
         public let changes: Set<BackupChange>
         public init(id: String, title: String?, linked: Bool, changes: Set<BackupChange>) {
-            self.id = id; self.title = title; self.linked = linked; self.changes = changes
+            self.id = id
+            self.title = title
+            self.linked = linked
+            self.changes = changes
         }
 
         public var disposition: BackupDisposition {
@@ -27,7 +38,10 @@ public struct ReadingBackupReview: Sendable {
     public let books: [Book]
     public let global: Set<BackupChange>
 
-    public init(books: [Book], global: Set<BackupChange>) { self.books = books; self.global = global }
+    public init(books: [Book], global: Set<BackupChange>) {
+        self.books = books
+        self.global = global
+    }
 
     public var updates: Int { books.count(where: { $0.disposition == .restore }) }
     public var same: Int { books.count(where: { $0.disposition == .same }) }
@@ -42,5 +56,8 @@ public struct ReadingBackupPreview: Sendable {
     public let staging: BackupStaging
     public let review: ReadingBackupReview
 
-    public init(staging: BackupStaging, review: ReadingBackupReview) { self.staging = staging; self.review = review }
+    public init(staging: BackupStaging, review: ReadingBackupReview) {
+        self.staging = staging
+        self.review = review
+    }
 }

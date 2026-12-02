@@ -1,7 +1,7 @@
-import MoonreadReader
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import Foundation
+import MoonreadCoreBindings
+import MoonreadDataTypes
+import MoonreadReader
 
 extension AppDataService {
     /// A suggestion reads only the selected position, its device baseline
@@ -12,7 +12,8 @@ extension AppDataService {
         case .none: return .none
         case .quarantined(let reason): return .quarantined(reason)
         case .candidate(let value):
-            return .candidate(localOffset: value.localOffset,
+            return .candidate(
+                localOffset: value.localOffset,
                 candidate: .init(contentSHA: value.key, token: value.token, configuration: configuration, location: value.location))
         }
     }

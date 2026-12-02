@@ -1,7 +1,7 @@
+import Charts
+import MoonreadData
 import MoonreadDataTypes
 import MoonreadDesign
-import MoonreadData
-import Charts
 import SwiftUI
 
 extension StorageCategory {
@@ -71,7 +71,9 @@ public struct StorageSpaceView: View {
                 if model.overview != nil, !model.available.isEmpty {
                     NavigationLink {
                         StorageSelectionPage(model: model, preselectedKind: nil, actions: actions)
-                    } label: { Text("清理", tableName: "Storage") }
+                    } label: {
+                        Text("清理", tableName: "Storage")
+                    }
                     .accessibilityIdentifier("storageCleanup")
                 }
             }
@@ -98,14 +100,18 @@ public struct StorageSpaceView: View {
         }
         StorageGroup("按类别管理") {
             ForEach(StorageCategory.allCases) { category in
-                let row = StorageRow(title: category.title,
-                                     bytes: overview.map { $0.sizes[category, default: 0] },
-                                     color: category.color(theme), navigates: category != .app, loadingAmount: overview == nil)
-                if category == .app { row }
-                else {
+                let row = StorageRow(
+                    title: category.title,
+                    bytes: overview.map { $0.sizes[category, default: 0] },
+                    color: category.color(theme), navigates: category != .app, loadingAmount: overview == nil)
+                if category == .app {
+                    row
+                } else {
                     NavigationLink {
                         StorageCategoryPage(category: category, model: model, data: data, actions: actions)
-                    } label: { row }
+                    } label: {
+                        row
+                    }
                     .buttonStyle(.plain).disabled(overview == nil)
                     .accessibilityIdentifier("storageCategory-\(category.rawValue)")
                 }
@@ -118,12 +124,14 @@ public struct StorageSpaceView: View {
         Chart(StorageCategory.allCases) { item in
             let start = StorageCategory.allCases.prefix(while: { $0 != item })
                 .reduce(UInt64(0)) { $0 + overview.sizes[$1, default: 0] }
-            BarMark(xStart: .value("Start", Double(start)),
-                    xEnd: .value("End", Double(start + overview.sizes[item, default: 0])),
-                    y: .value("Storage", "Moonread"),
-                    height: .fixed(storageBarHeight))
-                .cornerRadius(0)
-                .foregroundStyle(item.color(theme))
+            BarMark(
+                xStart: .value("Start", Double(start)),
+                xEnd: .value("End", Double(start + overview.sizes[item, default: 0])),
+                y: .value("Storage", "Moonread"),
+                height: .fixed(storageBarHeight)
+            )
+            .cornerRadius(0)
+            .foregroundStyle(item.color(theme))
         }
         .chartXAxis(.hidden).chartYAxis(.hidden)
         .chartXScale(domain: 0...Double(overview.total))

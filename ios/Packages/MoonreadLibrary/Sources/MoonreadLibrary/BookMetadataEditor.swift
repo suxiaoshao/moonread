@@ -2,8 +2,8 @@ import MoonreadCoreBindings
 import MoonreadData
 import MoonreadDataTypes
 import MoonreadDesign
-import SwiftUI
 import PhotosUI
+import SwiftUI
 import UniformTypeIdentifiers
 
 public struct BookMetadataEditor<Cover: View, TagPicker: View>: View {
@@ -13,9 +13,11 @@ public struct BookMetadataEditor<Cover: View, TagPicker: View>: View {
     let save: (BookMetadata, BookMetadata) async throws -> Void
     let describeError: (Error) -> String
 
-    public init(draft: BookMetadataDraft, save: @escaping (BookMetadata, BookMetadata) async throws -> Void,
-                describeError: @escaping (Error) -> String, @ViewBuilder cover: @escaping (BookMetadata) -> Cover,
-                @ViewBuilder tagPicker: @escaping (Binding<[String]>) -> TagPicker) {
+    public init(
+        draft: BookMetadataDraft, save: @escaping (BookMetadata, BookMetadata) async throws -> Void,
+        describeError: @escaping (Error) -> String, @ViewBuilder cover: @escaping (BookMetadata) -> Cover,
+        @ViewBuilder tagPicker: @escaping (Binding<[String]>) -> TagPicker
+    ) {
         self.draft = draft
         self.save = save
         self.describeError = describeError
@@ -55,11 +57,15 @@ public struct BookMetadataEditor<Cover: View, TagPicker: View>: View {
                         if draft.value.cover != nil {
                             Menu {
                                 Button("移除封面", systemImage: "trash", role: .destructive) { draft.removeCover() }
-                            } label: { Label("更多", systemImage: "ellipsis") }
-                                .disabled(draft.choosingImage).accessibilityIdentifier("coverMore")
+                            } label: {
+                                Label("更多", systemImage: "ellipsis")
+                            }
+                            .disabled(draft.choosingImage).accessibilityIdentifier("coverMore")
                         }
                     }.frame(maxWidth: .infinity).padding(.vertical, 8)
-                } header: { Text("封面") }
+                } header: {
+                    Text("封面")
+                }
                 .listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))
                 Section("作者") {
                     TextField("作者", text: $draft.value.author).focused($focused).keyboardInputRegion()
@@ -87,27 +93,38 @@ public struct BookMetadataEditor<Cover: View, TagPicker: View>: View {
                             case .confirmDiscard: discard = true
                             }
                         }
-                            .disabled(draft.saving)
+                        .disabled(draft.saving)
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         SystemToolbarButton("保存", role: .confirm) {
-                            focused = false; draft.saving = true
+                            focused = false
+                            draft.saving = true
                             Task {
                                 defer { draft.saving = false }
-                                do { try await save(draft.base, draft.value); dismiss() }
-                                catch { draft.error = describeError(error) }
+                                do {
+                                    try await save(draft.base, draft.value)
+                                    dismiss()
+                                } catch { draft.error = describeError(error) }
                             }
                         }.disabled(draft.saving || draft.choosingImage).accessibilityIdentifier("saveBookMetadata")
                     }
                 }
                 .alert("放弃未保存的修改？", isPresented: $discard) {
-                    Button("放弃修改", role: .destructive) { draft.cancel(); dismiss() }
+                    Button("放弃修改", role: .destructive) {
+                        draft.cancel()
+                        dismiss()
+                    }
                     Button("取消", role: .cancel) {}
                 }
-                .photosPicker(isPresented: $draft.presentsPhotoPicker, selection: Binding(get: { photo }, set: { item in
-                    photo = item
-                    if let item { draft.chooseImage { try await item.loadTransferable(type: Data.self) } }
-                }), matching: .images)
+                .photosPicker(
+                    isPresented: $draft.presentsPhotoPicker,
+                    selection: Binding(
+                        get: { photo },
+                        set: { item in
+                            photo = item
+                            if let item { draft.chooseImage { try await item.loadTransferable(type: Data.self) } }
+                        }), matching: .images
+                )
                 .fileImporter(isPresented: $draft.presentsFilePicker, allowedContentTypes: [.image]) { result in
                     draft.chooseImage {
                         let url = try result.get(), scoped = url.startAccessingSecurityScopedResource()
@@ -117,7 +134,9 @@ public struct BookMetadataEditor<Cover: View, TagPicker: View>: View {
                 }
                 .alert("暂时无法完成", isPresented: Binding(get: { draft.error != nil }, set: { if !$0 { draft.error = nil } })) {
                     Button("知道了", role: .cancel) { draft.error = nil }
-                } message: { Text(draft.error ?? "") }
+                } message: {
+                    Text(draft.error ?? "")
+                }
         }.interactiveDismissDisabled(draft.blocksInteractiveDismissal)
             .onDisappear { draft.cancel() }
     }

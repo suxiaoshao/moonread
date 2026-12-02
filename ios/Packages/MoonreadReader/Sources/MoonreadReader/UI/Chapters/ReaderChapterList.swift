@@ -1,6 +1,6 @@
+import MoonreadCoreBindings
 import MoonreadDataTypes
 import MoonreadDesign
-import MoonreadCoreBindings
 import SwiftUI
 
 struct ReaderChapterList: View {
@@ -19,7 +19,8 @@ struct ReaderChapterList: View {
     @State private var visibility = ChapterVisibility()
 
     var body: some View {
-        let currentParent = !editingOutline && model.chapterFilter.isEmpty
+        let currentParent =
+            !editingOutline && model.chapterFilter.isEmpty
             ? model.chapterSnapshot.first(where: isCurrent)?.parentUtf8 : nil
         ScrollViewReader { proxy in
             List {
@@ -67,14 +68,18 @@ struct ReaderChapterList: View {
             .scrollContentBackground(.hidden)
             .background(Color(uiColor: theme.surface))
             .coordinateSpace(name: "chapterListViewport")
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
                 visibility.viewportHeight = $0
                 chapterVisibilityKnown = $0 > 0
                 publishVisibility()
             }
             .scrollDismissesKeyboard(.interactively)
-            .searchable(text: Binding(get: { model.chapterFilter }, set: model.filterChapters),
-                        placement: .navigationBarDrawer(displayMode: .always), prompt: "查找章节")
+            .searchable(
+                text: Binding(get: { model.chapterFilter }, set: model.filterChapters),
+                placement: .navigationBarDrawer(displayMode: .always), prompt: "查找章节"
+            )
             .searchFocused($chapterFilterFocused)
             .autocorrectionDisabled().textInputAutocapitalization(.never)
             .onSubmit(of: .search) { chapterFilterFocused = false }
@@ -84,8 +89,12 @@ struct ReaderChapterList: View {
                     Button {
                         chapterFilterFocused = false
                         if model.chapterFilter.isEmpty, model.chapters.contains(where: { $0.startUtf8 == target }) {
-                            withAnimation(reduceMotion ? nil : MotionTokens.panel(reduced: false)) { proxy.scrollTo(target, anchor: .center) }
-                        } else { model.showChapter(target) }
+                            withAnimation(reduceMotion ? nil : MotionTokens.panel(reduced: false)) {
+                                proxy.scrollTo(target, anchor: .center)
+                            }
+                        } else {
+                            model.showChapter(target)
+                        }
                     } label: {
                         Label("回到当前章", systemImage: "scope").font(.subheadline.weight(.medium))
                             .padding(.horizontal, LayoutTokens.content).frame(minHeight: LayoutTokens.hit)
@@ -112,15 +121,19 @@ struct ReaderChapterList: View {
             }
             .onDisappear { model.releaseCoverage() }
             .task(id: model.chapterJumpRevision) {
-                if session.showingCover && model.chapterFilter.isEmpty { proxy.scrollTo("reader-cover", anchor: .top) }
-                else if let target = model.chapterTarget {
+                if session.showingCover && model.chapterFilter.isEmpty {
+                    proxy.scrollTo("reader-cover", anchor: .top)
+                } else if let target = model.chapterTarget {
                     proxy.scrollTo(target, anchor: model.chapterTargetCentered ? .center : .top)
                 }
             }
             .overlay {
                 if model.chapters.isEmpty {
-                    if model.loadingChapters { LoadingActivity(fullPage: true, delay: LoadingTiming.inlineDelay) }
-                    else { ThemedEmptyState(title: String(localized: "没有找到章节"), symbol: "list.bullet") }
+                    if model.loadingChapters {
+                        LoadingActivity(fullPage: true, delay: LoadingTiming.inlineDelay)
+                    } else {
+                        ThemedEmptyState(title: String(localized: "没有找到章节"), symbol: "list.bullet")
+                    }
                 }
             }
         }
@@ -176,37 +189,52 @@ struct ReaderChapterList: View {
     }
     private var returnTarget: UInt64? {
         guard !chapterFilterFocused, chapterVisibilityKnown, !session.showingCover,
-              let target = session.chapter?.startUtf8, model.containsChapter(target) else { return nil }
+            let target = session.chapter?.startUtf8, model.containsChapter(target)
+        else { return nil }
         return visibleChapters.contains(target) ? nil : target
     }
     private func removeChapter(_ chapter: ChapterEntry) {
         guard let id = session.readingID else { return }
         Task {
             do {
-                try await session.service.correctChapter(id, offset: chapter.startUtf8, title: chapter.title, level: chapter.level, excluded: true)
-                removedChapter = chapter; await refreshOutline()
+                try await session.service.correctChapter(
+                    id, offset: chapter.startUtf8, title: chapter.title, level: chapter.level, excluded: true)
+                removedChapter = chapter
+                await refreshOutline()
             } catch { model.error = ReaderMessages.error(error) }
         }
     }
     @ViewBuilder private func chapterActions(_ chapter: ChapterEntry) -> some View {
         Button("从这里阅读", systemImage: "book") { navigate(chapter.startUtf8, nil, .start) }
         if !session.incomplete {
-            Button("编辑目录项", systemImage: "pencil") { editChapter(ChapterEditDraft(start: chapter.startUtf8, title: chapter.title, level: chapter.level)) }
+            Button("编辑目录项", systemImage: "pencil") {
+                editChapter(ChapterEditDraft(start: chapter.startUtf8, title: chapter.title, level: chapter.level))
+            }
             Button("从目录移除", systemImage: "trash", role: .destructive) { removeChapter(chapter) }
         }
     }
     private func chapterRow(_ chapter: ChapterEntry, occludingParent: UInt64? = nil) -> some View {
         let current = isCurrent(chapter)
-        return ReaderChapterRow(chapter: model.chapterWithCoverage(chapter), current: current,
-                                showsCoverage: model.chapterCoverageReady) {
+        return ReaderChapterRow(
+            chapter: model.chapterWithCoverage(chapter), current: current,
+            showsCoverage: model.chapterCoverageReady
+        ) {
             chapterFilterFocused = false
-            if editingOutline { editChapter(ChapterEditDraft(start: chapter.startUtf8, title: chapter.title, level: chapter.level)) }
-            else if chapter.level == 0 { model.toggleVolume(chapter.startUtf8) }
-            else { navigate(chapter.startUtf8, nil, .start) }
-        } actions: { chapterActions(chapter) }
-        .modifier(ReaderChapterFrame(tracked: current) { frame in
-            reportChapterFrame(frame, for: chapter, occludingParent: occludingParent)
-        })
+            if editingOutline {
+                editChapter(ChapterEditDraft(start: chapter.startUtf8, title: chapter.title, level: chapter.level))
+            } else if chapter.level == 0 {
+                model.toggleVolume(chapter.startUtf8)
+            } else {
+                navigate(chapter.startUtf8, nil, .start)
+            }
+        } actions: {
+            chapterActions(chapter)
+        }
+        .modifier(
+            ReaderChapterFrame(tracked: current) { frame in
+                reportChapterFrame(frame, for: chapter, occludingParent: occludingParent)
+            }
+        )
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color(uiColor: theme.surface))
         .listRowSeparator(.hidden)
@@ -241,13 +269,15 @@ struct ReaderChapterList: View {
         .accessibilityValue(expanded ? Text("已展开") : Text("已收起"))
         .accessibilityAddTraits(current ? [.isHeader, .isSelected] : .isHeader)
         .accessibilityIdentifier("volume-\(volume.startUtf8)")
-        .modifier(ReaderChapterFrame(tracked: current || occludesCurrent) { frame in
-            if current { reportChapterFrame(frame, for: volume, occludingParent: nil) }
-            if occludesCurrent || visibility.header?.offset == volume.startUtf8 {
-                visibility.header = frame.map { .init(offset: volume.startUtf8, rect: $0) }
-                publishVisibility()
+        .modifier(
+            ReaderChapterFrame(tracked: current || occludesCurrent) { frame in
+                if current { reportChapterFrame(frame, for: volume, occludingParent: nil) }
+                if occludesCurrent || visibility.header?.offset == volume.startUtf8 {
+                    visibility.header = frame.map { .init(offset: volume.startUtf8, rect: $0) }
+                    publishVisibility()
+                }
             }
-        })
+        )
         .listRowInsets(EdgeInsets())
     }
 
@@ -281,10 +311,11 @@ struct ReaderChapterList: View {
         if !session.showingCover, let item = visibility.item, item.offset == session.chapter?.startUtf8 {
             let top = max(item.rect.minY, 0)
             let bottom = min(item.rect.maxY, visibility.viewportHeight)
-            let covered = visibility.header.flatMap { header in
-                header.offset == visibility.parent
-                    ? max(0, min(bottom, header.rect.maxY) - max(top, header.rect.minY)) : nil
-            } ?? 0
+            let covered =
+                visibility.header.flatMap { header in
+                    header.offset == visibility.parent
+                        ? max(0, min(bottom, header.rect.maxY) - max(top, header.rect.minY)) : nil
+                } ?? 0
             if item.rect.height > 0, bottom - top - covered >= item.rect.height * 0.6 { next.insert(item.offset) }
         }
         if next != visibleChapters { visibleChapters = next }

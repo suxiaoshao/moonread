@@ -24,8 +24,10 @@ extension ReaderIndex {
         try session.readUsers(lease) { try AnnotationRows.find($0, markID: markID) }
     }
 
-    public func saveAnnotation(_ edit: AnnotationEdit, content: AnnotationContent?,
-                               resolving: [String: [AnnotationCandidate]]? = nil) throws -> AnnotationCandidate {
+    public func saveAnnotation(
+        _ edit: AnnotationEdit, content: AnnotationContent?,
+        resolving: [String: [AnnotationCandidate]]? = nil
+    ) throws -> AnnotationCandidate {
         try writeAnnotation(edit.bookId) { db, key in
             try AnnotationRows.edit(db, key: key, edit: edit, content: content, resolving: resolving, scope: lease.scope)
         }
@@ -37,21 +39,26 @@ extension ReaderIndex {
         }
     }
 
-    public func deleteSelectedAnnotations(bookID: String, expectedKey: String,
-                                          groups: [String: [AnnotationCandidate]]) throws -> [String: MarkUndo] {
+    public func deleteSelectedAnnotations(
+        bookID: String, expectedKey: String,
+        groups: [String: [AnnotationCandidate]]
+    ) throws -> [String: MarkUndo] {
         try writeAnnotation(bookID) { db, key in
             guard key == expectedKey else { throw UserDataConflict(candidates: []) }
             let commands = groups.keys.sorted().map { id in
                 let heads = groups[id] ?? []
-                return MarkDeletion(id: id, key: key, baseline: heads, content: heads.first(where: { $0.content != nil })?.content, deleted: true)
+                return MarkDeletion(
+                    id: id, key: key, baseline: heads, content: heads.first(where: { $0.content != nil })?.content, deleted: true)
             }
             let committed = try AnnotationRows.deletions(db, commands: commands, checkingBaseline: true, scope: lease.scope)
             return deletionReceipts(commands, committed: committed, admission: lease)
         }
     }
 
-    public func changeAnnotationsDeletion(_ ids: [String], deleted: Bool, shown: [String: MarkBaseline],
-                                          undo: [String: MarkUndo]) throws -> [String: MarkUndo] {
+    public func changeAnnotationsDeletion(
+        _ ids: [String], deleted: Bool, shown: [String: MarkBaseline],
+        undo: [String: MarkUndo]
+    ) throws -> [String: MarkUndo] {
         try session.writeUsers(lease) { db in
             var commands: [MarkDeletion] = []
             for id in Set(ids).sorted() {
@@ -61,7 +68,7 @@ extension ReaderIndex {
                 let (key, heads) = try AnnotationRows.find(db, markID: id)
                 if let prior, prior.key != key {
                     guard case let .pending(source) = try parseReadingKey(value: prior.key),
-                          try IndexedBookBody.fetch(db, id: source, scope: lease.scope.key).sha == key
+                        try IndexedBookBody.fetch(db, id: source, scope: lease.scope.key).sha == key
                     else { throw UserDataConflict(candidates: heads) }
                 }
                 let baseline = prior?.heads ?? heads
@@ -73,12 +80,15 @@ extension ReaderIndex {
         }
     }
 
-    private func deletionReceipts(_ commands: [MarkDeletion], committed: [String: AnnotationCandidate],
-                                  admission: DataSessionLease) -> [String: MarkUndo] {
-        Dictionary(uniqueKeysWithValues: commands.compactMap { cmd in
-            committed[cmd.id].map {
-                (cmd.id, MarkUndo(baseline: .init(heads: [$0], key: cmd.key, admission: admission), content: cmd.content))
-            }
-        })
+    private func deletionReceipts(
+        _ commands: [MarkDeletion], committed: [String: AnnotationCandidate],
+        admission: DataSessionLease
+    ) -> [String: MarkUndo] {
+        Dictionary(
+            uniqueKeysWithValues: commands.compactMap { cmd in
+                committed[cmd.id].map {
+                    (cmd.id, MarkUndo(baseline: .init(heads: [$0], key: cmd.key, admission: admission), content: cmd.content))
+                }
+            })
     }
 }

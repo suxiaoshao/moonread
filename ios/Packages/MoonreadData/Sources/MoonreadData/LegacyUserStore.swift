@@ -6,7 +6,10 @@ public struct LegacyUserStore: Sendable {
     public struct Cover: Sendable {
         public let id: String
         public let bytes: Data?
-        public init(id: String, bytes: Data?) { self.id = id; self.bytes = bytes }
+        public init(id: String, bytes: Data?) {
+            self.id = id
+            self.bytes = bytes
+        }
     }
 
     public struct Value: Sendable {
@@ -14,14 +17,19 @@ public struct LegacyUserStore: Sendable {
         public let device: String
         public let payload: String
         public init(key: String, device: String, payload: String) {
-            self.key = key; self.device = device; self.payload = payload
+            self.key = key
+            self.device = device
+            self.payload = payload
         }
     }
 
     public struct Position: Sendable {
         public let contentKey: String
         public let payload: String
-        public init(contentKey: String, payload: String) { self.contentKey = contentKey; self.payload = payload }
+        public init(contentKey: String, payload: String) {
+            self.contentKey = contentKey
+            self.payload = payload
+        }
     }
 
     public struct Annotation: Sendable {
@@ -30,7 +38,10 @@ public struct LegacyUserStore: Sendable {
         public let markID: String
         public let payload: String
         public init(id: String, contentKey: String, markID: String, payload: String) {
-            self.id = id; self.contentKey = contentKey; self.markID = markID; self.payload = payload
+            self.id = id
+            self.contentKey = contentKey
+            self.markID = markID
+            self.payload = payload
         }
     }
 
@@ -39,7 +50,9 @@ public struct LegacyUserStore: Sendable {
         public let contentKey: String
         public let payload: String
         public init(id: String, contentKey: String, payload: String) {
-            self.id = id; self.contentKey = contentKey; self.payload = payload
+            self.id = id
+            self.contentKey = contentKey
+            self.payload = payload
         }
     }
 
@@ -52,9 +65,11 @@ public struct LegacyUserStore: Sendable {
         let facts: Page<Fact>
         let clears: Page<String>
 
-        public init(covers: @escaping Page<Cover>, values: @escaping Page<Value>,
-                    positions: @escaping Page<Position>, annotations: @escaping Page<Annotation>,
-                    facts: @escaping Page<Fact>, clears: @escaping Page<String>) {
+        public init(
+            covers: @escaping Page<Cover>, values: @escaping Page<Value>,
+            positions: @escaping Page<Position>, annotations: @escaping Page<Annotation>,
+            facts: @escaping Page<Fact>, clears: @escaping Page<String>
+        ) {
             self.covers = covers
             self.values = values
             self.positions = positions

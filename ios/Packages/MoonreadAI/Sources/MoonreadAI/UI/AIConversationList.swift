@@ -10,8 +10,10 @@ public struct AIConversationListItem: Identifiable {
     let awaitingConfirmation: Bool
     let running: Bool
 
-    public init(id: String, title: String, preview: String, updated: Date,
-                status: AIAgentStatus, awaitingConfirmation: Bool, running: Bool) {
+    public init(
+        id: String, title: String, preview: String, updated: Date,
+        status: AIAgentStatus, awaitingConfirmation: Bool, running: Bool
+    ) {
         self.id = id
         self.title = title
         self.preview = preview
@@ -32,9 +34,11 @@ public struct AIConversationList: View {
     let openSettings: () -> Void
     let openDraft: () -> Void
 
-    public init(conversations: [AIConversationListItem], error: String?, loaded: Bool,
-                reload: @escaping () async -> Void, delete: @escaping (String) -> Void,
-                openSettings: @escaping () -> Void, openDraft: @escaping () -> Void) {
+    public init(
+        conversations: [AIConversationListItem], error: String?, loaded: Bool,
+        reload: @escaping () async -> Void, delete: @escaping (String) -> Void,
+        openSettings: @escaping () -> Void, openDraft: @escaping () -> Void
+    ) {
         self.conversations = conversations
         self.error = error
         self.loaded = loaded
@@ -66,7 +70,9 @@ public struct AIConversationList: View {
                     if let error = error {
                         ContentUnavailableView {
                             Label("暂时无法读取对话", systemImage: "exclamationmark.bubble")
-                        } description: { Text(error).foregroundStyle(Color(uiColor: theme.secondary)) } actions: {
+                        } description: {
+                            Text(error).foregroundStyle(Color(uiColor: theme.secondary))
+                        } actions: {
                             Button("重试") { Task { await reload() } }.buttonStyle(ThemedProminentButtonStyle())
                         }.accessibilityIdentifier("aiConversationLoadError")
                     } else if loaded {
@@ -74,13 +80,22 @@ public struct AIConversationList: View {
                             MoonView(size: 56)
                             Text("还没有对话").foregroundStyle(Color(uiColor: theme.secondary))
                         }.allowsHitTesting(false)
-                    } else { LoadingActivity(fullPage: true, waitingLabel: "正在读取对话") }
+                    } else {
+                        LoadingActivity(fullPage: true, waitingLabel: "正在读取对话")
+                    }
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button { openSettings() } label: { Label("AI 助手", systemImage: "slider.horizontal.3") }.toolbarGlyph().accessibilityIdentifier("aiAssistantSettings") }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        openSettings()
+                    } label: {
+                        Label("AI 助手", systemImage: "slider.horizontal.3")
+                    }.toolbarGlyph().accessibilityIdentifier("aiAssistantSettings")
+                }
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button("新对话", systemImage: "square.and.pencil") { openDraft() }.toolbarGlyph().accessibilityIdentifier("newAIConversation")
+                    Button("新对话", systemImage: "square.and.pencil") { openDraft() }.toolbarGlyph().accessibilityIdentifier(
+                        "newAIConversation")
                 }
             }
     }
@@ -123,8 +138,9 @@ private struct AIConversationRow: View {
             switch conversation.status {
             case .failed: Text("未完成").foregroundStyle(Color(uiColor: theme.destructive))
             case .interrupted: Text("已中断").foregroundStyle(Color(uiColor: theme.secondary))
-            default: Text(AIRelativeTime.text(conversation.updated)).monospacedDigit()
-                .foregroundStyle(Color(uiColor: theme.secondary))
+            default:
+                Text(AIRelativeTime.text(conversation.updated)).monospacedDigit()
+                    .foregroundStyle(Color(uiColor: theme.secondary))
             }
         }
     }
@@ -134,7 +150,10 @@ public struct AICompactLabelStyle: LabelStyle {
     public init() {}
 
     public func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 4) { configuration.icon.imageScale(.small); configuration.title }
+        HStack(spacing: 4) {
+            configuration.icon.imageScale(.small)
+            configuration.title
+        }
     }
 }
 

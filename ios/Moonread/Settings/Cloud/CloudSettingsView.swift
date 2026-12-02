@@ -13,9 +13,10 @@ struct CloudSettingsView: View {
             busy: cloud.busy, card: cloud.syncCard, canRetry: cloud.status.canRetry,
             conflictPath: cloud.conflictPath, libraryStatus: cloud.libraryStatus,
             libraryRoute: LibraryRoute.folder(LibraryLocation(shelfID: "builtin")),
-            actions: .init(updateStatus: cloud.updateStatus, retry: cloud.retry,
-                           requestConfirmation: cloud.requestConfirmation, confirmAccount: cloud.confirmAccount,
-                           replaceCloudFile: cloud.replaceCloudFile)
+            actions: .init(
+                updateStatus: cloud.updateStatus, retry: cloud.retry,
+                requestConfirmation: cloud.requestConfirmation, confirmAccount: cloud.confirmAccount,
+                replaceCloudFile: cloud.replaceCloudFile)
         )
     }
 }

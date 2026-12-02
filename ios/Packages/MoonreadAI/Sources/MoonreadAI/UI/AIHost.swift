@@ -31,14 +31,14 @@ public struct AIEntry<Content: View>: View {
     private let content: () -> Content
 
     public init(active: Bool = true, @ViewBuilder content: @escaping () -> Content) {
-        self.active = active; self.content = content
+        self.active = active
+        self.content = content
     }
 
     public var body: some View {
         Group {
             if host.availability.isAvailable {
-                if let runtime = host.runtime { content().environment(runtime) }
-                else if active { ProgressView() }
+                if let runtime = host.runtime { content().environment(runtime) } else if active { ProgressView() }
             }
         }
         .task(id: active && host.availability.isAvailable) {

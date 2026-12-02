@@ -1,15 +1,16 @@
-import MoonreadLibrary
-import MoonreadDesign
-import MoonreadData
 import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDesign
+import MoonreadLibrary
 import SwiftUI
 
 struct SavedFilterIndex: View {
     let model: LibraryModel
 
     var body: some View {
-        SavedFilterIndexPage(filters: model.savedFilters, shelfTitle: model.shelfTitle, count: model.savedFilterCount,
-                             indexRoute: LibraryRoute.savedFilters, filterRoute: LibraryRoute.savedFilter)
+        SavedFilterIndexPage(
+            filters: model.savedFilters, shelfTitle: model.shelfTitle, count: model.savedFilterCount,
+            indexRoute: LibraryRoute.savedFilters, filterRoute: LibraryRoute.savedFilter)
     }
 }
 
@@ -18,9 +19,10 @@ struct SavedFilterSection: View {
     let onHome: Bool
 
     var body: some View {
-        SavedFilterSectionContent(filters: model.savedFilters, onHome: onHome, shelfTitle: model.shelfTitle,
-                                  count: model.savedFilterCount, indexRoute: LibraryRoute.savedFilters,
-                                  filterRoute: LibraryRoute.savedFilter)
+        SavedFilterSectionContent(
+            filters: model.savedFilters, onHome: onHome, shelfTitle: model.shelfTitle,
+            count: model.savedFilterCount, indexRoute: LibraryRoute.savedFilters,
+            filterRoute: LibraryRoute.savedFilter)
     }
 }
 

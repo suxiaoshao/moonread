@@ -1,6 +1,6 @@
+import Combine
 import MoonreadCoreBindings
 import MoonreadDesign
-import Combine
 import UIKit
 
 /// Platform effects are leased only while the reader's scene is active.
@@ -52,15 +52,18 @@ final class ReaderDeviceControls {
         guard self.scene == nil, let scene else { return }
         self.scene = scene
         let center = NotificationCenter.default
-        observers.append(MainActorNotifications.observe(UIScene.didActivateNotification, object: scene, center: center) { [weak self] in
-            Task { @MainActor in self?.activate() }
-        })
-        observers.append(MainActorNotifications.observe(UIScene.willDeactivateNotification, object: scene, center: center) { [weak self] in
-            Task { @MainActor in self?.suspend() }
-        })
-        observers.append(MainActorNotifications.observe(UIScreen.brightnessDidChangeNotification, object: scene.screen, center: center) { [weak self] in
-            Task { @MainActor in self?.observeBrightness() }
-        })
+        observers.append(
+            MainActorNotifications.observe(UIScene.didActivateNotification, object: scene, center: center) { [weak self] in
+                Task { @MainActor in self?.activate() }
+            })
+        observers.append(
+            MainActorNotifications.observe(UIScene.willDeactivateNotification, object: scene, center: center) { [weak self] in
+                Task { @MainActor in self?.suspend() }
+            })
+        observers.append(
+            MainActorNotifications.observe(UIScreen.brightnessDidChangeNotification, object: scene.screen, center: center) { [weak self] in
+                Task { @MainActor in self?.observeBrightness() }
+            })
         if scene.activationState == .foregroundActive { activate() }
     }
 
@@ -93,7 +96,10 @@ final class ReaderDeviceControls {
     }
 
     private func setAwake(_ enabled: Bool) {
-        if let effects { effects.awake(enabled); return }
+        if let effects {
+            effects.awake(enabled)
+            return
+        }
         if enabled {
             if Self.awakeLeases.isEmpty { Self.previousIdleSetting = UIApplication.shared.isIdleTimerDisabled }
             Self.awakeLeases.insert(lease)
@@ -105,7 +111,10 @@ final class ReaderDeviceControls {
 
     private func applyBrightness() {
         guard let screen = scene?.screen else { return }
-        guard let brightness = settings.brightness else { restoreBrightness(); return }
+        guard let brightness = settings.brightness else {
+            restoreBrightness()
+            return
+        }
         if originalBrightness == nil { originalBrightness = screen.brightness }
         expectedBrightness = CGFloat(brightness)
         if abs(screen.brightness - CGFloat(brightness)) > 0.002 { screen.brightness = CGFloat(brightness) }
@@ -133,7 +142,10 @@ final class ReaderDeviceControls {
     }
 
     private func applyOrientation() {
-        if let effects { effects.orientation(settings.orientation); return }
+        if let effects {
+            effects.orientation(settings.orientation)
+            return
+        }
         guard let scene else { return }
         let mask: UIInterfaceOrientationMask
         switch settings.orientation {
@@ -152,7 +164,6 @@ final class ReaderDeviceControls {
         }
     }
 }
-
 
 /// Current override for the hosting scene. The UIApplicationDelegate owns the callback.
 @MainActor public func readerOrientationMask(for scene: UIWindowScene?) -> UIInterfaceOrientationMask {

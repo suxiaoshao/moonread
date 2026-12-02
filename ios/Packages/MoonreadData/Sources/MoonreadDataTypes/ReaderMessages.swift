@@ -1,5 +1,5 @@
-import MoonreadCoreBindings
 import Foundation
+import MoonreadCoreBindings
 
 public enum ReaderMessages {
     public static func error(_ error: Error, bundle: Bundle = .main) -> String {

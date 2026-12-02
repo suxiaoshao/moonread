@@ -6,6 +6,10 @@ import Observation
     public private(set) var request: UUID?
     public init() {}
     public var active: Bool { request != nil }
-    @discardableResult public func begin() -> UUID { let id = UUID(); request = id; return id }
+    @discardableResult public func begin() -> UUID {
+        let id = UUID()
+        request = id
+        return id
+    }
     public func finish(_ id: UUID) { if request == id { request = nil } }
 }

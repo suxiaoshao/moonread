@@ -1,7 +1,7 @@
+import MoonreadCoreBindings
+import MoonreadDataTypes
 import MoonreadDesign
 import MoonreadLibrary
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import SwiftUI
 
 struct LibraryAllBooksView: View {
@@ -12,9 +12,10 @@ struct LibraryAllBooksView: View {
     var body: some View {
         LibraryCataloguePage(
             shelfID: shelfID, layout: $model.layout, grouping: $model.grouping,
-            status: .init(scan: model.shelfScans[shelfID], refresh: model.refreshing.request,
-                          processingFiles: model.processingFiles, nativeRefreshing: model.nativeRefreshing,
-                          explicitRefresh: model.explicitRefresh),
+            status: .init(
+                scan: model.shelfScans[shelfID], refresh: model.refreshing.request,
+                processingFiles: model.processingFiles, nativeRefreshing: model.nativeRefreshing,
+                explicitRefresh: model.explicitRefresh),
             catalogue: CatalogueStore(service: .shared), shelfTitle: model.shelfTitle,
             reportError: { model.error = ReaderMessages.error($0) },
             selectTag: { host.navigate(.search(AppSearchScope(seeds: [.shelf($0), .tag($1)])), in: model) },

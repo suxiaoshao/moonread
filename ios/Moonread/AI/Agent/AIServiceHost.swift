@@ -13,23 +13,26 @@ import MoonreadDesign
         repository: repository, defaults: defaults, storefront: storefront, auth: auth,
         proposals: AIProposalRegistry(reader: reader),
         readingAccess: reader.aiReadingAccess, privacyPolicy: { AppLinks.privacy() },
-        makeTransport: makeTransport, availability: availability, didLoad: { service in
+        makeTransport: makeTransport, availability: availability,
+        didLoad: { service in
             #if DEBUG
-            service.installTaskFixturesIfRequested()
+                service.installTaskFixturesIfRequested()
             #endif
         }
     )
 }
 
 #if DEBUG
-private extension AIService {
-    func installTaskFixturesIfRequested() {
-        guard ProcessInfo.processInfo.arguments.contains("--ui-testing"),
-              ProcessInfo.processInfo.arguments.contains("--ui-test-ai-tasks") else { return }
-        fixtureObserver = MainActorNotifications.observe(.aiTaskFixtureReady) { [weak self] in
-            Task { @MainActor in do { try await self?.seedTaskFixturesIfReady() } catch { self?.error = AIRequestError.message(error) } }
+    private extension AIService {
+        func installTaskFixturesIfRequested() {
+            guard ProcessInfo.processInfo.arguments.contains("--ui-testing"),
+                ProcessInfo.processInfo.arguments.contains("--ui-test-ai-tasks")
+            else { return }
+            fixtureObserver = MainActorNotifications.observe(.aiTaskFixtureReady) { [weak self] in
+                Task { @MainActor in do { try await self?.seedTaskFixturesIfReady() } catch { self?.error = AIRequestError.message(error) }
+                }
+            }
+            Task { do { try await seedTaskFixturesIfReady() } catch { self.error = AIRequestError.message(error) } }
         }
-        Task { do { try await seedTaskFixturesIfReady() } catch { self.error = AIRequestError.message(error) } }
     }
-}
 #endif

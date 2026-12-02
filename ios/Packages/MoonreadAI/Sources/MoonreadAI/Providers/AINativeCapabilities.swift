@@ -23,9 +23,10 @@ public enum AINativeCapabilities {
         let endpoint = connection.baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         return switch (connection.catalogID, connection.authMethod, endpoint) {
         case (_, .chatGPT, "https://api.openai.com/v1"),
-             ("xai", .apiKey, "https://api.x.ai/v1"),
-             ("openai", .apiKey, "https://api.openai.com/v1"),
-             ("google", .apiKey, "https://generativelanguage.googleapis.com/v1beta"): true
+            ("xai", .apiKey, "https://api.x.ai/v1"),
+            ("openai", .apiKey, "https://api.openai.com/v1"),
+            ("google", .apiKey, "https://generativelanguage.googleapis.com/v1beta"):
+            true
         default: false
         }
     }
@@ -35,8 +36,9 @@ public enum AINativeCapabilities {
         if model.isManual == true, model.capabilities?.text == nil { return true }
         guard model.capabilities?.text == true else { return false }
         if connection.catalogID == "openai", connection.authMethod == .apiKey,
-           connection.baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/")) == "https://api.openai.com/v1",
-           (model.wireProtocol ?? connection.wireProtocol) == .responses, model.isManual != true {
+            connection.baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/")) == "https://api.openai.com/v1",
+            (model.wireProtocol ?? connection.wireProtocol) == .responses, model.isManual != true
+        {
             return openAIResponses(model.id)
         }
         return true
@@ -55,12 +57,15 @@ public enum AINativeCapabilities {
         guard model.isListed != false else { return nil }
         let endpoint = connection.baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let image = model.capabilities?.imageOutput == true
-        let text = supportsText(connection: connection, model: model) && !image && (connection.authMethod == .chatGPT || model.capabilities?.text == true)
+        let text =
+            supportsText(connection: connection, model: model) && !image
+            && (connection.authMethod == .chatGPT || model.capabilities?.text == true)
         if connection.authMethod == .chatGPT, endpoint == "https://api.openai.com/v1", text, purpose == .search {
             return .openAIHosted
         }
         if connection.catalogID == "xai", endpoint == "https://api.x.ai/v1",
-           connection.authMethod == .apiKey {
+            connection.authMethod == .apiKey
+        {
             if purpose == .search, text { return .xaiSearch }
             if purpose == .image, image { return .xaiImage }
         }
@@ -68,8 +73,13 @@ public enum AINativeCapabilities {
             if connection.catalogID == "openai", endpoint == "https://api.openai.com/v1" {
                 if purpose == .image, image { return .openAIImage }
                 if text, openAIResponses(model.id),
-                   !["o1", "o1-mini", "o1-preview", "o3-mini", "gpt-4.1-nano"].contains(where: { model.id == $0 || model.id.hasPrefix($0 + "-") }),
-                   (model.wireProtocol ?? connection.wireProtocol) == .responses { return .openAIHosted }
+                    !["o1", "o1-mini", "o1-preview", "o3-mini", "gpt-4.1-nano"].contains(where: {
+                        model.id == $0 || model.id.hasPrefix($0 + "-")
+                    }),
+                    (model.wireProtocol ?? connection.wireProtocol) == .responses
+                {
+                    return .openAIHosted
+                }
             }
             if connection.catalogID == "google", endpoint == "https://generativelanguage.googleapis.com/v1beta" {
                 if purpose == .search, text { return .googleSearch }

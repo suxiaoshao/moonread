@@ -12,10 +12,14 @@ import Observation
     private let write: (SavedFilterChange, DataScope) async throws -> SavedFilterSnapshot
     private let describeError: (Error) -> String
 
-    public init(read: @escaping () async throws -> SavedFilterSnapshot,
-                write: @escaping (SavedFilterChange, DataScope) async throws -> SavedFilterSnapshot,
-                describeError: @escaping (Error) -> String) {
-        self.read = read; self.write = write; self.describeError = describeError
+    public init(
+        read: @escaping () async throws -> SavedFilterSnapshot,
+        write: @escaping (SavedFilterChange, DataScope) async throws -> SavedFilterSnapshot,
+        describeError: @escaping (Error) -> String
+    ) {
+        self.read = read
+        self.write = write
+        self.describeError = describeError
     }
 
     public var entries: [SavedFilter] { snapshot?.entries ?? [] }

@@ -5,7 +5,10 @@ public struct MetadataReviewRows<Rows: RandomAccessCollection, Content: View>: V
     let rows: Rows
     @ViewBuilder let row: (Rows.Element) -> Content
 
-    public init(rows: Rows, @ViewBuilder row: @escaping (Rows.Element) -> Content) { self.rows = rows; self.row = row }
+    public init(rows: Rows, @ViewBuilder row: @escaping (Rows.Element) -> Content) {
+        self.rows = rows
+        self.row = row
+    }
 
     public var body: some View {
         LazyVStack(spacing: 0) {

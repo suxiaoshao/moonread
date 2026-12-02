@@ -1,13 +1,20 @@
+import CoreData
+import Foundation
+import MoonreadCoreBindings
 import MoonreadData
 import MoonreadDataTypes
-import MoonreadCoreBindings
-import Foundation
 import SwiftData
-import CoreData
 
 struct UserDataTransfer: Sendable {
-    struct Operation: Sendable { let id: String; let mark: String; let payload: String }
-    struct Fact: Sendable { let id: String; let payload: String }
+    struct Operation: Sendable {
+        let id: String
+        let mark: String
+        let payload: String
+    }
+    struct Fact: Sendable {
+        let id: String
+        let payload: String
+    }
     var opened: String? = nil
     let positions: [String]
     let operations: [Operation]
@@ -36,7 +43,8 @@ extension UserDataStore {
         let operations = try modelContext.fetch(FetchDescriptor<AnnotationOperation>(predicate: #Predicate { $0.contentKey == key }))
             .map { UserDataTransfer.Operation(id: $0.id, mark: $0.markID, payload: $0.payload) }
         let facts = rows.filter { visible.contains($0.id) }.map { UserDataTransfer.Fact(id: $0.id, payload: $0.payload) }
-        return UserDataTransfer(opened: try storedValue("opened/" + key).map { try encode($0) }, positions: positions, operations: operations, facts: facts)
+        return UserDataTransfer(
+            opened: try storedValue("opened/" + key).map { try encode($0) }, positions: positions, operations: operations, facts: facts)
     }
     // Shared immutable-record intake for pending promotion and portable backup.
     func mergePositionRecord(key: String, payload: String) throws {
@@ -60,7 +68,9 @@ extension UserDataStore {
         let rows = try modelContext.fetch(FetchDescriptor<AnnotationOperation>(predicate: #Predicate { $0.id == id }))
         for row in rows {
             _ = try UserSyncJSON.annotation(row.payload, id: row.id)
-            guard row.contentKey == key, row.markID == mark, Self.samePayload(row.payload, payload) else { throw UserSyncCompatibilityError() }
+            guard row.contentKey == key, row.markID == mark, Self.samePayload(row.payload, payload) else {
+                throw UserSyncCompatibilityError()
+            }
         }
         if rows.isEmpty { modelContext.insert(AnnotationOperation(id: id, contentKey: key, markID: mark, payload: payload)) }
     }
@@ -91,7 +101,9 @@ extension UserDataStore {
                 try mergePositionRecord(key: to, payload: encode(incoming.stored))
             }
             for value in transfer.operations {
-                let mark = value.mark.hasPrefix("bookmark/" + from + "/") ? "bookmark/" + to + "/" + value.mark.split(separator: "/").last! : value.mark
+                let mark =
+                    value.mark.hasPrefix("bookmark/" + from + "/")
+                    ? "bookmark/" + to + "/" + value.mark.split(separator: "/").last! : value.mark
                 try mergeOperationRecord(key: to, id: value.id, mark: mark, payload: UserSyncJSON.versioned(value.payload))
             }
             for fact in facts { try mergeFactRecord(key: to, fact: fact, addVersion: true) }
@@ -106,7 +118,9 @@ extension UserDataStore {
             for row in positions { _ = try UserSyncJSON.storedValue(row.payload, key: "position/" + key) }
             for row in operations { _ = try UserSyncJSON.annotation(row.payload, id: row.id) }
             let openedKey = "opened/" + key
-            for row in try modelContext.fetch(FetchDescriptor<UserValue>(predicate: #Predicate { $0.key == openedKey })) { modelContext.delete(row) }
+            for row in try modelContext.fetch(FetchDescriptor<UserValue>(predicate: #Predicate { $0.key == openedKey })) {
+                modelContext.delete(row)
+            }
             for row in positions { modelContext.delete(row) }
             for row in operations { modelContext.delete(row) }
             for row in facts { modelContext.delete(row) }
@@ -123,20 +137,22 @@ extension UserDataStore {
     }
     private static func sameVersionedPayload(_ a: String, _ b: String) -> Bool {
         guard let left = try? JSONSerialization.jsonObject(with: Data(a.utf8)) as? NSDictionary,
-              let right = try? JSONSerialization.jsonObject(with: Data(b.utf8)) as? NSDictionary else { return false }
+            let right = try? JSONSerialization.jsonObject(with: Data(b.utf8)) as? NSDictionary
+        else { return false }
         return left.isEqual(right)
     }
     /// Immutable value intake for legacy upgrade candidates.
     /// The existing value projection remains the only winner selection.
     func mergeValueRecord(key: String, device: String, payload: String) throws {
         let incoming = try UserSyncJSON.storedValue(payload, key: key)
-        _ = try value(key) // Unknown siblings remain isolated.
+        _ = try value(key)  // Unknown siblings remain isolated.
         let old = try modelContext.fetch(FetchDescriptor<UserValue>(predicate: #Predicate { $0.key == key }))
         var exists = false
         for row in old {
             let parsed = try UserSyncJSON.storedValue(row.payload, key: key)
             if parsed.token == incoming.token {
-                let same = key.hasPrefix("position/") ? try PositionCandidate.sameUpdate(parsed, incoming) : Self.samePayload(row.payload, payload)
+                let same =
+                    key.hasPrefix("position/") ? try PositionCandidate.sameUpdate(parsed, incoming) : Self.samePayload(row.payload, payload)
                 guard same else { throw ReadingDataError.invalid }
                 exists = true
             }

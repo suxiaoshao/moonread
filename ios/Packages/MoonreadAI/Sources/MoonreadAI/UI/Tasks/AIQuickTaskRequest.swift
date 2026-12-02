@@ -1,5 +1,5 @@
-import MoonreadCoreBindings
 import Foundation
+import MoonreadCoreBindings
 import MoonreadDataTypes
 import SwiftUI
 
@@ -13,11 +13,19 @@ public struct AIQuickTaskRequest: Identifiable {
     public let attachments: [AIReadingAttachment]
     public var id: String { "\(family)-\(origin.hashValue)" }
     public var title: LocalizedStringKey {
-        switch family { case .metadata: "完善资料"; case .cover: "封面"; case .organization: "整理"; case .statistics: "分析阅读" }
+        switch family {
+        case .metadata: "完善资料"
+        case .cover: "封面"
+        case .organization: "整理"
+        case .statistics: "分析阅读"
+        }
     }
 
     public init(family: Family, origin: AITaskOrigin, object: AITaskObject, attachments: [AIReadingAttachment]) {
-        self.family = family; self.origin = origin; self.object = object; self.attachments = attachments
+        self.family = family
+        self.origin = origin
+        self.object = object
+        self.attachments = attachments
     }
 
     @MainActor public func task(_ ai: AIService) -> AISessionSummary? {
@@ -25,7 +33,12 @@ public struct AIQuickTaskRequest: Identifiable {
     }
 
     public static func family(_ kind: AITaskKind) -> Family {
-        switch kind { case .metadata: .metadata; case .cover: .cover; case .organization: .organization; case .statistics: .statistics }
+        switch kind {
+        case .metadata: .metadata
+        case .cover: .cover
+        case .organization: .organization
+        case .statistics: .statistics
+        }
     }
 }
 
@@ -43,7 +56,8 @@ enum AIQuickTaskDates {
 
 enum AIQuickTaskAttachments {
     static func statistics(from: String, to: String, bookSHA: String?, title: String) -> [AIReadingAttachment] {
-        var period = AIReadingAttachment(kind: .statistics, origin: "statistics", bookRef: bookSHA.map(AIReadingTools.bookRef), title: title)
+        var period = AIReadingAttachment(
+            kind: .statistics, origin: "statistics", bookRef: bookSHA.map(AIReadingTools.bookRef), title: title)
         period.fromDate = from
         period.toDate = to
         return [period]
@@ -71,21 +85,27 @@ public extension AIQuickTaskRequest {
             AIReadingAttachment(kind: .book, origin: "library", fileRef: ref, title: entry.title)
         }
         if files.count == 1, family == .metadata, let entry = files.first {
-            return AIQuickTaskRequest(family: family, origin: AITaskOrigin(bookSHA: nil, fileRef: refs[0]),
-                                      object: AITaskObject(title: entry.title, cover: entry.displayMetadata?.cover, contentSHA256: entry.readingIdentity?.formalSHA256, author: entry.displayMetadata?.author), attachments: attachments)
+            return AIQuickTaskRequest(
+                family: family, origin: AITaskOrigin(bookSHA: nil, fileRef: refs[0]),
+                object: AITaskObject(
+                    title: entry.title, cover: entry.displayMetadata?.cover, contentSHA256: entry.readingIdentity?.formalSHA256,
+                    author: entry.displayMetadata?.author), attachments: attachments)
         }
         var selection = AIReadingAttachment(kind: .files, origin: "library", title: String(localized: "已选 \(files.count) 项"))
         selection.fileRefs = refs
-        return AIQuickTaskRequest(family: family, origin: AITaskOrigin(fileRefs: Set(refs)),
-                                  object: AITaskObject(title: selection.title, symbol: "books.vertical"),
-                                  attachments: family == .organization ? [selection] : attachments)
+        return AIQuickTaskRequest(
+            family: family, origin: AITaskOrigin(fileRefs: Set(refs)),
+            object: AITaskObject(title: selection.title, symbol: "books.vertical"),
+            attachments: family == .organization ? [selection] : attachments)
     }
     static func statistics(bounds: ClosedRange<Int64>, bookSHA: String?, bookTitle: String?) -> AIQuickTaskRequest {
         let from = AIQuickTaskDates.iso(bounds.lowerBound), to = AIQuickTaskDates.iso(bounds.upperBound)
-        let range = "\(StatisticsDates.dateLabel(bounds.lowerBound, full: true)) – \(StatisticsDates.dateLabel(bounds.upperBound, full: true))"
-        return AIQuickTaskRequest(family: .statistics, origin: AITaskOrigin(from: from, to: to, bookSHA: bookSHA),
-                                  object: AITaskObject(title: bookTitle ?? String(localized: "阅读统计"), subtitle: range, symbol: "chart.bar"),
-                                  attachments: AIQuickTaskAttachments.statistics(from: from, to: to, bookSHA: bookSHA, title: range))
+        let range =
+            "\(StatisticsDates.dateLabel(bounds.lowerBound, full: true)) – \(StatisticsDates.dateLabel(bounds.upperBound, full: true))"
+        return AIQuickTaskRequest(
+            family: .statistics, origin: AITaskOrigin(from: from, to: to, bookSHA: bookSHA),
+            object: AITaskObject(title: bookTitle ?? String(localized: "阅读统计"), subtitle: range, symbol: "chart.bar"),
+            attachments: AIQuickTaskAttachments.statistics(from: from, to: to, bookSHA: bookSHA, title: range))
     }
 
     /// A folder or shelf root, referenced the same way the reading tools resolve it.
@@ -93,7 +113,8 @@ public extension AIQuickTaskRequest {
         let scopeRef = AIReadingTools.scopeRef(shelfID: location.shelfID, path: location.path)
         var scope = AIReadingAttachment(kind: .folder, origin: "library", title: title)
         scope.scopeRef = scopeRef
-        return AIQuickTaskRequest(family: .organization, origin: AITaskOrigin(scopeRef: scopeRef),
-                                  object: AITaskObject(title: title, symbol: "folder"), attachments: [scope])
+        return AIQuickTaskRequest(
+            family: .organization, origin: AITaskOrigin(scopeRef: scopeRef),
+            object: AITaskObject(title: title, symbol: "folder"), attachments: [scope])
     }
 }

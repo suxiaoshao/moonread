@@ -1,7 +1,7 @@
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import Foundation
 import GRDB
+import MoonreadCoreBindings
+import MoonreadDataTypes
 import SQLite3
 
 /// Explicit projection of the published index; no scanning or opening a novel.
@@ -13,7 +13,9 @@ enum LegacyIndexImport {
         var minimum: Int = 20
 
         init(_ name: String, _ columns: String, since version: Int = 20) {
-            self.name = name; self.columns = columns; self.minimum = version
+            self.name = name
+            self.columns = columns
+            self.minimum = version
         }
 
         func select(version: Int, owner: String) -> (columns: String, expressions: String, bindings: StatementArguments) {
@@ -28,7 +30,10 @@ enum LegacyIndexImport {
         Table("chunks", "book_id,chunk_index,start_utf8,end_utf8,text,start_char_count,end_char_count"),
         Table("reading_blanks", "book_id,start_utf8,end_utf8"),
         Table("source_imports", "raw_sha256,decoding,book_id"),
-        Table("import_jobs", "book_id,phase,generation,source_size,bytes_read,has_text,error,final_sha,canonical_id,expected_raw_sha256,decoding,library_file_id"),
+        Table(
+            "import_jobs",
+            "book_id,phase,generation,source_size,bytes_read,has_text,error,final_sha,canonical_id,expected_raw_sha256,decoding,library_file_id"
+        ),
         Table("import_chapters", "book_id,start_utf8,title,level,start_char_count,body_char_count"),
         Table("library_shelves", "id,name,bookmark,location,builtin,error"),
         Table("library_files", "id,shelf_id,relative_path,parent_path,name,directory,size,modified,needs_download,book_id,decoding"),
@@ -64,8 +69,9 @@ enum LegacyIndexImport {
                     guard version >= table.minimum else { continue }
                     let projection = table.select(version: version, owner: owner)
                     let sourceRows = "SELECT \(projection.expressions) FROM old_index.\(table.name)"
-                    try db.execute(sql: "INSERT INTO main.\(table.name)(\(projection.columns)) \(sourceRows)",
-                                   arguments: projection.bindings)
+                    try db.execute(
+                        sql: "INSERT INTO main.\(table.name)(\(projection.columns)) \(sourceRows)",
+                        arguments: projection.bindings)
                     let columns = projection.columns.split(separator: ",").map(String.init)
                     let keys = try Row.fetchAll(db, sql: "PRAGMA main.table_info(\(table.name))")
                         .filter { ($0["pk"] as Int) > 0 }
@@ -77,17 +83,23 @@ enum LegacyIndexImport {
                     let keysMatch = keys.map { "dst.\($0)=src.\($0)" }.joined(separator: " AND ")
                     let checks: [String] = columns.map { column in
                         let original: String
-                        if column=="pending_owner" { original="?" }
-                        else if column=="purpose", version==20 { original="'reading'" }
-                        else { original="src." + column }
+                        if column == "pending_owner" {
+                            original = "?"
+                        } else if column == "purpose", version == 20 {
+                            original = "'reading'"
+                        } else {
+                            original = "src." + column
+                        }
                         return "NOT (dst.\(column) IS \(original))"
                     }
                     let mismatches = checks.joined(separator: " OR ")
-                    let corrupted = try Bool.fetchOne(db, sql: """
-                        SELECT EXISTS(SELECT 1 FROM old_index.\(table.name) src
-                          LEFT JOIN main.\(table.name) dst ON \(keysMatch)
-                          WHERE dst.\(first) IS NULL OR \(mismatches))
-                        """, arguments: projection.bindings)
+                    let corrupted = try Bool.fetchOne(
+                        db,
+                        sql: """
+                            SELECT EXISTS(SELECT 1 FROM old_index.\(table.name) src
+                              LEFT JOIN main.\(table.name) dst ON \(keysMatch)
+                              WHERE dst.\(first) IS NULL OR \(mismatches))
+                            """, arguments: projection.bindings)
                     guard numeric == copied, corrupted == false else {
                         throw DataV2Error.incompatibleSource("index verification failed: \(table.name)")
                     }

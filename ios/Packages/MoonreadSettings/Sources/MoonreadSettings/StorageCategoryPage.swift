@@ -1,5 +1,5 @@
-import MoonreadDataTypes
 import MoonreadData
+import MoonreadDataTypes
 import SwiftUI
 
 struct StorageCategoryPage: View {
@@ -16,7 +16,10 @@ struct StorageCategoryPage: View {
                 content
             }
             .task { if needsLoad { await model.load(category) } }
-            .refreshable { await model.loadOverview(); await model.load(category) }
+            .refreshable {
+                await model.loadOverview()
+                await model.load(category)
+            }
         }
     }
 
@@ -43,9 +46,10 @@ struct StorageCategoryPage: View {
                     }
                     if !bodies.held.isEmpty {
                         StorageGroup("暂时保留") {
-                            StorageRow(title: .init("任务使用的正文", table: "Storage"),
-                                       detail: .init("\(bodies.held.count) 本等待继续导入", table: "Storage"),
-                                       bytes: bodies.held.reduce(0) { $0 + $1.bytes })
+                            StorageRow(
+                                title: .init("任务使用的正文", table: "Storage"),
+                                detail: .init("\(bodies.held.count) 本等待继续导入", table: "Storage"),
+                                bytes: bodies.held.reduce(0) { $0 + $1.bytes })
                         }
                     }
                     StorageHint("正文保存在索引库内，清理后空闲空间可继续使用。")
@@ -60,11 +64,12 @@ struct StorageCategoryPage: View {
                     if work.packages.retained > 0 || total > accounted {
                         StorageGroup("暂时保留") {
                             if work.packages.retained > 0 {
-                                StorageRow(title: .init("导入任务的原包", table: "Storage"),
-                                           detail: work.packages.unverified
-                                               ? .init("暂时无法核对原包归属", table: "Storage")
-                                               : nil,
-                                           bytes: work.packages.retained)
+                                StorageRow(
+                                    title: .init("导入任务的原包", table: "Storage"),
+                                    detail: work.packages.unverified
+                                        ? .init("暂时无法核对原包归属", table: "Storage")
+                                        : nil,
+                                    bytes: work.packages.retained)
                             }
                             if total > accounted {
                                 StorageRow(title: .init("其余任务与临时文件", table: "Storage"), bytes: total - accounted)
@@ -80,8 +85,9 @@ struct StorageCategoryPage: View {
                 let eligible = model.bytes(for: .legacy)
                 if total > eligible {
                     StorageGroup("暂时保留") {
-                        StorageRow(title: .init("旧版阅读数据", table: "Storage"),
-                                   detail: .init("尚未确认完整迁入", table: "Storage"), bytes: total - eligible)
+                        StorageRow(
+                            title: .init("旧版阅读数据", table: "Storage"),
+                            detail: .init("尚未确认完整迁入", table: "Storage"), bytes: total - eligible)
                     }
                 }
             case .other:

@@ -9,12 +9,15 @@ let package = Package(
     dependencies: [
         .package(path: "../MoonreadCoreBindings"),
         .package(path: "../MoonreadData"),
-        .package(path: "../MoonreadDesign")
+        .package(path: "../MoonreadDesign"),
     ],
     targets: [
-        .target(name: "MoonreadStatistics", dependencies: [
-            .product(name: "MoonreadCoreBindings", package: "MoonreadCoreBindings"),
-            .product(name: "MoonreadDataTypes", package: "MoonreadData"),
-            .product(name: "MoonreadDesign", package: "MoonreadDesign")])
+        .target(
+            name: "MoonreadStatistics",
+            dependencies: [
+                .product(name: "MoonreadCoreBindings", package: "MoonreadCoreBindings"),
+                .product(name: "MoonreadDataTypes", package: "MoonreadData"),
+                .product(name: "MoonreadDesign", package: "MoonreadDesign"),
+            ])
     ]
 )

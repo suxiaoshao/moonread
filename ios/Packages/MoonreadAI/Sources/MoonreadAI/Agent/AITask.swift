@@ -35,10 +35,14 @@ public struct AITaskOrigin: Codable, Hashable, Sendable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
         switch try c.decode(String.self, forKey: .type) {
-        case "book": self.init(bookSHA: try c.decodeIfPresent(String.self, forKey: .sha), fileRef: try c.decodeIfPresent(String.self, forKey: .file))
+        case "book":
+            self.init(bookSHA: try c.decodeIfPresent(String.self, forKey: .sha), fileRef: try c.decodeIfPresent(String.self, forKey: .file))
         case "files": self.init(fileRefs: Set(try c.decode([String].self, forKey: .files)))
         case "folder": self.init(scopeRef: try c.decode(String.self, forKey: .scope))
-        case "statistics": self.init(from: try c.decode(String.self, forKey: .from), to: try c.decode(String.self, forKey: .to), bookSHA: try c.decodeIfPresent(String.self, forKey: .sha))
+        case "statistics":
+            self.init(
+                from: try c.decode(String.self, forKey: .from), to: try c.decode(String.self, forKey: .to),
+                bookSHA: try c.decodeIfPresent(String.self, forKey: .sha))
         default: throw DecodingError.dataCorruptedError(forKey: .type, in: c, debugDescription: "Invalid entry locator")
         }
     }
@@ -46,17 +50,28 @@ public struct AITaskOrigin: Codable, Hashable, Sendable {
         var c = encoder.container(keyedBy: Keys.self)
         switch object {
         case .book(let sha, let file):
-            try c.encode("book", forKey: .type); try c.encodeIfPresent(file, forKey: .file)
+            try c.encode("book", forKey: .type)
+            try c.encodeIfPresent(file, forKey: .file)
             if file == nil { try c.encodeIfPresent(sha, forKey: .sha) }
-        case .file(let file): try c.encode("book", forKey: .type); try c.encode(file, forKey: .file)
-        case .files(let files): try c.encode("files", forKey: .type); try c.encode(files.sorted(), forKey: .files)
-        case .folder(let scope): try c.encode("folder", forKey: .type); try c.encode(scope, forKey: .scope)
+        case .file(let file):
+            try c.encode("book", forKey: .type)
+            try c.encode(file, forKey: .file)
+        case .files(let files):
+            try c.encode("files", forKey: .type)
+            try c.encode(files.sorted(), forKey: .files)
+        case .folder(let scope):
+            try c.encode("folder", forKey: .type)
+            try c.encode(scope, forKey: .scope)
         case .statistics(let from, let to, let sha):
-            try c.encode("statistics", forKey: .type); try c.encode(from, forKey: .from); try c.encode(to, forKey: .to); try c.encodeIfPresent(sha, forKey: .sha)
+            try c.encode("statistics", forKey: .type)
+            try c.encode(from, forKey: .from)
+            try c.encode(to, forKey: .to)
+            try c.encodeIfPresent(sha, forKey: .sha)
         }
     }
     public func locator() throws -> String {
-        let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
         return String(decoding: try encoder.encode(self), as: UTF8.self)
     }
 }

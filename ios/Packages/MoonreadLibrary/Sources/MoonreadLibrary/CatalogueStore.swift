@@ -39,7 +39,7 @@ public struct CatalogueSnapshot: Sendable {
             let sections = try tags.shelfTagGroups.map { group in
                 try CatalogueTagSection(kind: CatalogueRead.sectionKind(group), tag: group.tag, fileIDs: group.fileIDs)
             }
-            content = .tags(sections, cards: Dictionary(uniqueKeysWithValues: ordered.entries.map { ($0.id,$0) }))
+            content = .tags(sections, cards: Dictionary(uniqueKeysWithValues: ordered.entries.map { ($0.id, $0) }))
         } else {
             content = .names(LibraryNameGroup.group(ordered.entries))
         }
@@ -93,8 +93,10 @@ public final class CatalogueStore {
     @ObservationIgnored private let beforeRead: @Sendable () async throws -> Void
     @ObservationIgnored private var accountChange: AnyCancellable?
 
-    public init(updates: @escaping Updates, beforeRead: @escaping @Sendable () async throws -> Void = {},
-                observeAccount: (@escaping @MainActor @Sendable () -> Void) -> AnyCancellable? = { _ in nil }) {
+    public init(
+        updates: @escaping Updates, beforeRead: @escaping @Sendable () async throws -> Void = {},
+        observeAccount: (@escaping @MainActor @Sendable () -> Void) -> AnyCancellable? = { _ in nil }
+    ) {
         self.updates = updates
         self.beforeRead = beforeRead
         accountChange = observeAccount { [weak self] in
@@ -111,7 +113,8 @@ public final class CatalogueStore {
 
     public func observe(shelfID: String, grouping: LibraryGrouping, didFail: (Error) -> Void) async {
         let revision = requestRevision
-        let request = loading.begin(); defer { loading.finish(request) }
+        let request = loading.begin()
+        defer { loading.finish(request) }
         failed = false
         do {
             try await beforeRead()
@@ -121,8 +124,7 @@ public final class CatalogueStore {
                 snapshot = value
                 loading.finish(request)
             }
-        } catch is CancellationError { }
-        catch {
+        } catch is CancellationError {} catch {
             guard !Task.isCancelled, requestRevision == revision else { return }
             failed = true
             didFail(error)

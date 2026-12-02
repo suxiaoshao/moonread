@@ -1,6 +1,6 @@
-import MoonreadDesign
-import MoonreadData
 import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDesign
 import SwiftUI
 import UIKit
 
@@ -8,13 +8,15 @@ import UIKit
 /// visible-line anchors and fixed-height page containers. Rust bounds retained
 /// payload independently of confirmed blank gaps; layout never scales with the book.
 @MainActor
-final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewControllerDataSource, UIPageViewControllerDelegate, UIGestureRecognizerDelegate {
+final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewControllerDataSource, UIPageViewControllerDelegate,
+    UIGestureRecognizerDelegate
+{
     var openingID: UUID?
-    var requestWindow: (ReadingDirection, SourceSpan) -> Bool = { _,_ in false }
+    var requestWindow: (ReadingDirection, SourceSpan) -> Bool = { _, _ in false }
     var requestedFrontiers = ReadingFrontierAdmissions()
     private var diagnosedOpening: UUID?
     #if READER_OPEN_DIAGNOSTICS
-    private var displayProbe: ReaderDisplayProbe?
+        private var displayProbe: ReaderDisplayProbe?
     #endif
     var listeningCursor: ListeningCursor?
     var listeningFollows = false
@@ -37,7 +39,8 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
 
     func statisticsRange() -> (UInt64, UInt64)? {
         guard !isCoverVisible, !rebuilding, !needsRebuild, !pageTransitioning,
-              viewIfLoaded?.window != nil else { return nil }
+            viewIfLoaded?.window != nil
+        else { return nil }
         let ranges = visibleTextViews.compactMap { text -> (UInt64, UInt64)? in
             guard let body = text as? ReadingTextView, !text.text.isEmpty else { return nil }
             let rect = text.bounds.offsetBy(dx: -text.textContainerInset.left, dy: -text.textContainerInset.top)
@@ -59,7 +62,10 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         let mapping = textCoordinates(text)
         let base = textBase(text)
         guard let envelope = mapping.sourceRange(range) else { return nil }
-        return (min(selectionStart ?? (base + UInt64(envelope.lowerBound)), base + UInt64(envelope.lowerBound)), max(selectionStart ?? (base + UInt64(envelope.upperBound)), base + UInt64(envelope.upperBound)))
+        return (
+            min(selectionStart ?? (base + UInt64(envelope.lowerBound)), base + UInt64(envelope.lowerBound)),
+            max(selectionStart ?? (base + UInt64(envelope.upperBound)), base + UInt64(envelope.upperBound))
+        )
     }
     let backNavigation = ReaderBackNavigation()
     let deviceControls = ReaderDeviceControls()
@@ -83,7 +89,10 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
     private var layoutEpoch: UInt64 = 0
     var contentGeometry: ReadingContentGeometry? {
         didSet {
-            if contentGeometry != oldValue { autoReading?.pause(); viewIfLoaded?.setNeedsLayout() }
+            if contentGeometry != oldValue {
+                autoReading?.pause()
+                viewIfLoaded?.setNeedsLayout()
+            }
         }
     }
     var controlsVisible = false
@@ -143,7 +152,9 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         view.backgroundColor = theme.paper
         view.addSubview(readingSurface)
         let observer = ReaderTouchObserver()
-        observer.cancelsTouchesInView = false; observer.delaysTouchesBegan = false; observer.delaysTouchesEnded = false
+        observer.cancelsTouchesInView = false
+        observer.delaysTouchesBegan = false
+        observer.delaysTouchesEnded = false
         observer.began = { [weak self] in
             guard let self else { return }
             pausedAutomaticTouch = automaticTouchBegan()
@@ -163,14 +174,16 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         singleTap.require(toFail: doubleTap)
         backNavigation.canBegin = { [weak self] in
             guard let self, allowsBackGesture,
-                  selectionStart == nil, !rebuilding, !pageTransitioning else { return false }
+                selectionStart == nil, !rebuilding, !pageTransitioning
+            else { return false }
             guard let text = activeTextView else { return isCoverVisible }
             // A new touch can interrupt scrolling and begin a native back gesture.
             // Gesture arbitration handles the text view pan; inertia is not a lock.
             return text.selectedRange.length == 0
         }
         backNavigation.readingPan = { [weak self] in
-            self?.scrollText?.panGestureRecognizer ?? self?.pageController?.view.subviews.compactMap { $0 as? UIScrollView }.first?.panGestureRecognizer
+            self?.scrollText?.panGestureRecognizer
+                ?? self?.pageController?.view.subviews.compactMap { $0 as? UIScrollView }.first?.panGestureRecognizer
         }
         backNavigation.allowsContentGesture = { [weak self] in self?.settings?.mode == .scroll }
     }
@@ -185,7 +198,8 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        bodyDisplayLink?.invalidate(); bodyDisplayLink = nil
+        bodyDisplayLink?.invalidate()
+        bodyDisplayLink = nil
         statisticsPresentationChanged()
         autoReading?.pause()
         backNavigation.uninstall()
@@ -194,22 +208,25 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
 
     private var fontLayoutVersion = -1
 
-    func configure(window: ReadingWindow, settings: ReaderSettings, anchor: UInt64,
-                   dark: Bool, typeSize: DynamicTypeSize, theme: ThemeSurface? = nil, reduceMotion: Bool = false,
-                   navigationRevision: Int = 0, navigation: ReadingNavigation? = nil,
-                   annotations: [ReaderMark] = [], bookmarkPositions: [UInt64] = [], focusRange: TextRange? = nil,
-                   selectionStart: UInt64? = nil, selection: @escaping (UInt64, UInt64, ReaderSelectionAction) -> Void = { _, _, _ in },
-                   edgeChanged: @escaping (Bool) -> Void = { _ in },
-                   coverTitle: String? = nil, coverInformation: ReaderCoverInformation? = nil, showBookDetails: @escaping () -> Void = {},
-                   showingCover: Bool = false, coverChanged: @escaping (Bool) -> Void = { _ in },
-                   compactHeaderHeight: CGFloat,
-                   controlsVisible: Bool, toggleControls: @escaping () -> Void,
-                   readingBegan: @escaping () -> Void, changed: @escaping (UInt64, Bool) -> Void) {
+    func configure(
+        window: ReadingWindow, settings: ReaderSettings, anchor: UInt64,
+        dark: Bool, typeSize: DynamicTypeSize, theme: ThemeSurface? = nil, reduceMotion: Bool = false,
+        navigationRevision: Int = 0, navigation: ReadingNavigation? = nil,
+        annotations: [ReaderMark] = [], bookmarkPositions: [UInt64] = [], focusRange: TextRange? = nil,
+        selectionStart: UInt64? = nil, selection: @escaping (UInt64, UInt64, ReaderSelectionAction) -> Void = { _, _, _ in },
+        edgeChanged: @escaping (Bool) -> Void = { _ in },
+        coverTitle: String? = nil, coverInformation: ReaderCoverInformation? = nil, showBookDetails: @escaping () -> Void = {},
+        showingCover: Bool = false, coverChanged: @escaping (Bool) -> Void = { _ in },
+        compactHeaderHeight: CGFloat,
+        controlsVisible: Bool, toggleControls: @escaping () -> Void,
+        readingBegan: @escaping () -> Void, changed: @escaping (UInt64, Bool) -> Void
+    ) {
         let contentsChanged = self.window != window
         if contentsChanged { requestedFrontiers.reset() }
         let oldWindow = self.window
         let navigating = self.navigationRevision != navigationRevision
-        let layoutChanged = fontLayoutVersion != ReadingTypography.layoutVersion || !settings.hasSameLayout(as: self.settings) || self.typeSize != typeSize
+        let layoutChanged =
+            fontLayoutVersion != ReadingTypography.layoutVersion || !settings.hasSameLayout(as: self.settings) || self.typeSize != typeSize
             || (self.window?.chunks == window.chunks && self.window?.paragraphs != window.paragraphs)
             || self.compactHeaderHeight != compactHeaderHeight
         if navigating || layoutChanged { autoReading?.pause() }
@@ -217,20 +234,22 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         if navigating {
             layoutAnchor = anchor
             retainedSelection = nil
-            reportGeneration += 1 // Ignore movement callbacks queued before the jump.
+            reportGeneration += 1  // Ignore movement callbacks queued before the jump.
             pageTransitioning = false
             programmaticPageTransition = false
             pendingNavigation = (navigation ?? ReadingNavigation(), !contentsChanged && !layoutChanged && !needsRebuild)
         }
-        let nextTheme = theme ?? ThemeSurface(plan: try! resolveThemes(value: defaultThemeSnapshot(), system: dark ? .dark : .light, highContrast: false).reader)
+        let nextTheme =
+            theme
+            ?? ThemeSurface(
+                plan: try! resolveThemes(value: defaultThemeSnapshot(), system: dark ? .dark : .light, highContrast: false).reader)
         let appearanceChanged = self.theme.plan != nextTheme.plan
         self.theme = nextTheme
         self.reduceMotion = reduceMotion
         ink.set(nextTheme.ink)
         overrideUserInterfaceStyle = nextTheme.style
         view.backgroundColor = nextTheme.paper
-        if layoutChanged { preservePageBoundaries = false }
-        else if contentsChanged { preservePageBoundaries = true }
+        if layoutChanged { preservePageBoundaries = false } else if contentsChanged { preservePageBoundaries = true }
         self.settings = settings
         fontLayoutVersion = ReadingTypography.layoutVersion
         updatePaperSurface()
@@ -245,27 +264,37 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         self.navigationRevision = navigationRevision
         self.edgeChanged = edgeChanged
         self.coverTitle = coverTitle
-        self.coverInformation = coverInformation; self.showBookDetails = showBookDetails
+        self.coverInformation = coverInformation
+        self.showBookDetails = showBookDetails
         self.coverChanged = coverChanged
         if !isInteracting { isCoverVisible = showingCover }
-        scrollCover?.update(title: coverTitle ?? "", information: coverInformation, showDetails: showBookDetails, theme: nextTheme, background: .clear, renderCover: renderCover)
-        for case let cover as ReaderCoverController in pageController?.children ?? [] { cover.update(title: coverTitle ?? "", information: coverInformation, showDetails: showBookDetails, theme: nextTheme, background: .clear, renderCover: renderCover) }
+        scrollCover?.update(
+            title: coverTitle ?? "", information: coverInformation, showDetails: showBookDetails, theme: nextTheme, background: .clear,
+            renderCover: renderCover)
+        for case let cover as ReaderCoverController in pageController?.children ?? [] {
+            cover.update(
+                title: coverTitle ?? "", information: coverInformation, showDetails: showBookDetails, theme: nextTheme, background: .clear,
+                renderCover: renderCover)
+        }
         // Note text and drafts do not change the visible highlight ranges.
-        let sameRanges = self.annotations.count == annotations.count
+        let sameRanges =
+            self.annotations.count == annotations.count
             && zip(self.annotations, annotations).allSatisfy {
                 $0.startUtf8 == $1.startUtf8 && $0.endUtf8 == $1.endUtf8
             }
         let decorationsChanged = !sameRanges || self.focusRange != focusRange || self.bookmarkPositions != bookmarkPositions
-        self.annotations = annotations; self.focusRange = focusRange
+        self.annotations = annotations
+        self.focusRange = focusRange
         self.bookmarkPositions = bookmarkPositions
-        self.selectionStart = selectionStart; self.selection = selection
+        self.selectionStart = selectionStart
+        self.selection = selection
         if contentsChanged && !layoutChanged && !navigating && isInteracting {
             pendingWindow = window
             if let previous = oldWindow, let text = scrollText, text.selectedRange.length == 0, window.end > previous.end {
                 // Even an append can make UITextView reveal its selection.
                 // Keep the document fixed until native handle dragging ends.
                 let merged = previous.chunks + window.chunks.filter { $0.startUtf8 >= previous.end }
-                if Set(merged.map(\.index)).count <= 256 && merged.reduce(0, { $0+$1.text.utf8.count }) <= 65536 {
+                if Set(merged.map(\.index)).count <= 256 && merged.reduce(0, { $0 + $1.text.utf8.count }) <= 65536 {
                     let paragraphs = previous.paragraphs.filter { $0.startUtf8 < window.start } + window.paragraphs
                     if let combined = window.extendingScroll(previous, chunks: merged, paragraphs: paragraphs) {
                         appendScrollContents(combined)
@@ -280,7 +309,10 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
                     replaceNavigationContents()
                 } else if scrollText != nil, window.start == oldWindow.start, window.end > oldWindow.end {
                     self.window = oldWindow
-                    if !appendScrollContents(window) { self.window = window; replaceContents(from: oldWindow) }
+                    if !appendScrollContents(window) {
+                        self.window = window
+                        replaceContents(from: oldWindow)
+                    }
                 } else {
                     replaceContents(from: oldWindow)
                 }
@@ -316,7 +348,8 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
                 if !waitingForNativeLayout {
                     waitingForNativeLayout = true
                     transition.animate(alongsideTransition: nil) { [weak self] _ in
-                        self?.waitingForNativeLayout = false; self?.view.setNeedsLayout()
+                        self?.waitingForNativeLayout = false
+                        self?.view.setNeedsLayout()
                     }
                 }
                 return
@@ -325,11 +358,14 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             // viewport height or a compensation for the parent's navigation.
             let visibleCanvas = view.convert(window.bounds, from: window)
             guard visibleCanvas.insetBy(dx: -1, dy: -1).contains(view.bounds) else {
-                recordLayout("layout.awaitingOnscreenCanvas"); return
+                recordLayout("layout.awaitingOnscreenCanvas")
+                return
             }
             guard abs(view.bounds.width - geometry.size.width) < 1,
-                  abs(view.bounds.height - geometry.size.height) < 1 else {
-                recordLayout("layout.awaitingLocalCanvas"); return
+                abs(view.bounds.height - geometry.size.height) < 1
+            else {
+                recordLayout("layout.awaitingLocalCanvas")
+                return
             }
         }
         // ReaderScreen fills this scene at every width. Sheet/background motion
@@ -356,31 +392,43 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         if contentGeometry != nil {
             let font = settings.map { ReadingTypography.font($0) } ?? UIFont.preferredFont(forTextStyle: .body)
             guard ReadingContainerRegions.valid(surface, inside: view.bounds, minimumHeight: font.lineHeight + 20) else {
-                recordLayout("layout.rejected", proposed: surface); return
+                recordLayout("layout.rejected", proposed: surface)
+                return
             }
         }
         let regions = contentGeometry == nil ? [surface] : readingRegions(in: surface)
         guard !regions.isEmpty else {
-            recordLayout("layout.rejectedRegion", proposed: surface); return
+            recordLayout("layout.rejectedRegion", proposed: surface)
+            return
         }
         var nextSurface = surface
         var nextFrames = [CGRect(origin: .zero, size: surface.size)]
         if contentGeometry != nil, ReadingContainerRegions.permitsSpread(in: surface.size), settings?.mode == .pages,
-           let settings {
+            let settings
+        {
             let minimum = ReadingTypography.minimumColumnWidth(settings)
             let candidates: [CGRect]
             if regions.count == 1, regions[0] == surface {
                 let width = (surface.width - 24) / 2
-                candidates = [CGRect(x: surface.minX, y: surface.minY, width: width, height: surface.height),
-                              CGRect(x: surface.minX + width + 24, y: surface.minY, width: width, height: surface.height)]
-            } else { candidates = regions.sorted { $0.minX < $1.minX } }
+                candidates = [
+                    CGRect(x: surface.minX, y: surface.minY, width: width, height: surface.height),
+                    CGRect(x: surface.minX + width + 24, y: surface.minY, width: width, height: surface.height),
+                ]
+            } else {
+                candidates = regions.sorted { $0.minX < $1.minX }
+            }
             if candidates.count == 2, abs(candidates[0].minY - candidates[1].minY) < 1,
-               candidates[0].maxX <= candidates[1].minX {
-                let size = CGSize(width: min(candidates[0].width, candidates[1].width), height: min(candidates[0].height, candidates[1].height))
+                candidates[0].maxX <= candidates[1].minX
+            {
+                let size = CGSize(
+                    width: min(candidates[0].width, candidates[1].width), height: min(candidates[0].height, candidates[1].height))
                 let insets = ReadingTypography.insets(settings, width: size.width)
                 if size.width - insets.left - insets.right >= minimum {
-                    nextFrames = candidates.map { CGRect(x: $0.midX - size.width / 2 - surface.minX,
-                        y: $0.midY - size.height / 2 - surface.minY, width: size.width, height: size.height) }
+                    nextFrames = candidates.map {
+                        CGRect(
+                            x: $0.midX - size.width / 2 - surface.minX,
+                            y: $0.midY - size.height / 2 - surface.minY, width: size.width, height: size.height)
+                    }
                 }
             }
         }
@@ -395,8 +443,13 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         if contentGeometry != nil {
             let font = settings.map { ReadingTypography.font($0) } ?? UIFont.preferredFont(forTextStyle: .body)
             guard ReadingContainerRegions.valid(nextSurface, inside: view.bounds, minimumHeight: font.lineHeight + 20),
-                  nextFrames.allSatisfy({ ReadingContainerRegions.valid($0, inside: CGRect(origin: .zero, size: nextSurface.size), minimumHeight: font.lineHeight + 20) }) else {
-                recordLayout("layout.rejectedRegion", proposed: nextSurface); return
+                nextFrames.allSatisfy({
+                    ReadingContainerRegions.valid(
+                        $0, inside: CGRect(origin: .zero, size: nextSurface.size), minimumHeight: font.lineHeight + 20)
+                })
+            else {
+                recordLayout("layout.rejectedRegion", proposed: nextSurface)
+                return
             }
         }
         let savedViewport = captureViewport()
@@ -405,9 +458,12 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         readingRegion = nextSurface
         // Reuse the region already chosen for text. A spread shares one canvas;
         // a single folded region gets its full native area, including its header.
-        let paperCanvas = nextFrames.count > 1 || regions == [surface] ? view.bounds : readingRegions(in: view.bounds).first {
-            $0.contains(CGPoint(x: nextSurface.midX, y: nextSurface.midY))
-        } ?? view.bounds
+        let paperCanvas =
+            nextFrames.count > 1 || regions == [surface]
+            ? view.bounds
+            : readingRegions(in: view.bounds).first {
+                $0.contains(CGPoint(x: nextSurface.midX, y: nextSurface.midY))
+            } ?? view.bounds
         (view as? ReadingPaperView)?.drawingBounds = paperCanvas
         let pageLayoutChanged = leafFrames != nextFrames
         readingSurface.frame = nextSurface
@@ -453,50 +509,65 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             ReaderOpenDiagnostics.mark(id, "layoutCompleted")
             ReaderOpenDiagnostics.mark(id, isCoverVisible ? "coverLayout" : "bodyLayout")
             #if READER_OPEN_DIAGNOSTICS
-            displayProbe = ReaderDisplayProbe(view: view, id: id, cover: isCoverVisible, glyphsVisible: { [weak self] in self?.diagnosticGlyphsVisible() ?? false }) { [weak self] in self?.displayProbe = nil }
+                displayProbe = ReaderDisplayProbe(
+                    view: view, id: id, cover: isCoverVisible, glyphsVisible: { [weak self] in self?.diagnosticGlyphsVisible() ?? false }
+                ) { [weak self] in self?.displayProbe = nil }
             #endif
         }
     }
 
     func awaitBodyDisplay() {
         guard let openingID, displayedOpening != openingID, bodyDisplayLink == nil,
-              statisticsRange() != nil else { return }
+            statisticsRange() != nil
+        else { return }
         let link = CADisplayLink(target: self, selector: #selector(didDisplayBody))
-        bodyDisplayLink = link; link.add(to: .main, forMode: .common)
+        bodyDisplayLink = link
+        link.add(to: .main, forMode: .common)
     }
     @objc private func didDisplayBody() {
-        bodyDisplayLink?.invalidate(); bodyDisplayLink = nil
+        bodyDisplayLink?.invalidate()
+        bodyDisplayLink = nil
         guard UIApplication.shared.applicationState == .active, let openingID,
-              displayedOpening != openingID, viewIfLoaded?.window != nil, view.alpha >= 0.99,
-              statisticsRange() != nil else { return }
-        displayedOpening = openingID; bodyDisplayed()
+            displayedOpening != openingID, viewIfLoaded?.window != nil, view.alpha >= 0.99,
+            statisticsRange() != nil
+        else { return }
+        displayedOpening = openingID
+        bodyDisplayed()
     }
 
     private func recordLayout(_ event: String, proposed: CGRect? = nil) {
         #if DEBUG
-        guard ProcessInfo.processInfo.environment["MOONREAD_READER_EVENTS"] == "1" else { return }
-        var bars: [[String: String]] = []
-        for (name, bar) in [("navigation", navigationController?.navigationBar as UIView?), ("toolbar", navigationController?.toolbar as UIView?)] {
-            if let bar {
-                let rect = view.convert(bar.bounds, from: bar)
-                let intersection = view.bounds.intersection(rect)
-                bars.append(["name": name, "frame": String(describing: rect), "intersection": String(describing: intersection),
-                    "axis": intersection.isNull ? "none" : (intersection.height > intersection.width ? "vertical" : "horizontal")])
+            guard ProcessInfo.processInfo.environment["MOONREAD_READER_EVENTS"] == "1" else { return }
+            var bars: [[String: String]] = []
+            for (name, bar) in [
+                ("navigation", navigationController?.navigationBar as UIView?), ("toolbar", navigationController?.toolbar as UIView?),
+            ] {
+                if let bar {
+                    let rect = view.convert(bar.bounds, from: bar)
+                    let intersection = view.bounds.intersection(rect)
+                    bars.append([
+                        "name": name, "frame": String(describing: rect), "intersection": String(describing: intersection),
+                        "axis": intersection.isNull ? "none" : (intersection.height > intersection.width ? "vertical" : "horizontal"),
+                    ])
+                }
             }
-        }
-        var reserved: [String] = []
-        if #available(iOS 27.1, *) {
-            reserved = [UIView.ReservedRegion.Kind.division, .occlusion].flatMap { kind in
-                view.reservedRegions(kind: kind).filter(\.isActive).map { String(describing: $0.frame) }
+            var reserved: [String] = []
+            if #available(iOS 27.1, *) {
+                reserved = [UIView.ReservedRegion.Kind.division, .occlusion].flatMap { kind in
+                    view.reservedRegions(kind: kind).filter(\.isActive).map { String(describing: $0.frame) }
+                }
             }
-        }
-        ReaderSceneDiagnostics.record(event, opening: openingID, fields: [
-            "canvas": String(describing: view.bounds), "safeRegion": String(describing: view.safeAreaLayoutGuide.layoutFrame),
-            "window": String(describing: view.window?.bounds), "windowInCanvas": String(describing: view.window.map { view.convert($0.bounds, from: $0) }),
-            "geometry": String(describing: contentGeometry), "bars": bars, "guideHeight": guideHeight,
-            "reserved": reserved, "proposed": String(describing: proposed), "surface": String(describing: readingSurface.frame),
-            "leaves": leafFrames.map { String(describing: $0) }, "cover": isCoverVisible,
-            "anchor": anchor, "epoch": layoutEpoch, "typography": String(describing: settings)])
+            ReaderSceneDiagnostics.record(
+                event, opening: openingID,
+                fields: [
+                    "canvas": String(describing: view.bounds), "safeRegion": String(describing: view.safeAreaLayoutGuide.layoutFrame),
+                    "window": String(describing: view.window?.bounds),
+                    "windowInCanvas": String(describing: view.window.map { view.convert($0.bounds, from: $0) }),
+                    "geometry": String(describing: contentGeometry), "bars": bars, "guideHeight": guideHeight,
+                    "reserved": reserved, "proposed": String(describing: proposed), "surface": String(describing: readingSurface.frame),
+                    "leaves": leafFrames.map { String(describing: $0) }, "cover": isCoverVisible,
+                    "anchor": anchor, "epoch": layoutEpoch, "typography": String(describing: settings),
+                ])
         #endif
     }
 
@@ -511,7 +582,9 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
     }
 
     private func preferredReadingRegion(_ regions: [CGRect]) -> CGRect? {
-        if let previous = readingRegion, let same = regions.first(where: { $0.contains(CGPoint(x: previous.midX, y: previous.midY)) }) { return same }
+        if let previous = readingRegion, let same = regions.first(where: { $0.contains(CGPoint(x: previous.midX, y: previous.midY)) }) {
+            return same
+        }
         return regions.sorted {
             let a = $0.width * $0.height, b = $1.width * $1.height
             return a == b ? $0.minX < $1.minX : a > b
@@ -520,33 +593,34 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
 
     func restoreNativeSelection() {
         guard let retainedSelection else { return }
-        let preferred = currentLeaves.first { leaf in
-            layoutAnchor.map { $0 >= leaf.page.start && $0 < leaf.page.end } ?? false
-        }?.view as? UITextView
+        let preferred =
+            currentLeaves.first { leaf in
+                layoutAnchor.map { $0 >= leaf.page.start && $0 < leaf.page.end } ?? false
+            }?.view as? UITextView
         let texts = preferred.map { [$0] + visibleTextViews.filter { $0 !== preferred } } ?? visibleTextViews
         for text in texts {
             let base = textBase(text), mapping = textCoordinates(text)
             let start = max(base, retainedSelection.0), end = min(base + UInt64(mapping.byteCount), retainedSelection.1)
-            guard start < end, let range = mapping.displayRange(Int(start-base)..<Int(end-base)) else { continue }
+            guard start < end, let range = mapping.displayRange(Int(start - base)..<Int(end - base)) else { continue }
             activateLeaf(text)
             text.selectedRange = range
             if selectionWasFirstResponder { text.becomeFirstResponder() }
-            break // Native handles belong to just one leaf; logical range is full.
+            break  // Native handles belong to just one leaf; logical range is full.
         }
     }
 
     #if READER_OPEN_DIAGNOSTICS
-    private func diagnosticGlyphsVisible() -> Bool {
-        guard let text = activeTextView, let window = text.window else { return false }
-        let visible = text.convert(window.bounds, from: window).intersection(text.bounds)
-            .offsetBy(dx: -text.textContainerInset.left, dy: -text.textContainerInset.top)
-        guard !visible.isEmpty else { return false }
-        let glyphs = text.layoutManager.glyphRange(forBoundingRect: visible, in: text.textContainer)
-        guard glyphs.length > 0 else { return false }
-        let chars = text.layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
-        guard chars.length > 0, NSMaxRange(chars) <= text.textStorage.length else { return false }
-        return !(text.textStorage.string as NSString).substring(with: chars).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
+        private func diagnosticGlyphsVisible() -> Bool {
+            guard let text = activeTextView, let window = text.window else { return false }
+            let visible = text.convert(window.bounds, from: window).intersection(text.bounds)
+                .offsetBy(dx: -text.textContainerInset.left, dy: -text.textContainerInset.top)
+            guard !visible.isEmpty else { return false }
+            let glyphs = text.layoutManager.glyphRange(forBoundingRect: visible, in: text.textContainer)
+            guard glyphs.length > 0 else { return false }
+            let chars = text.layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+            guard chars.length > 0, NSMaxRange(chars) <= text.textStorage.length else { return false }
+            return !(text.textStorage.string as NSString).substring(with: chars).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
     #endif
 
     var activeTextView: UITextView? {

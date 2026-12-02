@@ -12,8 +12,10 @@ public struct PaletteEditorContent: View {
     let saving: Bool
     let save: (ThemePalette, Bool) async throws -> Void
 
-    public init(draft: PaletteDraft, showsAppPreview: Bool, highContrast: Bool, saving: Bool,
-                save: @escaping (ThemePalette, Bool) async throws -> Void, close: @escaping () -> Void) {
+    public init(
+        draft: PaletteDraft, showsAppPreview: Bool, highContrast: Bool, saving: Bool,
+        save: @escaping (ThemePalette, Bool) async throws -> Void, close: @escaping () -> Void
+    ) {
         self.draft = draft
         self.showsAppPreview = showsAppPreview
         self.highContrast = highContrast
@@ -26,14 +28,18 @@ public struct PaletteEditorContent: View {
     private var creating: Bool { draft.creating }
     private var palette: ThemePalette { draft.palette }
     private var previewTheme: ThemeSurface {
-        ThemeSurface(plan: ResolvedTheme(highContrast: highContrast, surface: .palette(appearance: palette.appearance, id: palette.id, colors: palette.colors)))
+        ThemeSurface(
+            plan: ResolvedTheme(
+                highContrast: highContrast, surface: .palette(appearance: palette.appearance, id: palette.id, colors: palette.colors)))
     }
     private var title: LocalizedStringKey { creating ? "新建配色" : "编辑配色" }
     private var fields: some View {
-        PaletteFields(palette: $draft.palette, nameFocused: $nameFocused, appPreview: showsAppPreview ? previewTheme : nil,
-                      nameIssue: nameIssue, saving: draft.saving)
-            .disabled(draft.saving || saving)
-            .dismissKeyboardOnOutsideTap($nameFocused)
+        PaletteFields(
+            palette: $draft.palette, nameFocused: $nameFocused, appPreview: showsAppPreview ? previewTheme : nil,
+            nameIssue: nameIssue, saving: draft.saving
+        )
+        .disabled(draft.saving || saving)
+        .dismissKeyboardOnOutsideTap($nameFocused)
     }
     private var nameIssue: String? {
         guard validatesName else { return nil }
@@ -54,7 +60,9 @@ public struct PaletteEditorContent: View {
         }
         .alert("暂时无法保存", isPresented: Binding(get: { draft.error != nil }, set: { if !$0 { draft.error = nil } })) {
             Button("知道了", role: .cancel) { draft.error = nil }
-        } message: { Text(draft.error ?? "") }
+        } message: {
+            Text(draft.error ?? "")
+        }
     }
     private var cancelButton: some View {
         SystemToolbarButton("取消", role: .cancel) { close() }
@@ -75,9 +83,13 @@ public struct PaletteEditorContent: View {
                 return
             }
             draft.saving = true
-            Task { defer { draft.saving = false }
-                do { try await save(palette, creating); draft.markSaved(); close() }
-                catch { draft.error = ReaderMessages.error(error) }
+            Task {
+                defer { draft.saving = false }
+                do {
+                    try await save(palette, creating)
+                    draft.markSaved()
+                    close()
+                } catch { draft.error = ReaderMessages.error(error) }
             }
         }
         .disabled(saving || draft.saving).accessibilityIdentifier("savePalette")
@@ -108,8 +120,9 @@ struct PaletteFields: View {
                     .focused(nameFocused).submitLabel(.done).onSubmit { nameFocused.wrappedValue = false }
                     .keyboardInputRegion().accessibilityIdentifier("paletteName")
                 if saving { ProgressView("正在保存").accessibilityIdentifier("paletteSaving") }
-            } header: { Text("名称") }
-            footer: {
+            } header: {
+                Text("名称")
+            } footer: {
                 Text(nameIssue ?? String(localized: "请输入名称，最多 40 个字符。"))
                     .foregroundStyle(Color(uiColor: nameIssue == nil ? theme.secondary : theme.destructive))
                     .accessibilityIdentifier("paletteNameHelp")
@@ -120,24 +133,48 @@ struct PaletteFields: View {
                 Section {
                     PalettePreview(theme: appPreview).accessibilityIdentifier("palettePreview")
                         .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-                } footer: { contrastNotice }
+                } footer: {
+                    contrastNotice
+                }
             }
             Section {
-                color("页面", \.canvas); color("分组与面板", \.surface); color("浮层", \.raised); color("输入区", \.input)
+                color("页面", \.canvas)
+                color("分组与面板", \.surface)
+                color("浮层", \.raised)
+                color("输入区", \.input)
                 color("阅读纸面", \.paper).accessibilityIdentifier("palettePaper")
-            } header: { Text("背景") } footer: { if appPreview == nil { contrastNotice } }
-                .listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))
+            } header: {
+                Text("背景")
+            } footer: {
+                if appPreview == nil { contrastNotice }
+            }
+            .listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))
             Section("文字与操作") {
-                color("文字", \.ink); color("次要文字", \.secondary); color("禁用文字", \.disabled)
-                color("强调色", \.accent); color("强调色背景", \.accentSurface); color("强调色上的文字", \.onAccent)
-                color("边框", \.border); color("分隔线", \.separator); color("聚焦", \.focus); color("按压", \.pressed); color("选中", \.selected)
+                color("文字", \.ink)
+                color("次要文字", \.secondary)
+                color("禁用文字", \.disabled)
+                color("强调色", \.accent)
+                color("强调色背景", \.accentSurface)
+                color("强调色上的文字", \.onAccent)
+                color("边框", \.border)
+                color("分隔线", \.separator)
+                color("聚焦", \.focus)
+                color("按压", \.pressed)
+                color("选中", \.selected)
             }.listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))
             Section("阅读标记") {
-                color("标注", \.annotation); color("搜索结果", \.search); color("当前搜索结果", \.searchCurrent); color("文字选区", \.selection)
+                color("标注", \.annotation)
+                color("搜索结果", \.search)
+                color("当前搜索结果", \.searchCurrent)
+                color("文字选区", \.selection)
             }.listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))
             Section("状态与月亮") {
-                color("删除", \.destructive); color("删除按钮文字", \.onDestructive); color("提醒", \.warning); color("成功", \.success)
-                color("月体", \.moon); color("月海", \.maria)
+                color("删除", \.destructive)
+                color("删除按钮文字", \.onDestructive)
+                color("提醒", \.warning)
+                color("成功", \.success)
+                color("月体", \.moon)
+                color("月海", \.maria)
             }.listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))
         }.themedPage().scrollDismissesKeyboard(.interactively).accessibilityIdentifier("paletteEditorControls")
     }
@@ -148,6 +185,10 @@ struct PaletteFields: View {
         }
     }
     private func color(_ label: LocalizedStringKey, _ path: WritableKeyPath<ThemeColors, UInt32>) -> some View {
-        ColorPicker(label, selection: Binding(get: { Color(uiColor: UIColor(rgb: palette.colors[keyPath: path])) }, set: { palette.colors[keyPath: path] = UIColor($0).opaqueRGB }), supportsOpacity: false)
+        ColorPicker(
+            label,
+            selection: Binding(
+                get: { Color(uiColor: UIColor(rgb: palette.colors[keyPath: path])) },
+                set: { palette.colors[keyPath: path] = UIColor($0).opaqueRGB }), supportsOpacity: false)
     }
 }

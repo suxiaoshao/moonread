@@ -19,8 +19,10 @@ public final class FolderStore {
     @ObservationIgnored private let beforeRead: @Sendable () async throws -> Void
     @ObservationIgnored private var accountChange: AnyCancellable?
 
-    public init(updates: @escaping Updates, beforeRead: @escaping @Sendable () async throws -> Void = {},
-                observeAccount: (@escaping @MainActor @Sendable () -> Void) -> AnyCancellable? = { _ in nil }) {
+    public init(
+        updates: @escaping Updates, beforeRead: @escaping @Sendable () async throws -> Void = {},
+        observeAccount: (@escaping @MainActor @Sendable () -> Void) -> AnyCancellable? = { _ in nil }
+    ) {
         self.updates = updates
         self.beforeRead = beforeRead
         accountChange = observeAccount { [weak self] in
@@ -35,10 +37,13 @@ public final class FolderStore {
         if failed { requestRevision &+= 1 }
     }
 
-    public func observe(_ location: LibraryLocation, sort: LibrarySort = .reading,
-                 didLoad: ([LibraryEntry]) -> Void, didFail: (Error) -> Void) async {
+    public func observe(
+        _ location: LibraryLocation, sort: LibrarySort = .reading,
+        didLoad: ([LibraryEntry]) -> Void, didFail: (Error) -> Void
+    ) async {
         let revision = requestRevision
-        let request = loading.begin(); defer { loading.finish(request) }
+        let request = loading.begin()
+        defer { loading.finish(request) }
         failed = false
         do {
             try await beforeRead()
@@ -49,8 +54,7 @@ public final class FolderStore {
                 loading.finish(request)
                 didLoad(entries)
             }
-        } catch is CancellationError { }
-        catch {
+        } catch is CancellationError {} catch {
             guard !Task.isCancelled, requestRevision == revision else { return }
             failed = true
             didFail(error)

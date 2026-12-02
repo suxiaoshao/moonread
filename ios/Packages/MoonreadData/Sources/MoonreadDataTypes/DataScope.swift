@@ -13,7 +13,10 @@ public enum DataScope: Codable, Equatable, Sendable {
     }
 
     public var key: String {
-        switch self { case .local: "local"; case .account(let key): key }
+        switch self {
+        case .local: "local"
+        case .account(let key): key
+        }
     }
 
     public var metadataImportKey: String { self == .local ? key : "account:" + key }

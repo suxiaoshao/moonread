@@ -1,6 +1,6 @@
+import CryptoKit
 import Foundation
 import Observation
-import CryptoKit
 
 /// Application-owned, local-only permission. No content or credentials enter this store.
 @MainActor @Observable public final class AIDataSharingConsent {
@@ -35,7 +35,10 @@ import CryptoKit
         public let scopes: Set<Scope>
         public let gateway: Bool
     }
-    private struct Grant: Codable { let destination: Destination; var scopes: Set<Scope> }
+    private struct Grant: Codable {
+        let destination: Destination
+        var scopes: Set<Scope>
+    }
     private struct Waiter {
         let continuation: CheckedContinuation<Void, Error>
         let current: @MainActor () -> AIConnection?
@@ -50,27 +53,38 @@ import CryptoKit
     @ObservationIgnored public var revoked: (String, Set<String>) -> Void = { _, _ in }
     public init(defaults: UserDefaults) {
         self.defaults = defaults
-        grants = AIPersistedJSON.readArray(Grant.self, data: defaults.data(forKey: "Moonread.ai.sharing.grants"), key: "Moonread.ai.sharing.grants")
+        grants = AIPersistedJSON.readArray(
+            Grant.self, data: defaults.data(forKey: "Moonread.ai.sharing.grants"), key: "Moonread.ai.sharing.grants")
         generations = defaults.dictionary(forKey: "Moonread.ai.sharing.generations") as? [String: String] ?? [:]
     }
     public func destination(_ connection: AIConnection, accountFingerprint: String = "") throws -> Destination {
         guard var url = URLComponents(string: connection.baseURL), let host = url.host, !host.isEmpty,
-              ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { throw AIError.noModel }
-        url.scheme = url.scheme?.lowercased(); url.host = host.lowercased()
-        url.user = nil; url.password = nil; url.query = nil; url.fragment = nil
+            ["http", "https"].contains(url.scheme?.lowercased() ?? "")
+        else { throw AIError.noModel }
+        url.scheme = url.scheme?.lowercased()
+        url.host = host.lowercased()
+        url.user = nil
+        url.password = nil
+        url.query = nil
+        url.fragment = nil
         if (url.scheme == "https" && url.port == 443) || (url.scheme == "http" && url.port == 80) { url.port = nil }
         while url.path.hasSuffix("/") { url.path.removeLast() }
         guard let endpoint = url.string else { throw AIError.noModel }
-        return .init(connectionID: connection.id, provider: connection.providerID,
-                     protocolIdentity: connection.protocolIdentity, endpoint: endpoint,
-                     accountGeneration: generations[connection.id] ?? "initial", accountFingerprint: accountFingerprint, disclosureVersion: 1)
+        return .init(
+            connectionID: connection.id, provider: connection.providerID,
+            protocolIdentity: connection.protocolIdentity, endpoint: endpoint,
+            accountGeneration: generations[connection.id] ?? "initial", accountFingerprint: accountFingerprint, disclosureVersion: 1)
     }
     public static func chatScopes(tools: Bool, attachments: [AIReadingAttachment], entries: [AIAgentEntry]) -> Set<Scope> {
         var scopes: Set<Scope> = [.conversation]
         let hasToolHistory = entries.contains { $0.message.object["role"]?.string == "tool" }
-        if tools || hasToolHistory || attachments.contains(where: { $0.kind != .image && $0.kind != .statistics }) { scopes.insert(.reading) }
+        if tools || hasToolHistory || attachments.contains(where: { $0.kind != .image && $0.kind != .statistics }) {
+            scopes.insert(.reading)
+        }
         if tools || hasToolHistory || attachments.contains(where: { $0.kind == .statistics }) { scopes.insert(.statistics) }
-        if attachments.contains(where: { $0.kind == .image }) || entries.contains(where: { !AIAssetReferences.entry($0).isEmpty }) { scopes.insert(.images) }
+        if attachments.contains(where: { $0.kind == .image }) || entries.contains(where: { !AIAssetReferences.entry($0).isEmpty }) {
+            scopes.insert(.images)
+        }
         return scopes
     }
     public func permits(_ connection: AIConnection, scopes: Set<Scope>, accountFingerprint: String = "") -> Bool {
@@ -81,8 +95,10 @@ import CryptoKit
         grants.filter { owners[$0.destination.connectionID]?.contains(owner) == true }
             .reduce(into: Set<Scope>()) { $0.formUnion($1.scopes) }
     }
-    public func authorize(_ connection: AIConnection, owner: String, purpose: String, scopes: Set<Scope>,
-                   accountFingerprint: String = "", current: @escaping @MainActor () -> AIConnection?) async throws {
+    public func authorize(
+        _ connection: AIConnection, owner: String, purpose: String, scopes: Set<Scope>,
+        accountFingerprint: String = "", current: @escaping @MainActor () -> AIConnection?
+    ) async throws {
         try Task.checkCancellation()
         let key = try destination(connection, accountFingerprint: accountFingerprint)
         guard current().flatMap({ try? destination($0, accountFingerprint: accountFingerprint) }) == key else { throw CancellationError() }
@@ -92,22 +108,44 @@ import CryptoKit
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 waiters[id] = .init(continuation: continuation, current: current)
-                requests.append(.init(id: id, owner: owner, destination: key, service: connection.serviceName,
-                                      purpose: purpose, scopes: scopes, gateway: connection.providerID == "openrouter" || connection.providerID == "custom"))
+                requests.append(
+                    .init(
+                        id: id, owner: owner, destination: key, service: connection.serviceName,
+                        purpose: purpose, scopes: scopes,
+                        gateway: connection.providerID == "openrouter" || connection.providerID == "custom"))
                 waitingChanged(owner, true)
             }
-        } onCancel: { Task { @MainActor in self.cancel(id) } }
+        } onCancel: {
+            Task { @MainActor in self.cancel(id) }
+        }
         try Task.checkCancellation()
-        guard current().flatMap({ try? destination($0, accountFingerprint: accountFingerprint) }) == key, permits(connection, scopes: scopes, accountFingerprint: accountFingerprint) else { throw CancellationError() }
+        guard current().flatMap({ try? destination($0, accountFingerprint: accountFingerprint) }) == key,
+            permits(connection, scopes: scopes, accountFingerprint: accountFingerprint)
+        else { throw CancellationError() }
     }
     public func answer(_ id: UUID, approved: Bool) {
         guard let request = requests.first(where: { $0.id == id }), let waiter = waiters[id] else { return }
-        guard approved, waiter.current().flatMap({ try? destination($0, accountFingerprint: request.destination.accountFingerprint) }) == request.destination else { cancel(id); return }
-        if let index = grants.firstIndex(where: { $0.destination == request.destination }) { grants[index].scopes.formUnion(request.scopes) }
-        else { grants.append(.init(destination: request.destination, scopes: request.scopes)) }
+        guard approved,
+            waiter.current().flatMap({ try? destination($0, accountFingerprint: request.destination.accountFingerprint) })
+                == request.destination
+        else {
+            cancel(id)
+            return
+        }
+        if let index = grants.firstIndex(where: { $0.destination == request.destination }) {
+            grants[index].scopes.formUnion(request.scopes)
+        } else {
+            grants.append(.init(destination: request.destination, scopes: request.scopes))
+        }
         save()
         for candidate in requests.filter({ $0.destination == request.destination && request.scopes.isSuperset(of: $0.scopes) }) {
-            guard let pending = waiters[candidate.id], pending.current().flatMap({ try? destination($0, accountFingerprint: candidate.destination.accountFingerprint) }) == candidate.destination else { cancel(candidate.id); continue }
+            guard let pending = waiters[candidate.id],
+                pending.current().flatMap({ try? destination($0, accountFingerprint: candidate.destination.accountFingerprint) })
+                    == candidate.destination
+            else {
+                cancel(candidate.id)
+                continue
+            }
             requests.removeAll { $0.id == candidate.id }
             waiters.removeValue(forKey: candidate.id)?.continuation.resume()
             waitingChanged(candidate.owner, requests.contains { $0.owner == candidate.owner })
@@ -129,7 +167,8 @@ import CryptoKit
     }
     private func save() {
         do {
-            let data = try AIPersistedJSON.encodeArray(grants, original: defaults.data(forKey: "Moonread.ai.sharing.grants"), id: \.destination)
+            let data = try AIPersistedJSON.encodeArray(
+                grants, original: defaults.data(forKey: "Moonread.ai.sharing.grants"), id: \.destination)
             defaults.set(data, forKey: "Moonread.ai.sharing.grants")
         } catch { AIPersistedJSON.skipped("Moonread.ai.sharing.grants (write refused)", index: -1) }
         defaults.set(generations, forKey: "Moonread.ai.sharing.generations")
@@ -149,17 +188,21 @@ import CryptoKit
     }
 
     /// Match the selected endpoint and effective protocol, rather than a display name.
-    public func authorizeSharing(connection: AIConnection, model: AIModelOption, credential: RuntimeCredential,
-                          owner: String, purpose: String, scopes: Set<AIDataSharingConsent.Scope>, accountGeneration: String) async throws {
+    public func authorizeSharing(
+        connection: AIConnection, model: AIModelOption, credential: RuntimeCredential,
+        owner: String, purpose: String, scopes: Set<AIDataSharingConsent.Scope>, accountGeneration: String
+    ) async throws {
         try availability.requireAvailable()
         guard try sharing.destination(connection).accountGeneration == accountGeneration else { throw CancellationError() }
         let target = sharingRecipient(connection: connection, model: model)
         let accountFingerprint = sharingAccountFingerprint(credential)
-        try await sharing.authorize(target, owner: owner, purpose: purpose, scopes: scopes, accountFingerprint: accountFingerprint) { [weak self] in
+        try await sharing.authorize(target, owner: owner, purpose: purpose, scopes: scopes, accountFingerprint: accountFingerprint) {
+            [weak self] in
             guard let current = self?.connections.first(where: { $0.id == connection.id }),
-                  current.baseURL == connection.baseURL, current.providerID == connection.providerID,
-                  current.protocolIdentity == connection.protocolIdentity,
-                  (try? self?.sharing.destination(current).accountGeneration) == accountGeneration else { return nil }
+                current.baseURL == connection.baseURL, current.providerID == connection.providerID,
+                current.protocolIdentity == connection.protocolIdentity,
+                (try? self?.sharing.destination(current).accountGeneration) == accountGeneration
+            else { return nil }
             return target
         }
     }

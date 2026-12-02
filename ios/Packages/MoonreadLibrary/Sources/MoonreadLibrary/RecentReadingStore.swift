@@ -13,7 +13,8 @@ public final class RecentReadingUse: Sendable {
     private let onRelease: @Sendable (UUID) -> Void
 
     init(id: UUID, onRelease: @escaping @Sendable (UUID) -> Void) {
-        self.id = id; self.onRelease = onRelease
+        self.id = id
+        self.onRelease = onRelease
     }
 
     deinit { onRelease(id) }
@@ -35,9 +36,11 @@ public final class RecentReadingStore {
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var accountChange: AnyCancellable?
 
-    public init(updates: @escaping Updates,
-                observeAccount: (@escaping @MainActor @Sendable () -> Void) -> AnyCancellable?,
-                errorMessage: @escaping (Error) -> String) {
+    public init(
+        updates: @escaping Updates,
+        observeAccount: (@escaping @MainActor @Sendable () -> Void) -> AnyCancellable?,
+        errorMessage: @escaping (Error) -> String
+    ) {
         self.updates = updates
         self.errorMessage = errorMessage
         accountChange = observeAccount { [weak self] in
@@ -78,15 +81,17 @@ public final class RecentReadingStore {
         let next = uses.values.max() ?? 0
         guard next != limit else { return }
         limit = next
-        if next == 0 { value = nil }
-        else if let value, value.recentReading.count > Int(next) {
+        if next == 0 {
+            value = nil
+        } else if let value, value.recentReading.count > Int(next) {
             self.value = .init(recentReading: Array(value.recentReading.prefix(Int(next))))
         }
         replaceObservation()
     }
 
     private func replaceObservation() {
-        work?.cancel(); work = nil
+        work?.cancel()
+        work = nil
         generation = UUID()
         failure = nil
         guard limit > 0 else { return }
@@ -98,8 +103,7 @@ public final class RecentReadingStore {
                     guard !Task.isCancelled, let self, generation == ticket else { break }
                     if value != result { value = result }
                 }
-            } catch is CancellationError { }
-            catch {
+            } catch is CancellationError {} catch {
                 guard !Task.isCancelled, let self, generation == ticket else { return }
                 failure = errorMessage(error)
             }

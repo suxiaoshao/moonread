@@ -26,8 +26,10 @@ extension ReaderIndex {
         try session.readUsers(lease) { try plan.preview($0, scope: self.lease.scope, cancellation: cancellation) }
     }
 
-    public func restoreReadingBackup(_ plan: UserBackupRestore, syncRequested: () -> Bool,
-                                     cancellation: BackupCancellation) throws -> [UserValueRows.CoverCopy] {
+    public func restoreReadingBackup(
+        _ plan: UserBackupRestore, syncRequested: () -> Bool,
+        cancellation: BackupCancellation
+    ) throws -> [UserValueRows.CoverCopy] {
         try session.writeUsers(lease) {
             try plan.merge($0, scope: lease.scope, syncRequested: syncRequested(), cancellation: cancellation)
         }

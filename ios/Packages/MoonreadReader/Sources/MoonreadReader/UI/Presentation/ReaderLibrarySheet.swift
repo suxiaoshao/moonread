@@ -1,6 +1,6 @@
+import MoonreadCoreBindings
 import MoonreadDataTypes
 import MoonreadDesign
-import MoonreadCoreBindings
 import SwiftUI
 import UIKit
 
@@ -42,8 +42,9 @@ struct ReaderLibrarySheet: View {
     var editorClosed: () -> Void = {}
     var body: some View {
         NavigationStack {
-            ReaderLibraryContent(model: model, session: session, navigate: navigate, edit: edit, close: close,
-                                 editing: editing, locatingInChapters: locatingInChapters, editorClosed: editorClosed)
+            ReaderLibraryContent(
+                model: model, session: session, navigate: navigate, edit: edit, close: close,
+                editing: editing, locatingInChapters: locatingInChapters, editorClosed: editorClosed)
         }
     }
 }
@@ -110,81 +111,95 @@ struct ReaderLibraryContent: View {
     }
 
     private var libraryContent: some View {
-            VStack(spacing: 0) {
-                switch model.tab {
-                case .chapters: chapterList
-                case .bookmarks, .notes: notesList
-                }
+        VStack(spacing: 0) {
+            switch model.tab {
+            case .chapters: chapterList
+            case .bookmarks, .notes: notesList
             }
-            .navigationPageBackground(Color(uiColor: theme.surface))
-            .safeAreaInset(edge: .bottom) {
-                if let removed = editing.removedChapter, let id = session.readingID {
-                    HStack {
-                        Text("已移除目录项").foregroundStyle(Color(uiColor: theme.secondary))
-                        Spacer()
-                        Button("撤销") {
-                            Task {
-                                do {
-                                    try await session.service.correctChapter(id, offset: removed.startUtf8, title: removed.title, level: removed.level)
-                                    editing.removedChapter = nil; await refreshOutline()
-                                } catch { model.error = ReaderMessages.error(error) }
-                            }
-                        }.accessibilityIdentifier("undoChapterRemoval")
-                    }.padding().background(Color(uiColor: theme.raised))
-                }
+        }
+        .navigationPageBackground(Color(uiColor: theme.surface))
+        .safeAreaInset(edge: .bottom) {
+            if let removed = editing.removedChapter, let id = session.readingID {
+                HStack {
+                    Text("已移除目录项").foregroundStyle(Color(uiColor: theme.secondary))
+                    Spacer()
+                    Button("撤销") {
+                        Task {
+                            do {
+                                try await session.service.correctChapter(
+                                    id, offset: removed.startUtf8, title: removed.title, level: removed.level)
+                                editing.removedChapter = nil
+                                await refreshOutline()
+                            } catch { model.error = ReaderMessages.error(error) }
+                        }
+                    }.accessibilityIdentifier("undoChapterRemoval")
+                }.padding().background(Color(uiColor: theme.raised))
             }
-            .modifier(ReaderLibraryEditorPresentation(editing: editing, session: session, refreshOutline: refreshOutline, closed: editorClosed))
-            .readerToolConfirmation("恢复自动目录？", isPresented: $editing.restoringOutline,
-                message: "仅清除目录的人工修正，正文、书签和笔记保持不变。", confirm: "清除人工修正", destructive: true) {
-                guard let id = session.readingID else { return }
-                Task {
-                    do { try await session.service.restoreChapterCorrections(id); await refreshOutline() }
-                    catch { model.error = ReaderMessages.error(error) }
-                }
+        }
+        .modifier(ReaderLibraryEditorPresentation(editing: editing, session: session, refreshOutline: refreshOutline, closed: editorClosed))
+        .readerToolConfirmation(
+            "恢复自动目录？", isPresented: $editing.restoringOutline,
+            message: "仅清除目录的人工修正，正文、书签和笔记保持不变。", confirm: "清除人工修正", destructive: true
+        ) {
+            guard let id = session.readingID else { return }
+            Task {
+                do {
+                    try await session.service.restoreChapterCorrections(id)
+                    await refreshOutline()
+                } catch { model.error = ReaderMessages.error(error) }
             }
-            .task(id: preparedBookID) {
-                guard let id = preparedBookID else { return }
-                var available = session.book?.byteCount
-                var complete = !session.incomplete
-                session.activity.breakVisit()
-                await model.prepare(bookID: id, currentChapter: session.chapter?.startUtf8 ?? 0, library: true, preservingPosition: true)
-                if !Task.isCancelled, model.tab == .chapters {
-                    model.showChapter(session.chapter?.startUtf8 ?? 0)
-                }
-                // While this sheet is open, publish newly parsed headings/counts
-                // without scrolling the reader's current directory viewport.
-                while !Task.isCancelled {
-                    let next = session.book?.byteCount, done = !session.incomplete
-                    if next != available || done != complete {
-                        await model.refreshChapters()
-                        available = next; complete = done
-                    }
-                    if done { return }
-                    do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
-                }
+        }
+        .task(id: preparedBookID) {
+            guard let id = preparedBookID else { return }
+            var available = session.book?.byteCount
+            var complete = !session.incomplete
+            session.activity.breakVisit()
+            await model.prepare(bookID: id, currentChapter: session.chapter?.startUtf8 ?? 0, library: true, preservingPosition: true)
+            if !Task.isCancelled, model.tab == .chapters {
+                model.showChapter(session.chapter?.startUtf8 ?? 0)
             }
-            .onDisappear { model.cancelChapterLoads(); session.notesChanged() }
-            .onChange(of: model.tab) { _, value in
-                chapterFilterFocused = false
-                if value == .chapters {
-                    model.showChapter(session.chapter?.startUtf8 ?? 0)
-                    Task { await model.refreshChapters() }
+            // While this sheet is open, publish newly parsed headings/counts
+            // without scrolling the reader's current directory viewport.
+            while !Task.isCancelled {
+                let next = session.book?.byteCount, done = !session.incomplete
+                if next != available || done != complete {
+                    await model.refreshChapters()
+                    available = next
+                    complete = done
                 }
-                else { Task { await model.loadNotes(reset: true) } }
+                if done { return }
+                do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
             }
-            .onChange(of: session.marksRevision) { _, _ in
-                Task { await model.refreshVisibleMarks() }
+        }
+        .onDisappear {
+            model.cancelChapterLoads()
+            session.notesChanged()
+        }
+        .onChange(of: model.tab) { _, value in
+            chapterFilterFocused = false
+            if value == .chapters {
+                model.showChapter(session.chapter?.startUtf8 ?? 0)
+                Task { await model.refreshChapters() }
+            } else {
+                Task { await model.loadNotes(reset: true) }
             }
-            .alert("暂时无法完成", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
-                Button("知道了", role: .cancel) { model.error = nil }
-            } message: { Text(model.error ?? "") }
+        }
+        .onChange(of: session.marksRevision) { _, _ in
+            Task { await model.refreshVisibleMarks() }
+        }
+        .alert("暂时无法完成", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
+            Button("知道了", role: .cancel) { model.error = nil }
+        } message: {
+            Text(model.error ?? "")
+        }
     }
 
     private var chapterList: some View {
-        ReaderChapterList(model: model, session: session, navigate: navigate,
-                          visibleChapters: $editing.visibleChapters, chapterVisibilityKnown: $editing.chapterVisibilityKnown,
-                          editingOutline: $editing.editingOutline, editChapter: editing.beginChapter, removedChapter: $editing.removedChapter,
-                          chapterFilterFocused: $chapterFilterFocused, refreshOutline: refreshOutline)
+        ReaderChapterList(
+            model: model, session: session, navigate: navigate,
+            visibleChapters: $editing.visibleChapters, chapterVisibilityKnown: $editing.chapterVisibilityKnown,
+            editingOutline: $editing.editingOutline, editChapter: editing.beginChapter, removedChapter: $editing.removedChapter,
+            chapterFilterFocused: $chapterFilterFocused, refreshOutline: refreshOutline)
     }
     private var notesList: some View {
         ReaderNotesList(model: model, session: session, navigate: navigate, edit: edit)
@@ -220,21 +235,25 @@ private struct ReaderLibraryEditorPresentation: ViewModifier {
         let current = editing.readerTools?.editor
         let token = editing.readerTools?.host.token
         let generation = editing.readerTools?.revision ?? 0
-        return Binding(get: { current?.presenter == .library ? editing.chapterEdit : nil }, set: {
-            if $0 == nil, let current, editing.readerTools?.acceptsNativeInput(token, generation: generation) == true {
-                editing.readerTools?.finishEditing(current.id)
-            }
-        })
+        return Binding(
+            get: { current?.presenter == .library ? editing.chapterEdit : nil },
+            set: {
+                if $0 == nil, let current, editing.readerTools?.acceptsNativeInput(token, generation: generation) == true {
+                    editing.readerTools?.finishEditing(current.id)
+                }
+            })
     }
     private var rebuildBinding: Binding<Bool> {
         let current = editing.readerTools?.editor
         let token = editing.readerTools?.host.token
         let generation = editing.readerTools?.revision ?? 0
-        return Binding(get: { current?.presenter == .library && editing.rebuildingOutline }, set: {
-            if !$0, let current, editing.readerTools?.acceptsNativeInput(token, generation: generation) == true {
-                editing.readerTools?.finishEditing(current.id)
-            }
-        })
+        return Binding(
+            get: { current?.presenter == .library && editing.rebuildingOutline },
+            set: {
+                if !$0, let current, editing.readerTools?.acceptsNativeInput(token, generation: generation) == true {
+                    editing.readerTools?.finishEditing(current.id)
+                }
+            })
     }
 }
 

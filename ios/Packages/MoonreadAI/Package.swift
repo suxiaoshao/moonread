@@ -15,7 +15,7 @@ let package = Package(
         .package(path: "../MoonreadCoreBindings"),
         .package(url: "https://github.com/suxiaoshao/swift-ai-sdk", revision: "91a91744dfb6067815b09b2abba83948dedf351d"),
         .package(url: "https://github.com/Lakr233/Litext", revision: "cabc9c669e04f9e84629c867554a1660cd69b5da"),
-        .package(url: "https://github.com/Lakr233/MarkdownView", exact: "4.8.5")
+        .package(url: "https://github.com/Lakr233/MarkdownView", exact: "4.8.5"),
     ],
     targets: [
         .target(
@@ -35,7 +35,7 @@ let package = Package(
                 .product(name: "GoogleProvider", package: "swift-ai-sdk"),
                 .product(name: "Litext", package: "Litext"),
                 .product(name: "MarkdownView", package: "MarkdownView"),
-                .product(name: "MarkdownParser", package: "MarkdownView")
+                .product(name: "MarkdownParser", package: "MarkdownView"),
             ],
             resources: [.process("Resources")]
         )

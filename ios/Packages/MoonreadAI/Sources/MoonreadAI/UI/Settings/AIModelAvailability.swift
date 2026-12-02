@@ -7,9 +7,13 @@ import Foundation
         if let purpose { return AINativeCapabilities.supports(purpose, connection: connection, model: model) }
         return AINativeCapabilities.supportsText(connection: connection, model: model)
     }
-    public static func reason(_ model: AIModelOption, purpose: AIModelPurpose?, connection: AIConnection, providers: AIConnectionService) -> String? {
+    public static func reason(_ model: AIModelOption, purpose: AIModelPurpose?, connection: AIConnection, providers: AIConnectionService)
+        -> String?
+    {
         if model.isListed == false { return String(localized: "此连接的目录未列出该型号") }
-        if connection.authMethod != .chatGPT, model.isManual != true, model.capabilities?.text == nil && model.capabilities?.imageOutput == nil {
+        if connection.authMethod != .chatGPT, model.isManual != true,
+            model.capabilities?.text == nil && model.capabilities?.imageOutput == nil
+        {
             return String(localized: "能力资料尚未补齐")
         }
         guard supports(model, purpose: purpose, connection: connection) else { return String(localized: "不支持该用途") }

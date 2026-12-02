@@ -10,11 +10,16 @@ public final class ReadingLease: Sendable {
     public let released: AsyncStream<Void>
     private let releaseSignal: AsyncStream<Void>.Continuation
     public init(id: String, service: any ReaderDataAccess, writeAdmission: DataSessionLease? = nil) {
-        self.id = id; self.service = service; self.writeAdmission = writeAdmission
+        self.id = id
+        self.service = service
+        self.writeAdmission = writeAdmission
         (released, releaseSignal) = AsyncStream.makeStream(of: Void.self)
     }
     deinit {
         let id = id, service = service, releaseSignal = releaseSignal
-        Task { await service.releaseReading(id); releaseSignal.finish() }
+        Task {
+            await service.releaseReading(id)
+            releaseSignal.finish()
+        }
     }
 }

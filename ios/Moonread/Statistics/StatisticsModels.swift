@@ -1,8 +1,8 @@
+import Foundation
+import MoonreadCoreBindings
+import MoonreadDataTypes
 import MoonreadDesign
 import MoonreadLibrary
-import MoonreadDataTypes
-import MoonreadCoreBindings
-import Foundation
 import MoonreadStatistics
 
 struct StatisticsRoute: Hashable {
@@ -19,7 +19,7 @@ struct StatisticsRoute: Hashable {
 enum StatisticsClock {
     static var now: Date {
         #if DEBUG
-        if StoreShotScene.requested == .statistics { return StoreShotScene.statisticsDate }
+            if StoreShotScene.requested == .statistics { return StoreShotScene.statisticsDate }
         #endif
         return Date()
     }
@@ -38,18 +38,25 @@ extension AppDataService {
     @MainActor func statisticsDataSource(notifications: NotificationCenter = .default) -> StatisticsDataSource {
         .init(
             overview: { bounds, target in
-                try Self.presentation(await self.statisticsRead(first: bounds.lowerBound, last: bounds.upperBound,
-                                                                target: target ?? .all))
+                try Self.presentation(
+                    await self.statisticsRead(
+                        first: bounds.lowerBound, last: bounds.upperBound,
+                        target: target ?? .all))
             },
             timeline: { bounds, target in
-                try Self.presentation(await self.statisticsTimelineRead(first: bounds.lowerBound, last: bounds.upperBound,
-                                                                        target: target ?? .all))
+                try Self.presentation(
+                    await self.statisticsTimelineRead(
+                        first: bounds.lowerBound, last: bounds.upperBound,
+                        target: target ?? .all))
             },
             details: { bounds, last, target, snapshot in
-                let expected = StatisticsRead(value: snapshot.value, key: snapshot.key,
-                                              compatibilityNotice: snapshot.compatibilityNotice)
-                guard let result = try await self.statisticsDetails(first: bounds.lowerBound, last: bounds.upperBound,
-                    cumulativeLast: last, target: target ?? .all, matching: expected)
+                let expected = StatisticsRead(
+                    value: snapshot.value, key: snapshot.key,
+                    compatibilityNotice: snapshot.compatibilityNotice)
+                guard
+                    let result = try await self.statisticsDetails(
+                        first: bounds.lowerBound, last: bounds.upperBound,
+                        cumulativeLast: last, target: target ?? .all, matching: expected)
                 else { return nil }
                 return (result.cumulative, result.timeline)
             },
@@ -60,7 +67,7 @@ extension AppDataService {
             invalidations: { invalidate in
                 [
                     MainActorNotifications.observe(.readingContinuationInvalidated, object: self, center: notifications, using: invalidate),
-                    MainActorNotifications.observe(.statisticsPreferencesChanged, center: notifications, using: invalidate)
+                    MainActorNotifications.observe(.statisticsPreferencesChanged, center: notifications, using: invalidate),
                 ]
             },
             describeError: { (ReaderMessages.error($0), $0 is UserSyncCompatibilityError) },
@@ -71,7 +78,8 @@ extension AppDataService {
 
 extension ThemeSurface {
     var statisticsAppearance: StatisticsAppearance {
-        .init(canvas: canvas, surface: surface, raised: raised, ink: ink, secondary: secondary,
-              accent: accent, onAccent: onAccent, separator: separator, destructive: destructive, scheme: scheme)
+        .init(
+            canvas: canvas, surface: surface, raised: raised, ink: ink, secondary: secondary,
+            accent: accent, onAccent: onAccent, separator: separator, destructive: destructive, scheme: scheme)
     }
 }

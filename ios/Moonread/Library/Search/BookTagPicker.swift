@@ -1,12 +1,14 @@
-import MoonreadDataTypes
 import Combine
 import MoonreadData
+import MoonreadDataTypes
 import MoonreadLibrary
 import SwiftUI
 
 extension BookTagPicker {
-    init(service: AppDataService, purpose: Purpose, showsChoices: Bool = true, match: BookSearchMatch? = nil,
-         selection: Binding<[String]>, @ViewBuilder controls: @escaping () -> Controls, @ViewBuilder status: @escaping () -> Status) {
+    init(
+        service: AppDataService, purpose: Purpose, showsChoices: Bool = true, match: BookSearchMatch? = nil,
+        selection: Binding<[String]>, @ViewBuilder controls: @escaping () -> Controls, @ViewBuilder status: @escaping () -> Status
+    ) {
         self.init(
             purpose: purpose, showsChoices: showsChoices, match: match, selection: selection,
             updates: { try await service.metadataOptionsUpdates(shelfID: nil) },

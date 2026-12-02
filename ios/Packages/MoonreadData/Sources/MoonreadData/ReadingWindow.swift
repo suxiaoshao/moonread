@@ -1,5 +1,5 @@
-import MoonreadCoreBindings
 import Foundation
+import MoonreadCoreBindings
 
 public struct ReadingWindow: Equatable, Sendable {
     public struct FrameIdentity: Equatable, Sendable {
@@ -25,13 +25,22 @@ public struct ReadingWindow: Equatable, Sendable {
         var trailing: Trailing
         init(frame: ReadingFrame) {
             leading = frame.previousCursor.map(Leading.more) ?? .beginning
-            if frame.status == .deferred { trailing = .deferred }
-            else if frame.isEndOfBook { trailing = .end }
-            else if let cursor = frame.nextCursor { trailing = .more(cursor) }
-            else if frame.status == .awaiting || !frame.snapshot.preparation.isComplete { trailing = .preparedTail }
-            else { trailing = .unavailable }
+            if frame.status == .deferred {
+                trailing = .deferred
+            } else if frame.isEndOfBook {
+                trailing = .end
+            } else if let cursor = frame.nextCursor {
+                trailing = .more(cursor)
+            } else if frame.status == .awaiting || !frame.snapshot.preparation.isComplete {
+                trailing = .preparedTail
+            } else {
+                trailing = .unavailable
+            }
         }
-        init(leading: Leading, trailing: Trailing) { self.leading = leading; self.trailing = trailing }
+        init(leading: Leading, trailing: Trailing) {
+            self.leading = leading
+            self.trailing = trailing
+        }
     }
 
     public let origin: Origin
@@ -55,20 +64,26 @@ public struct ReadingWindow: Equatable, Sendable {
 
     public init(frame: ReadingFrame) {
         origin = .source(FrameIdentity(frame))
-        chunks = frame.chunks; paragraphs = frame.paragraphs; omitted = frame.omitted
+        chunks = frame.chunks
+        paragraphs = frame.paragraphs
+        omitted = frame.omitted
         bounds = .init(startUtf8: frame.sourceStart, endUtf8: frame.sourceEnd)
         projection = .init(anchor: frame.projectionAnchor, status: frame.status)
         edge = .init(frame: frame)
     }
 
-    public static func preview(chunks: [TextChunk], paragraphs: [ReadingParagraph] = [],
-                        trailing: Edge.Trailing = .unavailable) -> Self {
+    public static func preview(
+        chunks: [TextChunk], paragraphs: [ReadingParagraph] = [],
+        trailing: Edge.Trailing = .unavailable
+    ) -> Self {
         Self(chunks: chunks, paragraphs: paragraphs, trailing: trailing)
     }
 
     private init(chunks: [TextChunk], paragraphs: [ReadingParagraph], trailing: Edge.Trailing) {
         origin = .preview
-        self.chunks = chunks; self.paragraphs = paragraphs; omitted = []
+        self.chunks = chunks
+        self.paragraphs = paragraphs
+        omitted = []
         let start = chunks.first?.startUtf8 ?? 0
         bounds = .init(startUtf8: start, endUtf8: chunks.last?.endUtf8 ?? start)
         projection = .init(anchor: nil, status: .ready)
@@ -91,8 +106,10 @@ public struct ReadingWindow: Equatable, Sendable {
     public func extendingScroll(_ previous: Self, chunks: [TextChunk], paragraphs: [ReadingParagraph]) -> Self? {
         guard previous.origin == origin else { return nil }
         var combined = self
-        combined.chunks = chunks; combined.paragraphs = paragraphs
-        combined.bounds.startUtf8 = previous.start; combined.omitted = previous.omitted + omitted
+        combined.chunks = chunks
+        combined.paragraphs = paragraphs
+        combined.bounds.startUtf8 = previous.start
+        combined.omitted = previous.omitted + omitted
         combined.edge.leading = previous.edge.leading
         return combined
     }

@@ -1,9 +1,9 @@
-import MoonreadData
-import MoonreadLibrary
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import Darwin
 import Foundation
+import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDataTypes
+import MoonreadLibrary
 import OSLog
 
 enum SourceCopyAvailability: Error {
@@ -12,7 +12,10 @@ enum SourceCopyAvailability: Error {
     static let keys: Set<URLResourceKey> = [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]
 
     init(_ values: URLResourceValues) {
-        if values.isUbiquitousItem != true { self = .current; return }
+        if values.isUbiquitousItem != true {
+            self = .current
+            return
+        }
         switch values.ubiquitousItemDownloadingStatus {
         case .current: self = .current
         case .downloaded: self = .stale
@@ -43,7 +46,10 @@ struct RawSourceIdentity: Sendable {
 final class SourceDecodingRead: @unchecked Sendable {
     private let access = ProtectedFileAccess()
     private let probe = SourceIdentityProbe()
-    func cancel() { probe.cancel(); access.cancel() }
+    func cancel() {
+        probe.cancel()
+        access.cancel()
+    }
     func checkCancellation() throws {
         try Task.checkCancellation()
         try access.checkCancellation()
@@ -51,7 +57,9 @@ final class SourceDecodingRead: @unchecked Sendable {
     func coordinate<Value: Sendable>(at file: URL, _ body: @escaping @Sendable (URL) throws -> Value) async throws -> Value {
         try await withTaskCancellationHandler {
             try await access.readAsync(at: file, body)
-        } onCancel: { self.cancel() }
+        } onCancel: {
+            self.cancel()
+        }
     }
     func hash(at file: URL, currentCopyOnly: Bool = false) async throws -> RawSourceIdentity {
         try await coordinate(at: file) { [self] coordinatedURL in
@@ -63,32 +71,41 @@ final class SourceDecodingRead: @unchecked Sendable {
             let raw = try probe.rawSha256(filePath: url.path)
             url.removeAllCachedResourceValues()
             let after = try url.resourceValues(forKeys: keys)
-            guard before.fileSize == after.fileSize, before.contentModificationDate == after.contentModificationDate else { throw ReaderError.SourceChanged }
+            guard before.fileSize == after.fileSize, before.contentModificationDate == after.contentModificationDate else {
+                throw ReaderError.SourceChanged
+            }
             let availability = SourceCopyAvailability(after)
             if currentCopyOnly && availability != .current { throw availability }
-            return RawSourceIdentity(sha: raw, size: UInt64(after.fileSize ?? 0), modified: after.contentModificationDate, availability: availability)
+            return RawSourceIdentity(
+                sha: raw, size: UInt64(after.fileSize ?? 0), modified: after.contentModificationDate, availability: availability)
         }
     }
-    func identify(at file: URL, raw: RawSourceIdentity, decoding: String, currentCopyOnly: Bool = false) async throws -> SourceTextIdentity {
+    func identify(at file: URL, raw: RawSourceIdentity, decoding: String, currentCopyOnly: Bool = false) async throws -> SourceTextIdentity
+    {
         try await coordinate(at: file) { [self] coordinatedURL in
             var url = coordinatedURL
             let keys = SourceCopyAvailability.keys.union([.fileSizeKey, .contentModificationDateKey])
             let before = try url.resourceValues(forKeys: keys)
             let initial = SourceCopyAvailability(before)
             if currentCopyOnly && initial != .current { throw initial }
-            guard before.fileSize.map(UInt64.init) == raw.size, before.contentModificationDate == raw.modified else { throw ReaderError.SourceChanged }
+            guard before.fileSize.map(UInt64.init) == raw.size, before.contentModificationDate == raw.modified else {
+                throw ReaderError.SourceChanged
+            }
             let identity = try probe.identify(filePath: url.path, decoding: decoding)
             url.removeAllCachedResourceValues()
             let after = try url.resourceValues(forKeys: keys)
             let availability = SourceCopyAvailability(after)
             if currentCopyOnly && availability != .current { throw availability }
             guard identity.rawSha256 == raw.sha, identity.sourceBytes == raw.size,
-                  before.fileSize == after.fileSize, before.contentModificationDate == after.contentModificationDate else { throw ReaderError.SourceChanged }
+                before.fileSize == after.fileSize, before.contentModificationDate == after.contentModificationDate
+            else { throw ReaderError.SourceChanged }
             return identity
         }
     }
-    func read(bookmark: Data, relativePath: String, progress: (@Sendable (Double?) -> Void)? = nil,
-              currentCopyOnly: Bool = false) async throws -> RawSourceIdentity {
+    func read(
+        bookmark: Data, relativePath: String, progress: (@Sendable (Double?) -> Void)? = nil,
+        currentCopyOnly: Bool = false
+    ) async throws -> RawSourceIdentity {
         let work = Task.detached(priority: .userInitiated) { [self] in
             try checkCancellation()
             let source = try ProtectedFileAccess.Source(bookmark: bookmark, relativePath: relativePath)
@@ -112,11 +129,16 @@ final class SourceDecodingRead: @unchecked Sendable {
                 defer { Task { @MainActor in monitor.stop() } }
                 try checkCancellation()
                 return try await hash(at: url)
-            } onCancel: { Task { @MainActor in monitor.stop() } }
+            } onCancel: {
+                Task { @MainActor in monitor.stop() }
+            }
         }
         return try await withTaskCancellationHandler {
             try await work.value
-        } onCancel: { work.cancel(); self.cancel() }
+        } onCancel: {
+            work.cancel()
+            self.cancel()
+        }
     }
 }
 
@@ -150,7 +172,8 @@ extension AppDataService {
         try Task.checkCancellation()
         let configuration = userCloudConfigurationRevision
         let core = try relationalUserIndex()
-        await acquireUserDataOperation(); defer { releaseUserDataOperation() }
+        await acquireUserDataOperation()
+        defer { releaseUserDataOperation() }
         guard configuration == userCloudConfigurationRevision else { throw CancellationError() }
         try Task.checkCancellation()
         let pending = try core.sourceDecodingMigrations()
@@ -172,7 +195,8 @@ extension AppDataService {
     func migrateKnownSourceDecodings() async throws {
         let configuration = userCloudConfigurationRevision
         let core = try relationalUserIndex()
-        await acquireUserDataOperation(); defer { releaseUserDataOperation() }
+        await acquireUserDataOperation()
+        defer { releaseUserDataOperation() }
         guard configuration == userCloudConfigurationRevision else { throw CancellationError() }
         for row in try core.sourceDecodingMigrations() {
             guard let raw = row.rawSha256 else { continue }
@@ -180,8 +204,10 @@ extension AppDataService {
                 try core.mergeSourceDecodingEpoch(rawSHA: raw, decoding: row.decoding)
                 guard configuration == userCloudConfigurationRevision else { throw CancellationError() }
                 try core.finishSourceDecodingMigration(fileId: row.fileId)
-            } catch is CancellationError { throw CancellationError() }
-            catch { Logger(subsystem: "dev.moonread.Moonread", category: "SourceDecoding").error("Historical decoding migration remains pending") }
+            } catch is CancellationError { throw CancellationError() } catch {
+                Logger(subsystem: "dev.moonread.Moonread", category: "SourceDecoding").error(
+                    "Historical decoding migration remains pending")
+            }
         }
     }
 

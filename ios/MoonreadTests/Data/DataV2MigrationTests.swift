@@ -1,12 +1,13 @@
-@testable import MoonreadData
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import Foundation
 import GRDB
+import MoonreadCoreBindings
+import MoonreadDataTypes
 import SwiftData
 import Synchronization
 import Testing
+
 @testable import Moonread
+@testable import MoonreadData
 
 struct DataV2MigrationTests {
     private func scope(_ name: String, _ environment: DataScope.Environment = .production) throws -> DataScope {
@@ -41,18 +42,19 @@ struct DataV2MigrationTests {
         let old = try DatabaseQueue(path: oldURL.path)
         try await old.write { db in
             try db.execute(sql: DataV2Schema.sql("schema"))
-            try db.execute(sql: """
-                INSERT INTO books(id,title,content_sha256,encoding,byte_count,chunk_count,projection_revision,projection_end)
-                VALUES ('reading','Offline','published-sha','UTF-8',4,1,8,4),('task','Pending','pending:task','UTF-8',0,0,0,0);
-                INSERT INTO chunks VALUES('reading',0,0,4,'a界',0,2);
-                INSERT INTO reading_blanks VALUES('reading',0,1);
-                INSERT INTO import_chapters VALUES('reading',0,'Start',1,0,2);
-                INSERT INTO source_imports VALUES('raw','UTF-8','reading');
-                INSERT INTO import_jobs(book_id,phase,generation,library_file_id) VALUES('task','paused',17,'file');
-                INSERT INTO library_shelves VALUES('external','Fixture',X'01020300','local',0,NULL);
-                INSERT INTO library_files(id,shelf_id,relative_path,parent_path,name,directory,size,modified,needs_download,book_id,decoding)
-                VALUES ('file','external','folder/a.txt','folder','a.txt',0,4,44,1,'reading','UTF-8');
-                """)
+            try db.execute(
+                sql: """
+                    INSERT INTO books(id,title,content_sha256,encoding,byte_count,chunk_count,projection_revision,projection_end)
+                    VALUES ('reading','Offline','published-sha','UTF-8',4,1,8,4),('task','Pending','pending:task','UTF-8',0,0,0,0);
+                    INSERT INTO chunks VALUES('reading',0,0,4,'a界',0,2);
+                    INSERT INTO reading_blanks VALUES('reading',0,1);
+                    INSERT INTO import_chapters VALUES('reading',0,'Start',1,0,2);
+                    INSERT INTO source_imports VALUES('raw','UTF-8','reading');
+                    INSERT INTO import_jobs(book_id,phase,generation,library_file_id) VALUES('task','paused',17,'file');
+                    INSERT INTO library_shelves VALUES('external','Fixture',X'01020300','local',0,NULL);
+                    INSERT INTO library_files(id,shelf_id,relative_path,parent_path,name,directory,size,modified,needs_download,book_id,decoding)
+                    VALUES ('file','external','folder/a.txt','folder','a.txt',0,4,44,1,'reading','UTF-8');
+                    """)
         }
         try old.close()
 
@@ -69,7 +71,7 @@ struct DataV2MigrationTests {
             return (text, bookmark, job?["purpose"] as String?, job?["generation"] as Int?, job?["pending_owner"] as String?, work)
         }
         #expect(result.0 == "a界")
-        #expect(result.1 == Data([1,2,3,0]))
+        #expect(result.1 == Data([1, 2, 3, 0]))
         #expect(result.2 == "reading" && result.3 == 17 && result.4 == "local")
         #expect(result.5 == 0)
         try owner.prepareIndex(oldURL, token: lease)
@@ -98,14 +100,15 @@ struct DataV2MigrationTests {
             try db.execute(sql: "ALTER TABLE import_jobs ADD COLUMN purpose TEXT NOT NULL DEFAULT 'reading'")
             try db.execute(sql: DataV2Schema.sql("full_index"))
             try db.execute(sql: DataV2Schema.sql("source_decoding_migration"))
-            try db.execute(sql: """
-                PRAGMA user_version=23;
-                INSERT INTO books(id,title,content_sha256,encoding) VALUES('task','Fixture','pending:task','UTF-8');
-                INSERT INTO import_jobs(book_id,phase,generation,library_file_id) VALUES('task','paused',17,'file');
-                INSERT INTO library_shelves VALUES('external','Fixture',X'AB','local',0,NULL);
-                INSERT INTO library_files(id,shelf_id,relative_path,parent_path,name,directory,size,modified,needs_download,book_id,decoding)
-                VALUES ('file','external','fixture.txt','','fixture.txt',0,4,44,0,'task','auto');
-                """)
+            try db.execute(
+                sql: """
+                    PRAGMA user_version=23;
+                    INSERT INTO books(id,title,content_sha256,encoding) VALUES('task','Fixture','pending:task','UTF-8');
+                    INSERT INTO import_jobs(book_id,phase,generation,library_file_id) VALUES('task','paused',17,'file');
+                    INSERT INTO library_shelves VALUES('external','Fixture',X'AB','local',0,NULL);
+                    INSERT INTO library_files(id,shelf_id,relative_path,parent_path,name,directory,size,modified,needs_download,book_id,decoding)
+                    VALUES ('file','external','fixture.txt','','fixture.txt',0,4,44,0,'task','auto');
+                    """)
         }
         try old.close()
 
@@ -119,7 +122,7 @@ struct DataV2MigrationTests {
         let first = try DataSession(layout: layout)
         let (firstLease, _) = try first.activate(.unknown)
         try first.prepareIndex(oldURL, token: firstLease, legacyDefaults: defaults.persistentDomain(forName: suite) ?? [:])
-        try first.close() // The transaction committed, but the process did not clean Defaults.
+        try first.close()  // The transaction committed, but the process did not clean Defaults.
         #expect(defaults.data(forKey: sourceKey) != nil)
         #expect(defaults.string(forKey: draftKey) == "task")
 
@@ -133,9 +136,11 @@ struct DataV2MigrationTests {
         #expect(try index.importSource("task") == source)
         #expect(try index.fileImportDraft("file") == "task")
         let counts = try index.read { db in
-            (try Int.fetchOne(db, sql: "SELECT count(*) FROM main.import_jobs"),
-             try Int.fetchOne(db, sql: "SELECT count(*) FROM main.import_origin"),
-             try Int.fetchOne(db, sql: "SELECT count(*) FROM main.file_import_draft"))
+            (
+                try Int.fetchOne(db, sql: "SELECT count(*) FROM main.import_jobs"),
+                try Int.fetchOne(db, sql: "SELECT count(*) FROM main.import_origin"),
+                try Int.fetchOne(db, sql: "SELECT count(*) FROM main.file_import_draft")
+            )
         }
         #expect(counts.0 == 1 && counts.1 == 1 && counts.2 == 1)
         #expect(defaults.object(forKey: sourceKey) == nil && defaults.object(forKey: draftKey) == nil)
@@ -152,24 +157,27 @@ struct DataV2MigrationTests {
             try db.execute(sql: "ALTER TABLE import_jobs ADD COLUMN purpose TEXT NOT NULL DEFAULT 'reading'")
             try db.execute(sql: DataV2Schema.sql("full_index"))
             try db.execute(sql: DataV2Schema.sql("source_decoding_migration"))
-            try db.execute(sql: """
-                PRAGMA user_version=23;
-                INSERT INTO source_identities VALUES('raw','Big5','sha','Big5',99,77);
-                INSERT INTO library_identities VALUES('future-file','raw','Big5',99,17);
-                INSERT INTO source_decoding_migration VALUES('old-file','s','manual.txt',99,17,'Big5','raw'),
-                  ('unresolved','s','offline.txt',99,17,'Big5',NULL);
-                INSERT INTO library_shelves VALUES('s','Fixture',X'AB','local',0,NULL);
-                INSERT INTO library_files(id,shelf_id,relative_path,parent_path,name,directory,size,modified,needs_download,decoding)
-                VALUES ('already-consumed','s','other.txt','','other.txt',0,7,18,1,'Big5');
-                """)
+            try db.execute(
+                sql: """
+                    PRAGMA user_version=23;
+                    INSERT INTO source_identities VALUES('raw','Big5','sha','Big5',99,77);
+                    INSERT INTO library_identities VALUES('future-file','raw','Big5',99,17);
+                    INSERT INTO source_decoding_migration VALUES('old-file','s','manual.txt',99,17,'Big5','raw'),
+                      ('unresolved','s','offline.txt',99,17,'Big5',NULL);
+                    INSERT INTO library_shelves VALUES('s','Fixture',X'AB','local',0,NULL);
+                    INSERT INTO library_files(id,shelf_id,relative_path,parent_path,name,directory,size,modified,needs_download,decoding)
+                    VALUES ('already-consumed','s','other.txt','','other.txt',0,7,18,1,'Big5');
+                    """)
         }
         try old.close()
         let owner = try DataSession(layout: layout)
         let (lease, _) = try await owner.activate(.signedOut)
         try await owner.importLegacyIndex(oldURL, token: lease)
         let copied = try await owner.read(lease) { db in
-            (try String.fetchAll(db, sql: "SELECT file_id FROM main.source_decoding_migration ORDER BY file_id"),
-             try String.fetchOne(db, sql: "SELECT raw_sha256 FROM main.library_identities WHERE file_id='future-file'"))
+            (
+                try String.fetchAll(db, sql: "SELECT file_id FROM main.source_decoding_migration ORDER BY file_id"),
+                try String.fetchOne(db, sql: "SELECT raw_sha256 FROM main.library_identities WHERE file_id='future-file'")
+            )
         }
         #expect(copied.0 == ["old-file"] && copied.1 == "raw")
         try await owner.close()
@@ -199,11 +207,12 @@ struct DataV2MigrationTests {
             } else {
                 try db.execute(sql: "INSERT INTO local_saved_filter VALUES (1, 'filter', 'Existing filter', X'01')")
             }
-            try db.execute(sql: """
-                DROP TABLE cloud_history_delete_unfetched;
-                INSERT INTO local_shelf_recovery VALUES ('fixture', 'binding', X'01');
-                PRAGMA user_version=\(oldVersion);
-                """)
+            try db.execute(
+                sql: """
+                    DROP TABLE cloud_history_delete_unfetched;
+                    INSERT INTO local_shelf_recovery VALUES ('fixture', 'binding', X'01');
+                    PRAGMA user_version=\(oldVersion);
+                    """)
         }
         try old.close()
 
@@ -211,10 +220,12 @@ struct DataV2MigrationTests {
         defer { try? upgraded.close() }
         let (lease, _) = try upgraded.activate(.signedOut)
         let (version, filters, deletes, recovery) = try upgraded.read(lease) { db in
-            (try DataV2Schema.version(db, in: "usr"),
-             try String.fetchAll(db, sql: "SELECT name FROM usr.local_saved_filter"),
-             try Int.fetchOne(db, sql: "SELECT count(*) FROM usr.cloud_history_delete_unfetched"),
-             try Int.fetchOne(db, sql: "SELECT count(*) FROM usr.local_shelf_recovery WHERE key='fixture'"))
+            (
+                try DataV2Schema.version(db, in: "usr"),
+                try String.fetchAll(db, sql: "SELECT name FROM usr.local_saved_filter"),
+                try Int.fetchOne(db, sql: "SELECT count(*) FROM usr.cloud_history_delete_unfetched"),
+                try Int.fetchOne(db, sql: "SELECT count(*) FROM usr.local_shelf_recovery WHERE key='fixture'")
+            )
         }
         #expect(version == DataV2Schema.userVersion)
         #expect(filters == (oldVersion == 8 ? ["Existing filter"] : []))
@@ -223,7 +234,9 @@ struct DataV2MigrationTests {
     }
 
     private func container() throws -> ModelContainer {
-        let schema = Schema([UserValue.self, UserPosition.self, AnnotationOperation.self, ReadingFact.self, StatisticsClear.self, UserCover.self])
+        let schema = Schema([
+            UserValue.self, UserPosition.self, AnnotationOperation.self, ReadingFact.self, StatisticsClear.self, UserCover.self,
+        ])
         return try ModelContainer(for: schema, configurations: [.init(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)])
     }
 
@@ -246,35 +259,42 @@ struct DataV2MigrationTests {
         let book = String(repeating: "a", count: 64)
         let key = "metadata/\(book)/author"
         do {
-            let schema = Schema([UserValue.self, UserPosition.self, AnnotationOperation.self, ReadingFact.self,
-                                 StatisticsClear.self, UserCover.self])
-            let configuration = ModelConfiguration("UserData", schema: schema, url: directory.appending(path: "user-data.store"),
-                                                   cloudKitDatabase: .none)
+            let schema = Schema([
+                UserValue.self, UserPosition.self, AnnotationOperation.self, ReadingFact.self,
+                StatisticsClear.self, UserCover.self,
+            ])
+            let configuration = ModelConfiguration(
+                "UserData", schema: schema, url: directory.appending(path: "user-data.store"),
+                cloudKitDatabase: .none)
             let context = ModelContext(try ModelContainer(for: schema, configurations: [configuration]))
             context.insert(UserValue(key: key, device: "fixture", payload: try stored("legacy")))
             try context.save()
         }
         func author(_ index: ReaderIndex) throws -> String? {
             try index.session.readUsers(index.lease) { db in
-                try String.fetchOne(db, sql: "SELECT value_text FROM usr.metadata_text_candidate WHERE logical_key=?",
-                                    arguments: [key])
+                try String.fetchOne(
+                    db, sql: "SELECT value_text FROM usr.metadata_text_candidate WHERE logical_key=?",
+                    arguments: [key])
             }
         }
         let dev = try await development.relationalUserIndex()
-        let devScope = try DataScope.confirmed(container: CloudConfiguration.containerID, environment: .development,
-                                               recordName: "released-owner")
+        let devScope = try DataScope.confirmed(
+            container: CloudConfiguration.containerID, environment: .development,
+            recordName: "released-owner")
         #expect(dev.lease.scope == devScope)
         #expect(try author(dev) == "legacy")
         #expect(await development.isReadingCloudApproved(devScope))
         try dev.session.writeUsers(dev.lease) { db in
-            try UserValueRows.put(db, key: .init(key), value: UserSyncJSON.encode("only-development"),
-                                  device: "fixture", now: 42, scope: dev.lease.scope)
+            try UserValueRows.put(
+                db, key: .init(key), value: UserSyncJSON.encode("only-development"),
+                device: "fixture", now: 42, scope: dev.lease.scope)
         }
         #expect(try author(dev) == "only-development")
         development.cloudSyncIntent.approve(devScope)
         let prod = try await production.relationalUserIndex()
-        let prodScope = try DataScope.confirmed(container: CloudConfiguration.containerID, environment: .production,
-                                                recordName: "released-owner")
+        let prodScope = try DataScope.confirmed(
+            container: CloudConfiguration.containerID, environment: .production,
+            recordName: "released-owner")
         #expect(prod.lease.scope == prodScope)
         #expect(dev.lease.scope != prod.lease.scope)
         #expect(dev.session.layout.index != prod.session.layout.index)
@@ -299,11 +319,14 @@ struct DataV2MigrationTests {
         let context = ModelContext(formal), draft = ModelContext(pending)
         let bytes = Data([0, 1, 2, 12]), sha = DataIdentity.sha(bytes)
         let cover = """
-        {"id":"image","sha256":"\(sha)","extension":"jpg","width":1,"height":2}
-        """
+            {"id":"image","sha256":"\(sha)","extension":"jpg","width":1,"height":2}
+            """
         context.insert(UserCover(id: "image", bytes: bytes))
-        context.insert(UserValue(key: "metadata/\(key)/cover", device: "D", payload: try UserSyncJSON.encode(.init(updated: 17, token: "t", value: cover) as StoredValue)))
-        for (field, value) in [("author","author"),("synopsis","summary"),("status","Reading")] {
+        context.insert(
+            UserValue(
+                key: "metadata/\(key)/cover", device: "D",
+                payload: try UserSyncJSON.encode(.init(updated: 17, token: "t", value: cover) as StoredValue)))
+        for (field, value) in [("author", "author"), ("synopsis", "summary"), ("status", "Reading")] {
             context.insert(UserValue(key: "metadata/\(key)/\(field)", device: "D", payload: try stored(value)))
         }
         context.insert(UserValue(key: "metadata/\(key)/tag-old", device: "D", payload: try stored(nil as String?)))
@@ -311,12 +334,15 @@ struct DataV2MigrationTests {
         context.insert(UserValue(key: "opened/\(key)", device: "D", payload: try stored(Int64(123))))
         context.insert(UserValue(key: "source-decoding/\(key)", device: "D", payload: try stored(SourceDecodingValue(decoding: "UTF-8"))))
         context.insert(UserValue(key: "palette/p1", device: "D", payload: try stored(nil as String?)))
-        context.insert(UserValue(key: "shelf-reference/00000000-0000-0000-0000-000000000001", device: "D",
-            payload: try stored(ShelfReferenceValue(name: "Reference", locationDescription: "file-provider"))))
+        context.insert(
+            UserValue(
+                key: "shelf-reference/00000000-0000-0000-0000-000000000001", device: "D",
+                payload: try stored(ShelfReferenceValue(name: "Reference", locationDescription: "file-provider"))))
         let future = #"{"v":7,"updated":1,"token":"t","value":"\"future\""}"#
         context.insert(UserValue(key: "metadata/\(key)/author", device: "future", payload: future))
-        let hint = PositionSourceHint(source_kind: .managedLocal, relative_path: "folder/one.txt", file_name: "one.txt",
-                                      byte_size: 42, decoding: "UTF-8")
+        let hint = PositionSourceHint(
+            source_kind: .managedLocal, relative_path: "folder/one.txt", file_name: "one.txt",
+            byte_size: 42, decoding: "UTF-8")
         let samePosition = try stored(PositionValue(content_key: key, offset: .max, source_hint: hint))
         context.insert(UserValue(key: "position/\(key)", device: "D", payload: samePosition))
         context.insert(UserPosition(contentKey: key, payload: samePosition))
@@ -325,17 +351,24 @@ struct DataV2MigrationTests {
         let conflict = try stored(PositionValue(content_key: conflictKey, offset: 2, source_hint: hint))
         context.insert(UserValue(key: "position/\(conflictKey)", device: "D", payload: original))
         context.insert(UserPosition(contentKey: conflictKey, payload: conflict))
-        let note = AnnotationCandidate(id: "note", ancestors: ["not-materialized"], content: .init(start: .max-1, end: .max, excerpt: "", note: "fixture"),
+        let note = AnnotationCandidate(
+            id: "note", ancestors: ["not-materialized"], content: .init(start: .max - 1, end: .max, excerpt: "", note: "fixture"),
             created: .max, bookmark: false, relatedMarks: ["remote-mark"])
-        context.insert(AnnotationOperation(id: note.id, contentKey: key, markID: "mark", payload: try UserSyncJSON.encode(note, envelope: true)))
-        let slice = ReadingSlice(id: "shared-fact", sessionId: "session", visitId: "visit", bookId: "old-book-id", startedMs: 12, endedMs: 42,
+        context.insert(
+            AnnotationOperation(id: note.id, contentKey: key, markID: "mark", payload: try UserSyncJSON.encode(note, envelope: true)))
+        let slice = ReadingSlice(
+            id: "shared-fact", sessionId: "session", visitId: "visit", bookId: "old-book-id", startedMs: 12, endedMs: 42,
             localDay: 20260101, utcOffsetSeconds: 3600, preview: true,
             exposures: [.init(startUtf8: 9, endUtf8: .max, durationMs: .max)])
         let payload = try encodeReadingFact(contentKey: pendingKey, title: "Title", device: "Device", slice: slice)
         context.insert(ReadingFact(id: slice.id, contentKey: key, payload: payload))
         draft.insert(ReadingFact(id: slice.id, contentKey: pendingKey, payload: payload))
-        context.insert(StatisticsClear(payload: try UserSyncJSON.encode(ClearValue(book: key, session: "session", through: 11,
-            ids: ["not-materialized"]), envelope: true)))
+        context.insert(
+            StatisticsClear(
+                payload: try UserSyncJSON.encode(
+                    ClearValue(
+                        book: key, session: "session", through: 11,
+                        ids: ["not-materialized"]), envelope: true)))
         let unreadableClear = #"{"v":7,"book":"scope","session":null,"through":1,"ids":[]}"#
         context.insert(StatisticsClear(payload: unreadableClear))
         try context.save()
@@ -353,10 +386,15 @@ struct DataV2MigrationTests {
         try owner.prepareIndex(root.appending(path: "unused-reader.sqlite3"), token: lease)
         try owner.prepareUsers(lease, progress: { event in events.withLock { $0.append(event) } }) { source }
         let reported = events.withLock { $0 }
-        let expected = try #require(owner.readUsers(lease) { try Int.fetchOne($0, sql: "SELECT sum(imported_count) FROM usr.legacy_import_state") })
+        let expected = try #require(
+            owner.readUsers(lease) { try Int.fetchOne($0, sql: "SELECT sum(imported_count) FROM usr.legacy_import_state") })
         #expect(reported.first == .rows(processed: 0, total: expected))
         #expect(reported.last == .finishing)
-        #expect(reported.contains { if case .rows(let done, let total) = $0 { return done > 0 && done < total }; return false })
+        #expect(
+            reported.contains {
+                if case .rows(let done, let total) = $0 { return done > 0 && done < total }
+                return false
+            })
         try owner.prepareUsers(lease, progress: { _ in Issue.record("Completed import emitted more progress") }) {
             Issue.record("Completed import reopened the old source")
             return nil
@@ -374,32 +412,42 @@ struct DataV2MigrationTests {
             try #expect(String.fetchOne(db, sql: "SELECT candidate_id FROM usr.annotation_current_head") == note.id)
             try #expect(Int.fetchOne(db, sql: "SELECT recent_ms FROM usr.reading_current WHERE book_key=?", arguments: [key]) == 123)
             try #expect(Int.fetchOne(db, sql: "SELECT count(*) FROM usr.reading_current WHERE book_key=?", arguments: [conflictKey]) == 0)
-            try #expect(Int.fetchOne(db, sql: "SELECT count(*) FROM usr.metadata_current WHERE author_id IS NULL AND cover_id IS NOT NULL") == 1)
+            try #expect(
+                Int.fetchOne(db, sql: "SELECT count(*) FROM usr.metadata_current WHERE author_id IS NULL AND cover_id IS NOT NULL") == 1)
             try #expect(Int.fetchOne(db, sql: "SELECT count(*) FROM usr.chapter_override_current") == 0)
-            let position = try Row.fetchAll(db, sql: """
-                SELECT device_id,offset,relative_path FROM usr.position_candidate WHERE book_key=?
-                """, arguments: [key])
+            let position = try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT device_id,offset,relative_path FROM usr.position_candidate WHERE book_key=?
+                    """, arguments: [key])
             #expect(position.count == 1 && (position.first?["device_id"] as String?) == "D")
             #expect((position.first?["offset"] as String?) == "18446744073709551615")
             #expect((position.first?["relative_path"] as String?) == "folder/one.txt")
             try #expect(Int.fetchOne(db, sql: "SELECT count(*) FROM usr.quarantined_record WHERE source_type='UserPosition'") == 1)
-            try #expect(Data.fetchOne(db, sql: """
-                SELECT raw_bytes FROM usr.quarantined_record
-                WHERE source_type='UserPosition' AND book_key=? AND reason='stable-id-conflict'
-                """, arguments: [conflictKey]) == Data(conflict.utf8))
-            try #expect(String.fetchOne(db, sql: "SELECT offset FROM usr.local_resume WHERE last_local_write_token IS NULL") == "18446744073709551615")
+            try #expect(
+                Data.fetchOne(
+                    db,
+                    sql: """
+                        SELECT raw_bytes FROM usr.quarantined_record
+                        WHERE source_type='UserPosition' AND book_key=? AND reason='stable-id-conflict'
+                        """, arguments: [conflictKey]) == Data(conflict.utf8))
+            try #expect(
+                String.fetchOne(db, sql: "SELECT offset FROM usr.local_resume WHERE last_local_write_token IS NULL")
+                    == "18446744073709551615")
             try #expect(Int.fetchOne(db, sql: "SELECT opened_ms FROM usr.opened_candidate") == 123)
             try #expect(String.fetchOne(db, sql: "SELECT decoding FROM usr.source_decoding_candidate") == "UTF-8")
             try #expect(Bool.fetchOne(db, sql: "SELECT is_deleted FROM usr.palette_candidate") == true)
             try #expect(String.fetchOne(db, sql: "SELECT location_description FROM usr.shelf_reference_candidate") == "file-provider")
-            try #expect(Int.fetchAll(db, sql: "SELECT partition FROM usr.reading_fact ORDER BY partition") == [0,1])
-            try #expect(String.fetchAll(db, sql: "SELECT book_key FROM usr.reading_fact ORDER BY partition") == [key,pendingKey])
+            try #expect(Int.fetchAll(db, sql: "SELECT partition FROM usr.reading_fact ORDER BY partition") == [0, 1])
+            try #expect(String.fetchAll(db, sql: "SELECT book_key FROM usr.reading_fact ORDER BY partition") == [key, pendingKey])
             try #expect(Int.fetchOne(db, sql: "SELECT duration_ms FROM usr.reading_fact LIMIT 1") == 30)
             try #expect(Int.fetchOne(db, sql: "SELECT utc_offset_seconds FROM usr.reading_fact LIMIT 1") == 3600)
             try #expect(String.fetchOne(db, sql: "SELECT visit_id FROM usr.reading_fact LIMIT 1") == "visit")
             try #expect(String.fetchOne(db, sql: "SELECT fact_id FROM usr.statistics_clear_id") == "not-materialized")
-            try #expect(String.fetchOne(db, sql: "SELECT book_key FROM usr.quarantined_record WHERE source_type='StatisticsClear'") == "scope")
-            try #expect(Data.fetchOne(db, sql: "SELECT raw_bytes FROM usr.quarantined_record WHERE source_type='UserValue'") == Data(future.utf8))
+            try #expect(
+                String.fetchOne(db, sql: "SELECT book_key FROM usr.quarantined_record WHERE source_type='StatisticsClear'") == "scope")
+            try #expect(
+                Data.fetchOne(db, sql: "SELECT raw_bytes FROM usr.quarantined_record WHERE source_type='UserValue'") == Data(future.utf8))
         }
         try await owner.close()
     }
@@ -412,10 +460,11 @@ struct DataV2MigrationTests {
 
     private func coverReference(_ id: String, sha: String, book: String) throws -> UserValue {
         let value = """
-        {"id":"\(id)","sha256":"\(sha)","extension":"jpg","width":1,"height":2}
-        """
-        return UserValue(key: "metadata/\(book)/cover", device: "D",
-                         payload: try UserSyncJSON.encode(StoredValue(updated: 17, token: "t", value: value)))
+            {"id":"\(id)","sha256":"\(sha)","extension":"jpg","width":1,"height":2}
+            """
+        return UserValue(
+            key: "metadata/\(book)/cover", device: "D",
+            payload: try UserSyncJSON.encode(StoredValue(updated: 17, token: "t", value: value)))
     }
 
     @Test func resolvedCoverAttachmentsPermitLocalClaim() async throws {
@@ -426,7 +475,7 @@ struct DataV2MigrationTests {
         let source = ModelContext(formal), drafts = ModelContext(pending)
         let duplicateID = "10000000-0000-0000-0000-000000000001"
         let cacheID = "10000000-0000-0000-0000-000000000002"
-        let duplicateBytes = Data([1,2,3]), cacheBytes = Data([4,5,6])
+        let duplicateBytes = Data([1, 2, 3]), cacheBytes = Data([4, 5, 6])
         let cacheSHA = DataIdentity.sha(cacheBytes)
         source.insert(missingCover(duplicateID))
         drafts.insert(UserCover(id: duplicateID, bytes: duplicateBytes))
@@ -441,20 +490,25 @@ struct DataV2MigrationTests {
         try await owner.importLegacyUsers(.init(scope: .local, formal: formal, pending: pending, coverDirectory: root), token: local)
         try await owner.read(local) { db throws -> Void in
             try #expect(Int.fetchOne(db, sql: "SELECT count(*) FROM usr.quarantined_record WHERE completeness='incomplete'") == 0)
-            try #expect(String.fetchAll(db, sql: """
-                SELECT completeness FROM usr.legacy_import_state WHERE source_model='UserCover' ORDER BY partition
-                """) == ["complete","complete"])
+            try #expect(
+                String.fetchAll(
+                    db,
+                    sql: """
+                        SELECT completeness FROM usr.legacy_import_state WHERE source_model='UserCover' ORDER BY partition
+                        """) == ["complete", "complete"])
         }
         let account = try scope("cover-account")
         _ = try await owner.activate(.confirmed(account, syncRequested: true))
         try await owner.claimLocal(for: account)
         let (claimed, _) = try await owner.activate(.confirmed(account, syncRequested: true))
         let bytes = try await owner.read(claimed) { db in
-            try Data.fetchAll(db, sql: """
-                SELECT a.bytes FROM usr.cover_candidate c JOIN usr.cover_asset a ON a.asset_id=c.asset_id ORDER BY a.legacy_cover_id
-                """)
+            try Data.fetchAll(
+                db,
+                sql: """
+                    SELECT a.bytes FROM usr.cover_candidate c JOIN usr.cover_asset a ON a.asset_id=c.asset_id ORDER BY a.legacy_cover_id
+                    """)
         }
-        #expect(bytes == [duplicateBytes,cacheBytes])
+        #expect(bytes == [duplicateBytes, cacheBytes])
         try await owner.close()
     }
 
@@ -465,26 +519,34 @@ struct DataV2MigrationTests {
         let formal = try container(), source = ModelContext(formal)
         let wrongCacheID = "10000000-0000-0000-0000-000000000001"
         let ambiguousID = "10000000-0000-0000-0000-000000000002"
-        let expectedSHA = DataIdentity.sha(Data([1,2,3]))
+        let expectedSHA = DataIdentity.sha(Data([1, 2, 3]))
         try Data([9]).write(to: root.appending(path: "\(wrongCacheID)-\(expectedSHA).jpg"))
         source.insert(missingCover(wrongCacheID))
         source.insert(try coverReference(wrongCacheID, sha: expectedSHA, book: String(repeating: "a", count: 64)))
         source.insert(missingCover(ambiguousID))
-        source.insert(UserCover(id: ambiguousID, bytes: Data([1,2,3])))
-        source.insert(UserCover(id: ambiguousID, bytes: Data([4,5,6])))
+        source.insert(UserCover(id: ambiguousID, bytes: Data([1, 2, 3])))
+        source.insert(UserCover(id: ambiguousID, bytes: Data([4, 5, 6])))
         try source.save()
         let (local, _) = try await owner.activate(.signedOut)
         try await owner.importLegacyUsers(.init(scope: .local, formal: formal, pending: nil, coverDirectory: root), token: local)
         try await owner.read(local) { db throws -> Void in
-            try #expect(Data.fetchAll(db, sql: """
-                SELECT raw_bytes FROM usr.quarantined_record WHERE completeness='incomplete' ORDER BY raw_bytes
-                """) == [Data(wrongCacheID.utf8),Data(ambiguousID.utf8)])
-            try #expect(String.fetchAll(db, sql: "SELECT availability FROM usr.cover_asset ORDER BY availability") ==
-                        ["available","available","missing"])
-            try #expect(String.fetchAll(db, sql: """
-                SELECT completeness FROM usr.legacy_import_state
-                WHERE source_model IN ('UserCover','UserValue') ORDER BY source_model
-                """) == ["incomplete","incomplete"])
+            try #expect(
+                Data.fetchAll(
+                    db,
+                    sql: """
+                        SELECT raw_bytes FROM usr.quarantined_record WHERE completeness='incomplete' ORDER BY raw_bytes
+                        """) == [Data(wrongCacheID.utf8), Data(ambiguousID.utf8)])
+            try #expect(
+                String.fetchAll(db, sql: "SELECT availability FROM usr.cover_asset ORDER BY availability") == [
+                    "available", "available", "missing",
+                ])
+            try #expect(
+                String.fetchAll(
+                    db,
+                    sql: """
+                        SELECT completeness FROM usr.legacy_import_state
+                        WHERE source_model IN ('UserCover','UserValue') ORDER BY source_model
+                        """) == ["incomplete", "incomplete"])
         }
         let account = try scope("cover-account")
         _ = try await owner.activate(.confirmed(account, syncRequested: true))
@@ -518,10 +580,12 @@ struct DataV2MigrationTests {
         let (off, info) = try await owner.activate(.unknown)
         #expect(info.scope == a && !info.maySync)
         let readBack = try await owner.read(off) { db in
-            try String.fetchOne(db, sql: """
-                SELECT c.value_text FROM usr.metadata_current m JOIN usr.metadata_text_candidate c
-                  ON c.partition=m.source_partition AND c.record_id=m.author_id
-                """)
+            try String.fetchOne(
+                db,
+                sql: """
+                    SELECT c.value_text FROM usr.metadata_current m JOIN usr.metadata_text_candidate c
+                      ON c.partition=m.source_partition AND c.record_id=m.author_id
+                    """)
         }
         #expect(readBack == "unassigned")
         try await owner.close()
@@ -638,13 +702,15 @@ struct DataV2MigrationTests {
         source.deviceState.hidden = [book]
         try session.prepareUsers(lease) { source }
         try session.writeUsers(lease) { db in
-            try ReadingPositionRows.recordOpened(db, book: book, openedAt: 12, file: "file", device: "sample",
-                                                now: 12, token: "opened")
+            try ReadingPositionRows.recordOpened(
+                db, book: book, openedAt: 12, file: "file", device: "sample",
+                now: 12, token: "opened")
         }
         try #expect(session.readUsers(lease) { try ReadingPositionRows.position($0, book: book, partition: 0) } == nil)
         _ = try session.writeUsers(lease) { db in
-            try ReadingPositionRows.recordPosition(db, book: book, offset: UInt64.max, hint: nil, file: nil,
-                                                  device: "sample", now: 13, token: "position")
+            try ReadingPositionRows.recordPosition(
+                db, book: book, offset: UInt64.max, hint: nil, file: nil,
+                device: "sample", now: 13, token: "position")
         }
         try session.close()
 
@@ -652,8 +718,10 @@ struct DataV2MigrationTests {
         try session.prepareIndex(oldIndex, token: newLease)
         try session.prepareUsers(newLease) { throw DataV2Error.migrationAlreadyComplete }
         let state = try session.readUsers(newLease) { db in
-            (try LocalReadingRows.resume(db, book: book), try LocalReadingRows.hidden(db, book: book),
-             try LocalReadingRead.preferredFile(db, book: book), try ReadingPositionRows.position(db, book: book, partition: 0))
+            (
+                try LocalReadingRows.resume(db, book: book), try LocalReadingRows.hidden(db, book: book),
+                try LocalReadingRead.preferredFile(db, book: book), try ReadingPositionRows.position(db, book: book, partition: 0)
+            )
         }
         #expect(state.0 == .init(offset: UInt64.max, token: "position") && !state.1 && state.2 == "file")
         #expect(state.3?.value.offset == UInt64.max && state.3?.token == "position")
@@ -675,26 +743,29 @@ struct DataV2MigrationTests {
         try bytes.write(to: source)
         let sha = DataIdentity.sha(bytes)
         _ = try session.writeUsers(lease) {
-            try ReadingPositionRows.recordPosition($0, book: sha, offset: 1, hint: nil, file: nil,
-                                                   device: "device", now: 10, token: "old")
+            try ReadingPositionRows.recordPosition(
+                $0, book: sha, offset: 1, hint: nil, file: nil,
+                device: "device", now: 10, token: "old")
         }
         // This job was already running at deletion, but its SHA was unknown.
         // Reading it after deletion creates new data that can still promote.
         let deleted = try index.deleteUserBooks([sha], activeReadingIDs: []) { ReadingDataError.busy }
         #expect(deleted == [sha])
         _ = try session.writeUsers(lease) {
-            try ReadingPositionRows.recordPosition($0, book: key, offset: 3, hint: nil, file: "fixture",
-                                                   device: "device", now: 12, token: "pending")
+            try ReadingPositionRows.recordPosition(
+                $0, book: key, offset: 3, hint: nil, file: "fixture",
+                device: "device", now: 12, token: "pending")
         }
         try #expect(index.promotePendingUserData(bookId: control.id) == .notReady)
         try index.streamImport(control: control, filePath: source.path, expectedRawSha256: sha, encodingOverride: nil)
         _ = try index.finishImport(control: control)
 
         try session.writeUsers(lease) {
-            try $0.execute(sql: """
-                CREATE TRIGGER usr.reject_pending_removal BEFORE DELETE ON position_candidate
-                WHEN OLD.partition=1 BEGIN SELECT RAISE(ABORT,'fixture'); END
-                """)
+            try $0.execute(
+                sql: """
+                    CREATE TRIGGER usr.reject_pending_removal BEFORE DELETE ON position_candidate
+                    WHEN OLD.partition=1 BEGIN SELECT RAISE(ABORT,'fixture'); END
+                    """)
         }
         #expect(throws: DatabaseError.self) { _ = try index.promotePendingUserData(bookId: control.id) }
         try #expect(index.pendingUserPromotionKeys() == [key])

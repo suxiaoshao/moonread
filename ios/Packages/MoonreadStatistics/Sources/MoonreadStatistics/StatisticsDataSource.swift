@@ -1,7 +1,7 @@
-import MoonreadCoreBindings
-import MoonreadDataTypes
 import Combine
 import Foundation
+import MoonreadCoreBindings
+import MoonreadDataTypes
 
 public struct StatisticsSnapshot<Value: Sendable>: Sendable {
     public let value: Value
@@ -35,7 +35,10 @@ public struct StatisticsObservation: Sendable {
     public typealias Invalidation = @MainActor @Sendable () -> Void
     let overview: @MainActor (ClosedRange<Int64>, StatisticsTarget?) async throws -> StatisticsRead<StatisticsOverview>
     let timeline: @MainActor (ClosedRange<Int64>, StatisticsTarget?) async throws -> StatisticsRead<StatisticsTimeline>
-    let details: @MainActor (ClosedRange<Int64>, Int64, StatisticsTarget?, StatisticsSnapshot<StatisticsOverview>) async throws -> (cumulative: StatisticsBook?, timeline: StatisticsTimeline)?
+    let details:
+        @MainActor (ClosedRange<Int64>, Int64, StatisticsTarget?, StatisticsSnapshot<StatisticsOverview>) async throws -> (
+            cumulative: StatisticsBook?, timeline: StatisticsTimeline
+        )?
     let changes: @MainActor (Bool) async throws -> StatisticsObservation
     let invalidations: @MainActor (@escaping Invalidation) -> [AnyCancellable]
     let describeError: @MainActor (Error) -> (message: String, discardPrevious: Bool)
@@ -44,7 +47,10 @@ public struct StatisticsObservation: Sendable {
     public init(
         overview: @escaping @MainActor (ClosedRange<Int64>, StatisticsTarget?) async throws -> StatisticsRead<StatisticsOverview>,
         timeline: @escaping @MainActor (ClosedRange<Int64>, StatisticsTarget?) async throws -> StatisticsRead<StatisticsTimeline>,
-        details: @escaping @MainActor (ClosedRange<Int64>, Int64, StatisticsTarget?, StatisticsSnapshot<StatisticsOverview>) async throws -> (cumulative: StatisticsBook?, timeline: StatisticsTimeline)?,
+        details:
+            @escaping @MainActor (ClosedRange<Int64>, Int64, StatisticsTarget?, StatisticsSnapshot<StatisticsOverview>) async throws -> (
+                cumulative: StatisticsBook?, timeline: StatisticsTimeline
+            )?,
         changes: @escaping @MainActor (Bool) async throws -> StatisticsObservation,
         invalidations: @escaping @MainActor (@escaping Invalidation) -> [AnyCancellable],
         describeError: @escaping @MainActor (Error) -> (message: String, discardPrevious: Bool),

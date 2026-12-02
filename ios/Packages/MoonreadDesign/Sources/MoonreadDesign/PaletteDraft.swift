@@ -1,6 +1,6 @@
+import Foundation
 import MoonreadCoreBindings
 import Observation
-import Foundation
 
 @MainActor @Observable public final class PaletteDraft: Identifiable {
     public let id = UUID()
@@ -12,5 +12,9 @@ import Foundation
     public private(set) var saved = false
     public var hasUnsavedChanges: Bool { !saving && !saved && (creating || palette != baseline) }
     public func markSaved() { saved = true }
-    public init(palette: ThemePalette, creating: Bool) { self.palette = palette; baseline = palette; self.creating = creating }
+    public init(palette: ThemePalette, creating: Bool) {
+        self.palette = palette
+        baseline = palette
+        self.creating = creating
+    }
 }

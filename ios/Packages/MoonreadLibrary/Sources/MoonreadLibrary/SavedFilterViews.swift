@@ -1,5 +1,5 @@
-import MoonreadDesign
 import MoonreadData
+import MoonreadDesign
 import SwiftUI
 
 public struct SavedFilterIndexPage<Route: Hashable>: View {
@@ -8,9 +8,11 @@ public struct SavedFilterIndexPage<Route: Hashable>: View {
     let count: (BookSearchConfiguration) async throws -> Int
     let indexRoute: Route
     let filterRoute: (UUID) -> Route
-    public init(filters: SavedFilters, shelfTitle: @escaping (String) -> String,
-                count: @escaping (BookSearchConfiguration) async throws -> Int, indexRoute: Route,
-                filterRoute: @escaping (UUID) -> Route) {
+    public init(
+        filters: SavedFilters, shelfTitle: @escaping (String) -> String,
+        count: @escaping (BookSearchConfiguration) async throws -> Int, indexRoute: Route,
+        filterRoute: @escaping (UUID) -> Route
+    ) {
         self.filters = filters
         self.shelfTitle = shelfTitle
         self.count = count
@@ -20,11 +22,13 @@ public struct SavedFilterIndexPage<Route: Hashable>: View {
 
     public var body: some View {
         ScrollView {
-            SavedFilterSectionContent(filters: filters, onHome: false, shelfTitle: shelfTitle, count: count,
-                                      indexRoute: indexRoute, filterRoute: filterRoute)
-                .padding(LayoutTokens.page)
-                .frame(maxWidth: 680)
-                .frame(maxWidth: .infinity)
+            SavedFilterSectionContent(
+                filters: filters, onHome: false, shelfTitle: shelfTitle, count: count,
+                indexRoute: indexRoute, filterRoute: filterRoute
+            )
+            .padding(LayoutTokens.page)
+            .frame(maxWidth: 680)
+            .frame(maxWidth: .infinity)
         }
         .themedPage().navigationTitle("虚拟书架").navigationBarTitleDisplayMode(.inline)
         .overlay {
@@ -48,9 +52,11 @@ public struct SavedFilterSectionContent<Route: Hashable>: View {
     private var entries: [SavedFilter] { filters.entries }
     private let homeLimit = 3
 
-    public init(filters: SavedFilters, onHome: Bool, shelfTitle: @escaping (String) -> String,
-                count: @escaping (BookSearchConfiguration) async throws -> Int, indexRoute: Route,
-                filterRoute: @escaping (UUID) -> Route) {
+    public init(
+        filters: SavedFilters, onHome: Bool, shelfTitle: @escaping (String) -> String,
+        count: @escaping (BookSearchConfiguration) async throws -> Int, indexRoute: Route,
+        filterRoute: @escaping (UUID) -> Route
+    ) {
         self.filters = filters
         self.onHome = onHome
         self.shelfTitle = shelfTitle
@@ -69,8 +75,11 @@ public struct SavedFilterSectionContent<Route: Hashable>: View {
                         Spacer()
                         if entries.count > homeLimit {
                             NavigationLink(value: indexRoute) {
-                                HStack(spacing: 4) { Text("查看全部"); Image(systemName: "chevron.right").accessibilityHidden(true) }
-                                    .font(.subheadline)
+                                HStack(spacing: 4) {
+                                    Text("查看全部")
+                                    Image(systemName: "chevron.right").accessibilityHidden(true)
+                                }
+                                .font(.subheadline)
                             }.foregroundStyle(Color(uiColor: theme.accent))
                                 .accessibilityIdentifier("allSavedFilters")
                         }
@@ -81,8 +90,10 @@ public struct SavedFilterSectionContent<Route: Hashable>: View {
             .sheet(item: $renaming) { entry in
                 SavedFilterNameSheet(request: .rename(entry), filters: filters, shelfTitle: shelfTitle, count: count) { _ in }
             }
-            .alert("移除虚拟书架？", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-                   presenting: removing) { entry in
+            .alert(
+                "移除虚拟书架？", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                presenting: removing
+            ) { entry in
                 Button("移除", role: .destructive) { Task { await filters.change(.remove(entry.id)) } }
                 Button("取消", role: .cancel) {}
             } message: { entry in
@@ -93,8 +104,10 @@ public struct SavedFilterSectionContent<Route: Hashable>: View {
 
     private var rows: some View {
         let summaries = entries.map { entry in
-            (entry: entry, condition: entry.configuration.root.expression(shelfTitle: shelfTitle),
-             order: entry.configuration.sortDescription(hasTerm: false))
+            (
+                entry: entry, condition: entry.configuration.root.expression(shelfTitle: shelfTitle),
+                order: entry.configuration.sortDescription(hasTerm: false)
+            )
         }
         let ordersByCondition = Dictionary(grouping: summaries, by: \.condition)
             .mapValues { Set($0.map(\.order)) }
@@ -102,8 +115,10 @@ public struct SavedFilterSectionContent<Route: Hashable>: View {
             ForEach(Array(summaries.prefix(onHome ? homeLimit : summaries.count).enumerated()), id: \.element.entry.id) { index, item in
                 if index > 0 { Divider().overlay(Color(uiColor: theme.separator)).padding(.leading, 42) }
                 NavigationLink(value: filterRoute(item.entry.id)) {
-                    SavedFilterRow(name: item.entry.name, condition: item.condition, order: item.entry.configuration.root.children.isEmpty ||
-                                   (ordersByCondition[item.condition]?.count ?? 0) > 1 ? item.order : nil)
+                    SavedFilterRow(
+                        name: item.entry.name, condition: item.condition,
+                        order: item.entry.configuration.root.children.isEmpty || (ordersByCondition[item.condition]?.count ?? 0) > 1
+                            ? item.order : nil)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("savedFilter-\(item.entry.id)")
@@ -173,15 +188,16 @@ struct SavedFilterNameSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
 
-    init(request: SavedFilterNameRequest, filters: SavedFilters, shelfTitle: @escaping (String) -> String,
-         count: @escaping (BookSearchConfiguration) async throws -> Int, saved: @escaping (UUID) -> Void) {
+    init(
+        request: SavedFilterNameRequest, filters: SavedFilters, shelfTitle: @escaping (String) -> String,
+        count: @escaping (BookSearchConfiguration) async throws -> Int, saved: @escaping (UUID) -> Void
+    ) {
         self.request = request
         self.filters = filters
         self.shelfTitle = shelfTitle
         self.count = count
         self.saved = saved
-        if case .rename(let entry) = request { _name = State(initialValue: entry.name) }
-        else { _name = State(initialValue: "") }
+        if case .rename(let entry) = request { _name = State(initialValue: entry.name) } else { _name = State(initialValue: "") }
     }
 
     private var title: LocalizedStringKey {
@@ -230,7 +246,9 @@ struct SavedFilterNameSheet: View {
         }
         .alert("暂时无法完成", isPresented: Binding(get: { filters.error != nil }, set: { if !$0 { filters.error = nil } })) {
             Button("知道了", role: .cancel) { filters.error = nil }
-        } message: { Text(filters.error ?? "") }
+        } message: {
+            Text(filters.error ?? "")
+        }
     }
 
     private var cleanedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -277,8 +295,11 @@ struct SavedFilterNameSheet: View {
             } else if countFailed {
                 HStack(spacing: LayoutTokens.compact) {
                     Text("本数暂缺")
-                    Button("重试") { countFailed = false; countRetry += 1 }
-                        .buttonStyle(.borderless).foregroundStyle(Color(uiColor: theme.accent))
+                    Button("重试") {
+                        countFailed = false
+                        countRetry += 1
+                    }
+                    .buttonStyle(.borderless).foregroundStyle(Color(uiColor: theme.accent))
                 }
             } else {
                 InlineTaskProgress(title: Text("正在统计…"))

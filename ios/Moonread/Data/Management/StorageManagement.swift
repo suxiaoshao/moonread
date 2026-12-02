@@ -1,5 +1,5 @@
-import MoonreadData
 import Foundation
+import MoonreadData
 
 extension AppDataService {
     func storageOverview() async throws -> StorageOverview {
@@ -8,18 +8,21 @@ extension AppDataService {
         let databaseFiles = try index.storageDatabaseFiles()
         let thumbnails = try thumbnailCacheDirectory()
         #if DEBUG
-        let fixtureShelf = StoreShotScene.requested == .storageOverview && testSession != nil ? libraryDirectoryOverride : nil
+            let fixtureShelf = StoreShotScene.requested == .storageOverview && testSession != nil ? libraryDirectoryOverride : nil
         #else
-        let fixtureShelf: URL? = nil
+            let fixtureShelf: URL? = nil
         #endif
         return try await Task.detached(priority: .utility) {
-            try Self.scanStorage(support: support, databaseFiles: databaseFiles, thumbnails: thumbnails,
-                                 fixtureShelf: fixtureShelf)
+            try Self.scanStorage(
+                support: support, databaseFiles: databaseFiles, thumbnails: thumbnails,
+                fixtureShelf: fixtureShelf)
         }.value
     }
 
-    private nonisolated static func scanStorage(support: URL, databaseFiles: StorageDatabaseFiles, thumbnails: URL,
-                                                fixtureShelf: URL?) throws -> StorageOverview {
+    private nonisolated static func scanStorage(
+        support: URL, databaseFiles: StorageDatabaseFiles, thumbnails: URL,
+        fixtureShelf: URL?
+    ) throws -> StorageOverview {
         let manager = FileManager.default
         let bundle = Bundle.main.bundleURL
         let appGroup = manager.containerURL(forSecurityApplicationGroupIdentifier: SystemReadingSnapshotFile.groupIdentifier)
@@ -30,10 +33,13 @@ extension AppDataService {
         let documents = try fixtureShelf ?? manager.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
         let share = appGroup?.appending(path: "ShareInbox", directoryHint: .isDirectory)
         let work = ["MetadataImport", "ReadingBackups"].map { support.appending(path: $0, directoryHint: .isDirectory) }
-        let tempWork = [MetadataTemporaryFiles.importRoot,
-                        MetadataTemporaryFiles.coverDraftRoot(dataDirectoryName: support.lastPathComponent)]
+        let tempWork =
+            [
+                MetadataTemporaryFiles.importRoot,
+                MetadataTemporaryFiles.coverDraftRoot(dataDirectoryName: support.lastPathComponent),
+            ]
             + ["Moonread-Exports", "Moonread-Drops", "Moonread-Cloud-Handoff"]
-                .map { temp.appending(path: $0, directoryHint: .isDirectory) }
+            .map { temp.appending(path: $0, directoryHint: .isDirectory) }
         var result = StorageOverview(), seen: [UInt64: Set<UInt64>] = [:]
 
         func isInside(_ file: URL, _ directory: URL) -> Bool {
@@ -45,7 +51,10 @@ extension AppDataService {
             if let category = databaseFiles.category(of: url) { return (category, category == .other ? .preferences : nil) }
             if (work + tempWork).contains(where: { isInside(url, $0) })
                 || url.pathComponents.dropLast().contains(where: { $0.hasPrefix("MetadataExport-") })
-                || share.map({ isInside(url, $0) }) == true { return (.work, nil) }
+                || share.map({ isInside(url, $0) }) == true
+            {
+                return (.work, nil)
+            }
             if isInside(url, documents) { return (.other, .shelf) }
             if url.lastPathComponent.hasPrefix("ai-conversations.store") || url.pathComponents.contains("AIImages") {
                 return (.other, .conversations)
@@ -77,16 +86,19 @@ extension AppDataService {
 
     func storageWorkInventory() throws -> StorageWorkInventory {
         let index = try indexStore()
-        let packages = try index.session.obsoleteMetadataPackages(index.lease,
+        let packages = try index.session.obsoleteMetadataPackages(
+            index.lease,
             directory: index.session.layout.applicationSupport.appending(path: "MetadataImport", directoryHint: .isDirectory))
-        let temporary = try MetadataTemporaryFiles.stale(MetadataTemporaryFiles.importRoot)
+        let temporary =
+            try MetadataTemporaryFiles.stale(MetadataTemporaryFiles.importRoot)
             + MetadataTemporaryFiles.stale(coverDraftRoot())
         return .init(temporary: temporary, packages: packages)
     }
 
     func clearStorageWork(_ inventory: StorageWorkInventory) throws -> UInt64 {
         let index = try indexStore()
-        let result = try index.session.obsoleteMetadataPackages(index.lease,
+        let result = try index.session.obsoleteMetadataPackages(
+            index.lease,
             directory: index.session.layout.applicationSupport.appending(path: "MetadataImport", directoryHint: .isDirectory),
             remove: inventory.packages.obsolete)
         let roots = [MetadataTemporaryFiles.importRoot, coverDraftRoot()]
@@ -109,7 +121,9 @@ extension AppDataService {
         try relationalUserIndex().databaseInventory()
     }
 
-    func organizeStorageDatabase(_ value: StorageDatabaseInventory, coordinator: CloudSyncCoordinator = .shared) async throws -> StorageDatabaseResult {
+    func organizeStorageDatabase(_ value: StorageDatabaseInventory, coordinator: CloudSyncCoordinator = .shared) async throws
+        -> StorageDatabaseResult
+    {
         let index = try relationalUserIndex()
         guard !userDataOperationBusy, index.lease == value.lease else { throw StorageMaintenanceError.busy }
         userDataOperationBusy = true

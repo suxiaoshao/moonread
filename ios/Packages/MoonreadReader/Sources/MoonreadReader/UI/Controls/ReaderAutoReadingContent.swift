@@ -1,5 +1,5 @@
-import MoonreadDesign
 import MoonreadCoreBindings
+import MoonreadDesign
 import SwiftUI
 
 struct ReaderAutoReadingContent: View {
@@ -57,7 +57,8 @@ struct ReaderAutoReadingContent: View {
                 if state.phase == .idle {
                     primaryButton.disabled(!canStart)
                 } else {
-                    let layout = dynamicTypeSize.isAccessibilitySize
+                    let layout =
+                        dynamicTypeSize.isAccessibilitySize
                         ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
                     layout {
                         Button(action: end) { Text("结束").frame(maxWidth: .infinity) }

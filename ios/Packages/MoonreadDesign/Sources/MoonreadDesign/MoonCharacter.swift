@@ -22,7 +22,8 @@ struct MoonArtwork {
         let onFailure: Color
         init(_ theme: ThemeSurface) {
             accent = Color(uiColor: theme.accent)
-            failure = Color(uiColor: theme.destructive); onFailure = Color(uiColor: theme.onDestructive)
+            failure = Color(uiColor: theme.destructive)
+            onFailure = Color(uiColor: theme.onDestructive)
         }
     }
     static let disc = CGRect(x: 14, y: 14, width: 72, height: 72)
@@ -52,10 +53,12 @@ struct MoonArtwork {
     }
     func draw(in context: GraphicsContext, unit: CGFloat, origin: CGPoint) {
         var c = context
-        c.translateBy(x: origin.x, y: origin.y); c.scaleBy(x: unit, y: unit)
+        c.translateBy(x: origin.x, y: origin.y)
+        c.scaleBy(x: unit, y: unit)
         if haloOpacity > 0 {
-            c.stroke(Path(ellipseIn: Self.disc.insetBy(dx: -7, dy: -7)),
-                     with: .color(palette.gold.opacity(haloOpacity)), lineWidth: 8)
+            c.stroke(
+                Path(ellipseIn: Self.disc.insetBy(dx: -7, dy: -7)),
+                with: .color(palette.gold.opacity(haloOpacity)), lineWidth: 8)
         }
         let disk = Path(ellipseIn: Self.disc)
         if let backing {
@@ -69,16 +72,21 @@ struct MoonArtwork {
         c.fill(disk, with: .color(dimmed ? palette.dimDisc : palette.disc))
         let radius: CGFloat = 26, inner = radius * 0.84
         let moon = Path(ellipseIn: CGRect(x: 50 - radius, y: 50 - radius, width: radius * 2, height: radius * 2))
-            .subtracting(Path(ellipseIn: CGRect(x: 50 + 0.8 * phase * radius - inner,
-                                               y: 50 - 0.6 * phase * radius - inner,
-                                               width: inner * 2, height: inner * 2)))
+            .subtracting(
+                Path(
+                    ellipseIn: CGRect(
+                        x: 50 + 0.8 * phase * radius - inner,
+                        y: 50 - 0.6 * phase * radius - inner,
+                        width: inner * 2, height: inner * 2)))
         c.fill(moon, with: .color(dimmed ? palette.dimGold : palette.gold))
         if pose == .needsYou || pose == .doneReview || dimmed {
             let badge = Path(ellipseIn: CGRect(x: 68, y: 16, width: 18, height: 18))
             if let backing { c.stroke(badge, with: .color(backing), lineWidth: 4) }
             c.fill(badge, with: .color(dimmed ? palette.failure : pose == .needsYou ? palette.accent : palette.gold))
             if dimmed {
-                var mark = Path(); mark.move(to: CGPoint(x: 77, y: 20)); mark.addLine(to: CGPoint(x: 77, y: 26))
+                var mark = Path()
+                mark.move(to: CGPoint(x: 77, y: 20))
+                mark.addLine(to: CGPoint(x: 77, y: 26))
                 c.stroke(mark, with: .color(palette.onFailure), style: StrokeStyle(lineWidth: 2, lineCap: .round))
                 c.fill(Path(ellipseIn: CGRect(x: 76, y: 29, width: 2, height: 2)), with: .color(palette.onFailure))
             }
@@ -104,12 +112,16 @@ public struct MoonCharacter: View {
 
     public var body: some View {
         Canvas { context, _ in
-            MoonArtwork(pose: pose, palette: .init(theme), time: time,
-                        backing: floating ? Color(uiColor: theme.paper) : nil,
-                        shadow: .black.opacity(theme.scheme == .dark ? 0.3 : 0.12))
-                .draw(in: context, unit: discSize / 72,
-                      origin: CGPoint(x: (Self.frame(disc: discSize) - discSize * 100 / 72) / 2,
-                                      y: (Self.frame(disc: discSize) - discSize * 100 / 72) / 2))
+            MoonArtwork(
+                pose: pose, palette: .init(theme), time: time,
+                backing: floating ? Color(uiColor: theme.paper) : nil,
+                shadow: .black.opacity(theme.scheme == .dark ? 0.3 : 0.12)
+            )
+            .draw(
+                in: context, unit: discSize / 72,
+                origin: CGPoint(
+                    x: (Self.frame(disc: discSize) - discSize * 100 / 72) / 2,
+                    y: (Self.frame(disc: discSize) - discSize * 100 / 72) / 2))
         }
         .frame(width: Self.frame(disc: discSize), height: Self.frame(disc: discSize))
         .accessibilityHidden(true)

@@ -1,7 +1,7 @@
-import MoonreadSearchText
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import Foundation
+import MoonreadCoreBindings
+import MoonreadDataTypes
+import MoonreadSearchText
 
 /// Book matching and result composition. Fixed reads supply scope/identity;
 /// Rust supplies natural ordinals. The library and AI profiles stay distinct.
@@ -18,14 +18,16 @@ extension LibraryQueryRules {
         public var virtualShelf = false
         public var booksOnly: Bool { virtualShelf || configuration.booksOnly }
 
-        public init(profile: Profile,
-                    query: String = "",
-                    author: String? = nil,
-                    tags: [String] = [],
-                    status: String? = nil,
-                    nameOrder: Bool = false,
-                    configuration: BookSearchConfiguration = BookSearchConfiguration(),
-                    virtualShelf: Bool = false) {
+        public init(
+            profile: Profile,
+            query: String = "",
+            author: String? = nil,
+            tags: [String] = [],
+            status: String? = nil,
+            nameOrder: Bool = false,
+            configuration: BookSearchConfiguration = BookSearchConfiguration(),
+            virtualShelf: Bool = false
+        ) {
             self.profile = profile
             self.query = query
             self.author = author
@@ -42,17 +44,23 @@ extension LibraryQueryRules {
         let tags: [String]
         let status: BookReadingStatus
         init(_ value: BookMetadata) {
-            author = value.author; synopsis = value.synopsis; tags = value.tags; status = value.status
+            author = value.author
+            synopsis = value.synopsis
+            tags = value.tags
+            status = value.status
         }
         init(_ value: LibrarySearchFields) {
-            author = value.author; synopsis = ""; tags = value.tags; status = value.status
+            author = value.author
+            synopsis = ""
+            tags = value.tags
+            status = value.status
         }
     }
     static func matchDomains(_ spec: SearchSpec) -> UserProjectionDomain {
         // A raw empty-author filter distinguishes an absent object from a
         // default object, so it uses the full presence boundary.
         if spec.author == "" { return [.position, .metadata] }
-        var domains: UserProjectionDomain = .position // includes folder activity and default reading state
+        var domains: UserProjectionDomain = .position  // includes folder activity and default reading state
         if !literalQuery(spec.query).isEmpty || spec.author != nil || spec.configuration.sorts.contains(where: { $0.field == .author }) {
             domains.insert(.author)
         }
@@ -133,8 +141,11 @@ extension LibraryQueryRules {
     public static func searchOutcome(_ candidates: [LibrarySearchCandidate], spec: SearchSpec) -> SearchOutcome {
         let literal = spec.profile == .library
         let query = literal ? literalQuery(spec.query) : spec.query
-        if literal && query.isEmpty && spec.author == nil && spec.tags.isEmpty && spec.status == nil && !spec.booksOnly { return .init(entries: [], unknownCount: 0) }
-        let usesPinyin = literal && query.unicodeScalars.allSatisfy(\.isASCII)
+        if literal && query.isEmpty && spec.author == nil && spec.tags.isEmpty && spec.status == nil && !spec.booksOnly {
+            return .init(entries: [], unknownCount: 0)
+        }
+        let usesPinyin =
+            literal && query.unicodeScalars.allSatisfy(\.isASCII)
             && query.utf8.contains { (97...122).contains($0) }
         // Request-local only: shared authors/copies need one transform per text,
         // with no persisted index or invalidation state.
@@ -142,8 +153,9 @@ extension LibraryQueryRules {
         func pinyinRank(_ text: String) -> Int? {
             guard usesPinyin, text.unicodeScalars.contains(where: { $0.properties.isIdeographic }) else { return nil }
             let spellings: [String]
-            if let saved = spellingsByText[text] { spellings = saved }
-            else {
+            if let saved = spellingsByText[text] {
+                spellings = saved
+            } else {
                 spellings = pinyinSpellings(text)
                 spellingsByText[text] = spellings
             }
@@ -159,7 +171,8 @@ extension LibraryQueryRules {
                 if spec.booksOnly || spec.status != nil { guard !row.directory else { return nil } }
                 if spec.author != nil || !spec.tags.isEmpty {
                     guard !row.directory, spec.author.map({ metadata?.author.utf8.elementsEqual($0.utf8) == true }) ?? true,
-                          spec.tags.allSatisfy({ tag in metadata?.tags.contains(where: { $0.utf8.elementsEqual(tag.utf8) }) == true }) else { return nil }
+                        spec.tags.allSatisfy({ tag in metadata?.tags.contains(where: { $0.utf8.elementsEqual(tag.utf8) }) == true })
+                    else { return nil }
                 }
                 let title = literalTitle(row)
                 let titlePrefix = title.utf8.starts(with: query.utf8)
@@ -179,9 +192,14 @@ extension LibraryQueryRules {
                     guard authorLiteral || pinyinRank(author) != nil else { return nil }
                     rank = 2
                     match = .author(author, authorLiteral ? author.range(of: query, options: .caseInsensitive) : nil)
-                } else { return nil }
+                } else {
+                    return nil
+                }
                 if let status = spec.status {
-                    guard let metadata = candidate.resolvedSearchMetadata, statusName(metadata.status) != "other" else { unknownCount += 1; return nil }
+                    guard let metadata = candidate.resolvedSearchMetadata, statusName(metadata.status) != "other" else {
+                        unknownCount += 1
+                        return nil
+                    }
                     guard statusName(metadata.status) == status else { return nil }
                 }
                 if spec.configuration.booksOnly {
@@ -193,10 +211,14 @@ extension LibraryQueryRules {
                 return (candidate, row, rank, match)
             }
             guard !row.directory,
-                  query.isEmpty || [row.title, metadata?.author ?? "", metadata?.synopsis ?? ""].contains(where: { $0.localizedCaseInsensitiveContains(query) }),
-                  spec.author.map({ $0.isEmpty || metadata?.author.localizedCaseInsensitiveContains($0) == true }) ?? true,
-                  spec.tags.allSatisfy({ metadata?.tags.contains($0) == true }),
-                  spec.status.map({ status in metadata.map { statusName($0.status) == status } ?? false }) ?? true else { return nil }
+                query.isEmpty
+                    || [row.title, metadata?.author ?? "", metadata?.synopsis ?? ""].contains(where: {
+                        $0.localizedCaseInsensitiveContains(query)
+                    }),
+                spec.author.map({ $0.isEmpty || metadata?.author.localizedCaseInsensitiveContains($0) == true }) ?? true,
+                spec.tags.allSatisfy({ metadata?.tags.contains($0) == true }),
+                spec.status.map({ status in metadata.map { statusName($0.status) == status } ?? false }) ?? true
+            else { return nil }
             // AI find_books combines keywords with the search page's filter: one evaluation for both.
             if spec.configuration.booksOnly {
                 let truth = evaluate(spec.configuration.root, candidate: candidate)

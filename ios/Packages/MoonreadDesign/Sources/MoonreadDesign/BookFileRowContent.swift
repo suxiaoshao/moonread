@@ -18,8 +18,10 @@ public struct BookFileRowContent<Cover: View, Status: View>: View {
     private let cover: Cover
     private let status: Status
 
-    public init(title: Text, author: Text?, showsMenu: Bool = false, unavailable: Bool = false,
-                @ViewBuilder cover: () -> Cover, @ViewBuilder status: () -> Status) {
+    public init(
+        title: Text, author: Text?, showsMenu: Bool = false, unavailable: Bool = false,
+        @ViewBuilder cover: () -> Cover, @ViewBuilder status: () -> Status
+    ) {
         self.title = title
         self.author = author
         self.showsMenu = showsMenu

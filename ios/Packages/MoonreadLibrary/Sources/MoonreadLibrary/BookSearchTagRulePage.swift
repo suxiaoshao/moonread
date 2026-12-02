@@ -1,7 +1,7 @@
-import MoonreadDesign
-import MoonreadData
-import MoonreadCoreBindings
 import Combine
+import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDesign
 import SwiftUI
 
 struct BookSearchTagRulePage: View {
@@ -38,8 +38,10 @@ struct BookSearchTagRulePage: View {
     @State private var words: [String]
     @State private var preservesExistingUntagged: Bool
 
-    init(initial: BookSearchNode, source: BookSearchEditorSource, onChange: @escaping (Bool) -> Void,
-         complete: @escaping (BookSearchNode?) -> Void) {
+    init(
+        initial: BookSearchNode, source: BookSearchEditorSource, onChange: @escaping (Bool) -> Void,
+        complete: @escaping (BookSearchNode?) -> Void
+    ) {
         self.initial = initial
         self.source = source
         self.onChange = onChange
@@ -59,10 +61,12 @@ struct BookSearchTagRulePage: View {
     }
 
     var body: some View {
-        BookTagPicker(purpose: .filter,
-                      showsChoices: relation != .untagged && !preservesExistingUntagged,
-                      match: relation.match, selection: $words, updates: source.metadataOptions,
-                      accountChanges: source.accountChanges, describeError: source.describeError) {
+        BookTagPicker(
+            purpose: .filter,
+            showsChoices: relation != .untagged && !preservesExistingUntagged,
+            match: relation.match, selection: $words, updates: source.metadataOptions,
+            accountChanges: source.accountChanges, describeError: source.describeError
+        ) {
             VStack(alignment: .leading, spacing: LayoutTokens.compact) {
                 Picker("标签关系", selection: $relation) {
                     ForEach(Relation.allCases, id: \.self) { relation in
@@ -92,7 +96,7 @@ struct BookSearchTagRulePage: View {
                 SystemToolbarButton("完成", role: .confirm) {
                     complete(node.values.isEmpty ? nil : node)
                 }
-                    .accessibilityIdentifier("saveSearchCondition")
+                .accessibilityIdentifier("saveSearchCondition")
             }
         }
     }

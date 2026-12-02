@@ -1,6 +1,6 @@
 @preconcurrency import AppIntents
-import MoonreadCoreBindings
 import Foundation
+import MoonreadCoreBindings
 import WidgetKit
 
 extension AppDataService {
@@ -22,8 +22,7 @@ extension AppDataService {
         var submitted: UUID?
         while let snapshot = systemPublication.catalog?.displaySnapshot, snapshot.generation != submitted, !Task.isCancelled {
             submitted = snapshot.generation
-            do { try await reconcileSystemSpotlight(snapshot) }
-            catch {
+            do { try await reconcileSystemSpotlight(snapshot) } catch {
                 if systemSnapshotIsCurrent(snapshot) {
                     reportSystemSpotlightProgress(String(localized: "系统搜索提交失败，请重试。"))
                     recordSystemExposureError(error)
@@ -45,10 +44,12 @@ extension AppDataService {
     }
 
     @discardableResult
-    func requestSystemWidgetReload(_ snapshot: SystemReadingSnapshot,
+    func requestSystemWidgetReload(
+        _ snapshot: SystemReadingSnapshot,
         using reload: @MainActor @Sendable ([String]) -> Void = { kinds in
             for kind in kinds { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
-        }) async -> Bool {
+        }
+    ) async -> Bool {
         guard systemSnapshotIsCurrent(snapshot) else { return false }
         let kinds = SystemReadingWidgetModel.reloadKinds(from: systemPublication.widgetReloadSnapshot, to: snapshot)
             .filter { $0 != SystemReadingWidgetModel.statisticsKind }
@@ -83,7 +84,8 @@ extension AppDataService {
             }
             let allowed = Set(snapshot.books.filter(\.allowsAutomaticExposure).map(\.id))
             for id in state.ids where !allowed.contains(id) {
-                try await IntentDonationManager.shared.deleteDonations(matching: .entityIdentifier(EntityIdentifier(for: SystemBookEntity.self, identifier: id)))
+                try await IntentDonationManager.shared.deleteDonations(
+                    matching: .entityIdentifier(EntityIdentifier(for: SystemBookEntity.self, identifier: id)))
                 state.ids.removeAll { $0 == id }
                 try index.saveSystemSubmission("siri", state: state)
             }
@@ -95,7 +97,8 @@ extension AppDataService {
     }
     func systemReadingBegan(_ bookID: String) {
         guard libraryDirectoryOverride == nil, testSession == nil, systemPublication.catalog?.accountPending == false,
-              case .formal(let sha) = try? userKey(bookID) else { return }
+            case .formal(let sha) = try? userKey(bookID)
+        else { return }
         // Only the latest actually opened book needs a suggestion. A reader
         // never waits for a catalogue, thumbnail or platform callback.
         systemPublication.catalog?.pendingDonation = SystemReadingLink.bookIDPrefix + sha
@@ -104,7 +107,8 @@ extension AppDataService {
 
     private func donatePendingSystemReading(_ snapshot: SystemReadingSnapshot) async {
         guard systemSnapshotIsCurrent(snapshot), systemPublication.catalog?.accountPending == false,
-              let target = systemPublication.catalog?.pendingDonation else { return }
+            let target = systemPublication.catalog?.pendingDonation
+        else { return }
         systemPublication.catalog?.pendingDonation = nil
         guard let book = snapshot.books.first(where: { $0.id == target && $0.allowsAutomaticExposure }) else { return }
         await donateSystemReading(book, scope: snapshot.storeScope)
@@ -113,17 +117,24 @@ extension AppDataService {
     private func donateSystemReading(_ book: SystemReadingSnapshot.Book, scope: String) async {
         let policy = systemExposurePolicy()
         guard policy.systemSearchEnabled, systemPublication.catalog?.scope == scope, systemPublication.catalog?.accountPending == false,
-              let snapshot = systemPublication.catalog?.displaySnapshot, snapshot.exposurePolicy == policy,
-              snapshot.books.contains(where: { $0.id == book.id && $0.allowsAutomaticExposure }) else { return }
+            let snapshot = systemPublication.catalog?.displaySnapshot, snapshot.exposurePolicy == policy,
+            snapshot.books.contains(where: { $0.id == book.id && $0.allowsAutomaticExposure })
+        else { return }
         do {
             let index = try indexStore()
             var state = try index.systemSubmission("siri")
-            guard state.scope == scope else { return } // A failed old-scope revocation must finish first.
+            guard state.scope == scope else { return }  // A failed old-scope revocation must finish first.
             // Record before awaiting the system, so an interrupted donation can still be revoked.
-            if !state.ids.contains(book.id) { state.ids.append(book.id); try index.saveSystemSubmission("siri", state: state) }
+            if !state.ids.contains(book.id) {
+                state.ids.append(book.id)
+                try index.saveSystemSubmission("siri", state: state)
+            }
             _ = try await IntentDonationManager.shared.donate(intent: OpenSystemBookIntent(target: .init(book: book)))
-            if systemPublication.catalog?.scope != scope || systemPublication.catalog?.accountPending == true || systemExposurePolicy() != policy {
-                try await IntentDonationManager.shared.deleteDonations(matching: .entityIdentifier(EntityIdentifier(for: SystemBookEntity.self, identifier: book.id)))
+            if systemPublication.catalog?.scope != scope || systemPublication.catalog?.accountPending == true
+                || systemExposurePolicy() != policy
+            {
+                try await IntentDonationManager.shared.deleteDonations(
+                    matching: .entityIdentifier(EntityIdentifier(for: SystemBookEntity.self, identifier: book.id)))
             }
         } catch { recordSystemExposureError(error) }
     }

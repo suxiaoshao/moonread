@@ -24,7 +24,8 @@ public final class BookMetadataDraft: Identifiable {
         discardCover: @escaping @MainActor (BookCoverAsset) async -> Void,
         describeError: @escaping @MainActor (Error) -> String
     ) {
-        self.base = base; value = base
+        self.base = base
+        value = base
         self.makeCover = makeCover
         self.discardCover = discardCover
         self.describeError = describeError
@@ -40,16 +41,26 @@ public final class BookMetadataDraft: Identifiable {
     public func chooseImage(_ read: @escaping @Sendable () async throws -> Data?) -> Task<Void, Never>? {
         guard !closed, !saving else { return nil }
         imageTask?.cancel()
-        let request = UUID(); imageRequest = request; choosingImage = true
+        let request = UUID()
+        imageRequest = request
+        choosingImage = true
         let task = Task {
-            defer { if imageRequest == request { choosingImage = false; imageTask = nil } }
+            defer {
+                if imageRequest == request {
+                    choosingImage = false
+                    imageTask = nil
+                }
+            }
             do {
                 guard let data = try await read(), !closed, imageRequest == request, !Task.isCancelled else { return }
                 let cover = try await makeCover(data)
-                guard !closed, imageRequest == request, !Task.isCancelled else { await discardCover(cover); return }
-                discardNewCover(); value.cover = cover
-            } catch is CancellationError { }
-            catch { if imageRequest == request { self.error = describeError(error) } }
+                guard !closed, imageRequest == request, !Task.isCancelled else {
+                    await discardCover(cover)
+                    return
+                }
+                discardNewCover()
+                value.cover = cover
+            } catch is CancellationError {} catch { if imageRequest == request { self.error = describeError(error) } }
         }
         imageTask = task
         return task
@@ -59,12 +70,20 @@ public final class BookMetadataDraft: Identifiable {
         return Task { [discardCover] in await discardCover(cover) }
     }
     private func stopChoosingImage() {
-        imageRequest = UUID(); imageTask?.cancel(); imageTask = nil; choosingImage = false
+        imageRequest = UUID()
+        imageTask?.cancel()
+        imageTask = nil
+        choosingImage = false
     }
-    public func removeCover() { stopChoosingImage(); discardNewCover(); value.cover = nil }
+    public func removeCover() {
+        stopChoosingImage()
+        discardNewCover()
+        value.cover = nil
+    }
     @discardableResult public func cancel() -> Task<Void, Never>? {
         guard !closed else { return nil }
-        closed = true; stopChoosingImage()
+        closed = true
+        stopChoosingImage()
         return discardNewCover()
     }
 }

@@ -22,8 +22,9 @@ enum AIConversationTitle {
     static func generated(_ response: String) -> String? {
         let title = response.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters))
         guard !title.isEmpty, !title.contains(where: \.isNewline),
-              !title.hasPrefix("标题："), !title.hasPrefix("標題："),
-              !title.lowercased().hasPrefix("title:"), !title.contains(" / ") else { return nil }
+            !title.hasPrefix("标题："), !title.hasPrefix("標題："),
+            !title.lowercased().hasPrefix("title:"), !title.contains(" / ")
+        else { return nil }
 
         let hasCJK = title.unicodeScalars.contains {
             CharacterSet.letters.contains($0)

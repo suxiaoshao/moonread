@@ -6,7 +6,9 @@ public struct ShareSheet: UIViewControllerRepresentable {
     var text: String? = nil
     var onShared: (@MainActor @Sendable () -> Void)? = nil
     public init(files: ShareFiles?, text: String? = nil, onShared: (@MainActor @Sendable () -> Void)? = nil) {
-        self.files = files; self.text = text; self.onShared = onShared
+        self.files = files
+        self.text = text
+        self.onShared = onShared
     }
     public func makeUIViewController(context: Context) -> UIActivityViewController {
         let controller = UIActivityViewController(activityItems: files?.urls.map { $0 as Any } ?? [text ?? ""], applicationActivities: nil)

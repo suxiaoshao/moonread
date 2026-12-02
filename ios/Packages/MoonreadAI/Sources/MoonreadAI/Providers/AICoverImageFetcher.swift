@@ -9,24 +9,36 @@ public final class AICoverRefererDelegate: NSObject, URLSessionTaskDelegate, Sen
         var request = request
         request.setValue(nil, forHTTPHeaderField: "Referer")
         guard let target = request.url, var source = URLComponents(url: page, resolvingAgainstBaseURL: false),
-              let destination = URLComponents(url: target, resolvingAgainstBaseURL: false),
-              !(source.scheme?.lowercased() == "https" && destination.scheme?.lowercased() == "http") else { return request }
+            let destination = URLComponents(url: target, resolvingAgainstBaseURL: false),
+            !(source.scheme?.lowercased() == "https" && destination.scheme?.lowercased() == "http")
+        else { return request }
         func port(_ c: URLComponents) -> Int? { c.port ?? (c.scheme?.lowercased() == "https" ? 443 : 80) }
-        let sameOrigin = source.scheme?.lowercased() == destination.scheme?.lowercased()
+        let sameOrigin =
+            source.scheme?.lowercased() == destination.scheme?.lowercased()
             && source.host?.lowercased() == destination.host?.lowercased() && port(source) == port(destination)
-        source.user = nil; source.password = nil; source.fragment = nil
-        if !sameOrigin { source.path = ""; source.query = nil }
+        source.user = nil
+        source.password = nil
+        source.fragment = nil
+        if !sameOrigin {
+            source.path = ""
+            source.query = nil
+        }
         request.setValue(source.url?.absoluteString, forHTTPHeaderField: "Referer")
         return request
     }
-    public func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-                    newRequest: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+    public func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
         completionHandler(request(newRequest))
     }
 }
 
 fileprivate enum AICoverFetchError: Error { case tooLarge, status(Int), invalidResponse }
-fileprivate struct AICoverDownloadedResponse: Sendable { let bytes: Data; let http: HTTPURLResponse }
+fileprivate struct AICoverDownloadedResponse: Sendable {
+    let bytes: Data
+    let http: HTTPURLResponse
+}
 
 /// Count delivered chunks before retaining them; neither declared nor streamed bodies may exceed the cap.
 private final class AICoverDownloadDelegate: NSObject, URLSessionDataDelegate, @unchecked Sendable {
@@ -37,23 +49,37 @@ private final class AICoverDownloadDelegate: NSObject, URLSessionDataDelegate, @
         var bytes = Data()
         var failure: Error?
         init(_ continuation: CheckedContinuation<AICoverDownloadedResponse, Error>, referer: AICoverRefererDelegate?) {
-            self.continuation = continuation; self.referer = referer
+            self.continuation = continuation
+            self.referer = referer
         }
     }
     private let lock = NSLock()
-    private var pending: [Int: Pending] = [:] // All pending state is protected by lock.
+    private var pending: [Int: Pending] = [:]  // All pending state is protected by lock.
     let maximumBytes: Int
     init(maximumBytes: Int) { self.maximumBytes = maximumBytes }
-    func register(_ task: URLSessionDataTask, referer: AICoverRefererDelegate?, continuation: CheckedContinuation<AICoverDownloadedResponse, Error>) {
+    func register(
+        _ task: URLSessionDataTask, referer: AICoverRefererDelegate?, continuation: CheckedContinuation<AICoverDownloadedResponse, Error>
+    ) {
         lock.withLock { pending[task.taskIdentifier] = Pending(continuation, referer: referer) }
     }
-    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
-                    completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void) {
+    func urlSession(
+        _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+        completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void
+    ) {
         let allow = lock.withLock {
             guard let state = pending[dataTask.taskIdentifier] else { return false }
-            if response.expectedContentLength > Int64(maximumBytes) { state.failure = AICoverFetchError.tooLarge; return false }
-            guard let http = response as? HTTPURLResponse else { state.failure = AICoverFetchError.invalidResponse; return false }
-            guard (200..<300).contains(http.statusCode) else { state.failure = AICoverFetchError.status(http.statusCode); return false }
+            if response.expectedContentLength > Int64(maximumBytes) {
+                state.failure = AICoverFetchError.tooLarge
+                return false
+            }
+            guard let http = response as? HTTPURLResponse else {
+                state.failure = AICoverFetchError.invalidResponse
+                return false
+            }
+            guard (200..<300).contains(http.statusCode) else {
+                state.failure = AICoverFetchError.status(http.statusCode)
+                return false
+            }
             state.http = http
             return true
         }
@@ -62,7 +88,10 @@ private final class AICoverDownloadDelegate: NSObject, URLSessionDataDelegate, @
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
         let oversized = lock.withLock {
             guard let state = pending[dataTask.taskIdentifier], state.failure == nil else { return false }
-            guard data.count <= maximumBytes - state.bytes.count else { state.failure = AICoverFetchError.tooLarge; return true }
+            guard data.count <= maximumBytes - state.bytes.count else {
+                state.failure = AICoverFetchError.tooLarge
+                return true
+            }
             state.bytes.append(data)
             return false
         }
@@ -70,12 +99,18 @@ private final class AICoverDownloadDelegate: NSObject, URLSessionDataDelegate, @
     }
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         guard let state = lock.withLock({ pending.removeValue(forKey: task.taskIdentifier) }) else { return }
-        if let error = state.failure ?? error { state.continuation.resume(throwing: error) }
-        else if let http = state.http { state.continuation.resume(returning: .init(bytes: state.bytes, http: http)) }
-        else { state.continuation.resume(throwing: AICoverFetchError.invalidResponse) }
+        if let error = state.failure ?? error {
+            state.continuation.resume(throwing: error)
+        } else if let http = state.http {
+            state.continuation.resume(returning: .init(bytes: state.bytes, http: http))
+        } else {
+            state.continuation.resume(throwing: AICoverFetchError.invalidResponse)
+        }
     }
-    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-                    newRequest: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
         let referer = lock.withLock { pending[task.taskIdentifier]?.referer }
         completionHandler(referer?.request(newRequest) ?? newRequest)
     }
@@ -87,11 +122,17 @@ private final class AICoverDownloadControl: @unchecked Sendable {
     private var task: URLSessionDataTask?
     private var cancelled = false
     func start(_ task: URLSessionDataTask) {
-        let cancel = lock.withLock { self.task = task; return cancelled }
+        let cancel = lock.withLock {
+            self.task = task
+            return cancelled
+        }
         if cancel { task.cancel() } else { task.resume() }
     }
     func cancel() {
-        let task = lock.withLock { cancelled = true; return self.task }
+        let task = lock.withLock {
+            cancelled = true
+            return self.task
+        }
         task?.cancel()
     }
 }
@@ -122,14 +163,18 @@ public final class AICoverImageFetcher: @unchecked Sendable {
     private let parsePage: PageImageParser
     private static let minimumSide = 100
     private static let maximumAspect = 1.2
-    public init(configuration: URLSessionConfiguration = .ephemeral, availability: AIAvailability? = nil, maximumCandidates: Int = 8,
-         parsePage: @escaping PageImageParser) {
+    public init(
+        configuration: URLSessionConfiguration = .ephemeral, availability: AIAvailability? = nil, maximumCandidates: Int = 8,
+        parsePage: @escaping PageImageParser
+    ) {
         precondition((1...8).contains(maximumCandidates))
         self.maximumCandidates = maximumCandidates
         self.parsePage = parsePage
         network = AINetworkAccess(availability: availability)
-        configuration.httpCookieStorage = nil; configuration.httpShouldSetCookies = false
-        configuration.urlCredentialStorage = nil; configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.urlCredentialStorage = nil
+        configuration.urlCache = nil
         configuration.timeoutIntervalForRequest = 30
         let downloader = AICoverDownloadDelegate(maximumBytes: Self.maximumDownloadBytes)
         self.downloader = downloader
@@ -167,7 +212,9 @@ public final class AICoverImageFetcher: @unchecked Sendable {
                     downloader.register(task, referer: delegate, continuation: continuation)
                     control.start(task)
                 }
-            } onCancel: { control.cancel() }
+            } onCancel: {
+                control.cancel()
+            }
             try checkCancellation()
             return response
         }
@@ -175,21 +222,25 @@ public final class AICoverImageFetcher: @unchecked Sendable {
 
     private func authorized(_ source: AIWebSource, allowedSources: [AIWebSource]) throws -> URL {
         guard source.isValid, allowedSources.contains(where: { $0.sourceRef == source.sourceRef && $0.url == source.url }),
-              let url = URL(string: source.url) else { throw AIToolError("permission_denied") }
+            let url = URL(string: source.url)
+        else { throw AIToolError("permission_denied") }
         return url
     }
     private func images(_ response: Response, title: String) -> [PageImage] {
         guard let page = response.http.url else { return [] }
-        return parsePage(Data(response.bytes.prefix(2 * 1024 * 1024)), page.absoluteString,
-                         response.http.textEncodingName, title)
-            .compactMap { URL(string: $0).map { PageImage(url: $0, page: page) } }
+        return parsePage(
+            Data(response.bytes.prefix(2 * 1024 * 1024)), page.absoluteString,
+            response.http.textEncodingName, title
+        )
+        .compactMap { URL(string: $0).map { PageImage(url: $0, page: page) } }
     }
     /// nil is not an image; false is a decoded image rejected by cover-only dimensions.
     private func isCover(_ bytes: Data) throws -> Bool? {
         guard let source = CGImageSourceCreateWithData(bytes as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let width = properties[kCGImagePropertyPixelWidth] as? NSNumber,
-              let height = properties[kCGImagePropertyPixelHeight] as? NSNumber else { return nil }
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let width = properties[kCGImagePropertyPixelWidth] as? NSNumber,
+            let height = properties[kCGImagePropertyPixelHeight] as? NSNumber
+        else { return nil }
         let w = width.int64Value, h = height.int64Value
         guard w > 0, h > 0 else { return false }
         guard w <= Int64(Self.maximumPixelsPerSide), h <= Int64(Self.maximumPixelsPerSide) else { throw AICoverFetchError.tooLarge }
@@ -198,9 +249,11 @@ public final class AICoverImageFetcher: @unchecked Sendable {
         return true
     }
     /// Runs on the generic executor. Save/discard are injected to test the actual staging lifecycle.
-    public func candidates(sources: [AIWebSource], title: String, bookRef: String,
-                    save: @Sendable (Data) async throws -> AIImageAttachment,
-                    discard: @Sendable (Set<String>) async -> Void) async throws -> AICoverFetchReport {
+    public func candidates(
+        sources: [AIWebSource], title: String, bookRef: String,
+        save: @Sendable (Data) async throws -> AIImageAttachment,
+        discard: @Sendable (Set<String>) async -> Void
+    ) async throws -> AICoverFetchReport {
         var report = AICoverFetchReport()
         var visited = Set<String>(), staged = Set<String>()
         func cancelled(_ error: Error) throws {
@@ -222,14 +275,25 @@ public final class AICoverImageFetcher: @unchecked Sendable {
                 guard visited.insert(url.absoluteString).inserted else { continue }
                 var record = AICoverFetchReport.Source(url: source.url)
                 let response: Response
-                do { response = try await download(url) }
-                catch { try cancelled(error); record.failures.append("source_download:" + failure(error)); report.sources.append(record); continue }
+                do { response = try await download(url) } catch {
+                    try cancelled(error)
+                    record.failures.append("source_download:" + failure(error))
+                    report.sources.append(record)
+                    continue
+                }
                 let cover: Bool?
-                do { cover = try isCover(response.bytes) }
-                catch { record.failures.append(failure(error)); report.sources.append(record); continue }
+                do { cover = try isCover(response.bytes) } catch {
+                    record.failures.append(failure(error))
+                    report.sources.append(record)
+                    continue
+                }
                 if let accepted = cover {
-                    if accepted { report.candidates.append(try await stage(response.bytes, source: source)); record.candidates += 1 }
-                    else { record.failures.append("dimensions") }
+                    if accepted {
+                        report.candidates.append(try await stage(response.bytes, source: source))
+                        record.candidates += 1
+                    } else {
+                        record.failures.append("dimensions")
+                    }
                 } else {
                     let images = images(response, title: title)
                     record.extractedURLs = images.map { $0.url.absoluteString }
@@ -238,14 +302,26 @@ public final class AICoverImageFetcher: @unchecked Sendable {
                         if report.candidates.count == maximumCandidates { break }
                         guard visited.insert(image.url.absoluteString).inserted else { continue }
                         let bytes: Data
-                        do { bytes = try await download(image.url, referer: image.page).bytes }
-                        catch { try cancelled(error); record.failures.append("image_download:" + failure(error)); continue }
+                        do { bytes = try await download(image.url, referer: image.page).bytes } catch {
+                            try cancelled(error)
+                            record.failures.append("image_download:" + failure(error))
+                            continue
+                        }
                         let accepted: Bool?
-                        do { accepted = try isCover(bytes) }
-                        catch { record.failures.append(failure(error)); continue }
-                        guard let accepted else { record.failures.append("image_decode"); continue }
-                        guard accepted else { record.failures.append("dimensions"); continue }
-                        report.candidates.append(try await stage(bytes, source: source)); record.candidates += 1
+                        do { accepted = try isCover(bytes) } catch {
+                            record.failures.append(failure(error))
+                            continue
+                        }
+                        guard let accepted else {
+                            record.failures.append("image_decode")
+                            continue
+                        }
+                        guard accepted else {
+                            record.failures.append("dimensions")
+                            continue
+                        }
+                        report.candidates.append(try await stage(bytes, source: source))
+                        record.candidates += 1
                     }
                 }
                 report.sources.append(record)

@@ -1,8 +1,8 @@
-import MoonreadLibrary
+import Foundation
+import MoonreadCoreBindings
 import MoonreadData
 import MoonreadDataTypes
-import MoonreadCoreBindings
-import Foundation
+import MoonreadLibrary
 import Observation
 
 extension AppDataService {
@@ -15,8 +15,9 @@ extension AppDataService {
 
 extension SavedFilters {
     convenience init(service: AppDataService) {
-        self.init(read: { try await service.savedFilters() },
-                  write: { try await service.changeSavedFilters($0, scope: $1) },
-                  describeError: { ReaderMessages.error($0) })
+        self.init(
+            read: { try await service.savedFilters() },
+            write: { try await service.changeSavedFilters($0, scope: $1) },
+            describeError: { ReaderMessages.error($0) })
     }
 }

@@ -17,9 +17,13 @@ public struct AISourceExcerptSheet: View {
     public var body: some View {
         NavigationStack {
             ScrollView {
-                if let text { Text(text).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding() }
-                else if let error { Text(error).padding() }
-                else { ProgressView().padding() }
+                if let text {
+                    Text(text).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding()
+                } else if let error {
+                    Text(error).padding()
+                } else {
+                    ProgressView().padding()
+                }
             }.themedPage().navigationTitle(title.isEmpty ? String(localized: "原文") : title).navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { SystemToolbarButton("关闭", role: .close) { dismiss() } } }
         }.presentationDetents([.medium, .large]).task(id: id) {

@@ -1,6 +1,6 @@
+import MoonreadCoreBindings
 import MoonreadDataTypes
 import MoonreadDesign
-import MoonreadCoreBindings
 import SwiftUI
 
 struct StorageSelectionPage: View {
@@ -57,11 +57,15 @@ struct StorageSelectionPage: View {
             }
         }
         .refreshable { if !model.busy { await model.refresh() } }
-        .alert(Text(alertTitle), isPresented: Binding(get: { request != nil }, set: { if !$0 { request = nil } }),
-               presenting: request) { confirmed in
+        .alert(
+            Text(alertTitle), isPresented: Binding(get: { request != nil }, set: { if !$0 { request = nil } }),
+            presenting: request
+        ) { confirmed in
             Button(role: .destructive) {
                 model.clean(confirmed, cleanup: actions.clean)
-            } label: { Text(actionTitle(confirmed)) }
+            } label: {
+                Text(actionTitle(confirmed))
+            }
             Button("取消", role: .cancel) {}
         } message: { confirmed in
             Text(verbatim: confirmationMessage(confirmed))

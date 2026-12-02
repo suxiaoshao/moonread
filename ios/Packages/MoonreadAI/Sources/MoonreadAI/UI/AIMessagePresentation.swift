@@ -82,29 +82,51 @@ struct AIMessageHeightKey: Hashable {
         let last = blocks.last
         let eligible = last.flatMap { row -> AIMessageViewportRow? in
             guard let text = row.nativeText, text.streaming,
-                  !rows.contains(where: { if case .confirmation = $0.kind { true } else { false } }) else { return nil }
+                !rows.contains(where: { if case .confirmation = $0.kind { true } else { false } })
+            else { return nil }
             return row
         }
         guard enabled, initialized else {
-            initialized = true; id = eligible?.id; target = eligible?.nativeText?.text ?? ""; flush(); return
+            initialized = true
+            id = eligible?.id
+            target = eligible?.nativeText?.text ?? ""
+            flush()
+            return
         }
-        guard let row = eligible, let text = row.nativeText?.text else { flush(); id = nil; return }
-        if id != row.id { flush(); id = row.id; target = ""; displayed = ""; progress = 0; shownCount = 0 }
+        guard let row = eligible, let text = row.nativeText?.text else {
+            flush()
+            id = nil
+            return
+        }
+        if id != row.id {
+            flush()
+            id = row.id
+            target = ""
+            displayed = ""
+            progress = 0
+            shownCount = 0
+        }
         guard target != text else { return }
         let append = text.hasPrefix(target)
-        target = text; characters = Array(text)
+        target = text
+        characters = Array(text)
         arrivals.append((now + 0.25, characters.count))
         boundaries = characters.indices.compactMap { index in
             let c = characters[index]
             return c.isWhitespace || !c.isASCII ? index + 1 : nil
         }
-        if !append { flush(); return }
-        deadline = now + 0.2; lastTime = now
+        if !append {
+            flush()
+            return
+        }
+        deadline = now + 0.2
+        lastTime = now
     }
     @discardableResult func advance(now: Double) -> Bool {
         guard pending else { return false }
         let remaining = max(0, deadline - lastTime)
-        let dt = max(0, now - lastTime); lastTime = now
+        let dt = max(0, now - lastTime)
+        lastTime = now
         progress = min(Double(characters.count), progress + max(1, (Double(characters.count) - progress) * dt / max(dt, remaining)))
         // An unbroken URL/identifier must not starve while more ASCII arrives.
         let due = arrivals.last(where: { $0.deadline <= now })?.count ?? 0
@@ -112,12 +134,26 @@ struct AIMessageHeightKey: Hashable {
         let count = now >= deadline ? characters.count : max(shownCount, minimum, boundaries.last(where: { $0 <= Int(progress) }) ?? 0)
         let next = String(characters.prefix(count))
         guard next != displayed else { return false }
-        displayed = next; shownCount = count; progress = max(progress, Double(count)); arrivals.removeAll { $0.count <= count }; revision += 1; return true
+        displayed = next
+        shownCount = count
+        progress = max(progress, Double(count))
+        arrivals.removeAll { $0.count <= count }
+        revision += 1
+        return true
     }
     func flush() {
-        displayed = target; characters = Array(target); shownCount = characters.count; progress = Double(characters.count); arrivals = []; revision += 1
+        displayed = target
+        characters = Array(target)
+        shownCount = characters.count
+        progress = Double(characters.count)
+        arrivals = []
+        revision += 1
     }
-    func reset() { flush(); initialized = false; id = nil }
+    func reset() {
+        flush()
+        initialized = false
+        id = nil
+    }
     func project(_ rows: [AIMessageViewportRow]) -> [AIMessageViewportRow] {
         rows.map { row in
             guard row.id == id, pending, var nativeText = row.nativeText else { return row }

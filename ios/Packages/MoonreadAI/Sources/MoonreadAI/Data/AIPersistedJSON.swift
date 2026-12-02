@@ -27,17 +27,25 @@ public enum AIPersistedJSON {
     public static func readArray<T: Decodable>(_ type: T.Type, data: Data?, key: String) -> [T] {
         do {
             return try array(data).enumerated().compactMap { index, raw in
-                do { return try decode(raw, as: type) }
-                catch { skipped(key, index: index); return nil }
+                do { return try decode(raw, as: type) } catch {
+                    skipped(key, index: index)
+                    return nil
+                }
             }
-        } catch { skipped(key, index: -1); return [] }
+        } catch {
+            skipped(key, index: -1)
+            return []
+        }
     }
     /// Match known rows by stable identity, update/remove those rows, preserve undecodable rows.
     public static func encodeArray<T: Codable, ID: Hashable>(_ values: [T], original: Data?, id: (T) -> ID) throws -> Data {
         var remaining = values
         var result: [Any] = []
         for raw in try array(original) {
-            guard let old = try? decode(raw, as: T.self) else { result.append(raw); continue }
+            guard let old = try? decode(raw, as: T.self) else {
+                result.append(raw)
+                continue
+            }
             guard let index = remaining.firstIndex(where: { id($0) == id(old) }) else { continue }
             let new = remaining.remove(at: index)
             result.append(try merge(raw, old: object(JSONEncoder().encode(old)), new: object(JSONEncoder().encode(new))))
@@ -65,12 +73,16 @@ public enum AIPersistedJSON {
             var result: [Key: Value] = [:]
             for (index, entry) in try dictionary(data).sorted(by: { $0.key < $1.key }).enumerated() {
                 guard let known = Key(rawValue: entry.key), let value = try? decode(entry.value, as: type) else {
-                    skipped(key, index: index); continue
+                    skipped(key, index: index)
+                    continue
                 }
                 result[known] = value
             }
             return result
-        } catch { skipped(key, index: -1); return [:] }
+        } catch {
+            skipped(key, index: -1)
+            return [:]
+        }
     }
     public static func encodeDictionary<Key: RawRepresentable & Hashable, Value: Codable>(
         _ values: [Key: Value], original: Data?
@@ -81,7 +93,9 @@ public enum AIPersistedJSON {
             guard let known = Key(rawValue: key), let old = try? decode(raw, as: Value.self) else { continue }
             if let new = remaining.removeValue(forKey: known) {
                 result[key] = try merge(raw, old: object(JSONEncoder().encode(old)), new: object(JSONEncoder().encode(new)))
-            } else { result.removeValue(forKey: key) }
+            } else {
+                result.removeValue(forKey: key)
+            }
         }
         for (key, value) in remaining {
             result[key.rawValue] = try object(JSONEncoder().encode(value))
@@ -93,8 +107,11 @@ public enum AIPersistedJSON {
         guard var result = raw as? [String: Any], let old = old as? [String: Any], let new = new as? [String: Any] else { return new }
         for key in old.keys where new[key] == nil { result.removeValue(forKey: key) }
         for (key, value) in new {
-            if let prior = old[key], let original = result[key] { result[key] = merge(original, old: prior, new: value) }
-            else { result[key] = value }
+            if let prior = old[key], let original = result[key] {
+                result[key] = merge(original, old: prior, new: value)
+            } else {
+                result[key] = value
+            }
         }
         return result
     }

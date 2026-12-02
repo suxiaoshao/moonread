@@ -4,7 +4,9 @@ import SwiftData
 /// The unversioned store shipped in 1.9. Preserve entity names and attributes.
 enum AIConversationSchemaV1: VersionedSchema {
     static let versionIdentifier = Schema.Version(1, 0, 0)
-    static var models: [any PersistentModel.Type] { [AIConversationRecord.self, AIAgentHeadRecord.self, AIAgentEntryRecord.self, AIAssetRecord.self] }
+    static var models: [any PersistentModel.Type] {
+        [AIConversationRecord.self, AIAgentHeadRecord.self, AIAgentEntryRecord.self, AIAssetRecord.self]
+    }
 
     @Model final class AIConversationRecord {
         var id: String
@@ -18,9 +20,12 @@ enum AIConversationSchemaV1: VersionedSchema {
         @Relationship(deleteRule: .cascade, inverse: \AIAgentEntryRecord.session) var entries: [AIAgentEntryRecord] = []
         @Relationship(deleteRule: .cascade, inverse: \AIAssetRecord.session) var assets: [AIAssetRecord] = []
         init(_ value: AISessionValue) throws {
-            id = value.id; title = value.title; updated = value.updated
+            id = value.id
+            title = value.title
+            updated = value.updated
             context = try JSONEncoder().encode(value.context)
-            origin = try value.origin.map { try JSONEncoder().encode($0) }; kind = try value.kind.map { try JSONEncoder().encode($0) }
+            origin = try value.origin.map { try JSONEncoder().encode($0) }
+            kind = try value.kind.map { try JSONEncoder().encode($0) }
             listed = value.listed
         }
     }
@@ -33,9 +38,13 @@ enum AIConversationSchemaV1: VersionedSchema {
         @Attribute(.externalStorage) var bytes: Data
         var session: AIConversationRecord?
         init(_ value: AIStagedAsset, session: AIConversationRecord) {
-            id = value.attachment.id; sessionID = value.sessionID
-            mimeType = value.attachment.mimeType; width = value.attachment.width; height = value.attachment.height
-            bytes = value.bytes; self.session = session
+            id = value.attachment.id
+            sessionID = value.sessionID
+            mimeType = value.attachment.mimeType
+            width = value.attachment.width
+            height = value.attachment.height
+            bytes = value.bytes
+            self.session = session
         }
     }
 
@@ -44,7 +53,9 @@ enum AIConversationSchemaV1: VersionedSchema {
         var payload: Data
         var session: AIConversationRecord?
         init(_ id: String, _ head: AIAgentHead, session: AIConversationRecord) throws {
-            conversationID = id; payload = try JSONEncoder().encode(head); self.session = session
+            conversationID = id
+            payload = try JSONEncoder().encode(head)
+            self.session = session
         }
     }
     @Model final class AIAgentEntryRecord {
@@ -55,14 +66,20 @@ enum AIConversationSchemaV1: VersionedSchema {
         var searchText: String
         var session: AIConversationRecord?
         init(_ id: String, _ entry: AIAgentEntry, session: AIConversationRecord) throws {
-            conversationID = id; sequence = entry.sequence; payload = try JSONEncoder().encode(entry); searchText = entry.searchableText; self.session = session
+            conversationID = id
+            sequence = entry.sequence
+            payload = try JSONEncoder().encode(entry)
+            searchText = entry.searchableText
+            self.session = session
         }
     }
 }
 
 enum AIConversationSchemaV2: VersionedSchema {
     static let versionIdentifier = Schema.Version(2, 0, 0)
-    static var models: [any PersistentModel.Type] { [AIConversationRecord.self, AIAgentHeadRecord.self, AIAgentEntryRecord.self, AIAssetRecord.self] }
+    static var models: [any PersistentModel.Type] {
+        [AIConversationRecord.self, AIAgentHeadRecord.self, AIAgentEntryRecord.self, AIAssetRecord.self]
+    }
 }
 
 enum AIConversationMigration: SchemaMigrationPlan {

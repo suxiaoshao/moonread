@@ -1,9 +1,9 @@
-import MoonreadLibrary
-import MoonreadDesign
-import MoonreadDataTypes
 import MoonreadCoreBindings
-import TipKit
+import MoonreadDataTypes
+import MoonreadDesign
+import MoonreadLibrary
 import SwiftUI
+import TipKit
 import UniformTypeIdentifiers
 
 struct LibraryManagementView: View {
@@ -44,7 +44,11 @@ struct ShelfMenu: View {
     let shelf: LibraryShelf
     var body: some View {
         Group {
-            Button { Task { await model.openShelfIndex(shelf.id) } } label: { Text("建立索引", tableName: "FullIndex") }
+            Button {
+                Task { await model.openShelfIndex(shelf.id) }
+            } label: {
+                Text("建立索引", tableName: "FullIndex")
+            }
             Button("刷新", systemImage: "arrow.clockwise") { Task { await model.refresh(userInitiated: true) } }
             if !shelf.builtin {
                 Button("重新连接", systemImage: "folder.badge.questionmark") { model.chooseFiles(.folder(shelf.id)) }
