@@ -4,6 +4,7 @@ import MoonreadReader
 
 #if READER_OPEN_DIAGNOSTICS
     import MoonreadCoreBindings
+    import MoonreadLibrary
     import SwiftUI
 
     /// Isolated storage; native Button -> LibraryModel.open -> real navigation destination.
@@ -15,12 +16,13 @@ import MoonreadReader
         private var sizes: [String: Int] = [:]
         func prepare() async {
             guard entries.isEmpty else { return }
-            guard let session = ReaderOpenDiagnostics.session else {
+            let service = AppDataService.shared
+            let options = service.launchEnvironment.readerOpen
+            guard let session = options.session?.uuidString else {
                 error = "请提供有效 UUID：--reader-open-session"
                 return
             }
             do {
-                let service = AppDataService.shared
                 let core = try await service.indexStore()
                 let root = FileManager.default.temporaryDirectory.appendingPathComponent("ReaderOpenFixture-" + session)
                 try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -50,11 +52,11 @@ import MoonreadReader
                         shelfId: shelf,
                         items: [.init(relativePath: path, directory: false, size: UInt64(size), modified: 0, needsDownload: false)])
                     let location = try core.sourceFiles(shelfId: shelf)[0]
-                    if !(role == "Large" && ReaderOpenDiagnostics.argument("--reader-open-mode") == "import") {
+                    if !(role == "Large" && options.mode == "import") {
                         let lease = try await service.aiPrepare(SourceFile(id: location.id, shelfID: shelf, relativePath: path))
                         leases.append(lease)
-                        if ReaderOpenDiagnostics.argument("--reader-open-mode") != "first"
-                            && ReaderOpenDiagnostics.argument("--reader-open-mode") != "import"
+                        if options.mode != "first"
+                            && options.mode != "import"
                         {
                             try await service.savePosition(bookID: lease.id, offset: 9)
                         }
@@ -79,8 +81,9 @@ import MoonreadReader
     }
 
     struct ReaderOpenBenchmarkView: View {
+        @Environment(\.launchEnvironment) private var launchEnvironment
         @State private var benchmark = ReaderOpenBenchmark()
-        @State private var library = LibraryModel()
+        @State private var library = LibraryModel(dataManagementExecution: { DataExchangeSystemExecution().execution })
         @State private var counts: [String: Int] = [:]
         @Environment(\.colorScheme) private var scheme
         @Environment(\.accessibilityReduceMotion) private var systemReduced
@@ -95,7 +98,7 @@ import MoonreadReader
                 NavigationStack(path: $shell.libraryPath) {
                     VStack(spacing: 30) {
                         if let error = benchmark.error { Text(error).accessibilityIdentifier("benchmarkError") }
-                        Text(ReaderOpenDiagnostics.argument("--reader-open-mode") == "first" ? "首次阅读：停在正式封面后返回" : "续读")
+                        Text(launchEnvironment.readerOpen.mode == "first" ? "首次阅读：停在正式封面后返回" : "续读")
                         Text("小书 \(counts["Small", default: 0]) 次 · 长书 \(counts["Large", default: 0]) 次")
                             .font(.caption)
                         if benchmark.entries.count == 2 {
@@ -112,10 +115,10 @@ import MoonreadReader
                 }
                 .environment(library).environment(\.readerTheme, theme).themeScope(theme)
                 .environment(
-                    \.moonreadReduceMotion, systemReduced || ProcessInfo.processInfo.arguments.contains("--reader-open-reduce-motion"))
+                    \.moonreadReduceMotion, systemReduced || launchEnvironment.readerOpen.reduceMotion)
             }
             .onChange(of: library.shell.libraryPath.isEmpty) { _, empty in if empty { counts = ReaderOpenDiagnostics.displayedCounts() } }
-            .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("--reader-open-dark") ? .dark : .light)
+            .preferredColorScheme(launchEnvironment.readerOpen.dark ? .dark : .light)
             .task {
                 UIApplication.shared.isIdleTimerDisabled = true
                 await benchmark.prepare()

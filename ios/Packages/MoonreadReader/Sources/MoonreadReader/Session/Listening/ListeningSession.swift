@@ -77,6 +77,7 @@ enum ListeningAdmission: Equatable {
     private var permission: ListeningAdmission {
         return admission()
     }
+    @ObservationIgnored private let readerEvents: Bool
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let context: () -> ListeningContext?
     @ObservationIgnored private let read: (ListeningContext, UInt64, ListeningStart) async throws -> ListeningRead
@@ -120,8 +121,9 @@ enum ListeningAdmission: Equatable {
         command: ((ListeningSession, ListeningCommand) -> Void)? = nil,
         cursorChanged: @escaping () -> Void = {}, ended: @escaping (UInt64, Bool) -> Void = { _, _ in },
         voiceAvailable: @escaping (String) -> Bool = { id in ListeningSession.voices.contains { $0.identifier == id } },
-        audio: @escaping () -> any ListeningAudio = { SystemListeningAudio() }
+        readerEvents: Bool = false, audio: @escaping () -> any ListeningAudio = { SystemListeningAudio() }
     ) {
+        self.readerEvents = readerEvents
         self.defaults = defaults
         self.context = context
         self.read = read
@@ -548,7 +550,7 @@ enum ListeningAdmission: Equatable {
     }
     func checkPresentation() {
         if (running || skipState.isResolving), case .blocked(let reason) = permission {
-            ReaderSceneDiagnostics.record("listening.pause", opening: nil, fields: ["reason": reason.rawValue])
+            ReaderSceneDiagnostics.record("listening.pause", enabled: readerEvents, opening: nil, fields: ["reason": reason.rawValue])
             pause()
         }
     }

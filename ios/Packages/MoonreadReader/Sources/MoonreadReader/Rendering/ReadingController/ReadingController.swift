@@ -1,5 +1,6 @@
 import MoonreadCoreBindings
 import MoonreadData
+import MoonreadDataTypes
 import MoonreadDesign
 import SwiftUI
 import UIKit
@@ -68,6 +69,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         )
     }
     let backNavigation = ReaderBackNavigation()
+    var launchEnvironment: LaunchEnvironment = .production
     let deviceControls = ReaderDeviceControls()
     var allowsChapterEditing = true
     var allowsSelection = true {
@@ -537,7 +539,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
 
     private func recordLayout(_ event: String, proposed: CGRect? = nil) {
         #if DEBUG
-            guard ProcessInfo.processInfo.environment["MOONREAD_READER_EVENTS"] == "1" else { return }
+            guard launchEnvironment.readerEvents else { return }
             var bars: [[String: String]] = []
             for (name, bar) in [
                 ("navigation", navigationController?.navigationBar as UIView?), ("toolbar", navigationController?.toolbar as UIView?),
@@ -558,7 +560,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
                 }
             }
             ReaderSceneDiagnostics.record(
-                event, opening: openingID,
+                event, enabled: launchEnvironment.readerEvents, opening: openingID,
                 fields: [
                     "canvas": String(describing: view.bounds), "safeRegion": String(describing: view.safeAreaLayoutGuide.layoutFrame),
                     "window": String(describing: view.window?.bounds),

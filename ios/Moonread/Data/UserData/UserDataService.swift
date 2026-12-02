@@ -36,7 +36,7 @@ extension AppDataService {
             let snapshot: LegacyUserSnapshot
             do {
                 #if DEBUG
-                    if testSession != nil, ProcessInfo.processInfo.arguments.contains("--ui-test-migration-read-failure"),
+                    if testSession != nil, launchEnvironment.has(.migrationReadFailure),
                         !injectedLegacyReadFailure
                     {
                         injectedLegacyReadFailure = true

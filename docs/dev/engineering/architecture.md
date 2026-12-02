@@ -196,7 +196,7 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 
 拆分保留现有类型、状态 owner 和 actor 隔离；SwiftUI 的 `@State` / `@FocusState` 留在原父视图，目录子视图只接收 Binding 和回调。UIKit 控制器跨文件扩展共用状态与方法时，仅将必要成员调整为模块内访问，其余保持 private，不增加 public API。原有 Sources UUID 与 target membership 保留，新增拆分文件显式加入应用 target。设置和统计按完整 View/model 类型移动，原有私有状态和 actor 标注保持；共享的页面与图表 helper 只在必要时由文件私有调整为模块内访问。
 
-`AppDataServiceFactory` 选择普通、测试、截图与诊断环境。App 的 `SystemReadingPublication` 和换户接线保留原来的发布、撤销与重接观察顺序。`MoonreadData` 拥有唯一的 `DataSession`、GRDB 连接池、账户和引擎 lease、`ReaderIndex`、SQL 资源及关系结算规则。AI 书目引用、批注分组、系统来源查询以及 Spotlight 提交状态的读取与替换事务同样经 `ReaderIndex`。发布版 SwiftData 模型和只读库打开器保留在主 App，借由 `LegacyUserStore` 在原事务中分页递交字段。
+`MoonreadApp` 在启动时解析 `LaunchEnvironment`，由 `AppDataServiceFactory` 用它选择普通、测试、截图或诊断配置。服务和视图接收同一份类型化配置。App 的 `SystemReadingPublication` 和换户接线保留原来的发布、撤销与重接观察顺序。`MoonreadData` 拥有唯一的 `DataSession`、GRDB 连接池、账户和引擎 lease、`ReaderIndex`、SQL 资源及关系结算规则。AI 书目引用、批注分组、系统来源查询以及 Spotlight 提交状态的读取与替换事务同样经 `ReaderIndex`。发布版 SwiftData 模型和只读库打开器保留在主 App，借由 `LegacyUserStore` 在原事务中分页递交字段。
 
 `MoonreadLibrary` 包含目录及最近阅读、书架首页、列表和网格、文件任务界面、索引面板、搜索和虚拟书架、书架管理、作者页、书籍详情及资料交换。App 注入账户变化、文件授权、覆盖读取、封面与跨功能导航。索引队列和资料交换记录由 `MoonreadData` 持久化。
 

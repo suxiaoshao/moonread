@@ -37,6 +37,7 @@ public struct AIConversationView: View {
     @FocusState private var inputFocused: Bool
     @State private var restoreInputFocus = false
     @State private var notice: AIActionNotice?
+    @Environment(\.launchEnvironment) private var launchEnvironment
     @State private var feedbackPresenter = AIReplyFeedbackPresenter()
     private var background: UIColor { placement == .page ? theme.canvas : theme.surface }
 
@@ -86,7 +87,9 @@ public struct AIConversationView: View {
                             connections: ai.providers.connections,
                             recipient: host.replyFeedbackRecipient)
                     else { return nil }
-                    return (feedback.text, { feedbackPresenter.present(feedback, from: $0, theme: $1) })
+                    return (
+                        feedback.text, { feedbackPresenter.present(feedback, from: $0, theme: $1, launchEnvironment: launchEnvironment) }
+                    )
                 }
             ) { id, toggle in
                 AnyView(

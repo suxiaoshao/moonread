@@ -359,7 +359,9 @@ extension AppDataService {
         guard try await scanLibraryShelf("builtin"), root == cloudLibraryRoot else { throw CocoaError(.fileReadUnknown) }
     }
     func restoreCloudLibraryRoot() {
-        guard CloudConfiguration.availableInBuild, libraryDirectoryOverride == nil, testSession == nil else { return }
+        guard CloudConfiguration.available(launchEnvironment: launchEnvironment), libraryDirectoryOverride == nil, testSession == nil else {
+            return
+        }
         guard !cloudLibraryUpdating else { return }
         let owner = FileManager.default.ubiquityIdentityToken.flatMap { token in
             (try? NSKeyedArchiver.archivedData(withRootObject: token, requiringSecureCoding: false))
@@ -393,7 +395,7 @@ extension AppDataService {
             if cloudLibraryRetryAfterImport { cloudLibraryRetryRequested = true }
             return
         }
-        guard !cloudLibraryUpdating, cloudLibraryTask == nil, CloudConfiguration.availableInBuild,
+        guard !cloudLibraryUpdating, cloudLibraryTask == nil, CloudConfiguration.available(launchEnvironment: launchEnvironment),
             libraryDirectoryOverride == nil, testSession == nil
         else { return }
         cloudLibraryTask = Task { [weak self] in
@@ -411,7 +413,9 @@ extension AppDataService {
     }
 
     func updateCloudLibrary(replacing: String? = nil) async throws {
-        guard libraryDirectoryOverride == nil, testSession == nil, CloudConfiguration.availableInBuild else { return }
+        guard libraryDirectoryOverride == nil, testSession == nil, CloudConfiguration.available(launchEnvironment: launchEnvironment) else {
+            return
+        }
         guard !cloudLibraryUpdating else { return }
         let fm = FileManager.default
         guard let token = fm.ubiquityIdentityToken else {

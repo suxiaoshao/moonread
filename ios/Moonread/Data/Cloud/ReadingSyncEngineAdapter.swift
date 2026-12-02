@@ -112,9 +112,10 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
     #if os(iOS)
         static func openAppContainer(
             session: DataSession, lease: DataSessionLease, account: CloudSyncCoordinator.Account,
-            environment: DataScope.Environment
+            environment: DataScope.Environment, launchEnvironment: LaunchEnvironment
         ) async throws -> ReadingSyncEngineAdapter {
-            let (container, current) = try await verifiedAppContainer(lease: lease, account: account, environment: environment)
+            let (container, current) = try await verifiedAppContainer(
+                lease: lease, account: account, environment: environment, launchEnvironment: launchEnvironment)
             return try await open(
                 session: session, lease: lease, container: container, account: current,
                 subscriptionID: "Moonread-Reading-v2",
@@ -125,18 +126,19 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
 
         static func probeAppZone(
             lease: DataSessionLease, account: CloudSyncCoordinator.Account,
-            environment: DataScope.Environment
+            environment: DataScope.Environment, launchEnvironment: LaunchEnvironment
         ) async throws -> CloudAccountZoneRecovery.Presence {
-            let (container, _) = try await verifiedAppContainer(lease: lease, account: account, environment: environment)
+            let (container, _) = try await verifiedAppContainer(
+                lease: lease, account: account, environment: environment, launchEnvironment: launchEnvironment)
             return try await probeZone(in: container.privateCloudDatabase)
         }
 
         private static func verifiedAppContainer(
             lease: DataSessionLease, account: CloudSyncCoordinator.Account,
-            environment: DataScope.Environment
+            environment: DataScope.Environment, launchEnvironment: LaunchEnvironment
         ) async throws -> (CKContainer, CKRecord.ID) {
             try Task.checkCancellation()
-            guard CloudConfiguration.availableInBuild, CloudConfiguration.readingEnvironment == environment,
+            guard CloudConfiguration.available(launchEnvironment: launchEnvironment), CloudConfiguration.readingEnvironment == environment,
                 lease.scope == account.scope
             else { throw Failure.wrongIdentity }
             let container = CKContainer(identifier: CloudConfiguration.containerID)

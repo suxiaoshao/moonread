@@ -76,13 +76,14 @@ public struct ReaderPage: View {
 
     public init(
         route: ReaderRoute, openingRequest: OpeningRequest? = nil, service: any ReaderDataAccess,
+        launchEnvironment: LaunchEnvironment = .production,
         settingsStore: ReaderSettingsStore, host: ReaderPageHost, onExit: @escaping (String?, UInt64) -> Void
     ) {
         self.route = route
         self.openingRequest = openingRequest
         self.host = host
         self.onExit = onExit
-        _session = State(initialValue: ReaderSession(service: service, settingsStore: settingsStore))
+        _session = State(initialValue: ReaderSession(service: service, settingsStore: settingsStore, launchEnvironment: launchEnvironment))
     }
 
     func readingView(window: ReadingWindow, settings: ReaderSettings) -> some View {
@@ -540,19 +541,23 @@ public struct ReaderPage: View {
             willLeave: { popping in
                 if popping { navigationPresentation.begin(hasPresentation: sheetPresented) }
                 if popping || render.sourcePage != nil || !sourceRoutePresent { sourceCurrent = false }
-                ReaderSceneDiagnostics.record("source.willLeave", opening: session.opening.request?.id, fields: ["popping": popping])
+                ReaderSceneDiagnostics.record(
+                    "source.willLeave", enabled: session.launchEnvironment.readerEvents, opening: session.opening.request?.id,
+                    fields: ["popping": popping])
             },
             completed: { popping, cancelled in
                 if cancelled { sourceCurrent = true }
                 ReaderSceneDiagnostics.record(
-                    "source.completed", opening: session.opening.request?.id, fields: ["popping": popping, "cancelled": cancelled])
+                    "source.completed", enabled: session.launchEnvironment.readerEvents, opening: session.opening.request?.id,
+                    fields: ["popping": popping, "cancelled": cancelled])
                 guard popping else { return }
                 navigationPresentation.finish(cancelled: cancelled)
                 if !cancelled, !sourceRoutePresent { completeReturning() }
             }, removed: { if !sourceRoutePresent { completeReturning() } },
             becameCurrent: {
                 sourceCurrent = true
-                ReaderSceneDiagnostics.record("source.current", opening: session.opening.request?.id)
+                ReaderSceneDiagnostics.record(
+                    "source.current", enabled: session.launchEnvironment.readerEvents, opening: session.opening.request?.id)
             })
     }
 
@@ -1135,7 +1140,7 @@ public struct ReaderPage: View {
                 toolTarget == .dock ? render : nil,
                 cause: leaving ? .leaveReader : page ? .replaceContainer : .toolClosed, force: leaving)
             ReaderSceneDiagnostics.record(
-                "presentation.project", opening: opening,
+                "presentation.project", enabled: session.launchEnvironment.readerEvents, opening: opening,
                 fields: [
                     "sourceTab": sourceNavigation.tab, "sourceCurrent": sourceCurrent,
                     "sourceRouteCount": sourceNavigation.routeCount, "sourcePage": String(describing: render.sourcePage),

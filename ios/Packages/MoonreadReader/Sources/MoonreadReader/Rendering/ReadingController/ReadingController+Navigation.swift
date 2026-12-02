@@ -394,7 +394,7 @@ extension ReadingController {
             storage.setAttributedString(prepared.attributedText)
             text.accessibilityIdentifier = "scrollText"
             #if DEBUG
-                if ProcessInfo.processInfo.arguments.contains("--ui-testing") { text.accessibilityValue = String(anchor) }
+                if launchEnvironment.uiTesting { text.accessibilityValue = String(anchor) }
             #endif
             readingSurface.addSubview(text)
             updateScrollCover(in: text)

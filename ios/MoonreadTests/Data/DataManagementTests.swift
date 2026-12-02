@@ -54,7 +54,7 @@ import XCTest
                     utcOffsetSeconds: 0, preview: false, exposures: [.init(startUtf8: 0, endUtf8: 8, durationMs: 15)])
             ], generation: 0)
 
-        let exporter = DataManagementModel(service: source).backupExport
+        let exporter = DataManagementModel(service: source, execution: nil).backupExport
         exporter.start(())
         exporter.cancel()
         await exporter.waitForStop()
@@ -69,7 +69,7 @@ import XCTest
         exporter.clear()
         XCTAssertEqual(exporter.phase, .idle)
         XCTAssertNil(exporter.output)
-        let task = DataManagementModel(service: target).backupImport
+        let task = DataManagementModel(service: target, execution: nil).backupImport
         task.receive(archive)
         guard case .working(.checking) = task.phase else { return XCTFail("Selection starts the backup check") }
         await task.waitForStop()
@@ -324,7 +324,7 @@ import XCTest
             }
         }
 
-        let task = DataManagementModel(service: target).backupImport
+        let task = DataManagementModel(service: target, execution: nil).backupImport
         task.receive(archive)
         await task.waitForStop()
         guard case .review(let preview) = task.phase else { return XCTFail("Expected initial import preview") }
@@ -412,7 +412,7 @@ import XCTest
                     throughMs: 1, factIds: [], segments: []), partition: 0)
         }
         let globalArchive = try await source.exportReadingData()
-        let task = DataManagementModel(service: target).backupImport
+        let task = DataManagementModel(service: target, execution: nil).backupImport
         task.receive(globalArchive)
         task.stop()
         XCTAssertTrue(task.stopping)
@@ -625,7 +625,7 @@ import XCTest
         XCTAssertEqual(try rows.coverBytes(id: cover.id, sha: cover.sha256), bytes)
     }
     func testReadingDataFilteringClearsHiddenSelectionsAndKeepsHistoricalTitles() {
-        let model = DataManagementModel()
+        let model = DataManagementModel(service: .shared, execution: nil)
         model.updateInventory(
             .init(
                 items: [.init(id: "a", title: "归途", lastRead: 20, linked: true), .init(id: "b", title: "星灯", lastRead: 10)], pending: 0,

@@ -8,9 +8,9 @@ import Synchronization
 enum CloudConfiguration {
     struct VerifiedAccount: Equatable, Sendable { let recordName: String }
     static let containerID = "iCloud.dev.moonread.Moonread"
-    static var availableInBuild: Bool {
+    static func available(launchEnvironment: LaunchEnvironment) -> Bool {
         #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--ui-testing") { return false }
+            if launchEnvironment.uiTesting { return false }
         #endif
         return Bundle.main.object(forInfoDictionaryKey: "MoonreadCloudEnabled") as? String == "YES"
     }
@@ -123,7 +123,9 @@ protocol ReadingCloudTransport: Sendable {
 actor CloudSyncCoordinator {
     static let shared: CloudSyncCoordinator = {
         let service = AppDataService.shared
-        guard CloudConfiguration.availableInBuild, let environment = CloudConfiguration.readingEnvironment else {
+        guard CloudConfiguration.available(launchEnvironment: service.launchEnvironment),
+            let environment = CloudConfiguration.readingEnvironment
+        else {
             return CloudSyncCoordinator(service: service)
         }
         return CloudSyncCoordinator(
@@ -132,12 +134,13 @@ actor CloudSyncCoordinator {
                 service: service,
                 lookup: { await CloudConfiguration.readingAccount(environment: environment) },
                 probeZone: { account, index in
-                    try await ReadingSyncEngineAdapter.probeAppZone(lease: index.lease, account: account, environment: environment)
+                    try await ReadingSyncEngineAdapter.probeAppZone(
+                        lease: index.lease, account: account, environment: environment, launchEnvironment: service.launchEnvironment)
                 },
                 open: { account, index in
                     try await ReadingSyncEngineAdapter.openAppContainer(
                         session: index.session, lease: index.lease,
-                        account: account, environment: environment)
+                        account: account, environment: environment, launchEnvironment: service.launchEnvironment)
                 }
             ))
     }()

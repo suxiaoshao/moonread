@@ -17,6 +17,7 @@ public struct SettingsIntroduction: View {
         host = actions
     }
 
+    @Environment(\.launchEnvironment) private var launchEnvironment
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var page = 0
     @State private var scrollPosition = ScrollPosition(edge: .top)
@@ -134,8 +135,8 @@ public struct SettingsIntroduction: View {
                     Button("重试") { host.retryDiscovery() }
                 }
                 #if DEBUG
-                    if ProcessInfo.processInfo.arguments.contains("--ui-test-onboarding-cloud"),
-                        !ProcessInfo.processInfo.arguments.contains("--ui-test-introduction-screenshots")
+                    if launchEnvironment.has(.onboardingCloud),
+                        !launchEnvironment.has(.introductionScreenshots)
                     {
                         Button("交付云端测试快照") { host.deliverTestDiscovery() }
                             .accessibilityIdentifier("introductionDeliverCloud")

@@ -349,9 +349,9 @@ enum ReaderNativeListeningFacts: Equatable { case clear, mountingTool, selection
     #if DEBUG
         private static var sequence: UInt64 = 0
     #endif
-    static func record(_ event: String, opening: UUID?, fields: [String: Any] = [:]) {
+    static func record(_ event: String, enabled: Bool, opening: UUID?, fields: [String: Any] = [:]) {
         #if DEBUG
-            guard ProcessInfo.processInfo.environment["MOONREAD_READER_EVENTS"] == "1" else { return }
+            guard enabled else { return }
             sequence &+= 1
             var value = fields
             value["event"] = event

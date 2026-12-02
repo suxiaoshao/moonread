@@ -1,5 +1,6 @@
 import MoonreadCoreBindings
 import MoonreadData
+import MoonreadDataTypes
 import MoonreadDesign
 import SwiftUI
 import UIKit
@@ -115,15 +116,18 @@ struct ReadingPreviewText: UIViewRepresentable {
     var position: ReadingPreviewPosition?
     var fontRevision = ReadingTypography.layoutVersion
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.launchEnvironment) private var launchEnvironment
     func makeUIView(context: Context) -> ReadingPreviewTextView { ReadingPreviewTextView() }
     func updateUIView(_ view: ReadingPreviewTextView, context: Context) {
         position?.view = view
+        view.uiTesting = launchEnvironment.uiTesting
         view.configure(source: source, settings: settings, surface: surface, typeSize: typeSize, restored: position?.saved)
     }
 }
 
 @MainActor
 final class ReadingPreviewTextView: UITextView {
+    var uiTesting = false
     private let paint = ReadingInk()
     private var source: ReadingPreviewSource?
     private var settings: ReaderSettings?
@@ -234,7 +238,7 @@ final class ReadingPreviewTextView: UITextView {
         }
         super.layoutSubviews()
         #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--ui-testing"), let settings {
+            if uiTesting, let settings {
                 accessibilityValue =
                     "\(Int(settings.fontSize))|\(Int(settings.lineSpacing))|\(Int(settings.horizontalMargin))|\(Int(settings.paragraphSpacing))|\(surface.plan.paletteId)|\(surface.plan.appearance)|\(projectionAnchor())"
             }

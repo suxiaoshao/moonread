@@ -239,6 +239,7 @@ public final class ReaderSession {
     public var expectedContentSHA: String? { opening.request?.expectedContentSHA }
     var bodyDisplayed: ((ReaderSession) -> Void)?
     let service: any ReaderDataAccess
+    let launchEnvironment: LaunchEnvironment
     private var activityStartTask: Task<Void, Never>?
     var monitorTask: Task<Void, Never>?
     var saveTask: Task<Void, Never>?
@@ -259,7 +260,7 @@ public final class ReaderSession {
 
     init(
         service: any ReaderDataAccess, activity: ReadingActivityRecorder? = nil,
-        settingsStore: ReaderSettingsStore,
+        settingsStore: ReaderSettingsStore, launchEnvironment: LaunchEnvironment = .production,
         openSource: (@Sendable (SourceFile, ReaderOpenTrace?, @escaping @Sendable (Double?) -> Void) async throws -> ReadingLease)? = nil,
         restartReading: (@Sendable (String, String?) async throws -> ReadingLease)? = nil,
         readContinuation: (@Sendable (String, UInt64?) async throws -> ReadingResumeContext)? = nil,
@@ -267,7 +268,10 @@ public final class ReaderSession {
     ) {
         self.listeningFactory = makeListening
         self.service = service
-        self.activity = activity ?? ReadingActivityRecorder(preferences: { await service.statisticsPreferences() })
+        self.launchEnvironment = launchEnvironment
+        self.activity =
+            activity
+            ?? ReadingActivityRecorder(launchEnvironment: launchEnvironment, preferences: { await service.statisticsPreferences() })
         self.settingsStore = settingsStore
         self.openSource = openSource ?? { try await service.openSourceFile($0, diagnostic: $1, progress: $2) }
         self.restartReading = restartReading ?? { try await service.restartImport($0, encoding: $1) }

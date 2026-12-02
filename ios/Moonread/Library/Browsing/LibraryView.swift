@@ -50,7 +50,7 @@ struct LibraryView: View {
             }
         } debugToolbar: {
             #if DEBUG
-                if ReaderSmokeFixture.enabled {
+                if ReaderSmokeFixture.enabled(in: model.launchEnvironment) {
                     Menu("测试接收") {
                         Button("导入TXT") { Task { await model.receiveSmokeTXT(shared: false) } }.accessibilityIdentifier("smokeImportTXT")
                         Button("分享TXT") { Task { await model.receiveSmokeTXT(shared: true) } }.accessibilityIdentifier("smokeShareTXT")
@@ -67,7 +67,7 @@ struct LibraryView: View {
 
     private var homeEditorDetent: PresentationDetent {
         #if DEBUG
-            if let capture = StoreShotCapture.requested,
+            if let capture = model.service.storeShotCapture,
                 capture.scene == StoreShotScene.homeEditor.rawValue, capture.group.hasPrefix("duo-")
             {
                 return .large

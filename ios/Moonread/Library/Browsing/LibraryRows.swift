@@ -9,6 +9,7 @@ import TipKit
 import UniformTypeIdentifiers
 
 struct LibraryEmptyFolder: View {
+    @Environment(\.launchEnvironment) private var launchEnvironment
     @Environment(\.theme) private var theme
     let model: LibraryModel
     let location: LibraryLocation
@@ -21,8 +22,8 @@ struct LibraryEmptyFolder: View {
                     MoonView(size: 64).accessibilityHidden(true)
                     ProgressView("正在发现云端小说").accessibilityIdentifier("builtinDiscoveryLoading")
                     #if DEBUG
-                        if ProcessInfo.processInfo.arguments.contains("--ui-testing"),
-                            ProcessInfo.processInfo.arguments.contains("--ui-test-onboarding-cloud")
+                        if launchEnvironment.uiTesting,
+                            launchEnvironment.has(.onboardingCloud)
                         {
                             Button {
                                 model.receiveCloudDiscovery(

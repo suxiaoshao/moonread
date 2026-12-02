@@ -17,7 +17,6 @@ import MoonreadCoreBindings
             default: Self(rawValue: capture.scene)
             }
         }
-        static var requested: Self? { StoreShotCapture.requested.flatMap(scene(for:)) }
         static let statisticsDate = Date(timeIntervalSince1970: 1_792_929_600)  // 2026-10-25 12:00 UTC
 
         var usesExpandedLibrary: Bool {
@@ -30,12 +29,11 @@ import MoonreadCoreBindings
     enum StoreShotPage: String, CaseIterable {
         case bookDetails = "book-details", readerSettings = "reader-settings"
         case settings, libraryHome = "library-home", reader
-        static var requested: Self? { StoreShotCapture.requested.flatMap { Self(rawValue: $0.scene) } }
     }
 
     /// One DEBUG-only request contract for matrix captures and individual page shots.
     /// Palette IDs are production IDs; their colors/support remain Rust-owned.
-    struct StoreShotCapture: Codable {
+    struct StoreShotCapture: Codable, Sendable {
         let id: String
         let scene: String
         let language: String
@@ -65,15 +63,11 @@ import MoonreadCoreBindings
             default: "StoreShotFixture/1.4-v1"
             }
         }
-        static var requested: Self? {
-            let args = ProcessInfo.processInfo.arguments
-            guard args.contains("--ui-testing"), args.contains("--ui-test-store-screenshots"),
-                let i = args.firstIndex(of: "--ui-test-store-capture"), args.indices.contains(i + 1),
-                let data = args[i + 1].data(using: .utf8)
-            else { return nil }
-            return try? JSONDecoder().decode(Self.self, from: data)
+        var selectedScene: StoreShotScene? { StoreShotScene.scene(for: self) }
+        var selectedPage: StoreShotPage? { StoreShotPage(rawValue: scene) }
+        static func decode(_ data: Data?) -> Self? {
+            data.flatMap { try? JSONDecoder().decode(Self.self, from: $0) }
         }
-
     }
     struct StoreShotBook: Decodable {
         let title: String

@@ -5,6 +5,7 @@ import MoonreadReader
 import SwiftUI
 
 struct ReaderSettingsView: View {
+    @Environment(\.launchEnvironment) private var launchEnvironment
     @Binding var settings: ReaderSettings
     let preview: ReadingPreviewSource
     let encoding: String?
@@ -209,7 +210,7 @@ struct ReaderSettingsView: View {
                     .accessibilityLabel(previewExpanded ? "收起预览" : "展开预览")
                     #if DEBUG
                         .accessibilityValue(
-                            ProcessInfo.processInfo.arguments.contains("--ui-testing")
+                            launchEnvironment.uiTesting
                                 ? (previewExpanded ? "full" : previewDetent == .medium ? "half" : "compact") : "")
                     #endif
                     readingPreview

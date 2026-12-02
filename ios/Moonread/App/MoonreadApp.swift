@@ -13,12 +13,14 @@ import UIKit
 
 @main
 struct MoonreadApp: App {
+    nonisolated static let launchEnvironment = LaunchEnvironment.load()
+
     @UIApplicationDelegateAdaptor(MoonreadDelegate.self) private var appDelegate
-    @State private var library = LibraryModel()
-    @State private var themes = ThemeStore()
+    @State private var library = LibraryModel(dataManagementExecution: { DataExchangeSystemExecution().execution })
+    @State private var themes = ThemeStore(launchEnvironment: Self.launchEnvironment)
     @State private var readerSettings = ReaderSettingsStore.shared
     @State private var cloud = CloudStore()
-    @State private var ai = AIHost { defaults, availability in
+    @State private var ai = AIHost(launchEnvironment: Self.launchEnvironment) { defaults, availability in
         makeAppAIService(defaults: defaults, availability: availability)
     }
     @State private var tipJar = TipJar()
@@ -36,6 +38,9 @@ struct MoonreadApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        #if READER_OPEN_DIAGNOSTICS
+            ReaderOpenDiagnostics.configure(mode: Self.launchEnvironment.readerOpen.mode)
+        #endif
         let onboarding = Onboarding.shared
         let defaults = UserDefaults.standard
         guard !defaults.bool(forKey: Self.upgradeNoticeKey) else { return }
@@ -55,6 +60,7 @@ struct MoonreadApp: App {
     var body: some Scene {
         WindowGroup {
             ZStack { configuredAppContent }
+                .environment(\.launchEnvironment, Self.launchEnvironment)
                 .alert("阅读数据已更新", isPresented: $showsUpgradeNotice) {
                     Button("onboarding.continue") {
                         UserDefaults.standard.set(true, forKey: Self.upgradeNoticeKey)
@@ -66,7 +72,11 @@ struct MoonreadApp: App {
     }
     @ViewBuilder private var configuredAppContent: some View {
         #if READER_OPEN_DIAGNOSTICS
-            if ReaderOpenDiagnostics.benchmark { ReaderOpenBenchmarkView().environment(ai).environment(themes) } else { startupContent }
+            if Self.launchEnvironment.readerOpen.benchmark {
+                ReaderOpenBenchmarkView().environment(ai).environment(themes)
+            } else {
+                startupContent
+            }
         #else
             startupContent
         #endif
@@ -175,7 +185,7 @@ struct MoonreadApp: App {
                     library.systemReading.receiveIntent()
                     library.systemReading.resume()
                     #if DEBUG
-                        if ProcessInfo.processInfo.arguments.contains("--ui-test-store-screenshots") {
+                        if Self.launchEnvironment.has(.storeScreenshots) {
                             await themes.load()
                             await openPageShot()
                             return
@@ -327,19 +337,20 @@ struct MoonreadApp: App {
 
     #if DEBUG
         private func openPageShot() async {
-            if let scene = StoreShotScene.requested {
+            guard let capture = library.service.storeShotCapture else { return }
+            if let scene = capture.selectedScene {
                 do {
                     switch scene {
                     case .shelf: library.shell.libraryPath = [.folder(LibraryLocation(shelfID: "builtin"))]
                     case .backup: library.shell.openSettings(target: .data)
                     case .resumeHome:
-                        let fixture = try StoreShotFixture.localized(StoreShotCapture.requested!.language)
+                        let fixture = try StoreShotFixture.localized(capture.language)
                         await library.savedFilters.load()
                         guard await library.savedFilters.change(.create(fixture.storeShotSavedShelf)) else {
                             throw ReadingDataError.changed
                         }
                     case .librarySearch:
-                        let fixture = try StoreShotFixture.localized(StoreShotCapture.requested!.language)
+                        let fixture = try StoreShotFixture.localized(capture.language)
                         library.layout = .list
                         library.shell.search.configuration = fixture.storeShotSearch
                         library.shell.selectedTab = .search
@@ -350,27 +361,27 @@ struct MoonreadApp: App {
                         await library.shell.settingsNavigation.storage.loadOverview()
                         library.shell.openSettings(target: .storage)
                     case .author:
-                        let fixture = try StoreShotFixture.localized(StoreShotCapture.requested!.language)
+                        let fixture = try StoreShotFixture.localized(capture.language)
                         guard
                             let entry = try await library.service.libraryEntries(LibraryLocation(shelfID: "builtin"))
                                 .first(where: { $0.title == fixture.books[0].title })
                         else { throw ReaderError.NotFound }
                         library.shell.libraryPath = [.statistics(StatisticsRoute(target: .file(fileId: entry.id), title: entry.title))]
                     case .backupReview:
-                        let fixture = try StoreShotFixture.localized(StoreShotCapture.requested!.language)
+                        let fixture = try StoreShotFixture.localized(capture.language)
                         library.shell.openSettings(target: .data)
                         let url = try await library.service.makeStoreShotBackupReview(fixture)
                         library.shell.dataManagement.receiveBackup(url)
                     case .statistics: library.shell.selectedTab = .statistics
                     case .recap:
-                        let fixture = try StoreShotFixture.localized(StoreShotCapture.requested!.language)
+                        let fixture = try StoreShotFixture.localized(capture.language)
                         guard let runtime = ai.activate() else { return }
                         await runtime.load()
-                        try await runtime.seedStoreShotRecap(fixture)
+                        try await runtime.seedStoreShotRecap(fixture, reader: library.service)
                         library.shell.selectedTab = .conversations
                     case .widget, .txtImport: break
                     default:
-                        let fixture = try StoreShotFixture.localized(StoreShotCapture.requested!.language)
+                        let fixture = try StoreShotFixture.localized(capture.language)
                         guard
                             let entry = try await library.service.libraryEntries(LibraryLocation(shelfID: "builtin"))
                                 .first(where: { $0.title == fixture.books[0].title })
@@ -380,14 +391,14 @@ struct MoonreadApp: App {
                 } catch { library.error = ReaderMessages.error(error) }
                 return
             }
-            guard let page = StoreShotPage.requested else { return }
+            guard let page = capture.selectedPage else { return }
             library.shell.selectedTab = page == .settings ? .settings : .library
             do {
                 switch page {
                 case .settings, .libraryHome: break
                 case .readerSettings: library.shell.libraryPath = [.screenshotReaderSettings]
                 case .bookDetails, .reader:
-                    let fixture = try StoreShotFixture.localized(StoreShotCapture.requested!.language)
+                    let fixture = try StoreShotFixture.localized(capture.language)
                     guard
                         let entry = try await library.service.libraryEntries(LibraryLocation(shelfID: "builtin"))
                             .first(where: { $0.title == fixture.books[0].title })

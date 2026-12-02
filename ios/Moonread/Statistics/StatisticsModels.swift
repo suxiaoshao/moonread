@@ -19,7 +19,7 @@ struct StatisticsRoute: Hashable {
 enum StatisticsClock {
     static var now: Date {
         #if DEBUG
-            if StoreShotScene.requested == .statistics { return StoreShotScene.statisticsDate }
+            if AppDataService.shared.storeShotCapture?.selectedScene == .statistics { return StoreShotScene.statisticsDate }
         #endif
         return Date()
     }

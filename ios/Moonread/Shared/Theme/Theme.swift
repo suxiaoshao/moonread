@@ -19,24 +19,21 @@ final class ThemeStore {
     private var preferencesTask: Task<Void, Never>?
     private let persistPreferences: @MainActor (ThemePreferences) async throws -> ThemeSnapshot
 
-    convenience init() {
-        self.init { preferences in try await AppDataService.shared.saveThemes(preferences) }
+    convenience init(launchEnvironment: LaunchEnvironment = .production) {
+        self.init(launchEnvironment: launchEnvironment) { preferences in try await AppDataService.shared.saveThemes(preferences) }
     }
 
-    init(persistPreferences: @escaping @MainActor (ThemePreferences) async throws -> ThemeSnapshot) {
+    init(
+        launchEnvironment: LaunchEnvironment = .production,
+        persistPreferences: @escaping @MainActor (ThemePreferences) async throws -> ThemeSnapshot
+    ) {
         self.persistPreferences = persistPreferences
-        #if DEBUG
-            let args = ProcessInfo.processInfo.arguments
-            let session = args.firstIndex(of: "--ui-test-session").flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil }
-        #else
-            let session: String? = nil
-        #endif
+        let session = launchEnvironment.sessionArgument
         cacheKey = "Moonread.appearanceCache.\(session ?? "library")"
         snapshot = UserDefaults.standard.string(forKey: cacheKey).flatMap { try? decodeThemeSnapshot(json: $0) } ?? defaultThemeSnapshot()
         #if DEBUG
-            if args.contains("--ui-testing"), let index = args.firstIndex(of: "--ui-test-app-appearance"), args.indices.contains(index + 1)
-            {
-                snapshot.preferences.appMode = args[index + 1] == "dark" ? .dark : .light
+            if launchEnvironment.uiTesting, let appearance = launchEnvironment.appAppearance {
+                snapshot.preferences.appMode = appearance == .dark ? .dark : .light
                 // Seed both the first frame and the normal asynchronous preferences load.
                 UserDefaults.standard.set(try? encodeThemePreferences(value: snapshot.preferences), forKey: "Moonread.themePreferences")
             }

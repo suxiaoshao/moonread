@@ -10,7 +10,11 @@ import SwiftData
 /// Serializes blocking Rust and file-provider calls away from the main actor.
 actor AppDataService: ReaderDataAccess {
     let coverResources = CoverResourceLoader()
-    static let shared = AppDataServiceFactory.make()
+    static let shared = AppDataServiceFactory.make(launchEnvironment: MoonreadApp.launchEnvironment)
+    nonisolated let launchEnvironment: LaunchEnvironment
+    #if DEBUG
+        nonisolated let storeShotCapture: StoreShotCapture?
+    #endif
     var systemPublication = SystemReadingPublication()
     private var core: ReaderIndex?
     private var dataSession: DataSession?
@@ -70,7 +74,7 @@ actor AppDataService: ReaderDataAccess {
     let libraryScan: (@Sendable (URL, [CloudDocumentItem]) throws -> [ScannedLibraryItem])?
     init(
         core: ReaderIndex? = nil, libraryDirectory: URL? = nil, sourceDefaultsSuite: String? = nil,
-        dataManagementWriter: StatisticsWriter? = nil,
+        dataManagementWriter: StatisticsWriter? = nil, launchEnvironment: LaunchEnvironment = .production,
         readingCloudEnvironment: DataScope.Environment = .production,
         libraryDeletion: @escaping @Sendable (URL, Bool) throws -> Void = { url, permanently in
             if permanently {
@@ -88,17 +92,13 @@ actor AppDataService: ReaderDataAccess {
         self.libraryScan = libraryScan
         self.dataManagementWriter = dataManagementWriter
         self.readingCloudEnvironment = readingCloudEnvironment
+        self.launchEnvironment = launchEnvironment
         #if DEBUG
-            let arguments = ProcessInfo.processInfo.arguments
-            let sessionIndex = arguments.firstIndex(of: "--ui-test-session")
-            let session = sessionIndex.flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
-            userDirectoryName =
-                session.map { "Moonread-UITests-\($0)" } ?? sourceDefaultsSuite.map { "Moonread-\($0)" }
-                ?? (core == nil ? "Moonread" : "Moonread-Tests-\(UUID().uuidString)")
-        #else
-            userDirectoryName =
-                sourceDefaultsSuite.map { "Moonread-\($0)" } ?? (core == nil ? "Moonread" : "Moonread-Tests-\(UUID().uuidString)")
+            storeShotCapture = StoreShotCapture.decode(launchEnvironment.storeCapture)
         #endif
+        userDirectoryName =
+            launchEnvironment.sessionArgument.map { "Moonread-UITests-\($0)" } ?? sourceDefaultsSuite.map { "Moonread-\($0)" }
+            ?? (core == nil ? "Moonread" : "Moonread-Tests-\(UUID().uuidString)")
         let defaults = sourceDefaultsSuite.flatMap(UserDefaults.init(suiteName:)) ?? .standard
         sourceDefaults = defaults
         userDevice = (try? core?.deviceAuthor()) ?? UUID().uuidString
@@ -526,19 +526,7 @@ actor AppDataService: ReaderDataAccess {
     private var automaticallyPaused: Set<String> = []
     private var requestedResumes: Set<String> = []
     private var appActive = true
-    var testSession: String? {
-        #if DEBUG
-            let arguments = ProcessInfo.processInfo.arguments
-            guard arguments.contains("--ui-testing"),
-                let index = arguments.firstIndex(of: "--ui-test-session"),
-                arguments.indices.contains(index + 1),
-                let id = UUID(uuidString: arguments[index + 1])
-            else { return nil }
-            return id.uuidString
-        #else
-            return nil
-        #endif
-    }
+    var testSession: String? { launchEnvironment.uiTestSession?.uuidString }
     // The normal app remains Moonread; injected stores and UI sessions own their caches.
     var dataDirectoryName: String { userDirectoryName }
     func dataDirectoryURL() throws -> URL {
@@ -671,7 +659,7 @@ actor AppDataService: ReaderDataAccess {
     // path. It is never created during normal app use or bundled as a novel.
     #if DEBUG
         func importFixture() throws {
-            guard testSession != nil, ProcessInfo.processInfo.arguments.contains("--ui-test-progressive") else { return }
+            guard testSession != nil, launchEnvironment.has(.progressive) else { return }
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent("Moonread-\(testSession!)", isDirectory: true)
                 .appendingPathComponent("渐进导入测试", isDirectory: true)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -840,7 +828,7 @@ actor AppDataService: ReaderDataAccess {
 
     private func simulateSourceDownload(_ progress: @Sendable (Double?) -> Void) async throws {
         #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--ui-test-download-progress") {
+            if launchEnvironment.has(.downloadProgress) {
                 progress(0.25)
                 try await Task.sleep(for: .seconds(4))
                 progress(0.75)
@@ -1030,7 +1018,9 @@ actor AppDataService: ReaderDataAccess {
         core: ReaderIndex, control: ImportControl, descriptor: ImportSource, encoding: String?,
         currentCopyOnly: Bool = false
     ) {
-        let work = SourceImportWork(core: core, control: control, source: descriptor, encoding: encoding, currentCopyOnly: currentCopyOnly)
+        let work = SourceImportWork(
+            core: core, control: control, source: descriptor, encoding: encoding, currentCopyOnly: currentCopyOnly,
+            diagnosticGateDelay: launchEnvironment.readerOpen.gateDelay)
         let id = control.bookId()
         imports[id] = work
         work.start { [weak self] event in
@@ -1199,6 +1189,7 @@ private final class SourceImportWork: @unchecked Sendable {
     let source: ImportSource
     let encoding: String?
     let currentCopyOnly: Bool
+    private let diagnosticGateDelay: TimeInterval
     private let access = ProtectedFileAccess()
 
     private let gate = NSCondition()
@@ -1215,18 +1206,22 @@ private final class SourceImportWork: @unchecked Sendable {
         #if READER_OPEN_DIAGNOSTICS
             gate.lock()
             defer { gate.unlock() }
-            let deadline = Date().addingTimeInterval(ReaderOpenDiagnostics.gateDelay)
+            let deadline = Date().addingTimeInterval(diagnosticGateDelay)
             while !stopped && deadline.timeIntervalSinceNow > 0 { gate.wait(until: deadline) }
             if stopped { throw ReaderError.Paused }
         #endif
     }
 
-    init(core: ReaderIndex, control: ImportControl, source: ImportSource, encoding: String?, currentCopyOnly: Bool) {
+    init(
+        core: ReaderIndex, control: ImportControl, source: ImportSource, encoding: String?, currentCopyOnly: Bool,
+        diagnosticGateDelay: TimeInterval
+    ) {
         self.core = core
         self.control = control
         self.source = source
         self.encoding = encoding
         self.currentCopyOnly = currentCopyOnly
+        self.diagnosticGateDelay = diagnosticGateDelay
     }
 
     func start(event: @escaping @Sendable (SourceImportEvent) -> Void) {

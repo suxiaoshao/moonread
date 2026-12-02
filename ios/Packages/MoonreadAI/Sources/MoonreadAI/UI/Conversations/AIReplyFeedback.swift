@@ -1,5 +1,6 @@
 import Foundation
 import MessageUI
+import MoonreadDataTypes
 import MoonreadDesign
 import SwiftUI
 
@@ -54,13 +55,14 @@ enum AIReplyFeedbackDelivery {
 }
 
 @MainActor final class AIReplyFeedbackPresenter: NSObject, @preconcurrency MFMailComposeViewControllerDelegate {
-    func present(_ feedback: AIReplyFeedback, from controller: UIViewController, theme: ThemeSurface) {
+    func present(_ feedback: AIReplyFeedback, from controller: UIViewController, theme: ThemeSurface, launchEnvironment: LaunchEnvironment)
+    {
         guard controller.presentedViewController == nil else { return }
         Task { [weak controller] in
             #if DEBUG
                 let forceCopy =
-                    ProcessInfo.processInfo.arguments.contains("--ui-testing")
-                    && ProcessInfo.processInfo.arguments.contains("--ui-test-feedback-copy")
+                    launchEnvironment.uiTesting
+                    && launchEnvironment.has(.feedbackCopy)
             #else
                 let forceCopy = false
             #endif

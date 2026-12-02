@@ -380,7 +380,7 @@ extension ReaderSession {
     ) {
         self.init(
             service: service as any ReaderDataAccess, activity: activity,
-            settingsStore: settingsStore ?? (service === AppDataService.shared ? .shared : ReaderSettingsStore(service: service)),
+            settingsStore: settingsStore ?? ReaderSettingsStore(service: service),
             openSource: openSource, restartReading: restartReading, readContinuation: readContinuation, makeListening: makeListening)
     }
 }

@@ -163,7 +163,7 @@ extension AppSearchResults {
             configuration: key.configuration, virtualShelf: key.virtualShelf)
         await observe(key, hasCriteria: hasCriteria) {
             try await Task.sleep(for: .milliseconds(120))
-            try await AppDataService.libraryTestLatency()
+            try await service.libraryTestLatency()
             return try await service.searchInvalidations(spec)
         } search: {
             try await service.searchLibrary(query: key.term, configuration: key.configuration, virtualShelf: key.virtualShelf)

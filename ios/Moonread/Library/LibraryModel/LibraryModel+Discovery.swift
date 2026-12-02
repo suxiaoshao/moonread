@@ -12,7 +12,7 @@ extension LibraryModel {
             return
         }
         #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--ui-test-onboarding-cloud") { return }
+            if launchEnvironment.has(.onboardingCloud) { return }
         #endif
         cloudDiscoverySource.start(
             generation: discoveryGeneration,

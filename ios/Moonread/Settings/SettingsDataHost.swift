@@ -6,14 +6,14 @@ import MoonreadSettings
 import SwiftUI
 
 extension DataManagementModel {
-    convenience init(service: AppDataService = .shared) {
+    convenience init(service: AppDataService, execution: (@MainActor () -> DataExchangeExecution)?) {
         let backupImport = BackupImportTask(
             actions: .init(
                 authorize: { ProtectedFileAccess.Source(selectedFile: $0) },
                 stage: { try await service.stageReadingBackup($0) },
                 preview: { try await service.previewReadingBackup($0) },
                 restore: { try await service.importReadingBackup($0) }
-            ), execution: service === AppDataService.shared ? DataExchangeSystemExecution().execution : nil
+            ), execution: execution?()
         )
         self.init(
             actions: .init(
@@ -24,13 +24,14 @@ extension DataManagementModel {
                 share: { try await service.readingBackupShareCopy($0) },
                 delete: { try await service.deleteReadingData($0, configuration: $1) }
             ), backupImport: backupImport,
-            exportExecution: service === AppDataService.shared ? DataExchangeSystemExecution().execution : nil,
-            deletionExecution: service === AppDataService.shared ? DataExchangeSystemExecution().execution : nil)
+            exportExecution: execution?(),
+            deletionExecution: execution?())
     }
 }
 
 struct SettingsDataHost: View {
     let library: LibraryModel
+    @Environment(\.launchEnvironment) private var launchEnvironment
 
     var body: some View {
         DataManagementView(
@@ -45,8 +46,8 @@ struct SettingsDataHost: View {
 
     private func chooseFixtureBackup(_ exported: URL?) -> URL? {
         #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--ui-testing"),
-                ProcessInfo.processInfo.arguments.contains("--ui-test-data-management")
+            if launchEnvironment.uiTesting,
+                launchEnvironment.has(.dataManagement)
             {
                 return exported
             }

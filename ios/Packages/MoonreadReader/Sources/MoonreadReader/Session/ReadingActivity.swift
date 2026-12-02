@@ -66,15 +66,11 @@ struct ReadingActivityTime {
     let date: Date
     #if DEBUG
         private static let fixtureStart = ProcessInfo.processInfo.systemUptime
-        private static let acceleratedFixture: Bool = {
-            let args = ProcessInfo.processInfo.arguments
-            return args.contains("--ui-testing") && args.contains("--ui-test-session") && args.contains("--ui-test-review-prompt")
-        }()
     #endif
-    static func current() -> Self {
+    static func current(launchEnvironment: LaunchEnvironment = .production) -> Self {
         let uptime = ProcessInfo.processInfo.systemUptime, date = Date()
         #if DEBUG
-            if acceleratedFixture {
+            if launchEnvironment.uiTesting && launchEnvironment.sessionArgumentPresent && launchEnvironment.has(.reviewPrompt) {
                 // Only the isolated UI fixture advances time; it still obeys idle,
                 // foreground and body-readability rules and must leave normally.
                 return Self(uptime: uptime * 60, date: date.addingTimeInterval((uptime - fixtureStart) * 59))
@@ -108,8 +104,11 @@ public final class ReadingActivityRecorder {
     private var range: (UInt64, UInt64) = (0, 0)
     private(set) var effectiveReadingMilliseconds: UInt64 = 0
 
-    convenience init(writer: StatisticsWriter = .shared, preferences: @escaping @MainActor () async throws -> StatisticsPreferences) {
-        self.init(writer: writer, time: { .current() }, preferences: preferences)
+    convenience init(
+        writer: StatisticsWriter = .shared, launchEnvironment: LaunchEnvironment = .production,
+        preferences: @escaping @MainActor () async throws -> StatisticsPreferences
+    ) {
+        self.init(writer: writer, time: { .current(launchEnvironment: launchEnvironment) }, preferences: preferences)
     }
 
     init(

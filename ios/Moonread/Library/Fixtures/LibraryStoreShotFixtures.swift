@@ -12,7 +12,7 @@ import MoonreadReader
 #if DEBUG
     extension AppDataService {
         func createLocalizedStoreShotFixture() async throws {
-            guard let capture = StoreShotCapture.requested else { throw ReaderError.InvalidSettings }
+            guard let capture = storeShotCapture else { throw ReaderError.InvalidSettings }
             let f = try StoreShotFixture.localized(capture.language)
             let scene = StoreShotScene.scene(for: capture)
             let books = f.books(for: scene)
@@ -114,7 +114,7 @@ import MoonreadReader
                     }
                     guard let range = original.range(of: f.bookmark) else { throw ReaderError.InvalidRange }
                     _ = try await ensureBookmark(book.id, at: UInt64(original[..<range.lowerBound].utf8.count))
-                    if StoreShotPage.requested != nil {
+                    if capture.selectedPage != nil {
                         try await savePosition(
                             bookID: book.id, offset: UInt64(original[..<range.lowerBound].utf8.count),
                             at: Self.storeShotMilliseconds(rank: index))
@@ -177,7 +177,7 @@ import MoonreadReader
             {
                 try await recordBookOpened(id, at: Self.storeShotMilliseconds(rank: 0))
             }
-            if StoreShotPage.requested != nil,
+            if capture.selectedPage != nil,
                 let id = try core.sourceFiles(shelfId: "builtin").first(where: { $0.relativePath == f.books[0].title + ".txt" })?.bookId
             {
                 try await createStatisticsFixture(bookID: id)
@@ -306,8 +306,8 @@ import MoonreadReader
         }
     }
 
-    @MainActor func showStoreShotListening(in session: ReaderSession) {
-        guard StoreShotScene.requested == .listening, let capture = StoreShotCapture.requested,
+    @MainActor func showStoreShotListening(in session: ReaderSession, capture: StoreShotCapture?) {
+        guard let capture, capture.selectedScene == .listening,
             let fixture = try? StoreShotFixture.localized(capture.language), session.book?.title == fixture.books.first?.title,
             let cue = try? fixture.listeningCue()
         else { return }

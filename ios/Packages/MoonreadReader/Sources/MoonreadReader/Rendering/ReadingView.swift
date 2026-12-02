@@ -1,5 +1,6 @@
 import MoonreadCoreBindings
 import MoonreadData
+import MoonreadDataTypes
 import MoonreadDesign
 import SwiftUI
 import UIKit
@@ -10,6 +11,7 @@ struct ReadingContentGeometry: Equatable {
 
 struct ReadingView: UIViewControllerRepresentable {
     var fontRevision = ReadingTypography.layoutVersion
+    @Environment(\.launchEnvironment) private var launchEnvironment
     @Environment(\.theme) private var theme
     @Environment(\.moonreadReduceMotion) private var reduceMotion
     let window: ReadingWindow
@@ -68,6 +70,7 @@ struct ReadingView: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> ReadingController {
         let controller = ReadingController()
+        controller.launchEnvironment = launchEnvironment
         viewportAccess?.controller = controller
         return controller
     }

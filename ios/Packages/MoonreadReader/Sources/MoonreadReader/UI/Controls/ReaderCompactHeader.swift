@@ -76,7 +76,7 @@ struct ReaderCompactHeader: View {
             .accessibilityIdentifier("readingProgress")
             #if DEBUG
                 .accessibilityValue(
-                    ProcessInfo.processInfo.arguments.contains("--ui-testing")
+                    session.launchEnvironment.uiTesting
                         ? String(session.anchor)
                         : fraction.formatted(.percent.precision(.fractionLength(1))))
             #else

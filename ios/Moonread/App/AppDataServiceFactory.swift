@@ -5,19 +5,16 @@ import MoonreadLibrary
 import MoonreadReader
 
 enum AppDataServiceFactory {
-    static func make() -> AppDataService {
+    static func make(launchEnvironment: LaunchEnvironment) -> AppDataService {
         #if DEBUG
-            let arguments = ProcessInfo.processInfo.arguments
-            if arguments.contains("--ui-test-store-screenshots"), arguments.contains("--ui-testing"),
-                let i = arguments.firstIndex(of: "--ui-test-session"), arguments.indices.contains(i + 1),
-                let session = UUID(uuidString: arguments[i + 1])?.uuidString
-            {
+            if launchEnvironment.has(.storeScreenshots), let session = launchEnvironment.uiTestSession?.uuidString {
                 let suite = "Moonread.StoreShots." + session
                 let root = FileManager.default.temporaryDirectory.appendingPathComponent(
                     "Moonread-StoreShots-" + session, isDirectory: true)
-                guard let capture = StoreShotCapture.requested else { preconditionFailure("Missing screenshot capture configuration") }
+                let service = AppDataService(libraryDirectory: root, sourceDefaultsSuite: suite, launchEnvironment: launchEnvironment)
+                guard let capture = service.storeShotCapture else { preconditionFailure("Missing screenshot capture configuration") }
                 UserDefaults(suiteName: "Moonread.AI.UITest-" + session)!.set(
-                    StoreShotScene.requested == .recap, forKey: "Moonread.ai.enabled.v1")
+                    StoreShotScene.scene(for: capture) == .recap, forKey: "Moonread.ai.enabled.v1")
                 UserDefaults.standard.set(ReadingSettingsTab.typography.rawValue, forKey: "readingSettingsTab")
                 var snapshot = defaultThemeSnapshot()
                 let dark = capture.appearance == "dark"
@@ -49,12 +46,9 @@ enum AppDataServiceFactory {
                 UserDefaults(suiteName: suite)!.set(
                     try! encodeThemePreferences(value: snapshot.preferences), forKey: "Moonread.themePreferences")
                 UserDefaults.standard.set(try! encodeThemeSnapshot(value: snapshot), forKey: "Moonread.appearanceCache." + session)
-                return AppDataService(libraryDirectory: root, sourceDefaultsSuite: suite)
+                return service
             }
-            if arguments.contains("--ui-testing"),
-                let index = arguments.firstIndex(of: "--ui-test-session"), arguments.indices.contains(index + 1),
-                let session = UUID(uuidString: arguments[index + 1])?.uuidString
-            {
+            if let session = launchEnvironment.uiTestSession?.uuidString {
                 let defaults = UserDefaults.standard
                 let key = "Moonread.uiTest.readingSettingsSession.v1"
                 if defaults.string(forKey: key) != session {
@@ -65,35 +59,35 @@ enum AppDataServiceFactory {
                     defaults.set(session, forKey: key)
                 }
             }
-            if arguments.contains("--ui-test-library-trash"),
-                let index = arguments.firstIndex(of: "--ui-test-session"), arguments.indices.contains(index + 1),
-                UUID(uuidString: arguments[index + 1]) != nil
-            {
-                let root = FileManager.default.temporaryDirectory.appendingPathComponent("Moonread-Library-" + arguments[index + 1])
-                return AppDataService(libraryDeletion: { url, permanently in
-                    // Deterministic A-line UI fixture only. Ordinary launches and
-                    // provider/system-integration checks always use real trashItem.
-                    guard !permanently, url.resolvingSymlinksInPath().path.hasPrefix(root.resolvingSymlinksInPath().path + "/"),
-                        !url.pathComponents.contains(".Trash")
-                    else { throw LibraryFileError.invalidDestination }
-                    let trash = root.appendingPathComponent(".Trash", isDirectory: true)
-                    try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
-                    try FileManager.default.moveItem(
-                        at: url, to: trash.appendingPathComponent(UUID().uuidString + "-" + url.lastPathComponent))
-                })
+            if launchEnvironment.has(.libraryTrash), launchEnvironment.session != nil, let session = launchEnvironment.sessionArgument {
+                let root = FileManager.default.temporaryDirectory.appendingPathComponent("Moonread-Library-" + session)
+                return AppDataService(
+                    launchEnvironment: launchEnvironment,
+                    libraryDeletion: { url, permanently in
+                        // Deterministic A-line UI fixture only. Ordinary launches and
+                        // provider/system-integration checks always use real trashItem.
+                        guard !permanently, url.resolvingSymlinksInPath().path.hasPrefix(root.resolvingSymlinksInPath().path + "/"),
+                            !url.pathComponents.contains(".Trash")
+                        else { throw LibraryFileError.invalidDestination }
+                        let trash = root.appendingPathComponent(".Trash", isDirectory: true)
+                        try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
+                        try FileManager.default.moveItem(
+                            at: url, to: trash.appendingPathComponent(UUID().uuidString + "-" + url.lastPathComponent))
+                    })
             }
         #endif
         #if READER_OPEN_DIAGNOSTICS
-            if ReaderOpenDiagnostics.benchmark, let session = ReaderOpenDiagnostics.session {
+            if launchEnvironment.readerOpen.benchmark, let session = launchEnvironment.readerOpen.session?.uuidString {
                 let suite = "Moonread.ReaderOpen." + session
                 if let settings = UserDefaults.standard.string(forKey: "Moonread.readerSettings") {
                     UserDefaults(suiteName: suite)?.set(settings, forKey: "Moonread.readerSettings")
                 }
                 let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
                     "Moonread-ReaderOpen-" + session, isDirectory: true)
-                return AppDataService(libraryDirectory: directory, sourceDefaultsSuite: suite)
+                return AppDataService(libraryDirectory: directory, sourceDefaultsSuite: suite, launchEnvironment: launchEnvironment)
             }
         #endif
-        return AppDataService(readingCloudEnvironment: CloudConfiguration.readingEnvironment ?? .production)
+        return AppDataService(
+            launchEnvironment: launchEnvironment, readingCloudEnvironment: CloudConfiguration.readingEnvironment ?? .production)
     }
 }

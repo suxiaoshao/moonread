@@ -1,4 +1,5 @@
 import MoonreadCoreBindings
+import MoonreadDataTypes
 import SwiftUI
 import UIKit
 
@@ -62,6 +63,7 @@ struct NavigationTransitionObserver: UIViewControllerRepresentable {
         controller.removed()
     }
     func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.readerEvents = context.environment.launchEnvironment.readerEvents
         controller.willLeave = willLeave
         controller.completed = completed
         controller.visibilityChanged = visibilityChanged
@@ -72,6 +74,7 @@ struct NavigationTransitionObserver: UIViewControllerRepresentable {
     }
 
     final class Controller: UIViewController {
+        var readerEvents = false
         var willLeave: (Bool) -> Void = { _ in }
         var completed: (Bool, Bool) -> Void = { _, _ in }
         var removed: () -> Void = {}
@@ -133,7 +136,7 @@ struct NavigationTransitionObserver: UIViewControllerRepresentable {
             finishAppearance(openingID, reason: "didAppear")
             if let owner = destination, let navigation = navigationController, navigation.topViewController === owner {
                 ReaderSceneDiagnostics.record(
-                    "native.sourceAppeared", opening: openingID,
+                    "native.sourceAppeared", enabled: readerEvents, opening: openingID,
                     fields: [
                         "expectedDepth": expectedDepth ?? -1, "stackDepth": navigation.viewControllers.count,
                     ])
@@ -173,7 +176,7 @@ struct NavigationTransitionObserver: UIViewControllerRepresentable {
             else { return }
             let popping = source.isMovingFromParent || !navigation.viewControllers.contains(source)
             ReaderSceneDiagnostics.record(
-                "native.navigationWillDisappear", opening: openingID,
+                "native.navigationWillDisappear", enabled: readerEvents, opening: openingID,
                 fields: [
                     "popping": popping, "expectedDepth": expectedDepth ?? -1, "stackDepth": navigation.viewControllers.count,
                 ])
