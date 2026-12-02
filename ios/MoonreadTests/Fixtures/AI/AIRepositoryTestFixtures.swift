@@ -1,6 +1,6 @@
 import AISDKProvider
 import AISDKProviderUtils
-import SwiftData
+import GRDB
 import UIKit
 import XCTest
 
@@ -8,12 +8,18 @@ import XCTest
 @testable import MoonreadAI
 
 @MainActor class AIRepositoryFixture: XCTestCase {
-    func fileRepository() async throws -> AIRepository {
+    func fileRepository() async throws -> AIRepository { try await AIRepository.open(url: fixtureURL()) }
+
+    func fixtureURL() throws -> URL {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
-        return try await AIRepository.open(url: directory.appending(path: "session.store"))
+        return directory.appending(path: "ai-conversations.sqlite")
     }
+    func readDatabase<T>(_ url: URL, _ read: (Database) throws -> T) throws -> T {
+        try DatabaseQueue(path: url.path).read(read)
+    }
+
     func pixels() -> Data {
         UIGraphicsImageRenderer(size: CGSize(width: 2, height: 3)).pngData { context in
             UIColor.blue.setFill()

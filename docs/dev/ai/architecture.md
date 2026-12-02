@@ -10,7 +10,7 @@ AI 通过本地 Swift 包 `ios/Packages/MoonreadAI` 常规链接。主 App 启�
 | --- | --- |
 | `MoonreadAI/Agent` | 唯一地区和开关策略、会话协调器、运行器、取消、审批、队列和上下文预算 |
 | `MoonreadAI/Providers` | 连接、认证、凭据、模型目录、余额、传输、原生搜索/生图和封面获取 |
-| `MoonreadAI/Data` | 本机 SwiftData 仓储、资产、共享许可、跨会话持久值 |
+| `MoonreadAI/Data` | 本机 GRDB 仓储、资产、共享许可、跨会话持久值。`Data/Legacy` 持有一次性只读迁入 |
 | `MoonreadAI/Tools` 与 `MoonreadAI/UI` | 读取工具契约与注册、原生工具、Markdown 缓存、工具展示和复用同一主题色值的呈现组件 |
 | `ios/Moonread/AI` | 注入授权书架和正文服务的读取适配、提案复核与写入、App 导航下的会话/任务页面和界面投影 |
 
@@ -38,17 +38,17 @@ AI 包对宿主暴露有类型的阅读工具操作。App 用已有 `AppDataServ
 
 ## 持久化边界
 
-AI 会话与附件只在本机 SwiftData，不进 CloudKit；模块移动继续使用原 `ai-conversations.store` 路径、实体、字段、关联与编码；配置本机保存，API Key/access/refresh token 只进 Keychain，不随普通用户数据同步。持久历史保存应用自己的 Codable 值，不归档 SDK 运行对象；结构演进保持历史可读。删书保留对话和引用摘录，原文不可用则禁用跳转，同正文再次可用可定位。删除对话不撤销已应用的封面、批注、资料或文件操作。
+AI 会话与附件存于 `Application Support/Moonread/ai-conversations.sqlite`，不分账户，不进 CloudKit 或阅读数据备份。GRDB 初版使用 `user_version = 1`，以 `conversation`、`head`、`entry`、`asset` 保存会话及关联数据，`import_state` 记录迁入来源、计数和完成状态。旧 `ai-conversations.store` 只在首次进入 AI 时打开并迁入。配置本机保存，API Key/access/refresh token 只进 Keychain，不随普通用户数据同步。持久历史保存应用自己的 Codable 值，不归档 SDK 运行对象；结构演进保持历史可读。删书保留对话和引用摘录，原文不可用则禁用跳转，同正文再次可用可定位。删除对话不撤销已应用的封面、批注、资料或文件操作。
 
 ## 单一数据归属
 
 - 连接显式保存 providerID、providerName、wireProtocol、authMethod 与计费方式；预设创建完整连接，自定义连接也必须完整填写。不保留早期 Codex 默认对象、kind 分类及覆盖字段。
-- 当前会话的模型选择仅存在 AgentHead.selection。ConversationRecord 保存标题、自动拟题资格、阅读关联和任务分类。标题写入与首轮转换由 `AIRepository` 负责。已经启动的请求保留当次选择快照，后续切换只影响下一请求。会话服务收到已提交的首轮完成事件后才发起[标题请求](providers.md#通用请求与回放边界)。
+- 当前会话的模型选择仅存在 AgentHead.selection。`conversation` 保存标题、自动拟题资格、阅读关联和任务分类。标题写入与首轮转换由 `AIRepository` 负责。已经启动的请求保留当次选择快照，后续切换只影响下一请求。会话服务收到已提交的首轮完成事件后才发起[标题请求](providers.md#通用请求与回放边界)。
 - AIContext 只保存对话与正文 SHA、书名、章节的关联。入口的 AIEntryContext 携带本次阅读附件，附件进入输入草稿并随用户消息保存；可移除的输入附件不写入会话头或固定上下文。
-- `AIConversationSchemaV1` 冻结 1.9 的 Conversation、Head、Entry、Asset 四实体，`AIConversationSchemaV2` 只加可空的 `allowsAutomaticTitle`。升级后仓储一次性整理名称等于关联书名的旧阅读对话，有已保存首问则从首问取标题，无首问用「新对话」。损坏历史保留原名并记录存储诊断。仓储保持原库路径、附件关系、历史与排序时间。
-- 会话库兼容范围仅包括从 1.9 向前升级。使用 1.9 打开已升级的库会丢失标题锁定标志，降级后再升级不受支持。
+- 只读迁入器保留 1.9 的四个 SwiftData 实体与 1.10–1.11 新增可空拟题资格的 V2。迁入先按旧标记决定是否改写历史工具名，再整理无拟题资格字段且名称仍等于书名的旧阅读对话，用已保存首问拟临时标题，缺首问时用「新对话」。损坏历史保留原名和原始字节。孤儿行跳过，重复会话保留更新时间最新的一条，重复 head 和附件保留存储顺序中的第一条。跳过数量记入完成标记。
+- 一次 IMMEDIATE 事务写入迁入数据及完成标记，失败回滚并保留旧源，下次进入 AI 重试。提交后切换 WAL、清理旧库及外部附件目录，再删除旧工具改名标记。完成后出现的旧库残留也按此清理。支持 1.9–1.11 向 1.12 升级。降级后创建的会话再次升级时会随旧库删除。
 
-`AINativeExecutor` 按默认用途解析连接并复用 SDK 原生工具；`AINativeTools` 只定义应用工具参数和调度。每个工具有独立可取消传输，连接服务登记取消句柄，移除/退出连接能停止不同聊天模型委托的请求。`AIAssetRecord` 保存会话资产，`AIImageStore` 只准备私有图片值并按 owner/ref 读取，工具历史只携带范围内引用，页面不拥有生成任务。
+`AINativeExecutor` 按默认用途解析连接并复用 SDK 原生工具；`AINativeTools` 只定义应用工具参数和调度。每个工具有独立可取消传输，连接服务登记取消句柄，移除/退出连接能停止不同聊天模型委托的请求。`asset` 表保存会话资产，`AIImageStore` 只准备私有图片值并按 owner/ref 读取，工具历史只携带范围内引用，页面不拥有生成任务。
 
 ### 原生工具的服务配置
 
@@ -76,17 +76,17 @@ AI 会话与附件只在本机 SwiftData，不进 CloudKit；模块移动继续�
 
 ### 持久化与运行顺序
 
-`AIRepository` 是唯一 AI SwiftData ModelActor，通过异步后台 factory 建立 container/context。会话、head、entries 和资产在同一 container；跨 actor 传递不可变值，不传 managed rows。列表分类只改其拥有的字段，不覆盖陈旧整份 head；schema 不包含草稿或草稿版本列。
+`AIRepository` 是唯一会话仓储 actor，由专用串行队列执行器调度。每个公共读写方法通过同步 GRDB 事务访问同一连接。已取消的任务仍可提交终态。跨 actor 只传递不可变值。列表分类只改其拥有的字段，不覆盖陈旧整份 head；schema 不包含草稿或草稿版本列。
 
-`AIAgentRuntime` 沿用 SDK 工具循环，用每个运行器的串行 persistence tail 串联最新 head 读取、语义修改、actor 提交及缓存发布。tail 在首个 await 前预留，不跨网络、业务写入或编辑器等待。失败回滚 context，已提交缓存不变；后续命令仍可执行。成功保存后发布缓存与 committed-entry 回调，不因随后取消而跳过。
+`AIAgentRuntime` 沿用 SDK 工具循环，用每个运行器的串行 persistence tail 串联最新 head 读取、语义修改、actor 提交及缓存发布。tail 在首个 await 前预留，不跨网络、业务写入或编辑器等待。失败回滚数据库事务，已提交缓存不变；后续命令仍可执行。成功保存后发布缓存与 committed-entry 回调，不因随后取消而跳过。
 
 历史显示按 50 条分页；结果身份为同 owner 的 entryID/tool-call ID。原始工具 body 只保存在这份 canonical 历史；消息进入会话投影时通过同一 decoder 给卡片生成 typed 结果，按该已加载 entry ID 暂存；仅当消息 payload 改变时重解码，终态和流式更新不重解码，工具调用位于前一页也不影响结果卡片。启动不扫描每个会话全历史，不保留第二份全局结果目录，也不统计历史结果总数。
 
 ### 资产及第一次引用
 
-`AIAssetRecord` 与会话建立 cascade 关系，保存引用 ID、实际 MIME、尺寸及 `.externalStorage` Data。没有自建临时／持久资产目录、promotion owner 或 FileManager 回滚／扫描。列表、head 和历史查询不读取 blob；只有预览和图片工具消费读取 bytes。
+`asset` 以外键随会话级联删除，保存引用 ID、实际 MIME、尺寸和最后一列的图片 BLOB。没有自建临时／持久资产目录、promotion owner 或 FileManager 回滚／扫描。列表、head、历史和附件元数据查询不读取图片 BLOB；只有预览和图片工具消费读取 bytes。
 
-工具准备的 `AIStagedAsset` 私有暂存。第一次持久引用出现于 pendingCalls.output、历史 entry 或已提交队列时，资产 row 与引用在同一 context/save 插入；失败两者都回滚。后续 entry 复用该 row。成功 pending output 的资产可用于中断恢复，尚未提交工具调用的 staging 不成为可操作卡片。
+工具准备的 `AIStagedAsset` 私有暂存。第一次持久引用出现于 pendingCalls.output、历史 entry 或已提交队列时，资产行与引用在同一事务插入；失败两者都回滚。后续 entry 复用该 row。成功 pending output 的资产可用于中断恢复，尚未提交工具调用的 staging 不成为可操作卡片。
 
 当前封面复制返回 attachment+bytes 的独立 staged 值；所有未发送图片附件在内存暂存，发送时随队列原子保存，不受工具终止清理影响。显式 Add 每次生成新的 occurrence UUID，按顺序保存；移除一个 chip 只移除该 occurrence，资产保留到会话 cascade。用户实际封面独立复制到 UserDataStore，删除会话不撤销它。
 
@@ -104,7 +104,7 @@ AI 会话与附件只在本机 SwiftData，不进 CloudKit；模块移动继续�
 
 listed/unlisted 会话采用同一删除入口。实际业务应用或批注 Done 已进入保存时拒绝删除并显示 busy；这段生命周期包含资产读取、真实写入。删除同步关闭新 owner 命令，等待发送提交，停止并等待运行器、工具、持久 tail 结束，再一次事务删除会话及 cascade rows。
 
-数据库删除失败回滚，保留整个 owner、草稿及资产；会话保持停止，重新开放用户操作并显示错误。不自动恢复模型请求，不做应用文件系统清理，也不声称 framework 外部 blob 在某一瞬间物理擦除。
+数据库删除失败回滚，保留整个 owner、草稿及资产。会话保持停止，重新开放用户操作并显示错误。不自动恢复模型请求，不做应用文件系统清理。删除提交后尝试增量回收 SQLite 页，再执行截断 WAL 的检查点，以便存储统计当次反映回收。回收或检查点失败时，已提交的删除仍有效。物理擦除时刻不保证。
 
 ### 图片、来源与网络
 
@@ -142,4 +142,4 @@ canonical 结果保存原始 scopeRef 和提案内容；本次复核读取棚架
 
 Agent 存储提供每页最多50条的前后 keyset 查询，按会话、递增 sequence 和稳定消息身份保存。运行输入按预算加载。页面首次读取最近50条，按需向前加载50条，使用惰性列表渲染。从搜索结果打开时读取以命中消息结尾的一页及其后一页，形成历史窗口：上方继续向前加载，下方“加载较新消息”向后读取50条；窗口未到最新时运行器提交的新条目只更新已在窗口内的记录、不插入，流式输出也不显示在窗口末尾，“回到底部”或发送新消息时换回最新一页。会话列表本身尚未分页，主动加载的旧历史不自动回收，长会话内存仍需实测。
 
-每条历史记录保存一份 `searchText`：user 消息只取 `userText`；assistant 消息没有任何 `tool-call` 部分时取文字部分与 `content.value`，不检查 finality、outcome 或 finishReason，带有工具调用时整条消息的搜索文字为空。reasoning 部分和 tool/system 消息不参与。已保存的无工具调用中断正文、被后续 steering 回答移入过程的较早正文仍可搜索；尚未消费的队列和未提交的流式投影没有搜索记录，附件上下文展开也不进入 `userText`。对话搜索用 SwiftData `localizedStandardContains` 查询该列，只保留已列出会话中每个会话最新的命中记录；标题匹配独立处理。当前按命中 sequence 加载窗口、按整轮居中与高亮，不自动展开隐藏的命中，详见[当前语料与定位](../design/ai.md#对话搜索的当前语料与定位)。这些行为本次只记录，语料与定位调整留待后续讨论。附件独立存储、正文/工具输出按工具上限保存。UI渲染快照与SDK临时投影不成为第二份可编辑历史。发送窗口、完整历史、摘要检查点用途不同，数据库分页不能删历史。
+每条历史记录保存一份 `searchText`：user 消息只取 `userText`；assistant 消息没有任何 `tool-call` 部分时取文字部分与 `content.value`，不检查 finality、outcome 或 finishReason，带有工具调用时整条消息的搜索文字为空。reasoning 部分和 tool/system 消息不参与。已保存的无工具调用中断正文、被后续 steering 回答移入过程的较早正文仍可搜索；尚未消费的队列和未提交的流式投影没有搜索记录，附件上下文展开也不进入 `userText`。对话搜索通过注册的 SQLite 函数调用 Foundation `localizedStandardContains` 查询该列，只保留已列出会话中每个会话最新的命中记录；标题匹配独立处理。当前按命中 sequence 加载窗口、按整轮居中与高亮，不自动展开隐藏的命中，详见[当前语料与定位](../design/ai.md#对话搜索的当前语料与定位)。这些行为本次只记录，语料与定位调整留待后续讨论。附件独立存储、正文/工具输出按工具上限保存。UI渲染快照与SDK临时投影不成为第二份可编辑历史。发送窗口、完整历史、摘要检查点用途不同，数据库分页不能删历史。

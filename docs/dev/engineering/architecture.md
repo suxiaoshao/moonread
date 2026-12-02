@@ -4,7 +4,7 @@
 
 ## 平台与职责
 
-首个平台是 iOS，后续可能增加 Android。每条业务规则有一个明确归属方，按语义、数据权威与平台依赖选择 Rust 或 Swift，见下方规则归属表；Swift 同时负责 iOS 界面、原生排版和平台适配。当前通过 `MoonreadCoreBindings` 的 UniFFI 接口连接；#270 的 Swift GRDB 池是正文、索引、任务和用户阅读数据的本机权威。发布版 SwiftData 的阅读库只作为迁入源，禁止保存和旧 CloudKit 镜像。
+首个平台是 iOS，后续可能增加 Android。每条业务规则有一个明确归属方，按语义、数据权威与平台依赖选择 Rust 或 Swift，见下方规则归属表；Swift 同时负责 iOS 界面、原生排版和平台适配。当前通过 `MoonreadCoreBindings` 的 UniFFI 接口连接；#270 的 Swift GRDB 池是正文、索引、任务和用户阅读数据的本机权威。1.6 的阅读 SwiftData 库与 1.9–1.11 的 AI SwiftData 库只作为一次性只读迁入源，迁入期间禁用保存与 CloudKit 镜像。
 
 | 部分 | 当前实现与职责 |
 | --- | --- |
@@ -16,12 +16,12 @@
 | 页面状态 | `Library/LibraryModel/LibraryModel.swift` 与领域扩展保存书架和文件任务；`App/AppShellModel.swift` 保存各标签导航栈、搜索和唯一设置会话（任务路径、配色草稿与预览）；`MoonreadReader/Session/ReaderSession/ReaderSession.swift` 与同类型领域扩展保存现有阅读会话状态与任务 |
 | SwiftUI 页面 | `Library/Browsing/LibraryView.swift`、`MoonreadReader/UI/ReaderScreen/ReaderPage.swift`、`MoonreadReader/UI/Presentation/ReaderLibrarySheet.swift` / `ReaderSearchContent.swift` / `NoteEditor.swift`：书架、阅读、工具面板与编辑器呈现 |
 | 原生正文 | `MoonreadReader/Rendering/ReadingView.swift` 适配原 UIKit 控制器，`ReadingPagination.swift` / `ReadingTextDecorations.swift` 使用 TextKit 1；`MoonreadReader/Rendering/Text/TextCoordinates.swift` 映射 UTF-8 / UTF-16，处理局部滚动、分页与选字 |
-| Swift AI | Providers / Agent / Data / Tools / UI 分层；Swift AI SDK 承担协议与工具循环，本机 SwiftData 保存对话；读取工具经 AppDataService 读取不可变投影，书目匹配由 Swift LibraryQueryRules 统一 |
+| Swift AI | Providers / Agent / Data / Tools / UI 分层；Swift AI SDK 承担协议与工具循环，本机 GRDB 库 `ai-conversations.sqlite` 保存对话；读取工具经 AppDataService 读取不可变投影，书目匹配由 Swift LibraryQueryRules 统一 |
 | 后续平台 | Android 可复用 Rust 正文与计算核心；不预先增加平台依赖 |
 
 依赖及版本以[根 Cargo.toml](../../../Cargo.toml)、[核心 Cargo.toml](../../../crates/moonread-core/Cargo.toml)和[锁文件](../../../Cargo.lock)为准。当前单书正文搜索直接使用 Rust `regex`，不启动 `rg` 子进程，也未采用 `grep-searcher`。具体搜索语法和限额见[阅读工具](../reader/tools.md#搜索先找到上下文再决定跳转)。
 
-TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift 只持有邻近正文，不一次布局整本；是否迁移 TextKit 2 取决于实际排版、选区和性能需要。Rust 不承担 iOS 字体度量。用户阅读数据由 Swift 的 GRDB 用户库持久化；AI 会话使用独立的本机 SwiftData。
+TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift 只持有邻近正文，不一次布局整本；是否迁移 TextKit 2 取决于实际排版、选区和性能需要。Rust 不承担 iOS 字体度量。用户阅读数据由 Swift 的 GRDB 用户库持久化；AI 会话使用独立的本机 GRDB 库，不分账户、不同步。
 
 ## 规则归属表
 
@@ -70,6 +70,7 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 | 标签选择页的浏览分组与顺序 | Swift [BookTagCategories.swift](../../../ios/Packages/MoonreadLibrary/Sources/MoonreadLibrary/BookTagCategories.swift) | 原词查随包词表，按标签使用本数和拼音分组排序。计数复用选项查询，两种入口共享展示规则，查询与存储仍使用原词 | 仅展示，不写用户数据 |
 | AI 工具输入/schema/输出契约与执行 | Swift `MoonreadAI/Tools/Reading/AIReadingToolContracts.swift` / `AIReadingTools.swift` | 工具和引用解析在包内，App 通过 `AIReadingAccess` 注入读取及正文准备能力；引用、SHA、范围与搜索仍调用既有 owner | 单一执行 actor |
 | AI 会话标题 | Swift `MoonreadAI/Data/AIConversationTitle.swift` 与 `AIRepository` | 纯规则处理临时题名、模型结果和旧书名条件。仓储事务拥有拟题资格和名称写入，运行时只在提交首轮终态后发布一次事件，`AIService` 发送独立短请求并投影保存结果 | 手动名称锁定，排序时间沿用消息写入 |
+| AI 会话库版本、一次性迁入与旧库清理 | Swift [AIConversationDatabase](../../../ios/Packages/MoonreadAI/Sources/MoonreadAI/Data/AIConversationDatabase.swift) 与 [AIConversationLegacyImport](../../../ios/Packages/MoonreadAI/Sources/MoonreadAI/Data/Legacy/AIConversationLegacyImport.swift) | 首次进入 AI 时只读分页迁入。GRDB 在同一 IMMEDIATE 事务内检查完成标记并提交数据和标记。失败保留旧库可重试，提交后清理旧库 | 不分账户、不进入阅读备份，不支持降级 |
 | AI 对话筛选建议 | 包内 `AIBookFilterContracts`、`AIBookFilterResolution` 和 `AIReadingTools`，由 `AICommittedResultDecoder` 恢复 | 候选与手动筛选同源，复用 `BookSearchConfiguration` 校验与查询。建议随成功工具结果保存，用户点击才打开独立搜索。书架 ID 与歧义选择留在本机 | 搜索、排序与虚拟书架由原领域持有 |
 | AI 对话固定书单 | 包内 `AIBookFilterContracts`、`AIReadingReferences`，由 `AICommittedResultDecoder` 恢复 | 现有文件与正式正文身份同批解析，只补选中书目；本地封面缩略图、精简状态和引用随工具会话提交，模型仍只接收宿主核实的引用与书目名称。用相同解析检查当前是否可打开，保留历史快照 | 不写书库、不下载正文、共享详情路由与书目行 |
 | AI b: 引用协议 | Swift `MoonreadAI/Tools/Reading/AIReadingReferences.swift` | 工具协议只在 Swift；调用 Rust SHA 校验。外部字符串解码为书或文件引用，准备权限独立；共享准备由 AppDataService 持有，最后一个等待者释放工作 | 共享引用解析 |
@@ -196,7 +197,7 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 
 拆分保留现有类型、状态 owner 和 actor 隔离；SwiftUI 的 `@State` / `@FocusState` 留在原父视图，目录子视图只接收 Binding 和回调。UIKit 控制器跨文件扩展共用状态与方法时，仅将必要成员调整为模块内访问，其余保持 private，不增加 public API。原有 Sources UUID 与 target membership 保留，新增拆分文件显式加入应用 target。设置和统计按完整 View/model 类型移动，原有私有状态和 actor 标注保持；共享的页面与图表 helper 只在必要时由文件私有调整为模块内访问。
 
-`MoonreadApp` 在启动时解析 `LaunchEnvironment`，由 `AppDataServiceFactory` 用它选择普通、测试、截图或诊断配置。服务和视图接收同一份类型化配置。App 的 `SystemReadingPublication` 和换户接线保留原来的发布、撤销与重接观察顺序。`MoonreadData` 拥有唯一的 `DataSession`、GRDB 连接池、账户和引擎 lease、`ReaderIndex`、SQL 资源及关系结算规则。AI 书目引用、批注分组、系统来源查询以及 Spotlight 提交状态的读取与替换事务同样经 `ReaderIndex`。发布版 SwiftData 模型和只读库打开器保留在主 App，借由 `LegacyUserStore` 在原事务中分页递交字段。
+`MoonreadApp` 在启动时解析 `LaunchEnvironment`，由 `AppDataServiceFactory` 用它选择普通、测试、截图或诊断配置。服务和视图接收同一份类型化配置。App 的 `SystemReadingPublication` 和换户接线保留原来的发布、撤销与重接观察顺序。`MoonreadData` 拥有唯一的 `DataSession`、GRDB 连接池、账户和引擎 lease、`ReaderIndex`、SQL 资源及关系结算规则。AI 书目引用、批注分组、系统来源查询以及 Spotlight 提交状态的读取与替换事务同样经 `ReaderIndex`。发布版阅读 SwiftData 模型和只读库打开器保留在主 App，借由 `LegacyUserStore` 在原事务中分页递交字段。AI 的冻结模型和只读迁入器位于 `MoonreadAI/Data/Legacy`。
 
 `MoonreadLibrary` 包含目录及最近阅读、书架首页、列表和网格、文件任务界面、索引面板、搜索和虚拟书架、书架管理、作者页、书籍详情及资料交换。App 注入账户变化、文件授权、覆盖读取、封面与跨功能导航。索引队列和资料交换记录由 `MoonreadData` 持久化。
 
@@ -237,7 +238,7 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 
 当前表、schema 版本、文件位置、目录授权与首帧快照统一列在[当前实际存储](../data/README.md#当前实际存储)，不在多份文档重复维护表清单。
 
-Swift 关系库是本机用户数据权威；旧阅读 SwiftData 库仅以只读方式迁入。旧 ReaderQuery 和 TEMP 已退场，页面、AI 批注、数据管理与备份均读新用户表。所有书架是统一真实目录：云端 TXT 与目录结构交给 iCloud Documents，用户可从系统文件工具直接整理；CloudKit 只同步阅读数据与配色方案，不镜像书架文件清单或原文。运行中的 SQLite 不放进云文件夹。职责与冲突规则见[同步设计](../data/sync.md)。
+Swift 关系库是本机用户数据权威；旧阅读库与旧对话库的 SwiftData 文件仅以只读方式迁入。旧 ReaderQuery 和 TEMP 已退场，页面、AI 批注、数据管理与备份均读新用户表。所有书架是统一真实目录：云端 TXT 与目录结构交给 iCloud Documents，用户可从系统文件工具直接整理；CloudKit 只同步阅读数据与配色方案，不镜像书架文件清单或原文。运行中的 SQLite 不放进云文件夹。职责与冲突规则见[同步设计](../data/sync.md)。
 
 ## 持久化演进与发布兼容
 
@@ -257,7 +258,7 @@ AI 连接、共享授权、用途默认值逐条解码，失败条目跳过并�
 
 1.6 的最近打开复用既有 UserValue v1 envelope 和 LWW，新增可缺省的 `opened/<reading-key>` 值（JSON Int64 毫秒）；缺失不伪造，排序回退已发布 1.5 的位置时间。既有 SwiftData 模型、CloudKit schema、位置和备份容器格式不变；完整备份包含此值，pending 晋升和按书删除沿原入口处理。旧版可保留未知键，1.6 能读取原有 1.5 数据；没有开发中间态迁移。
 
-已发布的 SwiftData 模型按其发布版本识别。第一次修改仍在使用的无版本库时引入 `VersionedSchema`、`SchemaMigrationPlan` 与旧库升级测试。AI 会话库以 1.9 发布库的四个实体为 V1，V2 仅增加会话的可空拟题资格，采用 lightweight stage。此后为每个发布过的 schema 保留独立版本。CloudKit 生产 schema 只增加字段/记录类型，不删改既有类型及字段语义。UserDefaults/Keychain 的键名与凭据编码属于数据契约，变更需迁移且不得落入日志。阅读事实 payload 由 Rust 类型化校验，其他同步 payload 由 Swift 校验；Swift 存储边界按作用域隔离未知内容，不能靠 JSON 字段保留代替 LWW 并发设计；详见同步专题。
+1.12 的 AI 会话库采用 GRDB，初始 `user_version = 1`。版本 0 只接收空库，超出支持版本时原样保留。SwiftData V1 和 V2 保留发布实体供只读迁入，迁入事务成功提交后删除旧库。后续每次发布结构变更保留独立版本与逐步迁移测试。CloudKit 生产 schema 只增加字段/记录类型，不删改既有类型及字段语义。UserDefaults/Keychain 的键名与凭据编码属于数据契约，变更需迁移且不得落入日志。阅读事实 payload 由 Rust 类型化校验，其他同步 payload 由 Swift 校验；Swift 存储边界按作用域隔离未知内容，不能靠 JSON 字段保留代替 LWW 并发设计；详见同步专题。
 
 重置仅限当轮明确授权的开发数据，不是发布后错误恢复方式；不得删除用户的外部或 iCloud 小说原件。上述约定不改变[iOS 版本和 API 兼容策略](ios-support.md)。
 

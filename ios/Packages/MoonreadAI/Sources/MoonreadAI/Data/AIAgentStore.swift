@@ -1,33 +1,6 @@
 import AISDKProvider
 import AISDKProviderUtils
 import Foundation
-import SwiftData
-
-@Model final class AIAgentHeadRecord {
-    var conversationID: String
-    var payload: Data
-    var session: AIConversationRecord?
-    init(_ id: String, _ head: AIAgentHead, session: AIConversationRecord) throws {
-        conversationID = id
-        payload = try JSONEncoder().encode(head)
-        self.session = session
-    }
-}
-@Model final class AIAgentEntryRecord {
-    var conversationID: String
-    var sequence: Int
-    var payload: Data
-    /// The message text a person reads in the conversation; empty for process entries.
-    var searchText: String
-    var session: AIConversationRecord?
-    init(_ id: String, _ entry: AIAgentEntry, session: AIConversationRecord) throws {
-        conversationID = id
-        sequence = entry.sequence
-        payload = try JSONEncoder().encode(entry)
-        searchText = entry.searchableText
-        self.session = session
-    }
-}
 
 /// A concrete session store handle; every write goes to the same repository actor.
 public struct AIAgentStore: Sendable {

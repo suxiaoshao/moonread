@@ -56,7 +56,12 @@ extension AppDataService {
                 return (.work, nil)
             }
             if isInside(url, documents) { return (.other, .shelf) }
-            if url.lastPathComponent.hasPrefix("ai-conversations.store") || url.pathComponents.contains("AIImages") {
+            if StorageDatabaseFiles.matches(url.lastPathComponent, base: "ai-conversations.sqlite")
+                || StorageDatabaseFiles.matches(url.lastPathComponent, base: "ai-conversations.store")
+                || url.pathComponents.contains(where: {
+                    [".ai-conversations.store_SUPPORT", ".ai-conversations_SUPPORT", "AIImages"].contains($0)
+                })
+            {
                 return (.other, .conversations)
             }
             if url.pathComponents.contains("ReaderFonts") { return (.other, .fonts) }
