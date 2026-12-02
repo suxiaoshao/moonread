@@ -1,6 +1,5 @@
 import Foundation
 import MoonreadCoreBindings
-import MoonreadData
 import MoonreadDataTypes
 import MoonreadDesign
 import SwiftUI

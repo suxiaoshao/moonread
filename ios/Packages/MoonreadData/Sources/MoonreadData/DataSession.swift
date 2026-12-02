@@ -31,11 +31,6 @@ public struct DataLayout: Sendable {
     public func staging(_ scope: DataScope) throws -> URL { try directory(scope).appending(path: "staging", directoryHint: .isDirectory) }
 }
 
-public struct DataSessionLease: Equatable, Sendable {
-    public let scope: DataScope
-    fileprivate let identity: UUID
-}
-
 /// Network permission for one engine instance. Re-enabling an account must
 /// never make an older engine's callbacks valid again.
 struct DataCloudLease: Equatable, Sendable {

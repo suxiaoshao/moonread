@@ -1,5 +1,6 @@
 import AVFoundation
 import MoonreadCoreBindings
+import MoonreadDataTypes
 import Synchronization
 import UIKit
 import XCTest

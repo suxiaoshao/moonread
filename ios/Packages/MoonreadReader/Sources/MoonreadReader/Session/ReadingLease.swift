@@ -1,5 +1,5 @@
 import Foundation
-import MoonreadData
+import MoonreadDataTypes
 
 /// Kept by the reader until all of its asynchronous work has released it.
 /// Merely hiding the view (for settings, for example) does not end this lease.

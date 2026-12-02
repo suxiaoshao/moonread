@@ -1,5 +1,4 @@
 import MoonreadCoreBindings
-import MoonreadDataTypes
 
 /// Progress uses the byte offset and length of the same normalized UTF-8 body.
 public enum ReadingProgress {

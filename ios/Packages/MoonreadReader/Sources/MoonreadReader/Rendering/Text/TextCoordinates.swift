@@ -1,6 +1,6 @@
 import Foundation
 import MoonreadCoreBindings
-import MoonreadData
+import MoonreadDataTypes
 
 /// The two sides of a deleted source interval share a display boundary.
 enum TextAffinity { case upstream, downstream }

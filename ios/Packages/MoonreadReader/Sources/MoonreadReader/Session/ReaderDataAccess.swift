@@ -1,6 +1,5 @@
 import Foundation
 import MoonreadCoreBindings
-import MoonreadData
 import MoonreadDataTypes
 import UIKit
 
@@ -30,14 +29,14 @@ public protocol ReaderDataAccess: Actor {
     func displayTextRange(_ id: String, start: UInt64, end: UInt64, indent: ReadingIndent) async throws -> TextRange
     func paragraph(_ id: String, at offset: UInt64) throws -> TextRange
     func location(_ id: String, percentage: Double) async throws -> ReadingLocation
-    func search(_ id: String, query: String, regex: Bool, caseSensitive: Bool, range: SearchRange?) async throws -> SearchJob
+    func search(_ id: String, query: String, regex: Bool, caseSensitive: Bool, range: SearchRange?) async throws -> any ReadingSearchJob
 
     func chapter(bookID: String, offset: UInt64) async throws -> ChapterInfo?
     func adjacentChapter(_ id: String, offset: UInt64, forward: Bool) async throws -> ChapterInfo?
-    func rebuildChapters(_ id: String) throws -> ChapterRebuild
-    func advanceRebuild(_ job: ChapterRebuild) throws -> ChapterRebuildProgress
-    func rebuildPreview(_ job: ChapterRebuild) throws -> [ChapterInfo]
-    func applyRebuild(_ job: ChapterRebuild) throws
+    func rebuildChapters(_ id: String) throws -> any ChapterRebuildJob
+    func advanceRebuild(_ job: any ChapterRebuildJob) throws -> ChapterRebuildProgress
+    func rebuildPreview(_ job: any ChapterRebuildJob) throws -> [ChapterInfo]
+    func applyRebuild(_ job: any ChapterRebuildJob) throws
     func chapterStructure(_ id: String) async throws -> ChapterOutline
     func observeChapterCoverage(_ id: String, receive: @escaping @MainActor @Sendable (Result<ChapterOutline?, Error>) -> Void) async throws
     func correctChapter(_ id: String, offset: UInt64, title: String, level: UInt32, excluded: Bool) async throws

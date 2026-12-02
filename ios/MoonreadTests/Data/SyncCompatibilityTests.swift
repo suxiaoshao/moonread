@@ -1,5 +1,6 @@
 import CryptoKit
 import GRDB
+import MoonreadDataTypes
 import MoonreadLibrary
 import SwiftData
 import SwiftUI
@@ -113,8 +114,8 @@ final class SyncCompatibilityTests: UserDataFixture {
     // S487: 未知批注头阻止当前作用域压缩/写入，旧客户端不得吞未来编辑。
     func testSyncUnknownAnnotationHeadsBlockCompactionAndAllMutations() async throws {
         let base = candidate("base", content: content("visible before future"))
-        var futureHead = candidate("future", parents: ["base"], content: content("future"))
-        futureHead.relatedMarks = ["related"]
+        let futureHead = AnnotationCandidate(
+            id: "future", ancestors: ["base"], content: content("future"), created: 1, bookmark: false, relatedMarks: ["related"])
         let original = try UserSyncJSON.encode(futureHead, envelope: true)
         for future in [
             try syncJSON(original) { $0["v"] = 2 },

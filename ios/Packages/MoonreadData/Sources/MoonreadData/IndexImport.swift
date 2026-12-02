@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import MoonreadCoreBindings
+import MoonreadDataTypes
 
 public final class ImportControl: @unchecked Sendable {
     public let id: String

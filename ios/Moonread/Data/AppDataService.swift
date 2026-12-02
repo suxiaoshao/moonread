@@ -639,10 +639,10 @@ actor AppDataService: ReaderDataAccess {
         try index.restoreChapterCorrections(bookID: id, device: userDevice, now: { userValueClock })
         dataChanged()
     }
-    func rebuildChapters(_ id: String) throws -> ChapterRebuild { try indexStore().rebuildChapters(bookId: id) }
-    func advanceRebuild(_ job: ChapterRebuild) throws -> ChapterRebuildProgress { try job.nextBatch() }
-    func rebuildPreview(_ job: ChapterRebuild) throws -> [ChapterInfo] { try job.preview() }
-    func applyRebuild(_ job: ChapterRebuild) throws {
+    func rebuildChapters(_ id: String) throws -> any ChapterRebuildJob { try indexStore().rebuildChapters(bookId: id) }
+    func advanceRebuild(_ job: any ChapterRebuildJob) throws -> ChapterRebuildProgress { try job.nextBatch() }
+    func rebuildPreview(_ job: any ChapterRebuildJob) throws -> [ChapterInfo] { try job.preview() }
+    func applyRebuild(_ job: any ChapterRebuildJob) throws {
         try job.apply()
         dataChanged()
     }
@@ -780,7 +780,9 @@ actor AppDataService: ReaderDataAccess {
     func deleteMarks(_ ids: [String], deleted: Bool, expected: NoteCandidates? = nil) async throws {
         try await userDeleteMarks(ids, deleted: deleted, expected: expected)
     }
-    func search(_ id: String, query: String, regex: Bool, caseSensitive: Bool, range: SearchRange? = nil) async throws -> SearchJob {
+    func search(_ id: String, query: String, regex: Bool, caseSensitive: Bool, range: SearchRange? = nil) async throws
+        -> any ReadingSearchJob
+    {
         try await fixedReaderRead {
             try $0.startSearch(bookId: id, query: query, regularExpression: regex, caseSensitive: caseSensitive, range: range)
         }

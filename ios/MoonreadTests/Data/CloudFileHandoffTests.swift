@@ -1,4 +1,5 @@
 import MoonreadCoreBindings
+import MoonreadDataTypes
 import Observation
 import SQLite3
 import SwiftData
