@@ -44,7 +44,7 @@ final class BookCoverReaderIntegrationTests: ReaderIntegrationFixture {
         let core = try makeReaderIndexFixture(at: root)
         let service = AppDataService(core: core)
         let book = try core.prepareSample()
-        let base = try await service.details(bookID: book.id).metadata
+        let base = try await service.metadata.details(bookID: book.id).metadata
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
@@ -62,53 +62,53 @@ final class BookCoverReaderIntegrationTests: ReaderIntegrationFixture {
             }
         }
         do {
-            _ = try await service.makeCover(Data("invalid image".utf8))
+            _ = try await service.metadata.makeCover(Data("invalid image".utf8))
             XCTFail("invalid cover accepted")
         } catch {}
-        let draft = try await service.makeCover(data)
-        let draftReadout = try await service.coverURL(draft)
+        let draft = try await service.metadata.makeCover(data)
+        let draftReadout = try await service.metadata.coverURL(draft)
         XCTAssertFalse(
             FileManager.default.fileExists(atPath: draftReadout.path), "Selection stays a draft until Save")
         var edited = base
         edited.cover = draft
-        try await service.saveMetadata(base: base, edited: edited)
-        let persisted = try await service.details(bookID: book.id).metadata
+        try await service.metadata.saveMetadata(base: base, edited: edited)
+        let persisted = try await service.metadata.details(bookID: book.id).metadata
         let cover = try XCTUnwrap(persisted.cover)
         XCTAssertNotEqual(cover.id, draft.id)
         XCTAssertEqual(cover.sha256, draft.sha256)
-        let url = try await service.coverURL(cover)
+        let url = try await service.metadata.coverURL(cover)
         defer { try? FileManager.default.removeItem(at: url) }
-        var cache = AppDataService.PreviewCoverCache()
-        var candidates = AppDataService.PreviewCoverCandidates()
+        var cache = BookMetadataCoordinator.PreviewCoverCache()
+        var candidates = BookMetadataCoordinator.PreviewCoverCandidates()
         var reuseDrafts: [URL] = []
         defer { for draft in reuseDrafts { try? FileManager.default.removeItem(at: draft) } }
-        let repeatedCover = try await service.importedCover(
+        let repeatedCover = try await service.metadata.importedCover(
             path: "input", base: cover, cache: &cache,
             candidates: &candidates, read: { data }, drafts: &reuseDrafts)
         XCTAssertEqual(repeatedCover, cover, "Equivalent imported pixels must keep the existing asset ID")
-        let exportedBytes = try await service.coverBytes(cover)
-        let unchangedCover = try await service.importedCover(
+        let exportedBytes = try await service.metadata.coverBytes(cover)
+        let unchangedCover = try await service.metadata.importedCover(
             path: "exported", base: cover, cache: &cache,
             candidates: &candidates, read: { exportedBytes }, drafts: &reuseDrafts)
         XCTAssertEqual(unchangedCover, cover, "An exported JPEG must reuse the saved asset without recompression")
-        let persistedCover = try await service.coverImage(cover, pixels: 321)
+        let persistedCover = try await service.metadata.coverImage(cover, pixels: 321)
         XCTAssertNotNil(persistedCover)
-        async let first = service.coverImage(cover, pixels: 321)
-        async let second = service.coverImage(cover, pixels: 321)
+        async let first = service.metadata.coverImage(cover, pixels: 321)
+        async let second = service.metadata.coverImage(cover, pixels: 321)
         let images = try await (first, second)
         XCTAssertTrue(images.0 === images.1)
         XCTAssertTrue(images.0 === persistedCover)
-        let exact = try await service.coverImage(cover, pixels: 80, exactSize: true)
+        let exact = try await service.metadata.coverImage(cover, pixels: 80, exactSize: true)
         XCTAssertLessThanOrEqual(try XCTUnwrap(exact?.cgImage).width, 80)
         XCTAssertLessThanOrEqual(try XCTUnwrap(exact?.cgImage).height, 80)
-        let cancelled = try await service.makeCover(data)
-        await service.discardCoverDraft(cancelled)
-        let discarded = try await service.coverImage(cancelled, pixels: 123)
+        let cancelled = try await service.metadata.makeCover(data)
+        await service.metadata.discardCoverDraft(cancelled)
+        let discarded = try await service.metadata.coverImage(cancelled, pixels: 123)
         XCTAssertNil(discarded)
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
         var removed = persisted
         removed.cover = nil
-        try await service.saveMetadata(base: persisted, edited: removed)
+        try await service.metadata.saveMetadata(base: persisted, edited: removed)
         XCTAssertFalse(FileManager.default.fileExists(atPath: url.path), "Removing the last reference reclaims the materialized copy")
     }
 }
@@ -178,15 +178,15 @@ final class BookCoverUserDataTests: UserDataFixture {
                 UIColor.systemTeal.setFill()
                 context.fill(CGRect(x: 0, y: 0, width: 80, height: 120))
             }
-            let draft = try await service.makeCover(png)
-            let base = try await service.details(bookID: book.id).metadata
+            let draft = try await service.metadata.makeCover(png)
+            let base = try await service.metadata.details(bookID: book.id).metadata
             var edited = base
             edited.cover = draft
-            try await service.saveMetadata(base: base, edited: edited)
-            let persisted = try await service.details(bookID: book.id).metadata
+            try await service.metadata.saveMetadata(base: base, edited: edited)
+            let persisted = try await service.metadata.details(bookID: book.id).metadata
             let cover = try XCTUnwrap(persisted.cover)
             let loader = CoverImageLoader { asset, pixels in
-                try await service.coverImage(asset, pixels: pixels)
+                try await service.metadata.coverImage(asset, pixels: pixels)
             }
             let first = loader.subscribe(cover, pixels: 600)
             await awaitState { first.presentation.phase == .ready }

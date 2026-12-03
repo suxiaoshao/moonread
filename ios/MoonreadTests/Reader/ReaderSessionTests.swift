@@ -41,7 +41,7 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
         let origin = UInt64("第一章 合成甲\n".utf8.count)
         let target = UInt64("第一章 合成甲\n春风吹过合成的书页。\n".utf8.count)
         let moved = origin + 3
-        try await service.writePosition(book.id, offset: origin, at: 100)
+        try await service.reader.writePosition(book.id, offset: origin, at: 100)
         try rows.seedPosition(book.fixtureSHA256, offset: target, time: 200, token: "backup")
 
         let session = ReaderSession(service: service)
@@ -60,7 +60,7 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
         session.beganReadingInteraction()
         session.moved(to: moved, settled: true, userInitiated: false)
         await session.saveTask?.value
-        let saved = try await service.snapshot(book.id)
+        let saved = try await service.reader.snapshot(book.id)
         XCTAssertEqual(saved.book.positionUtf8, moved)
         let context = try await service.reader.readingResumeContext(book.id, currentOffset: moved)
         guard case .none = context else { return XCTFail("The latest winner is now the local save") }
@@ -73,7 +73,7 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
         XCTAssertFalse(accepted)
         XCTAssertEqual(session.history.entries.map(\.offsetUtf8), [origin, previewTarget])
         await session.saveTask?.value
-        let reached = try await service.snapshot(book.id)
+        let reached = try await service.reader.snapshot(book.id)
         XCTAssertEqual(reached.book.positionUtf8, target)
         await session.leave().value
     }
@@ -88,7 +88,7 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
         let origin = UInt64("第一章 合成甲\n".utf8.count)
         let target = UInt64("第一章 合成甲\n春风吹过合成的书页。\n".utf8.count)
         let beyond = target + 3
-        try await service.writePosition(book.id, offset: origin, at: 100)
+        try await service.reader.writePosition(book.id, offset: origin, at: 100)
         try rows.seedPosition(book.fixtureSHA256, offset: target, time: 200, token: "remote")
         let session = ReaderSession(service: service)
         await session.open(.book(book.id))
@@ -101,7 +101,7 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
         await session.continueReading()
         XCTAssertNil(session.continuation)
         XCTAssertNil(session.browseOrigin)
-        let saved = try await service.snapshot(book.id)
+        let saved = try await service.reader.snapshot(book.id)
         XCTAssertEqual(saved.book.positionUtf8, beyond)
         await session.leave().value
     }
@@ -116,7 +116,7 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
         let origin = UInt64("第一章 合成甲\n".utf8.count)
         let target = UInt64("第一章 合成甲\n春风吹过合成的书页。\n".utf8.count)
         let sha = book.fixtureSHA256
-        try await service.writePosition(book.id, offset: origin, at: 100)
+        try await service.reader.writePosition(book.id, offset: origin, at: 100)
         try rows.seedPosition(sha, offset: target, time: 200, token: "remote")
         let session = ReaderSession(service: service)
         await session.open(.book(book.id))
@@ -164,13 +164,13 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
         let gate = SourceReadinessGate(entered: accepted)
         session.saveTask = Task {
             await gate.wait()
-            try? await service.savePosition(bookID: book.id, offset: origin)
+            try? await service.reader.savePosition(bookID: book.id, offset: origin)
         }
         await fulfillment(of: [accepted], timeout: 2)
         session.browse(to: target)
         await awaitState { !session.navigating }
         XCTAssertEqual(session.browseOrigin, origin)
-        let preview = try await service.snapshot(book.id)
+        let preview = try await service.reader.snapshot(book.id)
         XCTAssertEqual(preview.book.positionUtf8, origin)
         XCTAssertEqual(session.history.entries.filter { session.history.isSelected($0.id) }.count, 1)
         await session.returnFromBrowse()
@@ -205,7 +205,7 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
         await awaitState { !previewOnly.navigating }
         previewOnly.moved(to: 9, settled: true)
         await previewOnly.leave().value
-        let untouched = try await service.snapshot(other.id)
+        let untouched = try await service.reader.snapshot(other.id)
         XCTAssertFalse(untouched.hasStarted, "A preview-only visit must not create a formal reading timestamp")
     }
 
@@ -280,7 +280,7 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
         defer { try? FileManager.default.removeItem(at: root) }
         let service = AppDataService(core: try makeReaderIndexFixture(at: root))
         let before = service.importer.readingChangeRevision("book")
-        await service.importer.readingChanged("book", on: service)
+        await service.importer.readingChanged("book")
         try await service.importer.waitForChange("book", after: before, timeout: .seconds(5))
         let revision = service.importer.readingChangeRevision("book")
         let a = Task { try await service.importer.waitForChange("book", after: revision, timeout: .seconds(5)) }
@@ -295,7 +295,7 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
         } catch is CancellationError {}
         let one = service.importer.readingWaiterCount("book")
         XCTAssertEqual(one, 1)
-        await service.importer.readingChanged("book", on: service)
+        await service.importer.readingChanged("book")
         try await b.value
         let remaining = service.importer.readingWaiterCount("book")
         XCTAssertEqual(remaining, 0)
@@ -356,7 +356,7 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
                 report(0.25)
                 await gate.wait()
                 report(0.9)
-                return try await service.openReading(book.id)
+                return try await service.reader.openReading(book.id)
             })
         let work = Task { await session.open(opening.target, request: opening) }
         await fulfillment(of: [entered], timeout: 2)
@@ -399,7 +399,7 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
         let service = AppDataService(core: core, libraryDirectory: root)
         try await service.shelf.prepareLibrary()
         try await service.shelf.refreshLibrary()
-        let entries = try await service.libraryEntries(LibraryLocation(shelfID: "builtin"))
+        let entries = try await service.scopedReads.libraryEntries(LibraryLocation(shelfID: "builtin"))
         let location = try core.sourceFileLocation(fileId: entries[0].id)
         XCTAssertTrue(try core.setSourceFileAvailability(file: location, needsDownload: true))
         let published = expectation(description: "Available index is published before preparation returns")
@@ -409,17 +409,17 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
             published.fulfill()
         }
         defer { NotificationCenter.default.removeObserver(token) }
-        try await service.prepareSourceFile(entries[0].source)
+        try await service.reader.prepareSourceFile(entries[0].source)
         await fulfillment(of: [published], timeout: 0)
         XCTAssertFalse(try core.sourceFileSnapshots(fileId: entries[0].id).first?.needsDownload ?? false)
-        try await service.prepareSourceFile(entries[0].source)  // No change, no second publication.
+        try await service.reader.prepareSourceFile(entries[0].source)  // No change, no second publication.
         XCTAssertTrue(try core.sourceFiles(shelfId: "builtin").allSatisfy { $0.bookId == nil })
-        let recents = try await service.recentLibrary(3)
+        let recents = try await service.scopedReads.recentLibrary(3)
         XCTAssertTrue(recents.isEmpty)
         XCTAssertTrue(try core.setSourceFileAvailability(file: location, needsDownload: true))
         try FileManager.default.removeItem(at: root.appendingPathComponent(entries[0].name))
         do {
-            try await service.prepareSourceFile(entries[0].source)
+            try await service.reader.prepareSourceFile(entries[0].source)
             XCTFail("Missing originals must fail on the shelf before opening a reader")
         } catch {}
         XCTAssertTrue(try core.sourceFileSnapshots(fileId: entries[0].id).first?.needsDownload ?? false)
@@ -628,7 +628,7 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
         session.surface = .body(SourceAnchor(preview))
         session.browseState = .preview(.init(origin: original, viewport: nil, target: preview, focus: nil, history: session.history))
         session.selectionStart = original
-        let mark = try await service.annotate(book.id, start: 0, end: original)
+        let mark = try await service.reader.annotate(book.id, start: 0, end: original)
         // This task has been requested but has not returned its editor yet.
         session.openAnnotation(mark.id)
         let saved = session.leave()
@@ -647,7 +647,7 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
         XCTAssertNil(session.selectionStart)
         XCTAssertNil(session.browseOrigin)
         XCTAssertNil(session.error)
-        let finalPosition = try await service.snapshot(book.id).book.positionUtf8
+        let finalPosition = try await service.reader.snapshot(book.id).book.positionUtf8
         XCTAssertEqual(finalPosition, original)
     }
 

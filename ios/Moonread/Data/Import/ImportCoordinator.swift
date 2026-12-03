@@ -7,6 +7,17 @@ import OSLog
 import Synchronization
 
 actor ImportCoordinator {
+    private nonisolated let executor = BlockingActorExecutor("moonread.data.import")
+    nonisolated var unownedExecutor: UnownedSerialExecutor { executor.asUnownedSerialExecutor() }
+
+    nonisolated let reads: ScopedReads
+    let userDataGate: UserDataWriteGate
+    private let events: LibraryIndexEvents
+    private let environment: LaunchEnvironment
+    private let restorations: RestorationHandle
+
+    private var scope: DataScopeAuthority { reads.scope }
+
     private struct WorkState {
         var jobs: [String: SourceImportWork] = [:]
         var automaticallyPaused: Set<String> = []
@@ -28,8 +39,7 @@ actor ImportCoordinator {
         var waiters: [String: [UUID: ChangeWaiter]] = [:]
     }
 
-    // Worker/lease/promotion changes use the facade's isolation for atomic
-    // read-check-write with cache and shelf operations. Waiters run independently.
+    // Source admission keeps registration, promotion and cache/shelf commits atomic.
     private nonisolated let work = Mutex(WorkState())
     private nonisolated let sourceAdmission = Mutex(())
 
@@ -39,12 +49,30 @@ actor ImportCoordinator {
         try sourceAdmission.withLock { _ in try operation() }
     }
     private nonisolated let changes = Mutex(Changes())
-    private nonisolated let scope: DataScopeAuthority
     private nonisolated let gate: ReadingWorkGate
 
-    init(scope: DataScopeAuthority, gate: ReadingWorkGate) {
-        self.scope = scope
+    init(
+        reads: ScopedReads, gate: ReadingWorkGate, userDataGate: UserDataWriteGate,
+        events: LibraryIndexEvents, environment: LaunchEnvironment, restorations: RestorationHandle
+    ) {
+        self.reads = reads
         self.gate = gate
+        self.userDataGate = userDataGate
+        self.events = events
+        self.environment = environment
+        self.restorations = restorations
+    }
+
+    private func indexStore() throws -> ReaderIndex {
+        guard let admission = try scope.readAdmission(requiresUsers: false) else { throw CancellationError() }
+        return admission.index
+    }
+
+    private func retainReading(_ id: String, index: ReaderIndex, sourceFileID: String?) throws -> ReadingLease {
+        let reader = try reads.facade.requireService().reader
+        gate.holdReader(id, sourceFileID: sourceFileID)
+        restorations.cancel()
+        return ReadingLease(id: id, service: reader, writeAdmission: index.lease)
     }
 
     nonisolated var hasRunningImports: Bool { work.withLock { !$0.jobs.isEmpty } }
@@ -58,7 +86,7 @@ actor ImportCoordinator {
         return changes.withLock { $0.revisions[id, default: 0] }
     }
 
-    func readingChanged(_ id: String, on service: isolated AppDataService) {
+    func readingChanged(_ id: String) {
         let waiters = changes.withLock { state in
             state.revisions[id, default: 0] += 1
             return state.waiters.removeValue(forKey: id)
@@ -110,26 +138,26 @@ actor ImportCoordinator {
 
     /// Check this job and register the wait on the same isolation as worker
     /// replacement. The gap before a queued resume is not an idle state.
-    func waitForImportFinish(_ id: String, on service: isolated AppDataService) async throws {
+    func waitForImportFinish(_ id: String) async throws {
         while true {
             try Task.checkCancellation()
             let revision = readingChangeRevision(id)
-            guard work.withLock({ $0.jobs[id] != nil }) else { return }
-            try await waitForChange(id, after: revision, timeout: .seconds(1), isolation: service)
+            guard withSourceAdmission({ work.withLock { $0.jobs[id] != nil } }) else { return }
+            try await waitForChange(id, after: revision, timeout: .seconds(1))
         }
     }
 
-    func waitForImportsIdle(on service: isolated AppDataService) async throws {
-        while let id = work.withLock({ $0.jobs.keys.first }) { try await waitForImportFinish(id, on: service) }
+    func waitForImportsIdle() async throws {
+        while let id = withSourceAdmission({ work.withLock { $0.jobs.keys.first } }) { try await waitForImportFinish(id) }
     }
 
-    func pauseForScopeChange(on service: isolated AppDataService) {
+    func pauseForScopeChange() {
         let (recovery, ids) = work.withLock { ($0.recoveryTask, Array($0.jobs.keys)) }
         recovery?.cancel()
-        for id in ids { pauseImport(id, on: service) }
+        for id in ids { pauseImport(id) }
     }
 
-    func resetScope(on service: isolated AppDataService) {
+    nonisolated func resetScope() {
         work.withLock {
             $0.recoveredImports = false
             $0.pendingPromotionIDs.removeAll()
@@ -139,103 +167,109 @@ actor ImportCoordinator {
         }
     }
 
-    func reclaimReleasedImport(_ id: String, on service: isolated AppDataService) {
+    func releaseReading(_ id: String) {
         withSourceAdmission {
-            if gate.hasReader(id) {
-                ReaderOpenDiagnostics.worker(id, "reclaim.skip.lease")
-                return
-            }
-            let protection = work.withLock {
-                (running: $0.jobs[id] != nil, pending: $0.pendingPromotionIDs.contains(id), promoted: $0.promotedUserKeys.contains(id))
-            }
-            if protection.running {
-                ReaderOpenDiagnostics.worker(id, "reclaim.skip.importWork")
-                return
-            }
-            if protection.pending {
-                ReaderOpenDiagnostics.worker(id, "reclaim.skip.pendingPromotion")
-                return
-            }
-            if !protection.promoted {
-                ReaderOpenDiagnostics.worker(id, "reclaim.skip.notPromoted")
-                return
-            }
-            guard let core = scope.index else {
-                ReaderOpenDiagnostics.worker(id, "reclaim.skip.noCore")
-                return
-            }
-            guard (try? core.reclaimCompletedImport(bookId: id, userPromotionCommitted: true)) == true else {
-                ReaderOpenDiagnostics.worker(id, "reclaim.skip.coreRetainedOrError")
-                return
-            }
-            ReaderOpenDiagnostics.worker(id, "reclaim.success")
-            work.withLock { _ = $0.promotedUserKeys.remove(id) }
-            changes.withLock { $0.revisions[id] = nil }
+            gate.releaseReader(id)
+            reclaimReleasedImport(id)
         }
     }
 
-    func reclaimImports(_ core: ReaderIndex, on service: isolated AppDataService) throws {
-        try withSourceAdmission {
-            ReaderOpenDiagnostics.background("reclaim.begin")
-            defer { ReaderOpenDiagnostics.background("reclaim.return") }
-            let reading = gate.readingIDs
-            let (running, promoted) = work.withLock { (Set($0.jobs.keys), $0.promotedUserKeys) }
-            let remaining = Set(
-                try core.reclaimCompletedImports(
-                    retainedBookIds: Array(protectedBookIDs), promotedReadingBookIDs: promoted))
-            work.withLock { $0.promotedUserKeys.formIntersection(remaining) }
-            changes.withLock { state in
-                let retained = remaining.union(reading).union(running).union(state.waiters.keys)
-                state.revisions = state.revisions.filter { retained.contains($0.key) }
-            }
+    private func reclaimReleasedImport(_ id: String) {
+        if gate.hasReader(id) {
+            ReaderOpenDiagnostics.worker(id, "reclaim.skip.lease")
+            return
+        }
+        let protection = work.withLock {
+            (running: $0.jobs[id] != nil, pending: $0.pendingPromotionIDs.contains(id), promoted: $0.promotedUserKeys.contains(id))
+        }
+        if protection.running {
+            ReaderOpenDiagnostics.worker(id, "reclaim.skip.importWork")
+            return
+        }
+        if protection.pending {
+            ReaderOpenDiagnostics.worker(id, "reclaim.skip.pendingPromotion")
+            return
+        }
+        if !protection.promoted {
+            ReaderOpenDiagnostics.worker(id, "reclaim.skip.notPromoted")
+            return
+        }
+        guard let core = scope.index else {
+            ReaderOpenDiagnostics.worker(id, "reclaim.skip.noCore")
+            return
+        }
+        guard (try? core.reclaimCompletedImport(bookId: id, userPromotionCommitted: true)) == true else {
+            ReaderOpenDiagnostics.worker(id, "reclaim.skip.coreRetainedOrError")
+            return
+        }
+        ReaderOpenDiagnostics.worker(id, "reclaim.success")
+        work.withLock { _ = $0.promotedUserKeys.remove(id) }
+        changes.withLock { $0.revisions[id] = nil }
+    }
+
+    func reclaimImports(_ core: ReaderIndex) throws {
+        try withSourceAdmission { try reclaimAdmittedImports(core) }
+    }
+
+    private func reclaimAdmittedImports(_ core: ReaderIndex) throws {
+        ReaderOpenDiagnostics.background("reclaim.begin")
+        defer { ReaderOpenDiagnostics.background("reclaim.return") }
+        let reading = gate.readingIDs
+        let (running, promoted) = work.withLock { (Set($0.jobs.keys), $0.promotedUserKeys) }
+        let remaining = Set(
+            try core.reclaimCompletedImports(
+                retainedBookIds: Array(protectedBookIDs), promotedReadingBookIDs: promoted))
+        work.withLock { $0.promotedUserKeys.formIntersection(remaining) }
+        changes.withLock { state in
+            let retained = remaining.union(reading).union(running).union(state.waiters.keys)
+            state.revisions = state.revisions.filter { retained.contains($0.key) }
         }
     }
 
     private func startImport(
-        title: String, descriptor: ImportSource, encoding: String?, currentCopyOnly: Bool = false,
-        on service: isolated AppDataService
+        title: String, descriptor: ImportSource, encoding: String?, currentCopyOnly: Bool = false
     ) throws -> String {
-        let core = try service.indexStore()
+        let core = try indexStore()
         var source = descriptor
         source.encoding = encoding
         let control = try core.createImport(title: title, source: source)
-        launchImport(core: core, control: control, descriptor: source, encoding: encoding, currentCopyOnly: currentCopyOnly, on: service)
+        launchImport(core: core, control: control, descriptor: source, encoding: encoding, currentCopyOnly: currentCopyOnly)
         return control.bookId()
     }
 
     private func launchImport(
         core: ReaderIndex, control: ImportControl, descriptor: ImportSource, encoding: String?,
-        currentCopyOnly: Bool = false, on service: isolated AppDataService
+        currentCopyOnly: Bool = false
     ) {
         let job = SourceImportWork(
             core: core, control: control, source: descriptor, encoding: encoding, currentCopyOnly: currentCopyOnly,
-            diagnosticGateDelay: service.launchEnvironment.readerOpen.gateDelay)
+            diagnosticGateDelay: environment.readerOpen.gateDelay)
         let id = control.bookId(), token = job.token
         work.withLock { $0.jobs[id] = job }
-        job.start { [weak self, weak service] event in
+        job.start { [weak self] event in
             Task(priority: .userInitiated) {
-                guard let self, let service else { return }
-                await self.receiveImportEvent(id, token: token, event: event, on: service)
+                guard let self else { return }
+                await self.receiveImportEvent(id, token: token, event: event)
             }
         }
-        readingChanged(id, on: service)
+        readingChanged(id)
     }
 
-    private func receiveImportEvent(_ id: String, token: UUID, event: SourceImportEvent, on service: isolated AppDataService) async {
+    private func receiveImportEvent(_ id: String, token: UUID, event: SourceImportEvent) async {
         guard work.withLock({ $0.jobs[id]?.token == token }) else { return }
         ReaderOpenDiagnostics.worker(id, "service_" + event.name)
         if case .finished(let changedShelf) = event {
-            if let changedShelf { service.publishLibraryIndexChange(shelfID: changedShelf) }
-            await importFinished(id, on: service)
+            if let changedShelf { events.publish(shelfID: changedShelf) }
+            await importFinished(id)
         } else {
-            readingChanged(id, on: service)
+            readingChanged(id)
         }
     }
 
-    private func importFinished(_ id: String, on service: isolated AppDataService) async {
+    private func importFinished(_ id: String) async {
         defer {
-            service.dataChanged()
-            Task { await service.shelf.importDidFinish() }
+            publishReadingDataChange()
+            if let shelf = reads.facade.service?.shelf { Task { await shelf.importDidFinish() } }
         }
         let job = withSourceAdmission {
             let (job, shouldResume) = work.withLock { state in
@@ -247,16 +281,16 @@ actor ImportCoordinator {
             }
             // Waiters can run independently now. Publish the terminal change only
             // after removing the old worker and handling a queued resume.
-            if shouldResume { try? resumeImportAdmitted(id, on: service) }
+            if shouldResume { try? resumeImportAdmitted(id) }
             return job
         }
-        readingChanged(id, on: service)
+        readingChanged(id)
         guard let job, let core = scope.index, core === job.core else { return }
         if (try? core.importStatus(bookId: id).phase) == .complete {
             let admission = DataScopeAuthority.Admission(index: core, configuration: scope.configuration)
-            try? await promoteUserData(id, on: service)
+            try? await promoteUserData(id, admission: admission)
             guard (try? scope.validate(admission)) != nil else { return }
-            if let key = try? service.userKey(id), case .formal = key {
+            if !scope.changing, let key = try? core.resolveBookIdentity(bookId: id).key, case .formal = key {
                 NotificationCenter.default.post(
                     name: .libraryIdentityChanged, object: nil,
                     userInfo: [
@@ -265,23 +299,23 @@ actor ImportCoordinator {
                     ])
             }
         }
-        reclaimReleasedImport(id, on: service)
+        withSourceAdmission { reclaimReleasedImport(id) }
     }
 
-    private func relocatedImportSource(_ source: ImportSource, on service: isolated AppDataService) throws -> ImportSource {
+    private func relocatedImportSource(_ source: ImportSource) throws -> ImportSource {
         guard let fileID = source.fileID else { return source }
-        let entry = try service.indexStore().sourceFileLocation(fileId: fileID)
-        let shelf = try service.libraryShelf(entry.shelfId)
+        let entry = try indexStore().sourceFileLocation(fileId: fileID)
+        let shelf = try indexStore().libraryShelf(entry.shelfId)
         return ImportSource(
             rootBookmark: Data(shelf.bookmark), relativePath: entry.relativePath,
             encoding: source.encoding, fileID: fileID, expectedRawSHA: source.expectedRawSHA)
     }
 
-    private func resumeSystemInterruptedImport(_ id: String, on service: isolated AppDataService) throws {
-        if try service.indexStore().importStatus(bookId: id).phase == .paused { try resumeImportAdmitted(id, on: service) }
+    private func resumeSystemInterruptedImport(_ id: String) throws {
+        if try indexStore().importStatus(bookId: id).phase == .paused { try resumeImportAdmitted(id) }
     }
 
-    private func pauseImport(_ id: String, on service: isolated AppDataService) {
+    private func pauseImport(_ id: String) {
         let job = work.withLock {
             $0.requestedResumes.remove(id)
             $0.automaticallyPaused.remove(id)
@@ -290,70 +324,86 @@ actor ImportCoordinator {
         guard let job else { return }
         job.cancel()
         try? job.core.failImport(control: job.control, error: .Paused)
-        readingChanged(id, on: service)
+        readingChanged(id)
     }
 
-    func pauseFileImports(_ fileIDs: Set<String>, on service: isolated AppDataService) {
+    func pauseFileImports(_ fileIDs: Set<String>) {
         let ids = work.withLock { state in
             state.jobs.compactMap { id, job in job.source.fileID.map(fileIDs.contains) == true ? id : nil }
         }
-        for id in ids { pauseImport(id, on: service) }
+        for id in ids { pauseImport(id) }
     }
 
-    func pauseImports(on service: isolated AppDataService) {
+    func pauseImports() {
         let ids = work.withLock {
             $0.appActive = false
             return Array($0.jobs.keys)
         }
+        restorations.cancel()
         for id in ids {
             let wasActive =
-                (try? service.indexStore().importStatus(bookId: id)).map { [.preparing, .importing, .finalizing].contains($0.phase) }
+                (try? indexStore().importStatus(bookId: id)).map { [.preparing, .importing, .finalizing].contains($0.phase) }
                 ?? false
-            pauseImport(id, on: service)
+            pauseImport(id)
             if wasActive { work.withLock { _ = $0.automaticallyPaused.insert(id) } }
         }
     }
 
-    func markAppActive(on service: isolated AppDataService) { work.withLock { $0.appActive = true } }
-
-    func resumePausedImports(on service: isolated AppDataService) {
+    func resumePausedImports() {
+        work.withLock { $0.appActive = true }
+        guard !scope.changing else { return }
+        reads.facade.service?.restoration.requestSchedule()
         let ids = work.withLock { state in
             let ids = state.automaticallyPaused.filter { state.jobs[$0] == nil }
             state.automaticallyPaused.subtract(ids)
             return ids
         }
-        for id in ids { try? resumeImport(id, on: service) }
+        for id in ids { try? withSourceAdmission { try resumeImportAdmitted(id) } }
     }
 
-    func resumeImport(_ id: String, on service: isolated AppDataService) throws {
-        try withSourceAdmission { try resumeImportAdmitted(id, on: service) }
+    func resumeImport(_ id: String, admission: DataScopeAuthority.Admission? = nil) async throws {
+        let snapshot: DataScopeAuthority.Admission
+        if let admission { snapshot = admission } else { snapshot = try await reads.admission(requiresUsers: false) }
+        try withSourceAdmission {
+            try scope.validate(snapshot)
+            try resumeImportAdmitted(id)
+        }
     }
 
-    private func resumeImportAdmitted(_ id: String, on service: isolated AppDataService) throws {
+    func reclaimAfterDeletion(_ admission: DataScopeAuthority.Admission) throws -> Bool {
+        try withSourceAdmission {
+            guard !gate.hasForeground, !scope.changing else { return false }
+            try scope.validate(admission)
+            try reclaimAdmittedImports(admission.index)
+            return true
+        }
+    }
+
+    private func resumeImportAdmitted(_ id: String) throws {
         guard !scope.changing else { throw CancellationError() }
         guard !work.withLock({ $0.jobs[id] != nil }) else {
             // Keep the request until the old file accessor releases its scope.
-            if [.paused, .failed].contains(try service.indexStore().importStatus(bookId: id).phase) {
+            if [.paused, .failed].contains(try indexStore().importStatus(bookId: id).phase) {
                 work.withLock { _ = $0.requestedResumes.insert(id) }
             }
             return
         }
-        let core = try service.indexStore()
+        let core = try indexStore()
         guard let source = try core.importSource(id) else { throw CocoaError(.fileReadNoPermission) }
-        let descriptor = try relocatedImportSource(source, on: service)
+        let descriptor = try relocatedImportSource(source)
         launchImport(
-            core: core, control: try core.resumeImport(bookId: id), descriptor: descriptor, encoding: descriptor.encoding, on: service)
+            core: core, control: try core.resumeImport(bookId: id), descriptor: descriptor, encoding: descriptor.encoding)
     }
 
     /// Encoding controls are optional when the lease can still read prepared text.
-    func readingDecoding(_ id: String, on service: isolated AppDataService) -> String? {
+    func readingDecoding(_ id: String) -> String? {
         let logger = Logger(subsystem: "dev.moonread.Moonread", category: "ReaderSource")
         do {
-            guard let origin = try service.indexStore().importSource(id) else {
+            guard let origin = try indexStore().importSource(id) else {
                 logger.notice("Encoding controls unavailable: source record missing")
                 return nil
             }
-            return try relocatedImportSource(origin, on: service).encoding ?? "auto"
+            return try relocatedImportSource(origin).encoding ?? "auto"
         } catch {
             let failure = error as NSError
             logger.warning("Encoding controls unavailable: \(failure.domain, privacy: .public) / \(failure.code)")
@@ -361,40 +411,40 @@ actor ImportCoordinator {
         }
     }
 
-    func restartImport(_ id: String, encoding: String?, on service: isolated AppDataService) async throws -> ReadingLease {
+    func restartImport(_ id: String, encoding: String?) async throws -> ReadingLease {
         try Task.checkCancellation()
-        let core = try service.indexStore()
+        let admission = try await reads.admission(requiresUsers: false)
+        let core = admission.index
         guard let source = try core.importSource(id) else { throw CocoaError(.fileReadNoPermission) }
-        var descriptor = try relocatedImportSource(source, on: service)
-        let admission = DataScopeAuthority.Admission(index: core, configuration: scope.configuration)
+        var descriptor = try relocatedImportSource(source)
         let raw = try await SourceDecodingRead().read(bookmark: descriptor.rootBookmark, relativePath: descriptor.relativePath)
         try scope.validate(admission)
-        let decoding = try await prepareSourceDecoding(raw: raw, selection: encoding ?? "auto", on: service)
+        let decoding = try await prepareSourceDecoding(raw: raw, selection: encoding ?? "auto")
         try Task.checkCancellation()
         return try withSourceAdmission {
+            guard !scope.changing else { throw CancellationError() }
             try scope.validate(admission)
-            let current = try relocatedImportSource(source, on: service)
+            let current = try relocatedImportSource(source)
             guard current.rootBookmark == descriptor.rootBookmark, current.relativePath == descriptor.relativePath else {
                 throw ReaderError.SourceChanged
             }
             descriptor.expectedRawSHA = raw.sha
-            pauseImport(id, on: service)
+            pauseImport(id)
             let next = try startImport(
-                title: core.importStatus(bookId: id).text.title, descriptor: descriptor, encoding: decoding == "auto" ? nil : decoding,
-                on: service)
-            return service.retainReading(next, index: core, sourceFileID: descriptor.fileID)
+                title: core.importStatus(bookId: id).text.title, descriptor: descriptor, encoding: decoding == "auto" ? nil : decoding)
+            return try retainReading(next, index: core, sourceFileID: descriptor.fileID)
         }
     }
 
     func prepareOriginalSourceFile(
-        _ file: SourceFile, progress: @escaping @Sendable (Double?) -> Void, on service: isolated AppDataService
+        _ file: SourceFile, progress: @escaping @Sendable (Double?) -> Void
     ) async throws {
-        try await simulateSourceDownload(progress, environment: service.launchEnvironment)
-        let core = try service.indexStore()
+        try await simulateSourceDownload(progress, environment: environment)
+        let admission = try await reads.admission(requiresUsers: false)
+        let core = admission.index
         let entry = try core.sourceFileLocation(fileId: file.id)
         guard !entry.directory else { throw ReaderError.NotFound }
-        let shelf = try service.libraryShelf(entry.shelfId)
-        let admission = DataScopeAuthority.Admission(index: core, configuration: scope.configuration)
+        let shelf = try core.libraryShelf(entry.shelfId)
         let access = SourceFileAccess(bookmark: Data(shelf.bookmark), path: entry.relativePath, progress: progress)
         let availability = try await withTaskCancellationHandler {
             try Task.checkCancellation()
@@ -406,18 +456,18 @@ actor ImportCoordinator {
         }
 
         try withSourceAdmission {
-            try confirmSourceLocation(entry, shelf: shelf, admission: admission, on: service)
-            try updateSourceAvailability(availability, entry: entry, bookmark: Data(shelf.bookmark), core: core, on: service)
+            try confirmSourceLocation(entry, shelf: shelf, admission: admission)
+            try updateSourceAvailability(availability, entry: entry, bookmark: Data(shelf.bookmark), core: core)
         }
     }
 
     // Provider I/O suspends this actor. Check the authority and location again
     // before publishing availability, starting an import or handing out a lease.
     private func confirmSourceLocation(
-        _ entry: SourceFileLocation, shelf: LibraryShelf, admission: DataScopeAuthority.Admission, on service: isolated AppDataService
+        _ entry: SourceFileLocation, shelf: LibraryShelf, admission: DataScopeAuthority.Admission
     ) throws {
         try Task.checkCancellation()
-        let currentShelf = try service.libraryShelf(entry.shelfId)
+        let currentShelf = try indexStore().libraryShelf(entry.shelfId)
         try scope.validate(admission)
         guard currentShelf.bookmark == shelf.bookmark, currentShelf.location == shelf.location
         else { throw CancellationError() }
@@ -441,85 +491,86 @@ actor ImportCoordinator {
     }
 
     func openSourceFile(
-        _ file: SourceFile, diagnostic: ReaderOpenTrace?, progress: (@Sendable (Double?) -> Void)?, on service: isolated AppDataService
+        _ file: SourceFile, diagnostic: ReaderOpenTrace?, progress: (@Sendable (Double?) -> Void)?
     ) async throws -> ReadingLease {
         diagnostic?.mark("lease.actor.begin")
         defer { diagnostic?.mark("lease.actor.return") }
-        return try await service.withForegroundOpening {
-            try await self.readSourceForOpening(file, trackReadingSource: true, progress: progress, on: service)
+        return try await reads.facade.requireService().withForegroundOpening {
+            try await self.readSourceForOpening(file, trackReadingSource: true, progress: progress)
         }
     }
 
     func readSourceForOpening(
         _ file: SourceFile, trackReadingSource: Bool,
         progress: (@Sendable (Double?) -> Void)?,
-        currentCopyOnly: Bool = false, on service: isolated AppDataService
+        currentCopyOnly: Bool = false
     ) async throws -> ReadingLease {
-        if service.recentRestorationWork?.fileID == file.id { service.recentRestorationWork?.cancel() }
+        restorations.cancel(fileID: file.id)
 
-        let core = try service.indexStore()
+        let admission = try await reads.admission(requiresUsers: false)
+        let core = admission.index
         let entry = try core.sourceFileLocation(fileId: file.id)
         guard !entry.directory else { throw ReaderError.NotFound }
-        let shelf = try service.libraryShelf(entry.shelfId)
+        let shelf = try core.libraryShelf(entry.shelfId)
         let root = Data(shelf.bookmark)
-        let admission = DataScopeAuthority.Admission(index: core, configuration: scope.configuration)
         let read = SourceDecodingRead()
-        if let progress { try await simulateSourceDownload(progress, environment: service.launchEnvironment) }
+        if let progress { try await simulateSourceDownload(progress, environment: environment) }
         let raw = try await read.read(
             bookmark: root, relativePath: entry.relativePath, progress: progress, currentCopyOnly: currentCopyOnly)
-        try confirmSourceLocation(entry, shelf: shelf, admission: admission, on: service)
-        let decoding = try await prepareSourceDecoding(raw: raw, on: service)
+        try confirmSourceLocation(entry, shelf: shelf, admission: admission)
+        let decoding = try await prepareSourceDecoding(raw: raw)
         return try withSourceAdmission {
-            try confirmSourceLocation(entry, shelf: shelf, admission: admission, on: service)
-            try updateSourceAvailability(raw.availability, entry: entry, bookmark: root, core: core, on: service)
+            try confirmSourceLocation(entry, shelf: shelf, admission: admission)
+            try updateSourceAvailability(raw.availability, entry: entry, bookmark: root, core: core)
             let encoding = decoding == "auto" ? nil : decoding
             if !currentCopyOnly, let previous = try core.fileImportDraft(file.id) {
                 if let old = try core.importSource(previous),
                     try normalizeSourceDecoding(decoding: old.encoding ?? "auto") == decoding,
                     old.expectedRawSHA == nil || old.expectedRawSHA == raw.sha
                 {
-                    try resumeSystemInterruptedImport(previous, on: service)
-                    return service.retainReading(previous, index: core, sourceFileID: trackReadingSource ? file.id : nil)
+                    try resumeSystemInterruptedImport(previous)
+                    return try retainReading(previous, index: core, sourceFileID: trackReadingSource ? file.id : nil)
                 }
-                pauseImport(previous, on: service)
+                pauseImport(previous)
             }
             let descriptor = ImportSource(
                 rootBookmark: root, relativePath: entry.relativePath, encoding: encoding,
                 fileID: file.id, expectedRawSHA: raw.sha)
             let id = try startImport(
-                title: file.title, descriptor: descriptor, encoding: encoding, currentCopyOnly: currentCopyOnly, on: service)
-            return service.retainReading(id, index: core, sourceFileID: trackReadingSource ? file.id : nil)
+                title: file.title, descriptor: descriptor, encoding: encoding, currentCopyOnly: currentCopyOnly)
+            return try retainReading(id, index: core, sourceFileID: trackReadingSource ? file.id : nil)
         }
     }
 
     private func updateSourceAvailability(
         _ availability: SourceCopyAvailability, entry: SourceFileLocation,
-        bookmark: Data, core: ReaderIndex, on service: isolated AppDataService
+        bookmark: Data, core: ReaderIndex
     ) throws {
         switch availability {
         case .current:
             if try core.setSourceFileAvailability(file: entry, needsDownload: false) {
-                service.publishLibraryIndexChange(shelfID: entry.shelfId)
+                events.publish(shelfID: entry.shelfId)
             }
         case .stale:
             if let file = try core.sourceFileSnapshots(fileId: entry.id).first,
                 try core.markSourceCopyStale(file: file, bookmark: bookmark)
             {
-                service.publishLibraryIndexChange(shelfID: entry.shelfId)
+                events.publish(shelfID: entry.shelfId)
             }
         case .missing, .unknown: break
         }
     }
 
     func prepareSourceDecoding(
-        raw: RawSourceIdentity, selection: String? = nil, on service: isolated AppDataService
+        raw: RawSourceIdentity, selection: String? = nil
     ) async throws -> String {
         try Task.checkCancellation()
         let configuration = scope.configuration
-        let core = try service.relationalUserIndex()
-        let admission = DataScopeAuthority.Admission(index: core, configuration: configuration)
-        await service.acquireUserDataOperation()
-        defer { service.releaseUserDataOperation() }
+        let admission = try await reads.admission()
+        guard configuration == admission.configuration else { throw CancellationError() }
+        let core = admission.index
+        await userDataGate.acquire()
+        defer { userDataGate.release() }
         try scope.validate(admission)
         try Task.checkCancellation()
         let pending = try core.sourceDecodingMigrations()
@@ -530,43 +581,44 @@ actor ImportCoordinator {
             try core.finishSourceDecodingMigration(fileId: old.fileId)
         }
         if let selection {
-            try core.saveSourceDecoding(rawSHA: raw.sha, selection: selection, device: service.userDevice, now: { service.userValueClock })
-            service.dataChanged()
+            try core.saveSourceDecoding(rawSHA: raw.sha, selection: selection, device: scope.deviceAuthor, now: { currentUserValueClock() })
+            publishReadingDataChange()
         }
         try scope.validate(admission)
-        return try service.currentSourceDecodings().resolve(rawSHA: raw.sha)
+        return try core.sourceDecodings().resolve(rawSHA: raw.sha)
     }
 
-    func startUserRecovery(on service: isolated AppDataService) {
-        guard !scope.changing, work.withLock({ !$0.recoveredImports && $0.recoveryTask == nil }) else { return }
-        let task = Task { [weak self, weak service] in
-            guard let self, let service else { return }
-            await self.recoverUserImports(on: service)
+    nonisolated func startUserRecovery() {
+        guard !reads.scope.changing else { return }
+        work.withLock { state in
+            guard !state.recoveredImports, state.recoveryTask == nil else { return }
+            state.recoveryTask = Task { [weak self] in await self?.recoverUserImports() }
         }
-        work.withLock { $0.recoveryTask = task }
     }
 
-    func waitForUserRecovery(on service: isolated AppDataService) async {
+    func waitForUserRecovery() async {
         let task = work.withLock { $0.recoveryTask }
         await task?.value
     }
 
-    private func recoverUserImports(on service: isolated AppDataService) async {
+    private func recoverUserImports() async {
         ReaderOpenDiagnostics.background("recovery.begin")
         defer { ReaderOpenDiagnostics.background("recovery.return") }
         defer {
             work.withLock { $0.recoveryTask = nil }
-            service.scheduleRecentRestoration()
+            reads.facade.service?.restoration.requestSchedule()
         }
         do {
             let configuration = scope.configuration
-            try await service.backup.cleanupOldBackupExports()
+            try await reads.facade.requireService().backup.cleanupOldBackupExports()
             guard scope.configuration == configuration else { return }
-            let admission = try service.indexStore().lease
-            await service.acquireUserDataOperation()
-            defer { service.releaseUserDataOperation() }
-            guard try admission == service.indexStore().lease else { return }
-            let index = try service.relationalUserIndex()
+            let admission = try await reads.admission()
+            guard admission.configuration == configuration else { return }
+            await userDataGate.acquire()
+            defer { userDataGate.release() }
+            try scope.validate(admission)
+            guard !scope.changing else { return }
+            let index = admission.index
             try index.session.prepareReadingHistory(index.lease, owner: index.session.readingInstallationID())
             let pending = try index.pendingUserPromotionKeys().compactMap {
                 if case let .pending(id) = try parseReadingKey(value: $0) { return id }
@@ -578,33 +630,37 @@ actor ImportCoordinator {
             // A prior user commit can consume pending rows before the process exits.
             // The completed index job still needs verification before reclaiming it.
             for id in try index.completedReadingImportIDs() {
-                try? promoteUserDataLocked(id, index: index, on: service)
+                try? promoteUserDataLocked(id, index: index)
             }
-            try reclaimImports(index, on: service)
+            try reclaimImports(index)
             work.withLock { $0.recoveredImports = true }
         } catch { /* No unverified completed reading alias is reclaimed. */  }
     }
 
-    func promoteUserData(_ id: String, retry: Bool = false, on service: isolated AppDataService) async throws {
-        let admission = try service.indexStore().lease
-        await service.acquireUserDataOperation()
-        defer { service.releaseUserDataOperation() }
-        guard try admission == service.indexStore().lease else { throw CancellationError() }
+    func promoteUserData(
+        _ id: String, retry: Bool = false, admission offered: DataScopeAuthority.Admission? = nil
+    ) async throws {
+        let admission = try await reads.admission()
+        if let offered, offered.configuration != admission.configuration || offered.index !== admission.index {
+            throw CancellationError()
+        }
+        await userDataGate.acquire()
+        defer { userDataGate.release() }
+        try scope.validate(admission)
+        guard !scope.changing else { throw CancellationError() }
         if retry { work.withLock { _ = $0.promotedUserKeys.remove(id) } }
-        try promoteUserDataLocked(id, on: service)
+        try promoteUserDataLocked(id, index: admission.index)
     }
 
-    /// The caller holds the user-data write gate across promotion and any subsequent write.
-    func promoteUserDataLocked(_ id: String, index prepared: ReaderIndex? = nil, on service: isolated AppDataService) throws {
-        try withSourceAdmission { try promoteUserDataAdmitted(id, index: prepared, on: service) }
+    /// The caller holds the write gate and is on a BlockingWork lane.
+    nonisolated func promoteUserDataLocked(_ id: String, index: ReaderIndex) throws {
+        try withSourceAdmission { try promoteUserDataAdmitted(id, index: index) }
     }
 
-    private func promoteUserDataAdmitted(_ id: String, index prepared: ReaderIndex?, on service: isolated AppDataService) throws {
-        let index = try prepared ?? service.indexStore()
+    private nonisolated func promoteUserDataAdmitted(_ id: String, index: ReaderIndex) throws {
         guard !work.withLock({ $0.promotedUserKeys.contains(id) }), try !index.completedReadingImportIDs(bookId: id).isEmpty else { return }
         do {
-            let writer = try prepared ?? service.relationalUserIndex()
-            switch try writer.promotePendingUserData(bookId: id) {
+            switch try index.promotePendingUserData(bookId: id) {
             case .notReady:
                 work.withLock { _ = $0.pendingPromotionIDs.insert(id) }
             case .committed:

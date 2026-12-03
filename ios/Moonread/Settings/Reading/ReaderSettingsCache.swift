@@ -31,7 +31,10 @@ final class ReaderSettingsCache: @unchecked Sendable {
         defer { lock.unlock() }
         return try value.get()
     }
-    func set(_ settings: ReaderSettings) {
+    func persist(_ settings: ReaderSettings) throws {
+        let json = try encodeReaderSettings(value: settings)
+        _ = try decodeReaderSettings(json: json)
+        defaults.set(json, forKey: "Moonread.readerSettings")
         lock.lock()
         value = .success(settings)
         lock.unlock()

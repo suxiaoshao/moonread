@@ -9,6 +9,8 @@ actor BackupCoordinator {
     let userDataGate: UserDataWriteGate
     let readerGate: ReadingWorkGate
     let imports: ImportCoordinator
+    let deletionTokens: ReadingDeletionTokens
+    let restorations: RestorationHandle
     let coverResources: CoverResourceLoader
     let cloudSyncIntent: CloudSyncIntent
     let dataManagementWriter: StatisticsWriter?
@@ -23,7 +25,8 @@ actor BackupCoordinator {
     init(
         userDirectoryName: String, reads: ScopedReads, userDataGate: UserDataWriteGate,
         readerGate: ReadingWorkGate, imports: ImportCoordinator, coverResources: CoverResourceLoader,
-        cloudSyncIntent: CloudSyncIntent, dataManagementWriter: StatisticsWriter?, storageFixtureShelf: URL?
+        cloudSyncIntent: CloudSyncIntent, deletionTokens: ReadingDeletionTokens, restorations: RestorationHandle,
+        dataManagementWriter: StatisticsWriter?, storageFixtureShelf: URL?
     ) {
         self.userDirectoryName = userDirectoryName
         self.reads = reads
@@ -32,6 +35,8 @@ actor BackupCoordinator {
         self.imports = imports
         self.coverResources = coverResources
         self.cloudSyncIntent = cloudSyncIntent
+        self.deletionTokens = deletionTokens
+        self.restorations = restorations
         self.dataManagementWriter = dataManagementWriter
         self.storageFixtureShelf = storageFixtureShelf
     }

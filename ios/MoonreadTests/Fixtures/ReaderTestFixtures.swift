@@ -352,7 +352,7 @@ func makeLibraryFileFixture(
     try await service.shelf.prepareLibrary()
     try await service.shelf.scanLibraryShelf("builtin")
     return (
-        temporary, core, service, try await service.libraryEntries(LibraryLocation(shelfID: "builtin"))
+        temporary, core, service, try await service.scopedReads.libraryEntries(LibraryLocation(shelfID: "builtin"))
     )
 
 }
@@ -387,7 +387,7 @@ extension ReaderSession {
 
 extension ReadingActivityRecorder {
     convenience init() {
-        self.init(preferences: { await AppDataService.shared.statisticsPreferences() })
+        self.init(preferences: { await AppDataService.shared.reader.statisticsPreferences() })
     }
 }
 

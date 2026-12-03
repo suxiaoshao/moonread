@@ -173,7 +173,7 @@ final class ReadingActivityReaderIntegrationTests: ReaderIntegrationFixture {
             UserDefaults.standard.removePersistentDomain(forName: suite)
             try? FileManager.default.removeItem(at: root)
         }
-        let lease = try await service.openReading(book.id)
+        let lease = try await service.reader.openReading(book.id)
         let time = ReviewTestTime()
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         let viewport = ReadingViewportAccess(range: { (0, 30) })
@@ -190,9 +190,9 @@ final class ReadingActivityReaderIntegrationTests: ReaderIntegrationFixture {
         recorder.interacted()
         time.elapsed = 2
 
-        try await service.setStatisticsEnabled(false)
+        try await service.reader.setStatisticsEnabled(false)
 
-        let statistics = try await service.statistics(first: 0, last: 100_000)
+        let statistics = try await service.scopedReads.statistics(first: 0, last: 100_000)
         XCTAssertEqual(statistics.books.map(\.durationMs), [2_000])
         let preferences = await service.reader.statisticsPreferences()
         XCTAssertFalse(preferences.enabled)
@@ -214,7 +214,7 @@ final class ReadingActivityReaderIntegrationTests: ReaderIntegrationFixture {
         }
         let token = UUID()
         recorder.prepareStart(token)
-        var lease: ReadingLease? = try await service.openReading(book.id)
+        var lease: ReadingLease? = try await service.reader.openReading(book.id)
         weak var retained = lease
         let task = Task { [lease = lease!] in
             await recorder.start(lease: lease, viewport: ReadingViewportAccess(), attempt: token)
@@ -242,8 +242,8 @@ final class ReadingActivityReaderIntegrationTests: ReaderIntegrationFixture {
             UserDefaults.standard.removePersistentDomain(forName: suite)
             try? FileManager.default.removeItem(at: root)
         }
-        let firstLease = try await service.openReading(first.id)
-        let secondLease = try await service.openReading(second.id)
+        let firstLease = try await service.reader.openReading(first.id)
+        let secondLease = try await service.reader.openReading(second.id)
         let entered = expectation(description: "old preferences")
         let gate = SourceReadinessGate(entered: entered)
         var calls = 0

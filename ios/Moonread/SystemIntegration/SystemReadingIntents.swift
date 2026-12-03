@@ -10,13 +10,13 @@ struct ContinueReadingIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
         let message: String
         do {
-            guard let recent = try await AppDataService.shared.recentLibrary(1).first else {
+            guard let recent = try await AppDataService.shared.scopedReads.recentLibrary(1).first else {
                 try SystemReadingIntentDelivery.submit(.resume)
                 return .result(dialog: "\(SystemReadingRouteError.noRecent.errorDescription!)")
             }
             let title: String
             if let id = try recent.systemReadingIdentity {
-                title = try await AppDataService.shared.resolveSystemReadingBook(id).title
+                title = try await AppDataService.shared.publication.resolveSystemReadingBook(id).title
             } else {
                 title = recent.title
             }
@@ -70,7 +70,7 @@ struct ReadingStatisticsIntent: AppIntent {
         let service = AppDataService.shared
         // A partially understood projection must never be reported as zero reading.
         let bounds = period.bounds()
-        let read = try await service.statisticsDayRead(first: bounds.lowerBound, last: bounds.upperBound)
+        let read = try await service.scopedReads.statisticsDayRead(first: bounds.lowerBound, last: bounds.upperBound)
         if let message = read.compatibilityNotice { throw SystemStatisticsError(message: message) }
         let duration = StatisticsDates.duration(try ReadingDayRows.sumMilliseconds(read.value.lazy.map(\.durationMs)))
         let answer =

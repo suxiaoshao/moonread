@@ -165,8 +165,8 @@ import XCTest
         let file = root.appendingPathComponent("listening-skip.txt")
         try (first + separator + second).write(to: file, atomically: true, encoding: .utf8)
         let book = try importBookFixture(core, filePath: file.path, title: "Synthetic")
-        let lease = try await service.openReading(book.id, diagnostic: nil)
-        defer { Task { await service.releaseReading(lease.id) } }
+        let lease = try await service.reader.openReading(book.id, diagnostic: nil)
+        defer { Task { await service.reader.releaseReading(lease.id) } }
         let provider = ListeningTextProvider(service: service.reader)
         let middle = UInt64((first + separator + "第二章 合成\n这是").utf8.count)
         let reading = try await provider.next(bookID: lease.id, offset: middle, start: .exact, indent: .smart)
@@ -245,7 +245,7 @@ import XCTest
         XCTAssertEqual(player.safeOffset, longStart)
         reader.stopListening()
         await reader.flush()
-        let saved = try await service.snapshot(book.id).book.positionUtf8
+        let saved = try await service.reader.snapshot(book.id).book.positionUtf8
         XCTAssertEqual(saved, longStart)
         await reader.leave().value
     }
@@ -374,7 +374,7 @@ import XCTest
         XCTAssertTrue(listening.running)
         XCTAssertEqual(listening.following, .detached)
         XCTAssertEqual(reader.anchor, far, "Checkpoint cannot pull a browsed viewport back")
-        let saved = try await service.snapshot(book.id).book.positionUtf8
+        let saved = try await service.reader.snapshot(book.id).book.positionUtf8
         XCTAssertEqual(saved, spoken, "Browse reports never replace the audio position")
         let ids = audio.items.map(\.id)
         let returned = await reader.returnToListening()
@@ -412,11 +412,11 @@ import XCTest
         reader.moved(to: far, settled: true, userInitiated: false)
         XCTAssertEqual(reader.anchor, spoken, "A late pre-stop viewport cannot undo the final reveal")
         await reader.flush()
-        let stopped = try await service.snapshot(book.id).book.positionUtf8
+        let stopped = try await service.reader.snapshot(book.id).book.positionUtf8
         XCTAssertEqual(stopped, spoken)
         audio.event?(.range(first.id, NSRange(location: 0, length: 1)))
         await reader.leave().value
-        let afterExit = try await service.snapshot(book.id).book.positionUtf8
+        let afterExit = try await service.reader.snapshot(book.id).book.positionUtf8
         XCTAssertEqual(afterExit, spoken)
     }
 
@@ -472,7 +472,7 @@ import XCTest
             XCTAssertNil(reader.browseOrigin)
             XCTAssertNil(reader.focusRange)
             XCTAssertEqual(reader.anchor, target)
-            let continued = try await service.snapshot(book.id).book.positionUtf8
+            let continued = try await service.reader.snapshot(book.id).book.positionUtf8
             XCTAssertEqual(continued, target, "Continue must immediately save the selected location")
 
             reader.moved(to: manual, settled: true)
@@ -480,7 +480,7 @@ import XCTest
             // Neither a late speech event nor leaving may restore the old audio anchor.
             audio.event?(.range(first.id, NSRange(location: 0, length: 1)))
             listening.tick(uptime: 100)
-            let saved = try await service.snapshot(book.id).book.positionUtf8
+            let saved = try await service.reader.snapshot(book.id).book.positionUtf8
             XCTAssertEqual(saved, manual)
             XCTAssertNotEqual(saved, spoken)
             await reader.leave().value
@@ -549,7 +549,7 @@ import XCTest
         XCTAssertEqual(listening.phase, .idle)
         XCTAssertNil(reader.continuation)
         XCTAssertEqual(reader.anchor, accepted)
-        let adopted = try? await service.snapshot(book.id).book.positionUtf8
+        let adopted = try? await service.reader.snapshot(book.id).book.positionUtf8
         XCTAssertEqual(adopted, accepted)
 
         reader.moved(to: manual, settled: true)
@@ -557,7 +557,7 @@ import XCTest
         audio.event?(.range(first.id, NSRange(location: 0, length: 1)))
         await gate.release()
         await staleFlush.value
-        let afterFlush = try await service.snapshot(book.id).book.positionUtf8
+        let afterFlush = try await service.reader.snapshot(book.id).book.positionUtf8
         XCTAssertEqual(afterFlush, manual)
         XCTAssertNotEqual(afterFlush, spoken)
 

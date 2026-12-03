@@ -15,7 +15,7 @@ final class AIReadingContextTests: BookAIFixture {
     func testSingleBookStatisticsReadinessUsesRouteIdentityAndIgnoresStaleDetails() async throws {
         let (root, reader, book, _, _) = try await fixture()
         defer { try? FileManager.default.removeItem(at: root) }
-        let details = try await reader.details(sha: book.fixtureSHA256)
+        let details = try await reader.metadata.details(sha: book.fixtureSHA256)
         let gate = CoverCallGate()
         var oldDetails = details
         oldDetails.metadata.author = "Old"

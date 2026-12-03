@@ -24,7 +24,7 @@ import XCTest
             core: core, sourceDefaultsSuite: "AI-\(root.lastPathComponent)")
         let shelf = try await reader.shelf.registerLibraryShelf(root)
         try await reader.shelf.refreshLibraryShelf(shelf)
-        let fileEntry = try await reader.allLibraryBooks(shelf).first!
+        let fileEntry = try await reader.scopedReads.allLibraryBooks(shelf).first!
         try core.linkLibraryFile(fileId: fileEntry.id, bookId: book.id)
         return (root, reader, book, store, AIReadingTools(reader: reader))
     }

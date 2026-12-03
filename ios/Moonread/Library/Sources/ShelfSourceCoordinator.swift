@@ -16,6 +16,9 @@ struct LibraryIndexEvents: Sendable {
 }
 
 actor ShelfSourceCoordinator {
+    private nonisolated let executor = BlockingActorExecutor("moonread.data.shelf")
+    nonisolated var unownedExecutor: UnownedSerialExecutor { executor.asUnownedSerialExecutor() }
+
     nonisolated let launchEnvironment: LaunchEnvironment
     let libraryDirectoryOverride: URL?
     let libraryDeletion: @Sendable (URL, Bool) throws -> Void

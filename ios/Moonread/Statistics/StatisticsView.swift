@@ -74,7 +74,7 @@ struct StatisticsView: View {
         }
         .sheet(item: $information.draft) { draft in
             BookMetadataEditor(
-                draft: draft, save: { try await library.service.saveMetadata(base: $0, edited: $1) },
+                draft: draft, save: { try await library.service.metadata.saveMetadata(base: $0, edited: $1) },
                 describeError: { ReaderMessages.error($0) }
             ) { metadata in
                 BookCoverView(

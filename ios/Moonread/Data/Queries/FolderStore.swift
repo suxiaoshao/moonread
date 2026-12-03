@@ -6,26 +6,26 @@ import MoonreadDataTypes
 import MoonreadLibrary
 import Observation
 
-extension AppDataService {
+extension ScopedReads {
     func fixedFolderEntries(_ location: LibraryLocation, sort: LibrarySort) async throws -> [LibraryEntry] {
         try validateFolderRead(location)
-        return try await fixedReaderRead { try $0.folderEntries(location, sort: sort) }
+        return try await run { try $0.folderEntries(location, sort: sort) }
     }
 
     func fixedFolderDestinations(_ location: LibraryLocation) async throws -> [LibraryEntry] {
         try validateFolderRead(location)
-        return try await fixedReaderRead { try $0.folderDestinations(location) }
+        return try await run { try $0.folderDestinations(location) }
     }
 
-    func folderUpdates(_ location: LibraryLocation, sort: LibrarySort) throws -> AsyncThrowingStream<[LibraryEntry], Error> {
+    func folderUpdates(_ location: LibraryLocation, sort: LibrarySort) async throws -> AsyncThrowingStream<[LibraryEntry], Error> {
         try Task.checkCancellation()
         try validateFolderRead(location)
-        return try relationalUserIndex().folderUpdates(location, sort: sort)
+        return try await run { try $0.folderUpdates(location, sort: sort) }
     }
 
     private func validateFolderRead(_ location: LibraryLocation) throws {
         #if DEBUG
-            if testSession != nil, launchEnvironment.has(.introductionDirectoryFailure) {
+            if let service = facade.service, service.testSession != nil, service.launchEnvironment.has(.introductionDirectoryFailure) {
                 throw CocoaError(.fileReadNoPermission)
             }
         #endif
@@ -36,7 +36,7 @@ extension AppDataService {
 extension FolderStore {
     convenience init(service: AppDataService) {
         self.init(
-            updates: { try await service.folderUpdates($0, sort: $1) }, beforeRead: service.libraryTestLatency,
+            updates: { try await service.scopedReads.folderUpdates($0, sort: $1) }, beforeRead: service.libraryTestLatency,
             observeAccount: { MainActorNotifications.observe(.readingContinuationInvalidated, object: service, using: $0) })
     }
 }

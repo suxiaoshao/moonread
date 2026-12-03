@@ -220,7 +220,7 @@ final class CloudAccountCloudAccountTests: XCTestCase {
         let finishRead = DispatchSemaphore(value: 0)
         defer { finishRead.signal() }
         let lateRead = Task {
-            try await service.fixedReaderRead { index -> Bool in
+            try await service.scopedReads.run { index -> Bool in
                 XCTAssertEqual(index.lease, ownedA.lease)
                 readStarted.fulfill()
                 XCTAssertEqual(finishRead.wait(timeout: .now() + 5), .success)
@@ -625,5 +625,5 @@ private final class SyncLifecycleHeldLookup: Operation, @unchecked Sendable {
 }
 
 private extension AppDataService {
-    func verifiedScopePublicationIsPending() -> Bool? { systemPublication.verifiedScopePublicationPending }
+    func verifiedScopePublicationIsPending() -> Bool? { scopeAuthority.publicationPending }
 }

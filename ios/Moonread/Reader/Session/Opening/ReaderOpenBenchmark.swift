@@ -53,15 +53,16 @@ import MoonreadReader
                         items: [.init(relativePath: path, directory: false, size: UInt64(size), modified: 0, needsDownload: false)])
                     let location = try core.sourceFiles(shelfId: shelf)[0]
                     if !(role == "Large" && options.mode == "import") {
-                        let lease = try await service.aiPrepare(SourceFile(id: location.id, shelfID: shelf, relativePath: path))
+                        let lease = try await service.aiPreparation.aiPrepare(
+                            SourceFile(id: location.id, shelfID: shelf, relativePath: path))
                         leases.append(lease)
                         if options.mode != "first"
                             && options.mode != "import"
                         {
-                            try await service.savePosition(bookID: lease.id, offset: 9)
+                            try await service.reader.savePosition(bookID: lease.id, offset: 9)
                         }
                     }
-                    entries.append(try await service.libraryEntry(location.id))
+                    entries.append(try await service.scopedReads.libraryEntry(location.id))
                     try JSONSerialization.data(withJSONObject: sizes, options: .sortedKeys).write(
                         to: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(
                             "reader-open-samples.json"), options: .atomic)

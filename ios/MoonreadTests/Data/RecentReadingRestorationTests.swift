@@ -31,12 +31,12 @@ final class RecentReadingRestorationTests: RecentReadingRestorationFixture {
                 XCTAssertTrue(try f.core.sourceFileSnapshots(fileId: nil).isEmpty)
                 try await scan(f)
             } else {
-                await f.service.scheduleRecentRestoration()
+                await f.service.restoration.schedule()
             }
-            await f.service.waitForRecentRestoration()
+            await f.service.restoration.waitIdle()
             let files = try f.core.sourceFileSnapshots(fileId: nil)
             XCTAssertNotNil(files.first?.bookId)
-            let recent = try await f.service.recentLibrary(10)
+            let recent = try await f.service.scopedReads.recentLibrary(10)
             XCTAssertEqual(recent.count, 1)
             XCTAssertEqual(recent.first?.lastRead, 123456)
             XCTAssertEqual(recent.first?.positionUtf8, 12)
@@ -62,16 +62,16 @@ final class RecentReadingRestorationTests: RecentReadingRestorationFixture {
             ofItemAtPath: f.directory.appendingPathComponent("old/sample.txt").path)
         try await scan(f)
         let reads = RestorationReads()
-        await f.service.restorationFixture(active: true, beforeRead: { await reads.record($0) })
+        await f.service.restoration.setFixtureHooks(active: true, beforeRead: { await reads.record($0) })
         let key = sha(text)
         try await position(f, key: key, hint: hint("moved/sample.txt", size: UInt64(text.utf8.count)))
-        await f.service.scheduleRecentRestoration()
-        await f.service.waitForRecentRestoration()
+        await f.service.restoration.schedule()
+        await f.service.restoration.waitIdle()
         XCTAssertNil(try f.core.sourceFileSnapshots(fileId: nil).first?.bookId)
         XCTAssertThrowsError(try f.core.textIdForSha(sha: key))
         for _ in 0..<3 {
-            await f.service.scheduleRecentRestoration()
-            await f.service.waitForRecentRestoration()
+            await f.service.restoration.schedule()
+            await f.service.restoration.waitIdle()
         }
         let failures = await reads.ids
         XCTAssertEqual(failures.count, 1)
@@ -80,7 +80,7 @@ final class RecentReadingRestorationTests: RecentReadingRestorationFixture {
             [.modificationDate: Date(timeIntervalSince1970: 1_800_000_005)],
             ofItemAtPath: f.directory.appendingPathComponent("old/sample.txt").path)
         try await scan(f)
-        await f.service.waitForRecentRestoration()
+        await f.service.restoration.waitIdle()
         XCTAssertNotNil(try f.core.sourceFileSnapshots(fileId: nil).first?.bookId)
         let retried = await reads.ids
         XCTAssertEqual(retried.count, 2)
@@ -191,19 +191,19 @@ final class RecentReadingRestorationTests: RecentReadingRestorationFixture {
             let entered = expectation(description: "one admitted source only")
             let gate = RestorationGate(entered)
             let reads = RestorationReads()
-            await f.service.restorationFixture(
+            await f.service.restoration.setFixtureHooks(
                 active: true,
                 beforeRead: { id in
                     await reads.record(id)
                     await gate.wait()
                 })
-            await f.service.scheduleRecentRestoration()
+            await f.service.restoration.schedule()
             await fulfillment(of: [entered], timeout: 5)
-            for _ in 0..<3 { await f.service.scheduleRecentRestoration() }
+            for _ in 0..<3 { await f.service.restoration.schedule() }
             let pendingReads = await reads.ids
             XCTAssertEqual(pendingReads.count, 1)
             await gate.release()
-            await f.service.waitForRecentRestoration()
+            await f.service.restoration.waitIdle()
             let allReads = await reads.ids
             let files = try f.core.sourceFileSnapshots(fileId: nil)
             XCTAssertEqual(allReads, [try XCTUnwrap(files.first { $0.relativePath == "small.txt" }?.id)])
@@ -219,7 +219,7 @@ final class RecentReadingRestorationTests: RecentReadingRestorationFixture {
     // S287: 恢复任务在源替换/根改变/隐藏/前台接管后晚到不能发布关联；共享代次取消规则，至少源变更和接管两类代表。
     func testLateCompletionRejectsReplacementRemovalRootChangeHideAndCancellation() async throws {
         for mutation in [
-            "replace", "remove", "root", "hide", "background", "encoding", "token", "unsupported",
+            "replace", "remove", "root", "hide", "delete", "background", "encoding", "token", "unsupported",
         ] {
             let text = "Original story A\n"
             let f = try await fixture(["sample.txt": Data(text.utf8)])
@@ -228,8 +228,8 @@ final class RecentReadingRestorationTests: RecentReadingRestorationFixture {
             let key = sha(text)
             try await position(f, key: key, hint: hint("sample.txt", size: UInt64(text.utf8.count)))
             let gate = RestorationGate()
-            await f.service.restorationFixture(active: true, beforeCommit: { await gate.wait() })
-            await f.service.scheduleRecentRestoration()
+            await f.service.restoration.setFixtureHooks(active: true, beforeCommit: { await gate.wait() })
+            await f.service.restoration.schedule()
             // Wait for preparation to reach the publication boundary before mutating
             // the source. Runner speed must not select the order of these operations.
             await gate.waitForEntry()
@@ -250,7 +250,8 @@ final class RecentReadingRestorationTests: RecentReadingRestorationFixture {
                     bookmark: other.bookmarkData(
                         options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil),
                     location: "local", builtin: true)
-            case "hide": try await f.service.hideRecent(f.core.textIdForSha(sha: key))
+            case "hide": try await f.service.writes.hideRecent(f.core.textIdForSha(sha: key))
+            case "delete": _ = try await f.service.backup.deleteReadingData([ReadingKey.formal(sha256: key).storageKey])
             case "encoding": try f.core.setSourceDecoding(fileId: file.id, decoding: "UTF-8")
             case "token":
                 try await position(
@@ -274,13 +275,13 @@ final class RecentReadingRestorationTests: RecentReadingRestorationFixture {
             // Inspect the old response alone, without a new reconciliation pass.
             // Keep active=true except for the background case: disabling every
             // case here would mask broken root/token/encoding guards.
-            await f.service.stopRestorationFixtureFollowUp()
+            await f.service.restoration.stopFixtureFollowUp()
             await gate.release()
-            await f.service.waitForRecentRestoration()
+            await f.service.restoration.waitIdle()
             XCTAssertNil(try f.core.sourceFileSnapshots(fileId: file.id).first?.bookId, mutation)
             let after = try snapshot(f)
             XCTAssertEqual(before, after, mutation)
-            await f.service.restorationFixture(active: false)
+            await f.service.restoration.setFixtureHooks(active: false)
         }
         // Foreground preparation cancels and then waits for admitted restoration cleanup.
         do {
@@ -292,20 +293,20 @@ final class RecentReadingRestorationTests: RecentReadingRestorationFixture {
             let key = sha(text)
             try await position(f, key: key, hint: hint("sample.txt", size: UInt64(text.utf8.count)))
             let gate = RestorationGate()
-            await f.service.restorationFixture(active: true, beforeRead: { _ in await gate.wait() })
-            await f.service.scheduleRecentRestoration()
+            await f.service.restoration.setFixtureHooks(active: true, beforeRead: { _ in await gate.wait() })
+            await f.service.restoration.schedule()
             await gate.waitForEntry()
             let file = try XCTUnwrap(f.core.sourceFileSnapshots(fileId: nil).first)
             let before = try snapshot(f)
             let source = SourceFile(id: file.id, shelfID: "builtin", relativePath: file.relativePath)
-            try await f.service.prepareSourceFile(source)
-            let cancelledBeforeOpen = await f.service.restorationFixtureWasCancelled()
+            try await f.service.reader.prepareSourceFile(source)
+            let cancelledBeforeOpen = f.service.restorations.workCancelled
             XCTAssertTrue(
                 cancelledBeforeOpen,
                 "Foreground materialization must cancel recovery before opening a lease")
-            var lease: ReadingLease? = try await f.service.openSourceFile(source)
+            var lease: ReadingLease? = try await f.service.reader.openSourceFile(source)
             let readingID = try XCTUnwrap(lease?.id)
-            try await f.service.waitForImportFinish(readingID)
+            try await f.service.importer.waitForImportFinish(readingID)
             let canonical = try f.core.textIdForSha(sha: key)
             XCTAssertEqual(try f.core.sourceFileSnapshots(fileId: file.id).first?.bookId, canonical)
             let remaining = try f.core.reclaimCompletedImports(retainedBookIds: [readingID])
@@ -315,12 +316,12 @@ final class RecentReadingRestorationTests: RecentReadingRestorationFixture {
             // was cancelled. Release the lease before awaiting that task's completion.
             lease = nil
             try await f.service.waitForReadingIdle()
-            await f.service.stopRestorationFixtureFollowUp()
+            await f.service.restoration.stopFixtureFollowUp()
             await gate.release()
-            await f.service.waitForRecentRestoration()
+            await f.service.restoration.waitIdle()
             let after = try snapshot(f)
             XCTAssertEqual(before, after)
-            await f.service.restorationFixture(active: false)
+            await f.service.restoration.setFixtureHooks(active: false)
 
         }
     }
@@ -338,10 +339,10 @@ final class RecentReadingRestorationTests: RecentReadingRestorationFixture {
             f, key: sha(text), hint: hint("sample.txt", size: UInt64(bytes.count), decoding: "UTF-16LE"))
         await restore(f)
         XCTAssertEqual(try f.core.sourceDecoding(fileId: file.id), "auto", "A descriptive old hint is not a decoding preference")
-        let lease = try await f.service.openSourceFile(
+        let lease = try await f.service.reader.openSourceFile(
             .init(id: file.id, shelfID: "builtin", relativePath: "sample.txt"))
-        try await f.service.waitForImportFinish(lease.id)
-        try await f.service.writePosition(lease.id, offset: 20)
+        try await f.service.importer.waitForImportFinish(lease.id)
+        try await f.service.reader.writePosition(lease.id, offset: 20)
         let index = try await f.service.relationalUserIndex()
         let key = sha(text)
         let position = try index.session.readUsers(index.lease) { try ReadingPositionRows.position($0, book: key, partition: 0) }
@@ -350,7 +351,7 @@ final class RecentReadingRestorationTests: RecentReadingRestorationFixture {
         XCTAssertEqual(saved.source_hint?.relative_path, "sample.txt")
         XCTAssertEqual(saved.source_hint?.byte_size, UInt64(bytes.count))
         XCTAssertEqual(saved.offset, 20)
-        await f.service.restorationFixture(active: false)
+        await f.service.restoration.setFixtureHooks(active: false)
         withExtendedLifetime(lease) {}
     }
 }

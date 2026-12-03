@@ -222,7 +222,7 @@ import MoonreadSearchText
 
         private func load() async {
             do {
-                let updated = try await service.metadataCleanupInventory()
+                let updated = try await service.metadata.metadataCleanupInventory()
                 guard !Task.isCancelled else { return }
                 if updated.lease != inventory?.lease { selection = [] } else { selection.formIntersection(updated.books.map(\.id)) }
                 inventory = updated

@@ -18,7 +18,7 @@ extension DataManagementModel {
         self.init(
             actions: .init(
                 inventory: { try await service.backup.readingDataInventory() },
-                promote: { try await service.promoteUserData($0, retry: true) },
+                promote: { try await service.importer.promoteUserData($0, retry: true) },
                 continuePending: { try await service.backup.continuePendingReadingData($0) },
                 exportBackup: { try await service.backup.exportReadingData() },
                 share: { try await service.backup.readingBackupShareCopy($0) },
@@ -38,7 +38,7 @@ struct SettingsDataHost: View {
             model: library.shell.dataManagement, processingFiles: library.processingFiles,
             reconnectShelf: { library.chooseFiles(.folder($0)) }, chooseBackup: chooseFixtureBackup
         ) {
-            MetadataTasksSection(task: .shared, loadShelves: { try await AppDataService.shared.shelves() })
+            MetadataTasksSection(task: .shared, loadShelves: { try await AppDataService.shared.scopedReads.shelves() })
                 .metadataCoverPresentation()
         }
         .navigationBarTitleDisplayMode(.large)

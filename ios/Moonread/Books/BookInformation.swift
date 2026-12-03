@@ -19,21 +19,21 @@ extension BookInformationModel {
         self.init(
             source: .init(
                 read: readInformation ?? {
-                    try await service.bookInformation($0.target, fileID: $0.fileID, includeRecordSource: !$0.fromReader)
+                    try await service.scopedReads.bookInformation($0.target, fileID: $0.fileID, includeRecordSource: !$0.fromReader)
                 },
                 readChapters: readChapters,
                 updates: {
-                    try await service.bookInformationUpdates($0.target, fileID: $0.fileID, includeRecordSource: !$0.fromReader)
+                    try await service.scopedReads.bookInformationUpdates($0.target, fileID: $0.fileID, includeRecordSource: !$0.fromReader)
                 },
                 observeCoverage: { try await service.reader.observeChapterCoverage($0, receive: $1) },
                 prepareMetadata: { try await prepareBookMetadata(service: service, source: $0, cachedBookID: $1, progress: $2) },
                 makeDraft: { base in
                     .init(
-                        base: base, makeCover: { try await service.makeCover($0) },
-                        discardCover: { await service.discardCoverDraft($0) }, describeError: { ReaderMessages.error($0) })
+                        base: base, makeCover: { try await service.metadata.makeCover($0) },
+                        discardCover: { await service.metadata.discardCoverDraft($0) }, describeError: { ReaderMessages.error($0) })
                 },
-                saveMetadata: { try await service.saveMetadata(base: $0, edited: $1) },
-                details: { try await service.bookDetails($0) },
+                saveMetadata: { try await service.metadata.saveMetadata(base: $0, edited: $1) },
+                details: { try await service.metadata.bookDetails($0) },
                 observeAccount: { MainActorNotifications.observe(.readingContinuationInvalidated, object: service, using: $0) },
                 describeError: { ReaderMessages.error($0) }
             ))
@@ -48,29 +48,29 @@ private func prepareBookMetadata(
 ) async throws -> BookDetailsResult {
     let lease: ReadingLease
     if let source {
-        try await service.prepareSourceFile(source) { value in
+        try await service.reader.prepareSourceFile(source) { value in
             Task { @MainActor in progress(.downloading, value) }
         }
         try Task.checkCancellation()
         progress(.indexing, nil)
-        lease = try await service.openSourceFile(source)
+        lease = try await service.reader.openSourceFile(source)
     } else if let id = cachedBookID {
-        lease = try await service.openReading(id)
+        lease = try await service.reader.openReading(id)
     } else {
         throw ReaderError.NotFound
     }
     while true {
         try Task.checkCancellation()
-        let snapshot = try await service.snapshot(lease.id)
+        let snapshot = try await service.reader.snapshot(lease.id)
         if snapshot.preparation.isComplete {
-            let result = try await service.bookDetails(.cached(bookId: lease.id))
+            let result = try await service.metadata.bookDetails(.cached(bookId: lease.id))
             _ = try result.requireIdentified()
             return result
         }
         if snapshot.preparation.isFailed { throw CocoaError(.fileReadCorruptFile) }
         if snapshot.preparation.isPaused {
             try Task.checkCancellation()
-            try await service.resumeImport(lease.id)
+            try await service.importer.resumeImport(lease.id)
         }
         progress(
             .indexing, snapshot.byteProgress.total > 0 ? Double(snapshot.byteProgress.read) / Double(snapshot.byteProgress.total) : nil)

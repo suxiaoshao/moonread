@@ -181,7 +181,7 @@ struct MoonreadApp: App {
             .task {
                 library.startCloudDiscovery()
                 if await library.load() {
-                    await library.service.startSystemReadingCatalog()
+                    await library.service.publication.startSystemReadingCatalog()
                     library.systemReading.receiveIntent()
                     library.systemReading.resume()
                     #if DEBUG
@@ -212,7 +212,7 @@ struct MoonreadApp: App {
             .onChange(of: library.initialized, initial: true) { _, ready in
                 if ready {
                     Task {
-                        await library.service.startSystemReadingCatalog()
+                        await library.service.publication.startSystemReadingCatalog()
                         library.systemReading.receiveIntent()
                         library.systemReading.resume()
                         await library.coordinatePendingIndexes(all: true)
@@ -258,16 +258,16 @@ struct MoonreadApp: App {
             library.systemReading.receiveIntent()
         }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
-                Task { await library.service.scheduleSystemWidgetStatistics(immediate: true) }
+                Task { await library.service.publication.scheduleSystemWidgetStatistics(immediate: true) }
             }
             .onReceive(
                 NotificationCenter.default.publisher(for: NSNotification.Name.NSSystemTimeZoneDidChange).receive(on: DispatchQueue.main)
             ) { _ in
-                Task { await library.service.scheduleSystemWidgetStatistics(immediate: true) }
+                Task { await library.service.publication.scheduleSystemWidgetStatistics(immediate: true) }
             }
             .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: DispatchQueue.main)) { _ in
                 // Calendar/region settings can change while the App stays active.
-                Task { await library.service.refreshSystemWidgetCalendarIfNeeded() }
+                Task { await library.service.publication.refreshSystemWidgetCalendarIfNeeded() }
             }
             .onReceive(NotificationCenter.default.publisher(for: .cloudStatusChanged).receive(on: DispatchQueue.main)) { _ in
                 Task {
@@ -319,12 +319,12 @@ struct MoonreadApp: App {
                 if phase == .active {
                     Task { await cloud.scene(active: true) }
                     readerSettings.refreshBuiltinFonts()
-                    Task { await library.service.refreshSystemWidgetConfigurations() }
+                    Task { await library.service.publication.refreshSystemWidgetConfigurations() }
                     if let providers = ai.runtime?.providers, providers.catalogActivated {
                         Task { await providers.refreshCatalogsIfNeeded() }
                     }
                     Task {
-                        await library.service.resumeSystemReadingPublication()
+                        await library.service.publication.resumeSystemReadingPublication()
                         await AppDataService.shared.resumePausedImports()
                         await library.refresh()
                         if library.initialized && Onboarding.shared.completed { await library.receiveSharedInbox() }
@@ -363,7 +363,7 @@ struct MoonreadApp: App {
                     case .author:
                         let fixture = try StoreShotFixture.localized(capture.language)
                         guard
-                            let entry = try await library.service.libraryEntries(LibraryLocation(shelfID: "builtin"))
+                            let entry = try await library.service.scopedReads.libraryEntries(LibraryLocation(shelfID: "builtin"))
                                 .first(where: { $0.title == fixture.books[0].title })
                         else { throw ReaderError.NotFound }
                         library.shell.libraryPath = [.statistics(StatisticsRoute(target: .file(fileId: entry.id), title: entry.title))]
@@ -383,7 +383,7 @@ struct MoonreadApp: App {
                     default:
                         let fixture = try StoreShotFixture.localized(capture.language)
                         guard
-                            let entry = try await library.service.libraryEntries(LibraryLocation(shelfID: "builtin"))
+                            let entry = try await library.service.scopedReads.libraryEntries(LibraryLocation(shelfID: "builtin"))
                                 .first(where: { $0.title == fixture.books[0].title })
                         else { throw ReaderError.NotFound }
                         library.open(entry)
@@ -400,7 +400,7 @@ struct MoonreadApp: App {
                 case .bookDetails, .reader:
                     let fixture = try StoreShotFixture.localized(capture.language)
                     guard
-                        let entry = try await library.service.libraryEntries(LibraryLocation(shelfID: "builtin"))
+                        let entry = try await library.service.scopedReads.libraryEntries(LibraryLocation(shelfID: "builtin"))
                             .first(where: { $0.title == fixture.books[0].title })
                     else { throw ReaderError.NotFound }
                     if page == .bookDetails {

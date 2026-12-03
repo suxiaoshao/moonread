@@ -55,7 +55,7 @@ final class ShelfRecoveryTests: RecentReadingRestorationFixture {
         XCTAssertNil(cancelled.bindings[reference.id])
         let reused = try await f.service.shelf.registerRecoveredShelf(root, reference: reference, scope: first.scope)
         XCTAssertEqual(reused, id)
-        let shelves = try await f.service.shelves()
+        let shelves = try await f.service.scopedReads.shelves()
         XCTAssertEqual(shelves.count, 2, "Existing directory is reused, never copied or registered twice")
         try await f.service.shelf.scanLibraryShelf(id)
         let connected = try await f.service.shelf.shelfRecoverySnapshot()
@@ -117,7 +117,7 @@ final class ShelfRecoveryTests: RecentReadingRestorationFixture {
         let failing = AppDataService(
             core: f.core, libraryDirectory: f.directory, sourceDefaultsSuite: f.suite,
             libraryScan: { _, _ in throw CocoaError(.fileReadNoPermission) })
-        await failing.restorationFixture(active: false)
+        await failing.restoration.setFixtureHooks(active: false)
         try await failing.shelf.applyLibraryScan("builtin", root: f.directory, items: full, observe: false)
         do {
             try await failing.shelf.scanLibraryShelf("builtin")

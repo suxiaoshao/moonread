@@ -64,7 +64,7 @@ final class ImportCoordinatorTests: ReaderIntegrationFixture {
             if outcome == "leave after allocation" { await session.leave().value }
             await gate.release()
             await restart.value
-            try await service.waitForImportsIdle()
+            try await service.importer.waitForImportsIdle()
             XCTAssertFalse(session.restartingEncoding)
             let created = await probe.createdIDs
             XCTAssertEqual(created.count, outcome == "failure" ? 0 : 1, outcome)
@@ -77,7 +77,7 @@ final class ImportCoordinatorTests: ReaderIntegrationFixture {
                 XCTAssertEqual(session.decodingPolicy, "windows-1252", outcome)
                 XCTAssertEqual(source.bookId, current, outcome)
                 XCTAssertEqual(policy, "windows-1252", outcome)
-                let currentSnapshot = try await service.snapshot(current)
+                let currentSnapshot = try await service.reader.snapshot(current)
                 XCTAssertTrue(currentSnapshot.preparation.isComplete)
             } else {
                 XCTAssertEqual(session.readingID, previous, outcome)
@@ -114,43 +114,43 @@ final class ImportCoordinatorTests: ReaderIntegrationFixture {
         try Data(original.utf8).write(to: path)
         let file = try XCTUnwrap(
             core.sourceFiles(shelfId: "builtin").first { $0.relativePath == "a.txt" })
-        let entry = try await service.libraryEntry(file.id)
+        let entry = try await service.scopedReads.libraryEntry(file.id)
         func complete(_ lease: ReadingLease) async throws -> ReadingSnapshot {
-            try await service.waitForImportsIdle()
-            let snapshot = try await service.snapshot(lease.id)
+            try await service.importer.waitForImportsIdle()
+            let snapshot = try await service.reader.snapshot(lease.id)
             XCTAssertTrue(snapshot.preparation.isComplete)
             return snapshot
         }
-        let first = try await service.openSourceFile(entry.source)
+        let first = try await service.reader.openSourceFile(entry.source)
         let initial = try await complete(first)
         let auto = await service.reader.readingDecoding(first.id)
         XCTAssertEqual(auto, "auto")
-        try await service.savePosition(bookID: first.id, offset: 10)
-        _ = try await service.ensureBookmark(first.id, at: 10)
-        let edit = try await service.prepareAnnotation(first.id, start: 10, end: 16)
-        _ = try await service.saveNote(edit, text: "Original annotation")
+        try await service.reader.savePosition(bookID: first.id, offset: 10)
+        _ = try await service.reader.ensureBookmark(first.id, at: 10)
+        let edit = try await service.reader.prepareAnnotation(first.id, start: 10, end: 16)
+        _ = try await service.reader.saveNote(edit, text: "Original annotation")
         // Both decoders succeed; the second is visibly wrong, so failure-only UI
         // cannot solve this case. Completion must not prevent a new import.
         let changed = try await service.reader.restartImport(first.id, encoding: "windows-1252")
         let changedBook = try await complete(changed)
         XCTAssertNotEqual(changedBook.book.fixtureSHA256, initial.book.fixtureSHA256)
         XCTAssertEqual(changedBook.book.positionUtf8, 0)
-        let newMarks = try await service.marks(changed.id, kind: .annotation, offset: 0)
+        let newMarks = try await service.reader.marks(changed.id, kind: .annotation, offset: 0)
         XCTAssertTrue(newMarks.items.isEmpty)
         let restored = try await service.reader.restartImport(changed.id, encoding: "UTF-8")
         let restoredBook = try await complete(restored)
         XCTAssertEqual(restoredBook.book.fixtureSHA256, initial.book.fixtureSHA256)
         XCTAssertEqual(restoredBook.book.positionUtf8, 10)
-        let bookmark = try await service.hasBookmark(restored.id, at: 10)
+        let bookmark = try await service.reader.hasBookmark(restored.id, at: 10)
         XCTAssertTrue(bookmark)
-        let notes = try await service.marks(restored.id, kind: .annotation, offset: 0)
+        let notes = try await service.reader.marks(restored.id, kind: .annotation, offset: 0)
         XCTAssertEqual(notes.items.map(\.note), ["Original annotation"])
         XCTAssertEqual(try core.sourceDecoding(fileId: file.id), "UTF-8")
         XCTAssertEqual(try Data(contentsOf: path), Data(original.utf8))
         let reopenedService = AppDataService(
             core: core, libraryDirectory: root, sourceDefaultsSuite: suite)
-        let reopened = try await reopenedService.aiPrepare(entry.source)
-        let result = try await reopenedService.snapshot(reopened.id)
+        let reopened = try await reopenedService.aiPreparation.aiPrepare(entry.source)
+        let result = try await reopenedService.reader.snapshot(reopened.id)
         XCTAssertEqual(result.book.fixtureSHA256, initial.book.fixtureSHA256)
         XCTAssertEqual(result.book.positionUtf8, 10)
         withExtendedLifetime([first, changed, restored, reopened]) {}
@@ -170,9 +170,9 @@ final class ImportCoordinatorTests: ReaderIntegrationFixture {
             let restarted = AppDataService(
                 core: restartedCore, libraryDirectory: root.appendingPathComponent("local"),
                 sourceDefaultsSuite: suite)
-            let lease = try await restarted.openSourceFile(source)
+            let lease = try await restarted.reader.openSourceFile(source)
             XCTAssertEqual(lease.id, id)
-            try await restarted.waitForImportFinish(id)
+            try await restarted.importer.waitForImportFinish(id)
             XCTAssertEqual(try restartedCore.importStatus(bookId: id).phase, .complete)
             withExtendedLifetime(lease) {}
         }
@@ -202,23 +202,23 @@ final class ImportCoordinatorTests: ReaderIntegrationFixture {
             defaults.removePersistentDomain(forName: suite)
             try? FileManager.default.removeItem(at: root)
         }
-        let paused = try await service.snapshot(id)
+        let paused = try await service.reader.snapshot(id)
         XCTAssertEqual(paused.book.readingKey, .pending(bookId: id))
         XCTAssertEqual(try core.importStatus(bookId: id).phase, .paused)
-        try await service.savePosition(bookID: id, offset: 3)
-        let edit = try await service.prepareAnnotation(id, start: 0, end: 6)
-        let original = try await service.saveNote(edit, text: "Saved before rescan")
+        try await service.reader.savePosition(bookID: id, offset: 3)
+        let edit = try await service.reader.prepareAnnotation(id, start: 0, end: 6)
+        let original = try await service.reader.saveNote(edit, text: "Saved before rescan")
 
         let scanned = try await service.shelf.scanLibraryShelf("builtin")
         XCTAssertTrue(scanned)
-        let entry = try await service.libraryEntry(source.id)
-        let lease = try await service.openSourceFile(entry.source)
+        let entry = try await service.scopedReads.libraryEntry(source.id)
+        let lease = try await service.reader.openSourceFile(entry.source)
         XCTAssertEqual(lease.id, id)
-        try await service.waitForImportFinish(lease.id)
-        let snapshot = try await service.snapshot(lease.id)
+        try await service.importer.waitForImportFinish(lease.id)
+        let snapshot = try await service.reader.snapshot(lease.id)
         XCTAssertTrue(snapshot.preparation.isComplete)
         XCTAssertEqual(snapshot.book.positionUtf8, 3)
-        let marks = try await service.marks(lease.id, kind: .annotation, offset: 0).items
+        let marks = try await service.reader.marks(lease.id, kind: .annotation, offset: 0).items
         XCTAssertEqual(marks.map(\.id), [original.id])
         XCTAssertEqual(marks.map(\.note), [original.note])
         withExtendedLifetime(lease) {}
@@ -256,12 +256,12 @@ final class ImportCoordinatorTests: ReaderIntegrationFixture {
         XCTAssertEqual(model.shell.path, [.manage, .folder(location)])
         XCTAssertNotNil(model.shelfScans[shelf.id])
         XCTAssertFalse(model.processingFiles, "The destination owns scan feedback after registration")
-        let before = try await service.libraryEntries(location)
+        let before = try await service.scopedReads.libraryEntries(location)
         XCTAssertTrue(before.isEmpty, "The page can query while scanning is in flight")
         XCTAssertNil(model.afterSheetDismiss)
         await gate.release()
         try await waitForLibraryState { model.shelfScans.isEmpty }
-        let entries = try await service.libraryEntries(location)
+        let entries = try await service.scopedReads.libraryEntries(location)
         XCTAssertEqual(entries.map(\.name), ["小说.txt"])
         model.shell.path = [.manage]
         model.chooseFiles(.folder(nil))

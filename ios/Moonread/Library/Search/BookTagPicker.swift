@@ -11,7 +11,7 @@ extension BookTagPicker {
     ) {
         self.init(
             purpose: purpose, showsChoices: showsChoices, match: match, selection: selection,
-            updates: { try await service.metadataOptionsUpdates(shelfID: nil) },
+            updates: { try await service.scopedReads.metadataOptionsUpdates(shelfID: nil) },
             accountChanges: NotificationCenter.default.publisher(for: .readingContinuationInvalidated, object: service)
                 .receive(on: DispatchQueue.main).eraseToAnyPublisher(),
             describeError: { ReaderMessages.error($0) },

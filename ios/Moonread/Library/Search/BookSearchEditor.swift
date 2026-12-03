@@ -11,10 +11,10 @@ extension BookSearchEditor {
         self.init(
             source: .init(
                 shelfTitle: model.shelfTitle, shelves: { model.shelves },
-                metadataOptions: { try await service.metadataOptionsUpdates(shelfID: nil) },
+                metadataOptions: { try await service.scopedReads.metadataOptionsUpdates(shelfID: nil) },
                 accountChanges: NotificationCenter.default.publisher(for: .readingContinuationInvalidated, object: service)
                     .receive(on: DispatchQueue.main).eraseToAnyPublisher(),
-                untaggedCount: { try await service.untaggedBookCount() }, describeError: { ReaderMessages.error($0) }
+                untaggedCount: { try await service.scopedReads.untaggedBookCount() }, describeError: { ReaderMessages.error($0) }
             ), draft: draft, savedConfiguration: savedConfiguration,
             termIsEmpty: { search.term.isEmpty }, apply: { search.configuration = $0 })
     }

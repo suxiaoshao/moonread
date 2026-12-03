@@ -23,7 +23,7 @@ extension LibraryModel {
                 initialized = true
                 self.error = nil
                 Task {
-                    await service.startUserRecovery()
+                    service.importer.startUserRecovery()
                     await refresh()
                 }
                 return true
@@ -42,7 +42,7 @@ extension LibraryModel {
         homeRequest = token
         let structure = try await service.shelf.libraryStructure()
         let hasUserBooks = try await service.shelf.hasUserImportedBooks()
-        let localShelves = try await service.shelves()
+        let localShelves = try await service.scopedReads.shelves()
         if let discoveryRoot, discoveryRoot != (await service.shelf.cloudDiscoveryRoot()) {
             startCloudDiscovery(reset: true)
         }
@@ -90,7 +90,7 @@ extension LibraryModel {
     func refresh(showIndicator: Bool = false, userInitiated: Bool = false) async {
         if userInitiated {
             recentReading.retryIfFailed()
-            await service.scheduleRecentRestoration(retry: true)
+            await service.restoration.schedule(retry: true)
         }
         guard !busy else { return }
         if !userInitiated, shell.path.contains(where: \.isReader) {

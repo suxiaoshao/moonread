@@ -146,3 +146,18 @@ public enum BlockingWork {
         BlockingLane(label: label, qos: qos, width: 1)
     }
 }
+
+/// Runs an actor's non-suspending state and I/O transitions as a single job
+/// on a dedicated BlockingWork lane. The job retains its actor and task context.
+public final class BlockingActorExecutor: SerialExecutor {
+    private let lane: BlockingLane
+
+    public init(_ label: String, qos: DispatchQoS = .userInitiated) {
+        lane = BlockingWork.serial(label, qos: qos)
+    }
+
+    public func enqueue(_ job: consuming ExecutorJob) {
+        let job = UnownedJob(job)
+        lane.submit { job.runSynchronously(on: self.asUnownedSerialExecutor()) }
+    }
+}

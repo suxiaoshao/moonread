@@ -164,9 +164,9 @@ extension AppSearchResults {
         await observe(key, hasCriteria: hasCriteria) {
             try await Task.sleep(for: .milliseconds(120))
             try await service.libraryTestLatency()
-            return try await service.searchInvalidations(spec)
+            return try await service.scopedReads.searchInvalidations(spec)
         } search: {
-            try await service.searchLibrary(query: key.term, configuration: key.configuration, virtualShelf: key.virtualShelf)
+            try await service.scopedReads.searchLibrary(query: key.term, configuration: key.configuration, virtualShelf: key.virtualShelf)
         } conversations: {
             try await conversations()
         }

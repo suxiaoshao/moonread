@@ -78,9 +78,9 @@ import MoonreadLibrary
         var count: Int { changes.count }
     }
 
-    extension AppDataService {
+    extension BookMetadataCoordinator {
         func metadataCleanupInventory() async throws -> MetadataCleanupInventory {
-            let index = try relationalUserIndex()
+            let index = try await relationalUserIndex()
             let lease = index.lease, configuration = userCloudConfigurationRevision
             let inputs = try await index.metadataExchangeSnapshot(.export(shelfId: nil))
             guard configuration == userCloudConfigurationRevision else { throw ReadingDataError.changed }
@@ -100,11 +100,11 @@ import MoonreadLibrary
             try await acquireCancellableUserDataOperation()
             defer { releaseUserDataOperation() }
             try Task.checkCancellation()
-            let index = try relationalUserIndex(), lease = index.lease
+            let index = try await relationalUserIndex(), lease = index.lease
             guard confirmation.configuration == userCloudConfigurationRevision,
                 confirmation.lease == lease
             else { throw ReadingDataError.changed }
-            let device = userDevice, now = userValueClock
+            let device = userDevice, now = currentUserValueClock()
             let (plans, reclaimed) = try index.commitMetadataCleanup(
                 shas: confirmation.selected.sorted(),
                 device: device, now: now
@@ -125,9 +125,9 @@ import MoonreadLibrary
     }
 #endif
 
-extension AppDataService {
-    func metadataImportScope() -> String {
-        guard let scope = try? indexStore().lease.scope else { return "unavailable" }
+extension BookMetadataCoordinator {
+    func metadataImportScope() async -> String {
+        guard let scope = try? await reads.admission(requiresUsers: false).index.lease.scope else { return "unavailable" }
         return scope.metadataImportKey
     }
     func exportMetadata(shelfID: String?, format: MetadataFormat, progress: @escaping @Sendable (Int, Int) async -> Void = { _, _ in })
@@ -233,7 +233,7 @@ extension AppDataService {
         _ url: URL, expectedScope: String? = nil,
         progress: (@Sendable (MetadataPreparationProgress) -> Void)? = nil
     ) async throws -> MetadataImportPreview {
-        if let expectedScope, expectedScope != metadataImportScope() { throw ReadingDataError.changed }
+        if let expectedScope, expectedScope != (await metadataImportScope()) { throw ReadingDataError.changed }
         let configuration = userCloudConfigurationRevision
         let source = ProtectedFileAccess.Source(selectedFile: url)
         let root = MetadataTemporaryFiles.importRoot
@@ -437,8 +437,10 @@ extension AppDataService {
         guard Set(books.map(\.id)).count == books.count,
             books.allSatisfy({ $0.selectionError == nil })
         else { throw ReaderError.InvalidSettings }
-        let deletionTokens = Dictionary(uniqueKeysWithValues: books.map { ($0.id, localReadingWriteLease($0.id)) })
-        let lease = try relationalUserIndex().lease
+        try await acquireCancellableUserDataOperation()
+        defer { releaseUserDataOperation() }
+        let lease = try await relationalUserIndex().lease
+        let deletionTokens = Dictionary(uniqueKeysWithValues: books.map { ($0.id, tokens.token(for: $0.id)) })
         guard preview.session.configuration == userCloudConfigurationRevision else { throw ReadingDataError.changed }
         try Task.checkCancellation()
         return .init(
@@ -516,11 +518,8 @@ extension AppDataService {
         var checkpoint = confirmed
         var result = MetadataBatchResult()
         var wroteThisRun = false
-        let catalogueBatch = beginSystemReadingBatch()
-        defer {
-            endSystemReadingBatch(
-                catalogueBatch, committed: wroteThisRun && confirmed.session.configuration == userCloudConfigurationRevision)
-        }
+        let publication = reads.facade.service?.publication
+        let catalogueBatch = await publication?.beginSystemReadingBatch()
         let bookAt = confirmed.books
         let writes = confirmed.writeIndices
         let renames = confirmed.renameIndices
@@ -564,10 +563,10 @@ extension AppDataService {
                 do {
                     defer { releaseUserDataOperation() }
                     try Task.checkCancellation()
+                    let writer = try await relationalUserIndex()
                     try validateMetadataScope(confirmed, indices: prepared.map(\.index))
-                    let writer = try relationalUserIndex()
                     let reclaimed = try writer.commitBookMetadata(
-                        entries, admission: confirmed.lease, device: userDevice, now: { userValueClock })
+                        entries, admission: confirmed.lease, device: userDevice, now: { currentUserValueClock() })
                     // A successful save is a fact even when a stop raced the return.
                     checkpoint.committed += prepared.count
                     wroteThisRun = true
@@ -595,7 +594,7 @@ extension AppDataService {
                 var outcome =
                     checkpoint.outcomes[index] ?? .init(id: book.id, title: book.title, saved: false, message: nil, cover: book.base?.cover)
                 do {
-                    try await shelf.renameLibraryBook(
+                    try await reads.facade.requireService().shelf.renameLibraryBook(
                         source, name: name, expected: .formal(sha256: book.id),
                         configuration: confirmed.session.configuration,
                         deletionToken: confirmed.deletionTokens[book.id])
@@ -633,14 +632,19 @@ extension AppDataService {
             let book = bookAt[$0]
             return checkpoint.outcomes[$0] ?? .init(id: book.id, title: book.title, saved: false, message: nil, cover: book.base?.cover)
         }
+        if let catalogueBatch {
+            await publication?.endSystemReadingBatch(
+                catalogueBatch, committed: wroteThisRun && confirmed.session.configuration == userCloudConfigurationRevision)
+        }
         return (checkpoint, result)
     }
 
     private func validateMetadataScope(_ confirmed: MetadataConfirmedImport, indices: [Int]) throws {
-        guard confirmed.session.configuration == userCloudConfigurationRevision, try confirmed.lease == indexStore().lease,
+        guard confirmed.session.configuration == userCloudConfigurationRevision, !scopeAuthority.changing,
+            confirmed.lease == scopeAuthority.index?.lease,
             indices.allSatisfy({ index in
                 let key = confirmed.books[index].id
-                return confirmed.deletionTokens[key] == localReadingWriteLease(key)
+                return confirmed.deletionTokens[key] == tokens.token(for: key)
             })
         else { throw ReadingDataError.changed }
     }

@@ -20,7 +20,7 @@ final class ThemeStore {
     private let persistPreferences: @MainActor (ThemePreferences) async throws -> ThemeSnapshot
 
     convenience init(launchEnvironment: LaunchEnvironment = .production) {
-        self.init(launchEnvironment: launchEnvironment) { preferences in try await AppDataService.shared.saveThemes(preferences) }
+        self.init(launchEnvironment: launchEnvironment) { preferences in try await AppDataService.shared.themeData.saveThemes(preferences) }
     }
 
     init(
@@ -54,7 +54,7 @@ final class ThemeStore {
     func load() async {
         await preferencesTask?.value
         do {
-            accept(try await AppDataService.shared.themes())
+            accept(try await AppDataService.shared.themeData.themes())
             loaded = true
         } catch { self.error = ReaderMessages.error(error) }
     }
@@ -91,23 +91,25 @@ final class ThemeStore {
             }
         }
     }
-    func paletteDeletionImpact(_ id: String) -> PaletteDeletionImpact { AppDataService.paletteDeletionImpact(id, in: snapshot.preferences) }
-    var paletteCreationIssue: PaletteSaveIssue? { AppDataService.paletteSaveIssue(in: snapshot) }
+    func paletteDeletionImpact(_ id: String) -> PaletteDeletionImpact {
+        ThemeDataAccess.paletteDeletionImpact(id, in: snapshot.preferences)
+    }
+    var paletteCreationIssue: PaletteSaveIssue? { ThemeDataAccess.paletteSaveIssue(in: snapshot) }
     func flushPreferences() async { await preferencesTask?.value }
     func savePalette(_ palette: ThemePalette, creating: Bool) async throws {
         guard !saving else { return }
         saving = true
         defer { saving = false }
         await flushPreferences()
-        _ = try await AppDataService.shared.savePalette(palette, creating: creating)
-        accept(try await AppDataService.shared.themes())
+        _ = try await AppDataService.shared.themeData.savePalette(palette, creating: creating)
+        accept(try await AppDataService.shared.themeData.themes())
     }
     func deletePalette(_ id: String) async {
         guard !saving else { return }
         saving = true
         defer { saving = false }
         await flushPreferences()
-        do { accept(try await AppDataService.shared.deletePalette(id)) } catch { self.error = ReaderMessages.error(error) }
+        do { accept(try await AppDataService.shared.themeData.deletePalette(id)) } catch { self.error = ReaderMessages.error(error) }
     }
 }
 

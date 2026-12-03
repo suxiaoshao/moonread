@@ -22,7 +22,7 @@ struct StatisticsSettingsView: View {
                             Task {
                                 do {
                                     await StatisticsWriter.shared.drain()
-                                    try await AppDataService.shared.setStatisticsEnabled(value)
+                                    try await AppDataService.shared.reader.setStatisticsEnabled(value)
                                 } catch {
                                     enabled = !value
                                     self.error = ReaderMessages.error(error)
@@ -42,10 +42,12 @@ struct StatisticsSettingsView: View {
             }
             .listRowBackground(Color(uiColor: theme.surface))
         }.themedPage().navigationTitle("阅读统计设置").navigationBarTitleDisplayMode(.inline)
-            .task { enabled = await AppDataService.shared.statisticsPreferences().enabled }
+            .task { enabled = await AppDataService.shared.reader.statisticsPreferences().enabled }
             .alert("清除阅读统计？", isPresented: $clearing) {
                 Button("清除阅读统计", role: .destructive) {
-                    Task { do { try await AppDataService.shared.deleteStatistics() } catch { self.error = ReaderMessages.error(error) } }
+                    Task {
+                        do { try await AppDataService.shared.reader.deleteStatistics() } catch { self.error = ReaderMessages.error(error) }
+                    }
                 }
                 Button("取消", role: .cancel) {}
             }

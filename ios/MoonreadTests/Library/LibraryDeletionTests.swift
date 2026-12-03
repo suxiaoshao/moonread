@@ -124,9 +124,9 @@ final class LibraryDeletionTests: LibraryTrashFixture {
             ["foo/child.txt", "foobar/child.txt"], deletion: { url, _ in try FileManager.default.removeItem(at: url) })
         defer { try? FileManager.default.removeItem(at: temporary) }
         let folder = try XCTUnwrap(entries.first { $0.name == "foo" })
-        let childEntries = try await service.libraryEntries(folder.location)
+        let childEntries = try await service.scopedReads.libraryEntries(folder.location)
         let child = try XCTUnwrap(childEntries.first)
-        let siblingEntries = try await service.libraryEntries(
+        let siblingEntries = try await service.scopedReads.libraryEntries(
             LibraryLocation(shelfID: "builtin", path: "foobar"))
         let sibling = try XCTUnwrap(siblingEntries.first)
         let otherRoot = temporary.appendingPathComponent("other")
@@ -135,17 +135,17 @@ final class LibraryDeletionTests: LibraryTrashFixture {
         try Data("other shelf".utf8).write(to: otherRoot.appendingPathComponent("foo/child.txt"))
         let otherID = try await service.shelf.registerLibraryShelf(otherRoot)
         try await service.shelf.scanLibraryShelf(otherID)
-        let otherEntries = try await service.libraryEntries(
+        let otherEntries = try await service.scopedReads.libraryEntries(
             LibraryLocation(shelfID: otherID, path: "foo"))
         let other = try XCTUnwrap(otherEntries.first)
         XCTAssertEqual(other.relativePath, child.relativePath)
         _ = try await service.shelf.deleteLibraryItem(folder)
         do {
-            _ = try await service.openSourceFile(child.source)
+            _ = try await service.reader.openSourceFile(child.source)
             XCTFail("The removed source must not produce a reading lease")
         } catch let error where ReaderError(bridging: error) == .NotFound {}
         for entry in [sibling, other] {
-            let lease = try await service.openSourceFile(entry.source)
+            let lease = try await service.reader.openSourceFile(entry.source)
             XCTAssertFalse(lease.id.isEmpty)
         }
     }

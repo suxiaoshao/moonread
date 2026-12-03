@@ -268,7 +268,7 @@ final class SystemReadingRouter: ReaderSystemConfirmation {
                     handoff = .idle(current)
                     return
                 case .continueReading:
-                    guard let entry = try await service.recentLibrary(1).first else { throw SystemReadingRouteError.noRecent }
+                    guard let entry = try await service.scopedReads.recentLibrary(1).first else { throw SystemReadingRouteError.noRecent }
                     guard sceneActive, requestID == current, !Task.isCancelled else { return }
                     guard let formal = try entry.systemReadingIdentity else {
                         if await openEntry(entry, expectedSHA: nil, in: library, context: context) { handoff = .idle(current) }
@@ -287,7 +287,7 @@ final class SystemReadingRouter: ReaderSystemConfirmation {
                     handoff = .idle(current)
                     return
                 }
-                let entry = try await service.resolveSystemReadingBook(id, automatic: automatic)
+                let entry = try await service.publication.resolveSystemReadingBook(id, automatic: automatic)
                 guard sceneActive, requestID == current, !Task.isCancelled else { return }
                 if reader?.isLeaving == false, reader?.book?.readingKey.formalSHA256 == id.sha || reader?.expectedContentSHA == id.sha {
                     handoff = .idle(current)

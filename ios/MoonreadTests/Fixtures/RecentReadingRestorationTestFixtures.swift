@@ -40,19 +40,6 @@ actor RestorationReads {
     var ids: [String] = []
     func record(_ id: String) { ids.append(id) }
 }
-extension AppDataService {
-    func restorationFixture(
-        active: Bool, beforeRead: (@Sendable (String) async -> Void)? = nil,
-        beforeCommit: (@Sendable () async -> Void)? = nil
-    ) {
-        recentRestorationActive = active
-        recentRestorationBeforeRead = beforeRead
-        recentRestorationBeforeCommit = beforeCommit
-    }
-    func restorationFixtureWasCancelled() -> Bool { recentRestorationWork?.isCancelled == true }
-    func stopRestorationFixtureFollowUp() { recentRestorationRequested = false }
-}
-
 @MainActor class RecentReadingRestorationFixture: XCTestCase {
     struct Fixture {
         let root: URL, directory: URL
@@ -79,7 +66,7 @@ extension AppDataService {
         let suite = "RecentRestore-" + UUID().uuidString
         let service = AppDataService(
             core: core, libraryDirectory: directory, sourceDefaultsSuite: suite)
-        await service.restorationFixture(active: false)
+        await service.restoration.setFixtureHooks(active: false)
         try core.saveLibraryShelf(
             id: "builtin", name: "Synthetic library",
             bookmark: directory.bookmarkData(
@@ -113,9 +100,9 @@ extension AppDataService {
         }
     }
     func restore(_ f: Fixture, retry: Bool = false) async {
-        await f.service.restorationFixture(active: true)
-        await f.service.scheduleRecentRestoration(retry: retry)
-        await f.service.waitForRecentRestoration()
+        await f.service.restoration.setFixtureHooks(active: true)
+        await f.service.restoration.schedule(retry: retry)
+        await f.service.restoration.waitIdle()
     }
     func sha(_ text: String) -> String {
         SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()

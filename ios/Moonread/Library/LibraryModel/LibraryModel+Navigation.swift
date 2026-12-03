@@ -29,7 +29,7 @@ struct LibraryBrowsingHost {
 extension LibraryModel {
     func openIndexFailure(_ id: String) {
         Task {
-            do { open(try await service.libraryEntry(id)) } catch { self.error = ReaderMessages.error(error) }
+            do { open(try await service.scopedReads.libraryEntry(id)) } catch { self.error = ReaderMessages.error(error) }
         }
     }
     func open(
@@ -74,6 +74,6 @@ extension LibraryModel {
 
     func hideRecent(_ entry: LibraryEntry) async {
         guard let id = entry.readingKey else { return }
-        do { try await service.hideRecent(id) } catch { self.error = ReaderMessages.error(error) }
+        do { try await service.writes.hideRecent(id) } catch { self.error = ReaderMessages.error(error) }
     }
 }

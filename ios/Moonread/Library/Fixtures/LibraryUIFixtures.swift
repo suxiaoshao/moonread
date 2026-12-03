@@ -128,10 +128,10 @@ import MoonreadLibrary
                 let identity = try SourceIdentityProbe().identify(
                     filePath: root.appendingPathComponent(file.relativePath).path, decoding: file.decoding)
                 _ = try core.publishSourceIdentity(file: file, identity: identity)
-                let base = try await details(sha: identity.contentSha256).metadata
+                let base = try await metadata.details(sha: identity.contentSha256).metadata
                 var edited = base
                 edited.tags = ["星灯"]
-                try await saveMetadata(base: base, edited: edited)
+                try await metadata.saveMetadata(base: base, edited: edited)
                 if launchEnvironment.has(.dataManagement) {
                     let chapter = ChapterValue(content_key: identity.contentSha256, offset: 0, title: "备份目录", level: 1, excluded: false)
                     try writeFixtureValue(
@@ -183,16 +183,16 @@ import MoonreadLibrary
                 try await saveSettings(settings)
                 try await self.shelf.refreshLibraryShelf("builtin")
                 guard
-                    let entry = try await libraryEntries(LibraryLocation(shelfID: "builtin")).first(where: {
+                    let entry = try await scopedReads.libraryEntries(LibraryLocation(shelfID: "builtin")).first(where: {
                         $0.name == file.lastPathComponent
                     })
                 else { throw ReaderError.NotFound }
                 // Prepare through the real source pipeline, including the raw-SHA
                 // reuse cache, before seeding a genuinely resumable position.
-                let prepared = try await aiPrepare(entry.source)
+                let prepared = try await aiPreparation.aiPrepare(entry.source)
                 if launchEnvironment.has(.blankLineNoCover) {
-                    try await savePosition(bookID: prepared.id, offset: UInt64(gap.utf8.count))
-                    let saved = try await snapshot(prepared.id)
+                    try await reader.savePosition(bookID: prepared.id, offset: UInt64(gap.utf8.count))
+                    let saved = try await reader.snapshot(prepared.id)
                     print("BLANK_FIXTURE_PREPARED", saved.preparation, "hasStarted", saved.hasStarted, "position", saved.book.positionUtf8)
                 }
                 withExtendedLifetime(prepared) {}
@@ -204,23 +204,25 @@ import MoonreadLibrary
             }
             try await self.shelf.refreshLibraryShelf("builtin")
             guard
-                let entry = try await libraryEntries(LibraryLocation(shelfID: "builtin")).first(where: { $0.name == file.lastPathComponent }
+                let entry = try await scopedReads.libraryEntries(LibraryLocation(shelfID: "builtin")).first(where: {
+                    $0.name == file.lastPathComponent
+                }
                 )
             else {
                 throw CocoaError(.fileNoSuchFile)
             }
-            let prepared = try await aiPrepare(entry.source)
-            let book = try await snapshot(prepared.id).book
+            let prepared = try await aiPreparation.aiPrepare(entry.source)
+            let book = try await reader.snapshot(prepared.id).book
             defer { withExtendedLifetime(prepared) {} }
             let conflictFixture = "Moonread.conflictFixture." + (testSession ?? "")
             if launchEnvironment.has(.annotationConflict), !sourceDefaults.bool(forKey: conflictFixture) {
                 let range = try core.paragraphRange(bookId: book.id, offsetUtf8: 0)
-                let original = try await prepareAnnotation(book.id, start: range.startUtf8, end: range.endUtf8)
-                _ = try await saveNote(original, text: "原批注")
-                let baseline = try await prepareAnnotation(book.id, start: range.startUtf8, end: range.endUtf8)
-                _ = try await saveNote(baseline, text: "设备甲的评论")
+                let original = try await reader.prepareAnnotation(book.id, start: range.startUtf8, end: range.endUtf8)
+                _ = try await reader.saveNote(original, text: "原批注")
+                let baseline = try await reader.prepareAnnotation(book.id, start: range.startUtf8, end: range.endUtf8)
+                _ = try await reader.saveNote(baseline, text: "设备甲的评论")
                 if launchEnvironment.has(.annotationDeleteConflict) {
-                    let key = try userKey(book.id).storageKey, index = try relationalUserIndex()
+                    let index = try relationalUserIndex(), key = try index.resolveBookIdentity(bookId: book.id).key.storageKey
                     try index.session.writeUsers(index.lease) { db in
                         let heads = baseline.baselines[baseline.id] ?? []
                         _ = try AnnotationRows.append(
@@ -228,7 +230,7 @@ import MoonreadLibrary
                             content: nil, bookmark: false)
                     }
                 } else {
-                    _ = try await saveNote(baseline, text: "设备乙的评论")
+                    _ = try await reader.saveNote(baseline, text: "设备乙的评论")
                 }
                 sourceDefaults.set(true, forKey: conflictFixture)
             }
@@ -238,13 +240,15 @@ import MoonreadLibrary
             guard let testSession else { return }
             let marker = "Moonread.syncContinuationFixture." + testSession
             guard !sourceDefaults.bool(forKey: marker),
-                let entry = try await libraryEntries(LibraryLocation(shelfID: "builtin")).first(where: { $0.name == "月读 · 排版示例.txt" })
+                let entry = try await scopedReads.libraryEntries(LibraryLocation(shelfID: "builtin")).first(where: {
+                    $0.name == "月读 · 排版示例.txt"
+                })
             else { return }
             // Seed the actual synthetic file's identity, never an unrelated sample.
-            let prepared = try await aiPrepare(entry.source)
-            let actual = try await snapshot(prepared.id).book
+            let prepared = try await aiPreparation.aiPrepare(entry.source)
+            let actual = try await reader.snapshot(prepared.id).book
             let local = try await reader.location(prepared.id, percentage: 10)
-            try await savePosition(bookID: prepared.id, offset: local.offsetUtf8)
+            try await reader.savePosition(bookID: prepared.id, offset: local.offsetUtf8)
             let target = try await reader.location(prepared.id, percentage: 75)
             let value = PositionValue(content_key: actual.readingKey.storageKey, offset: target.offsetUtf8)
             try writeFixtureValue("position/" + actual.readingKey.storageKey, value: UserSyncJSON.encode(value), device: "synthetic-remote")
@@ -298,10 +302,10 @@ import MoonreadLibrary
             let externalID = try await self.shelf.registerLibraryShelf(external)
             try await self.shelf.refreshLibraryShelf(externalID)
             try await self.shelf.refreshLibraryShelf("builtin")
-            for entry in try await allLibraryBooks("builtin") {
-                let prepared = try await aiPrepare(entry.source)
-                let book = try await snapshot(prepared.id).book
-                try await writePosition(book.id, offset: min(160, book.byteCount))
+            for entry in try await scopedReads.allLibraryBooks("builtin") {
+                let prepared = try await aiPreparation.aiPrepare(entry.source)
+                let book = try await reader.snapshot(prepared.id).book
+                try await reader.writePosition(book.id, offset: min(160, book.byteCount))
                 withExtendedLifetime(prepared) {}
             }
         }

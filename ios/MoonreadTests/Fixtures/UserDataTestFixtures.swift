@@ -120,7 +120,7 @@ class UserDataFixture: XCTestCase {
         let index = try makeReaderIndexFixture(at: root.appendingPathComponent("db"), account: account)
         let book = try importBookFixture(index, filePath: file.path, title: "Fixture")
         let service = AppDataService(core: index, sourceDefaultsSuite: "Review-\(root.lastPathComponent)")
-        return (root, service, try await service.book(book.id), UserRowsFixture(index: index))
+        return (root, service, try await service.reader.book(book.id), UserRowsFixture(index: index))
     }
 
 }

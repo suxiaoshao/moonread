@@ -188,7 +188,7 @@ struct FirstRunOnboarding: View {
                         discovery: discovery, hasImportedBooks: library.hasUserImportedBooks)
                 },
                 loadTheme: { if !themes.loaded { await themes.load() } },
-                readDirectory: { try await AppDataService.shared.libraryEntries(LibraryLocation(shelfID: "builtin")) },
+                readDirectory: { try await AppDataService.shared.scopedReads.libraryEntries(LibraryLocation(shelfID: "builtin")) },
                 acknowledgeDirectory: { library.builtinDirectoryLoaded(generation: $0, snapshotRevision: $1) },
                 retryDiscovery: { library.retryCloudDiscovery() },
                 deliverTestDiscovery: {

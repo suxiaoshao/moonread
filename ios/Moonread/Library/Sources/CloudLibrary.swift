@@ -605,7 +605,7 @@ extension ShelfSourceCoordinator {
         receipts = outcome.receipts
         try outcome.result.get()
         observeLibraryRoot("builtin", root: cloud)
-        await reads.facade.service?.scheduleRecentRestoration()
+        await reads.facade.service?.restoration.requestSchedule()
     }
 
     private func commitCloudHandoff(

@@ -37,7 +37,7 @@ import SwiftUI
         guard recording == nil, !loading.active else { return }
         let request = loading.begin()
         defer { loading.finish(request) }
-        recording = await AppDataService.shared.statisticsPreferences().enabled
+        recording = await AppDataService.shared.reader.statisticsPreferences().enabled
     }
 }
 
@@ -102,7 +102,7 @@ struct SettingsView: View {
             await navigation.load()
         }
         .onReceive(NotificationCenter.default.publisher(for: .statisticsPreferencesChanged).receive(on: DispatchQueue.main)) { _ in
-            Task { navigation.recording = await AppDataService.shared.statisticsPreferences().enabled }
+            Task { navigation.recording = await AppDataService.shared.reader.statisticsPreferences().enabled }
         }
         .modifier(PageLoadingOverlay(request: navigation.loading.request, hasContent: true))
         .alert(
@@ -176,7 +176,7 @@ struct SettingsView: View {
             }
             .navigationTitle("测试来源页面")
             .task {
-                do { book = try await AppDataService.shared.sample() } catch { self.error = ReaderMessages.error(error) }
+                do { book = try await AppDataService.shared.reader.sample() } catch { self.error = ReaderMessages.error(error) }
             }
             .alert("阅读遇到问题", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("知道了", role: .cancel) { error = nil }

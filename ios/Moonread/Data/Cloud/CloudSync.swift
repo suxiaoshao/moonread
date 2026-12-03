@@ -315,7 +315,7 @@ actor CloudSyncCoordinator {
         guard let runtime else {
             restartPending = false
             status.activation = status.requested ? .unavailable(.unsupportedBuild) : .local
-            await service.refreshOfflineSystemReadingPolicy()
+            await service.publication.refreshOfflineSystemReadingPolicy()
             if current(token) { publish() }
             return
         }
@@ -573,8 +573,5 @@ extension AppDataService {
         // The previous owner proves consent for the released source as
         // attributed to this installation's environment.
         return (try? publishedUserSource()) == scope
-    }
-    nonisolated func dataChanged() {
-        NotificationCenter.default.post(name: .readingDataChanged, object: nil)
     }
 }

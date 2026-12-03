@@ -84,7 +84,7 @@ actor CoverCallGate {
             sourceDefaultsSuite: "AI-FollowUp-" + root.lastPathComponent)
         let shelf = try await reader.shelf.registerLibraryShelf(library)
         try await reader.shelf.refreshLibraryShelf(shelf)
-        let libraryEntries = try await reader.allLibraryBooks(shelf)
+        let libraryEntries = try await reader.scopedReads.allLibraryBooks(shelf)
         let entry = try XCTUnwrap(libraryEntries.first)
         try core.linkLibraryFile(fileId: entry.id, bookId: book.id)
         return (root, reader, book, users, shelf)

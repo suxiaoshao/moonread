@@ -110,7 +110,7 @@ struct ReadingReviewCandidate: Equatable {
             do {
                 try await Task.sleep(for: .seconds(1))
                 guard canPresent, library.shell.libraryPath == returnPath else { return }
-                let read = try await AppDataService.shared.statisticsDayRead(first: 0, last: StatisticsDates.day(Date()))
+                let read = try await AppDataService.shared.scopedReads.statisticsDayRead(first: 0, last: StatisticsDates.day(Date()))
                 guard read.compatibilityNotice == nil, !Task.isCancelled, canPresent, library.shell.libraryPath == returnPath,
                     store.claim(days: read.value, milliseconds: candidate.milliseconds, version: version)
                 else { return }

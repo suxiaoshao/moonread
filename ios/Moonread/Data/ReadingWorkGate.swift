@@ -15,15 +15,17 @@ final class ReadingWorkGate: Sendable {
     private let state = Mutex(State())
 
     var hasForeground: Bool { state.withLock { $0.openings > 0 || !$0.readers.isEmpty } }
-    var hasBackground: Bool { state.withLock { $0.backgroundCancellation != nil } }
     var readingIDs: Set<String> { state.withLock { Set($0.readers.keys) } }
     func hasReader(_ id: String) -> Bool { state.withLock { $0.readers[id] != nil } }
     func sourceFileID(for id: String) -> String? { state.withLock { $0.sources[id] } }
-    func isReadingSource(_ fileID: String) -> Bool { state.withLock { $0.sources.values.contains(fileID) } }
 
     /// Keep new foreground holds out until a deletion or eviction has committed.
     func withReadersFrozen<Value>(_ operation: (Set<String>, Bool) throws -> Value) rethrows -> Value {
         try state.withLock { try operation(Set($0.readers.keys), $0.openings > 0) }
+    }
+
+    func withSourcesFrozen<Value>(_ operation: (Bool, [String: String]) throws -> Value) rethrows -> Value {
+        try state.withLock { try operation($0.openings > 0 || !$0.readers.isEmpty, $0.sources) }
     }
 
     func holdOpening() {
@@ -58,10 +60,6 @@ final class ReadingWorkGate: Sendable {
 
     func clearSources() { state.withLock { $0.sources.removeAll() } }
 
-    func startBackground(cancel: @escaping @Sendable () -> Void) {
-        state.withLock { $0.backgroundCancellation = cancel }
-    }
-
     func finishBackground() {
         state.withLock { $0.backgroundCancellation = nil }
         wakeWaiters()
@@ -72,23 +70,41 @@ final class ReadingWorkGate: Sendable {
         cancel?()
     }
 
-    // The facade checks the gate and registers the waiter in the same actor turn.
-    func waitForChange(on service: isolated AppDataService) async throws {
-        let id = UUID()
-        try await withTaskCancellationHandler {
-            try Task.checkCancellation()
-            try await withCheckedThrowingContinuation { continuation in
-                state.withLock { $0.waiters[id] = continuation }
-            }
-        } onCancel: {
-            Task { await self.cancelWaiter(id, on: service) }
-        }
-        try Task.checkCancellation()
+    func waitUntilIdle(foreground: Bool = true, background: Bool = true) async throws {
+        while try await waitWhileBusy(foreground: foreground, background: background) {}
     }
 
-    private func cancelWaiter(_ id: UUID, on service: isolated AppDataService) {
-        let waiter = state.withLock { $0.waiters.removeValue(forKey: id) }
-        waiter?.resume(throwing: CancellationError())
+    /// Admission and waiter registration use the same snapshot as release.
+    private func waitWhileBusy(foreground: Bool, background: Bool) async throws -> Bool {
+        let id = UUID()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                let registered = state.withLock { snapshot in
+                    let busy =
+                        (foreground && (snapshot.openings > 0 || !snapshot.readers.isEmpty))
+                        || (background && snapshot.backgroundCancellation != nil)
+                    guard busy, !Task.isCancelled else { return false }
+                    snapshot.waiters[id] = continuation
+                    return true
+                }
+                if !registered { continuation.resume() }
+            }
+            try Task.checkCancellation()
+            return state.withLock {
+                (foreground && ($0.openings > 0 || !$0.readers.isEmpty)) || (background && $0.backgroundCancellation != nil)
+            }
+        } onCancel: {
+            let waiter = self.state.withLock { $0.waiters.removeValue(forKey: id) }
+            waiter?.resume(throwing: CancellationError())
+        }
+    }
+
+    func tryStartBackground(cancel: @escaping @Sendable () -> Void) -> Bool {
+        state.withLock {
+            guard $0.openings == 0, $0.readers.isEmpty, $0.backgroundCancellation == nil else { return false }
+            $0.backgroundCancellation = cancel
+            return true
+        }
     }
 
     private func wakeWaiters() {

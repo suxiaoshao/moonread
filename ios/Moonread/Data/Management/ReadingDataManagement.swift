@@ -138,9 +138,11 @@ extension BackupCoordinator {
         return result
     }
     func continuePendingReadingData(_ key: String) async throws {
-        let admission = try await reads.admission(requiresUsers: false)
+        let admission = try await reads.admission()
         let item = try await reads.run(on: admission, lane: BlockingWork.background) { try Self.pendingReadingData(key, index: $0) }
-        try await reads.facade.requireService().continuePendingReadingData(item, admission: admission)
+        _ = try await reads.run(on: admission, lane: BlockingWork.background) { try $0.requirePendingReadable(item.id) }
+        guard item.canResume else { throw ReadingDataError.changed }
+        try await imports.resumeImport(item.bookID, admission: admission)
     }
     func deleteReadingData(_ keys: Set<String>, configuration expected: UUID? = nil) async throws -> Bool {
         guard !keys.isEmpty else { return true }
@@ -159,7 +161,6 @@ extension BackupCoordinator {
         try Task.checkCancellation()
         guard configuration == scope.configuration else { throw ReadingDataError.changed }
         let admission = try await reads.admission()
-        let service = try reads.facade.requireService()
         let deletion = Task.detached(executorPreference: BlockingWork.background) { [imports, readerGate, scope] in
             try imports.withSourceAdmission {
                 try readerGate.withReadersFrozen { readers, opening in
@@ -176,13 +177,14 @@ extension BackupCoordinator {
         } onCancel: {
             deletion.cancel()
         }
-        await service.finishReadingDataDeletion(deleted)
-        service.dataChanged()
+        deletionTokens.clear(deleted)
+        restorations.cancel()
+        publishReadingDataChange()
         NotificationCenter.default.post(name: .statisticsChanged, object: nil, userInfo: ["reset": true])
         // User data is already committed. Only the original formal selection
         // authorizes offline cache eviction, never an expanded alias or SHA.
         do {
-            guard try await service.reclaimImportsAfterReadingDataDeletion(admission) else { return selectedSHAs.isEmpty }
+            guard try await imports.reclaimAfterDeletion(admission) else { return selectedSHAs.isEmpty }
             return try await clearDeletedReadingBodyCaches(selectedSHAs, admission: admission)
         } catch { return selectedSHAs.isEmpty }
     }
@@ -392,7 +394,7 @@ extension BackupCoordinator {
         } onCancel: {
             cancellation.cancel()
         }
-        reads.facade.service?.dataChanged()
+        publishReadingDataChange()
         NotificationCenter.default.post(name: .statisticsChanged, object: nil)
         // Reuse the existing received-data refresh (including ThemeStore.load).
         NotificationCenter.default.post(name: .cloudDataReceived, object: nil)

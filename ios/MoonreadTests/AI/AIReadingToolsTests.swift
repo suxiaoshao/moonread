@@ -15,14 +15,14 @@ final class AIReadingToolsTests: AIReadingToolsFixture {
             try? store.index.session.close()
             try? FileManager.default.removeItem(at: root)
         }
-        let shelf = try await reader.shelves().first { !$0.builtin }
+        let shelf = try await reader.scopedReads.shelves().first { !$0.builtin }
         let shelfID = try XCTUnwrap(shelf?.id)
         let folder = root.appendingPathComponent("Subfolder")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: root.appendingPathComponent("book.txt"), to: root.appendingPathComponent("a.txt"))
         try "Not indexed".write(to: folder.appendingPathComponent("unindexed.txt"), atomically: true, encoding: .utf8)
         try await reader.shelf.refreshLibraryShelf(shelfID)
-        let files = try await reader.allLibraryBooks(shelfID)
+        let files = try await reader.scopedReads.allLibraryBooks(shelfID)
         try store.index.linkLibraryFile(fileId: XCTUnwrap(files.first { $0.name == "a.txt" }?.id), bookId: book.id)
         let filter: JSONValue = .object(["match": .string("all"), "rules": .array([.object(["status": .array([.string("unread")])])])])
         let sorts: JSONValue = .array([.object(["field": .string("name"), "descending": .bool(false)])])
@@ -31,7 +31,7 @@ final class AIReadingToolsTests: AIReadingToolsFixture {
             from: JSONEncoder().encode(
                 JSONValue.object(["filter": filter, "sorts": sorts]))
         ).stored().configuration { $0 }
-        let search = try await reader.searchLibrary(query: "", configuration: configuration)
+        let search = try await reader.scopedReads.searchLibrary(query: "", configuration: configuration)
         XCTAssertEqual(search.entries.count, 2)
         XCTAssertEqual(search.unknownCount, 1)
 
@@ -80,7 +80,7 @@ final class AIReadingToolsTests: AIReadingToolsFixture {
             let args = try JSONDecoder().decode(AIShowBookListInput.self, from: JSONEncoder().encode(["refs": JSONValue.array(rejected)]))
             XCTAssertThrowsError(try args.validate()) { XCTAssertEqual(($0 as? AIToolError)?.code, "invalid_argument") }
         }
-        let entries = try await reader.libraryEntries(.init(shelfID: shelfID))
+        let entries = try await reader.scopedReads.libraryEntries(.init(shelfID: shelfID))
         let folderID = try XCTUnwrap(entries.first(where: \.directory)?.id)
         let folderRef = JSONValue.string(AIReference.make("f", folderID))
         let invalid = try await invoke(tools, "show_books", ["refs": .array([folderRef])])
@@ -89,7 +89,7 @@ final class AIReadingToolsTests: AIReadingToolsFixture {
 
         try FileManager.default.removeItem(at: root.appendingPathComponent(search.entries[1].relativePath))
         try await reader.shelf.refreshLibraryShelf(shelfID)
-        let resolved = try await reader.aiBookListEntries(refs.compactMap(\.string))
+        let resolved = try await reader.scopedReads.aiBookListEntries(refs.compactMap(\.string))
         XCTAssertNil(resolved.entries[refs[0].string!])
         XCTAssertNotNil(resolved.entries[refs[1].string!], "Removing a selected file does not discard a separate formal book target")
     }
@@ -100,11 +100,11 @@ final class AIReadingToolsTests: AIReadingToolsFixture {
             try? store.index.session.close()
             try? FileManager.default.removeItem(at: root)
         }
-        let base = try await reader.details(sha: book.fixtureSHA256).metadata
+        let base = try await reader.metadata.details(sha: book.fixtureSHA256).metadata
         var edited = base
         edited.author = "Fixture Author"
         edited.tags = ["推理", "e\u{301}"]
-        try await reader.saveMetadata(base: base, edited: edited)
+        try await reader.metadata.saveMetadata(base: base, edited: edited)
 
         let options = try await invoke(tools, "list_filter_values", ["field": .string("tag"), "query": .string("推理")])
         XCTAssertEqual(options.object["data"], .object(["names": .array([.string("推理")])]))
@@ -151,7 +151,7 @@ final class AIReadingToolsTests: AIReadingToolsFixture {
         XCTAssertEqual(configuration.root.children.first?.group, .any)
         XCTAssertEqual(configuration.root.children.first?.excluded, true)
         XCTAssertEqual(configuration.root.children.first?.children.last?.values, [.untagged])
-        let matches = try await reader.searchLibrary(query: "", configuration: configuration)
+        let matches = try await reader.scopedReads.searchLibrary(query: "", configuration: configuration)
         XCTAssertTrue(matches.entries.isEmpty, "An excluded author must not be dropped during replay")
         XCTAssertTrue(AICommittedResultDecoder.results(history(result, role: "assistant"), sessionID: "session").isEmpty)
 
@@ -272,14 +272,14 @@ final class AIReadingToolsTests: AIReadingToolsFixture {
         let (root, reader, book, _, tools) = try await fixture(paragraphs: 3)
         defer { try? FileManager.default.removeItem(at: root) }
         let ref = JSONValue.string(AIReadingTools.bookRef(book.fixtureSHA256))
-        let before = try await reader.book(book.id)
+        let before = try await reader.reader.book(book.id)
         let result = try await invoke(tools, "read_text", ["bookRef": ref, "maxBytes": .number(32)])
         XCTAssertEqual(result.object["status"], .string("ok"))
         let value = try XCTUnwrap(result.object["data"]?.object["text"]?.string)
         XCTAssertFalse(value.contains("�"))
         XCTAssertFalse(value.isEmpty)
         XCTAssertEqual(result.object["data"]?.object["bookRef"], ref)
-        let after = try await reader.book(book.id)
+        let after = try await reader.reader.book(book.id)
         XCTAssertEqual(
             after.positionUtf8, before.positionUtf8,
             "tool reads must not change the user's reading position")
@@ -373,24 +373,24 @@ final class AIReadingToolsTests: AIReadingToolsFixture {
     func testPreparationSharesLeaseAndDoesNotWriteReadingState() async throws {
         let (root, reader, book, _, tools) = try await fixture()
         defer { try? FileManager.default.removeItem(at: root) }
-        let shelf = try await reader.shelves().first!
-        let file = try await reader.allLibraryBooks(shelf.id).first!
+        let shelf = try await reader.scopedReads.shelves().first!
+        let file = try await reader.scopedReads.allLibraryBooks(shelf.id).first!
         let definition = tools.definitions().first { $0.name == "get_book_info" }!
         let args = JSONValue.object([
             "fileRef": .string(AIReadingTools.ref("f", file.id)), "prepare": .bool(true),
         ])
         let prompt = try await definition.confirmation(args)
         XCTAssertNotNil(prompt)
-        async let first = reader.aiPrepare(file.source)
-        async let second = reader.aiPrepare(file.source)
+        async let first = reader.aiPreparation.aiPrepare(file.source)
+        async let second = reader.aiPreparation.aiPrepare(file.source)
         let (one, two) = try await (first, second)
         XCTAssertEqual(one.id, two.id)
-        let current = try await reader.snapshot(one.id)
+        let current = try await reader.reader.snapshot(one.id)
         XCTAssertEqual(current.book.fixtureSHA256, book.fixtureSHA256)
         XCTAssertEqual(current.book.positionUtf8, 0)
         let source = await reader.readingWork.sourceFileID(for: one.id)
         XCTAssertNil(source)
-        let stats = try await reader.statistics(first: 0, last: 30000)
+        let stats = try await reader.scopedReads.statistics(first: 0, last: 30000)
         XCTAssertTrue(stats.books.isEmpty)
     }
 
@@ -399,8 +399,8 @@ final class AIReadingToolsTests: AIReadingToolsFixture {
         let (root, reader, book, _, tools) = try await fixture(paragraphs: 1)
         defer { try? FileManager.default.removeItem(at: root) }
         let ref = JSONValue.string(AIReadingTools.bookRef(book.fixtureSHA256))
-        try await reader.savePosition(bookID: book.id, offset: 3)
-        let before = try await reader.book(book.id)
+        try await reader.reader.savePosition(bookID: book.id, offset: 3)
+        let before = try await reader.reader.book(book.id)
         do {
             _ = try await invoke(tools, "get_book_info", ["bookRef": ref, "fileRef": .string("")])
             XCTFail("empty recorded references must be rejected")
@@ -413,7 +413,7 @@ final class AIReadingToolsTests: AIReadingToolsFixture {
             return XCTFail("Expected a numeric percentage")
         }
         XCTAssertEqual(percent, 300 / Double(book.byteCount), accuracy: 1e-12)
-        let after = try await reader.book(book.id)
+        let after = try await reader.reader.book(book.id)
         XCTAssertEqual(
             after.positionUtf8, before.positionUtf8,
             "invalid inputs must not produce reading side effects")
