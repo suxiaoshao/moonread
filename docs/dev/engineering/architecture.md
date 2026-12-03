@@ -83,7 +83,7 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 | 本机书籍与任务记录迁入 | Swift `LegacyIndexImport`、`LegacyUserImport` 和启动准备 | 1.6 的导入来源、明确草稿指针、示例标记及设备作者随索引提交。续读、隐藏、首选文件与书架恢复只迁可确定的用户域。坏记录逐条丢弃，提交后清理发布版旧键 | 单一迁入入口 |
 | 本机任务持久化 | Swift `ReaderIndex` 与 `DataSession` 的索引库写入边界 | 导入、全库索引、文件交接、系统提交和小说信息任务不参加阅读数据同步。产品读取只使用最终表 | 单一存储 |
 | v2 pending 晋升与索引别名 | Swift [PendingUserPromotion.swift](../../../ios/Packages/MoonreadData/Sources/MoonreadData/PendingUserPromotion.swift)，位置、打开和批注沿用各领域结算 | 同一 writer 核对当前作用域的已完成导入及可读 SHA。只写 `usr`，候选晋升、重结当前位置/打开和批注 heads、pending 源删除同事务。合并提交后才能独立回收；重启重验仍有完成任务的索引 | 启动恢复与导入收尾共用晋升路径 |
-| v2 本机整书删除 | Swift `PendingUserPromotion.swift`、`ReadingDataManagement.swift`、`CacheManagement.swift` | 正式 SHA 与已核实别名只写 `usr` 一次；单删 pending 不扩为整书。身份未确认的其他导入继续运行；其后产生的阅读数据按正常别名晋升。保留全局清除、不明归属记录与源文件；封面只回收可证明无剩余引用的目标资产。提交后独立回收安全别名、按选中的正式 SHA 尝试清理设备正文；保留活跃和任务保护，缓存未清不回滚用户删除。云端删除及出站裁决另接 | 晋升与打开/位置接入；其他 writer 随切换接入 |
+| v2 本机整书删除 | Swift `PendingUserPromotion.swift` 负责事务，[BackupCoordinator](../../../ios/Moonread/Data/Management/BackupCoordinator.swift) 负责准入与回收 | 正式 SHA 与已核实别名只写 `usr` 一次；单删 pending 不扩为整书。冻结读者与导入准入后提交，释放写闸门前清除已有资料预览的删除令牌。身份未确认的其他导入继续运行；其后产生的阅读数据按正常别名晋升。保留全局清除、不明归属记录与源文件；封面只回收可证明无剩余引用的目标资产。提交后独立回收安全别名、按选中的正式 SHA 尝试清理设备正文；缓存未清不回滚用户删除。云端删除及出站裁决另接 | 晋升与打开/位置接入；其他 writer 随切换接入 |
 | v2 打开、位置与本机续读基线 | Swift `ReadingPositionRows.swift`、`LocalReadingRows.swift`、`UserDataService.swift` | 阅读会话保留当前用户库令牌；写入闸门复核账户归属，writer 在同事务按索引解析当前书键。打开与位置是独立事实；位置沿用 UTF-8 边界，位置与本机基线同事务。隐藏和首选副本随相关动作更新；位置写者同事务维护跨分区位置和正式分区自己的胜出引用；续读定点取本机基线与正式引用，pending 更新或隔离不改变正式引用 | 位置/打开写入、阅读窗口与续读导航均使用新表 |
 | v2 批注与书签因果写入 | Swift `AnnotationRows.swift` 与 [AnnotationReduction](../../../ios/Packages/MoonreadData/Sources/MoonreadDataTypes/AnnotationValues.swift) | 正文选字新建独立批注；高亮详情按单条 ID 编辑或撤销移除。范围编辑入口的编辑包仍按重叠范围与合并关联扩展。普通写入只取代原基线，显式解冲突或批量选中删除重验候选 ID。候选、祖先、关联及旧内容压缩同事务，读取不改库。撤销基于自己的删除候选；未知候选按已知书/标记范围隔离；书签按书/偏移确定键。编辑、选择和撤销保留原用户库归属，进入写者时复核 | 本机与入站写入都重算有效候选 |
 | v2 发布库结构迁入 | Swift `LegacyIndexImport`、`LegacyUserImport`；Rust `user/reading_fact.rs` 提供已解析事实列 | 用唯一 Swift pool 读旧索引 v20–23，校验后把完成标记写入副本；不读取私有 SwiftData SQLite schema。旧用户模型导入两个分区后结算非事实当前值，与证据及完成标记同事务 | 事实和书日量一起结算；迁入失败保留旧库、阻止挂载正常 App，重试走原事务 |
@@ -126,7 +126,7 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 | 文件目录类别、平台书架来源 | Swift [ShelfSourceCoordinator](../../../ios/Moonread/Library/Sources/ShelfSourceCoordinator.swift) 与 `IndexSources` | 平台协调真实树和授权；Swift writer 对已准入扫描做一次事务，并保留失败范围最后清单 | 页面条目形状留 2c |
 | 正文准备、目录覆盖与笔记选择 | Swift `IndexImport`、`IndexTasks`、`AppDataService`、`ReaderDataCoordinator` 与 `ReaderToolsModel` | 保留已提交前缀，提交失败丢弃 Rust 后继并从字节零重验；Swift 持有章节暂存，验证原正文再原子发布 | 窗口、覆盖等有效页面读法留 2c |
 | 资料状态与统计范围 | Rust `reading/book_details.rs`，Swift `BookInformationModel` / `MoonreadStatistics.StatisticsModel` | 资料可无正文，未识别文件保留同一查询入口；详情来源沿指定文件，记录回退只在目标身份的文件中按目录阅读顺序选，不重复取资料和章；统计按目标和日期范围加载，首屏与累计详情独立，缓存按输入版本复用 | 同一身份查询链 |
-| 数据管理操作与全量索引 | Swift `DataManagementModel` / `FullIndexController` | 列表加载与备份或删除分开；索引阶段与后台 runner 资源分开，暂停可先于 runner 退出。沿用已发布索引意图和备份编码 | 现有服务及资源 |
+| 数据管理操作与全量索引 | Swift `DataManagementModel` 持有页面状态，`BackupCoordinator` 编排数据管理，`FullIndexController` 负责全量索引 | 列表加载与备份或删除分开；索引阶段与后台 runner 资源分开，暂停可先于 runner 退出。沿用已发布索引意图和备份编码 | 现有服务及资源 |
 | 云激活、原生发现及文件交接 | Swift `CloudSyncCoordinator` / `UserDataService` / `CloudDocumentQuery` / [ShelfSourceCoordinator](../../../ios/Moonread/Library/Sources/ShelfSourceCoordinator.swift) / `CloudDocumentHandoff` | 意图与账户激活分开，过期回调不发布；交接状态只在边界转为旧回执字段，异常组合没有删源资格 | 旧格式原样 |
 | 正文智能缩进前缀 | Rust `reading/layout.rs::reading_indent_omissions` | 按真实段首与段落语义返回横向空白的运行时源范围，显示与选区摘录共用；Swift ReadingText 只映射省略区间，ReadingTypography 用字体度量设置两字几何。原文模式、标题、列表、续段不变，不写原件、SHA 或位置 | 显示投影 |
 | 自动阅读偏好与计时例外 | Rust `reading/layout.rs::auto_reading_control` / `user/statistics/mod.rs::ReadingClock` | Rust 定义1–30档／默认10及指数 em/min 映射，Swift 经 ReaderSettingsStore 保存本机档位，按实际文本容器／缩放字体／正文行高换算位移；Swift 原生帧驱动只提供真实位移时间，Rust 单源裁决时长，不模拟手动 interaction |
@@ -148,16 +148,16 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 | 备份 ZIP 布局、受限解包、路径/摘要与正文缓存 SQL 驱逐 | Rust `storage/maintenance/backup_archive.rs` 管 ZIP；Swift `ReaderIndex` 管缓存驱逐 | 缓存驱逐使用同一个 GRDB 池，保留索引/授权/任务 | 单源 |
 | 来源栈 Tab 显隐 | Swift `LibrarySourceTabVisibility` | 按该栈路径中的阅读器及当前叶子目录的选择 preference 统一判定；目录只上报选择位置，不另提交相反显隐策略，不持久化全局选择标志 | 单一 owner |
 | 笔记快照与可读导出 | Swift `NoteDocument.swift`、批注当前头、定点章节和正文长度读取 | 三入口共用摘录/出处与 TXT/Markdown 输出；快照不压缩候选，未知记录按范围阻止不完整导出；出处只取选中正文位置和可证的完整字节数 | 不增同步格式 |
-| 用户备份 envelope、非事实恢复、对象级删除 | Swift `UserDataBackup.swift`、`ReadingDataManagement.swift`；同步删除状态由 `CloudTransportRows` 和 `CloudCallbackJournal` 持有 | 归档核验和字节准备先于写事务；恢复以候选及附件为输入，通过各领域同事务更新 current。封面附件只按合并后的候选引用入库，导出的封面取自实际导出的候选。只读预览复用各领域裁决，按正文 SHA 聚合差异并单列全局记录，无待恢复内容就跳过写事务。预览与写事务共用历史 ID 删除检查。同 ID 待发删除须先确认，再完整拉取本区后才放行 | 导出从同一用户库快照读取可携带的候选、附件及历史；无法完整编码时明确阻止导出 |
+| 用户备份 envelope、非事实恢复、对象级删除 | Swift `UserDataBackup.swift` 负责格式，`UserBackupRestore` 负责恢复规则，`BackupCoordinator` 负责备份和目录编排；同步删除状态由 `CloudTransportRows` 和 `CloudCallbackJournal` 持有 | 归档核验和字节准备先于写事务；恢复以候选及附件为输入，通过各领域同事务更新 current。封面附件只按合并后的候选引用入库，导出的封面取自实际导出的候选。只读预览复用各领域裁决，按正文 SHA 聚合差异并单列全局记录，无待恢复内容就跳过写事务。预览与写事务共用历史 ID 删除检查。同 ID 待发删除须先确认，再完整拉取本区后才放行 | 导出从同一用户库快照读取可携带的候选、附件及历史；无法完整编码时明确阻止导出 |
 | 受保护来源的 bookmark 解析、安全作用域、协调读取与物理路径边界 | Swift [ProtectedFileAccess.swift](../../../ios/Packages/MoonreadData/Sources/MoonreadData/ProtectedFileAccess.swift) | 开书、导入、索引、恢复和备份共用；沿用 `.withoutUI` 与可解析的陈旧书签，不增加拒绝条件；作用域覆盖各阶段，accessor 内不等待 actor | 平台边界 |
 | 本机来源下载可用性与目录发布 | Swift `ImportCoordinator`、[ShelfSourceCoordinator](../../../ios/Moonread/Library/Sources/ShelfSourceCoordinator.swift)、`IndexSources` | 协调访问成功后只改同位置现有行；旧源准入复核及通知由服务负责 | 唯一索引 writer |
-| 正文缓存清理准入 | Swift `CacheManagement.swift`、`ReaderIndex` | 盘点读取缓存索引。打开的阅读请求先按正常退出流程保存并释放 lease。执行时复核当前活动持有者、缓存目标和导入任务 | 只操作派生正文 |
-| 存储盘点与数据库维护 | Swift `StorageManagement`、`DataSession` 和 `CloudSyncCoordinator` | 文件按容器归类、去重，删除资格由各数据所有者给出；手动整理只操作当前附加用户库，排除在途同步。附件回收与同字节封面复用归 `UserValueRows`。提交后由缓存清理与封面加载器移除闲置读出副本，盘点时核对共用目录对应的各本机库 | 不改变持久化格式 |
+| 正文缓存清理准入 | Swift `BackupCoordinator`、`ReaderIndex` | 盘点读取缓存索引。打开的阅读请求先按正常退出流程保存并释放 lease。逐本提交时按来源准入、读者闸门、作用域的顺序冻结登记，并复核活动持有者、导入与待晋升任务及缓存目标 | 只操作派生正文 |
+| 存储盘点与数据库维护 | Swift `BackupCoordinator`、`DataSession` 和 `CloudSyncCoordinator` | 文件按容器归类、去重，删除资格由各数据所有者给出；手动整理只操作当前附加用户库，排除在途同步，写闸门忙时拒绝。附件回收与同字节封面复用归 `UserValueRows`。提交后由封面加载器移除闲置读出副本，盘点时核对共用目录对应的各本机库 | 不改变持久化格式 |
 
 维护约定：新增规则先查本表；已存在则调用 owner。新增或改变归属必须在同一 PR 更新表、实现入口及测试位置。两个策略若故意不同，命名其输入/输出契约；不能仅以语言或调用入口不同为理由再实现一份。
 
 
-备份容器布局、受限解包与路径/摘要验证由 Rust `storage/maintenance/backup_archive.rs` 负责；用户备份 envelope 和非事实接入由 Swift `UserDataBackup.swift` 调用各领域关系 writer。`ReadingDataManagement.swift` 只编排本机事务交接，`ProtectedFileAccess.swift` 负责 bookmark、安全作用域和协调读取；`CacheManagement.swift` 负责缓存清理准入与活动保护，`StorageManagement.swift` 汇总存储空间；页面不实现另一份身份、排序或合并规则。数据管理列表的自然顺序调用 Rust `reading_data_order`，本地化文本匹配复用 `LibraryQueryRules`。
+备份容器布局、受限解包与路径/摘要验证由 Rust `storage/maintenance/backup_archive.rs` 负责；用户备份 envelope 和非事实接入由 Swift `UserDataBackup.swift` 调用各领域关系 writer。`BackupCoordinator` 的 [ReadingDataManagement.swift](../../../ios/Moonread/Data/Management/ReadingDataManagement.swift) 编排本机事务交接和临时目录，[CacheManagement.swift](../../../ios/Moonread/Data/Management/CacheManagement.swift) 处理缓存清理准入与活动保护，[StorageManagement.swift](../../../ios/Moonread/Data/Management/StorageManagement.swift) 汇总存储空间。`ProtectedFileAccess.swift` 负责 bookmark、安全作用域和协调读取。数据管理列表的自然顺序调用 Rust `reading_data_order`，本地化文本匹配复用 `LibraryQueryRules`。
 
 ## Rust 源码目录
 
@@ -189,7 +189,7 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 | `Books` | 小说详情与完整 `BookMetadata`；封面展示、加载及服务私有辅助保留原文件边界 |
 | `Statistics` | `StatisticsView` 装配总览和单书入口，提供书籍资料、导航、设置与 AI 动作；`StatisticsModels` 适配数据读取、提交观察与删除；`ReadingStatistics` 保有 writer 和 recorder。范围、页面观察、书目、图表及日/时段详情在 `ios/Packages/MoonreadStatistics`，共用日界和格式由 `MoonreadDataTypes` 的 `StatisticsDates` 提供 |
 | `Settings` 与 `MoonreadSettings` | 包持有设置菜单、引导、帮助、iCloud 设置、关于与打赏，以及配色编辑和选择、数据管理、阅读数据问题和清单、存储空间各页及其状态。App 接线场景导航与首次引导选择，保有现行 TipKit 类型和完成记录，注入资料交换、文件授权、后台执行、存储清理及 ThemeStore。阅读预览继续由阅读包提供，App 负责装配。应用的唯一打赏实例从 App 启动时监听交易。 |
-| `Data` | `AppDataService`、`DataScopeAuthority`、`ScopedReads`、`Reader/ReaderDataCoordinator`、`ReadingWorkGate`、[UserDataWriteGate](../../../ios/Moonread/Data/UserDataWriteGate.swift)、`Import/` 中的导入及晋升协调、GRDB 用户数据及同步协调；`UserData/` 中 UserDataModels/UserDataValues 保留原模型与载荷，UserDataStore 的事务/存储留在同目录 UserData.swift，Values/Annotations/Statistics/Projection/Transfer 只物理拆分方法；UserDataService/Backup/SyncJSON/Themes 归入同目录，`Cloud/` 汇集云同步，`Restoration/` 汇集续读恢复，`Management/` 汇集备份/缓存编排，`Sources/` 汇集受保护访问与编码解析 |
+| `Data` | `AppDataService`、`DataScopeAuthority`、`ScopedReads`、`Reader/ReaderDataCoordinator`、`ReadingWorkGate`、[UserDataWriteGate](../../../ios/Moonread/Data/UserDataWriteGate.swift)、`Import/` 中的导入及晋升协调、GRDB 用户数据及同步协调；`UserData/` 中 UserDataModels/UserDataValues 保留原模型与载荷，UserDataStore 的事务/存储留在同目录 UserData.swift，Values/Annotations/Statistics/Projection/Transfer 只物理拆分方法；UserDataService/Backup/SyncJSON/Themes 归入同目录，`Cloud/` 汇集云同步，`Restoration/` 汇集续读恢复，`Management/` 中的 `BackupCoordinator` 编排备份、存储维护与缓存清理，`Sources/` 汇集受保护访问与编码解析 |
 | `SystemIntegration` / `SystemIntegrationShared` | 主 App 派生快照、系统入口路由与平台更新；共享部分只有稳定链接、只读 DTO、最小 Entity/配置与无状态文字卡片。Widget/Control 目标不含数据库/正文服务；任意队列系统回调显式 nonisolated / @Sendable 后再交接 |
 | `Shared` | `Theme`、`MoonView`/`MoonCharacter`/`BrandSeal`、输入焦点及跨功能错误文案 `ReaderMessages` |
 | `AI` 与 `ios/Packages/MoonreadAI` | 包持有 AI 服务、运行时、仓储、连接、认证、模型目录、传输、工具及建议审阅，也持有会话列表、聊天、输入、附件、任务与设置界面。App 注入授权正文读取、文件与资料写入、批注编辑和跨功能导航。共享行、封面呈现和阅读器月亮快照由 `MoonreadDesign` 提供。运行时在 AI 入口首用时初始化。 |
@@ -206,7 +206,7 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 
 `MoonreadReader` 持有阅读会话、开书进度、正文窗口与视口、UIKit 阅读控件、工具页、听书和自动阅读、阅读活动采样，以及排版预览、字体和快捷设置。App 通过 `ReaderDataAccess` 注入 `ReaderDataCoordinator`。租约和统计结算使用同一个协调器实例。正文窗口、阅读进度、批注值、写入 lease 和阅读段批次定义在 `MoonreadDataTypes`。全文搜索与目录重建的数据库句柄由 `MoonreadData` 持有，通过 [ReadingJobs](../../../ios/Packages/MoonreadData/Sources/MoonreadDataTypes/ReadingJobs.swift) 中的协议传给阅读器。位置、批注、章节与阅读段仍走现有账户作用域、写入事务和 lease 释放顺序。App 负责来源栈、系统开书确认、完整设置、统计与 AI 对话的目的地装配。 阅读器向 App 提供原文坐标和选区，由 App 转换为 AI 附件。App 观察作者统计并把摘要行交给书架页面。阅读器、书架、统计、设置和 AI 包之间无直接依赖。同一数据错误的显示文案与跨功能通知名称在 `MoonreadDataTypes` 定义。Widget 通过无正文依赖的 `MoonreadInstalledFonts` 复用系统字体可用性检查。
 
-`AppDataService` 当前协调用户阅读数据、配色和同步，并持有账户切换及写入准入。[ShelfSourceCoordinator](../../../ios/Moonread/Library/Sources/ShelfSourceCoordinator.swift) 管理书架来源、iCloud 换根与扫描，书架索引通知沿用门面的发送者身份。`ReaderDataCoordinator` 编排阅读读取，导入请求交给 `ImportCoordinator`，尚未迁出的操作转发给门面。`ReaderSession` 拥有阅读会话状态。其扩展已随领域位于 Library、Books、Statistics 和 AI，Data 保存用户事实、备份/缓存及同步协调。`MoonreadData` 内的 `UserBackupRestore` 负责预览与还原，`RelationalReadingData` 负责清单与导出。`MoonreadDesign` 的 `DataExchangeTask` 管理小说信息和阅读数据共用的进度、结果和停止状态，由宿主接入系统后台执行。备份审阅值和正文缓存清单由 `MoonreadData` 提供。名称仍为 `AppDataService`，领域扩展共用同一 actor 的串行边界；文件目录不改变数据权威和存储归属。
+`AppDataService` 持有账户切换及写入准入，协调尚未迁出的用户数据、配色和同步操作。[ShelfSourceCoordinator](../../../ios/Moonread/Library/Sources/ShelfSourceCoordinator.swift) 管理书架来源、iCloud 换根与扫描，书架索引通知沿用门面的发送者身份。`ReaderDataCoordinator` 编排阅读读取，导入请求交给 `ImportCoordinator`，`ReaderSession` 拥有阅读会话状态。`BackupCoordinator` 经门面的 `DataScopeAuthority`、`ScopedReads` 与写闸门访问同一用户库；大量读取、预览和恢复使用 `BlockingWork`。`MoonreadData` 内的 `UserBackupRestore` 负责预览与还原，`RelationalReadingData` 负责清单与导出。`MoonreadDesign` 的 `DataExchangeTask` 管理小说信息和阅读数据共用的进度、结果和停止状态，由宿主接入系统后台执行。备份审阅值和正文缓存清单由 `MoonreadData` 提供。
 
 ## 原文件与平台访问
 

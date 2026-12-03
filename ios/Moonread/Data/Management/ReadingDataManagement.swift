@@ -7,22 +7,23 @@ import MoonreadLibrary
 import MoonreadReader
 import MoonreadSettings
 
-extension AppDataService {
-    func acquireUserDataOperation() async { await userDataGate.acquire() }
-    func acquireCancellableUserDataOperation() async throws { try await userDataGate.acquireCancellable() }
-    func releaseUserDataOperation() { userDataGate.release() }
-
-    func localReadingWriteLease(_ key: String) -> UUID {
-        let key = DataIdentity.canonical(key)
-        if let token = metadataImportDeletionTokens[key] { return token }
-        let token = UUID()
-        metadataImportDeletionTokens[key] = token
-        return token
-    }
+extension BackupCoordinator {
     func readingDataInventory() async throws -> ReadingDataInventory {
-        let configuration = userCloudConfigurationRevision
-        let core = try relationalUserIndex()
-        var value = try await core.readingDataInventory()
+        let admission = try await reads.admission()
+        let inventory = try await admission.index.readingDataInventory()
+        var value = try await BlockingWork.background.run {
+            try Self.describeReadingData(inventory, index: admission.index)
+        }
+        guard admission.configuration == scope.configuration else { throw ReadingDataError.changed }
+        try scope.validate(admission)
+        value.configuration = admission.configuration
+        return value
+    }
+
+    private nonisolated static func describeReadingData(_ inventory: ReadingDataInventory, index core: ReaderIndex) throws
+        -> ReadingDataInventory
+    {
+        var value = inventory
         for i in value.items.indices {
             let key = value.items[i].id
             do {
@@ -30,7 +31,7 @@ extension AppDataService {
                     value.items[i].title = source.title
                     value.items[i].linked = true
                     if value.items[i].sourceHint == nil {
-                        let shelf = try libraryShelf(source.shelfId)
+                        let shelf = try core.libraryShelf(source.shelfId)
                         value.items[i].sourceHint = PositionSourceHint(
                             source_kind: shelf.builtin ? (shelf.location == "icloud" ? .managedICloud : .managedLocal) : .external,
                             relative_path: source.relativePath, file_name: source.name, byte_size: source.size, decoding: source.decoding)
@@ -79,7 +80,7 @@ extension AppDataService {
             guard case let .pending(bookID) = try parseReadingKey(value: key) else { continue }
             id = bookID
             var item: PendingReadingData
-            do { item = try pendingReadingData(key) } catch {
+            do { item = try pendingReadingData(key, index: core) } catch {
                 item = PendingReadingData(id: key, bookID: id)
                 let diagnostic = ReadingDataDiagnostic(bookKey: key, recordType: "source", reason: .readFailure)
                 if !value.diagnostics.contains(where: { $0.id == diagnostic.id }) { value.diagnostics.append(diagnostic) }
@@ -89,29 +90,27 @@ extension AppDataService {
             value.pendingItems.append(item)
         }
         value.unsupported = value.diagnostics.filter { $0.reason != .pending }.count
-        guard configuration == userCloudConfigurationRevision else { throw ReadingDataError.changed }
-        value.configuration = configuration
         return value
     }
     /// Inspect only task/source metadata; never materialize or open the original.
-    func pendingReadingData(_ key: String) throws -> PendingReadingData {
+    private nonisolated static func pendingReadingData(_ key: String, index: ReaderIndex) throws -> PendingReadingData {
         guard case let .pending(id) = try parseReadingKey(value: key) else { throw ReadingDataError.invalid }
         var result = PendingReadingData(id: key, bookID: id)
         do {
-            let status = try indexStore().importStatus(bookId: id)
+            let status = try index.importStatus(bookId: id)
             result.title = status.text.title
             result.phase = status.phase
         } catch ReaderError.NotFound { return result }
         // A completed task can transfer its facts without the original file.
         // Stale or missing source descriptors must not block that attempt.
         if result.phase == .complete { return result }
-        guard let source = try indexStore().importSource(id) else { return result }
+        guard let source = try index.importSource(id) else { return result }
         result.source = source.relativePath
         let rootBookmark: Data
         if let fileID = source.fileID {
             do {
-                let file = try indexStore().sourceFileLocation(fileId: fileID)
-                let shelf = try libraryShelf(file.shelfId)
+                let file = try index.sourceFileLocation(fileId: fileID)
+                let shelf = try index.libraryShelf(file.shelfId)
                 result.shelfID = shelf.builtin ? nil : shelf.id
                 result.shelfName = shelf.name
                 result.source = file.relativePath
@@ -139,16 +138,14 @@ extension AppDataService {
         return result
     }
     func continuePendingReadingData(_ key: String) async throws {
-        let item = try pendingReadingData(key)
-        let index = try relationalUserIndex()
-        try index.requirePendingReadable(key)
-        guard item.canResume else { throw ReadingDataError.changed }
-        try resumeImport(item.bookID)
+        let admission = try await reads.admission(requiresUsers: false)
+        let item = try await reads.run(on: admission, lane: BlockingWork.background) { try Self.pendingReadingData(key, index: $0) }
+        try await reads.facade.requireService().continuePendingReadingData(item, admission: admission)
     }
     func deleteReadingData(_ keys: Set<String>, configuration expected: UUID? = nil) async throws -> Bool {
         guard !keys.isEmpty else { return true }
-        let configuration = expected ?? userCloudConfigurationRevision
-        guard configuration == userCloudConfigurationRevision else { throw ReadingDataError.changed }
+        let configuration = expected ?? scope.configuration
+        guard configuration == scope.configuration else { throw ReadingDataError.changed }
         let selectedSHAs = Set<String>(
             try keys.compactMap {
                 if case let .formal(sha) = try parseReadingKey(value: $0) { return sha }
@@ -157,22 +154,36 @@ extension AppDataService {
         // Finish writes before checking live readers; completed/failed batches
         // no longer own reading leases or need a separate discard operation.
         await managementStatisticsWriter().drain()
-        try await acquireCancellableUserDataOperation()
-        defer { releaseUserDataOperation() }
-        guard configuration == userCloudConfigurationRevision else { throw ReadingDataError.changed }
+        try await userDataGate.acquireCancellable()
+        defer { userDataGate.release() }
         try Task.checkCancellation()
-        let index = try relationalUserIndex()
-        let deleted = try index.deleteUserBooks(keys, activeReadingIDs: activeReadingIDsForDeletion()) { ReadingDataError.busy }
-        for key in deleted { metadataImportDeletionTokens[key] = nil }
-        cancelRecentRestoration()
-        dataChanged()
+        guard configuration == scope.configuration else { throw ReadingDataError.changed }
+        let admission = try await reads.admission()
+        let service = try reads.facade.requireService()
+        let deletion = Task.detached(executorPreference: BlockingWork.background) { [imports, readerGate, scope] in
+            try imports.withSourceAdmission {
+                try readerGate.withReadersFrozen { readers, opening in
+                    guard !opening else { throw ReadingDataError.busy }
+                    return try scope.withCurrentIndex(admission) {
+                        try Task.checkCancellation()
+                        return try $0.deleteUserBooks(keys, activeReadingIDs: readers) { ReadingDataError.busy }
+                    }
+                }
+            }
+        }
+        let deleted = try await withTaskCancellationHandler {
+            try await deletion.value
+        } onCancel: {
+            deletion.cancel()
+        }
+        await service.finishReadingDataDeletion(deleted)
+        service.dataChanged()
         NotificationCenter.default.post(name: .statisticsChanged, object: nil, userInfo: ["reset": true])
         // User data is already committed. Only the original formal selection
         // authorizes offline cache eviction, never an expanded alias or SHA.
-        guard identityMayRun() else { return selectedSHAs.isEmpty }
         do {
-            try reclaimImports(index)
-            return try clearDeletedReadingBodyCaches(selectedSHAs, index: index)
+            guard try await service.reclaimImportsAfterReadingDataDeletion(admission) else { return selectedSHAs.isEmpty }
+            return try await clearDeletedReadingBodyCaches(selectedSHAs, admission: admission)
         } catch { return selectedSHAs.isEmpty }
     }
     private func managementStatisticsWriter() async -> StatisticsWriter {
@@ -183,18 +194,36 @@ extension AppDataService {
         try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
             .appendingPathComponent(userDirectoryName).appendingPathComponent("ReadingBackups", isDirectory: true)
     }
-    func cleanupOldBackupExports() throws {
+    private var currentBackupImport: BackupStaging? {
+        guard let activeBackupImport, activeBackupImport.configuration == scope.configuration else { return nil }
+        return activeBackupImport
+    }
+
+    func cleanupOldBackupExports() async throws {
         let root = try backupRoot()
-        let directories = try? FileManager.default.contentsOfDirectory(
-            at: root, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-        for directory in directories ?? []
-        where directory.lastPathComponent.hasPrefix("export-") || directory.lastPathComponent.hasPrefix("import-") {
-            guard directory != activeBackupExport, directory != activeBackupImport?.ownedRoot,
-                !inFlightBackupDirectories.contains(directory), backupShareCopies[directory, default: 0] == 0
-            else { continue }
-            let attributes = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-            guard attributes.isDirectory == true, attributes.isSymbolicLink != true else { continue }
-            try FileManager.default.removeItem(at: directory)
+        let directories = try await BlockingWork.background.perform {
+            (try? FileManager.default.contentsOfDirectory(
+                at: root, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey])) ?? []
+        }
+        let activeImport = currentBackupImport?.ownedRoot
+        let candidates = directories.filter { directory in
+            (directory.lastPathComponent.hasPrefix("export-") || directory.lastPathComponent.hasPrefix("import-"))
+                && directory != activeBackupExport && directory != activeImport
+                && !inFlightBackupDirectories.contains(directory) && !cleaningBackupDirectories.contains(directory)
+                && backupDirectoryUses[directory, default: 0] == 0
+        }
+        guard !candidates.isEmpty else { return }
+        cleaningBackupDirectories.formUnion(candidates)
+        defer { cleaningBackupDirectories.subtract(candidates) }
+        try await BlockingWork.background.perform {
+            for directory in candidates {
+                let attributes: URLResourceValues
+                do { attributes = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]) } catch CocoaError
+                    .fileReadNoSuchFile
+                { continue }
+                guard attributes.isDirectory == true, attributes.isSymbolicLink != true else { continue }
+                do { try FileManager.default.removeItem(at: directory) } catch CocoaError.fileNoSuchFile { continue }
+            }
         }
     }
     private func backupDirectory(_ purpose: String) throws -> URL {
@@ -203,64 +232,70 @@ extension AppDataService {
         return directory
     }
     private func snapshotReadingDataForBackup(directory: URL, writerVersion: String) async throws -> BackupManifest {
-        await acquireUserDataOperation()
-        defer { releaseUserDataOperation() }
+        await userDataGate.acquire()
+        defer { userDataGate.release() }
         try Task.checkCancellation()
-        let index = try relationalUserIndex()
-        return try await index.exportReadingDataSnapshot(directory: directory, writerVersion: writerVersion)
+        let admission = try await reads.admission()
+        return try await admission.index.exportReadingDataSnapshot(directory: directory, writerVersion: writerVersion)
     }
-    func readingBackupShareCopy(_ url: URL) async throws -> ShareFiles {
-        let source = url.deletingLastPathComponent()
-        backupShareCopies[source, default: 0] += 1
+
+    private func usingBackupDirectory<Value>(_ directory: URL, _ operation: () async throws -> Value) async throws -> Value {
+        guard !cleaningBackupDirectories.contains(directory) else { throw CocoaError(.fileReadNoSuchFile) }
+        backupDirectoryUses[directory, default: 0] += 1
         defer {
-            backupShareCopies[source, default: 0] -= 1
-            if backupShareCopies[source] == 0 { backupShareCopies[source] = nil }
+            backupDirectoryUses[directory, default: 0] -= 1
+            if backupDirectoryUses[directory] == 0 { backupDirectoryUses[directory] = nil }
         }
+        return try await operation()
+    }
+
+    func readingBackupShareCopy(_ url: URL) async throws -> ShareFiles {
         // Reuse the ordinary file share lifetime: the system consumes its own
         // disposable copy, never an export directory that the next export cleans.
-        return try await Task.detached(executorPreference: BlockingWork.background, priority: .utility) {
-            try ShareFiles { directory in
-                let copy = directory.appendingPathComponent(url.lastPathComponent)
-                try FileManager.default.copyItem(at: url, to: copy)
-                return [copy]
+        return try await usingBackupDirectory(url.deletingLastPathComponent()) {
+            try await BlockingWork.background.perform {
+                try ShareFiles { directory in
+                    let copy = directory.appendingPathComponent(url.lastPathComponent)
+                    try FileManager.default.copyItem(at: url, to: copy)
+                    return [copy]
+                }
             }
-        }.value
+        }
     }
     /// Settings keeps its export until the user shares or closes the result;
     /// a Shortcuts export (`retain: false`) is read once and removed by its caller.
     func exportReadingData(retain: Bool = true) async throws -> URL {
-        let revision = userCloudConfigurationRevision
-        try cleanupOldBackupExports()
+        let revision = scope.configuration
         // Reserve before the first suspension so Shortcuts see the export as running.
         let directory = try backupDirectory("export")
         inFlightBackupDirectories.insert(directory)
         defer { inFlightBackupDirectories.remove(directory) }
         // Drain before acquiring the operation: the writer itself saves through
         // that operation. Acquiring it first would deadlock an in-flight batch.
-        await managementStatisticsWriter().drain()
         do {
+            try await cleanupOldBackupExports()
+            await managementStatisticsWriter().drain()
             let stage = directory.appendingPathComponent("snapshot", isDirectory: true)
             let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.2"
             let manifest = try await snapshotReadingDataForBackup(directory: stage, writerVersion: version)
-            guard revision == userCloudConfigurationRevision else { throw ReadingDataError.changed }
-            try JSONEncoder().encode(manifest).write(to: stage.appendingPathComponent("manifest.json"), options: .atomic)
+            guard revision == scope.configuration else { throw ReadingDataError.changed }
             let output = directory.appendingPathComponent("Moonread.moonread-backup")
-            try await Task.detached(executorPreference: BlockingWork.background, priority: .utility) {
-                try Task.checkCancellation()
+            try await BlockingWork.background.run(priority: .utility) {
+                try JSONEncoder().encode(manifest).write(to: stage.appendingPathComponent("manifest.json"), options: .atomic)
                 try writeBackup(stagingDirectory: stage.path, destination: output.path)
-            }.value
+                try FileManager.default.removeItem(at: stage)
+            }
             try Task.checkCancellation()
-            guard revision == userCloudConfigurationRevision else { throw ReadingDataError.changed }
-            try FileManager.default.removeItem(at: stage)
+            guard revision == scope.configuration else { throw ReadingDataError.changed }
             if retain { activeBackupExport = directory }
             return output
         } catch {
-            try? FileManager.default.removeItem(at: directory)
+            try? await BlockingWork.background.perform { try FileManager.default.removeItem(at: directory) }
             throw error
         }
     }
     func stageReadingBackup(_ source: ProtectedFileAccess.Source) async throws -> BackupStaging {
-        let revision = userCloudConfigurationRevision
+        let revision = scope.configuration
         let directory = try backupDirectory("import")
         inFlightBackupDirectories.insert(directory)
         defer { inFlightBackupDirectories.remove(directory) }
@@ -278,13 +313,13 @@ extension AppDataService {
             }
             try Task.checkCancellation()
             let manifest = try JSONDecoder().decode(BackupManifest.self, from: Data(info.manifestJson.utf8))
-            guard revision == userCloudConfigurationRevision else { throw ReadingDataError.changed }
+            guard revision == scope.configuration else { throw ReadingDataError.changed }
             let staging = BackupStaging(
                 directory: URL(fileURLWithPath: info.directory), manifest: manifest, configuration: revision, ownedRoot: directory)
             activeBackupImport = staging
             return staging
         } catch {
-            try? FileManager.default.removeItem(at: directory)
+            try? await BlockingWork.background.perform { try FileManager.default.removeItem(at: directory) }
             throw error
         }
     }
@@ -292,51 +327,72 @@ extension AppDataService {
     func previewReadingBackup(_ staging: BackupStaging) async throws -> ReadingBackupPreview {
         let cancellation = BackupCancellation()
         return try await withTaskCancellationHandler {
-            guard staging.configuration == userCloudConfigurationRevision else { throw ReadingDataError.changed }
-            let plan = try UserBackupRestore(directory: staging.directory, manifest: staging.manifest, cancellation: cancellation)
-            let core = try relationalUserIndex()
-            let review = try core.previewReadingBackup(plan, cancellation: cancellation)
-            try cancellation.check()
-            let sources = try core.firstSources(forSHAs: Set(review.books.keys))
-            var books = [ReadingBackupReview.Book]()
-            for (key, changes) in review.books {
-                try cancellation.check()
-                let source = sources[key]
-                books.append(.init(id: key, title: staging.manifest.titles[key] ?? source?.title, linked: source != nil, changes: changes))
+            guard staging.configuration == scope.configuration else { throw ReadingDataError.changed }
+            return try await usingBackupDirectory(staging.ownedRoot) {
+                let admission = try await reads.admission()
+                guard staging.configuration == admission.configuration else { throw ReadingDataError.changed }
+                let review = try await reads.run(on: admission, lane: BlockingWork.background) { core in
+                    try cancellation.check()
+                    let plan = try UserBackupRestore(directory: staging.directory, manifest: staging.manifest, cancellation: cancellation)
+                    let review = try core.previewReadingBackup(plan, cancellation: cancellation)
+                    try cancellation.check()
+                    let sources = try core.firstSources(forSHAs: Set(review.books.keys))
+                    var books = [ReadingBackupReview.Book]()
+                    for (key, changes) in review.books {
+                        try cancellation.check()
+                        let source = sources[key]
+                        books.append(
+                            .init(id: key, title: staging.manifest.titles[key] ?? source?.title, linked: source != nil, changes: changes))
+                    }
+                    books.sort {
+                        if $0.linked != $1.linked { return $0.linked }
+                        let comparison = ($0.title ?? "").localizedStandardCompare($1.title ?? "")
+                        return comparison == .orderedSame ? $0.id < $1.id : comparison == .orderedAscending
+                    }
+                    try cancellation.check()
+                    return ReadingBackupReview(books: books, global: review.global)
+                }
+                return ReadingBackupPreview(staging: staging, review: review)
             }
-            books.sort {
-                if $0.linked != $1.linked { return $0.linked }
-                let comparison = ($0.title ?? "").localizedStandardCompare($1.title ?? "")
-                return comparison == .orderedSame ? $0.id < $1.id : comparison == .orderedAscending
-            }
-            try cancellation.check()
-            return .init(staging: staging, review: .init(books: books, global: review.global))
         } onCancel: {
             cancellation.cancel()
         }
     }
 
     func importReadingBackup(_ preview: ReadingBackupPreview) async throws {
-        guard preview.staging.configuration == userCloudConfigurationRevision else { throw ReadingDataError.changed }
+        let staging = preview.staging
+        guard staging.configuration == scope.configuration else { throw ReadingDataError.changed }
         guard preview.review.needsRestore else { return }
         let cancellation = BackupCancellation()
         try await withTaskCancellationHandler {
-            try cancellation.check()
-            let lease = try indexStore().lease
-            let plan = try UserBackupRestore(
-                directory: preview.staging.directory, manifest: preview.staging.manifest, cancellation: cancellation)
-            try await acquireCancellableUserDataOperation()
-            defer { releaseUserDataOperation() }
-            try cancellation.check()
-            guard preview.staging.configuration == userCloudConfigurationRevision else { throw ReadingDataError.changed }
-            let index = try relationalUserIndex()
-            guard index.lease == lease else { throw ReadingDataError.changed }
-            let reclaimed = try index.restoreReadingBackup(plan, syncRequested: { cloudSyncIntent.requested }, cancellation: cancellation)
-            await removeReclaimedCoverCopies(reclaimed, index: index)
+            try await usingBackupDirectory(staging.ownedRoot) {
+                try cancellation.check()
+                let previous = try await reads.admission(requiresUsers: false)
+                guard staging.configuration == previous.configuration else { throw ReadingDataError.changed }
+                let plan = try await BlockingWork.background.run {
+                    try UserBackupRestore(directory: staging.directory, manifest: staging.manifest, cancellation: cancellation)
+                }
+                try await userDataGate.acquireCancellable()
+                defer { userDataGate.release() }
+                try cancellation.check()
+                guard staging.configuration == scope.configuration else { throw ReadingDataError.changed }
+                let admission = try await reads.admission()
+                guard admission.configuration == staging.configuration, admission.index.lease == previous.index.lease else {
+                    throw ReadingDataError.changed
+                }
+                // Report a committed restore even if cancellation races its return.
+                let reclaimed = try await BlockingWork.background.perform { [cloudSyncIntent, scope] in
+                    try cancellation.check()
+                    try scope.validate(admission)
+                    return try admission.index.restoreReadingBackup(
+                        plan, syncRequested: { cloudSyncIntent.requested }, cancellation: cancellation)
+                }
+                await removeReclaimedCoverCopies(reclaimed, index: admission.index)
+            }
         } onCancel: {
             cancellation.cancel()
         }
-        dataChanged()
+        reads.facade.service?.dataChanged()
         NotificationCenter.default.post(name: .statisticsChanged, object: nil)
         // Reuse the existing received-data refresh (including ThemeStore.load).
         NotificationCenter.default.post(name: .cloudDataReceived, object: nil)
@@ -354,9 +410,9 @@ struct ShortcutBackupImportOutcome: Sendable {
     let globalUpdated: Bool
 }
 
-extension AppDataService {
+extension BackupCoordinator {
     /// Shortcuts never queue behind, or replace, a Settings export/import task.
-    var readingBackupBusy: Bool { !inFlightBackupDirectories.isEmpty || activeBackupImport != nil }
+    var readingBackupBusy: Bool { !inFlightBackupDirectories.isEmpty || currentBackupImport != nil }
 
     func shortcutReadingBackup() async throws -> Data {
         guard !readingBackupBusy else { throw ShortcutBackupBusy() }

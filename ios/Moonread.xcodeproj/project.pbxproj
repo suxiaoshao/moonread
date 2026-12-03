@@ -202,6 +202,7 @@ D31000000000000000000005 = {isa = PBXBuildFile; fileRef = D320000000000000000000
 		714F48D3E479BA56DD626210 /* TipJar.storekit in Test Resources */ = {isa = PBXBuildFile; fileRef = F01700000000000000000004 /* TipJar.storekit */; };
         B39A10000000000000000001 /* ShelfRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = B39A20000000000000000001; };
         B39A10000000000000000002 /* ShelfRecovery.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B39A20000000000000000002; };
+        E444E1000000000000000001 /* BackupCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E444E2000000000000000001 /* BackupCoordinator.swift */; };
         D50610000000000000000002 /* ReadingDataManagement.swift in Sources */ = {isa = PBXBuildFile; fileRef = D50620000000000000000002; };
         D50610000000000000000003 /* CacheManagement.swift in Sources */ = {isa = PBXBuildFile; fileRef = D50620000000000000000003; };
         A36101000000000000000002 /* StorageManagement.swift in Sources */ = {isa = PBXBuildFile; fileRef = A36102000000000000000002 /* StorageManagement.swift */; };
@@ -518,6 +519,7 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 		5DD6B800901BD6C290FD4CBA /* UserPersistenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UserPersistenceTests.swift"; sourceTree = "<group>"; };
         B39A20000000000000000001 /* ShelfRecovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ShelfRecovery.swift"; sourceTree = "<group>"; };
         B39A20000000000000000002 /* ShelfRecovery.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = "ShelfRecovery.xcstrings"; sourceTree = "<group>"; };
+        E444E2000000000000000001 /* BackupCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupCoordinator.swift; sourceTree = "<group>"; };
         D50620000000000000000002 /* ReadingDataManagement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ReadingDataManagement.swift"; sourceTree = "<group>"; };
         D50620000000000000000003 /* CacheManagement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CacheManagement.swift"; sourceTree = "<group>"; };
         A36102000000000000000002 /* StorageManagement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageManagement.swift; sourceTree = "<group>"; };
@@ -1384,6 +1386,7 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 		E5A0C22F71F5B7838D74C9D2 /* Management */ = {
 			isa = PBXGroup;
 			children = (
+				E444E2000000000000000001 /* BackupCoordinator.swift */,
 				D50620000000000000000002 /* ReadingDataManagement.swift */,
 				D50620000000000000000003 /* CacheManagement.swift */,
 				A36102000000000000000002 /* StorageManagement.swift */,
@@ -1714,6 +1717,7 @@ OS1000000000000000000001,
 				7B9630E623C04ED8BB311275 /* SystemReadingSnapshot.swift in Sources */,
                 D50610000000000000000003 /* CacheManagement.swift in Sources */,
                 A36101000000000000000002 /* StorageManagement.swift in Sources */,
+                E444E1000000000000000001 /* BackupCoordinator.swift in Sources */,
                 D50610000000000000000002 /* ReadingDataManagement.swift in Sources */,
 				F327C48148375FB399ECB5B8 /* BookSearchConditionPages.swift in Sources */,
 				154000000000000000000004,

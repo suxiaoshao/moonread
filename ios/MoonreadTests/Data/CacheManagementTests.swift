@@ -106,7 +106,7 @@ import XCTest
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         let index = try makeReaderIndexFixture(at: root)
         let service = AppDataService(core: index)
-        let covers = try await service.coverDirectory()
+        let covers = try service.coverDirectory()
         defer {
             try? index.session.close()
             try? FileManager.default.removeItem(at: root)
@@ -129,10 +129,10 @@ import XCTest
         }
         try database.close()
 
-        let inventory = try await service.bodyCacheInventory()
+        let inventory = try await service.backup.bodyCacheInventory()
         XCTAssertTrue(inventory.coverFiles.contains { $0.url == orphanURL })
         XCTAssertFalse(inventory.coverFiles.contains { $0.url == otherURL })
-        let freed = try await service.clearStorageCoverCaches(inventory.coverFiles, lease: inventory.lease)
+        let freed = try await service.backup.clearStorageCoverCaches(inventory.coverFiles, lease: inventory.lease)
         XCTAssertEqual(freed, UInt64(payload.count))
         XCTAssertFalse(FileManager.default.fileExists(atPath: orphanURL.path))
         XCTAssertEqual(try Data(contentsOf: otherURL), payload)
@@ -189,21 +189,21 @@ import XCTest
         try FileManager.default.removeItem(at: f.directory.appendingPathComponent("b.txt"))
         var reader: ReadingLease? = try await f.service.openReading(first.id)
         let released = try XCTUnwrap(reader?.released)
-        let inventory = try await f.service.bodyCacheInventory()
+        let inventory = try await f.service.backup.bodyCacheInventory()
         XCTAssertEqual(Set(inventory.clearable.map(\.bookId)), Set([first.id, second.id]))
         XCTAssertEqual(inventory.held.map(\.bookId), [awaitingPromotion.id])
         let held = try XCTUnwrap(inventory.held.first)
-        let heldCleared = try await f.service.evictStorageBody(held, lease: inventory.lease)
+        let heldCleared = try await f.service.backup.evictStorageBody(held, lease: inventory.lease)
         XCTAssertFalse(heldCleared, "The stored import job still protects its body")
         let body = try XCTUnwrap(inventory.clearable.first { $0.bookId == first.id })
-        let canClose = try await f.service.storageBodyCanClose(body, lease: inventory.lease)
+        let canClose = try await f.service.backup.storageBodyCanClose(body, lease: inventory.lease)
         XCTAssertTrue(canClose, "The confirmed cleanup can first close this reader")
-        let blocked = try await f.service.evictStorageBody(body, lease: inventory.lease)
+        let blocked = try await f.service.backup.evictStorageBody(body, lease: inventory.lease)
         XCTAssertFalse(blocked, "An open reader still owns this body")
         reader = nil
         for await _ in released {}
         for item in inventory.clearable {
-            let cleared = try await f.service.evictStorageBody(item, lease: inventory.lease)
+            let cleared = try await f.service.backup.evictStorageBody(item, lease: inventory.lease)
             XCTAssertTrue(cleared)
             XCTAssertThrowsError(try f.core.importStatus(bookId: item.bookId))
         }

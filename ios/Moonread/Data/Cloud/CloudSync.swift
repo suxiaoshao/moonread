@@ -574,7 +574,7 @@ extension AppDataService {
         // attributed to this installation's environment.
         return (try? publishedUserSource()) == scope
     }
-    func dataChanged() {
+    nonisolated func dataChanged() {
         NotificationCenter.default.post(name: .readingDataChanged, object: nil)
     }
 }

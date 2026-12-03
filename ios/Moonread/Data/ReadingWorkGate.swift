@@ -1,5 +1,4 @@
 import Foundation
-import MoonreadData
 import Synchronization
 
 /// The facade admits foreground and background work. Other domains can read
@@ -22,11 +21,9 @@ final class ReadingWorkGate: Sendable {
     func sourceFileID(for id: String) -> String? { state.withLock { $0.sources[id] } }
     func isReadingSource(_ fileID: String) -> Bool { state.withLock { $0.sources.values.contains(fileID) } }
 
-    func readingIDsForDeletion() throws -> Set<String> {
-        try state.withLock {
-            guard $0.openings == 0 else { throw ReadingDataError.busy }
-            return Set($0.readers.keys)
-        }
+    /// Keep new foreground holds out until a deletion or eviction has committed.
+    func withReadersFrozen<Value>(_ operation: (Set<String>, Bool) throws -> Value) rethrows -> Value {
+        try state.withLock { try operation(Set($0.readers.keys), $0.openings > 0) }
     }
 
     func holdOpening() {

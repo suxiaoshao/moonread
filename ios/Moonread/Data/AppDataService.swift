@@ -8,7 +8,7 @@ import SwiftData
 
 /// Serializes blocking Rust and file-provider calls away from the main actor.
 actor AppDataService {
-    let coverResources = CoverResourceLoader()
+    nonisolated let coverResources: CoverResourceLoader
     static let shared = AppDataServiceFactory.make(launchEnvironment: MoonreadApp.launchEnvironment)
     nonisolated let launchEnvironment: LaunchEnvironment
     #if DEBUG
@@ -48,13 +48,9 @@ actor AppDataService {
     #if DEBUG
         var injectedLegacyReadFailure = false
     #endif
-    let userDirectoryName: String
+    nonisolated let userDirectoryName: String
     let readingCloudEnvironment: DataScope.Environment
-    let dataManagementWriter: StatisticsWriter?
-    var activeBackupExport: URL?
-    weak var activeBackupImport: BackupStaging?
-    var inFlightBackupDirectories = Set<URL>()
-    var backupShareCopies: [URL: Int] = [:]
+    nonisolated let backup: BackupCoordinator
     nonisolated let userDataGate: UserDataWriteGate
     var metadataImportDeletionTokens: [String: UUID] = [:]
     var shownCandidates: [String: MarkBaseline] = [:]
@@ -98,27 +94,68 @@ actor AppDataService {
         reader = ReaderDataCoordinator(reads: reads, facade: facade, importer: importer)
         dataSession = core?.session
         libraryDirectoryOverride = libraryDirectory
-        self.dataManagementWriter = dataManagementWriter
         self.readingCloudEnvironment = readingCloudEnvironment
         self.launchEnvironment = launchEnvironment
         #if DEBUG
-            storeShotCapture = StoreShotCapture.decode(launchEnvironment.storeCapture)
+            let capture = StoreShotCapture.decode(launchEnvironment.storeCapture)
+            storeShotCapture = capture
+            let storageFixtureShelf =
+                capture?.selectedScene == .storageOverview && launchEnvironment.uiTestSession != nil ? libraryDirectory : nil
+        #else
+            let storageFixtureShelf: URL? = nil
         #endif
-        userDirectoryName =
+        let userDirectoryName =
             launchEnvironment.sessionArgument.map { "Moonread-UITests-\($0)" } ?? sourceDefaultsSuite.map { "Moonread-\($0)" }
             ?? (core == nil ? "Moonread" : "Moonread-Tests-\(UUID().uuidString)")
+        self.userDirectoryName = userDirectoryName
         let defaults = sourceDefaultsSuite.flatMap(UserDefaults.init(suiteName:)) ?? .standard
         sourceDefaults = defaults
         userDevice = (try? core?.deviceAuthor()) ?? UUID().uuidString
-        cloudSyncIntent = CloudSyncIntent(defaults: defaults, environment: readingCloudEnvironment)
+        let cloudSyncIntent = CloudSyncIntent(defaults: defaults, environment: readingCloudEnvironment)
+        self.cloudSyncIntent = cloudSyncIntent
+        let coverResources = CoverResourceLoader()
+        self.coverResources = coverResources
+        backup = BackupCoordinator(
+            userDirectoryName: userDirectoryName, reads: reads, userDataGate: userDataGate,
+            readerGate: gate, imports: importer, coverResources: coverResources, cloudSyncIntent: cloudSyncIntent,
+            dataManagementWriter: dataManagementWriter, storageFixtureShelf: storageFixtureShelf)
         settingsCache = ReaderSettingsCache(defaults: defaults)
         facade.attach(self)
     }
     var aiPreparations: [String: AIPreparationEntry] = [:]
     func identityMayRun() -> Bool { !readingWork.hasForeground }
-    func cacheProtectedBookIDs() -> [String] { Array(importer.protectedBookIDs) }
-    func cacheImportBookIDs() -> [String] { Array(importer.protectedImportIDs) }
-    func activeReadingIDsForDeletion() throws -> Set<String> { try readingWork.readingIDsForDeletion() }
+
+    func acquireUserDataOperation() async { await userDataGate.acquire() }
+    func acquireCancellableUserDataOperation() async throws { try await userDataGate.acquireCancellable() }
+    func releaseUserDataOperation() { userDataGate.release() }
+
+    func localReadingWriteLease(_ key: String) -> UUID {
+        let key = DataIdentity.canonical(key)
+        if let token = metadataImportDeletionTokens[key] { return token }
+        let token = UUID()
+        metadataImportDeletionTokens[key] = token
+        return token
+    }
+
+    /// Called with the write gate held, before metadata can use an old preview.
+    func finishReadingDataDeletion(_ deleted: Set<String>) {
+        for key in deleted { metadataImportDeletionTokens[key] = nil }
+        cancelRecentRestoration()
+    }
+
+    func reclaimImportsAfterReadingDataDeletion(_ admission: DataScopeAuthority.Admission) throws -> Bool {
+        guard identityMayRun(), try indexStore() === admission.index else { return false }
+        try scopeAuthority.validate(admission)
+        try importer.reclaimImports(admission.index, on: self)
+        return true
+    }
+
+    func continuePendingReadingData(_ item: PendingReadingData, admission: DataScopeAuthority.Admission) throws {
+        try scopeAuthority.validate(admission)
+        try relationalUserIndex().requirePendingReadable(item.id)
+        guard item.canResume else { throw ReadingDataError.changed }
+        try importer.resumeImport(item.bookID, on: self)
+    }
 
     func installUserScopePresentation(
         prepare: @escaping @MainActor @Sendable () async throws -> Void,
@@ -367,7 +404,6 @@ actor AppDataService {
         undoCandidates.removeAll()
         recentRestorationAttempts.removeAll()
         metadataImportDeletionTokens.removeAll()
-        activeBackupImport = nil
     }
 
     private func finishReadingScopeHandoff(invalidate: Bool) {
@@ -416,7 +452,7 @@ actor AppDataService {
 
     var testSession: String? { launchEnvironment.uiTestSession?.uuidString }
     // The normal app remains Moonread; injected stores and UI sessions own their caches.
-    var dataDirectoryName: String { userDirectoryName }
+    nonisolated var dataDirectoryName: String { userDirectoryName }
     func dataDirectoryURL() throws -> URL {
         try FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask,
@@ -667,9 +703,12 @@ actor AppDataService {
         defer { readingWork.releaseOpening() }
         diagnostic?.mark("lease.actor.begin")
         defer { diagnostic?.mark("lease.actor.return") }
-        let index = try indexStore()
-        _ = try index.importStatus(bookId: id)
-        return retainReading(id, index: index)
+        // Check the body and register its lease in the same admission as a source open.
+        return try importer.withSourceAdmission {
+            let index = try indexStore()
+            _ = try index.importStatus(bookId: id)
+            return retainReading(id, index: index)
+        }
     }
 
     func retainReading(_ id: String, index: ReaderIndex, sourceFileID: String? = nil) -> ReadingLease {

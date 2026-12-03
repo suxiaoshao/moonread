@@ -3,15 +3,17 @@ import MoonreadCoreBindings
 import MoonreadData
 import MoonreadDataTypes
 
-extension AppDataService {
+extension BackupCoordinator {
     func bodyCacheInventory() async throws -> BodyCacheInventory {
         try Task.checkCancellation()
-        let index = try relationalUserIndex(), protected = cacheImportBookIDs()
-        let directory = try coverDirectory(), thumbnails = try thumbnailCacheDirectory()
+        let admission = try await reads.admission()
+        let index = admission.index, protected = Array(imports.protectedImportIDs)
+        let dataDirectory = userDirectoryName
         let work = Task.detached(executorPreference: BlockingWork.background, priority: .utility) {
+            let directory = try AppDataService.coverDirectory(dataDirectoryName: dataDirectory)
             let (bodies, files) = try await index.bodyCacheSnapshot(
                 protectedBookIDs: protected, directory: directory,
-                thumbnails: thumbnails)
+                thumbnails: self.thumbnailCacheDirectory())
             return BodyCacheInventory(
                 lease: index.lease, clearable: bodies.filter { !$0.protected },
                 held: bodies.filter(\.protected), coverFiles: files)
@@ -23,36 +25,40 @@ extension AppDataService {
         }
         let idle = await coverResources.idleCacheFiles(inventory.coverFiles)
         try Task.checkCancellation()
-        guard try indexStore().lease == inventory.lease else { throw CancellationError() }
+        try scope.validate(admission)
+        guard try scope.readAdmission(requiresUsers: false)?.index.lease == inventory.lease else { throw CancellationError() }
         return .init(lease: inventory.lease, clearable: inventory.clearable, held: inventory.held, coverFiles: idle)
     }
 
-    func storageBodyCanClose(_ body: CachedBody, lease: DataSessionLease) throws -> Bool {
-        let core = try indexStore()
-        guard lease == core.lease, !cacheImportBookIDs().contains(body.bookId) else { return false }
-        return try core.canEvictCachedBody(body)
+    func storageBodyCanClose(_ body: CachedBody, lease: DataSessionLease) async throws -> Bool {
+        let admission = try await reads.admission(requiresUsers: false)
+        guard lease == admission.index.lease, !imports.protectedImportIDs.contains(body.bookId) else { return false }
+        return try await reads.run(on: admission, lane: BlockingWork.background) { try $0.canEvictCachedBody(body) }
     }
 
-    func evictStorageBody(_ body: CachedBody, lease: DataSessionLease) throws -> Bool {
+    func evictStorageBody(_ body: CachedBody, lease: DataSessionLease) async throws -> Bool {
         try Task.checkCancellation()
-        let core = try indexStore()
-        guard lease == core.lease else { return false }
-        return try core.evictCachedBody(body, protectedBookIds: cacheProtectedBookIDs())
+        let admission = try await reads.admission(requiresUsers: false)
+        guard lease == admission.index.lease else { return false }
+        return try await evictCachedBody(body, admission: admission)
     }
 
-    func thumbnailCacheDirectory() throws -> URL {
+    nonisolated func thumbnailCacheDirectory() throws -> URL {
         try FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
-            .appending(path: dataDirectoryName + "/Covers", directoryHint: .isDirectory)
+            .appending(path: userDirectoryName + "/Covers", directoryHint: .isDirectory)
     }
 
     func clearStorageCoverCaches(_ confirmed: [StorageFile], lease: DataSessionLease) async throws -> UInt64 {
-        try await acquireCancellableUserDataOperation()
-        defer { releaseUserDataOperation() }
-        let index = try relationalUserIndex()
+        try await userDataGate.acquireCancellable()
+        defer { userDataGate.release() }
+        let admission = try await reads.admission()
+        let index = admission.index
         guard index.lease == lease else { throw ReadingDataError.changed }
-        let directory = try coverDirectory(), thumbnails = try thumbnailCacheDirectory()
+        let dataDirectory = userDirectoryName
         let work = Task.detached(executorPreference: BlockingWork.background, priority: .utility) {
-            try await index.clearableCoverCacheFiles(directory: directory, thumbnails: thumbnails)
+            try await index.clearableCoverCacheFiles(
+                directory: AppDataService.coverDirectory(dataDirectoryName: dataDirectory),
+                thumbnails: self.thumbnailCacheDirectory())
         }
         let current = Set(
             try await withTaskCancellationHandler {
@@ -61,31 +67,38 @@ extension AppDataService {
                 work.cancel()
             })
         try Task.checkCancellation()
-        guard try indexStore().lease == lease else { throw ReadingDataError.changed }
+        guard admission.configuration == scope.configuration, try scope.readAdmission(requiresUsers: false)?.index.lease == lease else {
+            throw ReadingDataError.changed
+        }
         return await coverResources.removeCacheFiles(confirmed.filter(current.contains))
     }
 
-    /// The SQL writer returns these identities only after its transaction commits.
-    func removeReclaimedCoverCopies(_ copies: [UserValueRows.CoverCopy], index: ReaderIndex) async {
-        guard !copies.isEmpty, let directory = try? coverDirectory() else { return }
-        let reclaimed = Set(copies)
-        let files = await Task.detached(executorPreference: BlockingWork.background, priority: .utility) { () -> [StorageFile] in
-            await index.reclaimedCoverFiles(reclaimed, directory: directory)
-        }.value
-        guard (try? indexStore().lease) == index.lease else { return }
-        _ = await coverResources.removeCacheFiles(files)
+    private func evictCachedBody(_ body: CachedBody, admission: DataScopeAuthority.Admission) async throws -> Bool {
+        try await BlockingWork.background.perform { [imports, readerGate, scope] in
+            // Keep registration and the on-disk check in the same admitted interval.
+            try imports.withSourceAdmission {
+                let importing = imports.protectedImportIDs
+                return try readerGate.withReadersFrozen { readers, _ in
+                    try scope.withCurrentIndex(admission) {
+                        try $0.evictCachedBody(body, protectedBookIds: Array(readers.union(importing)))
+                    }
+                }
+            }
+        }
     }
 
-    func clearDeletedReadingBodyCaches(_ selectedSHAs: Set<String>, index: ReaderIndex) throws -> Bool {
+    func clearDeletedReadingBodyCaches(_ selectedSHAs: Set<String>, admission: DataScopeAuthority.Admission) async throws -> Bool {
         guard !selectedSHAs.isEmpty else { return true }
         defer {
             NotificationCenter.default.post(name: .libraryIdentityChanged, object: nil)
         }
-        let protected = cacheProtectedBookIDs()
+        let protected = Array(imports.protectedBookIDs)
+        let bodies = try await BlockingWork.background.perform {
+            try admission.index.cachedBodies(protectedBookIDs: protected)
+        }
         var allRemoved = true
-        let bodies = try index.cachedBodies(protectedBookIDs: protected)
         for body in bodies where selectedSHAs.contains(body.contentSha256) {
-            let removed = try index.evictCachedBody(body, protectedBookIds: protected)
+            let removed = try await evictCachedBody(body, admission: admission)
             if !removed { allRemoved = false }
         }
         return allRemoved

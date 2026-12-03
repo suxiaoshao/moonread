@@ -86,7 +86,7 @@ import XCTest
         await target.acquireUserDataOperation()
         task.confirm()
         guard case .working(.importing) = task.phase else { return XCTFail("Confirmation starts restore") }
-        try? await target.cleanupOldBackupExports()
+        try? await target.backup.cleanupOldBackupExports()
         XCTAssertTrue(FileManager.default.fileExists(atPath: stagingRoot.path))
         await target.releaseUserDataOperation()
         await task.waitForStop()
@@ -130,7 +130,7 @@ import XCTest
         let bookmarked = try await source.toggleBookmark(book.id, at: 12)
         XCTAssertTrue(bookmarked)
         let annotations = try sourceRows.annotationRecordIDs()
-        let archive = try await source.exportReadingData()
+        let archive = try await source.backup.exportReadingData()
         defer { try? FileManager.default.removeItem(at: archive.deletingLastPathComponent()) }
 
         let account = try DataScope.confirmed(container: "fixture.invalid", environment: .production, recordName: "backup-account")
@@ -150,9 +150,9 @@ import XCTest
             try rows.seedValue(synopsis, value: UserSyncJSON.encode("Newer local synopsis"), updated: 30)
             try rows.seedPosition(sha, offset: 4, time: 10, token: "previous-position")
 
-            let staged = try await target.stageReadingBackup(.init(selectedFile: archive))
+            let staged = try await target.backup.stageReadingBackup(.init(selectedFile: archive))
             defer { try? FileManager.default.removeItem(at: staged.ownedRoot) }
-            try await target.importReadingBackup(target.previewReadingBackup(staged))
+            try await target.backup.importReadingBackup(target.backup.previewReadingBackup(staged))
             XCTAssertEqual(try rows.positionToken(sha), "restored-position")
             XCTAssertEqual(try rows.annotationRecordIDs(), annotations)
 
@@ -185,25 +185,25 @@ import XCTest
         try sourceRows.seedPosition(sha, offset: 12, time: 20, token: "restored-position")
         try targetRows.seedPosition(sha, offset: 4, time: 10, token: "previous-position")
         // A Shortcuts export must not replace the export Settings is still showing.
-        let shown = await source.activeBackupExport
-        let data = try await source.shortcutReadingBackup()
-        let current = await source.activeBackupExport
+        let shown = await source.backup.activeBackupExport
+        let data = try await source.backup.shortcutReadingBackup()
+        let current = await source.backup.activeBackupExport
         XCTAssertEqual(current, shown)
         let archive = targetRoot.appendingPathComponent("shortcut.moonread-backup")
         try data.write(to: archive)
 
-        let applied = try await target.importShortcutReadingBackup(archive)
+        let applied = try await target.backup.importShortcutReadingBackup(archive)
         XCTAssertEqual(applied.books.count, 1)
         XCTAssertEqual(applied.books.first?.restored, ["progress"], "The record names what was restored, like the import preview")
         XCTAssertEqual(try targetRows.positionToken(sha), "restored-position")
-        let repeated = try await target.importShortcutReadingBackup(archive)
+        let repeated = try await target.backup.importShortcutReadingBackup(archive)
         XCTAssertTrue(repeated.books.isEmpty)
 
         // A Settings import holding its staged file keeps Shortcuts out instead of queueing.
-        let staged = try await target.stageReadingBackup(.init(selectedFile: archive))
+        let staged = try await target.backup.stageReadingBackup(.init(selectedFile: archive))
         defer { try? FileManager.default.removeItem(at: staged.ownedRoot) }
         do {
-            _ = try await target.importShortcutReadingBackup(archive)
+            _ = try await target.backup.importShortcutReadingBackup(archive)
             XCTFail("Shortcuts import ran beside a Settings import")
         } catch is ShortcutBackupBusy {}
         withExtendedLifetime(staged) {}
@@ -222,7 +222,7 @@ import XCTest
         let id = ReadingPositionRows.recordID(book: sha, token: token)
         let key = CausalCloudRows.key(.position, id: id)
         try sourceRows.seedPosition(sha, offset: 12, time: 20, token: token)
-        let archive = try await source.exportReadingData()
+        let archive = try await source.backup.exportReadingData()
         defer { try? FileManager.default.removeItem(at: archive.deletingLastPathComponent()) }
 
         target.cloudSyncIntent.set(true)
@@ -240,9 +240,9 @@ import XCTest
         }
         XCTAssertEqual(deletion.intent, .delete)
 
-        let staged = try await target.stageReadingBackup(.init(selectedFile: archive))
+        let staged = try await target.backup.stageReadingBackup(.init(selectedFile: archive))
         defer { try? FileManager.default.removeItem(at: staged.ownedRoot) }
-        try await target.importReadingBackup(target.previewReadingBackup(staged))
+        try await target.backup.importReadingBackup(target.backup.previewReadingBackup(staged))
 
         try index.session.writeUsers(index.lease) { db in
             let prepared = try XCTUnwrap(CausalCloudRows.prepare(db, .position, id: id))
@@ -301,7 +301,7 @@ import XCTest
                     intake: .local(owner: "fixture"), origin: origin))
             XCTAssertTrue(try ReadingClearRows.insert(db, clear, partition: 0))
         }
-        let archive = try await source.exportReadingData()
+        let archive = try await source.backup.exportReadingData()
         defer { try? FileManager.default.removeItem(at: archive.deletingLastPathComponent()) }
         let index = targetRows.index
         let zone = ReadingHistoryTransport.zone
@@ -329,11 +329,11 @@ import XCTest
         await task.waitForStop()
         guard case .review(let preview) = task.phase else { return XCTFail("Expected initial import preview") }
         defer { try? FileManager.default.removeItem(at: preview.staging.ownedRoot) }
-        try await target.importReadingBackup(preview)
+        try await target.backup.importReadingBackup(preview)
         let saves = try offered()
         let saved = try await journal.acknowledge(saves)
         XCTAssertEqual(saved, keys.count)
-        _ = try await target.deleteReadingData([sha])
+        _ = try await target.backup.deleteReadingData([sha])
         let deletions = try offered()
         XCTAssertTrue(deletions.allSatisfy { $0.attempt.intent == .delete })
         let message = try XCTUnwrap(ReadingDataError.pendingHistoryDeletion.errorDescription)
@@ -363,7 +363,7 @@ import XCTest
         guard case .failed(.checking, let awaitingFetch) = task.phase else { return XCTFail("ACK alone cannot permit import") }
         XCTAssertEqual(awaitingFetch, message)
         XCTAssertTrue(task.canRetry)
-        try await target.cleanupOldBackupExports()
+        try await target.backup.cleanupOldBackupExports()
         XCTAssertTrue(FileManager.default.fileExists(atPath: preview.staging.ownedRoot.path))
 
         try await resumed.applyOwnInbox(records: [], deletions: keys.map { .init(type: $0.type, name: $0.name) })
@@ -387,7 +387,7 @@ import XCTest
         let restored = try offered()
         XCTAssertEqual(restored.map(\.attempt.intent), saves.map(\.attempt.intent))
         XCTAssertTrue(zip(restored, deletions).allSatisfy { $0.attempt.generation > $1.attempt.generation })
-        let again = try await target.previewReadingBackup(preview.staging)
+        let again = try await target.backup.previewReadingBackup(preview.staging)
         XCTAssertFalse(again.review.needsRestore)
         let snapshot = try index.session.readUsers(index.lease) {
             try StatisticsHistoryRead.overview($0, scope: account, window: .init(20000, 20000), target: .all)
@@ -411,7 +411,7 @@ import XCTest
                     v: 2, scopeKind: .captured, book: nil, session: nil,
                     throughMs: 1, factIds: [], segments: []), partition: 0)
         }
-        let globalArchive = try await source.exportReadingData()
+        let globalArchive = try await source.backup.exportReadingData()
         let task = DataManagementModel(service: target, execution: nil).backupImport
         task.receive(globalArchive)
         task.stop()
@@ -444,15 +444,15 @@ import XCTest
         let bytes = try await source.coverBytes(cover)
         try sourceRows.seedPosition(sha, offset: 4, time: 10, token: "old")
         try targetRows.seedPosition(sha, offset: 8, time: 20, token: "new")
-        let archive = try await source.exportReadingData()
-        let staged = try await target.stageReadingBackup(.init(selectedFile: archive))
-        try await target.importReadingBackup(target.previewReadingBackup(staged))
+        let archive = try await source.backup.exportReadingData()
+        let staged = try await target.backup.stageReadingBackup(.init(selectedFile: archive))
+        try await target.backup.importReadingBackup(target.backup.previewReadingBackup(staged))
         try targetRows.index.session.writeUsers(targetRows.index.lease) { db in
             try db.execute(
                 sql: "UPDATE usr.cover_asset SET bytes=NULL,availability='missing' WHERE asset_id=?",
                 arguments: [UserValueRows.assetID(cover.id, sha: cover.sha256)])
         }
-        let review = try await target.previewReadingBackup(staged)
+        let review = try await target.backup.previewReadingBackup(staged)
         XCTAssertEqual(review.review.updates, 1)
         XCTAssertEqual(
             review.review.books.first?.changes,
@@ -462,10 +462,10 @@ import XCTest
                 .init(kind: .progress, disposition: .keepLocal),
             ])
         XCTAssertFalse(review.review.hasGlobalChanges)
-        try await target.importReadingBackup(review)
+        try await target.backup.importReadingBackup(review)
         let restored = try await target.coverBytes(cover)
         XCTAssertEqual(restored, bytes)
-        let again = try await target.previewReadingBackup(staged)
+        let again = try await target.backup.previewReadingBackup(staged)
         XCTAssertFalse(again.review.needsRestore)
         XCTAssertEqual(again.review.kept, 1)
     }
@@ -612,13 +612,13 @@ import XCTest
         try rows.seedValue("metadata/\(sibling)/cover", value: UserSyncJSON.encode(reference))
         var reading: ReadingLease? = try await service.openReading(book.id)
         do {
-            _ = try await service.deleteReadingData([book.fixtureSHA256])
+            _ = try await service.backup.deleteReadingData([book.fixtureSHA256])
             XCTFail("Do not delete data while a reader owns the book")
         } catch ReadingDataError.busy {}
         XCTAssertNotNil(reading)
         reading = nil
         try await service.waitForReadingIdle()
-        _ = try await service.deleteReadingData([book.fixtureSHA256])
+        _ = try await service.backup.deleteReadingData([book.fixtureSHA256])
         XCTAssertNil(try rows.positionToken(sha))
         let retained = try await service.details(sha: sibling)
         XCTAssertEqual(retained.metadata.cover, cover)

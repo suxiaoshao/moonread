@@ -202,7 +202,7 @@ final class LibraryIdentityAdapterTests: ReaderIntegrationFixture {
                 let released = try XCTUnwrap(overlapping?.released)
                 overlapping = nil
                 for await _ in released {}
-                let stillProtected = await service.cacheProtectedBookIDs()
+                let stillProtected = service.importer.protectedBookIDs
                 XCTAssertTrue(stillProtected.contains(id))
                 try await service.reclaimImports(core)
             }

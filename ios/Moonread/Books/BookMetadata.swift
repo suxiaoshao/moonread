@@ -91,7 +91,11 @@ extension AppDataService {
                 }.rawValue,
             ])
     }
-    func coverDirectory() throws -> URL {
+    nonisolated func coverDirectory() throws -> URL {
+        try Self.coverDirectory(dataDirectoryName: dataDirectoryName)
+    }
+
+    nonisolated static func coverDirectory(dataDirectoryName: String) throws -> URL {
         let root = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         let url = root.appendingPathComponent(dataDirectoryName).appendingPathComponent("Assets/Covers", isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -103,7 +107,12 @@ extension AppDataService {
         else { throw CocoaError(.fileReadCorruptFile) }
         return try coverDirectory().appendingPathComponent("\(cover.id)-\(cover.sha256).\(cover.extension)")
     }
-    func coverDraftRoot() -> URL { MetadataTemporaryFiles.coverDraftRoot(dataDirectoryName: dataDirectoryName) }
+    nonisolated func coverDraftRoot() -> URL { MetadataTemporaryFiles.coverDraftRoot(dataDirectoryName: dataDirectoryName) }
+
+    /// The SQL writer returns these identities only after its transaction commits.
+    nonisolated func removeReclaimedCoverCopies(_ copies: [UserValueRows.CoverCopy], index: ReaderIndex) async {
+        await coverResources.removeReclaimedCopies(copies, index: index, scope: scopeAuthority, dataDirectoryName: dataDirectoryName)
+    }
     func coverDraftURL(_ cover: BookCoverAsset) -> URL {
         MetadataTemporaryFiles.current(coverDraftRoot()).appendingPathComponent("\(cover.id)-\(cover.sha256).\(cover.extension)")
     }
@@ -417,6 +426,19 @@ extension AppDataService {
 /// Process-local, disposable resource cache. UI, widgets and Spotlight share this
 /// path; SwiftData is consulted only when the immutable source asset is absent.
 actor CoverResourceLoader {
+    nonisolated func removeReclaimedCopies(
+        _ copies: [UserValueRows.CoverCopy], index: ReaderIndex, scope: DataScopeAuthority, dataDirectoryName: String
+    ) async {
+        guard !copies.isEmpty else { return }
+        let reclaimed = Set(copies)
+        let files = await Task.detached(executorPreference: BlockingWork.background, priority: .utility) { () -> [StorageFile] in
+            guard let directory = try? AppDataService.coverDirectory(dataDirectoryName: dataDirectoryName) else { return [] }
+            return await index.reclaimedCoverFiles(reclaimed, directory: directory)
+        }.value
+        guard (try? scope.readAdmission(requiresUsers: false))?.index.lease == index.lease else { return }
+        _ = await removeCacheFiles(files)
+    }
+
     private struct Ready {
         let image: UIImage
         let cost: Int

@@ -357,7 +357,7 @@ struct MoonreadApp: App {
                     case .homeEditor:
                         library.homeSections = .init(hidden: [LibraryHomeSection.saved.rawValue])
                     case .storageOverview:
-                        _ = try await library.service.exportReadingData()
+                        _ = try await library.service.backup.exportReadingData()
                         await library.shell.settingsNavigation.storage.loadOverview()
                         library.shell.openSettings(target: .storage)
                     case .author:
