@@ -8,6 +8,7 @@ import MoonreadCoreBindings
         case shelf = "R05", notes = "R06", statistics = "R07", annotation = "R08"
         case search = "R09", backup = "R10", recap = "R11", mint = "R12", bamboo = "R13"
         case listening = "R15"
+        case listeningSelection = "listening-selection", jumpHistory = "jump-history"
         case resumeHome = "R16", librarySearch = "R17", backupReview = "R19"
         case homeEditor = "R20", storageOverview = "R21", author = "R22"
         case txtImport = "R29"
