@@ -190,14 +190,28 @@ final class AIConversationMigrationTests: AIRepositoryFixture {
         let (suite, defaults) = defaults(for: url)
         defaults.set(3, forKey: marker(for: url))
         let legacy = legacyURL(for: url)
-        _ = try writeV2(at: legacy)
+        try autoreleasepool { _ = try writeV2(at: legacy) }
+        // Finish the fixture's WAL checkpoint before taking its byte snapshot.
+        let legacyWriter = try DatabaseQueue(path: legacy.path)
+        try await legacyWriter.writeWithoutTransaction { _ = try $0.checkpoint(.truncate) }
+        try legacyWriter.close()
         let oldBytes = try Data(contentsOf: legacy)
-        do {
-            try await DatabaseQueue(path: url.path).write { db in
-                try db.execute(sql: "PRAGMA user_version=2; CREATE TABLE future(x); INSERT INTO future VALUES(1)")
-            }
+
+        // Capture a committed newer database before its writer can checkpoint.
+        let seed = url.appendingPathExtension("seed")
+        let writer = try DatabaseQueue(path: seed.path)
+        try await writer.writeWithoutTransaction { try $0.execute(sql: "PRAGMA journal_mode=WAL") }
+        try await writer.write { db in
+            try db.execute(sql: "PRAGMA user_version=2; CREATE TABLE future(x); INSERT INTO future VALUES(1)")
         }
+        for suffix in ["", "-wal"] {
+            try FileManager.default.copyItem(atPath: seed.path + suffix, toPath: url.path + suffix)
+        }
+        try writer.close()
+        let wal = URL(fileURLWithPath: url.path + "-wal")
         let newBytes = try Data(contentsOf: url)
+        let walBytes = try Data(contentsOf: wal)
+        XCTAssertGreaterThan(walBytes.count, 32, "The test needs committed WAL frames")
         do {
             _ = try await AIRepository.open(url: url, defaultsSuite: suite)
             XCTFail("A database from a newer version must fail before opening the legacy source")
@@ -206,9 +220,12 @@ final class AIConversationMigrationTests: AIRepositoryFixture {
             XCTAssertEqual(supported, 1)
         }
         XCTAssertEqual(try Data(contentsOf: url), newBytes)
+        XCTAssertEqual(try Data(contentsOf: wal), walBytes)
         XCTAssertEqual(try Data(contentsOf: legacy), oldBytes)
         XCTAssertEqual(defaults.integer(forKey: marker(for: url)), 3)
-        try readDatabase(url) { db in
+        var readOnly = Configuration()
+        readOnly.readonly = true
+        try await DatabaseQueue(path: url.path, configuration: readOnly).read { db in
             XCTAssertEqual(try Int.fetchOne(db, sql: "PRAGMA user_version"), 2)
             XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT x FROM future"), 1)
             XCTAssertEqual(try String.fetchAll(db, sql: "SELECT name FROM sqlite_master WHERE type = 'table'"), ["future"])

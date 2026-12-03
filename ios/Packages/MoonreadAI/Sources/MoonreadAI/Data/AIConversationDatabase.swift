@@ -46,6 +46,14 @@ enum AIConversationDatabase {
             let source = location.deletingPathExtension().appendingPathExtension("store")
             guard source != location else { throw AIConversationStoreError.incompatible }
             legacy = source
+            if try exists(location) {
+                // Closing a writable connection can checkpoint a newer store
+                // even when the only statement was reading its user_version.
+                var probe = Configuration()
+                probe.readonly = true
+                probe.busyMode = configuration.busyMode
+                _ = try DatabaseQueue(path: location.path, configuration: probe).read(readVersion)
+            }
             database = try DatabaseQueue(path: location.path, configuration: configuration)
         }
 
