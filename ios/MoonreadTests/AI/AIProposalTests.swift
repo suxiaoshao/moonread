@@ -38,7 +38,7 @@ final class AIProposalTests: BookAIFixture {
                     to: root.appending(path: "library/New title.txt"), atomically: true, encoding: .utf8)
             }
             if scenario == "stale" {
-                try await reader.renameLibraryItem(source, name: "External.txt", replace: false)
+                try await reader.shelf.renameLibraryItem(source, name: "External.txt", replace: false)
             }
             await registry.applyMetadata([value.id])
             let details = try await reader.details(sha: book.fixtureSHA256)

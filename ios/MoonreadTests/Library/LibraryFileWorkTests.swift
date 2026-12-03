@@ -19,7 +19,7 @@ final class LibraryFileWorkLibraryDropTests: LibraryDropFixture {
         let f = try await fixture()
         defer { f.remove() }
         for name in ["drop", "first", "second"] {
-            try await f.service.createLibraryFolder(at: .init(shelfID: "builtin"), name: name)
+            try await f.service.shelf.createLibraryFolder(at: .init(shelfID: "builtin"), name: name)
         }
         let model = f.model()
         try await model.reload()
@@ -70,9 +70,9 @@ final class LibraryFileWorkLibraryDropTests: LibraryDropFixture {
 
             let f = try await fixture()
             defer { f.remove() }
-            try await f.service.createLibraryFolder(at: .init(shelfID: "builtin"), name: "child")
+            try await f.service.shelf.createLibraryFolder(at: .init(shelfID: "builtin"), name: "child")
             try Data("Source".utf8).write(to: f.books.appendingPathComponent("child/source.txt"))
-            try await f.service.scanLibraryShelf("builtin")
+            try await f.service.shelf.scanLibraryShelf("builtin")
             let entries = try await f.service.libraryEntries(.init(shelfID: "builtin", path: "child"))
             let source = try XCTUnwrap(entries.first)
             let model = f.model()
@@ -185,7 +185,7 @@ final class LibraryFileWorkLibraryDropTests: LibraryDropFixture {
         XCTAssertEqual(
             Set(model.importFailures.map(\.url)), [failure.url, other.url],
             "a failed retry must retain both resources")
-        try await f.service.createLibraryFolder(at: .init(shelfID: "builtin"), name: "missing")
+        try await f.service.shelf.createLibraryFolder(at: .init(shelfID: "builtin"), name: "missing")
         let retry = try XCTUnwrap(model.importFailures.first { $0.url == failure.url })
         model.runAfterSheetDismiss { XCTAssertTrue(model.retryImport(retry)) }
         model.sheetDidDismiss()
@@ -216,8 +216,8 @@ final class LibraryFileWorkReaderIntegrationTests: ReaderIntegrationFixture {
         try Data("handoff actor probe".utf8).write(to: local.appendingPathComponent("book.txt"))
         let core = try makeReaderIndexFixture(at: root.appendingPathComponent("db"))
         let service = AppDataService(core: core, libraryDirectory: local)
-        try await service.prepareLibrary()
-        try await service.scanLibraryShelf("builtin")
+        try await service.shelf.prepareLibrary()
+        try await service.shelf.scanLibraryShelf("builtin")
         var initial: [String: CloudHandoffReceipt] = [:]
         try CloudDocumentHandoff.transfer(
             local: local, cloud: cloud, receipts: &initial, removeOriginals: false,
@@ -227,7 +227,7 @@ final class LibraryFileWorkReaderIntegrationTests: ReaderIntegrationFixture {
         let waiting = expectation(description: "I/O is waiting while coordination remains held")
         let publication = Task {
             var receipts = copied
-            try await service.publishCloudHandoff(
+            try await service.shelf.publishCloudHandoff(
                 local: local, cloud: cloud, receipts: &receipts,
                 persist: { _ in
                     waiting.fulfill()
@@ -267,14 +267,14 @@ final class LibraryFileWorkReaderIntegrationTests: ReaderIntegrationFixture {
             try CloudDocumentHandoff.transfer(
                 local: local, cloud: cloud, receipts: &receipts, removeOriginals: false,
                 persist: { _ in }, makeUbiquitous: { try FileManager.default.moveItem(at: $0, to: $1) })
-            let delete = Task { try await service.deleteLibraryItem(entries[0]) }
+            let delete = Task { try await service.shelf.deleteLibraryItem(entries[0]) }
             await fulfillment(of: [deleting], timeout: 2)
             let committed = expectation(
                 description: "coordinated cloud worker commits through actor while deletion waits")
             let copied = receipts
             let publication = Task {
                 var pending = copied
-                try await service.publishCloudHandoff(
+                try await service.shelf.publishCloudHandoff(
                     local: local, cloud: cloud, receipts: &pending, persist: { _ in committed.fulfill() })
             }
             await fulfillment(of: [committed], timeout: 2)
@@ -295,7 +295,7 @@ final class LibraryFileWorkReaderIntegrationTests: ReaderIntegrationFixture {
         let service = AppDataService(
             core: try makeReaderIndexFixture(at: directory.appendingPathComponent("db")),
             libraryDirectory: directory.appendingPathComponent("books"))
-        try await service.prepareLibrary()
+        try await service.shelf.prepareLibrary()
         let model = LibraryModel(service: service)
         let missing = directory.appendingPathComponent("missing.txt")
         model.runAfterSheetDismiss { model.receive([missing]) }
@@ -319,12 +319,12 @@ final class LibraryFileWorkReaderIntegrationTests: ReaderIntegrationFixture {
         let service = AppDataService(
             core: try makeReaderIndexFixture(at: directory.appendingPathComponent("db")),
             libraryDirectory: root)
-        try await service.prepareLibrary()
-        try await service.refreshLibrary()
+        try await service.shelf.prepareLibrary()
+        try await service.shelf.refreshLibrary()
         let entry = try await service.libraryEntries(LibraryLocation(shelfID: "builtin"))[0]
         let original = root.appendingPathComponent(entry.name)
         let originalBytes = try Data(contentsOf: original)
-        var presentation: ShareFiles? = try await service.exportLibraryFiles([entry])
+        var presentation: ShareFiles? = try await service.shelf.exportLibraryFiles([entry])
         let stagedDirectory = try XCTUnwrap(presentation?.directory)
         let stagedURL = try XCTUnwrap(presentation?.urls.first)
         XCTAssertEqual(try Data(contentsOf: stagedURL), originalBytes)
@@ -356,20 +356,20 @@ final class LibraryFileWorkReaderIntegrationTests: ReaderIntegrationFixture {
         let core = try makeReaderIndexFixture(at: temporary.appendingPathComponent("db"))
         let root = temporary.appendingPathComponent("books")
         let service = AppDataService(core: core, libraryDirectory: root)
-        try await service.prepareLibrary()
+        try await service.shelf.prepareLibrary()
         let source = temporary.appendingPathComponent("同名.txt")
         try "旧原文".write(to: source, atomically: true, encoding: .utf8)
-        _ = try await service.receiveLibraryFile(
+        _ = try await service.shelf.receiveLibraryFile(
             source, at: LibraryLocation(shelfID: "builtin"), replace: false)
         try "新原文".write(to: source, atomically: true, encoding: .utf8)
         do {
-            _ = try await service.receiveLibraryFile(
+            _ = try await service.shelf.receiveLibraryFile(
                 source, at: LibraryLocation(shelfID: "builtin"), replace: false)
             XCTFail("Same-name import requires a choice")
         } catch LibraryFileError.conflict {}
         XCTAssertEqual(
             try String(contentsOf: root.appendingPathComponent("同名.txt"), encoding: .utf8), "旧原文")
-        _ = try await service.receiveLibraryFile(
+        _ = try await service.shelf.receiveLibraryFile(
             source, at: LibraryLocation(shelfID: "builtin"), replace: true)
         XCTAssertEqual(
             try String(contentsOf: root.appendingPathComponent("同名.txt"), encoding: .utf8), "新原文")

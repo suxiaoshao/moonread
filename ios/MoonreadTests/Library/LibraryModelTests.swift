@@ -20,7 +20,7 @@ final class LibraryModelRecentReadingRestorationTests: RecentReadingRestorationF
         defer { f.clean() }
         var items = try AppDataService.libraryDirectoryItems(f.directory)
         items[0].needsDownload = true
-        try await f.service.applyLibraryScan("builtin", root: f.directory, items: items, observe: false)
+        try await f.service.shelf.applyLibraryScan("builtin", root: f.directory, items: items, observe: false)
         let defaults = try XCTUnwrap(UserDefaults(suiteName: f.suite))
         let controller = FullIndexController(defaults: defaults, service: f.service, observePowerAndThermalChanges: false)
         let model = LibraryModel(service: f.service, fullIndex: controller, defaults: defaults, cloudDiscoveryRequired: false)
@@ -37,7 +37,7 @@ final class LibraryModelRecentReadingRestorationTests: RecentReadingRestorationF
         }
         defer { NotificationCenter.default.removeObserver(token) }
         items[0].needsDownload = false
-        try await f.service.applyLibraryScan("builtin", root: f.directory, items: items, observe: false)
+        try await f.service.shelf.applyLibraryScan("builtin", root: f.directory, items: items, observe: false)
         await fulfillment(of: [changed], timeout: 2)
         XCTAssertGreaterThan(model.revision, revision)
         XCTAssertEqual(try f.core.sourceFiles(shelfId: "builtin"), before)
@@ -58,7 +58,7 @@ final class LibraryModelRecentReadingRestorationTests: RecentReadingRestorationF
             defaults: try XCTUnwrap(UserDefaults(suiteName: f.suite)), service: f.service, observePowerAndThermalChanges: false)
         controller.start("builtin", includeCloud: false, userInitiated: false)
         await controller.waitForCompletion()
-        let inventory = try await f.service.identityInventory("builtin")
+        let inventory = try await f.service.shelf.identityInventory("builtin")
         XCTAssertEqual(inventory.pending.count, 1)
         XCTAssertEqual(controller.failures.map(\.file.name), ["binary.txt"])
         XCTAssertFalse(controller.canContinue(inventory, includeCloud: true))
@@ -76,7 +76,7 @@ final class LibraryModelRecentReadingRestorationTests: RecentReadingRestorationF
         XCTAssertTrue(ReaderMessages.error(ReaderError.Decode(message: "unknown")).contains("更换编码"))
         try Data("修复后的原创正文。".utf8).write(to: f.directory.appendingPathComponent("binary.txt"))
         try await scan(f)
-        let changed = try await f.service.identityInventory("builtin")
+        let changed = try await f.service.shelf.identityInventory("builtin")
         XCTAssertTrue(controller.canContinue(changed, includeCloud: false))
         XCTAssertEqual(controller.sheetAction("builtin", inventory: changed, includeCloud: false), .start)
         controller.start("builtin", includeCloud: false, userInitiated: false)
@@ -85,7 +85,7 @@ final class LibraryModelRecentReadingRestorationTests: RecentReadingRestorationF
         XCTAssertTrue(try f.core.pendingIdentityFiles(shelfId: "builtin").isEmpty)
         try Data("第一章 新到的书\n原创新增正文。".utf8).write(to: f.directory.appendingPathComponent("new.txt"))
         try await scan(f)
-        let refreshed = try await f.service.identityInventory("builtin")
+        let refreshed = try await f.service.shelf.identityInventory("builtin")
         XCTAssertNil(controller.sheetProgress("builtin", inventory: nil), "Unknown counts must not use a previous run's totals")
         XCTAssertEqual(controller.sheetProgress("builtin", inventory: refreshed)?.total, 3)
         XCTAssertEqual(controller.sheetProgress("builtin", inventory: refreshed)?.indexed, 2)
@@ -128,8 +128,8 @@ final class LibraryModelRecentReadingRestorationTests: RecentReadingRestorationF
             let other = f.root.appendingPathComponent("other")
             try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
             try Data("第二話 月台\n原创次册。\n".utf8).write(to: other.appendingPathComponent("second.txt"))
-            let secondID = try await f.service.registerLibraryShelf(other)
-            try await f.service.applyLibraryScan(
+            let secondID = try await f.service.shelf.registerLibraryShelf(other)
+            try await f.service.shelf.applyLibraryScan(
                 secondID, root: other, items: AppDataService.libraryDirectoryItems(other), observe: false)
             let entered = expectation(description: "foreground keeps first shelf pending")
             let release = RestorationGate(entered)
@@ -271,7 +271,7 @@ final class LibraryModelReaderIntegrationTests: ReaderIntegrationFixture {
         XCTAssertEqual(model.revision, revision)
         try FileManager.default.moveItem(
             at: root.appendingPathComponent("b.txt"), to: root.appendingPathComponent("renamed.txt"))
-        try await service.scanLibraryShelf("builtin")
+        try await service.shelf.scanLibraryShelf("builtin")
         try await model.reload()
         XCTAssertGreaterThan(
             model.revision, revision, "A same-count nonrecent rename must invalidate folder content")
@@ -298,7 +298,7 @@ final class LibraryModelReaderIntegrationTests: ReaderIntegrationFixture {
             let old = try XCTUnwrap(model.recents.first)
             try Data("第三章 替换\n只用于增量最近阅读回归的新正文。\n".utf8).write(to: root.appendingPathComponent("a.txt"))
             let replacement = try importBookFixture(core, filePath: root.appendingPathComponent("a.txt").path, title: "替换内容")
-            try await service.scanLibraryShelf("builtin")
+            try await service.shelf.scanLibraryShelf("builtin")
             try core.linkLibraryFile(fileId: old.id, bookId: replacement.id)
             try await service.savePosition(bookID: replacement.id, offset: 6)
             await awaitState { model.recents.first?.readingKey == replacement.fixtureSHA256 }

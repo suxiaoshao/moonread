@@ -21,7 +21,7 @@ final class AIReadingToolsTests: AIReadingToolsFixture {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: root.appendingPathComponent("book.txt"), to: root.appendingPathComponent("a.txt"))
         try "Not indexed".write(to: folder.appendingPathComponent("unindexed.txt"), atomically: true, encoding: .utf8)
-        try await reader.refreshLibraryShelf(shelfID)
+        try await reader.shelf.refreshLibraryShelf(shelfID)
         let files = try await reader.allLibraryBooks(shelfID)
         try store.index.linkLibraryFile(fileId: XCTUnwrap(files.first { $0.name == "a.txt" }?.id), bookId: book.id)
         let filter: JSONValue = .object(["match": .string("all"), "rules": .array([.object(["status": .array([.string("unread")])])])])
@@ -88,7 +88,7 @@ final class AIReadingToolsTests: AIReadingToolsFixture {
         XCTAssertEqual(invalid.object["error"]?.object["code"], .string("invalid_argument"))
 
         try FileManager.default.removeItem(at: root.appendingPathComponent(search.entries[1].relativePath))
-        try await reader.refreshLibraryShelf(shelfID)
+        try await reader.shelf.refreshLibraryShelf(shelfID)
         let resolved = try await reader.aiBookListEntries(refs.compactMap(\.string))
         XCTAssertNil(resolved.entries[refs[0].string!])
         XCTAssertNotNil(resolved.entries[refs[1].string!], "Removing a selected file does not discard a separate formal book target")

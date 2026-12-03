@@ -40,10 +40,10 @@ extension LibraryModel {
         defer { summaries.finish(request) }
         let token = UUID()
         homeRequest = token
-        let structure = try await service.libraryStructure()
-        let hasUserBooks = try await service.hasUserImportedBooks()
+        let structure = try await service.shelf.libraryStructure()
+        let hasUserBooks = try await service.shelf.hasUserImportedBooks()
         let localShelves = try await service.shelves()
-        if let discoveryRoot, discoveryRoot != (await service.cloudDiscoveryRoot()) {
+        if let discoveryRoot, discoveryRoot != (await service.shelf.cloudDiscoveryRoot()) {
             startCloudDiscovery(reset: true)
         }
         let next = HomeSnapshot(shelves: localShelves)

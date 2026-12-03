@@ -90,7 +90,7 @@ extension AppDataService {
     }
     func scan(_ f: Fixture) async throws {
         let files = try AppDataService.libraryDirectoryItems(f.directory)
-        try await f.service.applyLibraryScan("builtin", root: f.directory, items: files, observe: false)
+        try await f.service.shelf.applyLibraryScan("builtin", root: f.directory, items: files, observe: false)
     }
     func hint(_ path: String, size: UInt64?, decoding: String = "auto") -> PositionSourceHint {
         .init(

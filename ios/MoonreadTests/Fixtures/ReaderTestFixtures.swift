@@ -82,7 +82,7 @@ actor LibraryInitializationProbe {
         attempts += 1
         if attempts == 1 { throw CocoaError(.fileWriteOutOfSpace) }
         await gate.wait()
-        try await service.prepareLibrary()
+        try await service.shelf.prepareLibrary()
     }
 }
 
@@ -161,8 +161,8 @@ class ReaderIntegrationFixture: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         let core = try makeReaderIndexFixture(at: root.appendingPathComponent("db"))
         let service = AppDataService(core: core, libraryDirectory: local, sourceDefaultsSuite: suite)
-        try await service.prepareLibrary()
-        try await service.scanLibraryShelf("builtin")
+        try await service.shelf.prepareLibrary()
+        try await service.shelf.scanLibraryShelf("builtin")
         let entry = try XCTUnwrap(
             core.catalogue("builtin", grouping: .name).entries.first)
         let bookmark = try local.bookmarkData(
@@ -349,8 +349,8 @@ func makeLibraryFileFixture(
         core: core, libraryDirectory: root,
         sourceDefaultsSuite: "LibraryTrashFixture-" + UUID().uuidString,
         libraryDeletion: deletion, libraryScan: scan)
-    try await service.prepareLibrary()
-    try await service.scanLibraryShelf("builtin")
+    try await service.shelf.prepareLibrary()
+    try await service.shelf.scanLibraryShelf("builtin")
     return (
         temporary, core, service, try await service.libraryEntries(LibraryLocation(shelfID: "builtin"))
     )

@@ -128,7 +128,7 @@ final class CallbackURLProvider: NSItemProvider {
         let core = try makeReaderIndexFixture(at: root.appendingPathComponent("db"))
         let books = root.appendingPathComponent("books")
         let service = AppDataService(core: core, libraryDirectory: books)
-        try await service.prepareLibrary()
+        try await service.shelf.prepareLibrary()
         return Fixture(root: root, books: books, core: core, service: service)
     }
     func fileProvider(_ url: URL, name: String?, options: NSItemProviderFileOptions = [])

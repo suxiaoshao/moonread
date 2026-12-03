@@ -227,17 +227,18 @@ extension LibraryModel {
     private func perform(_ command: LibraryCommand, work: FileWork, replace: Bool = false, permanently: Bool = false) async -> Bool {
         do {
             switch command {
-            case let .rename(entry, name): try await service.renameLibraryItem(entry, name: name, replace: replace)
-            case let .move(entry, destination): try await service.moveLibraryItem(entry, to: destination, replace: replace)
-            case let .copy(entry): _ = try await service.copyToBuiltin(entry, replace: replace)
-            case let .create(location, name): try await service.createLibraryFolder(at: location, name: name)
+            case let .rename(entry, name): try await service.shelf.renameLibraryItem(entry, name: name, replace: replace)
+            case let .move(entry, destination): try await service.shelf.moveLibraryItem(entry, to: destination, replace: replace)
+            case let .copy(entry): _ = try await service.shelf.copyToBuiltin(entry, replace: replace)
+            case let .create(location, name): try await service.shelf.createLibraryFolder(at: location, name: name)
             case let .delete(entry):
                 let result: LibraryDeletionResult
-                do { result = try await service.deleteLibraryItem(entry, permanently: permanently) } catch LibraryFileError.trashUnsupported
+                do { result = try await service.shelf.deleteLibraryItem(entry, permanently: permanently) } catch LibraryFileError
+                    .trashUnsupported
                     where !permanently
                 {
                     switch work.trashChoice {
-                    case .permanentlyDelete: result = try await service.deleteLibraryItem(entry, permanently: true)
+                    case .permanentlyDelete: result = try await service.shelf.deleteLibraryItem(entry, permanently: true)
                     case .skip: return false
                     case nil:
                         work.stage = .awaitingDecision(.trashUnsupported(entry))
@@ -246,7 +247,7 @@ extension LibraryModel {
                 }
                 if let error = result.refreshError { self.error = ReaderMessages.error(error) }
             case let .receive(file, destination):
-                let entry = try await service.receiveLibraryFile(file.url, at: destination, replace: replace)
+                let entry = try await service.shelf.receiveLibraryFile(file.url, at: destination, replace: replace)
                 work.imported.append(entry)
                 file.finish()
                 Onboarding.shared.didImport()
@@ -276,7 +277,7 @@ extension LibraryModel {
         guard !entries.isEmpty else { return false }
         guard let work = acquire(.export) else { return rejectFileWork() }
         launch(work) {
-            let urls = try await self.service.exportLibraryFiles(entries)
+            let urls = try await self.service.shelf.exportLibraryFiles(entries)
             try Task.checkCancellation()
             self.sheet = sharing ? .share(urls) : .export(urls)
         }

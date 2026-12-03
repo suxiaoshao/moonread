@@ -39,17 +39,17 @@ import MoonreadLibrary
         func prepareOnboardingCloudFixture() async throws {
             guard testSession != nil else { throw LibraryFileError.invalidDestination }
             if launchEnvironment.has(.onboardingExisting) {
-                let url = try builtinLibraryURL().appendingPathComponent("云端合成小说.txt")
+                let url = try await self.shelf.builtinLibraryURL().appendingPathComponent("云端合成小说.txt")
                 try "第一章 合成\n这份文字仅用于发现状态测试。".write(to: url, atomically: true, encoding: .utf8)
             }
-            try await scanLibraryShelf("builtin")
+            try await self.shelf.scanLibraryShelf("builtin")
         }
 
         /// Original text and a delivered-position stand-in in the isolated UI session.
         /// No real cloud account, external files, or prior local books are used.
         func createRecentRestorationFixture() async throws {
             guard testSession != nil else { return }
-            let root = try builtinLibraryURL(), file = root.appendingPathComponent("原创最近阅读恢复.txt")
+            let root = try await self.shelf.builtinLibraryURL(), file = root.appendingPathComponent("原创最近阅读恢复.txt")
             guard !FileManager.default.fileExists(atPath: file.path) else { return }
             let heading = "第一章 回到书页\n"
             let paragraph = "这是一段原创合成文字，用来验证恢复最近阅读后可以回到原来的位置，不需要先逐本打开文件。\n"
@@ -63,17 +63,17 @@ import MoonreadLibrary
                 content_key: identity.contentSha256,
                 offset: UInt64(heading.utf8.count + paragraph.utf8.count * 12), source_hint: hint)
             try writeFixtureValue("position/" + identity.contentSha256, value: UserSyncJSON.encode(position), device: "ui-fixture")
-            try refreshLibraryShelf("builtin")
+            try await self.shelf.refreshLibraryShelf("builtin")
         }
 
-        func createAITaskLibraryFixture() throws {
+        func createAITaskLibraryFixture() async throws {
             guard testSession != nil else { return }
-            let root = try builtinLibraryURL()
+            let root = try await self.shelf.builtinLibraryURL()
             for (name, text) in [("AI 待整理甲.txt", "第一章\n离线整理示例甲"), ("AI 待整理乙.txt", "第一章\n离线整理示例乙"), ("AI 已有名称.txt", "第一章\n同名冲突示例")] {
                 let url = root.appendingPathComponent(name)
                 if !FileManager.default.fileExists(atPath: url.path) { try text.write(to: url, atomically: true, encoding: .utf8) }
             }
-            try refreshLibraryShelf("builtin")
+            try await self.shelf.refreshLibraryShelf("builtin")
         }
 
         func createShelfRecoveryFixture() async throws {
@@ -112,7 +112,7 @@ import MoonreadLibrary
             guard let testSession else { return }
             let marker = "Moonread.smoke.seed.v1." + testSession
             guard !sourceDefaults.bool(forKey: marker) else { return }
-            let root = try builtinLibraryURL(), core = try indexStore()
+            let root = try await self.shelf.builtinLibraryURL(), core = try indexStore()
             try FileManager.default.createDirectory(at: root.appendingPathComponent("目标"), withIntermediateDirectories: true)
             try ReaderSmokeFixture.text.write(to: root.appendingPathComponent("月读 · 排版示例.txt"), atomically: true, encoding: .utf8)
             try ("第一章 同名\n" + String(repeating: "保留原来的目标内容。\n", count: 80)).write(
@@ -122,7 +122,7 @@ import MoonreadLibrary
                 let bytes = text.utf16.flatMap { [UInt8($0 & 255), UInt8($0 >> 8)] }
                 try Data(bytes).write(to: root.appendingPathComponent("编码恢复样本.txt"))
             }
-            try refreshLibraryShelf("builtin")
+            try await self.shelf.refreshLibraryShelf("builtin")
             let file = try core.sourceFileSnapshots(fileId: nil).first { $0.relativePath == "月读 · 排版示例.txt" && $0.shelfId == "builtin" }
             if let file {
                 let identity = try SourceIdentityProbe().identify(
@@ -153,14 +153,14 @@ import MoonreadLibrary
             try "第一章 复制\n保留来源文件。".write(to: external.appendingPathComponent("复制.txt"), atomically: true, encoding: .utf8)
             try ("第一章 冲突\n" + String(repeating: "不要替换已有目标。\n", count: 80)).write(
                 to: external.appendingPathComponent("同名.txt"), atomically: true, encoding: .utf8)
-            let shelf = try registerLibraryShelf(external)
-            try refreshLibraryShelf(shelf)
+            let shelf = try await self.shelf.registerLibraryShelf(external)
+            try await self.shelf.refreshLibraryShelf(shelf)
             sourceDefaults.set(true, forKey: marker)
         }
 
         func createReaderFixture() async throws {
             guard testSession != nil else { return }
-            let core = try indexStore(), root = try builtinLibraryURL()
+            let core = try indexStore(), root = try await self.shelf.builtinLibraryURL()
             if launchEnvironment.has(.encoding) {
                 let text = "Chapter 1\n" + String(repeating: "An original sample for manual encoding recovery.\n", count: 80)
                 let bigEndian = launchEnvironment.has(.encodingBe)
@@ -168,7 +168,7 @@ import MoonreadLibrary
                     bigEndian ? [UInt8(unit >> 8), UInt8(unit & 255)] : [UInt8(unit & 255), UInt8(unit >> 8)]
                 }
                 try Data(bytes).write(to: root.appendingPathComponent("编码恢复样本.txt"))
-                try refreshLibraryShelf("builtin")
+                try await self.shelf.refreshLibraryShelf("builtin")
                 return
             }
             if launchEnvironment.has(.blankLineProjection) {
@@ -181,7 +181,7 @@ import MoonreadLibrary
                 var settings = defaultReaderSettings()
                 if launchEnvironment.has(.blankLinePages) { settings.mode = .pages }
                 try await saveSettings(settings)
-                try refreshLibraryShelf("builtin")
+                try await self.shelf.refreshLibraryShelf("builtin")
                 guard
                     let entry = try await libraryEntries(LibraryLocation(shelfID: "builtin")).first(where: {
                         $0.name == file.lastPathComponent
@@ -202,7 +202,7 @@ import MoonreadLibrary
             if !FileManager.default.fileExists(atPath: file.path) {
                 try ReaderIndex.sampleText().write(to: file, atomically: true, encoding: .utf8)
             }
-            try refreshLibraryShelf("builtin")
+            try await self.shelf.refreshLibraryShelf("builtin")
             guard
                 let entry = try await libraryEntries(LibraryLocation(shelfID: "builtin")).first(where: { $0.name == file.lastPathComponent }
                 )
@@ -256,7 +256,7 @@ import MoonreadLibrary
         /// one long title. Coverage comes from actually reading it in the UI test.
         func createChapterCatalogueFixture() async throws {
             guard testSession != nil else { return }
-            let file = try builtinLibraryURL().appendingPathComponent("目录样例.txt")
+            let file = try await self.shelf.builtinLibraryURL().appendingPathComponent("目录样例.txt")
             guard !FileManager.default.fileExists(atPath: file.path) else { return }
             var text = ""
             let line = "月光落在书页上，风轻轻吹过窗边，远处传来一声犬吠。"
@@ -265,12 +265,12 @@ import MoonreadLibrary
                 for _ in 0..<(400 + index % 5 * 20) { text += line + "\n" }
             }
             try text.write(to: file, atomically: true, encoding: .utf8)
-            try refreshLibraryShelf("builtin")
+            try await self.shelf.refreshLibraryShelf("builtin")
         }
 
         func createLibraryFixture() async throws {
             guard let testSession else { return }
-            let root = try builtinLibraryURL()
+            let root = try await self.shelf.builtinLibraryURL()
             let external = FileManager.default.temporaryDirectory.appendingPathComponent("Moonread-External-\(testSession)/本地小说")
             for directory in [root.appendingPathComponent("奇幻/东方"), external] {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -295,9 +295,9 @@ import MoonreadLibrary
                     try "第一章\n批量复制验证：\(name)".write(to: parent.appendingPathComponent(name + ".txt"), atomically: true, encoding: .utf8)
                 }
             }
-            let externalID = try registerLibraryShelf(external)
-            try refreshLibraryShelf(externalID)
-            try refreshLibraryShelf("builtin")
+            let externalID = try await self.shelf.registerLibraryShelf(external)
+            try await self.shelf.refreshLibraryShelf(externalID)
+            try await self.shelf.refreshLibraryShelf("builtin")
             for entry in try await allLibraryBooks("builtin") {
                 let prepared = try await aiPrepare(entry.source)
                 let book = try await snapshot(prepared.id).book

@@ -45,159 +45,9 @@ extension AppDataService {
         try Task.checkCancellation()
     }
 
-    func prepareLocalLibrary(restoreRoot: @Sendable (isolated AppDataService) -> Void = { $0.restoreCloudLibraryRoot() }) async throws {
-        restoreRoot(self)
-        // Normal cached startup is identical in Debug and Release; isolated
-        // fixtures still need full preparation to seed their temporary library.
-        if testSession == nil, libraryDirectoryOverride == nil,
-            try indexStore().libraryShelves().contains(where: { $0.builtin })
-        {
-            return
-        }
-        try await prepareLibrary(localOnly: true)
-    }
-    func prepareLibrary(localOnly: Bool = false) async throws {
-        let core = try indexStore()
-        try await migrateKnownSourceDecodings()
-        if !localOnly { restoreCloudLibraryRoot() }
-        let url = try builtinLibraryURL()
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        let firstLibrary = try core.libraryShelves().allSatisfy { !$0.builtin }
-        var seededStory: URL?
-        var usesFixture = false
-        #if DEBUG
-            usesFixture =
-                testSession != nil
-                && [LaunchEnvironment.Fixture.smoke, .bookshelf, .progressive, .readerFixture, .onboardingCloud, .recentRestoration]
-                    .contains(where: launchEnvironment.has)
-        #endif
-        // A new iCloud device must discover the existing library before
-        // seeding a local story that could collide on the first handoff.
-        let maySeedLocal =
-            !CloudConfiguration.available(launchEnvironment: launchEnvironment) || FileManager.default.ubiquityIdentityToken == nil
-        if firstLibrary && !usesFixture && maySeedLocal {
-            let files = try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
-            if files.isEmpty {
-                guard let source = Bundle.main.url(forResource: "WelcomeStory", withExtension: "txt") else {
-                    throw CocoaError(.fileNoSuchFile)
-                }
-                // Register the root only after the copy succeeds. An existing
-                // root is never seeded again, even after its last book is deleted.
-                let story = url.appendingPathComponent("月光下的归途.txt")
-                try FileManager.default.copyItem(at: source, to: story)
-                seededStory = story
-            }
-        }
-        let bookmark = try url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
-        try core.saveLibraryShelf(
-            id: "builtin", name: "我的书架", bookmark: bookmark, location: cloudLibraryRoot == nil ? "local" : "icloud", builtin: true)
-        if let story = seededStory {
-            let values = try story.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
-            try core.scanLibraryShelf(
-                shelfId: "builtin",
-                items: [
-                    .init(
-                        relativePath: story.lastPathComponent, directory: false, size: UInt64(values.fileSize ?? 0),
-                        modified: Int64((values.contentModificationDate?.timeIntervalSince1970 ?? 0) * 1000), needsDownload: false)
-                ])
-        }
-        if let story = seededStory,
-            let file = try core.sourceFiles(shelfId: "builtin").first(where: { $0.relativePath == story.lastPathComponent })
-        {
-            try core.markExampleFile(file.id)
-        }
-        #if DEBUG
-            if launchEnvironment.has(.storeScreenshots) {
-                try await createLocalizedStoreShotFixture()
-                return
-            }
-            if ReaderSmokeFixture.enabled(in: launchEnvironment) {
-                try await createSmokeFixture()
-                if launchEnvironment.has(.syncContinuation) { try await createContinuationFixture() }
-                try await createShelfRecoveryFixture()
-                return
-            }
-            try importFixture()
-            if launchEnvironment.has(.onboardingLocal), testSession != nil {
-                try "第一章 合成\n已存在的本机测试内容。".write(to: url.appendingPathComponent("本机已有合成.txt"), atomically: true, encoding: .utf8)
-                try refreshLibraryShelf("builtin")
-            }
-            if launchEnvironment.has(.bookshelf) { try await createLibraryFixture() }
-            if launchEnvironment.has(.readerFixture) { try await createReaderFixture() }
-            if launchEnvironment.has(.statisticsFixture) { try await createStatisticsFixture() }
-            if launchEnvironment.has(.chapterCatalogue) { try await createChapterCatalogueFixture() }
-            if launchEnvironment.has(.recentRestoration) { try await createRecentRestorationFixture() }
-        #endif
-        if !localOnly { scheduleCloudLibraryUpdate() }
-        #if DEBUG
-            if launchEnvironment.has(.aiTasks), testSession != nil {
-                try createAITaskLibraryFixture()
-                NotificationCenter.default.post(name: .aiTaskFixtureReady, object: nil)
-            }
-        #endif
-    }
-
-    /// Called only after the introduction has acknowledged initial discovery.
-    /// Recheck the root and real directory before copying; do not seed a newly
-    /// switched account or overwrite an existing file.
-    func welcomeStory(expectedRoot: URL?) async throws -> LibraryEntry? {
-        guard expectedRoot == cloudLibraryRoot else { throw LibraryFileError.missingShelf }
-        let core = try indexStore()
-        let existing = try core.sourceFiles(shelfId: "builtin")
-        if let id = try core.exampleFileID(),
-            existing.contains(where: { $0.id == id })
-        {
-            return try await libraryEntry(id)
-        }
-        guard existing.isEmpty else { return nil }
-        let root = try builtinLibraryURL()
-        let children = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
-        guard children.isEmpty else { return nil }
-        guard let source = Bundle.main.url(forResource: "WelcomeStory", withExtension: "txt") else { throw CocoaError(.fileNoSuchFile) }
-        try FileManager.default.copyItem(at: source, to: root.appendingPathComponent("月光下的归途.txt"))
-        if try await scanLibraryShelf("builtin") == false {
-            // A presenter/foreground scan may take ownership after the copy.
-            // Join each successor through publication, not just enumeration.
-            while let scan = libraryScanTasks["builtin"] {
-                _ = try await scan.task.value
-                try Task.checkCancellation()
-            }
-        }
-        try Task.checkCancellation()
-        guard expectedRoot == cloudLibraryRoot else { throw LibraryFileError.missingShelf }
-        guard let story = try core.sourceFiles(shelfId: "builtin").first(where: { $0.relativePath == "月光下的归途.txt" }) else {
-            throw LibraryFileError.missingShelf
-        }
-        try core.markExampleFile(story.id)
-        return try await libraryEntry(story.id)
-    }
-
-    func hasUserImportedBooks() throws -> Bool {
-        let core = try indexStore()
-        let example = try core.exampleFileID()
-        return try core.sourceFiles(shelfId: "builtin").contains { !$0.directory && $0.id != example }
-    }
-    func builtinLibraryURL() throws -> URL {
-        if let cloudLibraryRoot { return cloudLibraryRoot }
-        if let libraryDirectoryOverride { return libraryDirectoryOverride }
-        if let testSession {
-            return FileManager.default.temporaryDirectory.appendingPathComponent("Moonread-Library-\(testSession)", isDirectory: true)
-        }
-        return try FileManager.default.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-    }
-
-    /// Structural index only: no user-data projection, reading position or transient import alias.
-    func libraryStructure() throws -> [SourceFileLocation] {
-        let core = try indexStore()
-        return try core.libraryShelves().flatMap { try core.sourceFiles(shelfId: $0.id) }
-            .map { SourceFileLocation(id: $0.id, directory: $0.directory, shelfId: $0.shelfId, relativePath: $0.relativePath, bookId: nil) }
-            .sorted { $0.id < $1.id }
-    }
-
     func shelves() throws -> [LibraryShelf] { try indexStore().libraryShelves() }
     func libraryShelf(_ id: String) throws -> LibraryShelf {
-        guard let shelf = try shelves().first(where: { $0.id == id }) else { throw LibraryFileError.missingShelf }
-        return shelf
+        try indexStore().libraryShelf(id)
     }
     /// One folder's children for consumers that only need a snapshot.
     func libraryEntries(_ location: LibraryLocation, sort: LibrarySort = .reading) async throws -> [LibraryEntry] {
@@ -232,28 +82,257 @@ extension AppDataService {
         dataChanged()
     }
 
-    func registerLibraryShelf(_ url: URL, replacing shelfID: String? = nil) throws -> String {
-        let access = url.startAccessingSecurityScopedResource()
-        defer { if access { url.stopAccessingSecurityScopedResource() } }
-        let values = try url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey, .isUbiquitousItemKey])
-        guard values.isDirectory == true, values.isSymbolicLink != true else { throw LibraryFileError.invalidDestination }
-        for existing in try shelves() {
-            if let resolved = try? resolveShelf(existing), resolved.standardizedFileURL == url.standardizedFileURL {
+    nonisolated func publishLibraryIndexChange(shelfID: String? = nil) {
+        libraryEvents.publish(shelfID: shelfID)
+    }
+
+    nonisolated static func libraryDirectoryItems(_ directory: URL, cloudItems: [CloudDocumentItem] = []) throws -> [ScannedLibraryItem] {
+        try ShelfSourceCoordinator.libraryDirectoryItems(directory, cloudItems: cloudItems)
+    }
+    #if DEBUG
+        func prepareShelfFixtures(at url: URL) async throws -> Bool {
+            if launchEnvironment.has(.storeScreenshots) {
+                try await createLocalizedStoreShotFixture()
+                return true
+            }
+            if ReaderSmokeFixture.enabled(in: launchEnvironment) {
+                try await createSmokeFixture()
+                if launchEnvironment.has(.syncContinuation) { try await createContinuationFixture() }
+                try await createShelfRecoveryFixture()
+                return true
+            }
+            try await importFixture()
+            if launchEnvironment.has(.onboardingLocal), testSession != nil {
+                try "第一章 合成\n已存在的本机测试内容。".write(to: url.appendingPathComponent("本机已有合成.txt"), atomically: true, encoding: .utf8)
+                try await shelf.refreshLibraryShelf("builtin")
+            }
+            if launchEnvironment.has(.bookshelf) { try await createLibraryFixture() }
+            if launchEnvironment.has(.readerFixture) { try await createReaderFixture() }
+            if launchEnvironment.has(.statisticsFixture) { try await createStatisticsFixture() }
+            if launchEnvironment.has(.chapterCatalogue) { try await createChapterCatalogueFixture() }
+            if launchEnvironment.has(.recentRestoration) { try await createRecentRestorationFixture() }
+            return false
+        }
+
+        func prepareAITaskShelfFixture() async throws {
+            if launchEnvironment.has(.aiTasks), testSession != nil {
+                try await createAITaskLibraryFixture()
+                NotificationCenter.default.post(name: .aiTaskFixtureReady, object: nil)
+            }
+        }
+    #endif
+}
+
+extension ShelfSourceCoordinator {
+    func prepareLocalLibrary(restoreRoot: @Sendable (isolated ShelfSourceCoordinator) -> Void = { $0.restoreCloudLibraryRoot() })
+        async throws
+    {
+        let admission = try await reads.admission(requiresUsers: false)
+        restoreRoot(self)
+        // Normal cached startup is identical in Debug and Release; isolated
+        // fixtures still need full preparation to seed their temporary library.
+        if testSession == nil, libraryDirectoryOverride == nil,
+            try admission.index.libraryShelves().contains(where: { $0.builtin })
+        {
+            return
+        }
+        try await prepareLibrary(localOnly: true)
+    }
+    func prepareLibrary(localOnly: Bool = false) async throws {
+        let admission = try await reads.admission(requiresUsers: false)
+        let core = admission.index
+        let service = try reads.facade.requireService()
+        try await service.migrateKnownSourceDecodings()
+        try scope.validate(admission)
+        if !localOnly { restoreCloudLibraryRoot() }
+        try await fileMutations.acquireCancellable()
+        let url: URL
+        do {
+            defer { fileMutations.release() }
+            try scope.validate(admission)
+            url = try builtinLibraryURL()
+            let firstLibrary = try core.libraryShelves().allSatisfy { !$0.builtin }
+            let environment = launchEnvironment, usesTestSession = testSession != nil
+            let lane = BlockingWork.serial("moonread.library-prepare", qos: .userInitiated)
+            let prepared = try await lane.perform {
+                try Self.prepareBuiltinFolder(url, firstLibrary: firstLibrary, environment: environment, hasTestSession: usesTestSession)
+            }
+            try scope.validate(admission)
+            guard try builtinLibraryURL() == url else { throw ReaderError.SourceChanged }
+            try core.saveLibraryShelf(
+                id: "builtin", name: "我的书架", bookmark: prepared.bookmark,
+                location: cloudLibraryRoot == nil ? "local" : "icloud", builtin: true)
+            if let story = prepared.story {
+                try core.scanLibraryShelf(shelfId: "builtin", items: [story])
+                if let file = try core.sourceFiles(shelfId: "builtin").first(where: { $0.relativePath == story.relativePath }) {
+                    try core.markExampleFile(file.id)
+                }
+            }
+        }
+        #if DEBUG
+            if try await service.prepareShelfFixtures(at: url) { return }
+        #endif
+        if !localOnly { scheduleCloudLibraryUpdate() }
+        #if DEBUG
+            try await service.prepareAITaskShelfFixture()
+        #endif
+    }
+
+    private nonisolated static func prepareBuiltinFolder(
+        _ url: URL, firstLibrary: Bool, environment: LaunchEnvironment, hasTestSession: Bool
+    ) throws -> (bookmark: Data, story: ScannedLibraryItem?) {
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        var usesFixture = false
+        #if DEBUG
+            usesFixture =
+                hasTestSession
+                && [LaunchEnvironment.Fixture.smoke, .bookshelf, .progressive, .readerFixture, .onboardingCloud, .recentRestoration]
+                    .contains(where: environment.has)
+        #endif
+        var story: URL?
+        let maySeedLocal =
+            !CloudConfiguration.available(launchEnvironment: environment) || FileManager.default.ubiquityIdentityToken == nil
+        if firstLibrary && !usesFixture && maySeedLocal {
+            let files = try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+            if files.isEmpty {
+                guard let source = Bundle.main.url(forResource: "WelcomeStory", withExtension: "txt") else {
+                    throw CocoaError(.fileNoSuchFile)
+                }
+                let target = url.appendingPathComponent("月光下的归途.txt")
+                try FileManager.default.copyItem(at: source, to: target)
+                story = target
+            }
+        }
+        let bookmark = try url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
+        let item = try story.map { file in
+            let values = try file.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+            return ScannedLibraryItem(
+                relativePath: file.lastPathComponent, directory: false, size: UInt64(values.fileSize ?? 0),
+                modified: Int64((values.contentModificationDate?.timeIntervalSince1970 ?? 0) * 1000), needsDownload: false)
+        }
+        return (bookmark, item)
+    }
+    /// Called only after the introduction has acknowledged initial discovery.
+    /// Recheck the root and real directory before copying; do not seed a newly
+    /// switched account or overwrite an existing file.
+    func welcomeStory(expectedRoot: URL?) async throws -> LibraryEntry? {
+        let admission = try await reads.admission(requiresUsers: false)
+        guard expectedRoot == cloudLibraryRoot else { throw LibraryFileError.missingShelf }
+        let core = admission.index
+        let existing = try core.sourceFiles(shelfId: "builtin")
+        if let id = try core.exampleFileID(),
+            existing.contains(where: { $0.id == id })
+        {
+            return try await reads.run { try $0.libraryEntry(fileID: id) }
+        }
+        guard existing.isEmpty else { return nil }
+        let copied = try await copyWelcomeStory(expectedRoot: expectedRoot)
+        guard copied else { return nil }
+        if try await scanLibraryShelf("builtin") == false {
+            // A presenter/foreground scan may take ownership after the copy.
+            // Join each successor through publication, not just enumeration.
+            while let scan = libraryScanTasks["builtin"] {
+                _ = try await scan.task.value
+                try Task.checkCancellation()
+            }
+        }
+        try Task.checkCancellation()
+        try scope.validate(admission)
+        guard expectedRoot == cloudLibraryRoot else { throw LibraryFileError.missingShelf }
+        guard let story = try core.sourceFiles(shelfId: "builtin").first(where: { $0.relativePath == "月光下的归途.txt" }) else {
+            throw LibraryFileError.missingShelf
+        }
+        try core.markExampleFile(story.id)
+        return try await reads.run { try $0.libraryEntry(fileID: story.id) }
+    }
+
+    private func copyWelcomeStory(expectedRoot: URL?) async throws -> Bool {
+        try await fileMutations.acquireCancellable()
+        defer { fileMutations.release() }
+        guard expectedRoot == cloudLibraryRoot else { throw LibraryFileError.missingShelf }
+        let root = try builtinLibraryURL()
+        let lane = BlockingWork.serial("moonread.library-welcome", qos: .userInitiated)
+        return try await lane.perform {
+            let children = try FileManager.default.contentsOfDirectory(
+                at: root, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+            guard children.isEmpty else { return false }
+            guard let source = Bundle.main.url(forResource: "WelcomeStory", withExtension: "txt") else {
+                throw CocoaError(.fileNoSuchFile)
+            }
+            try FileManager.default.copyItem(at: source, to: root.appendingPathComponent("月光下的归途.txt"))
+            return true
+        }
+    }
+
+    func hasUserImportedBooks() async throws -> Bool {
+        let core = try await reads.admission(requiresUsers: false).index
+        let example = try core.exampleFileID()
+        return try core.sourceFiles(shelfId: "builtin").contains { !$0.directory && $0.id != example }
+    }
+    func builtinLibraryURL() throws -> URL {
+        if let cloudLibraryRoot { return cloudLibraryRoot }
+        if let libraryDirectoryOverride { return libraryDirectoryOverride }
+        if let testSession {
+            return FileManager.default.temporaryDirectory.appendingPathComponent("Moonread-Library-\(testSession)", isDirectory: true)
+        }
+        return try FileManager.default.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+    }
+
+    /// Structural index only: no user-data projection, reading position or transient import alias.
+    func libraryStructure() async throws -> [SourceFileLocation] {
+        let core = try await reads.admission(requiresUsers: false).index
+        return try core.libraryShelves().flatMap { try core.sourceFiles(shelfId: $0.id) }
+            .map { SourceFileLocation(id: $0.id, directory: $0.directory, shelfId: $0.shelfId, relativePath: $0.relativePath, bookId: nil) }
+            .sorted { $0.id < $1.id }
+    }
+
+    func registerLibraryShelf(_ url: URL, replacing shelfID: String? = nil) async throws -> String {
+        try await fileMutations.acquireCancellable()
+        defer { fileMutations.release() }
+        let admission = try await reads.admission(requiresUsers: false)
+        return try await registerLibraryShelfAdmitted(url, replacing: shelfID, admission: admission)
+    }
+
+    func registerLibraryShelfAdmitted(_ url: URL, replacing shelfID: String?, admission: DataScopeAuthority.Admission) async throws
+        -> String
+    {
+        let index = admission.index
+        let lane = BlockingWork.serial("moonread.library-register", qos: .userInitiated)
+        let ubiquitous = try await lane.run {
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            let values = try url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey, .isUbiquitousItemKey])
+            guard values.isDirectory == true, values.isSymbolicLink != true else { throw LibraryFileError.invalidDestination }
+            return values.isUbiquitousItem == true
+        }
+        try scope.validate(admission)
+        for existing in try index.libraryShelves() {
+            if let resolved = try? resolveShelf(existing, index: index), resolved.standardizedFileURL == url.standardizedFileURL {
                 return existing.id
             }
         }
         if shelfID == "builtin" { throw LibraryFileError.invalidDestination }
+        let bookmark = try await lane.run {
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            return try url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
+        }
+        try scope.validate(admission)
         let id = shelfID ?? UUID().uuidString
-        let bookmark = try url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
-        try indexStore().saveLibraryShelf(
+        try index.saveLibraryShelf(
             id: id, name: url.lastPathComponent, bookmark: bookmark,
-            location: values.isUbiquitousItem == true ? "icloud" : "external", builtin: false)
+            location: ubiquitous ? "icloud" : "external", builtin: false)
         return id
     }
 
-    func removeLibraryShelf(_ id: String) throws {
-        try indexStore().removeLibraryShelf(shelfId: id)
-        try? forgetShelfReference(id)
+    func removeLibraryShelf(_ id: String) async throws {
+        try await fileMutations.acquireCancellable()
+        defer { fileMutations.release() }
+        let admission = try await reads.admission(requiresUsers: false)
+        try admission.index.removeLibraryShelf(shelfId: id)
+        if let users = try? await reads.admission(), users.index === admission.index, users.configuration == admission.configuration {
+            try? forgetShelfReference(id, index: users.index)
+        }
         indexScanFiles[id] = nil
         indexScanRoots[id] = nil
         indexScanRevisions[id] = nil
@@ -264,7 +343,7 @@ extension AppDataService {
 
     func refreshLibrary() async throws {
         if libraryDirectoryOverride == nil, testSession == nil { try await prepareLibrary() }
-        for shelf in try shelves() {
+        for shelf in try await reads.admission(requiresUsers: false).index.libraryShelves() {
             try Task.checkCancellation()
             do { try await scanLibraryShelf(shelf.id) } catch is CancellationError { throw CancellationError() } catch
             { /* Each shelf keeps its own error and remains retryable. */  }
@@ -275,10 +354,12 @@ extension AppDataService {
     /// actor: cached entries and the newly opened page remain available.
     @discardableResult
     func scanLibraryShelf(_ id: String) async throws -> Bool {
+        try await fileMutations.acquireCancellable()
         let request = UUID()
         libraryScans[id] = request
         let task = Task { try await self.performLibraryScan(id, request: request) }
         libraryScanTasks[id] = (request, task)
+        fileMutations.release()
         return try await withTaskCancellationHandler {
             try await task.value
         } onCancel: {
@@ -287,14 +368,15 @@ extension AppDataService {
     }
 
     func prepareIndexScan(_ id: String) async throws {
+        let admission = try await reads.admission(requiresUsers: false)
         // A scan can be superseded or finish after the bookmark resolves elsewhere.
         for _ in 0..<3 {
             try Task.checkCancellation()
             if let scan = libraryScanTasks[id], libraryScans[id] == scan.id {
                 do {
-                    if try await scan.task.value, indexScanIsCurrent(id) { return }
+                    if try await scan.task.value, indexScanIsCurrent(id, index: admission.index) { return }
                 } catch is CancellationError { try Task.checkCancellation() }
-            } else if try await scanLibraryShelf(id), indexScanIsCurrent(id) {
+            } else if try await scanLibraryShelf(id), indexScanIsCurrent(id, index: admission.index) {
                 return
             }
         }
@@ -307,8 +389,10 @@ extension AppDataService {
             if libraryScans[id] == request { libraryScans[id] = nil }
             if libraryScanTasks[id]?.id == request { libraryScanTasks[id] = nil }
         }
+        let admission = try await reads.admission(requiresUsers: false)
+        let core = admission.index
         do {
-            let shelf = try libraryShelf(id), root = try resolveShelf(shelf)
+            let shelf = try core.libraryShelf(id), root = try resolveShelf(shelf, index: core)
             let cloudItems = shelf.builtin && root == cloudLibraryRoot ? cloudDocumentItems : []
             let lane = BlockingWork.serial("moonread.library-scan", qos: .userInitiated)
             let items = try await Task.detached(executorPreference: lane, priority: .userInitiated) { [self] in
@@ -319,16 +403,23 @@ extension AppDataService {
                 #endif
                 return try scanLibraryDirectory(root, cloudItems: cloudItems)
             }.value
+            try await fileMutations.acquireCancellable()
+            defer { fileMutations.release() }
             try Task.checkCancellation()
             guard libraryScans[id] == request else { return false }
-            try applyLibraryScan(id, root: root, scan: items)
+            try scope.validate(admission)
+            try applyLibraryScan(id, root: root, scan: items, index: core)
+            await reads.facade.service?.scheduleRecentRestoration()
             return true
         } catch is CancellationError { throw CancellationError() } catch {
+            try await fileMutations.acquireCancellable()
+            defer { fileMutations.release() }
             if libraryScans[id] == request {
                 indexScanFiles[id] = nil
                 indexScanRoots[id] = nil
                 indexScanRevisions[id] = nil
-                try indexStore().setLibraryShelfError(shelfId: id, message: ReaderMessages.error(error))
+                try scope.validate(admission)
+                try core.setLibraryShelfError(shelfId: id, message: ReaderMessages.error(error))
             }
             throw error
         }
@@ -362,7 +453,7 @@ extension AppDataService {
         }
     }
 
-    private func resolveShelf(_ shelf: LibraryShelf) throws -> URL {
+    func resolveShelf(_ shelf: LibraryShelf, index: ReaderIndex) throws -> URL {
         switch try shelfSource(shelf) {
         case .managedLocal(let url), .managedCloud(let url): return url
         case .external(.needsAuthorization): throw LibraryFileError.missingShelf
@@ -372,19 +463,32 @@ extension AppDataService {
                 let access = url.startAccessingSecurityScopedResource()
                 defer { if access { url.stopAccessingSecurityScopedResource() } }
                 let data = try url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
-                try indexStore().saveLibraryShelf(
+                try index.saveLibraryShelf(
                     id: shelf.id, name: url.lastPathComponent, bookmark: data, location: shelf.location, builtin: false)
             }
             return url
         }
     }
 
-    func refreshLibraryShelf(_ id: String) throws {
-        libraryScans[id] = UUID()
-        let shelf = try libraryShelf(id), root = try resolveShelf(shelf)
-        try applyLibraryScan(
-            id, root: root,
-            scan: scanLibraryDirectory(root, cloudItems: shelf.builtin && root == cloudLibraryRoot ? cloudDocumentItems : []))
+    func refreshLibraryShelf(_ id: String) async throws {
+        try await fileMutations.acquireCancellable()
+        defer { fileMutations.release() }
+        try await refreshLibraryShelfAdmitted(id)
+    }
+
+    private func refreshLibraryShelfAdmitted(_ id: String) async throws {
+        let request = UUID()
+        libraryScans[id] = request
+        let admission = try await reads.admission(requiresUsers: false)
+        let index = admission.index
+        let shelf = try index.libraryShelf(id), root = try resolveShelf(shelf, index: index)
+        let cloudItems = shelf.builtin && root == cloudLibraryRoot ? cloudDocumentItems : []
+        let lane = BlockingWork.serial("moonread.library-refresh", qos: .userInitiated)
+        let scan = try await lane.perform { try self.scanLibraryDirectory(root, cloudItems: cloudItems) }
+        try scope.validate(admission)
+        guard libraryScans[id] == request else { throw ReaderError.SourceChanged }
+        try applyLibraryScan(id, root: root, scan: scan, index: index)
+        await reads.facade.service?.scheduleRecentRestoration()
     }
 
     nonisolated private func scanLibraryDirectory(_ root: URL, cloudItems: [CloudDocumentItem] = []) throws -> LibraryScanSnapshot {
@@ -490,43 +594,44 @@ extension AppDataService {
         return LibraryScanSnapshot(items: result, failedPaths: failedPaths, failures: failures, staleCloudPaths: staleCloudPaths)
     }
 
-    func applyLibraryScan(_ id: String, root: URL, scan: LibraryScanSnapshot) throws {
-        try indexStore().scanLibraryShelfPartial(
-            shelfId: id, items: scan.items, failedPaths: scan.failedPaths,
-            staleCloudPaths: scan.staleCloudPaths)
-        if !scan.failures.isEmpty { try indexStore().setLibraryShelfError(shelfId: id, message: scan.failures.joined(separator: "\n")) }
+    func applyLibraryScan(_ id: String, root: URL, scan: LibraryScanSnapshot, index: ReaderIndex) throws {
+        try index.scanLibraryShelfPartial(
+            shelfId: id, items: scan.items, failedPaths: scan.failedPaths, staleCloudPaths: scan.staleCloudPaths)
+        if !scan.failures.isEmpty { try index.setLibraryShelfError(shelfId: id, message: scan.failures.joined(separator: "\n")) }
         observeLibraryRoot(id, root: root)
-        scheduleRecentRestoration()
         publishIndexScan(id, root: root, items: scan.items)
     }
 
-    func applyLibraryScan(_ id: String, root: URL, items: [ScannedLibraryItem], observe: Bool = true) throws {
-        try indexStore().scanLibraryShelf(shelfId: id, items: items)
-        if observe { observeLibraryRoot(id, root: root) }
-        scheduleRecentRestoration()
-        publishIndexScan(id, root: root, items: items)
+    func applyLibraryScan(_ id: String, root: URL, scan: LibraryScanSnapshot) async throws {
+        try await fileMutations.acquireCancellable()
+        defer { fileMutations.release() }
+        let index = try await reads.admission(requiresUsers: false).index
+        try applyLibraryScan(id, root: root, scan: scan, index: index)
+        await reads.facade.service?.scheduleRecentRestoration()
     }
 
-    func indexScanIsCurrent(_ id: String) -> Bool {
-        guard let shelf = try? libraryShelf(id), let root = try? resolveShelf(shelf) else { return false }
+    func applyLibraryScan(_ id: String, root: URL, items: [ScannedLibraryItem], observe: Bool = true) async throws {
+        try await fileMutations.acquireCancellable()
+        defer { fileMutations.release() }
+        let index = try await reads.admission(requiresUsers: false).index
+        try index.scanLibraryShelf(shelfId: id, items: items)
+        if observe { observeLibraryRoot(id, root: root) }
+        publishIndexScan(id, root: root, items: items)
+        await reads.facade.service?.scheduleRecentRestoration()
+    }
+
+    func indexScanIsCurrent(_ id: String, index: ReaderIndex) -> Bool {
+        guard let shelf = try? index.libraryShelf(id), let root = try? resolveShelf(shelf, index: index) else { return false }
         return indexScanRoots[id] == root.standardizedFileURL
     }
-    private func publishIndexScan(_ id: String, root: URL, items: [ScannedLibraryItem]) {
+    func publishIndexScan(_ id: String, root: URL, items: [ScannedLibraryItem]) {
         let revision = UUID(), files = Set(items.filter { !$0.directory }.map(\.relativePath))
         indexScanFiles[id] = files
         indexScanRoots[id] = root.standardizedFileURL
         indexScanRevisions[id] = revision
-        publishLibraryIndexChange(shelfID: id)
+        events.publish(shelfID: id)
         NotificationCenter.default.post(
             name: .libraryIndexScanCommitted, object: LibraryIndexScan(shelfID: id, revision: revision, files: files))
-    }
-
-    /// The index is already committed. Consumers reread it without triggering
-    /// filesystem scans or automatic-index admission for a source-only update.
-    func publishLibraryIndexChange(shelfID: String? = nil) {
-        NotificationCenter.default.post(
-            name: .libraryIndexChanged, object: self,
-            userInfo: shelfID.map { ["shelfID": $0] })
     }
 
     func observeLibraryRoot(_ id: String, root: URL) {
@@ -574,39 +679,75 @@ extension AppDataService {
     nonisolated private static func aiValidateSnapshot(_ url: URL, expected: AIFileSnapshot) throws {
         guard try aiSnapshot(url, location: expected.location) == expected else { throw AIToolError("stale_reference") }
     }
-    func aiFileSnapshot(_ location: LibraryLocation) throws -> AIFileSnapshot {
-        try withLibraryURL(location) { url in
-            try Self.requirePreparedFile(url)
-            return try LibraryFileOperations.read(url) { try Self.aiSnapshot($0, location: location) }
-        }
-    }
-    /// Capture the checked directory identity and its actual occupancy in one read.
-    func aiDirectoryState(_ location: LibraryLocation) throws -> (snapshot: AIFileSnapshot, names: Set<String>) {
-        try withLibraryURL(location) { url in
-            try LibraryFileOperations.read(url) { directory in
-                let snapshot = try Self.aiSnapshot(directory, location: location)
-                guard snapshot.directory else { throw AIToolError("stale_reference") }
-                let names = Set(try FileManager.default.contentsOfDirectory(atPath: directory.path))
-                guard try Self.aiSnapshot(directory, location: location) == snapshot else { throw AIToolError("stale_reference") }
-                return (snapshot, names)
+    func aiFileSnapshot(_ location: LibraryLocation) async throws -> AIFileSnapshot {
+        let admission = try await reads.admission(requiresUsers: false)
+        let root = try rootURL(location, index: admission.index)
+        let lane = BlockingWork.serial("moonread.library-file-read", qos: .userInitiated)
+        let snapshot = try await lane.run {
+            try Self.withLibraryURL(location, root: root) { url in
+                try Self.requirePreparedFile(url)
+                return try LibraryFileOperations.read(url) { try Self.aiSnapshot($0, location: location) }
             }
         }
+        try scope.validate(admission)
+        guard try rootURL(location, index: admission.index) == root else { throw ReaderError.SourceChanged }
+        return snapshot
     }
-    func aiCreateLibraryFolder(at parent: AIFileSnapshot, name: String, id: String) throws -> AIFileExecutionResult {
-        _ = try libraryChildPath(parent: parent.path, name: name)
-        var created = false
-        do {
-            try withLibraryURL(parent.location) { url in
-                try LibraryFileOperations.write(url) { directory in
-                    try Self.aiValidateSnapshot(directory, expected: parent)
-                    let target = directory.appendingPathComponent(name, isDirectory: true)
-                    guard !FileManager.default.fileExists(atPath: target.path) else { throw LibraryFileError.conflict(name) }
-                    try FileManager.default.createDirectory(at: target, withIntermediateDirectories: false)
-                    created = true
+
+    /// Capture the checked directory identity and its actual occupancy in one read.
+    func aiDirectoryState(_ location: LibraryLocation) async throws -> (snapshot: AIFileSnapshot, names: Set<String>) {
+        let admission = try await reads.admission(requiresUsers: false)
+        let root = try rootURL(location, index: admission.index)
+        let lane = BlockingWork.serial("moonread.library-file-read", qos: .userInitiated)
+        let value = try await lane.run {
+            try Self.withLibraryURL(location, root: root) { url in
+                try LibraryFileOperations.read(url) { directory in
+                    let snapshot = try Self.aiSnapshot(directory, location: location)
+                    guard snapshot.directory else { throw AIToolError("stale_reference") }
+                    let names = Set(try FileManager.default.contentsOfDirectory(atPath: directory.path))
+                    guard try Self.aiSnapshot(directory, location: location) == snapshot else { throw AIToolError("stale_reference") }
+                    return (snapshot, names)
                 }
             }
-            try refreshLibraryShelf(parent.shelfID)
+        }
+        try scope.validate(admission)
+        guard try rootURL(location, index: admission.index) == root else { throw ReaderError.SourceChanged }
+        return value
+    }
+
+    func aiCreateLibraryFolder(at parent: AIFileSnapshot, name: String, id: String) async throws -> AIFileExecutionResult {
+        _ = try libraryChildPath(parent: parent.path, name: name)
+        try await fileMutations.acquireCancellable()
+        defer { fileMutations.release() }
+        var created = false
+        do {
+            let admission = try await reads.admission(requiresUsers: false)
+            let root = try rootURL(parent.location, index: admission.index)
+            let lane = BlockingWork.serial("moonread.library-file-write", qos: .userInitiated)
+            try await lane.perform {
+                var wroteFolder = false
+                do {
+                    try Self.withLibraryURL(parent.location, root: root) { url in
+                        try LibraryFileOperations.write(url) { directory in
+                            try Self.aiValidateSnapshot(directory, expected: parent)
+                            let target = directory.appendingPathComponent(name, isDirectory: true)
+                            guard !FileManager.default.fileExists(atPath: target.path) else { throw LibraryFileError.conflict(name) }
+                            try FileManager.default.createDirectory(at: target, withIntermediateDirectories: false)
+                            wroteFolder = true
+                        }
+                    }
+                } catch {
+                    throw AIFileExecutionError(stage: wroteFolder ? .movedButIndexFailed : .notMoved, underlying: error)
+                }
+            }
+            created = true
+            try scope.validate(admission)
+            try await refreshLibraryShelfAdmitted(parent.shelfID)
             return .init(id: id, stage: .completed)
+        } catch let failure as AIFileExecutionError {
+            return .init(
+                id: id, stage: failure.stage, message: AIRequestError.message(failure.underlying),
+                reason: aiFailureReason(failure.underlying))
         } catch {
             return .init(
                 id: id, stage: created ? .movedButIndexFailed : .notMoved, message: AIRequestError.message(error),
@@ -614,16 +755,23 @@ extension AppDataService {
         }
     }
 
-    func createLibraryFolder(at location: LibraryLocation, name: String) throws {
-        let relative = try libraryChildPath(parent: location.path, name: name)
-        try withLibraryURL(location) { parent in
-            try LibraryFileOperations.createFolder(in: parent, name: name)
+    func createLibraryFolder(at location: LibraryLocation, name: String) async throws {
+        _ = try libraryChildPath(parent: location.path, name: name)
+        try await fileMutations.acquireCancellable()
+        defer { fileMutations.release() }
+        let admission = try await reads.admission(requiresUsers: false)
+        let root = try rootURL(location, index: admission.index)
+        let lane = BlockingWork.serial("moonread.library-file-write", qos: .userInitiated)
+        try await lane.perform {
+            try Self.withLibraryURL(location, root: root) { parent in
+                try LibraryFileOperations.createFolder(in: parent, name: name)
+            }
         }
-        _ = relative
-        try refreshLibraryShelf(location.shelfID)
+        try scope.validate(admission)
+        try await refreshLibraryShelfAdmitted(location.shelfID)
     }
 
-    private enum RenameValidation {
+    private enum RenameValidation: Sendable {
         case none
         case snapshot(AIFileSnapshot)
         case book(ReadingKey, snapshot: AIFileSnapshot, decoding: String)
@@ -637,9 +785,9 @@ extension AppDataService {
             switch self {
             case .none: break
             case .snapshot(let expected):
-                try AppDataService.aiValidateSnapshot(url, expected: expected)
+                try ShelfSourceCoordinator.aiValidateSnapshot(url, expected: expected)
             case .book(let key, let expected, let decoding):
-                let observed = try AppDataService.aiSnapshot(url, location: expected.location) { file in
+                let observed = try ShelfSourceCoordinator.aiSnapshot(url, location: expected.location) { file in
                     let identity: SourceTextIdentity
                     do {
                         identity = try SourceIdentityProbe().identify(filePath: file.path, decoding: decoding)
@@ -660,8 +808,8 @@ extension AppDataService {
         }
     }
 
-    func renameLibraryItem(_ entry: LibraryEntry, name: String, replace: Bool, expected: AIFileSnapshot? = nil) throws {
-        try performLibraryMove(
+    func renameLibraryItem(_ entry: LibraryEntry, name: String, replace: Bool, expected: AIFileSnapshot? = nil) async throws {
+        try await performLibraryMove(
             entry, to: entry.parent, name: name, replace: replace,
             renameValidation: expected.map(RenameValidation.snapshot) ?? .none)
     }
@@ -672,17 +820,21 @@ extension AppDataService {
         _ entry: MetadataExchangeFile, name: String, expected key: ReadingKey,
         configuration: UUID, deletionToken: UUID?
     ) async throws {
-        guard configuration == userCloudConfigurationRevision else { throw ReadingDataError.changed }
+        guard configuration == scope.configuration else { throw ReadingDataError.changed }
         guard case .formal(let sha) = key else { throw ReaderError.SourceChanged }
-        let snapshot = try aiFileSnapshot(.init(shelfID: entry.shelfId, path: entry.relativePath))
+        let snapshot = try await aiFileSnapshot(.init(shelfID: entry.shelfId, path: entry.relativePath))
         guard !snapshot.directory, let hash = snapshot.hash else { throw ReaderError.SourceChanged }
-        let decoding = try await resolveSourceDecoding(rawSHA: hash)
+        let service = try reads.facade.requireService()
+        let decoding = try await service.resolveSourceDecoding(rawSHA: hash)
+        try await userDataGate.acquireCancellable()
+        defer { userDataGate.release() }
         try Task.checkCancellation()
-        guard configuration == userCloudConfigurationRevision,
-            deletionToken == localReadingWriteLease(sha)
+        guard configuration == scope.configuration, deletionToken == (await service.localReadingWriteLease(sha))
         else { throw ReadingDataError.changed }
         let current: SourceFileLocation
-        do { current = try indexStore().sourceFileLocation(fileId: entry.id) } catch ReaderError.NotFound {
+        do { current = try await reads.admission(requiresUsers: false).index.sourceFileLocation(fileId: entry.id) } catch ReaderError
+            .NotFound
+        {
             throw ReaderError.SourceChanged
         }
         guard !current.directory, current.shelfId == entry.shelfId, current.relativePath == entry.relativePath else {
@@ -691,13 +843,13 @@ extension AppDataService {
         let source = MoveSource(
             id: entry.id, shelfId: entry.shelfId, relativePath: entry.relativePath,
             name: entry.name, directory: false)
-        try performLibraryMove(
+        try await performLibraryMove(
             source, to: .init(shelfID: entry.shelfId, path: entry.parentPath), name: name, replace: false,
             renameValidation: .book(key, snapshot: snapshot, decoding: decoding))
     }
 
-    func moveLibraryItem(_ entry: LibraryEntry, to destination: LibraryLocation, name: String? = nil, replace: Bool) throws {
-        try performLibraryMove(entry, to: destination, name: name, replace: replace)
+    func moveLibraryItem(_ entry: LibraryEntry, to destination: LibraryLocation, name: String? = nil, replace: Bool) async throws {
+        try await performLibraryMove(entry, to: destination, name: name, replace: replace)
     }
     private func aiFailureReason(_ error: Error) -> AIFileFailureReason {
         if let tool = error as? AIToolError {
@@ -708,11 +860,11 @@ extension AppDataService {
         if case ReaderError.SourceChanged = error { return .changed }
         return .other
     }
-    func aiMoveLibraryItem(_ entry: LibraryEntry, to destination: LibraryLocation, name: String, check: AIFileMoveCheck)
+    func aiMoveLibraryItem(_ entry: LibraryEntry, to destination: LibraryLocation, name: String, check: AIFileMoveCheck) async
         -> AIFileExecutionResult
     {
         do {
-            try performLibraryMove(entry, to: destination, name: name, replace: false, check: check)
+            try await performLibraryMove(entry, to: destination, name: name, replace: false, check: check)
             return .init(id: entry.id, stage: .completed)
         } catch let error as AIFileExecutionError {
             return .init(
@@ -720,7 +872,7 @@ extension AppDataService {
                 reason: aiFailureReason(error.underlying))
         } catch { return .init(id: entry.id, stage: .notMoved, message: AIRequestError.message(error), reason: aiFailureReason(error)) }
     }
-    private struct MoveSource {
+    private struct MoveSource: Sendable {
         let id: String
         let shelfId: String
         let relativePath: String
@@ -731,8 +883,8 @@ extension AppDataService {
     private func performLibraryMove(
         _ entry: LibraryEntry, to destination: LibraryLocation, name: String? = nil, replace: Bool, check: AIFileMoveCheck? = nil,
         renameValidation: RenameValidation = .none
-    ) throws {
-        try performLibraryMove(
+    ) async throws {
+        try await performLibraryMove(
             MoveSource(
                 id: entry.id, shelfId: entry.shelfId, relativePath: entry.relativePath,
                 name: entry.name, directory: entry.directory),
@@ -741,7 +893,7 @@ extension AppDataService {
     private func performLibraryMove(
         _ entry: MoveSource, to destination: LibraryLocation, name: String?, replace: Bool, check: AIFileMoveCheck? = nil,
         renameValidation: RenameValidation = .none
-    ) throws {
+    ) async throws {
         var stage: AIFileExecutionStage = .notMoved
         do {
             let target = try libraryChildPath(parent: destination.path, name: name ?? entry.name)
@@ -751,45 +903,71 @@ extension AppDataService {
                     throw LibraryFileError.invalidDestination
                 }
             }
-            let children = try indexStore().sourceFiles(shelfId: entry.shelfId)
-            pauseFileImports(Set(children.filter { $0.id == entry.id || $0.relativePath.hasPrefix(entry.relativePath + "/") }.map(\.id)))
-            try withLibraryURL(entry.location) { source in
-                if check != nil || renameValidation.required { try Self.requirePreparedFile(source) }
-                try withLibraryURL(destination) { parent in
-                    try LibraryFileOperations.move(
-                        source, into: parent, name: name ?? entry.name, directory: entry.directory, replace: replace,
-                        validate: { from, coordinatedParent in
-                            try renameValidation.validate(from)
-                            if let check {
-                                try Self.aiValidateSnapshot(from, expected: check.source)
-                                try Self.aiValidateSnapshot(from.deletingLastPathComponent(), expected: check.sourceParent)
-                                try Self.aiValidateSnapshot(coordinatedParent, expected: check.destination)
-                            }
-                        },
-                        requiresCopy: { from, coordinatedParent in
-                            check != nil
-                                && (entry.shelfId != destination.shelfID || Self.aiVolume(from) != Self.aiVolume(coordinatedParent))
-                        },
-                        validateCopy: { from, to in
-                            guard let check, let expectedHash = check.source.hash,
-                                try CloudDocumentHandoff.bytesHash(to) == expectedHash
-                            else { throw ReaderError.SourceChanged }
-                            try Self.aiValidateSnapshot(from, expected: check.source)
-                        },
-                        progress: { progress in
-                            stage =
-                                switch progress {
-                                case .uncertain: .uncertain
-                                case .copiedSourceRemains: .copiedSourceRemains
-                                case .moved: .movedButIndexFailed
+            try await fileMutations.acquireCancellable()
+            defer { fileMutations.release() }
+            let admission = try await reads.admission(requiresUsers: false)
+            let core = admission.index
+            let children = try core.sourceFiles(shelfId: entry.shelfId)
+            let affected = Set(children.filter { $0.id == entry.id || $0.relativePath.hasPrefix(entry.relativePath + "/") }.map(\.id))
+            let service = try reads.facade.requireService()
+            await imports.pauseFileImports(affected, on: service)
+            try scope.validate(admission)
+            let current = try core.sourceFileLocation(fileId: entry.id)
+            guard current.shelfId == entry.shelfId, current.relativePath == entry.relativePath else { throw ReaderError.SourceChanged }
+            let sourceRoot = try rootURL(entry.location, index: core)
+            let destinationRoot = try rootURL(destination, index: core)
+            libraryScans[entry.shelfId] = UUID()
+            libraryScans[destination.shelfID] = UUID()
+            let lane = BlockingWork.serial("moonread.library-file-move", qos: .userInitiated)
+            try await lane.perform {
+                var stage: AIFileExecutionStage = .notMoved
+                do {
+                    try Self.withLibraryURL(entry.location, root: sourceRoot) { source in
+                        if check != nil || renameValidation.required { try Self.requirePreparedFile(source) }
+                        try Self.withLibraryURL(destination, root: destinationRoot) { parent in
+                            try LibraryFileOperations.move(
+                                source, into: parent, name: name ?? entry.name, directory: entry.directory, replace: replace,
+                                validate: { from, coordinatedParent in
+                                    try renameValidation.validate(from)
+                                    if let check {
+                                        try Self.aiValidateSnapshot(from, expected: check.source)
+                                        try Self.aiValidateSnapshot(from.deletingLastPathComponent(), expected: check.sourceParent)
+                                        try Self.aiValidateSnapshot(coordinatedParent, expected: check.destination)
+                                    }
+                                },
+                                requiresCopy: { from, coordinatedParent in
+                                    check != nil
+                                        && (entry.shelfId != destination.shelfID || Self.aiVolume(from) != Self.aiVolume(coordinatedParent))
+                                },
+                                validateCopy: { from, to in
+                                    guard let check, let expectedHash = check.source.hash,
+                                        try CloudDocumentHandoff.bytesHash(to) == expectedHash
+                                    else { throw ReaderError.SourceChanged }
+                                    try Self.aiValidateSnapshot(from, expected: check.source)
+                                },
+                                progress: { progress in
+                                    stage =
+                                        switch progress {
+                                        case .uncertain: .uncertain
+                                        case .copiedSourceRemains: .copiedSourceRemains
+                                        case .moved: .movedButIndexFailed
+                                        }
                                 }
+                            )
                         }
-                    )
+                    }
+                } catch {
+                    if check != nil || renameValidation.required { throw AIFileExecutionError(stage: stage, underlying: error) }
+                    throw error
                 }
             }
-            try indexStore().relocateLibraryEntry(fileId: entry.id, targetShelf: destination.shelfID, targetPath: target)
-            try refreshLibraryShelf(entry.shelfId)
-            if destination.shelfID != entry.shelfId { try refreshLibraryShelf(destination.shelfID) }
+            stage = .movedButIndexFailed
+            try scope.validate(admission)
+            try core.relocateLibraryEntry(fileId: entry.id, targetShelf: destination.shelfID, targetPath: target)
+            try await refreshLibraryShelfAdmitted(entry.shelfId)
+            if destination.shelfID != entry.shelfId { try await refreshLibraryShelfAdmitted(destination.shelfID) }
+        } catch let outcome as AIFileExecutionError {
+            throw outcome
         } catch {
             if check != nil || renameValidation.required { throw AIFileExecutionError(stage: stage, underlying: error) }
             throw error
@@ -798,80 +976,138 @@ extension AppDataService {
 
     @discardableResult
     func deleteLibraryItem(_ entry: LibraryEntry, permanently: Bool = false) async throws -> LibraryDeletionResult {
-        let current = try indexStore().sourceFileLocation(fileId: entry.id)
-        guard current.shelfId == entry.shelfId, current.relativePath == entry.relativePath,
-            !entry.relativePath.isEmpty
-        else { throw LibraryFileError.invalidDestination }
-        let root = try resolveShelf(libraryShelf(entry.shelfId))
-        let children = try indexStore().sourceFiles(shelfId: entry.shelfId)
-        pauseFileImports(Set(children.filter { $0.id == entry.id || $0.relativePath.hasPrefix(entry.relativePath + "/") }.map(\.id)))
-        // Invalidate before suspending: a pre-delete scan must not publish while IO waits.
-        libraryScans[entry.shelfId] = UUID()
+        let root = try await prepareLibraryDeletion(entry)
         let deletion = libraryDeletion
         try await LibraryFileOperations.delete(entry.location, root: root, permanently: permanently, perform: deletion)
-        // A scan started during IO is also obsolete. Revalidate the current shelf
-        // (which may have changed during cloud handoff) with an asynchronous scan.
+        // A scan started during deletion loses admission before the final scan.
+        await fileMutations.acquire()
         libraryScans[entry.shelfId] = UUID()
+        fileMutations.release()
         do {
-            guard try shelves().contains(where: { $0.id == entry.shelfId }) else { return .init() }
+            guard try await reads.admission(requiresUsers: false).index.libraryShelves().contains(where: { $0.id == entry.shelfId }) else {
+                return .init()
+            }
             try await scanLibraryShelf(entry.shelfId)
             return .init()
         } catch { return .init(refreshError: error) }
     }
 
-    /// Copy original bytes into the built-in directory, using a staging sibling
-    /// so a failed provider read never truncates an existing novel.
-    private func receiveLibraryFileID(_ source: URL, at destination: LibraryLocation, replace: Bool) throws -> String {
-        guard destination.shelfID == "builtin", source.pathExtension.lowercased() == "txt" else { throw LibraryFileError.unsupportedFile }
-        let name = source.lastPathComponent
-        let relative = try libraryChildPath(parent: destination.path, name: name)
-        let access = source.startAccessingSecurityScopedResource()
-        defer { if access { source.stopAccessingSecurityScopedResource() } }
-        try withLibraryURL(destination) { parent in
-            try LibraryFileOperations.copyForImport(source, into: parent, name: name, replace: replace)
+    private func prepareLibraryDeletion(_ entry: LibraryEntry) async throws -> URL {
+        try await fileMutations.acquireCancellable()
+        defer { fileMutations.release() }
+        let admission = try await reads.admission(requiresUsers: false)
+        let core = admission.index
+        let current = try core.sourceFileLocation(fileId: entry.id)
+        guard current.shelfId == entry.shelfId, current.relativePath == entry.relativePath,
+            !entry.relativePath.isEmpty
+        else { throw LibraryFileError.invalidDestination }
+        let children = try core.sourceFiles(shelfId: entry.shelfId)
+        let affected = Set(children.filter { $0.id == entry.id || $0.relativePath.hasPrefix(entry.relativePath + "/") }.map(\.id))
+        let service = try reads.facade.requireService()
+        await imports.pauseFileImports(affected, on: service)
+        try scope.validate(admission)
+        let root = try rootURL(entry.location, index: core)
+        // Invalidate before suspending: a pre-delete scan must not publish while IO waits.
+        libraryScans[entry.shelfId] = UUID()
+        return root
+    }
+
+    private enum CopySource: Sendable {
+        case file(URL)
+        case shelf(LibraryLocation, root: URL)
+
+        var name: String {
+            switch self {
+            case .file(let url): url.lastPathComponent
+            case .shelf(let location, _): (location.path as NSString).lastPathComponent
+            }
         }
+
+        func withURL<Value>(_ operation: (URL) throws -> Value) throws -> Value {
+            switch self {
+            case .file(let url):
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                return try operation(url)
+            case .shelf(let location, let root):
+                return try ShelfSourceCoordinator.withLibraryURL(location, root: root, operation: operation)
+            }
+        }
+    }
+
+    private func receiveLibraryFileID(_ source: CopySource, at destination: LibraryLocation, replace: Bool) async throws -> String {
+        let name = source.name
+        guard destination.shelfID == "builtin", (name as NSString).pathExtension.lowercased() == "txt" else {
+            throw LibraryFileError.unsupportedFile
+        }
+        let relative = try libraryChildPath(parent: destination.path, name: name)
+        let admission = try await reads.admission(requiresUsers: false)
+        let root = try rootURL(destination, index: admission.index)
+        let lane = BlockingWork.serial("moonread.library-file-copy", qos: .userInitiated)
+        try await lane.perform {
+            try source.withURL { url in
+                try Self.withLibraryURL(destination, root: root) { parent in
+                    try LibraryFileOperations.copyForImport(url, into: parent, name: name, replace: replace)
+                }
+            }
+        }
+        try scope.validate(admission)
         if cloudLibraryRoot == nil {
             cloudLibraryCheckNeeded = true
             cloudLibraryRetryAfterImport = true
         }
-        try refreshLibraryShelf("builtin")
-        guard let entry = try indexStore().sourceFiles(shelfId: destination.shelfID).first(where: { $0.relativePath == relative }) else {
+        try await refreshLibraryShelfAdmitted("builtin")
+        guard let entry = try admission.index.sourceFiles(shelfId: destination.shelfID).first(where: { $0.relativePath == relative }) else {
             throw ReaderError.NotFound
         }
         return entry.id
     }
 
     func receiveLibraryFile(_ source: URL, at destination: LibraryLocation, replace: Bool) async throws -> LibraryEntry {
-        let id = try receiveLibraryFileID(source, at: destination, replace: replace)
-        return try await libraryEntry(id)
+        try await fileMutations.acquireCancellable()
+        defer { fileMutations.release() }
+        let id = try await receiveLibraryFileID(.file(source), at: destination, replace: replace)
+        return try await reads.run { try $0.libraryEntry(fileID: id) }
     }
 
     func copyToBuiltin(_ entry: LibraryEntry, replace: Bool) async throws -> LibraryEntry {
-        let id = try withLibraryURL(entry.location) {
-            try receiveLibraryFileID($0, at: LibraryLocation(shelfID: "builtin"), replace: replace)
-        }
-        return try await libraryEntry(id)
+        try await fileMutations.acquireCancellable()
+        defer { fileMutations.release() }
+        let index = try await reads.admission(requiresUsers: false).index
+        let root = try rootURL(entry.location, index: index)
+        let id = try await receiveLibraryFileID(
+            .shelf(entry.location, root: root), at: LibraryLocation(shelfID: "builtin"), replace: replace)
+        return try await reads.run { try $0.libraryEntry(fileID: id) }
     }
 
-    func exportLibraryFiles(_ entries: [LibraryEntry]) throws -> ShareFiles {
-        try ShareFiles { directory in
-            try entries.map { entry in
-                let targetDirectory = directory.appendingPathComponent(entry.id)
-                try FileManager.default.createDirectory(at: targetDirectory, withIntermediateDirectories: true)
-                let target = targetDirectory.appendingPathComponent(entry.name)
-                try withLibraryURL(entry.location) { url in
-                    try LibraryFileOperations.read(url) { try FileManager.default.copyItem(at: $0, to: target) }
+    func exportLibraryFiles(_ entries: [LibraryEntry]) async throws -> ShareFiles {
+        let admission = try await reads.admission(requiresUsers: false)
+        let roots = try entries.map { try rootURL($0.location, index: admission.index) }
+        let lane = BlockingWork.serial("moonread.library-file-export", qos: .userInitiated)
+        let result = try await lane.run {
+            try ShareFiles { directory in
+                try zip(entries, roots).map { entry, root in
+                    let targetDirectory = directory.appendingPathComponent(entry.id)
+                    try FileManager.default.createDirectory(at: targetDirectory, withIntermediateDirectories: true)
+                    let target = targetDirectory.appendingPathComponent(entry.name)
+                    try Self.withLibraryURL(entry.location, root: root) { url in
+                        try LibraryFileOperations.read(url) { try FileManager.default.copyItem(at: $0, to: target) }
+                    }
+                    return target
                 }
-                return target
             }
         }
+        try scope.validate(admission)
+        return result
     }
 
-    private func withLibraryURL<T>(_ location: LibraryLocation, operation: (URL) throws -> T) throws -> T {
-        let root = try resolveShelf(libraryShelf(location.shelfID))
+    private func rootURL(_ location: LibraryLocation, index: ReaderIndex) throws -> URL {
+        try resolveShelf(index.libraryShelf(location.shelfID), index: index)
+    }
+
+    private nonisolated static func withLibraryURL<T>(_ location: LibraryLocation, root: URL, operation: (URL) throws -> T) throws -> T {
         let access = root.startAccessingSecurityScopedResource()
         defer { if access { root.stopAccessingSecurityScopedResource() } }
         return try operation(LibraryFileOperations.url(location, root: root))
     }
-
 }

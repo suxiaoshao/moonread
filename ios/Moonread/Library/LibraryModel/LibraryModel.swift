@@ -85,7 +85,7 @@ final class LibraryModel {
         if work.task == nil { finish(work) }
     }
     func offerIndex(_ shelfID: String) async {
-        guard let inventory = try? await service.identityInventory(shelfID), !inventory.local.isEmpty else { return }
+        guard let inventory = try? await service.shelf.identityInventory(shelfID), !inventory.local.isEmpty else { return }
         if fullIndex.automatic {
             pendingIndexScans.insert(shelfID)
             await coordinatePendingIndexes()
@@ -197,7 +197,7 @@ final class LibraryModel {
                         return
                     }
                 #endif
-                try await service.adoptCloudDiscovery(items)
+                try await service.shelf.adoptCloudDiscovery(items)
             }
         self.service = service
         launchEnvironment = service.launchEnvironment
@@ -208,9 +208,9 @@ final class LibraryModel {
         self.lookupDropEntry = lookupDropEntry ?? { try await service.libraryEntry($0) }
         self.fileMutationReload = fileMutationReload
         self.defaults = defaults
-        self.prepareLibrary = prepareLibrary ?? { try await service.prepareLocalLibrary() }
-        self.scanShelf = scanShelf ?? { try await service.scanLibraryShelf($0) }
-        self.refreshLibrary = refreshLibrary ?? { try await service.refreshLibrary() }
+        self.prepareLibrary = prepareLibrary ?? { try await service.shelf.prepareLocalLibrary() }
+        self.scanShelf = scanShelf ?? { try await service.shelf.scanLibraryShelf($0) }
+        self.refreshLibrary = refreshLibrary ?? { try await service.shelf.refreshLibrary() }
         let session = launchEnvironment.sessionArgument
         homeSectionsKey = "Moonread.homeSections.\(session ?? "device")"
         let homePreference = defaults.dictionary(forKey: homeSectionsKey)
@@ -312,10 +312,10 @@ final class LibraryModel {
             defer { access.finish() }
             let id: String
             if let reference, let scope {
-                id = try await self.service.registerRecoveredShelf(url, reference: reference, scope: scope)
+                id = try await self.service.shelf.registerRecoveredShelf(url, reference: reference, scope: scope)
             } else {
-                id = try await self.service.registerLibraryShelf(url, replacing: replacing)
-                if replacing != nil { try? await self.service.requestShelfRecoveryGuidance(id) }
+                id = try await self.service.shelf.registerLibraryShelf(url, replacing: replacing)
+                if replacing != nil { try? await self.service.shelf.requestShelfRecoveryGuidance(id) }
             }
             try await self.reload()
             if self.shell.selectedTab == tab, self.shell.path == origin { self.shell.path.append(.folder(LibraryLocation(shelfID: id))) }
@@ -342,7 +342,7 @@ final class LibraryModel {
     func removeShelf(_ shelf: LibraryShelf) -> Bool {
         guard let work = acquire(.shelf) else { return rejectFileWork() }
         launch(work) {
-            try await self.service.removeLibraryShelf(shelf.id)
+            try await self.service.shelf.removeLibraryShelf(shelf.id)
             try await self.reload()
         }
         return true

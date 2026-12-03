@@ -180,7 +180,7 @@ final class RecentReadingRestorationTests: RecentReadingRestorationFixture {
                 builtin: true)
             var indexed = try AppDataService.libraryDirectoryItems(f.directory)
             for i in indexed.indices { indexed[i].needsDownload = true }
-            try await f.service.applyLibraryScan(
+            try await f.service.shelf.applyLibraryScan(
                 "builtin", root: f.directory, items: indexed, observe: false)
             var h = hint("small.txt", size: UInt64(text.utf8.count))
             h.source_kind = .managedICloud

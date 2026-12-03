@@ -35,10 +35,10 @@ final class CloudFileHandoffTests: ReaderIntegrationFixture {
                 .init(
                     relativePath: "cached.txt", directory: false, size: 10, modified: 0, needsDownload: true)
             ])
-        try await service.prepareLocalLibrary(restoreRoot: {
+        try await service.shelf.prepareLocalLibrary(restoreRoot: {
             $0.restoreCloudLibraryRoot(owner: "synthetic-account")
         })
-        let restored = await service.cloudLibraryRoot
+        let restored = await service.shelf.cloudLibraryRoot
         XCTAssertEqual(restored?.standardizedFileURL, cloud.standardizedFileURL)
         XCTAssertEqual(
             try core.sourceFiles(shelfId: "builtin").map(\.relativePath), ["cached.txt"],
@@ -61,20 +61,20 @@ final class CloudFileHandoffTests: ReaderIntegrationFixture {
         try Data("合成交接输入".utf8).write(to: source)
         let core = try makeReaderIndexFixture(at: root.appendingPathComponent("db"))
         let service = AppDataService(core: core, libraryDirectory: local, sourceDefaultsSuite: suite)
-        try await service.prepareLibrary()
-        try await service.scanLibraryShelf("builtin")
+        try await service.shelf.prepareLibrary()
+        try await service.shelf.scanLibraryShelf("builtin")
         let roots = CloudLibraryRoots(
             local: local, cloud: cloud,
             owner: "synthetic-owner")
-        try await service.updateCloudLibrary(
+        try await service.shelf.updateCloudLibrary(
             roots: roots, makeUbiquitous: { try FileManager.default.moveItem(at: $0, to: $1) })
         XCTAssertFalse(FileManager.default.fileExists(atPath: source.path))
         XCTAssertTrue(
             FileManager.default.fileExists(atPath: cloud.appendingPathComponent("book.txt").path))
-        let first = await service.cloudLibraryPublicationCount
+        let first = await service.shelf.cloudLibraryPublicationCount
         XCTAssertEqual(first, 1)
-        try await service.updateCloudLibrary(roots: roots)
-        let repeated = await service.cloudLibraryPublicationCount
+        try await service.shelf.updateCloudLibrary(roots: roots)
+        let repeated = await service.shelf.cloudLibraryPublicationCount
         XCTAssertEqual(repeated, first)
 
         // A fresh service recovers an unpublished receipt through the same implementation.
@@ -83,10 +83,10 @@ final class CloudFileHandoffTests: ReaderIntegrationFixture {
             bytesHash: try CloudDocumentHandoff.bytesHash(local.appendingPathComponent("next.txt")))
         try core.saveCloudHandoffReceipts(["next.txt": intent], owner: roots.owner)
         let restarted = AppDataService(core: core, libraryDirectory: local, sourceDefaultsSuite: suite)
-        await restarted.restoreCloudLibraryRoot(owner: roots.owner)
-        try await restarted.updateCloudLibrary(
+        await restarted.shelf.restoreCloudLibraryRoot(owner: roots.owner)
+        try await restarted.shelf.updateCloudLibrary(
             roots: roots, makeUbiquitous: { try FileManager.default.moveItem(at: $0, to: $1) })
-        let recovered = await restarted.cloudLibraryPublicationCount
+        let recovered = await restarted.shelf.cloudLibraryPublicationCount
         XCTAssertEqual(recovered, 1)
         XCTAssertFalse(
             FileManager.default.fileExists(atPath: local.appendingPathComponent("next.txt").path))
@@ -151,8 +151,8 @@ final class CloudFileHandoffTests: ReaderIntegrationFixture {
         try Data("another unknown file".utf8).write(to: second)
         let core = try makeReaderIndexFixture(at: root.appendingPathComponent("db"))
         let service = AppDataService(core: core, libraryDirectory: local, sourceDefaultsSuite: suite)
-        try await service.prepareLibrary()
-        try await service.scanLibraryShelf("builtin")
+        try await service.shelf.prepareLibrary()
+        try await service.shelf.scanLibraryShelf("builtin")
         let entry = try XCTUnwrap(
             core.catalogue("builtin", grouping: .name).entries.first {
                 $0.name == "book.txt"
@@ -181,13 +181,13 @@ final class CloudFileHandoffTests: ReaderIntegrationFixture {
         // Process stopped after copying, before the index transaction. Reuse durable evidence.
         let copiedJournal = try JSONEncoder().encode(receipts)
         do {
-            try await service.publishCloudHandoff(
+            try await service.shelf.publishCloudHandoff(
                 local: local, cloud: cloud, receipts: &receipts,
                 persist: { _ in throw CocoaError(.fileWriteOutOfSpace) })
             XCTFail("Expected interruption after index commit")
         } catch { XCTAssertTrue(fm.fileExists(atPath: source.path)) }
         receipts = try JSONDecoder().decode([String: CloudHandoffReceipt].self, from: copiedJournal)
-        try await service.publishCloudHandoff(
+        try await service.shelf.publishCloudHandoff(
             local: local, cloud: cloud, receipts: &receipts, persist: { _ in })
         let committedJournal = try JSONEncoder().encode(receipts)
         let migrated = try await service.libraryEntry(entry.id)
@@ -206,14 +206,14 @@ final class CloudFileHandoffTests: ReaderIntegrationFixture {
         defer { try? reopenedCore.session.close() }
         let restarted = AppDataService(
             core: reopenedCore, libraryDirectory: local, sourceDefaultsSuite: suite)
-        await restarted.restoreCloudLibraryRoot(owner: owner)
-        try await restarted.refreshLibraryShelf("builtin")
+        await restarted.shelf.restoreCloudLibraryRoot(owner: owner)
+        try await restarted.shelf.refreshLibraryShelf("builtin")
         let afterRestart = try await restarted.libraryEntry(entry.id)
         XCTAssertEqual(afterRestart.bookId, book.id)
         XCTAssertEqual(afterRestart.positionUtf8, 9)
         receipts = try JSONDecoder().decode(
             [String: CloudHandoffReceipt].self, from: JSONEncoder().encode(receipts))
-        try await restarted.publishCloudHandoff(
+        try await restarted.shelf.publishCloudHandoff(
             local: local, cloud: cloud, receipts: &receipts, persist: { _ in })
         try CloudDocumentHandoff.cleanup(
             local: local, cloud: cloud, receipts: &receipts, persist: { _ in })
@@ -225,11 +225,11 @@ final class CloudFileHandoffTests: ReaderIntegrationFixture {
         try Data("modified after migration".utf8).write(to: cloud.appendingPathComponent("book.txt"))
         receipts = try JSONDecoder().decode([String: CloudHandoffReceipt].self, from: committedJournal)
         do {
-            try await restarted.publishCloudHandoff(
+            try await restarted.shelf.publishCloudHandoff(
                 local: local, cloud: cloud, receipts: &receipts, persist: { _ in })
             XCTFail("An old receipt must not re-associate a modified destination")
         } catch {}
-        try await restarted.refreshLibraryShelf("builtin")
+        try await restarted.shelf.refreshLibraryShelf("builtin")
         let changed = try await restarted.libraryEntry(entry.id)
         XCTAssertEqual(changed.bookId, book.id)
         let independent = try await restarted.snapshot(book.id)
@@ -254,8 +254,8 @@ final class CloudFileHandoffTests: ReaderIntegrationFixture {
             try "第一章 月\n暂停任务的合成正文。\n".write(to: source, atomically: true, encoding: .utf8)
             let core = try makeReaderIndexFixture(at: root.appendingPathComponent("db"))
             let service = AppDataService(core: core, libraryDirectory: local, sourceDefaultsSuite: suite)
-            try await service.prepareLibrary()
-            try await service.scanLibraryShelf("builtin")
+            try await service.shelf.prepareLibrary()
+            try await service.shelf.scanLibraryShelf("builtin")
             let entry = try XCTUnwrap(
                 core.catalogue("builtin", grouping: .name).entries.first)
 
@@ -281,7 +281,7 @@ final class CloudFileHandoffTests: ReaderIntegrationFixture {
                         fileID: entry.id, bookID: try core.sourceFileLocation(fileId: entry.id).bookId,
                         decoding: try core.sourceDecoding(fileId: entry.id))
                 }, persist: { _ in }, makeUbiquitous: { try fm.moveItem(at: $0, to: $1) })
-            try await service.publishCloudHandoff(
+            try await service.shelf.publishCloudHandoff(
                 local: local, cloud: cloud, receipts: &receipts, persist: { _ in })
             try CloudDocumentHandoff.cleanup(
                 local: local, cloud: cloud, receipts: &receipts, persist: { _ in })
@@ -309,21 +309,21 @@ final class CloudFileHandoffTests: ReaderIntegrationFixture {
         let core = try makeReaderIndexFixture(at: root.appendingPathComponent("db"))
         let service = AppDataService(
             core: core, libraryDirectory: local, sourceDefaultsSuite: "NewFile-\(UUID().uuidString)")
-        try await service.prepareLibrary()
-        try await service.scanLibraryShelf("builtin")
+        try await service.shelf.prepareLibrary()
+        try await service.shelf.scanLibraryShelf("builtin")
         var receipts: [String: CloudHandoffReceipt] = [:]
         try CloudDocumentHandoff.transfer(
             local: local, cloud: cloud, receipts: &receipts, removeOriginals: false,
             persist: { _ in }, makeUbiquitous: { try fm.moveItem(at: $0, to: $1) })
         try Data("newly added".utf8).write(to: local.appendingPathComponent("second.txt"))
         do {
-            try await service.publishCloudHandoff(
+            try await service.shelf.publishCloudHandoff(
                 local: local, cloud: cloud, receipts: &receipts, persist: { _ in })
             XCTFail("Do not activate a root that would hide an untransferred file")
         } catch {}
         XCTAssertEqual(try core.libraryShelves().first?.location, "local")
         XCTAssertTrue(fm.fileExists(atPath: local.appendingPathComponent("second.txt").path))
-        try await service.scanLibraryShelf("builtin")
+        try await service.shelf.scanLibraryShelf("builtin")
         let first = try XCTUnwrap(
             core.catalogue("builtin", grouping: .name).entries.first {
                 $0.name == "first.txt"
@@ -334,7 +334,7 @@ final class CloudFileHandoffTests: ReaderIntegrationFixture {
         try CloudDocumentHandoff.transfer(
             local: local, cloud: cloud, receipts: &receipts, removeOriginals: false,
             persist: { _ in }, makeUbiquitous: { try fm.moveItem(at: $0, to: $1) })
-        try await service.publishCloudHandoff(
+        try await service.shelf.publishCloudHandoff(
             local: local, cloud: cloud, receipts: &receipts, persist: { _ in })
         let resolved = try await service.libraryEntry(first.id)
         XCTAssertEqual(resolved.bookId, book.id)
@@ -369,9 +369,9 @@ final class CloudFileHandoffTests: ReaderIntegrationFixture {
         control.pause()
         try core.failImport(control: control, error: .Paused)
         let service = AppDataService(core: core, libraryDirectory: local, sourceDefaultsSuite: suite)
-        try await service.prepareLibrary()
-        try await service.scanLibraryShelf("builtin")
-        try await service.publishCloudHandoff(
+        try await service.shelf.prepareLibrary()
+        try await service.shelf.scanLibraryShelf("builtin")
+        try await service.shelf.publishCloudHandoff(
             local: local, cloud: cloud, receipts: &receipts, persist: { _ in })
         let moved = try XCTUnwrap(core.importSource(control.bookId()))
         let data = moved.rootBookmark

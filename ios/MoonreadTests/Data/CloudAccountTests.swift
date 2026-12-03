@@ -190,7 +190,7 @@ final class CloudAccountCloudAccountTests: XCTestCase {
                 })
         }
         await activity.wait("inside-write-gate")
-        try Self.require(await service.userDataOperationBusy, "identity is rechecked inside the user writer gate")
+        try Self.require(service.userDataGate.isBusy, "identity is rechecked inside the user writer gate")
         stale.cancel()
         await activity.add("release-stale-lookup")
         do {
