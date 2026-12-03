@@ -21,8 +21,8 @@ import XCTest
         let store = UserRowsFixture(index: core)
         let reader = AppDataService(
             core: core, sourceDefaultsSuite: "AI-\(root.lastPathComponent)")
-        let shelf = try await reader.registerLibraryShelf(root)
-        try await reader.refreshLibraryShelf(shelf)
+        let shelf = try await reader.shelf.registerLibraryShelf(root)
+        try await reader.shelf.refreshLibraryShelf(shelf)
         let fileEntry = try await reader.allLibraryBooks(shelf).first!
         try core.linkLibraryFile(fileId: fileEntry.id, bookId: book.id)
         return (root, reader, book, store, AIReadingTools(reader: reader))

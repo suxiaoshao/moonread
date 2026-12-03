@@ -349,7 +349,7 @@ enum CloudDocumentHandoff {
     }
 }
 
-extension AppDataService {
+extension ShelfSourceCoordinator {
     func cloudDiscoveryRoot() -> URL? { cloudLibraryRoot }
     func adoptCloudDiscovery(_ items: [CloudDocumentItem]) async throws {
         try await updateCloudLibrary()
@@ -374,8 +374,9 @@ extension AppDataService {
         // Activation is persisted before local originals are removed. Leftovers
         // can be interrupted cleanup and must never override the committed root.
         // Resolve the bookmark without requiring a fresh container lookup.
-        guard let owner, (try? indexStore().cloudDocumentsOwner()) == owner,
-            let shelf = try? shelves().first(where: { $0.builtin && $0.location == "icloud" })
+        guard let owner, let index = try? scope.readAdmission(requiresUsers: false)?.index,
+            (try? index.cloudDocumentsOwner()) == owner,
+            let shelf = try? index.libraryShelves().first(where: { $0.builtin && $0.location == "icloud" })
         else {
             cloudLibraryRoot = nil
             return
@@ -390,7 +391,6 @@ extension AppDataService {
     }
 
     func scheduleCloudLibraryUpdate() {
-        cloudLibraryScheduleRequests += 1
         if cloudLibraryUpdating || cloudLibraryTask != nil {
             if cloudLibraryRetryAfterImport { cloudLibraryRetryRequested = true }
             return
@@ -404,6 +404,10 @@ extension AppDataService {
             await self.finishCloudLibraryUpdate()
         }
     }
+    func importDidFinish() {
+        if cloudLibraryRetryAfterImport { scheduleCloudLibraryUpdate() }
+    }
+
     private func finishCloudLibraryUpdate() {
         cloudLibraryTask = nil
         let retry = cloudLibraryRetryRequested
@@ -427,7 +431,8 @@ extension AppDataService {
         }
         let identity = try NSKeyedArchiver.archivedData(withRootObject: token, requiringSecureCoding: false)
         let owner = SHA256.hash(data: identity).map { String(format: "%02x", $0) }.joined()
-        if let previous = try indexStore().cloudDocumentsOwner(), previous != owner {
+        let index = try await reads.admission(requiresUsers: false).index
+        if let previous = try index.cloudDocumentsOwner(), previous != owner {
             cloudLibraryRoot = nil
             cloudLibraryCheckNeeded = true
             cloudLibraryReplacements = []
@@ -474,11 +479,13 @@ extension AppDataService {
         defer { ReaderOpenDiagnostics.background("cloudHandoff.return") }
         if let replacing { cloudLibraryReplacements.insert(replacing) }
         let replacements = cloudLibraryReplacements
-        let core = try indexStore()
+        let admission = try await reads.admission(requiresUsers: false)
+        let core = admission.index
         let persisted = try core.cloudHandoffReceipts(owner: roots.owner)
         let initial = try await CloudHandoffWork.run {
             (persisted, try CloudDocumentHandoff.localFiles(roots.local))
         }
+        try scope.validate(admission)
         let persist: @Sendable ([String: CloudHandoffReceipt]) throws -> Void = {
             try core.saveCloudHandoffReceipts($0, owner: roots.owner)
         }
@@ -486,7 +493,7 @@ extension AppDataService {
         cloudLibraryRetryAfterImport = newFiles || initial.0.values.contains { !$0.published }
         // Discover actual pending work even when startup overlaps an import.
         // Its completion retries only this known work, never an ordinary reuse.
-        guard !hasRunningImports else { return }
+        guard !imports.hasRunningImports else { return }
         if cloudLibraryRoot == roots.cloud, initial.0.isEmpty, initial.1.isEmpty, replacements.isEmpty {
             cloudLibraryCheckNeeded = false
             ReaderOpenDiagnostics.background("cloudHandoff.noop")
@@ -513,7 +520,8 @@ extension AppDataService {
                 return receipts
             }
             try validateIdentity()
-            guard !hasRunningImports else {
+            try scope.validate(admission)
+            guard !imports.hasRunningImports else {
                 cloudLibraryRetryAfterImport = true
                 return
             }
@@ -547,9 +555,12 @@ extension AppDataService {
         persist: @escaping @Sendable ([String: CloudHandoffReceipt]) throws -> Void,
         validateIdentity: @escaping @Sendable () throws -> Void = {}, requireIdleImports: Bool = false
     ) async throws {
+        try await fileMutations.acquireCancellable()
+        defer { fileMutations.release() }
+        let admission = try await reads.admission(requiresUsers: false)
         libraryScans["builtin"] = UUID()
         cloudLibraryPublicationCount += 1
-        let core = try indexStore(), initial = receipts, previousRoot = cloudLibraryRoot
+        let core = admission.index, initial = receipts, previousRoot = cloudLibraryRoot
         let sources = try core.importSourceSnapshot(), cloudItems = cloudDocumentItems
         let outcome = try await CloudHandoffWork.run { [self] in
             ReaderOpenDiagnostics.background("cloudPublication.coordination.begin")
@@ -574,13 +585,13 @@ extension AppDataService {
                     let transfers = try CloudDocumentHandoff.verifiedTransfers(
                         local: from, cloud: to, receipts: receipts, requireCompleteSource: true)
                     let bookmark = try cloud.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
-                    let updates = try AppDataService.importSourceRebindings(sources, from: local, to: cloud, bookmark: bookmark)
-                    let items = try AppDataService.libraryDirectoryItems(to, cloudItems: cloudItems)
+                    let updates = try ShelfSourceCoordinator.importSourceRebindings(sources, from: local, to: cloud, bookmark: bookmark)
+                    let items = try ShelfSourceCoordinator.libraryDirectoryItems(to, cloudItems: cloudItems)
                     try validateIdentity()
                     // Only this independent I/O queue waits: keep coordination held through atomic index publication.
                     try CloudHandoffWork.commit {
                         try await self.commitCloudHandoff(
-                            core: core, cloud: cloud, previousRoot: previousRoot, bookmark: bookmark,
+                            admission: admission, cloud: cloud, previousRoot: previousRoot, bookmark: bookmark,
                             files: transfers, items: items, sources: sources, updates: updates, requireIdleImports: requireIdleImports,
                             validateIdentity: validateIdentity)
                     }
@@ -594,21 +605,27 @@ extension AppDataService {
         receipts = outcome.receipts
         try outcome.result.get()
         observeLibraryRoot("builtin", root: cloud)
+        await reads.facade.service?.scheduleRecentRestoration()
     }
 
     private func commitCloudHandoff(
-        core: ReaderIndex, cloud: URL, previousRoot: URL?, bookmark: Data,
+        admission: DataScopeAuthority.Admission, cloud: URL, previousRoot: URL?, bookmark: Data,
         files: [LibraryHandoffFile], items: [ScannedLibraryItem], sources: [String: ImportSource], updates: [String: ImportSource],
         requireIdleImports: Bool, validateIdentity: @Sendable () throws -> Void
     ) throws {
         try validateIdentity()
-        guard cloudLibraryRoot == previousRoot, try indexStore().lease == core.lease, try core.importSourceSnapshot() == sources,
-            !requireIdleImports || !hasRunningImports
-        else { throw ReaderError.SourceChanged }
-        try core.publishLibraryHandoff(bookmark: bookmark, files: files, origins: updates)
-        cloudLibraryRoot = cloud
-        try applyLibraryScan("builtin", root: cloud, items: items, observe: false)
-        cloudLibraryMessage = nil
+        try imports.withSourceAdmission {
+            try scope.withCurrentIndex(admission) { core in
+                guard cloudLibraryRoot == previousRoot, try core.importSourceSnapshot() == sources,
+                    !requireIdleImports || !imports.hasRunningImports
+                else { throw ReaderError.SourceChanged }
+                try core.publishLibraryHandoff(bookmark: bookmark, files: files, origins: updates)
+                cloudLibraryRoot = cloud
+                try core.scanLibraryShelf(shelfId: "builtin", items: items)
+                cloudLibraryMessage = nil
+            }
+        }
+        publishIndexScan("builtin", root: cloud, items: items)
     }
 
     nonisolated private static func importSourceRebindings(_ values: [String: ImportSource], from local: URL, to cloud: URL, bookmark: Data)

@@ -74,8 +74,8 @@ final class CloudStore {
     }
     func updateStatus() async {
         await updateReadingStatus()
-        libraryStatus = await AppDataService.shared.cloudLibraryStatus()
-        conflictPath = await AppDataService.shared.cloudConflictPath()
+        libraryStatus = await AppDataService.shared.shelf.cloudLibraryStatus()
+        conflictPath = await AppDataService.shared.shelf.cloudConflictPath()
     }
     func updateReadingStatus() async {
         status = await coordinator.currentStatus()
@@ -94,9 +94,9 @@ final class CloudStore {
         Task {
             defer { busy = false }
             do {
-                try await AppDataService.shared.updateCloudLibrary(replacing: path)
-                try await AppDataService.shared.prepareLibrary()
-                try await AppDataService.shared.refreshLibrary()
+                try await AppDataService.shared.shelf.updateCloudLibrary(replacing: path)
+                try await AppDataService.shared.shelf.prepareLibrary()
+                try await AppDataService.shared.shelf.refreshLibrary()
                 NotificationCenter.default.post(name: .libraryFilesChanged, object: nil)
             } catch { self.error = ReaderMessages.error(error) }
             await updateStatus()

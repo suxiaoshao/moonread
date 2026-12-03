@@ -130,8 +130,7 @@ extension AppDataService {
         -> StorageDatabaseResult
     {
         let index = try relationalUserIndex()
-        guard !userDataOperationBusy, index.lease == value.lease else { throw StorageMaintenanceError.busy }
-        userDataOperationBusy = true
+        guard index.lease == value.lease, userDataGate.tryAcquire() else { throw StorageMaintenanceError.busy }
         defer { releaseUserDataOperation() }
         try Task.checkCancellation()
         let result = try await coordinator.organizeReadingDatabase(session: index.session, lease: index.lease)

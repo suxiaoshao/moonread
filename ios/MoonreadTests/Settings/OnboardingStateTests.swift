@@ -58,7 +58,7 @@ final class OnboardingStateTests: ReaderIntegrationFixture {
         }
         let file = root.appendingPathComponent("library/原创合成.txt")
         try "第一章 测试\n已有合成正文。".write(to: file, atomically: true, encoding: .utf8)
-        try await service.scanLibraryShelf("builtin")
+        try await service.shelf.scanLibraryShelf("builtin")
         let model = LibraryModel(service: service, prepareLibrary: {}, cloudDiscoveryRequired: false)
         let loaded = await model.load()
         XCTAssertTrue(loaded)
@@ -66,7 +66,7 @@ final class OnboardingStateTests: ReaderIntegrationFixture {
         XCTAssertNil(story)
         XCTAssertEqual(try core.sourceFiles(shelfId: "builtin").map(\.relativePath), ["原创合成.txt"])
         do {
-            _ = try await service.welcomeStory(expectedRoot: root)
+            _ = try await service.shelf.welcomeStory(expectedRoot: root)
             XCTFail("A changed root must be rejected")
         } catch {}
         XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "第一章 测试\n已有合成正文。")
@@ -82,8 +82,8 @@ final class OnboardingStateTests: ReaderIntegrationFixture {
             let service = AppDataService(
                 core: core, libraryDirectory: root,
                 libraryDeletion: { url, _ in try TrashIOProbe.move(url) })
-            try await service.prepareLibrary()
-            try await service.refreshLibrary()
+            try await service.shelf.prepareLibrary()
+            try await service.shelf.refreshLibrary()
             let entries = try await service.libraryEntries(LibraryLocation(shelfID: "builtin"))
             XCTAssertEqual(entries.map(\.name), ["月光下的归途.txt"])
             let recents = try await service.recentLibrary(3)
@@ -93,11 +93,11 @@ final class OnboardingStateTests: ReaderIntegrationFixture {
                 "Creating the file must not import it or mark it as read")
             let file = root.appendingPathComponent(entries[0].name)
             XCTAssertTrue(try String(contentsOf: file, encoding: .utf8).contains("第三章 灯下"))
-            try await service.deleteLibraryItem(entries[0])
+            try await service.shelf.deleteLibraryItem(entries[0])
             let reopened = AppDataService(
                 core: try makeReaderIndexFixture(at: data), libraryDirectory: root)
-            try await reopened.prepareLibrary()
-            try await reopened.refreshLibrary()
+            try await reopened.shelf.prepareLibrary()
+            try await reopened.shelf.refreshLibrary()
             let remaining = try await reopened.libraryEntries(LibraryLocation(shelfID: "builtin"))
             XCTAssertTrue(remaining.isEmpty, "Deleting the welcome book must survive reinitialization")
             XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))

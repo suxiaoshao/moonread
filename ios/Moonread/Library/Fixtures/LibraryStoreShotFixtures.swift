@@ -17,10 +17,10 @@ import MoonreadReader
             let scene = StoreShotScene.scene(for: capture)
             let books = f.books(for: scene)
             let bookIndices = Dictionary(uniqueKeysWithValues: books.enumerated().map { ($0.element.title, $0.offset) })
-            guard let session = testSession, libraryDirectoryOverride != nil, cloudLibraryRoot == nil else {
+            guard let session = testSession, libraryDirectoryOverride != nil, await shelf.cloudDiscoveryRoot() == nil else {
                 throw LibraryFileError.invalidDestination
             }
-            let root = try builtinLibraryURL().resolvingSymlinksInPath(),
+            let root = try await self.shelf.builtinLibraryURL().resolvingSymlinksInPath(),
                 temp = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
             guard root.path.hasPrefix(temp.path + "/"), root.lastPathComponent == "Moonread-StoreShots-" + session,
                 !root.path.contains("Mobile Documents"), !root.path.contains("CloudDocs"), !root.pathComponents.contains("Downloads")
@@ -69,7 +69,7 @@ import MoonreadReader
                     [.modificationDate: Self.storeShotDate(rank: books.count + index)],
                     ofItemAtPath: root.appendingPathComponent(folder).path)
             }
-            try refreshLibraryShelf("builtin")
+            try await self.shelf.refreshLibraryShelf("builtin")
             let core = try indexStore()
             let files = try core.sourceFileSnapshots(fileId: nil).filter { $0.shelfId == "builtin" }
             for file in files {
@@ -224,7 +224,7 @@ import MoonreadReader
             }
             let url = try await exportReadingData()
             _ = try await deleteReadingData([missing.id, newer.id], configuration: inventory.configuration)
-            let root = try builtinLibraryURL()
+            let root = try await self.shelf.builtinLibraryURL()
             for source in [missingSource, newerSource] {
                 guard let file = try core.sourceFileSnapshots(fileId: source.id).first else { throw ReaderError.NotFound }
                 try registerStoreShotIdentity(file, root: root, core: core)

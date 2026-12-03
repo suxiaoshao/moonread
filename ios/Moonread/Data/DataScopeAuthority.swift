@@ -64,6 +64,17 @@ final class DataScopeAuthority: Sendable {
         }
     }
 
+    /// Pin the current scope for a synchronous cross-actor commit. The body
+    /// uses the supplied index directly and does not call back into the scope.
+    func withCurrentIndex<Value>(_ admission: Admission, _ body: (ReaderIndex) throws -> Value) throws -> Value {
+        try state.withLock {
+            guard !$0.changing, $0.configuration == admission.configuration, $0.index === admission.index else {
+                throw CancellationError()
+            }
+            return try body(admission.index)
+        }
+    }
+
     func validate(_ admission: Admission) throws {
         try state.withLock {
             guard $0.configuration == admission.configuration, $0.index === admission.index else { throw CancellationError() }

@@ -8,44 +8,10 @@ import MoonreadReader
 import MoonreadSettings
 
 extension AppDataService {
-    /// Serializes only local writes/pending transfer/deletion across actor awaits.
-    func acquireUserDataOperation() async {
-        if userDataOperationBusy {
-            await withCheckedContinuation { continuation in
-                userDataOperationWaiters.append(.init(id: nil) { _ in continuation.resume() })
-            }
-        } else {
-            userDataOperationBusy = true
-        }
-    }
-    func acquireCancellableUserDataOperation() async throws {
-        try Task.checkCancellation()
-        guard userDataOperationBusy else {
-            userDataOperationBusy = true
-            return
-        }
-        let id = UUID()
-        let acquired = await withTaskCancellationHandler {
-            await withCheckedContinuation { continuation in
-                if Task.isCancelled {
-                    continuation.resume(returning: false)
-                    return
-                }
-                userDataOperationWaiters.append(.init(id: id) { continuation.resume(returning: $0) })
-            }
-        } onCancel: {
-            Task { await self.cancelUserDataOperationWait(id) }
-        }
-        guard acquired else { throw CancellationError() }
-        // Once handed over, the caller owns the gate even if cancellation raced the handoff.
-    }
-    private func cancelUserDataOperationWait(_ id: UUID) {
-        guard let index = userDataOperationWaiters.firstIndex(where: { $0.id == id }) else { return }
-        userDataOperationWaiters.remove(at: index).resume(false)
-    }
-    func releaseUserDataOperation() {
-        if !userDataOperationWaiters.isEmpty { userDataOperationWaiters.removeFirst().resume(true) } else { userDataOperationBusy = false }
-    }
+    func acquireUserDataOperation() async { await userDataGate.acquire() }
+    func acquireCancellableUserDataOperation() async throws { try await userDataGate.acquireCancellable() }
+    func releaseUserDataOperation() { userDataGate.release() }
+
     func localReadingWriteLease(_ key: String) -> UUID {
         let key = DataIdentity.canonical(key)
         if let token = metadataImportDeletionTokens[key] { return token }

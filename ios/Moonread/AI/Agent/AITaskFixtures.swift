@@ -62,7 +62,7 @@ import MoonreadCoreBindings
             let reviewFixture = launchEnvironment.has(.aiReview)
             if reviewFixture {
                 // Fictional review metadata; the body remains the original WelcomeStory fixture.
-                try await reader.renameLibraryItem(sample, name: "星灯渡口_林澄.txt", replace: false)
+                try await reader.shelf.renameLibraryItem(sample, name: "星灯渡口_林澄.txt", replace: false)
                 guard let renamed = try await reader.aiLibraryBooks("builtin").first(where: { $0.name == "星灯渡口_林澄.txt" }) else { return }
                 sample = renamed
             }
@@ -87,7 +87,8 @@ import MoonreadCoreBindings
                 tags: reviewFixture ? ["探索", "冒险", "温暖", "奇想"] : ["温柔", "日常"], tagsMode: .merge)
             if reviewFixture {
                 mp.rename = .init(
-                    fileRef: fileRef, name: "星灯渡口", originalName: sample.name, source: try await reader.aiFileSnapshot(sample.location))
+                    fileRef: fileRef, name: "星灯渡口", originalName: sample.name,
+                    source: try await reader.shelf.aiFileSnapshot(sample.location))
                 if launchEnvironment.has(.aiReviewReplace) {
                     mp.tagsMode = .replace
                     mp.tags = ["单元故事", "虚构世界", "友情", "探索", "冒险", "温暖", "奇想"]

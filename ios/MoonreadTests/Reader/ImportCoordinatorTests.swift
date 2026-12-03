@@ -31,7 +31,7 @@ final class ImportCoordinatorTests: ReaderIntegrationFixture {
             }
             try Data("Chapter 1\nUn caf\u{e9} original sample.\n".utf8).write(
                 to: root.appendingPathComponent("library/a.txt"))
-            try await service.scanLibraryShelf("builtin")
+            try await service.shelf.scanLibraryShelf("builtin")
             let file = try XCTUnwrap(
                 core.sourceFiles(shelfId: "builtin").first { $0.relativePath == "a.txt" })
             let entered = expectation(description: outcome)
@@ -209,7 +209,7 @@ final class ImportCoordinatorTests: ReaderIntegrationFixture {
         let edit = try await service.prepareAnnotation(id, start: 0, end: 6)
         let original = try await service.saveNote(edit, text: "Saved before rescan")
 
-        let scanned = try await service.scanLibraryShelf("builtin")
+        let scanned = try await service.shelf.scanLibraryShelf("builtin")
         XCTAssertTrue(scanned)
         let entry = try await service.libraryEntry(source.id)
         let lease = try await service.openSourceFile(entry.source)
@@ -234,14 +234,14 @@ final class ImportCoordinatorTests: ReaderIntegrationFixture {
         let service = AppDataService(
             core: try makeReaderIndexFixture(at: directory.appendingPathComponent("db")),
             libraryDirectory: directory.appendingPathComponent("books"))
-        try await service.prepareLibrary()
+        try await service.shelf.prepareLibrary()
         let entered = expectation(description: "Scanning selected shelf")
         let gate = SourceReadinessGate(entered: entered)
         let model = LibraryModel(
             service: service,
             scanShelf: { id in
                 await gate.wait()
-                try await service.scanLibraryShelf(id)
+                try await service.shelf.scanLibraryShelf(id)
             })
         model.shell.selectedTab = .library
         model.shell.path = [.manage]
@@ -282,7 +282,7 @@ final class ImportCoordinatorTests: ReaderIntegrationFixture {
         let service = AppDataService(
             core: try makeReaderIndexFixture(at: directory.appendingPathComponent("db")),
             libraryDirectory: books)
-        try await service.prepareLibrary()
+        try await service.shelf.prepareLibrary()
         let model = LibraryModel(service: service)
         let destination = LibraryLocation(shelfID: "builtin")
         model.chooseFiles(.novels(destination))

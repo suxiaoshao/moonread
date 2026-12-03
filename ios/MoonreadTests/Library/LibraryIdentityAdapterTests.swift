@@ -28,8 +28,8 @@ final class LibraryIdentityAdapterTests: ReaderIntegrationFixture {
         try Data("第一章 合成\n原始正文甲。".utf8).write(to: source)
         let core = try makeReaderIndexFixture(at: root.appendingPathComponent("db"))
         let service = AppDataService(core: core, libraryDirectory: local, sourceDefaultsSuite: suite)
-        try await service.prepareLibrary()
-        try await service.scanLibraryShelf("builtin")
+        try await service.shelf.prepareLibrary()
+        try await service.shelf.scanLibraryShelf("builtin")
         let first = try XCTUnwrap(
             core.catalogue("builtin", grouping: .name).entries.first)
         guard case .book(let row) = first.item, case .unidentified = row.resolution else {
@@ -38,7 +38,7 @@ final class LibraryIdentityAdapterTests: ReaderIntegrationFixture {
         let disconnected = LibraryShelf(
             id: "disconnected", name: "Fixture", bookmark: Data(), location: "local",
             builtin: false, error: nil, bookCount: 0)
-        guard case .external(.needsAuthorization) = try await service.shelfSource(disconnected) else {
+        guard case .external(.needsAuthorization) = try await service.shelf.shelfSource(disconnected) else {
             return XCTFail("A disconnected external shelf must not resolve to the managed root")
         }
         let lease = try await service.aiPrepare(first.source)
@@ -46,7 +46,7 @@ final class LibraryIdentityAdapterTests: ReaderIntegrationFixture {
         try await service.savePosition(bookID: lease.id, offset: 9)
         _ = try await service.toggleBookmark(original.id, at: 9)
         try fm.moveItem(at: source, to: moved)
-        try await service.refreshLibraryShelf("builtin")
+        try await service.shelf.refreshLibraryShelf("builtin")
         XCTAssertThrowsError(try core.sourceFileLocation(fileId: first.id))
         let renamed = try XCTUnwrap(
             core.catalogue("builtin", grouping: .name).entries.first)
@@ -56,7 +56,7 @@ final class LibraryIdentityAdapterTests: ReaderIntegrationFixture {
         XCTAssertEqual(same.fixtureSHA256, original.fixtureSHA256)
         XCTAssertEqual(same.positionUtf8, 9)
         try Data("第一章 合成\n替换正文乙。".utf8).write(to: moved)
-        try await service.refreshLibraryShelf("builtin")
+        try await service.shelf.refreshLibraryShelf("builtin")
         let stale = try await service.libraryEntry(renamed.id)
         XCTAssertEqual(stale.bookId, original.id)
         let replacement = try await service.aiPrepare(stale.source)
@@ -87,12 +87,12 @@ final class LibraryIdentityAdapterTests: ReaderIntegrationFixture {
             let edit = try await service.prepareAnnotation(
                 bookID, start: range.startUtf8, end: range.endUtf8)
             _ = try await service.saveNote(edit, text: "删除后保留的笔记")
-            let deleted = try await service.deleteLibraryItem(original)
+            let deleted = try await service.shelf.deleteLibraryItem(original)
             XCTAssertNil(deleted.refreshError)
             let root = temporary.appendingPathComponent("library")
             try FileManager.default.moveItem(
                 at: root.appendingPathComponent(".Trash/a.txt"), to: root.appendingPathComponent("a.txt"))
-            try await service.scanLibraryShelf("builtin")
+            try await service.shelf.scanLibraryShelf("builtin")
             let restoredEntries = try await service.libraryEntries(LibraryLocation(shelfID: "builtin"))
             let restored = try XCTUnwrap(restoredEntries.first)
             XCTAssertNotEqual(restored.id, original.id)
@@ -129,8 +129,8 @@ final class LibraryIdentityAdapterTests: ReaderIntegrationFixture {
         }
         let core = try makeReaderIndexFixture(at: directory.appendingPathComponent("db"))
         let service = AppDataService(core: core, libraryDirectory: root, sourceDefaultsSuite: suite)
-        try await service.prepareLibrary()
-        try await service.refreshLibrary()
+        try await service.shelf.prepareLibrary()
+        try await service.shelf.refreshLibrary()
         let entries = try core.catalogue("builtin", grouping: .name).entries
         let first = try XCTUnwrap(entries.first { $0.relativePath == "a/story.txt" })
         let second = try XCTUnwrap(entries.first { $0.relativePath == "b/story.txt" })
@@ -176,8 +176,8 @@ final class LibraryIdentityAdapterTests: ReaderIntegrationFixture {
         let service = AppDataService(
             core: core, libraryDirectory: directory.appendingPathComponent("books"),
             sourceDefaultsSuite: suite)
-        try await service.prepareLibrary()
-        try await service.refreshLibrary()
+        try await service.shelf.prepareLibrary()
+        try await service.shelf.refreshLibrary()
         let entry = try await service.libraryEntries(LibraryLocation(shelfID: "builtin"))[0]
         var canonical: String?
         var position: UInt64 = 0

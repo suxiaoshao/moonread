@@ -65,7 +65,7 @@ final class AIOrganizationTests: BookAIFixture {
         defer { try? FileManager.default.removeItem(at: root) }
         let library = root.appending(path: "library")
         try "B".write(to: library.appending(path: "B.txt"), atomically: true, encoding: .utf8)
-        try await reader.refreshLibraryShelf(shelf)
+        try await reader.shelf.refreshLibraryShelf(shelf)
         let entries = try await reader.allLibraryBooks(shelf)
         let a = try XCTUnwrap(entries.first { $0.name == "book.txt" })
         let b = try XCTUnwrap(entries.first { $0.name == "B.txt" })
@@ -109,7 +109,7 @@ final class AIOrganizationTests: BookAIFixture {
             defer { try? FileManager.default.removeItem(at: root) }
             let library = root.appending(path: "library")
             try "B".write(to: library.appending(path: "B.txt"), atomically: true, encoding: .utf8)
-            try await reader.refreshLibraryShelf(shelf)
+            try await reader.shelf.refreshLibraryShelf(shelf)
             let entries = try await reader.allLibraryBooks(shelf)
             let a = try XCTUnwrap(entries.first { $0.name == "book.txt" })
             let b = try XCTUnwrap(entries.first { $0.name == "B.txt" })
@@ -129,7 +129,7 @@ final class AIOrganizationTests: BookAIFixture {
                 moveItem: { entry, destination, name, check in
                     calls += 1
                     if stage == .movedButIndexFailed {
-                        let actual = await reader.aiMoveLibraryItem(
+                        let actual = await reader.shelf.aiMoveLibraryItem(
                             entry, to: destination, name: name, check: check)
                         XCTAssertEqual(actual.stage, .completed)
                     } else if stage == .copiedSourceRemains {
@@ -167,7 +167,7 @@ final class AIOrganizationTests: BookAIFixture {
         let library = root.appending(path: "library")
         try "existing".write(
             to: library.appending(path: "occupied.txt"), atomically: true, encoding: .utf8)
-        try await reader.refreshLibraryShelf(shelf)
+        try await reader.shelf.refreshLibraryShelf(shelf)
         let libraryEntries = try await reader.allLibraryBooks(shelf)
         let entry = try XCTUnwrap(libraryEntries.first { $0.name == "book.txt" })
         let scope = AIReadingTools.scopeRef(shelfID: shelf, path: "")
@@ -200,7 +200,7 @@ final class AIOrganizationTests: BookAIFixture {
             try "B".write(to: library.appending(path: "B.txt"), atomically: true, encoding: .utf8)
             try "occupied".write(
                 to: library.appending(path: "occupied.txt"), atomically: true, encoding: .utf8)
-            try await reader.refreshLibraryShelf(shelf)
+            try await reader.shelf.refreshLibraryShelf(shelf)
             let entries = try await reader.allLibraryBooks(shelf)
             let a = try XCTUnwrap(entries.first { $0.name == "book.txt" })
             let b = try XCTUnwrap(entries.first { $0.name == "B.txt" })
@@ -217,7 +217,7 @@ final class AIOrganizationTests: BookAIFixture {
                 proposal: .init(proposalRef: "p", previewRef: "v", input: input),
                 scope: .init(shelfID: shelf), reader: reader,
                 moveItem: { entry, destination, name, check in
-                    let result = await reader.aiMoveLibraryItem(
+                    let result = await reader.shelf.aiMoveLibraryItem(
                         entry, to: destination, name: name, check: check)
                     if entry.id == a.id {
                         do {

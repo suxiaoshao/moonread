@@ -7,14 +7,14 @@ extension AppDataService {
     nonisolated var aiProposalHost: AIProposalHost {
         AIProposalHost(
             reading: aiReadingAccess,
-            fileSnapshot: { try await self.aiFileSnapshot($0) },
+            fileSnapshot: { try await self.shelf.aiFileSnapshot($0) },
             directoryState: { location in
-                let state = try await self.aiDirectoryState(location)
+                let state = try await self.shelf.aiDirectoryState(location)
                 return (snapshot: state.snapshot, names: state.names)
             },
-            createFolder: { try await self.aiCreateLibraryFolder(at: $0, name: $1, id: $2) },
-            moveItem: { await self.aiMoveLibraryItem($0, to: $1, name: $2, check: $3) },
-            renameFile: { try await self.renameLibraryItem($0, name: $1, replace: false, expected: $2) },
+            createFolder: { try await self.shelf.aiCreateLibraryFolder(at: $0, name: $1, id: $2) },
+            moveItem: { await self.shelf.aiMoveLibraryItem($0, to: $1, name: $2, check: $3) },
+            renameFile: { try await self.shelf.renameLibraryItem($0, name: $1, replace: false, expected: $2) },
             saveMetadata: { try await self.saveMetadata(base: $0, edited: $1) },
             coverBytes: { try await self.coverBytes($0) },
             makeCover: { try await self.makeCover($0) },

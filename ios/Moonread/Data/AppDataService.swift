@@ -55,33 +55,16 @@ actor AppDataService {
     weak var activeBackupImport: BackupStaging?
     var inFlightBackupDirectories = Set<URL>()
     var backupShareCopies: [URL: Int] = [:]
-    var userDataOperationBusy = false
-    struct UserDataOperationWaiter {
-        let id: UUID?
-        let resume: (Bool) -> Void
-    }
-    var userDataOperationWaiters: [UserDataOperationWaiter] = []
+    nonisolated let userDataGate: UserDataWriteGate
     var metadataImportDeletionTokens: [String: UUID] = [:]
     var shownCandidates: [String: MarkBaseline] = [:]
     var undoCandidates: [String: MarkUndo] = [:]
     let sourceDefaults: UserDefaults
     private(set) var userDevice: String
     nonisolated let cloudSyncIntent: CloudSyncIntent
-    var cloudLibraryRoot: URL?
-    var cloudDocumentItems: [CloudDocumentItem] = []
-    var cloudLibraryMessage: String?
-    var cloudLibraryConflict: String?
-    var cloudLibraryUpdating = false
-    var cloudLibraryTask: Task<Void, Never>?
-    var cloudLibraryReplacements = Set<String>()
-    var cloudLibraryCheckNeeded = true
-    var cloudLibraryRetryAfterImport = false
-    var cloudLibraryRetryRequested = false
-    var cloudLibraryScheduleRequests = 0
-    var cloudLibraryPublicationCount = 0
+    nonisolated let shelf: ShelfSourceCoordinator
+    nonisolated let libraryEvents: LibraryIndexEvents
     let libraryDirectoryOverride: URL?
-    let libraryDeletion: @Sendable (URL, Bool) throws -> Void
-    let libraryScan: (@Sendable (URL, [CloudDocumentItem]) throws -> [ScannedLibraryItem])?
     init(
         core: ReaderIndex? = nil, libraryDirectory: URL? = nil, sourceDefaultsSuite: String? = nil,
         dataManagementWriter: StatisticsWriter? = nil, launchEnvironment: LaunchEnvironment = .production,
@@ -99,16 +82,22 @@ actor AppDataService {
         let facade = ReaderFacadeLink()
         let reads = ScopedReads(scope: scope, facade: facade)
         let gate = ReadingWorkGate()
+        let userDataGate = UserDataWriteGate()
+        let events = LibraryIndexEvents(facade: facade)
         let importer = ImportCoordinator(scope: scope, gate: gate)
         scopeAuthority = scope
         scopedReads = reads
         readingWork = gate
         self.importer = importer
+        self.userDataGate = userDataGate
+        libraryEvents = events
+        shelf = ShelfSourceCoordinator(
+            reads: reads, events: events, imports: importer, userDataGate: userDataGate,
+            launchEnvironment: launchEnvironment, libraryDirectory: libraryDirectory,
+            libraryDeletion: libraryDeletion, libraryScan: libraryScan)
         reader = ReaderDataCoordinator(reads: reads, facade: facade, importer: importer)
         dataSession = core?.session
         libraryDirectoryOverride = libraryDirectory
-        self.libraryDeletion = libraryDeletion
-        self.libraryScan = libraryScan
         self.dataManagementWriter = dataManagementWriter
         self.readingCloudEnvironment = readingCloudEnvironment
         self.launchEnvironment = launchEnvironment
@@ -125,16 +114,7 @@ actor AppDataService {
         settingsCache = ReaderSettingsCache(defaults: defaults)
         facade.attach(self)
     }
-    deinit { for observer in libraryObservers.values { observer.stop() } }
-    var libraryObservers: [String: LibraryDirectoryObserver] = [:]
-    var libraryScans: [String: UUID] = [:]
-    var indexScanFiles: [String: Set<String>] = [:]
-    var indexScanRoots: [String: URL] = [:]
-    var indexScanRevisions: [String: UUID] = [:]
-    // Completion includes index publication; mutation-only invalidation tokens are not joinable scans.
-    var libraryScanTasks: [String: (id: UUID, task: Task<Bool, Error>)] = [:]
     var aiPreparations: [String: AIPreparationEntry] = [:]
-    var hasRunningImports: Bool { importer.hasRunningImports }
     func identityMayRun() -> Bool { !readingWork.hasForeground }
     func cacheProtectedBookIDs() -> [String] { Array(importer.protectedBookIDs) }
     func cacheImportBookIDs() -> [String] { Array(importer.protectedImportIDs) }
@@ -550,7 +530,7 @@ actor AppDataService {
     // Synthetic fixture uses an isolated UI-test store and the real file import
     // path. It is never created during normal app use or bundled as a novel.
     #if DEBUG
-        func importFixture() throws {
+        func importFixture() async throws {
             guard testSession != nil, launchEnvironment.has(.progressive) else { return }
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent("Moonread-\(testSession!)", isDirectory: true)
                 .appendingPathComponent("渐进导入测试", isDirectory: true)
@@ -566,8 +546,8 @@ actor AppDataService {
                 let block = Data(String(repeating: paragraph, count: 100).utf8)
                 for _ in 0..<1000 { try handle.write(contentsOf: block) }
             }
-            let shelfID = try registerLibraryShelf(directory)
-            try refreshLibraryShelf(shelfID)
+            let shelfID = try await self.shelf.registerLibraryShelf(directory)
+            try await self.shelf.refreshLibraryShelf(shelfID)
         }
     #endif
 

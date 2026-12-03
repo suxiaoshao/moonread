@@ -595,7 +595,7 @@ extension AppDataService {
                 var outcome =
                     checkpoint.outcomes[index] ?? .init(id: book.id, title: book.title, saved: false, message: nil, cover: book.base?.cover)
                 do {
-                    try await renameLibraryBook(
+                    try await shelf.renameLibraryBook(
                         source, name: name, expected: .formal(sha256: book.id),
                         configuration: confirmed.session.configuration,
                         deletionToken: confirmed.deletionTokens[book.id])

@@ -27,13 +27,13 @@ final class LibraryDeletionTests: LibraryTrashFixture {
         for error in cases {
             probe.setFailure(error)
             do {
-                try await service.deleteLibraryItem(entries[0])
+                try await service.shelf.deleteLibraryItem(entries[0])
                 XCTFail("Expected injected IO failure")
             } catch LibraryFileError.trashUnsupported {} catch {
                 XCTFail("Every trash failure must require the batch decision: \(error)")
             }
             do {
-                try await service.deleteLibraryItem(entries[0], permanently: true)
+                try await service.shelf.deleteLibraryItem(entries[0], permanently: true)
                 XCTFail("Permanent failure")
             } catch let actual as NSError {
                 XCTAssertEqual(actual.domain, error.domain)
@@ -133,13 +133,13 @@ final class LibraryDeletionTests: LibraryTrashFixture {
         try FileManager.default.createDirectory(
             at: otherRoot.appendingPathComponent("foo"), withIntermediateDirectories: true)
         try Data("other shelf".utf8).write(to: otherRoot.appendingPathComponent("foo/child.txt"))
-        let otherID = try await service.registerLibraryShelf(otherRoot)
-        try await service.scanLibraryShelf(otherID)
+        let otherID = try await service.shelf.registerLibraryShelf(otherRoot)
+        try await service.shelf.scanLibraryShelf(otherID)
         let otherEntries = try await service.libraryEntries(
             LibraryLocation(shelfID: otherID, path: "foo"))
         let other = try XCTUnwrap(otherEntries.first)
         XCTAssertEqual(other.relativePath, child.relativePath)
-        _ = try await service.deleteLibraryItem(folder)
+        _ = try await service.shelf.deleteLibraryItem(folder)
         do {
             _ = try await service.openSourceFile(child.source)
             XCTFail("The removed source must not produce a reading lease")
@@ -178,9 +178,9 @@ final class LibraryDeletionTests: LibraryTrashFixture {
         ]
         let beforeEntered = expectation(description: "pre-delete scan captured old items")
         scan.enqueue(.init(entered: beforeEntered, permit: beforePermit, items: stale))
-        let before = Task { try await service.scanLibraryShelf("builtin") }
+        let before = Task { try await service.shelf.scanLibraryShelf("builtin") }
         await fulfillment(of: [beforeEntered], timeout: 2)
-        let deletion = Task { try await service.deleteLibraryItem(entries[0]) }
+        let deletion = Task { try await service.shelf.deleteLibraryItem(entries[0]) }
         await fulfillment(of: [deleting], timeout: 2)
         beforePermit.signal()
         try await before.value
@@ -189,7 +189,7 @@ final class LibraryDeletionTests: LibraryTrashFixture {
             "Deletion invalidates pre-delete scans before suspending IO")
         let duringEntered = expectation(description: "scan captured items while deletion waited")
         scan.enqueue(.init(entered: duringEntered, permit: duringPermit, items: stale))
-        let during = Task { try await service.scanLibraryShelf("builtin") }
+        let during = Task { try await service.shelf.scanLibraryShelf("builtin") }
         await fulfillment(of: [duringEntered], timeout: 2)
         deletePermit.signal()
         let result = try await deletion.value

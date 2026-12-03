@@ -10,16 +10,17 @@ import os
 
 extension Notification.Name { static let libraryIdentityChanged = Notification.Name("Moonread.libraryIdentityChanged") }
 
-extension AppDataService {
+extension ShelfSourceCoordinator {
     func identityInventory(_ shelfID: String, scannedOnly: Bool = false) async throws -> IdentityInventory {
-        try await refreshIndexedSourceDecodings(shelfID)
-        let core = try indexStore()
+        let admission = try await reads.admission(requiresUsers: false)
+        try await reads.facade.requireService().refreshIndexedSourceDecodings(shelfID)
+        try scope.validate(admission)
+        let core = admission.index
         let value = try core.libraryIdentityInventory(shelfId: shelfID)
         return try IdentityInventory(
-            shelf: libraryShelf(shelfID), total: Int(clamping: value.total), pending: value.pending,
-            eligiblePaths: scannedOnly ? (indexScanIsCurrent(shelfID) ? (indexScanFiles[shelfID] ?? []) : []) : nil)
+            shelf: core.libraryShelf(shelfID), total: Int(clamping: value.total), pending: value.pending,
+            eligiblePaths: scannedOnly ? (indexScanIsCurrent(shelfID, index: core) ? (indexScanFiles[shelfID] ?? []) : []) : nil)
     }
-    func identityCore() throws -> ReaderIndex { try indexStore() }
 }
 
 /// Coordinated hash and decode surround the single synced policy resolution.
@@ -31,9 +32,11 @@ private final class IdentityFileWork: @unchecked Sendable {
         cancellation.withLock { $0 = true }
         read.cancel()
     }
-    func run(file: SourceFileSnapshot, shelf: LibraryShelf, core: ReaderIndex, includeCloud: Bool, service: AppDataService) async throws
-        -> Bool
-    {
+    func run(
+        file: SourceFileSnapshot, shelf: LibraryShelf, core: ReaderIndex, includeCloud: Bool,
+        publish: @escaping @Sendable (String) -> Void,
+        prepareDecoding: @escaping @Sendable (RawSourceIdentity) async throws -> String
+    ) async throws -> Bool {
         let lane = BlockingWork.serial("moonread.full-index", qos: .utility)
         return try await withTaskCancellationHandler {
             try await Task.detached(executorPreference: lane, priority: .utility) { [self] in
@@ -49,7 +52,7 @@ private final class IdentityFileWork: @unchecked Sendable {
                 var expected = file
                 if availability == .stale, try core.markSourceCopyStale(file: file, bookmark: bookmark) {
                     expected.needsDownload = true
-                    await service.publishLibraryIndexChange(shelfID: shelf.id)
+                    publish(shelf.id)
                 }
                 guard availability == .current || includeCloud else { return false }
                 let missing = availability == .missing
@@ -71,7 +74,7 @@ private final class IdentityFileWork: @unchecked Sendable {
                 do {
                     let raw = try await read.hash(at: url, currentCopyOnly: true)
                     guard raw.size == file.size, raw.modifiedMilliseconds == file.modified else { throw ReaderError.SourceChanged }
-                    let decoding = try await service.prepareSourceDecoding(raw: raw)
+                    let decoding = try await prepareDecoding(raw)
                     let identity = try await read.identify(at: url, raw: raw, decoding: decoding, currentCopyOnly: true)
                     try read.checkCancellation()
                     guard
@@ -83,7 +86,7 @@ private final class IdentityFileWork: @unchecked Sendable {
                     return true
                 } catch let unavailable as SourceCopyAvailability {
                     if unavailable == .stale, try core.markSourceCopyStale(file: expected, bookmark: bookmark) {
-                        await service.publishLibraryIndexChange(shelfID: shelf.id)
+                        publish(shelf.id)
                     }
                     return false
                 }
@@ -426,7 +429,7 @@ final class FullIndexController {
                 while !Task.isCancelled {
                     if constrained { break }
                     updateStep(.inventory)
-                    let inventory = try await service.identityInventory(request.shelf, scannedOnly: request.scannedOnly == true)
+                    let inventory = try await service.shelf.identityInventory(request.shelf, scannedOnly: request.scannedOnly == true)
                     try Task.checkCancellation()
                     updateProgress { progress in
                         progress.failures.removeAll { failure in
@@ -465,11 +468,13 @@ final class FullIndexController {
                     let nextWork = IdentityFileWork()
                     work = nextWork
                     do {
-                        let core = try await service.identityCore()
-                        let written = try await service.withReadingIdleWork(cancel: { nextWork.cancel() }) {
+                        let core = try await service.scopedReads.admission(requiresUsers: false).index
+                        let written = try await service.withReadingIdleWork(cancel: { nextWork.cancel() }) { [service] in
                             await MainActor.run { self.updateStep(.processing(next)) }
                             return try await nextWork.run(
-                                file: next, shelf: inventory.shelf, core: core, includeCloud: request.includeCloud, service: service)
+                                file: next, shelf: inventory.shelf, core: core, includeCloud: request.includeCloud,
+                                publish: { service.publishLibraryIndexChange(shelfID: $0) },
+                                prepareDecoding: { try await service.prepareSourceDecoding(raw: $0) })
                         }
                         if written {
                             committed = true
@@ -518,8 +523,8 @@ struct HostedFullIndexView: View {
             includeCloud: { controller.sheetIncludeCloud(shelfID, selection: $0) },
             stop: { controller.cancel() },
             start: { controller.start(shelfID, includeCloud: $0, userInitiated: true, files: $1) },
-            prepare: { try await AppDataService.shared.prepareIndexScan(shelfID) },
-            load: { try await AppDataService.shared.identityInventory(shelfID, scannedOnly: true) },
+            prepare: { try await AppDataService.shared.shelf.prepareIndexScan(shelfID) },
+            load: { try await AppDataService.shared.shelf.identityInventory(shelfID, scannedOnly: true) },
             describeError: { ReaderMessages.error($0) },
             openFailure: openFailure
         )

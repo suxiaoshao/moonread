@@ -155,7 +155,7 @@ final class ShareInboxTests: ShareInboxFixture {
         let bytes = Data("Original UTF8 fiction only.\n".utf8)
         try bytes.write(to: first)
         try bytes.write(to: second)
-        _ = try await service.receiveLibraryFile(first, at: .init(shelfID: "builtin"), replace: false)
+        _ = try await service.shelf.receiveLibraryFile(first, at: .init(shelfID: "builtin"), replace: false)
         let draft = try ShareInbox.Draft(in: inbox)
         let item1 = try draft.copy(first, suggestedName: "first.txt", plainText: true)
         let item2 = try draft.copy(second, suggestedName: "second.txt", plainText: true)

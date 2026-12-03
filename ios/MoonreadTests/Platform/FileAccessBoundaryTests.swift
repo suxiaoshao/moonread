@@ -48,14 +48,14 @@ final class FileAccessBoundaryReaderIntegrationTests: ReaderIntegrationFixture {
         let core = try makeReaderIndexFixture(at: temporary.appendingPathComponent("db"))
         let service = AppDataService(
             core: core, libraryDirectory: alias.appendingPathComponent("Documents"))
-        try await service.prepareLibrary()
-        try await service.scanLibraryShelf("builtin")
+        try await service.shelf.prepareLibrary()
+        try await service.shelf.scanLibraryShelf("builtin")
         let entries = try await service.libraryEntries(LibraryLocation(shelfID: "builtin"))
         XCTAssertEqual(Set(entries.map(\.relativePath)), ["测试.txt", "卷一"])
         let books = try await service.allLibraryBooks("builtin")
         XCTAssertEqual(Set(books.map(\.relativePath)), ["测试.txt", "卷一/嵌套.txt"])
         for book in books {
-            let staged = try await service.exportLibraryFiles([book])
+            let staged = try await service.shelf.exportLibraryFiles([book])
             defer { staged.finish() }
             XCTAssertEqual(try String(contentsOf: staged.urls[0], encoding: .utf8), text)
         }
@@ -102,11 +102,11 @@ final class FileAccessBoundaryLibraryTrashTests: LibraryTrashFixture {
         for root in [deleted, sibling] {
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         }
-        let id = try await service.registerLibraryShelf(deleted)
+        let id = try await service.shelf.registerLibraryShelf(deleted)
         let bookmark = try XCTUnwrap(core.libraryShelves().first { $0.id == id }).bookmark
         let before = probe.values().count
         do {
-            try await service.scanLibraryShelf(id)
+            try await service.shelf.scanLibraryShelf(id)
             XCTFail("A trashed root is unavailable")
         } catch LibraryFileError.missingShelf {}
         XCTAssertEqual(probe.values().count, before)
@@ -114,8 +114,8 @@ final class FileAccessBoundaryLibraryTrashTests: LibraryTrashFixture {
         XCTAssertEqual(shelf.bookmark, bookmark)
         XCTAssertTrue(
             shelf.error?.contains("重新连接") == true || shelf.error?.contains("reconnect") == true)
-        let other = try await service.registerLibraryShelf(sibling)
-        try await service.scanLibraryShelf(other)
+        let other = try await service.shelf.registerLibraryShelf(sibling)
+        try await service.shelf.scanLibraryShelf(other)
         XCTAssertNil(try core.libraryShelves().first { $0.id == other }?.error)
     }
 }

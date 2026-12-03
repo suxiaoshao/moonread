@@ -77,7 +77,7 @@ extension LibraryModel {
                 guard snapshot.generation == discoveryGeneration, snapshot.revision == discoveryRevision else { return }
                 try await reload()
                 guard snapshot.generation == discoveryGeneration, snapshot.revision == discoveryRevision else { return }
-                let root = await service.cloudDiscoveryRoot()
+                let root = await service.shelf.cloudDiscoveryRoot()
                 guard snapshot.generation == discoveryGeneration, snapshot.revision == discoveryRevision else { return }
                 discoveryRoot = root
                 adoptedDiscoveryRevision = snapshot.revision
@@ -105,11 +105,11 @@ extension LibraryModel {
             throw LibraryFileError.missingShelf
         }
         let generation = discoveryGeneration
-        let root = await service.cloudDiscoveryRoot()
+        let root = await service.shelf.cloudDiscoveryRoot()
         guard generation == discoveryGeneration,
             builtinDiscovery == .ready || builtinDiscovery == .notRequired
         else { throw CancellationError() }
-        let entry = try await service.welcomeStory(expectedRoot: root)
+        let entry = try await service.shelf.welcomeStory(expectedRoot: root)
         guard generation == discoveryGeneration else { throw CancellationError() }
         try await reload()
         return entry
