@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import MoonreadCoreBindings
+import MoonreadDataTypes
 
 /// Rust calls each stream synchronously. Swift owns the handle and its lifetime.
 public final class MetadataFileInput: MetadataInput, @unchecked Sendable {
@@ -63,11 +64,11 @@ public func writeMetadataArchive(stagingDirectory: URL, destination: URL) throws
         for file in try manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: Array(fileType)) {
             let values = try file.resourceValues(forKeys: fileType)
             let name = prefix + file.lastPathComponent
-            guard values.isSymbolicLink != true else { throw ReaderError.MetadataExchange(message: "暂存中含链接") }
+            guard values.isSymbolicLink != true else { throw DataError.metadataExchange(message: "暂存中含链接") }
             if values.isDirectory == true {
                 try members(in: file, prefix: name + "/", into: &names)
             } else {
-                guard values.isRegularFile == true else { throw ReaderError.MetadataExchange(message: "暂存中含非普通文件") }
+                guard values.isRegularFile == true else { throw DataError.metadataExchange(message: "暂存中含非普通文件") }
                 names.append(name)
             }
         }
@@ -149,7 +150,7 @@ public final class MetadataImportDocument: Sendable {
                     format = item.format
                     extracted = url
                 default:
-                    throw ReaderError.MetadataExchange(message: "请选择JSON、JSONL或moonread-metadata文件")
+                    throw DataError.metadataExchange(message: "请选择JSON、JSONL或moonread-metadata文件")
                 }
                 try parseMetadataManifest(input: manifest, format: format, packaged: extracted != nil, sink: sink)
                 if let extracted { try manager.removeItem(at: extracted) }
@@ -207,7 +208,7 @@ public final class MetadataImportDocument: Sendable {
     }
 
     public func bookKeys(after: String?, count: UInt32) throws -> MetadataKeysPage {
-        guard count > 0 else { throw ReaderError.MetadataExchange(message: "分页大小无效") }
+        guard count > 0 else { throw DataError.metadataExchange(message: "分页大小无效") }
         return try database.read { db in
             let keys = try String.fetchAll(
                 db, sql: "SELECT DISTINCT sha FROM records WHERE sha > ? ORDER BY sha LIMIT ?",
@@ -217,7 +218,7 @@ public final class MetadataImportDocument: Sendable {
     }
 
     public func records(sha: String?, cursor: UInt64, count: UInt32) throws -> MetadataRecordPage {
-        guard count > 0, cursor <= Int64.max else { throw ReaderError.InvalidSettings }
+        guard count > 0, cursor <= Int64.max else { throw DataError.invalidValue }
         if let sha { _ = try parseSha256(value: sha) }
         return try database.read { db in
             let select = "SELECT id, payload, source_line, record_index, duplicates FROM records WHERE"
@@ -239,7 +240,7 @@ public final class MetadataImportDocument: Sendable {
     }
 
     public func diagnostics(cursor: UInt64, count: UInt32) throws -> MetadataDiagnosticsPage {
-        guard count > 0, cursor <= Int64.max else { throw ReaderError.InvalidSettings }
+        guard count > 0, cursor <= Int64.max else { throw DataError.invalidValue }
         return try database.read { db in
             let rows = try Row.fetchAll(
                 db, sql: "SELECT id, payload FROM diagnostics WHERE id > ? ORDER BY id LIMIT ?",
@@ -256,7 +257,7 @@ public final class MetadataImportDocument: Sendable {
         try validateMetadataCoverPath(name: path)
         let url = root.appendingPathComponent(path)
         guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
-            throw ReaderError.MetadataExchange(message: "封面文件缺失")
+            throw DataError.metadataExchange(message: "封面文件缺失")
         }
         return url
     }

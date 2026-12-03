@@ -1,6 +1,7 @@
 import Foundation
 import MoonreadCoreBindings
 import MoonreadData
+import MoonreadDataTypes
 import MoonreadReader
 
 enum SourceImportEvent: Sendable {
@@ -131,11 +132,17 @@ final class SourceImportWork: @unchecked Sendable {
                 let state = try? core.importStatus(bookId: control.bookId())
                 // The Swift index records typed failures; presentation localizes them in the current language.
                 if state?.phase != .failed && state?.phase != .paused && state?.phase != .complete {
-                    let failure = error as? ReaderError ?? .Io(message: "\((error as NSError).domain):\((error as NSError).code)")
+                    let failure = Self.importFailure(error)
                     try? core.failImport(control: control, error: failure)
                 }
                 event(.failed)
             }
         }
+    }
+
+    static func importFailure(_ error: any Error) -> ReaderError {
+        if let failure = ReaderError(bridging: error) { return failure }
+        let fallback = error as NSError
+        return .Io(message: "\(fallback.domain):\(fallback.code)")
     }
 }

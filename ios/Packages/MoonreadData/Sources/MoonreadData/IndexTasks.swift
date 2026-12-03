@@ -15,7 +15,7 @@ extension ReaderIndex {
             try Bool.fetchOne(
                 db, sql: "SELECT NOT EXISTS(SELECT 1 FROM main.import_jobs WHERE book_id=? AND phase<>'complete')",
                 arguments: [body.id]) == true
-        else { throw ReaderError.ImportBusy }
+        else { throw DataError.importBusy }
         return body
     }
 
@@ -27,7 +27,7 @@ extension ReaderIndex {
         let frozen = try session.readUsers(lease) { db in
             let body = try IndexedBookBody.fetch(db, id: bookId, scope: self.lease.scope.key)
             let area = range ?? SearchRange(startUtf8: 0, endUtf8: body.bytes)
-            guard area.startUtf8 <= area.endUtf8, area.endUtf8 <= body.bytes else { throw ReaderError.InvalidRange }
+            guard area.startUtf8 <= area.endUtf8, area.endUtf8 <= body.bytes else { throw DataError.invalidRange }
             for offset in [area.startUtf8, area.endUtf8] where offset < body.bytes {
                 let chunk = try IndexedBookBody.chunk(db, id: body.id, at: offset)
                 guard
@@ -35,7 +35,7 @@ extension ReaderIndex {
                         chunk.text.utf8.startIndex,
                         offsetBy: Int(offset - chunk.startUtf8), limitedBy: chunk.text.utf8.endIndex),
                     idx < chunk.text.utf8.endIndex, chunk.text.utf8[idx] & 0b1100_0000 != 0b1000_0000
-                else { throw ReaderError.InvalidRange }
+                else { throw DataError.invalidRange }
             }
             // A match at the start of a scoped search may already be inside
             // a chapter whose heading precedes the search range.
@@ -54,7 +54,7 @@ extension ReaderIndex {
             let body = try IndexedBookBody.fetch(db, id: book, scope: self.lease.scope.key)
             guard frozen.sha.hasPrefix("pending:") || frozen.sha == body.sha, body.bytes >= frozen.bytes,
                 requested.startUtf8 < requested.endUtf8
-            else { throw ReaderError.SourceChanged }
+            else { throw DataError.sourceChanged }
             let chunk = try IndexedBookBody.chunk(db, id: body.id, at: requested.startUtf8)
             let offset = Int(requested.startUtf8 - chunk.startUtf8)
             let end = Int(min(requested.endUtf8, chunk.endUtf8) - chunk.startUtf8)
@@ -66,7 +66,7 @@ extension ReaderIndex {
             while hi > lo && hi < raw.endIndex && raw[hi] & 0b1100_0000 == 0b1000_0000 {
                 hi = raw.index(before: hi)
             }
-            guard hi > lo, let text = String(bytes: raw[lo..<hi], encoding: .utf8) else { throw ReaderError.InvalidRange }
+            guard hi > lo, let text = String(bytes: raw[lo..<hi], encoding: .utf8) else { throw DataError.invalidRange }
             return .init(startUtf8: requested.startUtf8, endUtf8: requested.startUtf8 + UInt64(text.utf8.count), text: text)
         }
     }
@@ -117,7 +117,7 @@ public final class ChapterRebuild: ChapterRebuildJob, @unchecked Sendable {
                 let id = body.id, from = nextChunk
                 let chunks = try index.read { db in try IndexedBookBody.chunks(db, id: id, from: from, limit: 16) }
                 let expected = min(16, body.count - from)
-                guard chunks.count == expected else { throw ReaderError.SourceChanged }
+                guard chunks.count == expected else { throw DataError.sourceChanged }
                 let end = from + UInt32(chunks.count) == body.count
                 let step = try advanceChapterScan(previous: previous, chunks: chunks, eof: end)
                 if stopped {
@@ -126,7 +126,7 @@ public final class ChapterRebuild: ChapterRebuildJob, @unchecked Sendable {
                 }
                 try index.write { db in
                     guard !stopped, try ReaderIndex.completeBody(db, for: body.id, scope: index.lease.scope.key) == body else {
-                        throw ReaderError.SourceChanged
+                        throw DataError.sourceChanged
                     }
                     for c in step.chapters {
                         try db.execute(
@@ -179,11 +179,11 @@ public final class ChapterRebuild: ChapterRebuildJob, @unchecked Sendable {
 
     public func apply() throws {
         try work.withLock {
-            guard !stopped, ticket == nil, nextChunk == body.count else { throw ReaderError.Paused }
+            guard !stopped, ticket == nil, nextChunk == body.count else { throw DataError.paused }
             if applied { return }
             try index.write { db in
                 guard !stopped, try ReaderIndex.completeBody(db, for: body.id, scope: index.lease.scope.key) == body else {
-                    throw ReaderError.SourceChanged
+                    throw DataError.sourceChanged
                 }
                 try db.execute(sql: "DELETE FROM main.import_chapters WHERE book_id=?", arguments: [body.id])
                 try db.execute(

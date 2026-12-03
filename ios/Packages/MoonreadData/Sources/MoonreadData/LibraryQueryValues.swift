@@ -1,5 +1,6 @@
 import GRDB
 import MoonreadCoreBindings
+import MoonreadDataTypes
 
 public struct LibraryQueryFile: Equatable, Sendable, FetchableRecord {
     public let id, shelfID, shelfName, relativePath, parentPath, name: String
@@ -25,7 +26,7 @@ public struct LibraryQueryCover: Equatable, Sendable {
     public let width, height: Int
 
     public func asset() throws -> BookCoverAsset {
-        guard let width = UInt32(exactly: width), let height = UInt32(exactly: height) else { throw ReaderError.InvalidRange }
+        guard let width = UInt32(exactly: width), let height = UInt32(exactly: height) else { throw DataError.invalidRange }
         return .init(id: id, sha256: sha256, extension: fileExtension, width: width, height: height)
     }
 }

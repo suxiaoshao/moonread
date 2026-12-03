@@ -559,7 +559,7 @@ extension ReaderIndex {
     }
 
     static func scalarOffset(_ chunk: TextChunk, at offset: UInt64, forward: Bool) throws -> UInt64 {
-        guard chunk.startUtf8 <= offset, offset <= chunk.endUtf8 else { throw ReaderError.InvalidRange }
+        guard chunk.startUtf8 <= offset, offset <= chunk.endUtf8 else { throw DataError.invalidRange }
         let bytes = chunk.text.utf8
         var cursor = bytes.index(bytes.startIndex, offsetBy: Int(offset - chunk.startUtf8))
         while cursor != bytes.endIndex && bytes[cursor] & 0xc0 == 0x80 {

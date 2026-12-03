@@ -9,7 +9,7 @@ extension ReaderIndex {
     ) throws {
         try session.writeUsers(lease) { db in
             let body = try IndexedBookBody.fetch(db, id: id, scope: lease.scope.key)
-            guard (try? parseSha256(value: body.sha)) != nil else { throw ReaderError.ImportBusy }
+            guard (try? parseSha256(value: body.sha)) != nil else { throw DataError.importBusy }
             try ReaderChapterRead.validateChapterCorrection(db, body: body, offset: offset)
             let value = ChapterValue(
                 content_key: body.sha, offset: offset, title: title.trimmingCharacters(in: .whitespaces), level: level, excluded: excluded)

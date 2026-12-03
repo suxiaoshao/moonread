@@ -556,7 +556,7 @@ public enum UserValueRows {
     private static func localCover(_ db: Database, key: Key, value: String, asset: CoverWrite) throws -> (value: String?, attached: Bool) {
         guard let cover = try JSONDecoder().decode(Cover?.self, from: Data(value.utf8)), cover.id == asset.id,
             DataIdentity.sha(asset.bytes) == cover.sha256
-        else { throw ReaderError.InvalidSettings }
+        else { throw DataError.invalidValue }
         let current = try String.fetchOne(
             db,
             sql: """
@@ -607,12 +607,12 @@ public enum UserValueRows {
             try Task.checkCancellation()
             let plan = write.plan
             _ = try parseSha256(value: plan.sha)
-            guard books.insert(plan.sha).inserted, !plan.values.isEmpty else { throw ReaderError.InvalidSettings }
-            if write.cover != nil, plan.values["metadata/\(plan.sha)/cover"] == nil { throw ReaderError.InvalidSettings }
+            guard books.insert(plan.sha).inserted, !plan.values.isEmpty else { throw DataError.invalidValue }
+            if write.cover != nil, plan.values["metadata/\(plan.sha)/cover"] == nil { throw DataError.invalidValue }
             for (logical, value) in plan.values {
                 let key = try Key(logical)
                 guard key.isMetadata, key.member == plan.sha, keys.insert(key.logical).inserted else {
-                    throw ReaderError.InvalidSettings
+                    throw DataError.invalidValue
                 }
                 if key.kind == .cover, let asset = write.cover {
                     let prepared = try localCover(db, key: key, value: value, asset: asset)

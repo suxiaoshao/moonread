@@ -1,5 +1,6 @@
 import AISDKProvider
 import MoonreadCoreBindings
+import MoonreadDataTypes
 import SwiftData
 import XCTest
 
@@ -40,7 +41,7 @@ import XCTest
             return try await execute(value, .init(toolCallId: UUID().uuidString, messages: [])).resolve()
         } catch let error as AIToolError {
             return AIAgentRuntime.errorResult(error.code, field: error.field, message: error.message)
-        } catch ReaderError.InvalidRange { return AIAgentRuntime.errorResult("invalid_argument") }
+        } catch let error where ReaderError(bridging: error) == .InvalidRange { return AIAgentRuntime.errorResult("invalid_argument") }
 
     }
 

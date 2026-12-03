@@ -391,7 +391,7 @@ public actor AIReadingTools {
             do {
                 value = try await reader.textRange(id, start, end)
                 break
-            } catch ReaderError.InvalidRange {
+            } catch let error where ReaderError(bridging: error) == .InvalidRange {
                 if end == requestedEnd { throw AIToolError("stale_reference", field: "around") }
                 end -= 1
             }

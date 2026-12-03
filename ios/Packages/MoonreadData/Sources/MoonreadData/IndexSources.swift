@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import MoonreadCoreBindings
+import MoonreadDataTypes
 
 /// Source metadata verified inside coordinated access. The earlier scan can
 /// describe a different version at the same path.
@@ -22,7 +23,7 @@ extension ReaderIndex {
     public func saveLibraryShelf(id: String, name: String, bookmark: Data, location: String, builtin: Bool) throws {
         guard !id.isEmpty, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
             builtin == (id == "builtin")
-        else { throw ReaderError.InvalidSettings }
+        else { throw DataError.invalidValue }
         try write { db in
             try db.execute(
                 sql: """
@@ -54,7 +55,7 @@ extension ReaderIndex {
     }
 
     public func removeLibraryShelf(shelfId: String) throws {
-        guard shelfId != "builtin" else { throw ReaderError.InvalidSettings }
+        guard shelfId != "builtin" else { throw DataError.invalidValue }
         try write { try $0.execute(sql: "DELETE FROM main.library_shelves WHERE id=? AND builtin=0", arguments: [shelfId]) }
     }
 
@@ -73,7 +74,7 @@ extension ReaderIndex {
         for item in items {
             try Self.validate(item.relativePath)
             guard seen.insert(Data(item.relativePath.utf8)).inserted, item.size <= UInt64(Int64.max)
-            else { throw ReaderError.InvalidSettings }
+            else { throw DataError.invalidValue }
         }
         try write { db in
             let rows = try Row.fetchAll(
@@ -134,7 +135,7 @@ extension ReaderIndex {
     }
 
     private static func validate(_ path: String, allowRoot: Bool = false) throws {
-        do { try validateRelativePath(path: path, allowRoot: allowRoot) } catch { throw ReaderError.InvalidSettings }
+        do { try validateRelativePath(path: path, allowRoot: allowRoot) } catch { throw DataError.invalidValue }
     }
 
     private static func within(_ path: String, _ root: String) -> Bool {
@@ -164,7 +165,7 @@ extension ReaderIndex {
                     sql: """
                         SELECT id,directory,shelf_id,relative_path,book_id FROM main.library_files WHERE id=?
                         """, arguments: [fileId])
-            else { throw ReaderError.NotFound }
+            else { throw DataError.notFound }
             return Self.location(row)
         }
     }
@@ -239,7 +240,7 @@ extension ReaderIndex {
                 let decoding = try String.fetchOne(
                     db, sql: "SELECT decoding FROM main.library_files WHERE id=? AND directory=0",
                     arguments: [fileId])
-            else { throw ReaderError.NotFound }
+            else { throw DataError.notFound }
             return decoding
         }
     }
@@ -248,7 +249,7 @@ extension ReaderIndex {
         let policy = try normalizeSourceDecoding(decoding: decoding)
         try write { db in
             try db.execute(sql: "UPDATE main.library_files SET decoding=? WHERE id=? AND directory=0", arguments: [policy, fileId])
-            guard db.changesCount == 1 else { throw ReaderError.InvalidSettings }
+            guard db.changesCount == 1 else { throw DataError.invalidValue }
         }
     }
 
@@ -297,7 +298,7 @@ extension ReaderIndex {
             try Self.validate(file.relativePath)
             _ = try parseSha256(value: file.source.rawSha256)
             _ = try normalizeSourceDecoding(decoding: file.source.decoding)
-            guard ids.insert(file.fileId).inserted else { throw ReaderError.InvalidSettings }
+            guard ids.insert(file.fileId).inserted else { throw DataError.invalidValue }
         }
         try write { db in
             for file in files {
@@ -305,7 +306,7 @@ extension ReaderIndex {
                     db, sql: "SELECT book_id FROM main.library_files WHERE id=? AND directory=0", arguments: [file.fileId])
                 var associated: String?
                 if let id = (current?["book_id"] as String?) ?? file.bookId {
-                    do { associated = try IndexedBookBody.fetch(db, id: id, scope: lease.scope.key).id } catch ReaderError.NotFound {
+                    do { associated = try IndexedBookBody.fetch(db, id: id, scope: lease.scope.key).id } catch DataError.notFound {
                         associated = try String.fetchOne(
                             db,
                             sql: """
@@ -330,7 +331,7 @@ extension ReaderIndex {
             try db.execute(
                 sql: "UPDATE main.library_shelves SET bookmark=?,location='icloud',error=NULL WHERE id='builtin'",
                 arguments: [bookmark])
-            guard db.changesCount == 1 else { throw ReaderError.NotFound }
+            guard db.changesCount == 1 else { throw DataError.notFound }
             for (id, source) in origins {
                 try Self.saveImportOrigin(db, id: id, source: source)
             }
@@ -344,7 +345,7 @@ extension ReaderIndex {
                 let source = try Row.fetchOne(
                     db, sql: "SELECT shelf_id,relative_path FROM main.library_files WHERE id=?",
                     arguments: [fileId])
-            else { throw ReaderError.NotFound }
+            else { throw DataError.notFound }
             let old: String = source["relative_path"], shelf: String = source["shelf_id"]
             let prefix = old + "/"
             let rows = try Row.fetchAll(
@@ -420,7 +421,7 @@ extension ReaderIndex {
         key: SourceContentKey, identity: SourceTextIdentity?, bookmark: Data?
     ) throws -> Bool {
         guard try sourceVersionMatches(db, file: file, bookmark: bookmark) else { return false }
-        guard size <= UInt64(Int64.max) else { throw ReaderError.InvalidSettings }
+        guard size <= UInt64(Int64.max) else { throw DataError.invalidValue }
         let policy = key.decoding
         let fileChanged = size != file.size || modified != file.modified || policy != file.decoding || file.needsDownload
         if fileChanged {
@@ -435,7 +436,7 @@ extension ReaderIndex {
             guard identity.rawSha256 == key.rawSha256, identity.sourceBytes == size,
                 identity.utf8Bytes <= UInt64(Int64.max), identity.charCount <= UInt64(Int64.max)
             else {
-                throw ReaderError.InvalidSettings
+                throw DataError.invalidValue
             }
             try db.execute(
                 sql: """

@@ -42,7 +42,7 @@ public enum LibrarySearchRead {
                 parent = nil
                 recursive = true
             case .shelf(let id, let path, let recursive):
-                do { try validateRelativePath(path: path, allowRoot: true) } catch { throw ReaderError.InvalidSettings }
+                do { try validateRelativePath(path: path, allowRoot: true) } catch { throw DataError.invalidValue }
                 shelf = id
                 parent = path
                 self.recursive = recursive
@@ -210,7 +210,7 @@ public enum LibrarySearchRead {
                     folderDescendants: nil, lastRead: 0, modified: 0)
             })
         return try order.map { rank -> LibrarySearchCandidate in
-            guard let row = byID[rank.id] else { throw ReaderError.InvalidSettings }
+            guard let row = byID[rank.id] else { throw DataError.invalidValue }
             let file = row.file
             let key = try row.readingKey.map { try parseReadingKey(value: $0) }
             let resolution =
@@ -254,7 +254,7 @@ public enum LibrarySearchRead {
         let entries = try FolderRead.entries(cards)
         let indexed = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
         let ordered = try found.entries.map { hit -> LibraryEntry in
-            guard let result = indexed[hit.id] else { throw ReaderError.SourceChanged }
+            guard let result = indexed[hit.id] else { throw DataError.sourceChanged }
             return ai ? withAIFields(result, metadata: hit.metadata) : result
         }
         return .init(entries: ordered, unknownCount: found.unknownCount, matches: found.matches)
@@ -328,7 +328,7 @@ extension ReaderIndex {
             let byID = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
             let positioned = Set(match.searchCandidates.lazy.filter(\.hasPosition).map(\.file.id))
             let books = try ids.map { id -> FilteredBookHit in
-                guard let entry = byID[id] else { throw ReaderError.SourceChanged }
+                guard let entry = byID[id] else { throw DataError.sourceChanged }
                 let stored = entry.readingKey.flatMap { statuses[$0] }
                 let formal = entry.readingIdentity?.formalSHA256 != nil
                 let status =

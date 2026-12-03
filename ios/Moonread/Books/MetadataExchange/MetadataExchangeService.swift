@@ -652,7 +652,11 @@ extension AppDataService {
             return String(localized: saved ? "资料已保存，文件未改名：目标名称已存在" : "文件未改名：目标名称已存在", table: "MetadataExchange")
         }
         let changed: Bool
-        if case ReaderError.SourceChanged = error { changed = true } else { changed = (error as? AIToolError)?.code == "stale_reference" }
+        if ReaderError(bridging: error) == .SourceChanged {
+            changed = true
+        } else {
+            changed = (error as? AIToolError)?.code == "stale_reference"
+        }
         if changed { return String(localized: saved ? "资料已保存，文件未改名：原文件已变化" : "文件未改名：原文件已变化", table: "MetadataExchange") }
         return String(localized: saved ? "资料已保存，文件未改名：原文件不可用、无权限或名称无效" : "文件未改名：原文件不可用、无权限或名称无效", table: "MetadataExchange")
     }

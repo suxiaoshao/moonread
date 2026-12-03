@@ -395,7 +395,7 @@ final class LibraryFixedQueryAdapterTests: XCTestCase {
             XCTAssertEqual(id, "loose")
             assertMissingDetails(try index.bookInformation(.file(fileId: "vanished")).resolved().1)
             XCTAssertThrowsError(try index.bookInformation(target, fileID: "vanished").resolved()) { error in
-                guard case ReaderError.NotFound = error else { return XCTFail("Missing explicit source: \(error)") }
+                guard case DataError.notFound = error else { return XCTFail("Missing explicit source: \(error)") }
             }
         }
     }

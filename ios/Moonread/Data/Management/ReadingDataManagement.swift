@@ -54,7 +54,7 @@ extension BackupCoordinator {
             do {
                 switch try parseReadingKey(value: key) {
                 case .pending(let id):
-                    do { value.diagnostics[i].title = try core.importStatus(bookId: id).text.title } catch ReaderError.NotFound
+                    do { value.diagnostics[i].title = try core.importStatus(bookId: id).text.title } catch DataError.notFound
                     { /* The source is no longer available on this device. */  }
                 case .formal:
                     if let source = try core.sourceFilesForSha(sha: key).first {
@@ -100,7 +100,7 @@ extension BackupCoordinator {
             let status = try index.importStatus(bookId: id)
             result.title = status.text.title
             result.phase = status.phase
-        } catch ReaderError.NotFound { return result }
+        } catch DataError.notFound { return result }
         // A completed task can transfer its facts without the original file.
         // Stale or missing source descriptors must not block that attempt.
         if result.phase == .complete { return result }
@@ -115,7 +115,7 @@ extension BackupCoordinator {
                 result.shelfName = shelf.name
                 result.source = file.relativePath
                 rootBookmark = Data(shelf.bookmark)
-            } catch ReaderError.NotFound { return result }
+            } catch DataError.notFound { return result }
         } else {
             rootBookmark = source.rootBookmark
         }

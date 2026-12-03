@@ -24,15 +24,15 @@ public final class ImportControl: @unchecked Sendable {
 
     public func run<T>(_ work: () throws -> T) throws -> T {
         try lock.withLock {
-            guard !stopped else { throw ReaderError.Paused }
-            guard !running else { throw ReaderError.ImportBusy }
+            guard !stopped else { throw DataError.paused }
+            guard !running else { throw DataError.importBusy }
             running = true
         }
         defer { lock.withLock { running = false } }
         return try work()
     }
 
-    public func check() throws { if cancelled { throw ReaderError.Paused } }
+    public func check() throws { if cancelled { throw DataError.paused } }
 }
 
 public enum IndexImport {
@@ -116,7 +116,7 @@ public enum IndexImport {
                     """, arguments: [id, scope]),
             let count = UInt32(exactly: row["chunk_count"] as Int64),
             let bytes = UInt64(exactly: row["byte_count"] as Int64)
-        else { throw ReaderError.NotFound }
+        else { throw DataError.notFound }
         let key = try parseReadingKey(value: row["content_sha256"])
         return ImportText(
             encoding: row["encoding"], id: id, title: row["title"], readingKey: key,
@@ -134,7 +134,7 @@ extension ReaderIndex {
                     SELECT EXISTS(SELECT 1 FROM main.import_jobs WHERE book_id=? AND generation=? AND pending_owner=?
                      AND phase IN ('preparing','importing','finalizing'))
                     """, arguments: [control.id, control.generation, lease.scope.key]) == true
-        else { throw ReaderError.ImportBusy }
+        else { throw DataError.importBusy }
     }
 
     private func createImport(title: String, purpose: String, source: ImportSource? = nil) throws -> ImportControl {
@@ -157,7 +157,7 @@ extension ReaderIndex {
                         try db.execute(
                             sql: "UPDATE main.library_files SET book_id=? WHERE id=? AND directory=0",
                             arguments: [id, fileID])
-                        guard db.changesCount == 1 else { throw ReaderError.NotFound }
+                        guard db.changesCount == 1 else { throw DataError.notFound }
                         try db.execute(
                             sql: """
                                 INSERT INTO main.file_import_draft(file_id,job_id) VALUES(?,?)
@@ -229,7 +229,7 @@ extension ReaderIndex {
 
     public func resumeImport(bookId: String) throws -> ImportControl {
         try withTaskMap { active in
-            guard active[bookId]?.control?.isRunning != true else { throw ReaderError.ImportBusy }
+            guard active[bookId]?.control?.isRunning != true else { throw DataError.importBusy }
             let value = try write { db -> Int64 in
                 try db.execute(
                     sql: """
@@ -239,7 +239,7 @@ extension ReaderIndex {
                 guard db.changesCount == 1,
                     let generation = try Int64.fetchOne(
                         db, sql: "SELECT generation FROM main.import_jobs WHERE book_id=?", arguments: [bookId])
-                else { throw ReaderError.ImportBusy }
+                else { throw DataError.importBusy }
                 return generation
             }
             let control = ImportControl(id: bookId, generation: value, lease: lease)
@@ -301,7 +301,7 @@ extension ReaderIndex {
         case "paused":
             preparation = .paused(detail: (row?["error"] as String?) == nil ? .unknown : .interrupted)
         case nil, "complete": preparation = .complete
-        default: throw ReaderError.InvalidSettings
+        default: throw DataError.invalidValue
         }
         return preparation
     }
@@ -312,7 +312,7 @@ extension ReaderIndex {
                 try Int64.fetchOne(
                     db, sql: "SELECT source_size FROM main.import_jobs WHERE book_id=? AND pending_owner=?",
                     arguments: [bookId, self.lease.scope.key]) ?? 0
-            guard let count = UInt64(exactly: bytes) else { throw ReaderError.InvalidRange }
+            guard let count = UInt64(exactly: bytes) else { throw DataError.invalidRange }
             return count
         }
     }
@@ -352,7 +352,7 @@ extension ReaderIndex {
             let existing = try Row.fetchOne(
                 db, sql: "SELECT expected_raw_sha256,decoding FROM main.import_jobs WHERE book_id=?", arguments: [control.id])
             let raw = existing?["expected_raw_sha256"] as String?, prior = existing?["decoding"] as String?
-            guard raw == nil || raw == key.rawSha256, prior == nil || prior == policy else { throw ReaderError.SourceChanged }
+            guard raw == nil || raw == key.rawSha256, prior == nil || prior == policy else { throw DataError.sourceChanged }
             try db.execute(
                 sql: "UPDATE main.import_jobs SET expected_raw_sha256=?,decoding=? WHERE book_id=?",
                 arguments: [key.rawSha256, policy, control.id])
@@ -368,7 +368,7 @@ extension ReaderIndex {
             do {
                 return try IndexInput.file(filePath) { file in
                     let size = try file.seekToEnd()
-                    guard let count = Int64(exactly: size) else { throw ReaderError.TextCapacityExceeded }
+                    guard let count = Int64(exactly: size) else { throw DataError.textCapacityExceeded }
                     try file.seek(toOffset: 0)
                     return try decodeImport(
                         control: control, expectedRawSha: expectedRawSha256, policy: encodingOverride ?? "auto",
@@ -381,12 +381,15 @@ extension ReaderIndex {
             } catch {
                 // The only copy of the Rust state has left scope. A later
                 // resume must allocate a new decoder and verify the prefix.
-                let failure: ReaderError =
-                    control.cancelled ? .Paused : (error as? ReaderError ?? .Storage(message: String(describing: type(of: error))))
+                let failure = Self.streamImportFailure(error, cancelled: control.cancelled)
                 try? failImport(control: control, error: failure)
                 throw failure
             }
         }
+    }
+
+    static func streamImportFailure(_ error: any Error, cancelled: Bool) -> ReaderError {
+        cancelled ? .Paused : (ReaderError(bridging: error) ?? .Storage(message: String(describing: type(of: error))))
     }
 
     /// Owns read position, redo, expected digest and commit order; accepts a
@@ -431,7 +434,7 @@ extension ReaderIndex {
                         try IndexedBookBody.chunks(db, id: control.id, from: start, limit: needed - (start - from))
                     }
                 }
-                guard replay.count == needed else { throw ReaderError.SourceChanged }
+                guard replay.count == needed else { throw DataError.sourceChanged }
             } else if !replay.isEmpty {
                 replay = []
             }
@@ -441,7 +444,7 @@ extension ReaderIndex {
             if let identity = step.identity {
                 guard identity.rawSha256 == expectedRawSha,
                     identity.sourceBytes == UInt64(exactly: sourceBytes)
-                else { throw ReaderError.SourceChanged }
+                else { throw DataError.sourceChanged }
             }
             // This writer commits each productive step today. A bounded
             // batch may keep intermediate successors private; only committed
@@ -454,7 +457,7 @@ extension ReaderIndex {
                 }
             }
             if let identity = step.identity { return identity }
-            guard let next = step.next else { throw ReaderError.InvalidSettings }
+            guard let next = step.next else { throw DataError.invalidValue }
             state = next
             requestedReplay = step.nextReplayChunk
         }
@@ -506,7 +509,7 @@ extension ReaderIndex {
     }
 
     public func failImport(control: ImportControl, error: ReaderError) throws {
-        guard control.lease == lease else { throw ReaderError.ImportBusy }
+        guard control.lease == lease else { throw DataError.importBusy }
         try withTaskMap { active in
             guard active[control.id]?.control === control else { return }
             let paused = control.cancelled || error == .Paused
@@ -535,7 +538,7 @@ extension ReaderIndex {
                           ON j.expected_raw_sha256=s.raw_sha256 AND j.decoding=s.decoding
                           WHERE j.book_id=? AND s.book_id=?)
                         """, arguments: [control.id, target.id]) == true
-            else { throw ReaderError.SourceChanged }
+            else { throw DataError.sourceChanged }
             let sourceIndexChanged = try publishOpenedSource(db, control: control, contentSHA: target.sha, source: source, identity: nil)
             try db.execute(
                 sql: "UPDATE main.import_jobs SET canonical_id=?,phase='complete',has_text=1 WHERE book_id=?",
@@ -561,7 +564,7 @@ extension ReaderIndex {
                     sql: """
                         SELECT final_sha FROM main.import_jobs WHERE book_id=? AND phase='finalizing'
                         """, arguments: [control.id])
-            else { throw ReaderError.ImportBusy }
+            else { throw DataError.importBusy }
             let canonical =
                 try String.fetchOne(db, sql: "SELECT id FROM main.books WHERE content_sha256=?", arguments: [hash]) ?? control.id
             if canonical == control.id {
@@ -598,7 +601,7 @@ extension ReaderIndex {
         else { return false }
         let exactIdentity: SourceTextIdentity?
         if let identity {
-            guard identity.contentSha256 == contentSHA else { throw ReaderError.SourceChanged }
+            guard identity.contentSha256 == contentSHA else { throw DataError.sourceChanged }
             exactIdentity = identity
         } else {
             exactIdentity = try Row.fetchOne(
@@ -635,7 +638,7 @@ extension ReaderIndex {
     }
 
     public func discardRestorationImport(control: ImportControl) throws {
-        guard control.lease == lease, !control.isRunning else { throw ReaderError.ImportBusy }
+        guard control.lease == lease, !control.isRunning else { throw DataError.importBusy }
         try write { db in
             try db.execute(
                 sql: """

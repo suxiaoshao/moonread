@@ -33,7 +33,7 @@ public enum RecentReadingRead {
         let key: String = row["book_key"]
         _ = try parseReadingKey(value: key)
         let offset: String = row["position"]
-        guard let position = UInt64(offset) else { throw ReaderError.InvalidRange }
+        guard let position = UInt64(offset) else { throw DataError.invalidRange }
         let cover: LibraryQueryCover? =
             if let id: String = row["cover_id"], let sha: String = row["cover_sha"],
                 let ext: String = row["cover_format"], let width: Int = row["cover_width"], let height: Int = row["cover_height"]
