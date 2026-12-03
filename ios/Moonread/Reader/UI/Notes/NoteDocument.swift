@@ -8,7 +8,7 @@ import MoonreadReader
 import SwiftUI
 import UIKit
 
-extension AppDataService {
+extension ReaderDataCoordinator {
     func noteCandidates(_ id: String) async throws -> NoteCandidates { try await annotationSnapshot(id) }
     func deleteNoteSelection(_ id: String, expected: NoteCandidates, ids: Set<String>) async throws {
         try await deleteSelectedAnnotations(id, expected: expected, ids: ids)

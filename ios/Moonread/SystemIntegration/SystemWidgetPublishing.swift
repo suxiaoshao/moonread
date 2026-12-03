@@ -64,11 +64,13 @@ extension SystemReadingSnapshotFile {
     }
 }
 
-extension AppDataService {
+extension SystemPublicationCoordinator {
     func systemDerivedCover(_ cover: BookCoverAsset) async -> SystemReadingDerivedCover? {
         for pixels in [384, 274, 192] {
             guard !Task.isCancelled else { return nil }
-            guard let image = try? await coverImage(cover, pixels: pixels, exactSize: true), let cgImage = image.cgImage else { continue }
+            guard let image = try? await metadata.coverImage(cover, pixels: pixels, exactSize: true),
+                let cgImage = image.cgImage
+            else { continue }
             let value = await Task.detached(executorPreference: BlockingWork.background, priority: .utility) {
                 SystemReadingDerivedCover.encode(cgImage, sha: cover.sha256, pixels: pixels)
             }.value
@@ -79,7 +81,9 @@ extension AppDataService {
     /// Configuration lookup is independent of publication: a slow/failed system
     /// request cannot prevent the App from publishing a usable catalogue.
     func refreshSystemWidgetConfigurations() {
-        guard libraryDirectoryOverride == nil, testSession == nil, let scope = systemPublication.catalog?.scope else { return }
+        guard libraryDirectoryOverride == nil, launchEnvironment.uiTestSession == nil, let scope = systemPublication.catalog?.scope else {
+            return
+        }
         Task { [weak self] in
             let ids: [String]? = await Self.configuredSystemWidgetBooks()
             guard let ids else { return }
@@ -118,7 +122,7 @@ extension AppDataService {
     }
 
     func requestSystemStatisticsWidgetReload(scope: String) {
-        guard libraryDirectoryOverride == nil, testSession == nil else { return }
+        guard libraryDirectoryOverride == nil, launchEnvironment.uiTestSession == nil else { return }
         Task { @MainActor [weak self] in
             guard await self?.systemStatisticsScopeIsCurrent(scope) == true else { return }
             WidgetCenter.shared.reloadTimelines(ofKind: SystemReadingWidgetModel.statisticsKind)
@@ -127,7 +131,7 @@ extension AppDataService {
 
     private func systemStatisticsScopeIsCurrent(_ scope: String) -> Bool { systemPublication.catalog?.scope == scope }
     func systemWidgetAppearance() async -> SystemReadingSnapshot.Appearance? {
-        guard let value = try? await themes() else { return nil }
+        guard let value = try? await reads.facade.requireService().themeData.themes() else { return nil }
         let preferredDark: Bool? =
             switch value.preferences.appMode {
             case .system: nil
@@ -154,7 +158,7 @@ extension AppDataService {
         try Task.checkCancellation()
         let today = StatisticsDates.day(now, calendar: calendar)
         let until = calendar.dateInterval(of: .day, for: now)?.end ?? now
-        let enabled = statisticsPreferences().enabled
+        let enabled = try await reads.facade.requireService().reader.statisticsPreferences().enabled
         func result(_ status: String, summary: StatisticsWidgetSummary? = nil) -> SystemReadingSnapshot.Statistics {
             .init(
                 status: status, generatedAt: now, localDay: today, validUntil: until,
@@ -166,7 +170,7 @@ extension AppDataService {
         }
         do {
             let week = StatisticsDates.systemReadingBounds(week: true, now: now, calendar: calendar)
-            guard let summary = try await fixedWidgetStatistics(today: today, weekStart: week.lowerBound) else {
+            guard let summary = try await reads.fixedWidgetStatistics(today: today, weekStart: week.lowerBound) else {
                 return result("incomplete")
             }
             return result(!enabled && !summary.hasReadingHistory ? "notEnabled" : "ready", summary: summary)

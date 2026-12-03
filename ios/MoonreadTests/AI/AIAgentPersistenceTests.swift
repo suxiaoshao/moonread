@@ -216,12 +216,12 @@ final class AIAgentPersistenceBookAITests: BookAIFixture {
             attachment: .init(
                 kind: .image, origin: "fixture", title: "Image", attachmentRef: asset.attachment.id),
             staged: asset)
-        let base = try await reader.details(sha: book.fixtureSHA256).metadata
-        let cover = try await reader.makeCover(asset.bytes)
+        let base = try await reader.metadata.details(sha: book.fixtureSHA256).metadata
+        let cover = try await reader.metadata.makeCover(asset.bytes)
         var applied = base
         applied.author = "Saved author"
         applied.cover = cover
-        try await reader.saveMetadata(base: base, edited: applied)
+        try await reader.metadata.saveMetadata(base: base, edited: applied)
         try await service.deleteSession(session.id)
         XCTAssertNil(service.conversation(session.id))
         do {
@@ -232,11 +232,11 @@ final class AIAgentPersistenceBookAITests: BookAIFixture {
             _ = try await repository.assetBytes(asset.attachment.id, sessionID: session.id)
             XCTFail("Deleted session asset remains readable")
         } catch {}
-        let current = try await reader.details(sha: book.fixtureSHA256).metadata
+        let current = try await reader.metadata.details(sha: book.fixtureSHA256).metadata
         XCTAssertEqual(current.author, "Saved author")
         let savedCover = try XCTUnwrap(current.cover)
         XCTAssertEqual(savedCover.sha256, cover.sha256)
-        let appliedBytes = try await reader.coverBytes(savedCover)
+        let appliedBytes = try await reader.metadata.coverBytes(savedCover)
         XCTAssertFalse(
             appliedBytes.isEmpty, "Deleting the AI session does not remove the independent business cover"
         )

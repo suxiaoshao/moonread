@@ -9,7 +9,7 @@ extension Notification.Name {
     static let statisticsChanged = Notification.Name("Moonread.statisticsChanged")
 }
 
-extension AppDataService {
+extension ReaderDataCoordinator {
     func statisticsPreferences() -> StatisticsPreferences {
         ReaderOpenDiagnostics.background("statisticsPreferences.actor.begin")
         defer { ReaderOpenDiagnostics.background("statisticsPreferences.actor.return") }
@@ -25,7 +25,7 @@ extension AppDataService {
         await acquireUserDataOperation()
         defer { releaseUserDataOperation() }
         try Task.checkCancellation()
-        let index = try relationalUserIndex()
+        let index = try await relationalUserIndex()
         guard lease.writeAdmission == index.lease else { throw CancellationError() }
         let owner = try index.session.readingInstallationID()
         try index.session.prepareReadingHistory(index.lease, owner: owner)
@@ -43,7 +43,7 @@ extension AppDataService {
         defer { releaseUserDataOperation() }
         try Task.checkCancellation()
         let preferences = statisticsPreferences()
-        let index = try relationalUserIndex()
+        let index = try await relationalUserIndex()
         let keys = try index.writeReadingSegments([batch], owner: index.session.readingInstallationID()) {
             segmentAdmission($0, index: index, preferences: preferences)
         }
@@ -55,12 +55,12 @@ extension AppDataService {
         // Synthetic released-history fixtures only. Production records segments.
         func saveReading(_ slices: [ReadingSlice], generation: UInt64, admission offered: DataSessionLease? = nil) async throws {
             guard !slices.isEmpty else { return }
-            let admission = try offered ?? indexStore().lease
+            let admission = try await lease(for: offered)
             await acquireUserDataOperation()
             defer { releaseUserDataOperation() }
             try Task.checkCancellation()
             let preferences = statisticsPreferences()
-            let index = try relationalUserIndex()
+            let index = try await relationalUserIndex()
             guard preferences.enabled, generation == preferences.generation, admission == index.lease else { return }
             let keys = try index.writeReadingFacts(slices, device: userDevice)
             guard !keys.isEmpty else { return }
@@ -73,7 +73,7 @@ extension AppDataService {
 
     private func changeReadingCapture(enabled: Bool? = nil, clear: (String?, String?)? = nil) async throws {
         let configuration = userCloudConfigurationRevision
-        let handoff = try await ReadingActivityRecorder.pauseForMutation(service: reader)
+        let handoff = try await ReadingActivityRecorder.pauseForMutation(service: self)
         do {
             await acquireUserDataOperation()
             let next: StatisticsPreferences
@@ -82,7 +82,7 @@ extension AppDataService {
                 try Task.checkCancellation()
                 guard configuration == userCloudConfigurationRevision else { throw CancellationError() }
                 let previous = statisticsPreferences()
-                let index = try relationalUserIndex(), owner = try index.session.readingInstallationID()
+                let index = try await relationalUserIndex(), owner = try index.session.readingInstallationID()
                 if let (book, sessionID) = clear {
                     try index.clearReadingHistory(
                         book: book, session: sessionID,
@@ -98,7 +98,7 @@ extension AppDataService {
                 next = .init(enabled: enabled ?? previous.enabled, generation: previous.generation + 1)
                 sourceDefaults.set(next.enabled, forKey: "Moonread.statisticsEnabled")
                 sourceDefaults.set(Int(next.generation), forKey: "Moonread.statisticsGeneration")
-                scheduleSystemWidgetStatistics(immediate: true)
+                await facade.service?.publication.scheduleSystemWidgetStatistics(immediate: true)
                 NotificationCenter.default.post(name: .statisticsPreferencesChanged, object: nil)
                 NotificationCenter.default.post(name: .statisticsChanged, object: nil)
             }
@@ -116,7 +116,7 @@ extension AppDataService {
         func createStatisticsFixture(bookID: String? = nil) async throws {
             guard testSession != nil else { return }
             let core = try indexStore(), now = Date()
-            guard try await statistics(first: 0, last: 100_000).books.isEmpty else { return }
+            guard try await scopedReads.statistics(first: 0, last: 100_000).books.isEmpty else { return }
             let entries = try core.sourceFiles(shelfId: "builtin").filter { $0.bookId != nil && (bookID == nil || $0.bookId == bookID) }
                 .prefix(3)
             for (index, entry) in entries.enumerated() {
@@ -135,7 +135,7 @@ extension AppDataService {
                         point.monotonicMs = UInt64(minute * 60_000)
                         point.unixMs = Int64(start.timeIntervalSince1970 * 1000) + Int64(minute * 60_000)
                         point.readable = minute != count
-                        try await saveReading(clock.update(moment: point), generation: statisticsPreferences().generation)
+                        try await reader.saveReading(clock.update(moment: point), generation: reader.statisticsPreferences().generation)
                     }
                 }
             }

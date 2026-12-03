@@ -43,10 +43,10 @@ import XCTest
             for fixture in [sourceRows, targetRows] { try? fixture.index.session.close() }
             for root in [sourceRoot, targetRoot] { try? FileManager.default.removeItem(at: root) }
         }
-        try await source.savePosition(bookID: book.id, offset: 12)
-        let edit = try await source.prepareAnnotation(book.id, start: 0, end: 8)
-        _ = try await source.saveNote(edit, text: "Saved note")
-        try await source.saveReading(
+        try await source.reader.savePosition(bookID: book.id, offset: 12)
+        let edit = try await source.reader.prepareAnnotation(book.id, start: 0, end: 8)
+        _ = try await source.reader.saveNote(edit, text: "Saved note")
+        try await source.reader.saveReading(
             [
                 .init(
                     id: "original-fact", sessionId: "session", visitId: "visit", bookId: book.id,
@@ -98,7 +98,7 @@ import XCTest
         XCTAssertEqual(repeatReview.same, 1)
         task.confirm()
         guard case .unchanged = task.phase else { return XCTFail("No-write results cannot start an import") }
-        let restored = try await target.details(sha: book.fixtureSHA256)
+        let restored = try await target.metadata.details(sha: book.fixtureSHA256)
         XCTAssertEqual(restored.body?.book.positionUtf8, 12)
         let heads = try targetRows.annotationHeads(book.fixtureSHA256)
         XCTAssertEqual(heads.values.flatMap { $0 }.compactMap { $0.content?.note }, ["Saved note"])
@@ -125,9 +125,9 @@ import XCTest
             try UserValueRows.merge(db, key: unchangedAuthor, head: unchanged, device: "fixture")
         }
         try sourceRows.seedPosition(sha, offset: 12, time: 20, token: "restored-position")
-        let edit = try await source.prepareAnnotation(book.id, start: 0, end: 8)
-        _ = try await source.saveNote(edit, text: "Restored note")
-        let bookmarked = try await source.toggleBookmark(book.id, at: 12)
+        let edit = try await source.reader.prepareAnnotation(book.id, start: 0, end: 8)
+        _ = try await source.reader.saveNote(edit, text: "Restored note")
+        let bookmarked = try await source.reader.toggleBookmark(book.id, at: 12)
         XCTAssertTrue(bookmarked)
         let annotations = try sourceRows.annotationRecordIDs()
         let archive = try await source.backup.exportReadingData()
@@ -286,7 +286,7 @@ import XCTest
                 visitId: "new", startedMs: started + 2_000, endedMs: started + 3_000, localDay: 20000,
                 utcOffsetSeconds: 0, preview: false, revision: 1, durationMs: 1_000, sealed: true),
             firstExposureStart: 0, exposuresText: #"[{"start_utf8":0,"end_utf8":8,"duration_ms":1000}]"#)
-        try await source.saveReading(
+        try await source.reader.saveReading(
             [
                 .init(
                     id: factID, sessionId: "legacy", visitId: "legacy", bookId: book.id,
@@ -434,14 +434,14 @@ import XCTest
             UIColor.blue.setFill()
             context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
         }
-        let draft = try await source.makeCover(XCTUnwrap(image.pngData()))
-        let base = try await source.details(sha: sha).metadata
+        let draft = try await source.metadata.makeCover(XCTUnwrap(image.pngData()))
+        let base = try await source.metadata.details(sha: sha).metadata
         var edited = base
         edited.cover = draft
-        try await source.saveMetadata(base: base, edited: edited)
-        let committed = try await source.details(sha: sha).metadata
+        try await source.metadata.saveMetadata(base: base, edited: edited)
+        let committed = try await source.metadata.details(sha: sha).metadata
         let cover = try XCTUnwrap(committed.cover)
-        let bytes = try await source.coverBytes(cover)
+        let bytes = try await source.metadata.coverBytes(cover)
         try sourceRows.seedPosition(sha, offset: 4, time: 10, token: "old")
         try targetRows.seedPosition(sha, offset: 8, time: 20, token: "new")
         let archive = try await source.backup.exportReadingData()
@@ -463,7 +463,7 @@ import XCTest
             ])
         XCTAssertFalse(review.review.hasGlobalChanges)
         try await target.backup.importReadingBackup(review)
-        let restored = try await target.coverBytes(cover)
+        let restored = try await target.metadata.coverBytes(cover)
         XCTAssertEqual(restored, bytes)
         let again = try await target.backup.previewReadingBackup(staged)
         XCTAssertFalse(again.review.needsRestore)
@@ -591,26 +591,26 @@ import XCTest
             try? rows.index.session.close()
             try? FileManager.default.removeItem(at: root)
         }
-        try await service.savePosition(bookID: book.id, offset: 12)
+        try await service.reader.savePosition(bookID: book.id, offset: 12)
         let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 12)).pngData {
             UIColor.blue.setFill()
             $0.fill(CGRect(x: 0, y: 0, width: 8, height: 12))
         }
-        let draft = try await service.makeCover(image)
+        let draft = try await service.metadata.makeCover(image)
         let sha = book.fixtureSHA256
-        let base = try await service.details(sha: sha).metadata
+        let base = try await service.metadata.details(sha: sha).metadata
         var edited = base
         edited.cover = draft
-        try await service.saveMetadata(base: base, edited: edited)
-        let committed = try await service.details(sha: sha).metadata
+        try await service.metadata.saveMetadata(base: base, edited: edited)
+        let committed = try await service.metadata.details(sha: sha).metadata
         let cover = try XCTUnwrap(committed.cover)
-        let bytes = try await service.coverBytes(cover)
+        let bytes = try await service.metadata.coverBytes(cover)
         let sibling = String(repeating: "a", count: 64)
         let reference = UserValueRows.Cover(
             id: cover.id, sha256: cover.sha256, format: cover.extension,
             width: cover.width, height: cover.height)
         try rows.seedValue("metadata/\(sibling)/cover", value: UserSyncJSON.encode(reference))
-        var reading: ReadingLease? = try await service.openReading(book.id)
+        var reading: ReadingLease? = try await service.reader.openReading(book.id)
         do {
             _ = try await service.backup.deleteReadingData([book.fixtureSHA256])
             XCTFail("Do not delete data while a reader owns the book")
@@ -620,7 +620,7 @@ import XCTest
         try await service.waitForReadingIdle()
         _ = try await service.backup.deleteReadingData([book.fixtureSHA256])
         XCTAssertNil(try rows.positionToken(sha))
-        let retained = try await service.details(sha: sibling)
+        let retained = try await service.metadata.details(sha: sibling)
         XCTAssertEqual(retained.metadata.cover, cover)
         XCTAssertEqual(try rows.coverBytes(id: cover.id, sha: cover.sha256), bytes)
     }

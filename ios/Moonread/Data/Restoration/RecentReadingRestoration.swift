@@ -3,6 +3,7 @@ import Foundation
 import MoonreadCoreBindings
 import MoonreadData
 import MoonreadLibrary
+import Synchronization
 
 extension SourceFileSnapshot {
     var name: String { (relativePath as NSString).lastPathComponent }
@@ -72,18 +73,19 @@ final class RecentRestorationWork: @unchecked Sendable {
     private let mayDownload: Bool
     private let read = SourceDecodingRead()
     private let lane = BlockingWork.serial("moonread.restoration", qos: .utility)
-    private let service: AppDataService
+    private let imports: ImportCoordinator
     private let lock = NSLock()
     private var cancelled = false
     private var control: ImportControl?
 
-    init(core: ReaderIndex, candidate: RecentRestorationPolicy.Candidate, contentKey: String, mayDownload: Bool, service: AppDataService) {
+    init(core: ReaderIndex, candidate: RecentRestorationPolicy.Candidate, contentKey: String, mayDownload: Bool, imports: ImportCoordinator)
+    {
         self.core = core
         self.candidate = candidate
         self.contentKey = contentKey
         fileID = candidate.file.id
         self.mayDownload = mayDownload
-        self.service = service
+        self.imports = imports
     }
     var isCancelled: Bool { lock.withLock { cancelled } }
     func cancel() {
@@ -116,7 +118,7 @@ final class RecentRestorationWork: @unchecked Sendable {
         }
         let raw = try await read.hash(at: file)
         guard raw.size == candidate.file.size, raw.modifiedMilliseconds == candidate.file.modified else { throw ReaderError.SourceChanged }
-        let decoding = try await service.prepareSourceDecoding(raw: raw)
+        let decoding = try await imports.prepareSourceDecoding(raw: raw)
         let identity = try await read.identify(at: file, raw: raw, decoding: decoding)
         guard identity.contentSha256 == contentKey else { throw ReaderError.NotFound }
         return try await read.coordinate(at: file) { [self] url in
@@ -177,61 +179,126 @@ final class RecentRestorationWork: @unchecked Sendable {
     }
 }
 
-extension AppDataService {
-    func positionSourceHint(_ id: String) -> PositionSourceHint? {
-        guard let fileID = readingWork.sourceFileID(for: id), let file = try? indexStore().sourceFileSnapshots(fileId: fileID).first,
-            let shelf = try? libraryShelf(file.shelfId)
-        else { return nil }
-        let kind: PositionSourceHint.Kind = shelf.builtin ? (shelf.location == "icloud" ? .managedICloud : .managedLocal) : .external
-        let actual = (try? indexStore().importSourceByteCount(bookId: id)) ?? 0
-        let size = actual > 0 ? actual : file.size
-        return PositionSourceHint(
-            source_kind: kind, relative_path: file.relativePath, file_name: file.name, byte_size: size > 0 ? size : nil,
-            decoding: file.decoding)
+extension Notification.Name { static let recentReadingRestored = Notification.Name("Moonread.recentReadingRestored") }
+
+/// Synchronous invalidation shared by launch, open and deletion.
+final class RestorationHandle: Sendable {
+    private struct State {
+        var generation = UUID()
+        var work: RecentRestorationWork?
+        var task: Task<Void, Never>?
+    }
+    private let state = Mutex(State())
+
+    var generation: UUID { state.withLock { $0.generation } }
+
+    #if DEBUG
+        var workCancelled: Bool { state.withLock { $0.work }?.isCancelled == true }
+    #endif
+
+    func setTask(_ task: Task<Void, Never>?) { state.withLock { $0.task = task } }
+
+    func setWork(_ work: RecentRestorationWork) { state.withLock { $0.work = work } }
+    func clearWork() { state.withLock { $0.work = nil } }
+
+    func cancel() {
+        let (work, task) = state.withLock {
+            $0.generation = UUID()
+            return ($0.work, $0.task)
+        }
+        work?.cancel()
+        task?.cancel()
+    }
+
+    func cancelCurrentWork() { state.withLock { $0.work }?.cancel() }
+
+    func cancel(fileID: String) {
+        let work = state.withLock { $0.work?.fileID == fileID ? $0.work : nil }
+        work?.cancel()
     }
 }
 
-extension Notification.Name { static let recentReadingRestored = Notification.Name("Moonread.recentReadingRestored") }
+actor RestorationScheduler {
+    private nonisolated let executor = BlockingActorExecutor("moonread.data.restoration", qos: .utility)
+    nonisolated var unownedExecutor: UnownedSerialExecutor { executor.asUnownedSerialExecutor() }
 
-extension AppDataService {
-    func scheduleRecentRestoration(retry: Bool = false) {
-        if retry { recentRestorationAttempts.removeAll() }
-        recentRestorationRequested = true
-        guard recentRestorationActive, recentRestorationTask == nil else { return }
-        recentRestorationTask = Task { [weak self] in
-            guard let self else { return }
-            await self.runRecentRestoration()
+    private let reads: ScopedReads
+    private let imports: ImportCoordinator
+    private let readerGate: ReadingWorkGate
+    private let handle: RestorationHandle
+    private var task: Task<Void, Never>?
+    private var requested = false
+    private var attempts: [String: String] = [:]
+    private var beforeRead: (@Sendable (String) async -> Void)?
+    private var beforeCommit: (@Sendable () async -> Void)?
+
+    init(reads: ScopedReads, imports: ImportCoordinator, readerGate: ReadingWorkGate, handle: RestorationHandle) {
+        self.reads = reads
+        self.imports = imports
+        self.readerGate = readerGate
+        self.handle = handle
+    }
+
+    private var active: Bool {
+        #if DEBUG
+            if let fixtureActive, !fixtureActive { return false }
+        #endif
+        return imports.appActive && !reads.scope.changing
+    }
+
+    nonisolated func requestSchedule() { Task { await schedule() } }
+
+    func schedule(retry: Bool = false) {
+        if retry { attempts.removeAll() }
+        requested = true
+        guard active, task == nil else { return }
+        let next = Task { [weak self] in await self?.run() ?? () }
+        task = next
+        handle.setTask(next)
+    }
+
+    func resetAttempts() { attempts.removeAll() }
+    func waitIdle() async { await task?.value }
+
+    #if DEBUG
+        private var fixtureActive: Bool?
+
+        func setFixtureHooks(
+            active: Bool, beforeRead: (@Sendable (String) async -> Void)? = nil,
+            beforeCommit: (@Sendable () async -> Void)? = nil
+        ) {
+            fixtureActive = active
+            self.beforeRead = beforeRead
+            self.beforeCommit = beforeCommit
         }
-    }
-    func cancelRecentRestoration() {
-        recentRestorationGeneration = UUID()
-        recentRestorationWork?.cancel()
-        recentRestorationTask?.cancel()
-    }
-    func waitForRecentRestoration() async { await recentRestorationTask?.value }
-    private func runRecentRestoration() async {
+
+        func stopFixtureFollowUp() { requested = false }
+    #endif
+
+    private func run() async {
         defer {
-            recentRestorationWork = nil
-            recentRestorationTask = nil
-            if recentRestorationRequested && recentRestorationActive { scheduleRecentRestoration() }
+            handle.clearWork()
+            task = nil
+            handle.setTask(nil)
+            if requested && active { schedule() }
         }
         repeat {
-            recentRestorationRequested = false
+            requested = false
             do { try await restoreRecentReadingPass() } catch
             { /* Missing/unsupported records and files stay untouched; only metadata changes or explicit refresh retry. */  }
-        } while recentRestorationRequested && recentRestorationActive && !Task.isCancelled
+        } while requested && active && !Task.isCancelled
     }
-    private func restorationCandidates() throws -> [RecentRestorationPolicy.Candidate] {
-        let core = try indexStore()
-        let roots = Dictionary(uniqueKeysWithValues: try shelves().filter { $0.error == nil }.map { ($0.id, $0) })
+
+    private func restorationCandidates(_ core: ReaderIndex) throws -> [RecentRestorationPolicy.Candidate] {
+        let roots = Dictionary(uniqueKeysWithValues: try core.libraryShelves().filter { $0.error == nil }.map { ($0.id, $0) })
         return try core.sourceFileSnapshots(fileId: nil).compactMap { file in
             guard let shelf = roots[file.shelfId] else { return nil }
             return RecentRestorationPolicy.Candidate(file: file, shelf: shelf)
         }
     }
-    private func restorationCandidate(_ id: String) throws -> RecentRestorationPolicy.Candidate? {
-        guard let file = try indexStore().sourceFileSnapshots(fileId: id).first,
-            let shelf = try shelves().first(where: { $0.id == file.shelfId && $0.error == nil })
+    private func restorationCandidate(_ id: String, index: ReaderIndex) throws -> RecentRestorationPolicy.Candidate? {
+        guard let file = try index.sourceFileSnapshots(fileId: id).first,
+            let shelf = try index.libraryShelves().first(where: { $0.id == file.shelfId && $0.error == nil })
         else { return nil }
         return .init(file: file, shelf: shelf)
     }
@@ -267,83 +334,101 @@ extension AppDataService {
         return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
     private func restoreRecentReadingPass() async throws {
-        let core = try relationalUserIndex()
-        let generation = recentRestorationGeneration
+        let service = try reads.facade.requireService()
+        let admission = try await reads.admission()
+        let core = admission.index
+        let generation = handle.generation
         let limit = RecentRestorationPolicy.recentKeyLimit
-        let decodings = try currentSourceDecodings()
+        let decodings = try core.sourceDecodings()
         let positions = try core.recentRestorationPositions(limit: limit)
         func stillSelected(_ position: ReadingPositionRows.RestorationPosition) throws -> Bool {
             try core.recentRestorationPositions(limit: limit).contains(position)
         }
         let keys = Set(positions.map(\.contentKey))
-        recentRestorationAttempts = recentRestorationAttempts.filter { keys.contains($0.key) }
-        let all = try restorationCandidates()
+        attempts = attempts.filter { keys.contains($0.key) }
+        let all = try restorationCandidates(core)
         for position in positions {
             try Task.checkCancellation()
-            guard recentRestorationActive, let hint = position.hint else { continue }
+            guard active, let hint = position.hint else { continue }
             if let id = try? core.textIdForSha(sha: position.contentKey), all.contains(where: { $0.file.bookId == id }) { continue }
             let candidates = RecentRestorationPolicy.candidates(hint: hint, files: all)
             let fingerprint = restorationFingerprint(candidates, position: position, decodings: decodings)
-            guard recentRestorationAttempts[position.contentKey] != fingerprint else { continue }
+            guard attempts[position.contentKey] != fingerprint else { continue }
             var interrupted = false
             for candidate in candidates {
                 try Task.checkCancellation()
-                try await waitForReadingIdle()
+                try await readerGate.waitUntilIdle(background: false)
                 try Task.checkCancellation()
-                guard recentRestorationActive, generation == recentRestorationGeneration, try stillSelected(position) else {
+                guard active, generation == handle.generation, try stillSelected(position) else {
                     interrupted = true
                     break
                 }
                 let work = RecentRestorationWork(
                     core: core, candidate: candidate, contentKey: position.contentKey,
                     mayDownload: RecentRestorationPolicy.canAutomaticallyDownload(hint: hint, candidate: candidate, files: all),
-                    service: self)
-                recentRestorationWork = work
+                    imports: imports)
+                handle.setWork(work)
                 do {
-                    if let recentRestorationBeforeRead { await recentRestorationBeforeRead(candidate.file.id) }
-                    let result = try await withReadingIdleWork(cancel: { work.cancel() }) { try await work.run() }
+                    if let beforeRead { await beforeRead(candidate.file.id) }
+                    let result = try await service.withReadingIdleWork(cancel: { work.cancel() }) { try await work.run() }
                     try Task.checkCancellation()
                     try work.checkCancellation()
-                    if let recentRestorationBeforeCommit { await recentRestorationBeforeCommit() }
+                    if let beforeCommit { await beforeCommit() }
                     try Task.checkCancellation()
                     try work.checkCancellation()
                     try await work.validateResult(result)
-                    guard recentRestorationActive, !work.isCancelled, generation == recentRestorationGeneration,
-                        try stillSelected(position),
-                        !readingWork.isReadingSource(candidate.file.id),
-                        identityMayRun(),
-                        let fresh = try restorationCandidate(candidate.file.id),
-                        restorationFingerprint([fresh], position: position, decodings: decodings)
-                            == restorationFingerprint([candidate], position: position, decodings: decodings)
-                    else {
-                        interrupted = true
-                        break
+                    let linked = try imports.withSourceAdmission {
+                        guard active else { return false }
+                        return try readerGate.withSourcesFrozen { foreground, sources in
+                            guard !foreground, !sources.values.contains(candidate.file.id) else { return false }
+                            return try reads.scope.withCurrentIndex(admission) { index in
+                                guard !work.isCancelled, generation == handle.generation, try stillSelected(position),
+                                    let fresh = try restorationCandidate(candidate.file.id, index: index),
+                                    restorationFingerprint([fresh], position: position, decodings: decodings)
+                                        == restorationFingerprint([candidate], position: position, decodings: decodings)
+                                else { return false }
+                                return try index.linkRestoredLibraryFile(
+                                    file: candidate.file, decoding: result.decoding, bookId: result.bookID,
+                                    contentSha256: position.contentKey)
+                            }
+                        }
                     }
-                    guard
-                        try core.linkRestoredLibraryFile(
-                            file: candidate.file, decoding: result.decoding, bookId: result.bookID, contentSha256: position.contentKey)
-                    else {
+                    guard linked else {
                         interrupted = true
                         break
                     }
                     NotificationCenter.default.post(name: .recentReadingRestored, object: nil)
                     break
                 } catch is CancellationError {
-                    if !Task.isCancelled { recentRestorationRequested = true }
+                    if !Task.isCancelled { requested = true }
                     interrupted = true
                     break
                 } catch {
                     if Task.isCancelled || work.isCancelled {
-                        if !Task.isCancelled { recentRestorationRequested = true }
+                        if !Task.isCancelled { requested = true }
                         interrupted = true
                         break
                     }
                     // Wrong text/decoding/provider errors do not broaden the admitted set.
                 }
-                recentRestorationWork = nil
+                handle.clearWork()
             }
-            recentRestorationWork = nil
-            if !interrupted { recentRestorationAttempts[position.contentKey] = fingerprint }
+            handle.clearWork()
+            if !interrupted { attempts[position.contentKey] = fingerprint }
         }
+    }
+}
+
+extension ReaderDataCoordinator {
+    func positionSourceHint(_ id: String, index: ReaderIndex) -> PositionSourceHint? {
+        guard let fileID = readingWork.sourceFileID(for: id), let file = try? index.sourceFileSnapshots(fileId: fileID).first,
+            let shelf = try? index.libraryShelf(file.shelfId)
+        else { return nil }
+        let kind: PositionSourceHint.Kind = shelf.builtin ? (shelf.location == "icloud" ? .managedICloud : .managedLocal) : .external
+        let actual = (try? index.importSourceByteCount(bookId: id)) ?? 0
+        let size = actual > 0 ? actual : file.size
+        return PositionSourceHint(
+            source_kind: kind, relative_path: file.relativePath, file_name: file.name, byte_size: size > 0 ? size : nil,
+            decoding: file.decoding)
     }
 }

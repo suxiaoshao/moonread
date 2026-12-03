@@ -26,10 +26,10 @@ final class AnnotationEditingReaderIntegrationTests: ReaderIntegrationFixture {
         await fulfillment(of: [ready], timeout: 5)
         let source = try XCTUnwrap(session.window.map { ReadingText($0).text })
         func offset(_ n: Int) -> UInt64 { UInt64(source.prefix(n).utf8.count) }
-        let rightEdit = try await service.prepareAnnotation(book.id, start: offset(8), end: offset(12))
-        _ = try await service.saveNote(rightEdit, text: "Second comment")
-        let leftEdit = try await service.prepareAnnotation(book.id, start: offset(1), end: offset(5))
-        let left = try await service.saveNote(leftEdit, text: "First comment")
+        let rightEdit = try await service.reader.prepareAnnotation(book.id, start: offset(8), end: offset(12))
+        _ = try await service.reader.saveNote(rightEdit, text: "Second comment")
+        let leftEdit = try await service.reader.prepareAnnotation(book.id, start: offset(1), end: offset(5))
+        let left = try await service.reader.saveNote(leftEdit, text: "First comment")
         let position = session.anchor
         session.selectText(start: offset(4), end: offset(9), action: .comment)
         let opened = XCTNSPredicateExpectation(
@@ -49,7 +49,7 @@ final class AnnotationEditingReaderIntegrationTests: ReaderIntegrationFixture {
         XCTAssertFalse(draft.hasUnsavedChanges)
         session.editor = nil
 
-        let window = try await service.annotationWindow(book.id, start: offset(4), end: offset(5))
+        let window = try await service.reader.annotationWindow(book.id, start: offset(4), end: offset(5))
         XCTAssertEqual(Set(window.marks.map(\.note)), ["First comment", "Exact selection"])
         try session.openAnnotation(left, shown: window.candidates)
         let existing = try XCTUnwrap(session.noteEditorModel)
@@ -62,14 +62,14 @@ final class AnnotationEditingReaderIntegrationTests: ReaderIntegrationFixture {
         XCTAssertTrue(edited)
         session.editor = nil
 
-        let updated = try await service.annotationWindow(book.id, start: offset(4), end: offset(5))
+        let updated = try await service.reader.annotationWindow(book.id, start: offset(4), end: offset(5))
         let tools = session.toolsSession.tools
         await tools.delete([left.id], expected: updated.candidates)
         XCTAssertEqual(tools.deletedIDs, [left.id])
-        let remaining = try await service.marks(book.id, kind: .annotation, offset: 0).items
+        let remaining = try await service.reader.marks(book.id, kind: .annotation, offset: 0).items
         XCTAssertEqual(Set(remaining.map(\.note)), ["Second comment", "Exact selection"])
         await tools.undoDelete()
-        let restored = try await service.mark(left.id)
+        let restored = try await service.reader.mark(left.id)
         XCTAssertEqual(restored.note, "Edited one")
         XCTAssertEqual(restored.endUtf8, offset(5))
         XCTAssertEqual(session.anchor, position)
@@ -121,7 +121,7 @@ final class AnnotationEditingUserDataTests: UserDataFixture {
         for (mark, value) in [("a", a), ("b", b), ("b", c), ("c", d)] {
             try store.seedAnnotation(key: book.fixtureSHA256, mark: mark, candidate: value)
         }
-        let edit = try await service.prepareAnnotation(book.id, start: 0, end: 2)
+        let edit = try await service.reader.prepareAnnotation(book.id, start: 0, end: 2)
         XCTAssertEqual(Set(edit.baselines.keys), ["a", "b", "c"])
         let model = NoteEditorModel(edit: edit, service: service.reader)
         await model.loadConflicts()
@@ -146,8 +146,8 @@ final class AnnotationEditingUserDataTests: UserDataFixture {
         XCTAssertEqual(results.count, 1)
         XCTAssertTrue(results[0].note.contains("late"))
         XCTAssertTrue(results[0].note.contains("manual"))
-        let reopened = try await service.prepareAnnotation(book.id, start: 0, end: 2)
-        _ = try await service.saveNote(reopened, text: "edited after merge")
+        let reopened = try await service.reader.prepareAnnotation(book.id, start: 0, end: 2)
+        _ = try await service.reader.saveNote(reopened, text: "edited after merge")
         let subsequent = try store.annotationHeads(book.fixtureSHA256).values.flatMap { $0 }
             .compactMap(\.content)
         XCTAssertEqual(subsequent.count, 1)
@@ -166,7 +166,7 @@ final class AnnotationEditingUserDataTests: UserDataFixture {
             for value in [live, deletion] {
                 try store.seedAnnotation(key: book.fixtureSHA256, mark: "m", candidate: value)
             }
-            let edit = try await service.prepareAnnotation(book.id, start: 0, end: 2)
+            let edit = try await service.reader.prepareAnnotation(book.id, start: 0, end: 2)
             let model = NoteEditorModel(edit: edit, service: service.reader)
             await model.loadConflicts()
             model.choose(deletion)
@@ -175,7 +175,7 @@ final class AnnotationEditingUserDataTests: UserDataFixture {
             let afterClose = try store.annotationHeads(book.fixtureSHA256)["m"] ?? []
             XCTAssertEqual(afterClose.count, 2)
             let reopened = NoteEditorModel(
-                edit: try await service.prepareAnnotation(book.id, start: 0, end: 2), service: service.reader)
+                edit: try await service.reader.prepareAnnotation(book.id, start: 0, end: 2), service: service.reader)
             await reopened.loadConflicts()
             XCTAssertFalse(reopened.deleteChoice)
             XCTAssertFalse(reopened.conflictChoice)
@@ -188,7 +188,7 @@ final class AnnotationEditingUserDataTests: UserDataFixture {
             try store.seedAnnotation(
                 key: book.fixtureSHA256, mark: "m", candidate: candidate("delete-again", content: nil))
             let final = NoteEditorModel(
-                edit: try await service.prepareAnnotation(book.id, start: 0, end: 2), service: service.reader)
+                edit: try await service.reader.prepareAnnotation(book.id, start: 0, end: 2), service: service.reader)
             await final.loadConflicts()
             final.choose(candidate("delete-again", content: nil))
             let removed = await final.commit()
@@ -206,30 +206,30 @@ final class AnnotationEditingUserDataTests: UserDataFixture {
     {
         let (root, service, book, store) = try await editorFixture()
         defer { try? FileManager.default.removeItem(at: root) }
-        let fresh = try await service.prepareAnnotation(book.id, start: 0, end: 8)
+        let fresh = try await service.reader.prepareAnnotation(book.id, start: 0, end: 8)
         var session: NoteEditorModel? = NoteEditorModel(edit: fresh, service: service.reader)
         session?.text = "unconfirmed new comment"
         session?.edit.endUtf8 = 18
         session = nil  // X and swipe simply release the editing session.
         let afterNew = try store.annotationHeads(book.fixtureSHA256)
         XCTAssertTrue(afterNew.isEmpty)
-        let empty = try await service.prepareAnnotation(book.id, start: 0, end: 8)
+        let empty = try await service.reader.prepareAnnotation(book.id, start: 0, end: 8)
         XCTAssertEqual(empty.note, "")
         XCTAssertEqual(empty.endUtf8, 8)
-        let saved = try await service.saveNote(empty, text: "confirmed")
+        let saved = try await service.reader.saveNote(empty, text: "confirmed")
         session = NoteEditorModel(
-            edit: try await service.prepareAnnotation(book.id, start: 0, end: 8), service: service.reader)
+            edit: try await service.reader.prepareAnnotation(book.id, start: 0, end: 8), service: service.reader)
         session?.text = "unconfirmed edit"
         session?.edit.endUtf8 = 28
         session = nil
-        let formal = try await service.mark(saved.id)
+        let formal = try await service.reader.mark(saved.id)
         XCTAssertEqual(formal.note, "confirmed")
         XCTAssertEqual(formal.endUtf8, 8)
-        let reopened = try await service.prepareAnnotation(book.id, start: 0, end: 8)
+        let reopened = try await service.reader.prepareAnnotation(book.id, start: 0, end: 8)
         XCTAssertEqual(reopened.note, "confirmed")
         XCTAssertEqual(reopened.endUtf8, 8)
-        let highlighted = try await service.annotate(book.id, start: 40, end: 48)
-        let keptHighlight = try await service.mark(highlighted.id)
+        let highlighted = try await service.reader.annotate(book.id, start: 40, end: 48)
+        let keptHighlight = try await service.reader.mark(highlighted.id)
         XCTAssertEqual(keptHighlight.note, "")
         XCTAssertEqual(keptHighlight.endUtf8, 48)
     }

@@ -25,16 +25,50 @@ struct LibraryScanSnapshot: Sendable {
     var staleCloudPaths: Set<Data> = []
 }
 
-extension AppDataService {
-    func libraryEntry(_ id: String) async throws -> LibraryEntry {
-        try await fixedReaderRead { index in
-            try index.libraryEntry(fileID: id)
-        }
+func catalogueScope(_ location: LibraryLocation?, recursive: Bool) -> CatalogueScope {
+    location.map { .shelf(shelfId: $0.shelfID, parentPath: $0.path, recursive: recursive) } ?? .all
+}
+
+extension ScopedReads {
+    func shelves() async throws -> [LibraryShelf] { try await run(requiresUsers: false) { try $0.libraryShelves() } }
+
+    func libraryEntries(_ location: LibraryLocation, sort: LibrarySort = .reading) async throws -> [LibraryEntry] {
+        try await fixedFolderEntries(location, sort: sort)
     }
 
-    func catalogueScope(_ location: LibraryLocation?, recursive: Bool) -> CatalogueScope {
-        location.map { .shelf(shelfId: $0.shelfID, parentPath: $0.path, recursive: recursive) } ?? .all
+    func allLibraryBooks(_ shelfID: String) async throws -> [LibraryEntry] {
+        try await run { try $0.catalogue(shelfID, grouping: .name).entries }
     }
+
+    /// One-shot consumers use the same fixed query without a page observation.
+    func recentLibrary(_ limit: UInt32 = 1000) async throws -> [LibraryEntry] {
+        try await run { try $0.recentLibrary(limit: limit) }
+    }
+}
+
+extension ScopedWrites {
+    func hideRecent(_ value: String) async throws {
+        let admission = try await reads.admission()
+        try await commit(admission) { index in
+            let key =
+                if let parsed = try? parseReadingKey(value: value) {
+                    serializeReadingKey(key: parsed)
+                } else {
+                    try index.resolveBookIdentity(bookId: value).key.storageKey
+                }
+            try index.hideRecent(key)
+        }
+        publishReadingDataChange()
+    }
+}
+
+extension ScopedReads {
+    func libraryEntry(_ id: String) async throws -> LibraryEntry {
+        try await run { try $0.libraryEntry(fileID: id) }
+    }
+}
+
+extension AppDataService {
     /// Deterministic latency for UI checks; release builds never delay queries.
     nonisolated func libraryTestLatency() async throws {
         #if DEBUG
@@ -43,43 +77,6 @@ extension AppDataService {
             }
         #endif
         try Task.checkCancellation()
-    }
-
-    func shelves() throws -> [LibraryShelf] { try indexStore().libraryShelves() }
-    func libraryShelf(_ id: String) throws -> LibraryShelf {
-        try indexStore().libraryShelf(id)
-    }
-    /// One folder's children for consumers that only need a snapshot.
-    func libraryEntries(_ location: LibraryLocation, sort: LibrarySort = .reading) async throws -> [LibraryEntry] {
-        #if DEBUG
-            if testSession != nil, launchEnvironment.has(.introductionDirectoryFailure) {
-                throw CocoaError(.fileReadNoPermission)
-            }
-        #endif
-        return try await fixedFolderEntries(location, sort: sort)
-    }
-    func allLibraryBooks(_ shelfID: String) async throws -> [LibraryEntry] {
-        try await fixedReaderRead { try $0.catalogue(shelfID, grouping: .name).entries }
-    }
-    /// One-shot consumers (Siri and the no-target system route) use the
-    /// identical fixed query, without acquiring a page observation.
-    func recentLibrary(_ limit: UInt32 = 1000) throws -> [LibraryEntry] {
-        try relationalUserIndex().recentLibrary(limit: limit)
-    }
-
-    func hideRecent(_ value: String) async throws {
-        let configuration = userCloudConfigurationRevision
-        try await acquireCancellableUserDataOperation()
-        defer { releaseUserDataOperation() }
-        try Task.checkCancellation()
-        guard configuration == userCloudConfigurationRevision else { throw CancellationError() }
-        let index = try relationalUserIndex()
-        let key =
-            if let parsed = try? parseReadingKey(value: value) { serializeReadingKey(key: parsed) } else {
-                try index.resolveBookIdentity(bookId: value).key.storageKey
-            }
-        try index.hideRecent(key)
-        dataChanged()
     }
 
     nonisolated func publishLibraryIndexChange(shelfID: String? = nil) {
@@ -142,7 +139,7 @@ extension ShelfSourceCoordinator {
         let admission = try await reads.admission(requiresUsers: false)
         let core = admission.index
         let service = try reads.facade.requireService()
-        try await service.migrateKnownSourceDecodings()
+        try await service.importer.migrateKnownSourceDecodings()
         try scope.validate(admission)
         if !localOnly { restoreCloudLibraryRoot() }
         try await fileMutations.acquireCancellable()
@@ -409,7 +406,7 @@ extension ShelfSourceCoordinator {
             guard libraryScans[id] == request else { return false }
             try scope.validate(admission)
             try applyLibraryScan(id, root: root, scan: items, index: core)
-            await reads.facade.service?.scheduleRecentRestoration()
+            await reads.facade.service?.restoration.requestSchedule()
             return true
         } catch is CancellationError { throw CancellationError() } catch {
             try await fileMutations.acquireCancellable()
@@ -488,7 +485,7 @@ extension ShelfSourceCoordinator {
         try scope.validate(admission)
         guard libraryScans[id] == request else { throw ReaderError.SourceChanged }
         try applyLibraryScan(id, root: root, scan: scan, index: index)
-        await reads.facade.service?.scheduleRecentRestoration()
+        await reads.facade.service?.restoration.requestSchedule()
     }
 
     nonisolated private func scanLibraryDirectory(_ root: URL, cloudItems: [CloudDocumentItem] = []) throws -> LibraryScanSnapshot {
@@ -607,7 +604,7 @@ extension ShelfSourceCoordinator {
         defer { fileMutations.release() }
         let index = try await reads.admission(requiresUsers: false).index
         try applyLibraryScan(id, root: root, scan: scan, index: index)
-        await reads.facade.service?.scheduleRecentRestoration()
+        await reads.facade.service?.restoration.requestSchedule()
     }
 
     func applyLibraryScan(_ id: String, root: URL, items: [ScannedLibraryItem], observe: Bool = true) async throws {
@@ -617,7 +614,7 @@ extension ShelfSourceCoordinator {
         try index.scanLibraryShelf(shelfId: id, items: items)
         if observe { observeLibraryRoot(id, root: root) }
         publishIndexScan(id, root: root, items: items)
-        await reads.facade.service?.scheduleRecentRestoration()
+        await reads.facade.service?.restoration.requestSchedule()
     }
 
     func indexScanIsCurrent(_ id: String, index: ReaderIndex) -> Bool {
@@ -826,11 +823,11 @@ extension ShelfSourceCoordinator {
         let snapshot = try await aiFileSnapshot(.init(shelfID: entry.shelfId, path: entry.relativePath))
         guard !snapshot.directory, let hash = snapshot.hash else { throw ReaderError.SourceChanged }
         let service = try reads.facade.requireService()
-        let decoding = try await service.resolveSourceDecoding(rawSHA: hash)
+        let decoding = try await service.importer.resolveSourceDecoding(rawSHA: hash)
         try await userDataGate.acquireCancellable()
         defer { userDataGate.release() }
         try Task.checkCancellation()
-        guard configuration == scope.configuration, deletionToken == (await service.localReadingWriteLease(sha))
+        guard configuration == scope.configuration, deletionToken == service.deletionTokens.token(for: sha)
         else { throw ReadingDataError.changed }
         let current: SourceFileLocation
         do { current = try await reads.admission(requiresUsers: false).index.sourceFileLocation(fileId: entry.id) } catch DataError.notFound
@@ -910,7 +907,7 @@ extension ShelfSourceCoordinator {
             let children = try core.sourceFiles(shelfId: entry.shelfId)
             let affected = Set(children.filter { $0.id == entry.id || $0.relativePath.hasPrefix(entry.relativePath + "/") }.map(\.id))
             let service = try reads.facade.requireService()
-            await imports.pauseFileImports(affected, on: service)
+            await imports.pauseFileImports(affected)
             try scope.validate(admission)
             let current = try core.sourceFileLocation(fileId: entry.id)
             guard current.shelfId == entry.shelfId, current.relativePath == entry.relativePath else { throw ReaderError.SourceChanged }
@@ -1004,7 +1001,7 @@ extension ShelfSourceCoordinator {
         let children = try core.sourceFiles(shelfId: entry.shelfId)
         let affected = Set(children.filter { $0.id == entry.id || $0.relativePath.hasPrefix(entry.relativePath + "/") }.map(\.id))
         let service = try reads.facade.requireService()
-        await imports.pauseFileImports(affected, on: service)
+        await imports.pauseFileImports(affected)
         try scope.validate(admission)
         let root = try rootURL(entry.location, index: core)
         // Invalidate before suspending: a pre-delete scan must not publish while IO waits.

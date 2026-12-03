@@ -22,18 +22,18 @@ struct SystemIntegrationSettingsView: View {
         .disabled(loading || saving)
         .overlay { if loading { ProgressView() } }
         .task {
-            widgetAppearance = await library.service.systemWidgetAppearance()
-            let policy = await library.service.systemExposurePolicy()
+            widgetAppearance = await library.service.publication.systemWidgetAppearance()
+            let policy = await library.service.publication.systemExposurePolicy()
             enabled = policy.systemSearchEnabled
             excluded = Set(policy.excludedShelfIDs)
-            error = await library.service.systemReadingCatalogError()
-            spotlightProgress = await library.service.systemSpotlightProgress()
+            error = await library.service.publication.systemReadingCatalogError()
+            spotlightProgress = await library.service.publication.systemSpotlightProgress()
             loading = false
         }
         .onReceive(NotificationCenter.default.publisher(for: .systemReadingCatalogChanged).receive(on: DispatchQueue.main)) { _ in
             Task {
-                error = await library.service.systemReadingCatalogError()
-                spotlightProgress = await library.service.systemSpotlightProgress()
+                error = await library.service.publication.systemReadingCatalogError()
+                spotlightProgress = await library.service.publication.systemSpotlightProgress()
             }
         }
     }
@@ -154,10 +154,10 @@ struct SystemIntegrationSettingsView: View {
         Task {
             defer { saving = false }
             do {
-                await library.service.startSystemReadingCatalog()
-                try await library.service.setSystemSearch(enabled: enabled, excludedShelfIDs: Array(excluded))
+                await library.service.publication.startSystemReadingCatalog()
+                try await library.service.publication.setSystemSearch(enabled: enabled, excludedShelfIDs: Array(excluded))
             } catch { self.error = ReaderMessages.error(error) }
-            if error == nil { error = await library.service.systemReadingCatalogError() }
+            if error == nil { error = await library.service.publication.systemReadingCatalogError() }
         }
     }
 }

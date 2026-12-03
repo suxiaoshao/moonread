@@ -13,7 +13,7 @@ final class AIOrganizationTests: BookAIFixture {
     func testOrganizationTemporaryRefsRejectRealAndReservedCollisionsBeforePreparation() async throws {
         let (root, reader, _, _, shelf) = try await fixture()
         defer { try? FileManager.default.removeItem(at: root) }
-        let entries = try await reader.allLibraryBooks(shelf)
+        let entries = try await reader.scopedReads.allLibraryBooks(shelf)
         let file = AIReadingTools.ref("f", try XCTUnwrap(entries.first).id)
         let scope = AIReadingTools.scopeRef(shelfID: shelf, path: "")
         for ref in [
@@ -66,7 +66,7 @@ final class AIOrganizationTests: BookAIFixture {
         let library = root.appending(path: "library")
         try "B".write(to: library.appending(path: "B.txt"), atomically: true, encoding: .utf8)
         try await reader.shelf.refreshLibraryShelf(shelf)
-        let entries = try await reader.allLibraryBooks(shelf)
+        let entries = try await reader.scopedReads.allLibraryBooks(shelf)
         let a = try XCTUnwrap(entries.first { $0.name == "book.txt" })
         let b = try XCTUnwrap(entries.first { $0.name == "B.txt" })
         let scope = AIReadingTools.scopeRef(shelfID: shelf, path: "")
@@ -110,7 +110,7 @@ final class AIOrganizationTests: BookAIFixture {
             let library = root.appending(path: "library")
             try "B".write(to: library.appending(path: "B.txt"), atomically: true, encoding: .utf8)
             try await reader.shelf.refreshLibraryShelf(shelf)
-            let entries = try await reader.allLibraryBooks(shelf)
+            let entries = try await reader.scopedReads.allLibraryBooks(shelf)
             let a = try XCTUnwrap(entries.first { $0.name == "book.txt" })
             let b = try XCTUnwrap(entries.first { $0.name == "B.txt" })
             let scope = AIReadingTools.scopeRef(shelfID: shelf, path: "")
@@ -168,7 +168,7 @@ final class AIOrganizationTests: BookAIFixture {
         try "existing".write(
             to: library.appending(path: "occupied.txt"), atomically: true, encoding: .utf8)
         try await reader.shelf.refreshLibraryShelf(shelf)
-        let libraryEntries = try await reader.allLibraryBooks(shelf)
+        let libraryEntries = try await reader.scopedReads.allLibraryBooks(shelf)
         let entry = try XCTUnwrap(libraryEntries.first { $0.name == "book.txt" })
         let scope = AIReadingTools.scopeRef(shelfID: shelf, path: "")
         let file = AIReadingTools.ref("f", entry.id)
@@ -201,7 +201,7 @@ final class AIOrganizationTests: BookAIFixture {
             try "occupied".write(
                 to: library.appending(path: "occupied.txt"), atomically: true, encoding: .utf8)
             try await reader.shelf.refreshLibraryShelf(shelf)
-            let entries = try await reader.allLibraryBooks(shelf)
+            let entries = try await reader.scopedReads.allLibraryBooks(shelf)
             let a = try XCTUnwrap(entries.first { $0.name == "book.txt" })
             let b = try XCTUnwrap(entries.first { $0.name == "B.txt" })
             let scope = AIReadingTools.scopeRef(shelfID: shelf, path: "")

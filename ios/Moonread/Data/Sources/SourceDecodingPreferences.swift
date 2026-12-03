@@ -143,48 +143,46 @@ final class SourceDecodingRead: @unchecked Sendable {
     }
 }
 
-extension AppDataService {
-    func currentSourceDecodings() throws -> SourceDecodingSnapshot {
-        let index = try relationalUserIndex()
-        return try index.sourceDecodings()
+extension ImportCoordinator {
+    func currentSourceDecodings() async throws -> SourceDecodingSnapshot {
+        try await reads.run { try $0.sourceDecodings() }
     }
 
     func resolveSourceDecoding(rawSHA: String) async throws -> String {
-        let configuration = userCloudConfigurationRevision
-        let policy = try currentSourceDecodings().resolve(rawSHA: rawSHA)
-        guard configuration == userCloudConfigurationRevision else { throw CancellationError() }
+        let configuration = reads.scope.configuration
+        let policy = try await currentSourceDecodings().resolve(rawSHA: rawSHA)
+        guard configuration == reads.scope.configuration else { throw CancellationError() }
         return policy
     }
     /// Only valid raw identities participate. This is a batch read of the same
     /// resolver, not a cache of applied tokens or a legacy preference fallback.
     func refreshIndexedSourceDecodings(_ shelfID: String) async throws {
-        let configuration = userCloudConfigurationRevision
-        let policies = try currentSourceDecodings()
-        guard configuration == userCloudConfigurationRevision else { throw CancellationError() }
-        let core = try indexStore()
+        let admission = try await reads.admission()
+        let core = admission.index
+        let policies = try core.sourceDecodings()
+        try reads.scope.validate(admission)
         for file in try core.indexedSourcePolicies(shelfId: shelfID) {
             // Unknown values cannot invalidate/rewrite an existing identity;
             // attempting this source still reports isolation at the resolver.
             guard let decoding = try? policies.resolve(rawSHA: file.rawSha256), decoding != file.decoding else { continue }
+            try reads.scope.validate(admission)
+            guard !reads.scope.changing else { throw CancellationError() }
             try core.setSourceDecoding(fileId: file.fileId, decoding: decoding)
         }
-    }
-    func prepareSourceDecoding(raw: RawSourceIdentity, selection: String? = nil) async throws -> String {
-        try await importer.prepareSourceDecoding(raw: raw, selection: selection, on: self)
     }
     /// Known, valid raw identities need no download. Failed candidates stay queued
     /// and are reported when that source is prepared; other books remain usable.
     func migrateKnownSourceDecodings() async throws {
-        let configuration = userCloudConfigurationRevision
-        let core = try relationalUserIndex()
-        await acquireUserDataOperation()
-        defer { releaseUserDataOperation() }
-        guard configuration == userCloudConfigurationRevision else { throw CancellationError() }
+        let configuration = reads.scope.configuration
+        let core = try await reads.admission().index
+        await userDataGate.acquire()
+        defer { userDataGate.release() }
+        guard configuration == reads.scope.configuration else { throw CancellationError() }
         for row in try core.sourceDecodingMigrations() {
             guard let raw = row.rawSha256 else { continue }
             do {
                 try core.mergeSourceDecodingEpoch(rawSHA: raw, decoding: row.decoding)
-                guard configuration == userCloudConfigurationRevision else { throw CancellationError() }
+                guard configuration == reads.scope.configuration else { throw CancellationError() }
                 try core.finishSourceDecodingMigration(fileId: row.fileId)
             } catch is CancellationError { throw CancellationError() } catch {
                 Logger(subsystem: "dev.moonread.Moonread", category: "SourceDecoding").error(

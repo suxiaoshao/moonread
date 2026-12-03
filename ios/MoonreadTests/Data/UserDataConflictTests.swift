@@ -21,10 +21,10 @@ final class UserDataConflictTests: UserDataFixture {
             let formal = formalWins ? "z-formal" : "a-formal", pending = formalWins ? "a-pending" : "z-pending"
             try rows.seedPosition(sha, offset: 7, token: formal)
             try rows.seedPosition(alias, offset: 19, token: pending)
-            let before = try await f.service.snapshot(f.book.id)
+            let before = try await f.service.reader.snapshot(f.book.id)
             XCTAssertEqual(before.book.positionUtf8, formalWins ? 7 : 19)
-            try await f.service.promoteUserData(id)
-            let after = try await f.service.snapshot(f.book.id)
+            try await f.service.importer.promoteUserData(id)
+            let after = try await f.service.reader.snapshot(f.book.id)
             XCTAssertEqual(after.book.positionUtf8, before.book.positionUtf8)
             XCTAssertEqual(try rows.positionToken(sha), formalWins ? formal : pending)
             XCTAssertNil(try rows.positionToken(alias))
@@ -249,8 +249,8 @@ final class UserDataConflictTests: UserDataFixture {
             try store.seedAnnotation(key: key, mark: "conflict", candidate: value)
         }
         let before = try store.annotationRecordIDs()
-        let listSnapshot = try await service.noteCandidates(book.id)
-        let page = try await service.marks(book.id, kind: .annotation, offset: 0, snapshot: listSnapshot)
+        let listSnapshot = try await service.reader.noteCandidates(book.id)
+        let page = try await service.reader.marks(book.id, kind: .annotation, offset: 0, snapshot: listSnapshot)
         XCTAssertTrue(page.hasMore)
         let document = try await service.reader.noteDocument(book.id)
         XCTAssertEqual(document.records.count, 64, "Export bypasses list pagination and keeps both live versions")
@@ -299,7 +299,7 @@ final class UserDataConflictTests: UserDataFixture {
         future.bookmark = false
         let json = try syncJSON(UserSyncJSON.encode(future, envelope: true)) { $0["v"] = 2 }
         try store.quarantineAnnotation(book: key, id: future.id, mark: "unknown", payload: json)
-        let snapshot = try await service.noteCandidates(book.id)
+        let snapshot = try await service.reader.noteCandidates(book.id)
         XCTAssertNoThrow(try snapshot.checked(["m0"]))
         XCTAssertThrowsError(try snapshot.checked(nil))
         do {
@@ -349,17 +349,17 @@ final class UserDataConflictTests: UserDataFixture {
         XCTAssertNotNil(tools.error)
         let after = try store.annotationRecordIDs()
         XCTAssertEqual(after, before)
-        let latest = try await service.noteCandidates(book.id)
-        try await service.deleteNoteSelection(book.id, expected: latest, ids: ["first", "second"])
-        let deleted = try await service.noteCandidates(book.id)
+        let latest = try await service.reader.noteCandidates(book.id)
+        try await service.reader.deleteNoteSelection(book.id, expected: latest, ids: ["first", "second"])
+        let deleted = try await service.reader.noteCandidates(book.id)
         for id in ["first", "second"] {
             XCTAssertTrue(try XCTUnwrap(deleted.groups[id]).allSatisfy { $0.content == nil })
         }
         XCTAssertEqual(deleted.groups.filter { $0.key.hasPrefix("page-") && $0.value.first?.content != nil }.count, 60)
         await tools.loadNotes(reset: true)
         XCTAssertTrue(tools.selectedNotes.isEmpty)
-        try await service.deleteMarks(["first", "second"], deleted: false)
-        let restored = try await service.noteCandidates(book.id)
+        try await service.reader.deleteMarks(["first", "second"], deleted: false)
+        let restored = try await service.reader.noteCandidates(book.id)
         XCTAssertEqual(restored.groups["first"]?.first?.content, a.content)
         XCTAssertEqual(restored.groups["second"]?.first?.content, changed.content)
     }

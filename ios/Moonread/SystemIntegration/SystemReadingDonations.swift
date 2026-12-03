@@ -3,12 +3,12 @@ import Foundation
 import MoonreadCoreBindings
 import WidgetKit
 
-extension AppDataService {
+extension SystemPublicationCoordinator {
     /// Independent, bounded platform consumers. After a suspension each
     /// chain uses the latest published envelope, rather than queueing one
     /// task and holding one catalogue for every revision.
     func systemReadingSnapshotPublished(_ snapshot: SystemReadingSnapshot) {
-        guard libraryDirectoryOverride == nil, testSession == nil, systemSnapshotIsCurrent(snapshot) else { return }
+        guard libraryDirectoryOverride == nil, launchEnvironment.uiTestSession == nil, systemSnapshotIsCurrent(snapshot) else { return }
         if systemPublication.spotlightTask == nil {
             systemPublication.spotlightTask = Task { [weak self] in await self?.submitLatestSystemSpotlight() }
         }
@@ -75,7 +75,7 @@ extension AppDataService {
     private func reconcileSystemReadingDonations(_ snapshot: SystemReadingSnapshot) async {
         guard systemPublication.catalog?.scope == snapshot.storeScope else { return }
         do {
-            let index = try indexStore()
+            guard let index = try reads.scope.readAdmission(requiresUsers: false)?.index else { throw CancellationError() }
             var state = try index.systemSubmission("siri")
             if state.scope != snapshot.storeScope {
                 try await IntentDonationManager.shared.deleteDonations(matching: .intentType(OpenSystemBookIntent.self))
@@ -96,8 +96,9 @@ extension AppDataService {
         }
     }
     func systemReadingBegan(_ bookID: String) {
-        guard libraryDirectoryOverride == nil, testSession == nil, systemPublication.catalog?.accountPending == false,
-            case .formal(let sha) = try? userKey(bookID)
+        guard libraryDirectoryOverride == nil, launchEnvironment.uiTestSession == nil, systemPublication.catalog?.accountPending == false,
+            let index = (try? reads.scope.readAdmission(requiresUsers: false))?.index,
+            case .formal(let sha) = try? index.resolveBookIdentity(bookId: bookID).key
         else { return }
         // Only the latest actually opened book needs a suggestion. A reader
         // never waits for a catalogue, thumbnail or platform callback.
@@ -121,7 +122,7 @@ extension AppDataService {
             snapshot.books.contains(where: { $0.id == book.id && $0.allowsAutomaticExposure })
         else { return }
         do {
-            let index = try indexStore()
+            guard let index = try reads.scope.readAdmission(requiresUsers: false)?.index else { throw CancellationError() }
             var state = try index.systemSubmission("siri")
             guard state.scope == scope else { return }  // A failed old-scope revocation must finish first.
             // Record before awaiting the system, so an interrupted donation can still be revoked.

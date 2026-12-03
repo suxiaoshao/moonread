@@ -29,9 +29,37 @@ private enum BookMetadataChange {
     static let projectionFieldsKey = "projectionFields"
 }
 
-extension AppDataService {
+actor BookMetadataCoordinator {
+    private nonisolated let executor = BlockingActorExecutor("moonread.data.metadata")
+    nonisolated var unownedExecutor: UnownedSerialExecutor { executor.asUnownedSerialExecutor() }
+
+    let reads: ScopedReads
+    let writes: ScopedWrites
+    let tokens: ReadingDeletionTokens
+    let coverResources: CoverResourceLoader
+    let dataDirectoryName: String
+    var scopeAuthority: DataScopeAuthority { reads.scope }
+    var userCloudConfigurationRevision: UUID { scopeAuthority.configuration }
+    var userDevice: String { scopeAuthority.deviceAuthor }
+
+    init(
+        reads: ScopedReads, writes: ScopedWrites, tokens: ReadingDeletionTokens,
+        coverResources: CoverResourceLoader, userDirectoryName: String
+    ) {
+        self.reads = reads
+        self.writes = writes
+        self.tokens = tokens
+        self.coverResources = coverResources
+        dataDirectoryName = userDirectoryName
+    }
+
+    func relationalUserIndex() async throws -> ReaderIndex { try await reads.admission().index }
+
+    func acquireCancellableUserDataOperation() async throws { try await writes.gate.acquireCancellable() }
+    func releaseUserDataOperation() { writes.gate.release() }
+
     func bookDetails(_ target: BookTarget) async throws -> BookDetailsResult {
-        try await bookInformation(target, fileID: nil, includeRecordSource: false).1
+        try await reads.bookInformation(target, fileID: nil, includeRecordSource: false).1
     }
     func details(bookID: String) async throws -> BookDetails {
         try await bookDetails(.cached(bookId: bookID)).requireIdentified()
@@ -40,7 +68,7 @@ extension AppDataService {
         try await bookDetails(.record(key: .formal(sha256: sha))).requireIdentified()
     }
     func saveMetadata(base: BookMetadata, edited: BookMetadata) async throws {
-        let admission = try indexStore().lease
+        let admission = try await reads.admission(requiresUsers: false).index.lease
         var final = edited
         if let cover = edited.cover, cover != base.cover {
             let bytes = try Data(contentsOf: coverDraftURL(cover))
@@ -58,9 +86,10 @@ extension AppDataService {
         try await acquireCancellableUserDataOperation()
         defer { releaseUserDataOperation() }
         try Task.checkCancellation()
-        let index = try relationalUserIndex()
+        let index = try await relationalUserIndex()
         guard admission == index.lease else { throw ReadingDataError.changed }
-        let reclaimed = try index.commitBookMetadata([.init(plan: plan, cover: asset)], device: userDevice, now: { userValueClock })
+        let reclaimed = try index.commitBookMetadata(
+            [.init(plan: plan, cover: asset)], device: userDevice, now: { currentUserValueClock() })
         publishMetadataCommit([plan])
         await removeReclaimedCoverCopies(reclaimed, index: index)
     }
@@ -78,7 +107,7 @@ extension AppDataService {
         return .init(id: cover.id, bytes: bytes)
     }
     func publishMetadataCommit(_ plans: [BookMetadataEditPlan]) {
-        dataChanged()
+        publishReadingDataChange()
         NotificationCenter.default.post(
             name: .bookMetadataChanged, object: nil,
             userInfo: [
@@ -111,7 +140,7 @@ extension AppDataService {
 
     /// The SQL writer returns these identities only after its transaction commits.
     nonisolated func removeReclaimedCoverCopies(_ copies: [UserValueRows.CoverCopy], index: ReaderIndex) async {
-        await coverResources.removeReclaimedCopies(copies, index: index, scope: scopeAuthority, dataDirectoryName: dataDirectoryName)
+        await coverResources.removeReclaimedCopies(copies, index: index, scope: reads.scope, dataDirectoryName: dataDirectoryName)
     }
     func coverDraftURL(_ cover: BookCoverAsset) -> URL {
         MetadataTemporaryFiles.current(coverDraftRoot()).appendingPathComponent("\(cover.id)-\(cover.sha256).\(cover.extension)")
@@ -389,7 +418,7 @@ extension AppDataService {
         let bytes: Data
         if FileManager.default.fileExists(atPath: url.path) {
             bytes = try Data(contentsOf: url)
-        } else if let value = try storedCoverBytes(cover) {
+        } else if let value = try await storedCoverBytes(cover) {
             bytes = value
         } else {
             throw CocoaError(.fileNoSuchFile)
@@ -416,8 +445,8 @@ extension AppDataService {
         }.value
     }
 
-    private func storedCoverBytes(_ cover: BookCoverAsset) throws -> Data? {
-        let index = try relationalUserIndex()
+    private func storedCoverBytes(_ cover: BookCoverAsset) async throws -> Data? {
+        let index = try await relationalUserIndex()
         return try index.coverBytes(cover)
     }
 
@@ -432,7 +461,7 @@ actor CoverResourceLoader {
         guard !copies.isEmpty else { return }
         let reclaimed = Set(copies)
         let files = await Task.detached(executorPreference: BlockingWork.background, priority: .utility) { () -> [StorageFile] in
-            guard let directory = try? AppDataService.coverDirectory(dataDirectoryName: dataDirectoryName) else { return [] }
+            guard let directory = try? BookMetadataCoordinator.coverDirectory(dataDirectoryName: dataDirectoryName) else { return [] }
             return await index.reclaimedCoverFiles(reclaimed, directory: directory)
         }.value
         guard (try? scope.readAdmission(requiresUsers: false))?.index.lease == index.lease else { return }
@@ -592,7 +621,7 @@ private final class CoverObservationTokens: @unchecked Sendable {
     private let load: @Sendable (BookCoverAsset, Int) async throws -> UIImage?
     init(
         load: @escaping @Sendable (BookCoverAsset, Int) async throws -> UIImage? = { cover, pixels in
-            try await AppDataService.shared.coverImage(cover, pixels: pixels)
+            try await AppDataService.shared.metadata.coverImage(cover, pixels: pixels)
         }
     ) {
         self.load = load

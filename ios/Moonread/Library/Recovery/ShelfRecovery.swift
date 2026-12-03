@@ -85,7 +85,7 @@ extension ShelfSourceCoordinator {
                 let order = $0.value.name.localizedStandardCompare($1.value.name)
                 return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
             }, guidance: candidates)
-        if changed { await service.dataChanged() }
+        if changed { publishReadingDataChange() }
         try scope.validate(admission)
         return result
     }

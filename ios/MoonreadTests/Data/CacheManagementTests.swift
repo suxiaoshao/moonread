@@ -106,7 +106,7 @@ import XCTest
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         let index = try makeReaderIndexFixture(at: root)
         let service = AppDataService(core: index)
-        let covers = try service.coverDirectory()
+        let covers = try service.metadata.coverDirectory()
         defer {
             try? index.session.close()
             try? FileManager.default.removeItem(at: root)
@@ -149,9 +149,9 @@ import XCTest
         let second = try importBookFixture(f.core, filePath: f.directory.appendingPathComponent("b.txt").path, title: "B")
         // The low-level import fixture stops before the service's normal
         // promotion and cleanup. Test eviction of settled, unleased bodies.
-        try await f.service.promoteUserData(first.id)
-        try await f.service.promoteUserData(second.id)
-        try await f.service.reclaimImports(f.core)
+        try await f.service.importer.promoteUserData(first.id)
+        try await f.service.importer.promoteUserData(second.id)
+        try await f.service.importer.reclaimImports(f.core)
         let awaitingPromotion = try importBookFixture(f.core, filePath: f.directory.appendingPathComponent("c.txt").path, title: "C")
         for file in try f.core.sourceFileSnapshots(fileId: nil) {
             let identity = try SourceIdentityProbe().identify(
@@ -162,21 +162,21 @@ import XCTest
             UIColor.blue.setFill()
             $0.fill(CGRect(x: 0, y: 0, width: 8, height: 12))
         }
-        let draft = try await f.service.makeCover(image)
-        let original = try await f.service.details(sha: first.fixtureSHA256).metadata
+        let draft = try await f.service.metadata.makeCover(image)
+        let original = try await f.service.metadata.details(sha: first.fixtureSHA256).metadata
         var edited = original
         edited.cover = draft
-        try await f.service.saveMetadata(base: original, edited: edited)
-        let committed = try await f.service.details(sha: first.fixtureSHA256).metadata
+        try await f.service.metadata.saveMetadata(base: original, edited: edited)
+        let committed = try await f.service.metadata.details(sha: first.fixtureSHA256).metadata
         let cover = try XCTUnwrap(committed.cover)
-        let savedCover = try await f.service.coverBytes(cover)
+        let savedCover = try await f.service.metadata.coverBytes(cover)
         try await position(f, key: first.fixtureSHA256, hint: nil)
-        _ = try await f.service.ensureBookmark(first.id, at: 0)
-        let annotation = try await f.service.prepareAnnotation(first.id, start: 3, end: 6)
-        _ = try await f.service.saveNote(annotation, text: "Saved note")
+        _ = try await f.service.reader.ensureBookmark(first.id, at: 0)
+        let annotation = try await f.service.reader.prepareAnnotation(first.id, start: 3, end: 6)
+        _ = try await f.service.reader.saveNote(annotation, text: "Saved note")
         let marks = try f.rows.annotationHeads(first.fixtureSHA256)
         XCTAssertEqual(marks.count, 2)
-        try await f.service.saveReading(
+        try await f.service.reader.saveReading(
             [
                 .init(
                     id: "cleanup-fact", sessionId: "session", visitId: "visit", bookId: first.id,
@@ -187,7 +187,7 @@ import XCTest
         let changedSource = Data("第一章 原件已变更\n".utf8)
         try changedSource.write(to: f.directory.appendingPathComponent("a.txt"))
         try FileManager.default.removeItem(at: f.directory.appendingPathComponent("b.txt"))
-        var reader: ReadingLease? = try await f.service.openReading(first.id)
+        var reader: ReadingLease? = try await f.service.reader.openReading(first.id)
         let released = try XCTUnwrap(reader?.released)
         let inventory = try await f.service.backup.bodyCacheInventory()
         XCTAssertEqual(Set(inventory.clearable.map(\.bookId)), Set([first.id, second.id]))
@@ -208,7 +208,7 @@ import XCTest
             XCTAssertThrowsError(try f.core.importStatus(bookId: item.bookId))
         }
         XCTAssertNoThrow(try f.core.importStatus(bookId: awaitingPromotion.id))
-        let after = try snapshot(f), retainedCover = try await f.service.coverBytes(cover)
+        let after = try snapshot(f), retainedCover = try await f.service.metadata.coverBytes(cover)
         XCTAssertEqual(before, after)
         XCTAssertEqual(retainedCover, savedCover)
         XCTAssertEqual(try f.rows.annotationHeads(first.fixtureSHA256), marks)

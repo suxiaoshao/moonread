@@ -3,6 +3,8 @@ import MoonreadData
 import Synchronization
 import XCTest
 
+@testable import Moonread
+
 final class BlockingWorkTests: XCTestCase {
     private enum WorkError: Error { case failed }
 
@@ -63,6 +65,22 @@ final class BlockingWorkTests: XCTestCase {
         let value = try await caller.value
         await fulfillment(of: [committed], timeout: 3)
         XCTAssertEqual(value, 42)
+    }
+
+    func testReaderGateDoesNotLoseCrossExecutorRelease() async {
+        let gate = ReadingWorkGate()
+        let done = expectation(description: "All reader releases satisfy the waiting drain")
+        let drain = Task.detached {
+            for _ in 0..<100 {
+                gate.holdReader("fixture", sourceFileID: nil)
+                let release = Task.detached { gate.releaseReader("fixture") }
+                try await gate.waitUntilIdle()
+                await release.value
+            }
+            done.fulfill()
+        }
+        await fulfillment(of: [done], timeout: 3)
+        drain.cancel()
     }
 
     func testLaneWidthAndSerialOrder() async {

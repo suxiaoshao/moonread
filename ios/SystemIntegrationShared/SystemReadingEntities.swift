@@ -109,7 +109,7 @@ struct OpenSystemBookIntent: OpenIntent {
         #if !MOONREAD_WIDGET
             do {
                 let id = try SystemReadingBookID(rawValue: target.id)
-                title = try await AppDataService.shared.resolveSystemReadingBook(id).title
+                title = try await AppDataService.shared.publication.resolveSystemReadingBook(id).title
             } catch {
                 try SystemReadingIntentDelivery.submit(.book(target.id))
                 return .result(dialog: "\(ReaderMessages.error(error))")

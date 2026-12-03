@@ -19,7 +19,7 @@ import XCTest
         let record = ColdLaunchReading.Record(
             source: .init(fileID: file.id, sha: identity.contentSha256, scope: f.core.lease.scope),
             environment: .production)
-        let (opened, lease) = try await f.service.prepareColdLaunchReading(record)
+        let (opened, lease) = try await f.service.reader.prepareColdLaunchReading(record)
         XCTAssertEqual(opened.id, file.id)
         let wrongScope = ColdLaunchReading.Record(
             source: .init(
@@ -27,12 +27,12 @@ import XCTest
                 scope: .account(String(repeating: "a", count: 64))),
             environment: .production)
         do {
-            _ = try await f.service.prepareColdLaunchReading(wrongScope)
+            _ = try await f.service.reader.prepareColdLaunchReading(wrongScope)
             XCTFail("An account change must invalidate the saved destination")
         } catch ReaderError.NotFound {}
         try FileManager.default.moveItem(at: url, to: f.directory.appendingPathComponent("moved.txt"))
         do {
-            _ = try await f.service.prepareColdLaunchReading(record)
+            _ = try await f.service.reader.prepareColdLaunchReading(record)
             XCTFail("Cached text must not replace a missing original")
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {}
         withExtendedLifetime(lease) {}
@@ -51,12 +51,14 @@ import XCTest
             filePath: f.directory.appendingPathComponent(batch.relativePath).path, decoding: batch.decoding)
         XCTAssertEqual(try f.core.libraryIdentityInventory(shelfId: "builtin").pending.count, 3)
 
-        let first = try await f.service.openSourceFile(.init(id: decode.id, shelfID: decode.shelfId, relativePath: decode.relativePath))
-        try await f.service.waitForImportFinish(first.id)
+        let first = try await f.service.reader.openSourceFile(
+            .init(id: decode.id, shelfID: decode.shelfId, relativePath: decode.relativePath))
+        try await f.service.importer.waitForImportFinish(first.id)
         XCTAssertEqual(Set(try f.core.libraryIdentityInventory(shelfId: "builtin").pending.map(\.id)), [reuse.id, batch.id])
 
-        let second = try await f.service.openSourceFile(.init(id: reuse.id, shelfID: reuse.shelfId, relativePath: reuse.relativePath))
-        try await f.service.waitForImportFinish(second.id)
+        let second = try await f.service.reader.openSourceFile(
+            .init(id: reuse.id, shelfID: reuse.shelfId, relativePath: reuse.relativePath))
+        try await f.service.importer.waitForImportFinish(second.id)
         XCTAssertEqual(try f.core.sourceFileLocation(fileId: reuse.id).bookId, first.id)
         XCTAssertEqual(try f.core.importSourceByteCount(bookId: second.id), 0, "Reuse should not stream the source again")
         XCTAssertEqual(try f.core.libraryIdentityInventory(shelfId: "builtin").pending.map(\.id), [batch.id])
@@ -109,8 +111,8 @@ import XCTest
         let canonical = try f.core.finishImport(control: cached)
         XCTAssertEqual(try f.core.indexedSourcePolicies(shelfId: file.shelfId).first?.rawSha256, old.rawSha256)
 
-        let lease = try await f.service.openSourceFile(.init(id: file.id, shelfID: file.shelfId, relativePath: file.relativePath))
-        try await f.service.waitForImportFinish(lease.id)
+        let lease = try await f.service.reader.openSourceFile(.init(id: file.id, shelfID: file.shelfId, relativePath: file.relativePath))
+        try await f.service.importer.waitForImportFinish(lease.id)
         XCTAssertEqual(try f.core.sourceFileLocation(fileId: file.id).bookId, canonical)
         XCTAssertEqual(try f.core.importSourceByteCount(bookId: lease.id), 0)
         XCTAssertEqual(try f.core.libraryIdentityInventory(shelfId: file.shelfId).pending.map(\.id), [file.id])
@@ -133,14 +135,14 @@ import XCTest
         let raw = try await SourceDecodingRead().hash(at: url)
         try queue(f, file: file, raw: raw.sha)
         try FileManager.default.removeItem(at: url)
-        try await f.service.migrateKnownSourceDecodings()
+        try await f.service.importer.migrateKnownSourceDecodings()
         XCTAssertTrue(try f.core.sourceDecodingMigrations().isEmpty)
-        let resolved = try await f.service.resolveSourceDecoding(rawSHA: raw.sha)
+        let resolved = try await f.service.importer.resolveSourceDecoding(rawSHA: raw.sha)
         XCTAssertEqual(resolved, try normalizeSourceDecoding(decoding: "gb18030"))
         try f.rows.seedValue("source-decoding/" + raw.sha, value: UserSyncJSON.encode(SourceDecodingValue(decoding: "auto")))
         try queue(f, file: file, raw: raw.sha)
-        try await f.service.migrateKnownSourceDecodings()
-        let replay = try await f.service.resolveSourceDecoding(rawSHA: raw.sha)
+        try await f.service.importer.migrateKnownSourceDecodings()
+        let replay = try await f.service.importer.resolveSourceDecoding(rawSHA: raw.sha)
         XCTAssertEqual(replay, "auto", "An epoch seed must not override an explicit later policy")
     }
 }

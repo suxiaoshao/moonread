@@ -20,7 +20,7 @@ extension StatisticsSpan {
 
 /// Coalesce signaled commits without doing query work on the writer. Readers
 /// test the stamp again after suspension, before publishing an older result.
-extension AppDataService {
+extension ScopedReads {
     struct StatisticsRead<Value: Sendable>: Sendable {
         let value: Value
         let key: ReadingKey?
@@ -42,7 +42,7 @@ extension AppDataService {
         let timeline: StatisticsTimeline
     }
 
-    private nonisolated static func statisticsNotice(_ incomplete: Bool) -> String? {
+    private static func statisticsNotice(_ incomplete: Bool) -> String? {
         incomplete ? String(localized: "统计不完整：部分记录当前版本无法理解，请更新 App。") : nil
     }
 
@@ -52,8 +52,8 @@ extension AppDataService {
 
     func statisticsRead(first: Int64, last: Int64, target: StatisticsTarget) async throws -> StatisticsResult<StatisticsOverview> {
         let window = try StatisticsHistoryRead.Window(first, last)
-        let preferences = statisticsPreferences()
-        return try await fixedReaderRead { index in
+        let preferences = try await facade.requireService().reader.statisticsPreferences()
+        return try await run { index in
             let input = try index.statisticsOverview(window: window, target: target)
             switch input {
             case .identityPending(let file): return .identityPending(fileID: file)
@@ -77,7 +77,7 @@ extension AppDataService {
         project: @escaping @Sendable ([StatisticsTimelineRow]) throws -> Value
     ) async throws -> StatisticsResult<Value> {
         let window = try StatisticsHistoryRead.Window(first, last)
-        return try await fixedReaderRead { index in
+        return try await run { index in
             let input = try index.statisticsActivities(window: window, target: target)
             switch input {
             case .identityPending(let file): return .identityPending(fileID: file)
@@ -100,7 +100,7 @@ extension AppDataService {
 
     func statisticsDayRead(first: Int64, last: Int64) async throws -> StatisticsRead<[StatisticsDay]> {
         let window = try StatisticsHistoryRead.Window(first, last)
-        return try await fixedReaderRead { index in
+        return try await run { index in
             let input = try index.statisticsDayRows(window: window)
             guard case let .value(buckets, _, incomplete) = input else { throw ReaderError.InvalidRange }
             return try .init(
@@ -113,10 +113,10 @@ extension AppDataService {
         first: Int64, last: Int64, cumulativeLast: Int64, target: StatisticsTarget,
         matching expected: StatisticsRead<StatisticsOverview>
     ) async throws -> StatisticsDetails? {
-        guard expected.value.preferences == statisticsPreferences() else { return nil }
+        guard expected.value.preferences == (try await facade.requireService().reader.statisticsPreferences()) else { return nil }
         let window = try StatisticsHistoryRead.Window(first, last)
         let cumulative = try StatisticsHistoryRead.Window(0, cumulativeLast)
-        return try await fixedReaderRead { index in
+        return try await run { index in
             let result = try index.statisticsDetails(window: window, cumulative: cumulative, target: target)
             guard case let .value(snapshot, key, incomplete) = result, key == expected.key,
                 Self.statisticsNotice(incomplete) == expected.compatibilityNotice
@@ -134,8 +134,8 @@ extension AppDataService {
         }
     }
 
-    func statisticsChanges(overview: Bool) throws -> StatisticsChanges {
-        try relationalUserIndex().statisticsChanges(overview: overview)
+    func statisticsChanges(overview: Bool) async throws -> StatisticsChanges {
+        try await run { try $0.statisticsChanges(overview: overview) }
     }
 
     /// Widget statistics do not depend on the system book catalogue or on

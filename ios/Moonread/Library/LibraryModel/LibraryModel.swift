@@ -205,7 +205,7 @@ final class LibraryModel {
         savedFilters = SavedFilters(service: service)
         self.fullIndex = fullIndex ?? .shared
         self.shell = AppShellModel(service: service, dataManagementExecution: dataManagementExecution)
-        self.lookupDropEntry = lookupDropEntry ?? { try await service.libraryEntry($0) }
+        self.lookupDropEntry = lookupDropEntry ?? { try await service.scopedReads.libraryEntry($0) }
         self.fileMutationReload = fileMutationReload
         self.defaults = defaults
         self.prepareLibrary = prepareLibrary ?? { try await service.shelf.prepareLocalLibrary() }

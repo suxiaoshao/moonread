@@ -18,7 +18,7 @@ X2 适用于固定 ID 候选。明确重建的新值在自身 DELETE 收到回�
 
 暂停同一账户的同步时保留原用户文件和普通读写权限。引擎的回调权限单独撤销：关闭引擎先撤销，再等 SDK 取消；即使同一账户立即恢复，旧引擎也不能修改账户库或推进检查点。确认账户变化仍会换绑用户文件，旧读写权限与回调权限同时作废。
 
-App 的前台同步编排区分普通后台暂停、身份暂时未知、确认登出和确认另一个账户。普通后台只撤网络权限；若随后收到未核实的账户变化，则撤账号的系统共享快照。换户时先取消并 join 旧引擎、独立请求与旧同步轮次，再收尾旧阅读、导入与发布，最后在原 DataSession 换绑用户文件。明确归户只从 local 迁入批准的文件：拿到用户写锁后重查目标，目标事务提交前再次核对取消与意愿；拒绝提交时业务行与迁入标记一起回滚。切 A→B 不复制 A。换绑和清除等接点使用隔离合成库验证；独立测试宿主的容器限制不变。
+App 的前台同步编排区分普通后台暂停、身份暂时未知、确认登出和确认另一个账户。普通后台只撤网络权限；若随后收到未核实的账户变化，则撤账号的系统共享快照。换户时先取消并 join 旧引擎、独立请求与旧同步轮次，再由 AppDataService 协调各领域退出旧作用域。先撤系统快照，等待旧阅读交还、导入、恢复任务和已提交的系统发布结束，再在写闸门内封存旧账户采集段、轮换配置并在原 DataSession 换绑用户文件。完成后重新接入导入恢复、续读调度与系统观察。明确归户只从 local 迁入批准的文件：拿到用户写锁后重查目标，目标事务提交前再次核对取消与意愿；拒绝提交时业务行与迁入标记一起回滚。切 A→B 不复制 A。换绑和清除等接点使用隔离合成库验证；独立测试宿主的容器限制不变。
 
 新区 `ReadingFact` 和 `ReadingSegment` 使用不同记录身份。旧事实传送正式分区的可读原始记录，保留已存事实 ID、时间、会话、曝光与清除语义；是否还有统计贡献不决定是否存在原始记录。按可信正式书键校验接入并按原规则重结日量，未知或真冲突只隔离对应事实。物理删除只移除正式证据及已核实等价的本机 pending 副本。普通备份恢复、归户、晋升与旧事实的账号失区重排复用相同待发准备。
 
@@ -96,7 +96,7 @@ Apple 的 iCloud 设计指南明确建议不可用时将新内容保存到应用
 
 ### 用户数据范围与唯一写入入口
 
-SwiftData 的 `UserDataStore`（ModelActor）是用户数据持久化入口。`AppDataService` 负责正文身份、设备偏好和业务接口；Rust 只接收临时计算输入。已删除 Rust 用户表、修订队列与 CKSyncEngine，不能恢复成双写。
+当前账户的 GRDB 用户库是阅读事实权威，写入统一经 MoonreadData 的事务和 DataSession 租约进入同一用户库。ReaderDataCoordinator 写入阅读位置、批注、书签与统计事实，ImportCoordinator 负责导入与晋升，小说信息和备份分别归 BookMetadataCoordinator、BackupCoordinator。AppDataService 持有账户作用域和写闸门并编排换户与云区恢复，旧 SwiftData 只作为已发布数据的一次性只读迁入源。
 
 | 数据 | 保存与同步 |
 | --- | --- |
@@ -205,7 +205,7 @@ UserValue 按 `(updated, token)` 做整值 LWW；位置候选写入与压缩也�
 
 备份和 pending 晋升共用位置胜者及不可变批注/事实接入，保留 updated/token、ID 和因果，冲突 ID 拒绝并回滚。历史 pending 晋升可能留下内层 pending content_key 的事实：正式 ReadingFact.contentKey 为权威路由，与现有 visibleFacts 一样处理，备份保持原 payload；内外两个正式 SHA 不一致仍拒绝。未知必需 payload 保留原数据并阻止导入，不降级或重编码。
 
-同 token 的位置重试按 updated 与解码后 PositionValue 的内容相等判断，不比较 JSON 键排列；pending 晋升和备份位置接入共用该判断。备份快照是 UserDataStore 上不挂起的同步调用；预览后的最终校验在导入事务中执行，保留账户/configuration 检查，不将全局投影缓存 epoch 当成该 store 的一致性凭据。
+同 token 的位置重试按 updated 与解码后 PositionValue 的内容相等判断，不比较 JSON 键排列；pending 晋升和备份位置接入共用该判断。备份快照由 BackupCoordinator 持写闸门在 BlockingWork 通道内从 GRDB 取得；预览后的最终校验在导入事务中执行，保留账户/configuration 检查，不将全局投影缓存 epoch 当成该 store 的一致性凭据。
 
 库存诊断区分较新格式、数据无法读取与读取失败（存储/查询异常）。阅读事实仅在可按已知结构读取到高 v 时明确标为较新格式，其他不支持结构仍隔离；只在确认为较新格式时建议更新。诊断只返回书键、可得书名/来源、记录类型和原因，不返回 payload。统计清除的 book 可以是正式 SHA 或非空 pending 键，旧作用域在库存、备份和整书删除中保持可读。
 
@@ -261,7 +261,7 @@ PositionValue 仍是 `content_key/offset/source_hint`，StoredValue 仍是 `upda
 - 用户本次明确选择最高优先级；事务提交经既有 put 获得比已见 winner 更新的 updated。之后已同步的更新可以在**下次开书/重建**成为默认；不能远端设置一到就销毁正在阅读的会话。
 - 选择“自动”必须保存显式 auto 值，不能只删本机 override，使远端旧手选值再次生效。
 
-Swift `Data/Sources/SourceDecodingPreferences.swift` 统一编排“确定 rawSHA → 完成这条来源的旧值迁移 → 读取同步 winner”。Rust 继续负责原始摘要、编码规范和解码。迁移器只生产历史候选，正常解析只消费 UserDataStore 胜者，没有本机旧值参与第二轮裁决。
+Swift `ImportCoordinator` 在 `Data/Sources/SourceDecodingPreferences.swift` 统一编排“确定 rawSHA → 完成这条来源的旧值迁移 → 读取同步 winner”。Rust 继续负责原始摘要、编码规范和解码。迁移器只生产历史候选，正常解析只消费当前 GRDB 用户库的胜者，没有本机旧值参与第二轮裁决。
 
 ##### 三条路径共用同一个编码判定
 
@@ -299,7 +299,7 @@ hash 与解析跨 actor 时不得持 NSFileCoordinator accessor 同步等待 Mai
 | 同步协议 | 新命名空间，外层 v1 不变。缺 key = auto；未知值保留并隔离，禁止覆盖 |
 | 本机有序迁移 | 增加升级待办与迁移版本；rawSHA 可空，缺值代表待取得原件。不得改原基线 schema 或删除旧 enum/字段 |
 | 当前用户改编码 | 原生本书编码菜单，一次正常保存；选择 auto 也是显式新值，没有另一个“同步此选择”按钮 |
-| iCloud 开关 | 编码值随既有阅读数据同步；关闭时仍保存到本机 UserDataStore。迁移不打开 CloudKit、不绕过账户确认 |
+| iCloud 开关 | 编码值随既有阅读数据同步；关闭时仍保存到本机 GRDB 用户库。迁移不打开 CloudKit、不绕过账户确认 |
 | 清除阅读数据 | 不顺带删除 raw 文件的编码设置。重置编码通过保存 auto；不新增全局编码清理面板 |
 | 备份 | 新 key 作为全局来源设置进入现有 values.jsonl；BackupRows 不将 rawSHA 当正文归属，不出现在按正文 SHA 的书目删除范围。ZIP 布局不用变化 |
 | 旧版本 | 旧备份在 1.3 可读；含新 key 的备份由 1.2 按原保护拒绝、不部分导入。1.2 接收新同步 key 后完整备份/诊断可能提示更新，用户已接受；不再作为待批准或发布阻塞 |

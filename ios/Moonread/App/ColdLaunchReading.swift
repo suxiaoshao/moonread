@@ -96,7 +96,7 @@ final class ColdLaunchReading {
             guard let self, let library else { return }
             defer { task = nil }
             do {
-                let (entry, lease) = try await library.service.prepareColdLaunchReading(record)
+                let (entry, lease) = try await library.service.reader.prepareColdLaunchReading(record)
                 guard !Task.isCancelled, canOpen(in: library) else { return }
                 let request = OpeningRequest(target: .source(entry.source), expectedContentSHA: record.source.sha)
                 openingID = request.id

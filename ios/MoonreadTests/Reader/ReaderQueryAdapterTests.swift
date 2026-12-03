@@ -27,12 +27,12 @@ final class ReaderQueryAdapterRecentReadingRestorationTests: RecentReadingRestor
             filePath: f.directory.appendingPathComponent(file.relativePath).path, decoding: file.decoding)
         XCTAssertTrue(try f.core.publishSourceIdentity(file: file, identity: identity))
         try await position(f, key: identity.contentSha256, hint: nil, offset: identity.utf8Bytes / 2)
-        let base = try await f.service.details(sha: identity.contentSha256).metadata
+        let base = try await f.service.metadata.details(sha: identity.contentSha256).metadata
         var edited = base
         edited.author = "原创作者"
         edited.tags = ["星港"]
-        try await f.service.saveMetadata(base: base, edited: edited)
-        let recent = try await f.service.recentLibrary()
+        try await f.service.metadata.saveMetadata(base: base, edited: edited)
+        let recent = try await f.service.scopedReads.recentLibrary()
         XCTAssertEqual(recent.map(\.readingKey), [identity.contentSha256])
         let entry = try XCTUnwrap(recent.first)
         XCTAssertNil(entry.bookId)
@@ -47,8 +47,8 @@ final class ReaderQueryAdapterRecentReadingRestorationTests: RecentReadingRestor
         XCTAssertEqual(model.entry?.positionUtf8, identity.utf8Bytes / 2)
         XCTAssertEqual(model.details?.metadata.tags, ["星港"])
         XCTAssertEqual(model.details?.metadata.author, "原创作者")
-        try await f.service.hideRecent(try XCTUnwrap(entry.readingKey))
-        let hidden = try await f.service.recentLibrary()
+        try await f.service.writes.hideRecent(try XCTUnwrap(entry.readingKey))
+        let hidden = try await f.service.scopedReads.recentLibrary()
         XCTAssertTrue(hidden.isEmpty)
         XCTAssertNil(try f.core.sourceFileSnapshots(fileId: file.id).first?.bookId)
     }
@@ -454,7 +454,8 @@ final class LibraryFixedQueryAdapterTests: XCTestCase {
             try Self.metadata(db, book: sha, field: "author", value: "\"Formal author\"")
         }
         let service = AppDataService(core: index)
-        let updates = try await service.bookInformationUpdates(.file(fileId: "direct"), fileID: "direct", includeRecordSource: true)
+        let updates = try await service.scopedReads.bookInformationUpdates(
+            .file(fileId: "direct"), fileID: "direct", includeRecordSource: true)
         let initial = expectation(description: "detail snapshot")
         let blocked = expectation(description: "formal isolation result")
         let restored = expectation(description: "repaired snapshot from the same observation")
@@ -615,8 +616,8 @@ final class LibraryFixedQueryAdapterTests: XCTestCase {
         let service = AppDataService(core: index)
         let rule = BookSearchNode(kind: .rule(.untagged))
         let configuration = BookSearchConfiguration(root: .init(kind: .group(.all, [rule])))
-        let outcome = try await service.searchLibrary(query: "", configuration: configuration)
-        let count = try await service.untaggedBookCount()
+        let outcome = try await service.scopedReads.searchLibrary(query: "", configuration: configuration)
+        let count = try await service.scopedReads.untaggedBookCount()
         XCTAssertEqual(Set(outcome.entries.map(\.id)), ["untagged", "copy"])
         XCTAssertEqual(outcome.unknownCount, 1)
         XCTAssertEqual(count, outcome.entries.count)
@@ -819,33 +820,33 @@ final class LibraryFixedQueryAdapterTests: XCTestCase {
         let sha = String(repeating: "a", count: 64)
         try index.session.writeUsers(index.lease) { try Self.addFile($0, id: "file", path: "file.txt", key: sha) }
         let output = SystemReadingSnapshotFile(directory: root.appending(path: "System"))
-        await service.installSystemReadingFixture(output)
-        let outer = await service.beginSystemReadingBatch()
-        let nested = await service.beginSystemReadingBatch()
-        await service.scheduleSystemReadingCatalog(immediate: true)
-        await service.scheduleSystemWidgetStatistics(immediate: true)
-        await service.waitForStatisticsFixture()
-        let direct = try await service.resolveSystemReadingBook(.init(sha: sha))
+        await service.publication.installSystemReadingFixture(output)
+        let outer = await service.publication.beginSystemReadingBatch()
+        let nested = await service.publication.beginSystemReadingBatch()
+        await service.publication.scheduleSystemReadingCatalog(immediate: true)
+        await service.publication.scheduleSystemWidgetStatistics(immediate: true)
+        await service.publication.waitForStatisticsFixture()
+        let direct = try await service.publication.resolveSystemReadingBook(.init(sha: sha))
         XCTAssertEqual(direct.id, "file")
         XCTAssertFalse(FileManager.default.fileExists(atPath: output.url.path))
         let stats = try output.readStatistics()
 
-        await service.endSystemReadingBatch(nested, committed: true)
+        await service.publication.endSystemReadingBatch(nested, committed: true)
         XCTAssertFalse(FileManager.default.fileExists(atPath: output.url.path))
-        await service.endSystemReadingBatch(outer, committed: false)
-        await service.waitForSystemReadingCatalog()
+        await service.publication.endSystemReadingBatch(outer, committed: false)
+        await service.publication.waitForSystemReadingCatalog()
         let books = try output.read()
         XCTAssertEqual(books.books.map(\.id), [SystemReadingLink.bookIDPrefix + sha])
         XCTAssertEqual(try output.readStatistics(), stats)
 
-        await service.resetSystemReadingCatalog()
+        await service.publication.resetSystemReadingCatalog()
         XCTAssertTrue(try output.read().books.isEmpty)
         XCTAssertNil(try output.readStatistics().statistics)
         XCTAssertNotEqual(try output.readStatistics().storeScope, stats.storeScope)
     }
 }
 
-private extension AppDataService {
+private extension SystemPublicationCoordinator {
     func installSystemReadingFixture(_ file: SystemReadingSnapshotFile) { systemPublication.catalog = .init(file: file) }
     func waitForStatisticsFixture() async { await systemPublication.catalog?[.statistics].task?.value }
 
@@ -865,9 +866,11 @@ final class ReaderQueryAdapterReaderIntegrationTests: ReaderIntegrationFixture {
         let source = root.appendingPathComponent("search-fixture.txt")
         try (firstSection + secondSection + "Manual section\nmarker three\n").write(to: source, atomically: true, encoding: .utf8)
         let book = try importBookFixture(core, filePath: source.path, title: "Search fixture")
-        try await service.correctChapter(book.id, offset: 0, title: "Renamed", level: 1)
-        try await service.correctChapter(book.id, offset: UInt64(firstSection.utf8.count), title: "Chapter 2", level: 1, excluded: true)
-        try await service.correctChapter(book.id, offset: UInt64((firstSection + secondSection).utf8.count), title: "Manual", level: 1)
+        try await service.reader.correctChapter(book.id, offset: 0, title: "Renamed", level: 1)
+        try await service.reader.correctChapter(
+            book.id, offset: UInt64(firstSection.utf8.count), title: "Chapter 2", level: 1, excluded: true)
+        try await service.reader.correctChapter(
+            book.id, offset: UInt64((firstSection + secondSection).utf8.count), title: "Manual", level: 1)
 
         let job = try await service.reader.search(
             book.id, query: "marker", regex: false, caseSensitive: true,
@@ -898,10 +901,10 @@ final class ReaderQueryAdapterReaderIntegrationTests: ReaderIntegrationFixture {
         let key = ReadingKey.pending(bookId: job.bookId())
         try core.linkLibraryFile(fileId: file.id, bookId: job.bookId())
         let location = LibraryLocation(shelfID: "builtin")
-        let entries = try await service.libraryEntries(location)
+        let entries = try await service.scopedReads.libraryEntries(location)
         XCTAssertEqual(entries.first?.folderRow?.childBookCount, 1)
         XCTAssertEqual(entries.first?.folderRow?.coverPreviews.map(\.readingKey), [key])
-        let nested = try await service.libraryEntries(.init(shelfID: "builtin", path: "folder"))
+        let nested = try await service.scopedReads.libraryEntries(.init(shelfID: "builtin", path: "folder"))
         XCTAssertEqual(nested.first?.readingIdentity, key)
         XCTAssertEqual(try core.importStatus(bookId: job.bookId()).text.readingKey, key)
     }
@@ -932,17 +935,17 @@ final class ReaderQueryAdapterReaderIntegrationTests: ReaderIntegrationFixture {
             }
         }
         defer { NotificationCenter.default.removeObserver(token) }
-        let base = try await service.details(sha: first.fixtureSHA256).metadata
+        let base = try await service.metadata.details(sha: first.fixtureSHA256).metadata
         var synopsis = base
         synopsis.synopsis = "Not displayed on the card"
-        try await service.saveMetadata(base: base, edited: synopsis)
+        try await service.metadata.saveMetadata(base: base, edited: synopsis)
         var author = synopsis
         author.author = "Visible author"
-        try await service.saveMetadata(base: synopsis, edited: author)
+        try await service.metadata.saveMetadata(base: synopsis, edited: author)
         await fulfillment(of: [notices], timeout: 2)
         let count = await changes.count
         XCTAssertEqual(count, 1)
-        let cards = try await service.libraryEntries(.init(shelfID: "builtin"))
+        let cards = try await service.scopedReads.libraryEntries(.init(shelfID: "builtin"))
         XCTAssertEqual(cards.first { $0.readingKey == first.fixtureSHA256 }?.displayMetadata?.author, "Visible author")
         XCTAssertTrue(Notification(name: .bookMetadataChanged).affectsLibraryMetadata(.card, keys: keys))
     }
@@ -954,13 +957,13 @@ final class ReaderQueryAdapterReaderIntegrationTests: ReaderIntegrationFixture {
             UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
             try? FileManager.default.removeItem(at: root)
         }
-        let before = try await service.snapshot(book.id)
-        try await service.recordBookOpened(book.id, at: 12345)
+        let before = try await service.reader.snapshot(book.id)
+        try await service.reader.recordBookOpened(book.id, at: 12345)
         let opened = try core.session.readUsers(core.lease) {
             try Int64.fetchOne($0, sql: "SELECT opened_ms FROM usr.opened_candidate WHERE book_key=?", arguments: [book.fixtureSHA256])
         }
         XCTAssertEqual(opened, 12345)
-        let after = try await service.snapshot(book.id)
+        let after = try await service.reader.snapshot(book.id)
         XCTAssertEqual(before.book.positionUtf8, after.book.positionUtf8)
         XCTAssertEqual(before.hasStarted, after.hasStarted)
         XCTAssertNil(try UserRowsFixture(index: core).positionToken(book.fixtureSHA256))

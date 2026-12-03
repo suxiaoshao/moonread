@@ -75,16 +75,16 @@ import MoonreadReader
             for file in files {
                 let path = root.appendingPathComponent(file.relativePath)
                 let title = path.deletingPathExtension().lastPathComponent
-                let entry = try await libraryEntry(file.id)
-                let prepared = try await aiPrepare(entry.source)
-                let book = try await snapshot(prepared.id).book
+                let entry = try await scopedReads.libraryEntry(file.id)
+                let prepared = try await aiPreparation.aiPrepare(entry.source)
+                let book = try await reader.snapshot(prepared.id).book
                 defer { withExtendedLifetime(prepared) {} }
                 guard let index = bookIndices[title] else { throw ReaderError.InvalidRange }
                 if (1...2).contains(index) {
                     let text = books[index].text
                     guard let range = text.range(of: f.progressChapters[index - 1]) else { throw ReaderError.InvalidRange }
                     let offset = UInt64(text[..<range.lowerBound].utf8.count)
-                    try await savePosition(bookID: book.id, offset: offset, at: Self.storeShotMilliseconds(rank: index))
+                    try await reader.savePosition(bookID: book.id, offset: offset, at: Self.storeShotMilliseconds(rank: index))
                     if index == 1, scene == .author {
                         try await createStoreShotStatistics(bookID: book.id, dailyMinutes: [0, 0, 0, 0, 0, 12, 0])
                     }
@@ -92,35 +92,35 @@ import MoonreadReader
                     // Actual resume positions give the additional books a fixed recent order.
                     let text = books[index].text
                     guard let start = text.range(of: "\n\n")?.upperBound else { throw ReaderError.InvalidRange }
-                    try await savePosition(
+                    try await reader.savePosition(
                         bookID: book.id, offset: UInt64(text[..<start].utf8.count),
                         at: Self.storeShotMilliseconds(rank: index))
                 }
-                let metadata = try await details(bookID: book.id).metadata
+                let metadata = try await metadata.details(bookID: book.id).metadata
                 var edited = metadata
                 // The author scene shows the same works in every language, all with a fixed resume position.
                 if scene != .author || index < 3 || index >= f.books.count { edited.author = f.author }
                 if index < f.books.count {
                     edited.tags = [index == 3 || index == 5 ? f.folders[1] : f.folders[0]]
                 }
-                try await saveMetadata(base: metadata, edited: edited)
+                try await self.metadata.saveMetadata(base: metadata, edited: edited)
                 if title == f.books[0].title {
                     let original = f.books[0].text
                     for pair in (scene.map { [StoreShotScene.paper, .mint, .bamboo, .listening].contains($0) } == true ? [] : f.notes) {
                         guard let range = original.range(of: pair[0]) else { throw ReaderError.InvalidRange }
                         let start = UInt64(original[..<range.lowerBound].utf8.count), end = start + UInt64(pair[0].utf8.count)
-                        let edit = try await prepareAnnotation(book.id, start: start, end: end)
-                        _ = try await saveNote(edit, text: pair[1])
+                        let edit = try await reader.prepareAnnotation(book.id, start: start, end: end)
+                        _ = try await reader.saveNote(edit, text: pair[1])
                     }
                     guard let range = original.range(of: f.bookmark) else { throw ReaderError.InvalidRange }
-                    _ = try await ensureBookmark(book.id, at: UInt64(original[..<range.lowerBound].utf8.count))
+                    _ = try await reader.ensureBookmark(book.id, at: UInt64(original[..<range.lowerBound].utf8.count))
                     if capture.selectedPage != nil {
-                        try await savePosition(
+                        try await reader.savePosition(
                             bookID: book.id, offset: UInt64(original[..<range.lowerBound].utf8.count),
                             at: Self.storeShotMilliseconds(rank: index))
                         var display = edited
                         display.synopsis = original.components(separatedBy: "\n\n").first(where: { $0.count > 45 }) ?? ""
-                        try await saveMetadata(base: edited, edited: display)
+                        try await self.metadata.saveMetadata(base: edited, edited: display)
                     }
                     if let scene {
                         let chapter = original.range(of: f.mainChapters[1])!
@@ -142,7 +142,7 @@ import MoonreadReader
                             while String.Index(point, within: original) == nil { point = original.utf8.index(before: point) }
                             offset = UInt64(original.utf8.distance(from: original.utf8.startIndex, to: point))
                         }
-                        try await savePosition(bookID: book.id, offset: offset, at: Self.storeShotMilliseconds(rank: index))
+                        try await reader.savePosition(bookID: book.id, offset: offset, at: Self.storeShotMilliseconds(rank: index))
                         if scene == .continuation {
                             let ahead = original.range(of: f.mainChapters[2])!.lowerBound
                             let winner = PositionValue(
@@ -152,7 +152,7 @@ import MoonreadReader
                             // this device's just-written local resume baseline.
                             let json = String(decoding: try JSONEncoder().encode(winner), as: UTF8.self)
                             try writeFixtureValue("position/" + book.readingKey.storageKey, value: json, device: "store-shot-other-device")
-                            dataChanged()
+                            publishReadingDataChange()
                         }
                         if scene == .statistics || scene == .author || scene == .storageOverview {
                             try await createStoreShotStatistics(bookID: book.id)
@@ -175,7 +175,7 @@ import MoonreadReader
             if scene == .resumeHome,
                 let id = try core.sourceFiles(shelfId: "builtin").first(where: { $0.relativePath == f.books[0].title + ".txt" })?.bookId
             {
-                try await recordBookOpened(id, at: Self.storeShotMilliseconds(rank: 0))
+                try await reader.recordBookOpened(id, at: Self.storeShotMilliseconds(rank: 0))
             }
             if capture.selectedPage != nil,
                 let id = try core.sourceFiles(shelfId: "builtin").first(where: { $0.relativePath == f.books[0].title + ".txt" })?.bookId
@@ -229,11 +229,11 @@ import MoonreadReader
                 guard let file = try core.sourceFileSnapshots(fileId: source.id).first else { throw ReaderError.NotFound }
                 try registerStoreShotIdentity(file, root: root, core: core)
             }
-            let base = try await details(sha: newer.id).metadata
+            let base = try await metadata.details(sha: newer.id).metadata
             var edited = base
             edited.author = fixture.author
             edited.tags = [fixture.folders[1]]
-            try await saveMetadata(base: base, edited: edited)
+            try await metadata.saveMetadata(base: base, edited: edited)
             return url
         }
 
@@ -260,7 +260,7 @@ import MoonreadReader
                     point.monotonicMs = UInt64(minute * 60_000)
                     point.unixMs = Int64(start.timeIntervalSince1970 * 1000) + Int64(minute * 60_000)
                     point.readable = minute != minutes
-                    try await saveReading(clock.update(moment: point), generation: statisticsPreferences().generation)
+                    try await reader.saveReading(clock.update(moment: point), generation: reader.statisticsPreferences().generation)
                 }
             }
         }
@@ -275,16 +275,17 @@ import MoonreadReader
                 }
                 guard let sha = book.readingKey.formalSHA256 else { throw ReaderError.NotFound }
                 let id = try SystemReadingBookID(sha: sha).rawValue
-                guard let projected = try await systemBookCatalogue().systemBookCatalogue.first(where: { $0.readingKey == sha })
+                guard let projected = try await scopedReads.systemBookCatalogue().systemBookCatalogue.first(where: { $0.readingKey == sha })
                 else { throw ReaderError.NotFound }
                 let entry = SystemReadingSnapshot.Book(
                     id: id, title: book.title, author: fixture.author, tags: [],
                     availability: .available, sourceCount: 1, naturalOrdinal: 0, progress: projected.percentage,
                     chapterLabel: projected.chapterTitle, recentRank: 0, allowsAutomaticExposure: true)
                 let file = SystemReadingSnapshotFile(directory: root.appendingPathComponent("StoreScreenshots", isDirectory: true))
-                let scope = "synthetic-store-screenshots", appearance = await systemWidgetAppearance()
+                let scope = "synthetic-store-screenshots", appearance = await publication.systemWidgetAppearance()
                 try file.publish(.init(storeScope: scope, books: [entry], recentIDs: [id], appearance: appearance))
-                try file.publishStatistics(.init(storeScope: scope, appearance: appearance, statistics: try await systemWidgetStatistics()))
+                try file.publishStatistics(
+                    .init(storeScope: scope, appearance: appearance, statistics: try await publication.systemWidgetStatistics()))
                 UserDefaults(suiteName: SystemReadingSnapshotFile.groupIdentifier)?.set(
                     fixture.language, forKey: "StoreScreenshots.language")
                 await MainActor.run { WidgetCenter.shared.reloadAllTimelines() }

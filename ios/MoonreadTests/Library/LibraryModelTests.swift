@@ -41,9 +41,9 @@ final class LibraryModelRecentReadingRestorationTests: RecentReadingRestorationF
         await fulfillment(of: [changed], timeout: 2)
         XCTAssertGreaterThan(model.revision, revision)
         XCTAssertEqual(try f.core.sourceFiles(shelfId: "builtin"), before)
-        let folder = try await f.service.libraryEntries(.init(shelfID: "builtin"))
-        let all = try await f.service.allLibraryBooks("builtin")
-        let search = try await f.service.searchCatalogue(nil, spec: .init(profile: .library, query: "download"))
+        let folder = try await f.service.scopedReads.libraryEntries(.init(shelfID: "builtin"))
+        let all = try await f.service.scopedReads.allLibraryBooks("builtin")
+        let search = try await f.service.scopedReads.searchCatalogue(nil, spec: .init(profile: .library, query: "download"))
         for entries in [folder, all, search] {
             XCTAssertEqual(entries.count, 1)
             XCTAssertFalse(try XCTUnwrap(entries.first).needsDownload)
@@ -199,8 +199,8 @@ final class LibraryModelReaderIntegrationTests: ReaderIntegrationFixture {
         let files = try core.sourceFiles(shelfId: "builtin")
         let currentFile = try XCTUnwrap(files.first { $0.relativePath == "a.txt" })
         let otherFile = try XCTUnwrap(files.first { $0.relativePath == "b.txt" })
-        let current = try await service.libraryEntry(currentFile.id)
-        let other = try await service.libraryEntry(otherFile.id)
+        let current = try await service.scopedReads.libraryEntry(currentFile.id)
+        let other = try await service.scopedReads.libraryEntry(otherFile.id)
         let model = LibraryModel(service: service, prepareLibrary: {}, refreshLibrary: {})
         var pushed: [LibraryRoute] = []
         var returns = 0
@@ -241,7 +241,7 @@ final class LibraryModelReaderIntegrationTests: ReaderIntegrationFixture {
             try? FileManager.default.removeItem(at: root)
             UserDefaults.standard.removePersistentDomain(forName: suite)
         }
-        try await service.savePosition(bookID: book.id, offset: 20)
+        try await service.reader.savePosition(bookID: book.id, offset: 20)
         let model = LibraryModel(service: service, prepareLibrary: {}, refreshLibrary: {})
         XCTAssertTrue(model.shelves.isEmpty)
         XCTAssertTrue(model.recents.isEmpty)
@@ -265,7 +265,7 @@ final class LibraryModelReaderIntegrationTests: ReaderIntegrationFixture {
         try await model.reload()
         XCTAssertEqual(model.home, first)
         XCTAssertEqual(model.revision, revision)
-        try await service.savePosition(bookID: book.id, offset: 44)
+        try await service.reader.savePosition(bookID: book.id, offset: 44)
         await awaitState { model.recents.first?.positionUtf8 == 44 }
         XCTAssertEqual(model.recents.first?.positionUtf8, 44)
         XCTAssertEqual(model.revision, revision)
@@ -288,7 +288,7 @@ final class LibraryModelReaderIntegrationTests: ReaderIntegrationFixture {
                 try? FileManager.default.removeItem(at: root)
                 UserDefaults.standard.removePersistentDomain(forName: suite)
             }
-            try await service.savePosition(bookID: book.id, offset: 20)
+            try await service.reader.savePosition(bookID: book.id, offset: 20)
             let model = LibraryModel(service: service, prepareLibrary: {}, refreshLibrary: {})
             let recentUse = model.recentReading.use(limit: RecentReadingStore.homeLimit)
             defer { withExtendedLifetime(recentUse) {} }
@@ -300,7 +300,7 @@ final class LibraryModelReaderIntegrationTests: ReaderIntegrationFixture {
             let replacement = try importBookFixture(core, filePath: root.appendingPathComponent("a.txt").path, title: "替换内容")
             try await service.shelf.scanLibraryShelf("builtin")
             try core.linkLibraryFile(fileId: old.id, bookId: replacement.id)
-            try await service.savePosition(bookID: replacement.id, offset: 6)
+            try await service.reader.savePosition(bookID: replacement.id, offset: 6)
             await awaitState { model.recents.first?.readingKey == replacement.fixtureSHA256 }
             XCTAssertEqual(model.recents.filter { $0.id == old.id }.count, 1)
             XCTAssertFalse(model.recents.contains { $0.readingKey == book.fixtureSHA256 })

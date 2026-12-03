@@ -50,9 +50,9 @@ final class FileAccessBoundaryReaderIntegrationTests: ReaderIntegrationFixture {
             core: core, libraryDirectory: alias.appendingPathComponent("Documents"))
         try await service.shelf.prepareLibrary()
         try await service.shelf.scanLibraryShelf("builtin")
-        let entries = try await service.libraryEntries(LibraryLocation(shelfID: "builtin"))
+        let entries = try await service.scopedReads.libraryEntries(LibraryLocation(shelfID: "builtin"))
         XCTAssertEqual(Set(entries.map(\.relativePath)), ["测试.txt", "卷一"])
-        let books = try await service.allLibraryBooks("builtin")
+        let books = try await service.scopedReads.allLibraryBooks("builtin")
         XCTAssertEqual(Set(books.map(\.relativePath)), ["测试.txt", "卷一/嵌套.txt"])
         for book in books {
             let staged = try await service.shelf.exportLibraryFiles([book])

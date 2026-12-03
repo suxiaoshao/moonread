@@ -84,9 +84,9 @@ final class OnboardingStateTests: ReaderIntegrationFixture {
                 libraryDeletion: { url, _ in try TrashIOProbe.move(url) })
             try await service.shelf.prepareLibrary()
             try await service.shelf.refreshLibrary()
-            let entries = try await service.libraryEntries(LibraryLocation(shelfID: "builtin"))
+            let entries = try await service.scopedReads.libraryEntries(LibraryLocation(shelfID: "builtin"))
             XCTAssertEqual(entries.map(\.name), ["月光下的归途.txt"])
-            let recents = try await service.recentLibrary(3)
+            let recents = try await service.scopedReads.recentLibrary(3)
             XCTAssertTrue(recents.isEmpty)
             XCTAssertTrue(
                 try core.sourceFiles(shelfId: "builtin").allSatisfy { $0.bookId == nil },
@@ -98,7 +98,7 @@ final class OnboardingStateTests: ReaderIntegrationFixture {
                 core: try makeReaderIndexFixture(at: data), libraryDirectory: root)
             try await reopened.shelf.prepareLibrary()
             try await reopened.shelf.refreshLibrary()
-            let remaining = try await reopened.libraryEntries(LibraryLocation(shelfID: "builtin"))
+            let remaining = try await reopened.scopedReads.libraryEntries(LibraryLocation(shelfID: "builtin"))
             XCTAssertTrue(remaining.isEmpty, "Deleting the welcome book must survive reinitialization")
             XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
 

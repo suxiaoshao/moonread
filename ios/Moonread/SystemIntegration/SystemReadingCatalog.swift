@@ -108,11 +108,40 @@ struct SystemReadingPublication {
         return cache
     }()
     var spotlightThumbnailFailures = Set<String>()
-    var verifiedScopePublicationPending: Bool?
 }
 
-extension AppDataService {
-    func startSystemReadingCatalog(file: SystemReadingSnapshotFile? = nil) {
+actor SystemPublicationCoordinator {
+    private nonisolated let executor = BlockingActorExecutor("moonread.data.publication", qos: .utility)
+    nonisolated var unownedExecutor: UnownedSerialExecutor { executor.asUnownedSerialExecutor() }
+
+    let reads: ScopedReads
+    let defaults: DataSourceDefaults
+    var sourceDefaults: UserDefaults { defaults.value }
+    let launchEnvironment: LaunchEnvironment
+    let libraryDirectoryOverride: URL?
+    let metadata: BookMetadataCoordinator
+    let cloudSyncIntent: CloudSyncIntent
+    var systemPublication = SystemReadingPublication()
+    var userCloudConfigurationRevision: UUID { reads.scope.configuration }
+
+    init(
+        reads: ScopedReads, defaults: DataSourceDefaults, launchEnvironment: LaunchEnvironment,
+        libraryDirectoryOverride: URL?, metadata: BookMetadataCoordinator, cloudSyncIntent: CloudSyncIntent
+    ) {
+        self.reads = reads
+        self.defaults = defaults
+        self.launchEnvironment = launchEnvironment
+        self.libraryDirectoryOverride = libraryDirectoryOverride
+        self.metadata = metadata
+        self.cloudSyncIntent = cloudSyncIntent
+    }
+
+    func joinSubmissions() async {
+        await systemPublication.spotlightTask?.value
+        await systemPublication.exposureTask?.value
+    }
+
+    func startSystemReadingCatalog(file: SystemReadingSnapshotFile? = nil) async {
         guard systemPublication.catalog == nil else { return }
         #if DEBUG
             if file == nil, NSClassFromString("XCTestCase") != nil { return }
@@ -121,8 +150,9 @@ extension AppDataService {
             // Tests and screenshot fixtures may only publish into their own directory.
             let isolatedRoot =
                 libraryDirectoryOverride
-                ?? testSession.map {
-                    FileManager.default.temporaryDirectory.appendingPathComponent("Moonread-SystemReading-" + $0, isDirectory: true)
+                ?? launchEnvironment.uiTestSession.map {
+                    FileManager.default.temporaryDirectory.appendingPathComponent(
+                        "Moonread-SystemReading-" + $0.uuidString, isDirectory: true)
                 }
             let output =
                 try file
@@ -130,11 +160,14 @@ extension AppDataService {
                     SystemReadingSnapshotFile(directory: $0.appendingPathComponent(".SystemReading/v1"))
                 } ?? SystemReadingSnapshotFile.shared())
             reportSystemSpotlightProgress(String(localized: "正在准备系统搜索…"))
-            let scope = try indexStore().systemCatalogScope()
+            let admission = try await reads.admission(requiresUsers: false)
+            let previouslyApproved = await reads.facade.service?.hasPreviouslyApprovedReadingAccount() == true
+            try reads.scope.validate(admission)
+            guard systemPublication.catalog == nil else { return }
+            let scope = try admission.index.systemCatalogScope()
             systemPublication.catalog = SystemReadingCatalog(
                 file: output, scope: scope,
-                accountPending: systemPublication.verifiedScopePublicationPending
-                    ?? (cloudSyncRequested() && hasPreviouslyApprovedReadingAccount()))
+                accountPending: reads.scope.publicationPending ?? (cloudSyncIntent.requested && previouslyApproved))
             if systemPublication.catalog?.accountPending == true {
                 resetSystemReadingCatalog()
             } else {
@@ -148,19 +181,30 @@ extension AppDataService {
             systemSearchEnabled: sourceDefaults.object(forKey: "Moonread.systemSearch.v1") as? Bool ?? true,
             excludedShelfIDs: sourceDefaults.stringArray(forKey: "Moonread.systemSearchExcludedShelves.v1") ?? [])
     }
-    func refreshOfflineSystemReadingPolicy() {
-        setSystemReadingAccountPending(cloudSyncRequested() && hasPreviouslyApprovedReadingAccount())
+    func refreshOfflineSystemReadingPolicy() async {
+        let configuration = reads.scope.configuration
+        let previouslyApproved = await reads.facade.service?.hasPreviouslyApprovedReadingAccount() == true
+        guard configuration == reads.scope.configuration, !reads.scope.changing else { return }
+        setSystemReadingAccountPending(cloudSyncIntent.requested && previouslyApproved)
     }
     func setSystemReadingAccountPending(_ pending: Bool) {
         guard systemPublication.catalog?.accountPending != pending else { return }
         systemPublication.catalog?.accountPending = pending
         if pending {
             resetSystemReadingCatalog()
-        } else {
-            resumeSystemReadingPublication()
-            refreshSystemWidgetConfigurations()
+        } else if !reads.scope.changing {
+            resumeAfterScopeHandoff()
         }
     }
+
+    nonisolated func requestScopeResume() { Task { await resumeAfterScopeHandoff() } }
+
+    private func resumeAfterScopeHandoff() {
+        guard !reads.scope.changing, systemPublication.catalog?.accountPending == false else { return }
+        resumeSystemReadingPublication()
+        refreshSystemWidgetConfigurations()
+    }
+
     func resetSystemReadingCatalog() {
         // Scope transitions retire both artifacts and any queued old work.
         // Batch tokens already issued belong to the old configuration.
@@ -178,7 +222,10 @@ extension AppDataService {
         catalog.configuredBooks.removeAll()
         catalog.pendingDonation = nil
         catalog.scope = UUID().uuidString
-        do { try persistSystemCatalogScope(catalog.scope) } catch { publishSystemCatalogError(error) }
+        do {
+            guard let session = reads.scope.index?.session else { throw DataV2Error.migrationNotVerified }
+            try session.updateSystemCatalogueScope(catalog.scope)
+        } catch { publishSystemCatalogError(error) }
         systemPublication.catalog = catalog
 
         do { try publishSystemWidgetStatistics(.init(storeScope: catalog.scope), file: catalog.file) } catch {
@@ -237,7 +284,9 @@ extension AppDataService {
         defer { if systemPublication.catalog?.scope == scope { systemPublication.catalog?[output].observation = nil } }
         do {
             guard systemPublication.catalog?.scope == scope, !Task.isCancelled else { return }
-            let stream = try SystemReadingRead.changes(relationalUserIndex(), statistics: output == .statistics)
+            let admission = try await reads.admission()
+            guard systemPublication.catalog?.scope == scope, !Task.isCancelled else { return }
+            let stream = try SystemReadingRead.changes(admission.index, statistics: output == .statistics)
             systemPublication.catalog?[output].commits = stream.commits
             var initial = true
             for try await _ in stream.events {
@@ -345,7 +394,7 @@ extension AppDataService {
             self.canPublishSystemReading(
                 .books, scope: catalog.scope, id: id, revision: revision, commit: commit, configuration: configuration)
         }
-        let projected = try await systemBookCatalogue().systemBookCatalogue
+        let projected = try await reads.systemBookCatalogue().systemBookCatalogue
         guard current() else { return }
         let policy = systemExposurePolicy(), excluded = Set(policy.excludedShelfIDs)
         let appearance = await systemWidgetAppearance()
@@ -439,7 +488,7 @@ extension AppDataService {
         NotificationCenter.default.post(name: .systemReadingCatalogChanged, object: nil)
     }
     func resolveSystemReadingBook(_ id: SystemReadingBookID, automatic: Bool = false) async throws -> LibraryEntry {
-        let sources = try await fixedReaderRead { try $0.systemBookSources(sha: id.sha) }
+        let sources = try await reads.run { try $0.systemBookSources(sha: id.sha) }
         guard !sources.isEmpty else { throw SystemReadingRouteError.unavailable }
         if automatic {
             let policy = systemExposurePolicy()

@@ -107,7 +107,7 @@ struct LibraryPresentations: ViewModifier {
                 title: model.shelfTitle,
                 load: { location in
                     try await AppDataService.shared.libraryTestLatency()
-                    return try await AppDataService.shared.fixedFolderDestinations(location)
+                    return try await AppDataService.shared.scopedReads.fixedFolderDestinations(location)
                 }, cancel: { model.sheet = nil }, fail: { model.error = ReaderMessages.error($0) },
                 move: { commands in model.runAfterSheetDismiss { model.runBatch(commands) } }))
     }

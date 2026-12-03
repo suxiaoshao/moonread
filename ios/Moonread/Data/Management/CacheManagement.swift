@@ -10,7 +10,7 @@ extension BackupCoordinator {
         let index = admission.index, protected = Array(imports.protectedImportIDs)
         let dataDirectory = userDirectoryName
         let work = Task.detached(executorPreference: BlockingWork.background, priority: .utility) {
-            let directory = try AppDataService.coverDirectory(dataDirectoryName: dataDirectory)
+            let directory = try BookMetadataCoordinator.coverDirectory(dataDirectoryName: dataDirectory)
             let (bodies, files) = try await index.bodyCacheSnapshot(
                 protectedBookIDs: protected, directory: directory,
                 thumbnails: self.thumbnailCacheDirectory())
@@ -57,7 +57,7 @@ extension BackupCoordinator {
         let dataDirectory = userDirectoryName
         let work = Task.detached(executorPreference: BlockingWork.background, priority: .utility) {
             try await index.clearableCoverCacheFiles(
-                directory: AppDataService.coverDirectory(dataDirectoryName: dataDirectory),
+                directory: BookMetadataCoordinator.coverDirectory(dataDirectoryName: dataDirectory),
                 thumbnails: self.thumbnailCacheDirectory())
         }
         let current = Set(

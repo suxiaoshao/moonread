@@ -13,7 +13,7 @@ extension Notification.Name { static let libraryIdentityChanged = Notification.N
 extension ShelfSourceCoordinator {
     func identityInventory(_ shelfID: String, scannedOnly: Bool = false) async throws -> IdentityInventory {
         let admission = try await reads.admission(requiresUsers: false)
-        try await reads.facade.requireService().refreshIndexedSourceDecodings(shelfID)
+        try await reads.facade.requireService().importer.refreshIndexedSourceDecodings(shelfID)
         try scope.validate(admission)
         let core = admission.index
         let value = try core.libraryIdentityInventory(shelfId: shelfID)
@@ -396,13 +396,13 @@ final class FullIndexController {
         progress.lastFile = nil
         state = .active(IndexRun(progress: progress))
         runner = Task {
-            let catalogueBatch = await service.beginSystemReadingBatch()
+            let catalogueBatch = await service.publication.beginSystemReadingBatch()
             var completed = false
             var finishedShelf = false
             var committed = false
             defer {
                 let changed = committed
-                Task { await service.endSystemReadingBatch(catalogueBatch, committed: changed) }
+                Task { await service.publication.endSystemReadingBatch(catalogueBatch, committed: changed) }
                 work = nil
                 runner = nil
                 if case .active = state {
@@ -474,7 +474,7 @@ final class FullIndexController {
                             return try await nextWork.run(
                                 file: next, shelf: inventory.shelf, core: core, includeCloud: request.includeCloud,
                                 publish: { service.publishLibraryIndexChange(shelfID: $0) },
-                                prepareDecoding: { try await service.prepareSourceDecoding(raw: $0) })
+                                prepareDecoding: { try await service.importer.prepareSourceDecoding(raw: $0) })
                         }
                         if written {
                             committed = true

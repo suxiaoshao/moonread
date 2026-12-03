@@ -160,11 +160,11 @@ final class CloudFileHandoffTests: ReaderIntegrationFixture {
         let book = try importBookFixture(core, filePath: source.path, title: "Synthetic")
 
         try core.linkLibraryFile(fileId: entry.id, bookId: book.id)
-        try await service.savePosition(bookID: book.id, offset: 9)
-        let base = try await service.details(bookID: book.id).metadata
+        try await service.reader.savePosition(bookID: book.id, offset: 9)
+        let base = try await service.metadata.details(bookID: book.id).metadata
         var edited = base
         edited.author = "合成作者"
-        try await service.saveMetadata(base: base, edited: edited)
+        try await service.metadata.saveMetadata(base: base, edited: edited)
         let indexed = Dictionary(
             uniqueKeysWithValues: try core.catalogue("builtin", grouping: .name).entries
                 .map { ($0.relativePath, $0.id) })
@@ -190,11 +190,11 @@ final class CloudFileHandoffTests: ReaderIntegrationFixture {
         try await service.shelf.publishCloudHandoff(
             local: local, cloud: cloud, receipts: &receipts, persist: { _ in })
         let committedJournal = try JSONEncoder().encode(receipts)
-        let migrated = try await service.libraryEntry(entry.id)
+        let migrated = try await service.scopedReads.libraryEntry(entry.id)
         XCTAssertEqual(migrated.bookId, book.id)
         XCTAssertEqual(migrated.positionUtf8, 9)
         XCTAssertEqual(migrated.displayMetadata?.author, "合成作者")
-        let recent = try await service.recentLibrary()
+        let recent = try await service.scopedReads.recentLibrary()
         XCTAssertEqual(recent.first?.id, entry.id)
         XCTAssertEqual(try core.libraryShelves().first?.location, "icloud")
         // Interrupt cleanup after one original is gone, then retry index + cleanup.
@@ -208,7 +208,7 @@ final class CloudFileHandoffTests: ReaderIntegrationFixture {
             core: reopenedCore, libraryDirectory: local, sourceDefaultsSuite: suite)
         await restarted.shelf.restoreCloudLibraryRoot(owner: owner)
         try await restarted.shelf.refreshLibraryShelf("builtin")
-        let afterRestart = try await restarted.libraryEntry(entry.id)
+        let afterRestart = try await restarted.scopedReads.libraryEntry(entry.id)
         XCTAssertEqual(afterRestart.bookId, book.id)
         XCTAssertEqual(afterRestart.positionUtf8, 9)
         receipts = try JSONDecoder().decode(
@@ -219,7 +219,7 @@ final class CloudFileHandoffTests: ReaderIntegrationFixture {
             local: local, cloud: cloud, receipts: &receipts, persist: { _ in })
         XCTAssertTrue(receipts.isEmpty)
         XCTAssertFalse(fm.fileExists(atPath: second.path))
-        let afterCleanup = try await restarted.libraryEntry(entry.id)
+        let afterCleanup = try await restarted.scopedReads.libraryEntry(entry.id)
         XCTAssertEqual(afterCleanup.positionUtf8, 9)
         XCTAssertTrue(fm.fileExists(atPath: cloud.appendingPathComponent("book.txt").path))
         try Data("modified after migration".utf8).write(to: cloud.appendingPathComponent("book.txt"))
@@ -230,9 +230,9 @@ final class CloudFileHandoffTests: ReaderIntegrationFixture {
             XCTFail("An old receipt must not re-associate a modified destination")
         } catch {}
         try await restarted.shelf.refreshLibraryShelf("builtin")
-        let changed = try await restarted.libraryEntry(entry.id)
+        let changed = try await restarted.scopedReads.libraryEntry(entry.id)
         XCTAssertEqual(changed.bookId, book.id)
-        let independent = try await restarted.snapshot(book.id)
+        let independent = try await restarted.reader.snapshot(book.id)
         XCTAssertEqual(independent.book.positionUtf8, 9)
     }
 
@@ -272,7 +272,7 @@ final class CloudFileHandoffTests: ReaderIntegrationFixture {
             control.pause()
             try core.failImport(control: control, error: .Paused)
             let expectedOffset: UInt64 = preparedPrefix ? 9 : 0
-            try await service.savePosition(bookID: pending, offset: expectedOffset)
+            try await service.reader.savePosition(bookID: pending, offset: expectedOffset)
             var receipts: [String: CloudHandoffReceipt] = [:]
             try CloudDocumentHandoff.transfer(
                 local: local, cloud: cloud, receipts: &receipts, removeOriginals: false,
@@ -285,13 +285,13 @@ final class CloudFileHandoffTests: ReaderIntegrationFixture {
                 local: local, cloud: cloud, receipts: &receipts, persist: { _ in })
             try CloudDocumentHandoff.cleanup(
                 local: local, cloud: cloud, receipts: &receipts, persist: { _ in })
-            try await service.resumeImport(pending)
-            try await service.waitForImportFinish(pending)
-            let completed = try await service.snapshot(pending)
+            try await service.importer.resumeImport(pending)
+            try await service.importer.waitForImportFinish(pending)
+            let completed = try await service.reader.snapshot(pending)
             XCTAssertTrue(completed.preparation.isComplete)
             XCTAssertFalse(completed.book.fixtureSHA256.hasPrefix("pending:"))
             XCTAssertEqual(completed.book.positionUtf8, expectedOffset)
-            let migrated = try await service.libraryEntry(entry.id)
+            let migrated = try await service.scopedReads.libraryEntry(entry.id)
             XCTAssertEqual(migrated.bookId, completed.book.id)
             XCTAssertEqual(migrated.positionUtf8, expectedOffset)
         }
@@ -336,7 +336,7 @@ final class CloudFileHandoffTests: ReaderIntegrationFixture {
             persist: { _ in }, makeUbiquitous: { try fm.moveItem(at: $0, to: $1) })
         try await service.shelf.publishCloudHandoff(
             local: local, cloud: cloud, receipts: &receipts, persist: { _ in })
-        let resolved = try await service.libraryEntry(first.id)
+        let resolved = try await service.scopedReads.libraryEntry(first.id)
         XCTAssertEqual(resolved.bookId, book.id)
         XCTAssertEqual(try core.catalogue("builtin", grouping: .name).entries.count, 2)
     }

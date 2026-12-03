@@ -213,28 +213,28 @@ final class ReaderSettingsUserDataTests: UserDataFixture {
         template.colors.ink = template.colors.paper
         XCTAssertFalse(themeColorsReadable(c: template.colors))
         XCTAssertNil(validateThemePaletteDraft(name: template.name, colors: template.colors))
-        let palette = try await service.savePalette(template, creating: true)
+        let palette = try await service.themeData.savePalette(template, creating: true)
         let json = try encodeThemePalette(value: palette)
         let stored = try XCTUnwrap(
             JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
         XCTAssertNil(stored["preferences"])
         XCTAssertNil(stored["palettes"])
         var preferences = defaultThemeSnapshot().preferences
-        XCTAssertEqual(AppDataService.paletteDeletionImpact(palette.id, in: preferences), .init(appSlots: false, readerSlots: false))
-        XCTAssertNil(AppDataService.paletteDeletionImpact(palette.id, in: preferences).message)
+        XCTAssertEqual(ThemeDataAccess.paletteDeletionImpact(palette.id, in: preferences), .init(appSlots: false, readerSlots: false))
+        XCTAssertNil(ThemeDataAccess.paletteDeletionImpact(palette.id, in: preferences).message)
         preferences.appLight = .palette(id: palette.id)
-        XCTAssertEqual(AppDataService.paletteDeletionImpact(palette.id, in: preferences), .init(appSlots: true, readerSlots: false))
+        XCTAssertEqual(ThemeDataAccess.paletteDeletionImpact(palette.id, in: preferences), .init(appSlots: true, readerSlots: false))
         var directlySelected = preferences
         directlySelected.readerLight = .palette(id: palette.id)
-        XCTAssertEqual(AppDataService.paletteDeletionImpact(palette.id, in: directlySelected), .init(appSlots: true, readerSlots: true))
+        XCTAssertEqual(ThemeDataAccess.paletteDeletionImpact(palette.id, in: directlySelected), .init(appSlots: true, readerSlots: true))
         directlySelected.appLight = .system
-        XCTAssertEqual(AppDataService.paletteDeletionImpact(palette.id, in: directlySelected), .init(appSlots: false, readerSlots: true))
+        XCTAssertEqual(ThemeDataAccess.paletteDeletionImpact(palette.id, in: directlySelected), .init(appSlots: false, readerSlots: true))
         preferences = try setReaderPaletteTexture(preferences: preferences, paletteId: "apricot-light", enabled: false)
-        let selected = try await service.saveThemes(preferences)
+        let selected = try await service.themeData.saveThemes(preferences)
         XCTAssertEqual(selected.preferences.appLight, .palette(id: palette.id))
-        let reloaded = try await service.themes()
+        let reloaded = try await service.themeData.themes()
         XCTAssertEqual(reloaded.preferences.readerPaletteTextures, preferences.readerPaletteTextures)
-        let deleted = try await service.deletePalette(palette.id)
+        let deleted = try await service.themeData.deletePalette(palette.id)
         XCTAssertEqual(deleted.preferences.appLight, defaultThemeSnapshot().preferences.appLight)
         XCTAssertFalse(deleted.palettes.contains { $0.id == palette.id })
         XCTAssertEqual(deleted.preferences.readerPaletteTextures, preferences.readerPaletteTextures)
@@ -246,20 +246,20 @@ final class ReaderSettingsUserDataTests: UserDataFixture {
             full.palettes.append(custom)
             values["palette/" + custom.id] = try encodeThemePalette(value: custom)
         }
-        XCTAssertEqual(AppDataService.paletteSaveIssue(in: full), .customLimit)
+        XCTAssertEqual(ThemeDataAccess.paletteSaveIssue(in: full), .customLimit)
         let existing = try XCTUnwrap(full.palettes.last)
-        XCTAssertNil(AppDataService.paletteSaveIssue(in: full, editing: existing), "The limit blocks creation, never editing")
+        XCTAssertNil(ThemeDataAccess.paletteSaveIssue(in: full, editing: existing), "The limit blocks creation, never editing")
         for (key, value) in values { try store.seedValue(key, value: value) }
         do {
-            _ = try await service.savePalette(template, creating: true)
+            _ = try await service.themeData.savePalette(template, creating: true)
             XCTFail("Enforce current storage capacity")
         } catch PaletteSaveIssue.customLimit {}
         var renamed = existing
         renamed.name = "Edited at capacity"
-        _ = try await service.savePalette(renamed, creating: false)
-        _ = try await service.deletePalette(existing.id)
+        _ = try await service.themeData.savePalette(renamed, creating: false)
+        _ = try await service.themeData.deletePalette(existing.id)
         do {
-            _ = try await service.savePalette(renamed, creating: false)
+            _ = try await service.themeData.savePalette(renamed, creating: false)
             XCTFail("Missing edit targets must not become new palettes")
         } catch PaletteSaveIssue.missingTarget {}
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "Review-\(root.lastPathComponent)"))
@@ -271,7 +271,7 @@ final class ReaderSettingsUserDataTests: UserDataFixture {
         for invalid in ["{", futureJSON] {
             defaults.set(invalid, forKey: key)
             do {
-                _ = try await service.saveThemes(preferences)
+                _ = try await service.themeData.saveThemes(preferences)
                 XCTFail("Unreadable preferences must block overwrite")
             } catch {}
             XCTAssertEqual(defaults.string(forKey: key), invalid)

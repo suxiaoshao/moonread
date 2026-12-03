@@ -19,7 +19,7 @@ enum UserAuthorityPreparationError: LocalizedError {
 }
 
 extension AppDataService {
-    var userValueClock: Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
+    nonisolated var userValueClock: Int64 { currentUserValueClock() }
     /// The relational writer and fixed reads must use this prepared capability.
     func relationalUserIndex() throws -> ReaderIndex {
         let index = try indexStore()
@@ -78,8 +78,8 @@ extension AppDataService {
     private func cleanLegacyLocalState(_ index: ReaderIndex) async throws {
         guard libraryDirectoryOverride == nil, testSession == nil, let domain = Bundle.main.bundleIdentifier else { return }
         guard try index.needsLegacyLocalCleanup() else { return }
-        try await clearLegacySpotlight()
-        try await clearLegacyDonations()
+        try await publication.clearLegacySpotlight()
+        try await publication.clearLegacyDonations()
         let handoff = try dataDirectoryURL().appending(path: "CloudHandoff", directoryHint: .isDirectory)
         do { try FileManager.default.removeItem(at: handoff) } catch let error as CocoaError
             where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile
@@ -104,58 +104,61 @@ extension AppDataService {
         for key in keys { defaults.removeObject(forKey: key) }
     }
 
-    func userKey(_ id: String) throws -> ReadingKey {
-        try indexStore().resolveBookIdentity(bookId: id).key
+}
+
+extension ReaderDataCoordinator {
+    func userKey(_ id: String) async throws -> ReadingKey {
+        try await reads.run(requiresUsers: false) { try $0.resolveBookIdentity(bookId: id).key }
     }
     /// Separate LWW fact: never manufactures a reading position or activity.
     func recordBookOpened(_ id: String, at milliseconds: Int64, admission offered: DataSessionLease? = nil) async throws {
-        let admission = try offered ?? indexStore().lease
+        let admission = try await lease(for: offered)
         await acquireUserDataOperation()
         defer { releaseUserDataOperation() }
         try Task.checkCancellation()
-        let index = try relationalUserIndex()
+        let index = try await relationalUserIndex()
         guard admission == index.lease else { throw CancellationError() }
         try index.writeReadingOpened(
             bookID: id, openedAt: milliseconds, file: readingWork.sourceFileID(for: id), device: userDevice,
             now: readingClock, token: UUID().uuidString)
-        dataChanged()
+        publishReadingDataChange()
     }
 
     func writePosition(
         _ id: String, offset: UInt64, at now: Int64? = nil, expectedConfiguration: UUID? = nil,
         admission offered: DataSessionLease? = nil
     ) async throws {
-        let admission = try offered ?? indexStore().lease
+        let admission = try await lease(for: offered)
         await acquireUserDataOperation()
         defer { releaseUserDataOperation() }
         try Task.checkCancellation()
-        if let expectedConfiguration, expectedConfiguration != userCloudConfigurationRevision { throw CancellationError() }
-        let index = try relationalUserIndex()
+        if let expectedConfiguration, expectedConfiguration != scope.configuration { throw CancellationError() }
+        let index = try await relationalUserIndex()
         guard admission == index.lease else { throw CancellationError() }
-        try importer.promoteUserDataLocked(id, index: index, on: self)
+        try importer.promoteUserDataLocked(id, index: index)
         try index.writeReadingPosition(
-            bookID: id, offset: offset, hint: positionSourceHint(id), file: readingWork.sourceFileID(for: id),
+            bookID: id, offset: offset, hint: positionSourceHint(id, index: index), file: readingWork.sourceFileID(for: id),
             device: userDevice, now: now ?? readingClock, token: UUID().uuidString)
-        dataChanged()
+        publishReadingDataChange()
     }
 
     private var readingClock: Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
 
-    func annotationActionAdmission() throws -> DataSessionLease { try indexStore().lease }
+    func annotationActionAdmission() async throws -> DataSessionLease { try await indexStore().lease }
 
-    private func annotationIndex(_ id: String, admission: DataSessionLease) throws -> ReaderIndex {
+    private func annotationIndex(_ id: String, admission: DataSessionLease) async throws -> ReaderIndex {
         try Task.checkCancellation()
-        let index = try relationalUserIndex()
+        let index = try await relationalUserIndex()
         guard admission == index.lease else { throw CancellationError() }
-        try importer.promoteUserDataLocked(id, index: index, on: self)
+        try importer.promoteUserDataLocked(id, index: index)
         return index
     }
 
     func annotationSnapshot(_ id: String, offered: DataSessionLease? = nil) async throws -> NoteCandidates {
-        let admission = try offered ?? indexStore().lease
+        let admission = try await lease(for: offered)
         await acquireUserDataOperation()
         defer { releaseUserDataOperation() }
-        return try annotationIndex(id, admission: admission).annotationSnapshot(bookID: id)
+        return try await annotationIndex(id, admission: admission).annotationSnapshot(bookID: id)
     }
 
     private func marks(_ view: NoteCandidates, kind: MarkKind?, range: Range<UInt64>? = nil) -> [ReaderMark] {
@@ -167,7 +170,7 @@ extension AppDataService {
                 let candidateKind: MarkKind = value.bookmark ? .bookmark : .annotation
                 guard kind == nil || kind == candidateKind else { continue }
                 if let range, !(content.start < range.upperBound && content.end > range.lowerBound) { continue }
-                if let admission = view.admission {
+                if let admission = view.admission, !scope.changing, scope.index?.lease == admission {
                     shownCandidates[id] = .init(heads: heads, key: view.key, admission: admission)
                 }
                 result.append(
@@ -181,7 +184,7 @@ extension AppDataService {
 
     func userMarks(_ id: String, kind: MarkKind? = nil, snapshot: NoteCandidates? = nil) async throws -> [ReaderMark] {
         if let snapshot {
-            let index = try indexStore()
+            let index = try await indexStore()
             guard snapshot.key == (try index.resolveBookIdentity(bookId: id).key.storageKey) else { throw UserDataConflict(candidates: []) }
             if let admission = snapshot.admission, admission != index.lease { throw CancellationError() }
             return marks(snapshot, kind: kind)
@@ -224,7 +227,7 @@ extension AppDataService {
             from = nextFrom
             to = nextTo
         }
-        let quote = try indexStore().textRange(bookId: id, startUtf8: from, endUtf8: to).text
+        let quote = try await indexStore().textRange(bookId: id, startUtf8: from, endUtf8: to).text
         let markID = marks.first?.id ?? UUID().uuidString
         let note = marks.map(\.note).filter { !$0.isEmpty }.joined(separator: "\n\n")
         let baselines = Dictionary(uniqueKeysWithValues: marks.map { ($0.id, view.groups[$0.id] ?? []) })
@@ -240,11 +243,11 @@ extension AppDataService {
     func saveUserNote(_ edit: AnnotationEdit, text: String) async throws -> ReaderMark {
         guard text.utf8.count <= 64 * 1024, edit.startUtf8 < edit.endUtf8 else { throw ReaderError.InvalidRange }
         let content = AnnotationContent(start: edit.startUtf8, end: edit.endUtf8, excerpt: edit.excerpt, note: text)
-        let admission = try edit.writeAdmission ?? indexStore().lease
+        let admission = try await lease(for: edit.writeAdmission)
         await acquireUserDataOperation()
         defer { releaseUserDataOperation() }
-        let candidate = try annotationIndex(edit.bookId, admission: admission).saveAnnotation(edit, content: content)
-        dataChanged()
+        let candidate = try await annotationIndex(edit.bookId, admission: admission).saveAnnotation(edit, content: content)
+        publishReadingDataChange()
         return ReaderMark(
             id: edit.id, kind: .annotation, startUtf8: content.start, endUtf8: content.end,
             excerpt: content.excerpt, note: text, created: candidate.created)
@@ -256,29 +259,29 @@ extension AppDataService {
         if let content {
             guard content.note.utf8.count <= 64 * 1024, content.start < content.end else { throw ReaderError.InvalidRange }
         }
-        let admission = try edit.writeAdmission ?? indexStore().lease
+        let admission = try await lease(for: edit.writeAdmission)
         await acquireUserDataOperation()
         defer { releaseUserDataOperation() }
-        _ = try annotationIndex(edit.bookId, admission: admission).saveAnnotation(edit, content: content, resolving: expected)
-        dataChanged()
+        _ = try await annotationIndex(edit.bookId, admission: admission).saveAnnotation(edit, content: content, resolving: expected)
+        publishReadingDataChange()
     }
 
     func changeBookmark(_ id: String, offset: UInt64, ensure: Bool, admission offered: DataSessionLease?) async throws -> ReaderMark? {
-        let admission = try offered ?? indexStore().lease
-        let excerpt = try indexStore().paragraphRange(bookId: id, offsetUtf8: offset).text
+        let admission = try await lease(for: offered)
+        let excerpt = try await indexStore().paragraphRange(bookId: id, offsetUtf8: offset).text
         await acquireUserDataOperation()
         defer { releaseUserDataOperation() }
-        let (mark, candidate) = try annotationIndex(id, admission: admission)
+        let (mark, candidate) = try await annotationIndex(id, admission: admission)
             .changeBookmark(bookID: id, offset: offset, excerpt: String(excerpt.prefix(160)), ensure: ensure)
-        dataChanged()
+        publishReadingDataChange()
         guard let content = candidate.content else { return nil }
         return ReaderMark(
             id: mark, kind: .bookmark, startUtf8: content.start, endUtf8: content.end,
             excerpt: content.excerpt, note: content.note, created: candidate.created)
     }
 
-    func readAnnotationMark(_ id: String) throws -> ReaderMark {
-        let index = try relationalUserIndex(), admission = index.lease
+    func readAnnotationMark(_ id: String) async throws -> ReaderMark {
+        let index = try await relationalUserIndex(), admission = index.lease
         let (key, heads) = try index.annotationHeads(markID: id)
         guard let value = heads.first(where: { $0.content != nil }), let content = value.content else { throw ReaderError.NotFound }
         shownCandidates[id] = .init(heads: heads, key: key, admission: admission)
@@ -290,20 +293,20 @@ extension AppDataService {
     func deleteSelectedAnnotations(_ id: String, expected: NoteCandidates, ids: Set<String>) async throws {
         let groups = try expected.checked(ids)
         guard ids == Set(groups.keys) else { throw UserDataConflict(candidates: []) }
-        let admission = try expected.admission ?? indexStore().lease
+        let admission = try await lease(for: expected.admission)
         await acquireUserDataOperation()
         defer { releaseUserDataOperation() }
-        let receipts = try annotationIndex(id, admission: admission)
+        let receipts = try await annotationIndex(id, admission: admission)
             .deleteSelectedAnnotations(bookID: id, expectedKey: expected.key, groups: groups)
         undoCandidates.merge(receipts) { _, new in new }
-        dataChanged()
+        publishReadingDataChange()
     }
 
     func userDeleteMarks(
         _ ids: [String], deleted: Bool, expected: NoteCandidates? = nil,
         offered: DataSessionLease? = nil
     ) async throws {
-        let admission = try offered ?? expected?.admission ?? indexStore().lease
+        let admission = try await lease(for: offered ?? expected?.admission)
         // Capture what was shown / the original undo before waiting for the gate.
         var shown = shownCandidates
         let undo = undoCandidates
@@ -315,10 +318,10 @@ extension AppDataService {
         await acquireUserDataOperation()
         defer { releaseUserDataOperation() }
         try Task.checkCancellation()
-        let index = try relationalUserIndex()
+        let index = try await relationalUserIndex()
         guard admission == index.lease else { throw CancellationError() }
         let receipts = try index.changeAnnotationsDeletion(ids, deleted: deleted, shown: shown, undo: undo)
         if deleted { undoCandidates.merge(receipts) { _, new in new } } else { for id in receipts.keys { undoCandidates[id] = nil } }
-        if !receipts.isEmpty { dataChanged() }
+        if !receipts.isEmpty { publishReadingDataChange() }
     }
 }

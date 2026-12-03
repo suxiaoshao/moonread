@@ -19,9 +19,9 @@ final class AIProposalTests: BookAIFixture {
             let repository = try await AIRepository.open(inMemory: true)
             let owner = UUID().uuidString
             let registry = await registry(repository, reader: reader, owner: owner)
-            let files = try await reader.aiLibraryBooks(shelf)
+            let files = try await reader.scopedReads.aiLibraryBooks(shelf)
             let source = try XCTUnwrap(files.first)
-            try await reader.savePosition(bookID: book.id, offset: 9)
+            try await reader.reader.savePosition(bookID: book.id, offset: 9)
             let input = AIMetadataProposalInput(
                 bookRef: AIReadingTools.bookRef(book.fixtureSHA256), author: "Updated author",
                 rename: .init(fileRef: AIReadingTools.ref("f", source.id), name: "New title"))
@@ -41,7 +41,7 @@ final class AIProposalTests: BookAIFixture {
                 try await reader.shelf.renameLibraryItem(source, name: "External.txt", replace: false)
             }
             await registry.applyMetadata([value.id])
-            let details = try await reader.details(sha: book.fixtureSHA256)
+            let details = try await reader.metadata.details(sha: book.fixtureSHA256)
             XCTAssertEqual(details.metadata.author, "Updated author", scenario)
             XCTAssertNotNil(registry.feedback[value.id], scenario)
             XCTAssertNil(registry.lastErrors[value.id], scenario)
@@ -78,11 +78,11 @@ final class AIProposalTests: BookAIFixture {
     func testMetadataReviewCountsAndReplaceDefaults() async throws {
         let (root, reader, book, _, _) = try await fixture()
         defer { try? FileManager.default.removeItem(at: root) }
-        let base = try await reader.details(sha: book.fixtureSHA256).metadata
+        let base = try await reader.metadata.details(sha: book.fixtureSHA256).metadata
         var initial = base
         initial.author = "Author"
         initial.tags = ["keep", "remove"]
-        try await reader.saveMetadata(base: base, edited: initial)
+        try await reader.metadata.saveMetadata(base: base, edited: initial)
         let owner = UUID().uuidString
         let registry = await registry(
             try await AIRepository.open(inMemory: true), reader: reader, owner: owner)
@@ -122,7 +122,7 @@ final class AIProposalTests: BookAIFixture {
         registry.editMetadata(value.id, kind: .synopsis, selected: true)
         registry.editMetadata(value.id, kind: .tags, tag: "remove")
         await registry.applyMetadata([value.id])
-        let saved = try await reader.details(sha: book.fixtureSHA256).metadata
+        let saved = try await reader.metadata.details(sha: book.fixtureSHA256).metadata
         XCTAssertEqual(saved.synopsis, "Edited synopsis")
         XCTAssertEqual(saved.tags, ["keep"])
         registry.editMetadata(value.id, kind: .synopsis, text: "Discarded draft", selected: true)
@@ -142,7 +142,7 @@ final class AIProposalTests: BookAIFixture {
         let (root, reader, book, _, shelf) = try await fixture()
         defer { try? FileManager.default.removeItem(at: root) }
         let registry = AIProposalRegistry(reader: reader)
-        let files = try await reader.aiLibraryBooks(shelf)
+        let files = try await reader.scopedReads.aiLibraryBooks(shelf)
         let file = try XCTUnwrap(files.first)
         let ref = AIReadingTools.ref("f", file.id)
         for name in ["", "../bad", ".hidden", "a/b", "a\\b", "a:b"] {
@@ -167,14 +167,14 @@ final class AIProposalTests: BookAIFixture {
     func testEnsureBookmarkRetriesPreserveOneOperationAndReaderToggleStillDeletes() async throws {
         let (root, reader, book, store, _) = try await fixture()
         defer { try? FileManager.default.removeItem(at: root) }
-        let first = try await reader.ensureBookmark(book.id, at: 0)
-        let again = try await reader.ensureBookmark(book.id, at: 0)
+        let first = try await reader.reader.ensureBookmark(book.id, at: 0)
+        let again = try await reader.reader.ensureBookmark(book.id, at: 0)
         XCTAssertEqual(first.id, again.id)
         let heads = try store.annotationHeads(book.fixtureSHA256)
         XCTAssertEqual(heads[first.id]?.count, 1)
-        let toggled = try await reader.toggleBookmark(book.id, at: 0)
+        let toggled = try await reader.reader.toggleBookmark(book.id, at: 0)
         XCTAssertFalse(toggled)
-        let remains = try await reader.hasBookmark(book.id, at: 0)
+        let remains = try await reader.reader.hasBookmark(book.id, at: 0)
         XCTAssertFalse(remains)
     }
 
@@ -288,10 +288,10 @@ final class AIProposalTests: BookAIFixture {
         XCTAssertNil(result.notePreview)
         let originalExcerpt = try await reader.reader.textRange(book.id, start: 0, end: 9).text
         XCTAssertEqual(review.preview?.excerpt, originalExcerpt)
-        let unchanged = try await reader.annotations(book.id, start: 0, end: 9)
+        let unchanged = try await reader.reader.annotations(book.id, start: 0, end: 9)
         XCTAssertTrue(unchanged.isEmpty)
-        let baseline = try await reader.prepareAnnotation(book.id, start: 0, end: 9)
-        _ = try await reader.saveNote(baseline, text: "Existing note")
+        let baseline = try await reader.reader.prepareAnnotation(book.id, start: 0, end: 9)
+        _ = try await reader.reader.saveNote(baseline, text: "Existing note")
         var applications = 0
         registry.beginApplication = { _ in
             applications += 1
@@ -311,7 +311,7 @@ final class AIProposalTests: BookAIFixture {
         let repeated = await editor.commit()
         XCTAssertTrue(repeated)
         XCTAssertEqual(applications, beforeCommit + 1)
-        let marks = try await reader.annotations(book.id, start: 0, end: 9)
+        let marks = try await reader.reader.annotations(book.id, start: 0, end: 9)
         XCTAssertEqual(marks.count, 1)
         XCTAssertEqual(marks.first?.note, "Confirmed edit")
         XCTAssertNotNil(registry.feedback[result.id])
@@ -370,8 +370,8 @@ final class AIProposalTests: BookAIFixture {
         defer { try? FileManager.default.removeItem(at: root) }
         let start = UInt64(firstHeading.utf8.count)
         let current = UInt64((firstChapter + secondHeading).utf8.count)
-        try await reader.savePosition(bookID: book.id, offset: current)
-        let details = try await reader.details(bookID: book.id)
+        try await reader.reader.savePosition(bookID: book.id, offset: current)
+        let details = try await reader.metadata.details(bookID: book.id)
         XCTAssertEqual(details.currentChapter, "第二章 岸")
 
         let repository = try await AIRepository.open(inMemory: true)
@@ -419,10 +419,10 @@ final class AIProposalTests: BookAIFixture {
         let first = await registry.setCover(id, attachmentRef: image.id)
         XCTAssertTrue(first)
         registry.closeResult(id)
-        let base = try await reader.details(sha: book.fixtureSHA256).metadata
+        let base = try await reader.metadata.details(sha: book.fixtureSHA256).metadata
         var manual = base
         manual.cover = nil
-        try await reader.saveMetadata(base: base, edited: manual)
+        try await reader.metadata.saveMetadata(base: base, edited: manual)
         let reopened = await self.registry(repository, reader: reader, owner: owner)
         let loaded = try await repository.history(owner)
         await reopened.openResult(
@@ -434,7 +434,7 @@ final class AIProposalTests: BookAIFixture {
         XCTAssertEqual(fresh.candidateAssetIDs, [image.id])
         let second = await reopened.setCover(id, attachmentRef: image.id)
         XCTAssertTrue(second)
-        let actual = try await reader.details(sha: book.fixtureSHA256).metadata
+        let actual = try await reader.metadata.details(sha: book.fixtureSHA256).metadata
         XCTAssertNotNil(actual.cover)
         let history = try await repository.history(owner, limit: nil)
         XCTAssertEqual(history.map(\.id), [result.id])

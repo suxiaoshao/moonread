@@ -391,7 +391,7 @@ final class SyncCompatibilityTests: UserDataFixture {
         let (root, service, book, _) = try await editorFixture()
         defer { try? FileManager.default.removeItem(at: root) }
         let model = BookInformationModel(
-            readInformation: { _ in (nil, try await service.bookDetails(.cached(bookId: book.id))) },
+            readInformation: { _ in (nil, try await service.metadata.bookDetails(.cached(bookId: book.id))) },
             readChapters: { _ in [] })
         let target = StatisticsRoute(target: .cached(bookId: book.id), title: "Original sample", origin: .reader())
         await model.load(target.informationTarget)

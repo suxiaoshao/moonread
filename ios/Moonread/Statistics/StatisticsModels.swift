@@ -27,7 +27,7 @@ enum StatisticsClock {
 
 extension AppDataService {
     /// Preserve the exact snapshot used to validate the cumulative and timeline query.
-    private static func presentation<Value>(_ read: StatisticsResult<Value>) -> MoonreadStatistics.StatisticsRead<Value> {
+    private static func presentation<Value>(_ read: ScopedReads.StatisticsResult<Value>) -> MoonreadStatistics.StatisticsRead<Value> {
         switch read {
         case .identityPending(let fileID): .identityPending(fileID: fileID)
         case .ready(let read):
@@ -39,29 +39,29 @@ extension AppDataService {
         .init(
             overview: { bounds, target in
                 try Self.presentation(
-                    await self.statisticsRead(
+                    await self.scopedReads.statisticsRead(
                         first: bounds.lowerBound, last: bounds.upperBound,
                         target: target ?? .all))
             },
             timeline: { bounds, target in
                 try Self.presentation(
-                    await self.statisticsTimelineRead(
+                    await self.scopedReads.statisticsTimelineRead(
                         first: bounds.lowerBound, last: bounds.upperBound,
                         target: target ?? .all))
             },
             details: { bounds, last, target, snapshot in
-                let expected = StatisticsRead(
+                let expected = ScopedReads.StatisticsRead(
                     value: snapshot.value, key: snapshot.key,
                     compatibilityNotice: snapshot.compatibilityNotice)
                 guard
-                    let result = try await self.statisticsDetails(
+                    let result = try await self.scopedReads.statisticsDetails(
                         first: bounds.lowerBound, last: bounds.upperBound,
                         cumulativeLast: last, target: target ?? .all, matching: expected)
                 else { return nil }
                 return (result.cumulative, result.timeline)
             },
             changes: { overview in
-                let changes = try await self.statisticsChanges(overview: overview)
+                let changes = try await self.scopedReads.statisticsChanges(overview: overview)
                 return .init(events: changes.events, isCurrent: changes.isCurrent)
             },
             invalidations: { invalidate in
@@ -71,7 +71,7 @@ extension AppDataService {
                 ]
             },
             describeError: { (ReaderMessages.error($0), $0 is UserSyncCompatibilityError) },
-            delete: { try await self.deleteStatistics(book: serializeReadingKey(key: $0), session: $1) }
+            delete: { try await self.reader.deleteStatistics(book: serializeReadingKey(key: $0), session: $1) }
         )
     }
 }

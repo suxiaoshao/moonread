@@ -53,7 +53,7 @@ import MoonreadCoreBindings
                 fixtureSeeded = true
                 return
             }
-            let entries = try await reader.aiLibraryBooks("builtin")
+            let entries = try await reader.scopedReads.aiLibraryBooks("builtin")
             guard var sample = entries.first(where: { $0.name == "月读 · 排版示例.txt" }),
                 let sha = sample.metadata?.sha, (try? parseSha256(value: sha)) != nil,
                 let first = entries.first(where: { $0.name == "AI 待整理甲.txt" }),
@@ -63,22 +63,24 @@ import MoonreadCoreBindings
             if reviewFixture {
                 // Fictional review metadata; the body remains the original WelcomeStory fixture.
                 try await reader.shelf.renameLibraryItem(sample, name: "星灯渡口_林澄.txt", replace: false)
-                guard let renamed = try await reader.aiLibraryBooks("builtin").first(where: { $0.name == "星灯渡口_林澄.txt" }) else { return }
+                guard let renamed = try await reader.scopedReads.aiLibraryBooks("builtin").first(where: { $0.name == "星灯渡口_林澄.txt" }) else {
+                    return
+                }
                 sample = renamed
             }
             let bookRef = AIReadingTools.bookRef(sha), fileRef = AIReadingTools.ref("f", sample.id)
             let origin = AITaskOrigin(bookSHA: nil, fileRef: fileRef)
-            let base = try await reader.details(sha: sha).metadata
+            let base = try await reader.metadata.details(sha: sha).metadata
             var initial = base
             initial.author = ""
             initial.synopsis = "这是一份已有简介。"
             initial.tags = ["已有标签"]
-            try await reader.saveMetadata(base: base, edited: initial)
+            try await reader.metadata.saveMetadata(base: base, edited: initial)
             if reviewFixture {
                 initial.author = "林澄"
                 initial.tags = ["单元故事", "虚构世界", "友情", "成长"]
                 initial.synopsis = String(repeating: "这是一段用于界面验收的合成简介，验证长文本、标签和底部操作的布局。", count: 5)
-                try await reader.saveMetadata(base: try await reader.details(sha: sha).metadata, edited: initial)
+                try await reader.metadata.saveMetadata(base: try await reader.metadata.details(sha: sha).metadata, edited: initial)
             }
             let metadata = AISessionValue(id: "ui-ai-metadata-" + session, title: "资料建议", origin: origin, kind: .metadata, listed: false)
             var mp = AIMetadataProposal(
@@ -144,9 +146,9 @@ import MoonreadCoreBindings
                 entries: try fixtureTimeline(
                     [try fixtureResult(.organization(op), name: "propose_library_organization")], purpose: AITaskKind.organization.purpose))
             let notes = AISessionValue(id: "ui-ai-notes-" + session, title: "笔记建议", origin: nil, kind: .statistics, listed: true)
-            let id = try await reader.aiBookID(sha: sha), range = try await reader.reader.paragraph(id, at: 0)
-            let edit = try await reader.prepareUserAnnotation(id, start: range.startUtf8, end: range.endUtf8)
-            _ = try await reader.saveUserNote(edit, text: "已有评论，需在原编辑页确认。")
+            let id = try await reader.scopedReads.aiBookID(sha: sha), range = try await reader.reader.paragraph(id, at: 0)
+            let edit = try await reader.reader.prepareUserAnnotation(id, start: range.startUtf8, end: range.endUtf8)
+            _ = try await reader.reader.saveUserNote(edit, text: "已有评论，需在原编辑页确认。")
             let retryFixture = launchEnvironment.has(.aiNoteRetry)
             // createSampleBook separates its header and first body paragraph with two newlines.
             // end + 1 is the empty separator, not a valid annotation range.
@@ -156,7 +158,7 @@ import MoonreadCoreBindings
                     !noteRange.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                     noteRange.startUtf8 >= range.endUtf8
                 else { throw AIToolError("invalid_argument", message: "Retry fixture requires a nonempty disjoint paragraph") }
-                _ = try await reader.ensureBookmark(id, at: range.startUtf8)
+                _ = try await reader.reader.ensureBookmark(id, at: range.startUtf8)
             }
             let np = AINoteProposal(
                 proposalRef: "ui-note-" + session, bookRef: bookRef, kind: .note, startUtf8: noteRange.startUtf8,

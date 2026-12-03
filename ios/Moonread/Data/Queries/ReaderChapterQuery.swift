@@ -72,8 +72,8 @@ extension ScopedReads {
     }
 }
 
-extension AppDataService {
+extension ReaderDataCoordinator {
     func chapters(_ id: String) async throws -> ChapterOutline {
-        try await scopedReads.chapters(id, on: prepareReadAdmission())
+        try await reads.chapters(id, on: reads.admission())
     }
 }

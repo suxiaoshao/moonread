@@ -51,7 +51,7 @@ struct LibraryFolderView: View {
             MetadataExportView(
                 task: MetadataExchangeModel.shared.exportTask, shelfID: location.shelfID,
                 shelfName: model.shelfTitle(location.shelfID),
-                loadShelves: { try await AppDataService.shared.shelves() }
+                loadShelves: { try await AppDataService.shared.scopedReads.shelves() }
             )
             .metadataCoverPresentation().presentationSizing(.page)
         }

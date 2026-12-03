@@ -73,7 +73,7 @@ final class LibraryFileWorkLibraryDropTests: LibraryDropFixture {
             try await f.service.shelf.createLibraryFolder(at: .init(shelfID: "builtin"), name: "child")
             try Data("Source".utf8).write(to: f.books.appendingPathComponent("child/source.txt"))
             try await f.service.shelf.scanLibraryShelf("builtin")
-            let entries = try await f.service.libraryEntries(.init(shelfID: "builtin", path: "child"))
+            let entries = try await f.service.scopedReads.libraryEntries(.init(shelfID: "builtin", path: "child"))
             let source = try XCTUnwrap(entries.first)
             let model = f.model()
             try await model.reload()
@@ -321,7 +321,7 @@ final class LibraryFileWorkReaderIntegrationTests: ReaderIntegrationFixture {
             libraryDirectory: root)
         try await service.shelf.prepareLibrary()
         try await service.shelf.refreshLibrary()
-        let entry = try await service.libraryEntries(LibraryLocation(shelfID: "builtin"))[0]
+        let entry = try await service.scopedReads.libraryEntries(LibraryLocation(shelfID: "builtin"))[0]
         let original = root.appendingPathComponent(entry.name)
         let originalBytes = try Data(contentsOf: original)
         var presentation: ShareFiles? = try await service.shelf.exportLibraryFiles([entry])

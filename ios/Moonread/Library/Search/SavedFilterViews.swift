@@ -28,7 +28,7 @@ struct SavedFilterSection: View {
 
 extension LibraryModel {
     func savedFilterCount(_ configuration: BookSearchConfiguration) async throws -> Int {
-        try await service.searchLibrary(query: "", configuration: configuration, virtualShelf: true).entries.count
+        try await service.scopedReads.searchLibrary(query: "", configuration: configuration, virtualShelf: true).entries.count
     }
 }
 

@@ -25,8 +25,13 @@ struct PaletteDeletionImpact: Equatable {
     }
 }
 
-extension AppDataService {
-    nonisolated static func paletteDeletionImpact(_ id: String, in preferences: ThemePreferences) -> PaletteDeletionImpact {
+struct ThemeDataAccess: Sendable {
+    let reads: ScopedReads
+    let writes: ScopedWrites
+    let defaults: DataSourceDefaults
+    var sourceDefaults: UserDefaults { defaults.value }
+
+    static func paletteDeletionImpact(_ id: String, in preferences: ThemePreferences) -> PaletteDeletionImpact {
         let app = [preferences.appLight, preferences.appDark].contains { source in
             if case let .palette(value) = source { return value == id }
             return false
@@ -38,7 +43,7 @@ extension AppDataService {
         return .init(appSlots: app, readerSlots: reader)
     }
 
-    nonisolated static func paletteSaveIssue(in snapshot: ThemeSnapshot, editing value: ThemePalette? = nil) -> PaletteSaveIssue? {
+    static func paletteSaveIssue(in snapshot: ThemeSnapshot, editing value: ThemePalette? = nil) -> PaletteSaveIssue? {
         if let value {
             return snapshot.palettes.contains { $0.custom && $0.id == value.id && $0.appearance == value.appearance } ? nil : .missingTarget
         }
@@ -50,8 +55,7 @@ extension AppDataService {
             guard let json = stored as? String else { throw ReaderError.InvalidSettings }
             snapshot.preferences = try decodeThemePreferences(json: json)
         }
-        let index = try relationalUserIndex()
-        let custom = try index.customPalettes()
+        let custom = try await reads.run { try $0.customPalettes() }
         snapshot.palettes = defaultThemeSnapshot().palettes + custom
         // A remotely removed palette falls back to the existing device defaults.
         let defaults = defaultThemeSnapshot().preferences
@@ -69,36 +73,44 @@ extension AppDataService {
         _ = try resolveThemes(value: snapshot, system: .light, highContrast: false)
         sourceDefaults.set(try encodeThemePreferences(value: value), forKey: "Moonread.themePreferences")
         if prior.appMode != value.appMode || prior.appLight != value.appLight || prior.appDark != value.appDark {
-            scheduleSystemReadingCatalog()
-            scheduleSystemWidgetStatistics()
+            await reads.facade.service?.publication.scheduleSystemReadingCatalog()
+            await reads.facade.service?.publication.scheduleSystemWidgetStatistics()
         }
-        dataChanged()
+        publishReadingDataChange()
         return snapshot
     }
     func savePalette(_ value: ThemePalette, creating: Bool) async throws -> ThemePalette {
-        let configuration = userCloudConfigurationRevision
-        try await acquireCancellableUserDataOperation()
-        defer { releaseUserDataOperation() }
-        guard configuration == userCloudConfigurationRevision else { throw ReadingDataError.changed }
+        let configuration = reads.scope.configuration
+        try await writes.gate.acquireCancellable()
+        defer { writes.gate.release() }
+        guard configuration == reads.scope.configuration else { throw ReadingDataError.changed }
         let snapshot = try await themes()
         if let issue = Self.paletteSaveIssue(in: snapshot, editing: creating ? nil : value) { throw issue }
         let palette = try makeThemePalette(
             id: creating ? "custom-\(UUID().uuidString)" : value.id, name: value.name, appearance: value.appearance, colors: value.colors)
         let json = try encodeThemePalette(value: palette)
-        let index = try relationalUserIndex()
-        try index.savePalette(id: palette.id, json: json, device: userDevice, now: { userValueClock })
-        dataChanged()
+        let device = reads.scope.deviceAuthor
+        let admission = try await reads.admission()
+        try await BlockingWork.interactive.perform {
+            try reads.scope.validate(admission)
+            try admission.index.savePalette(id: palette.id, json: json, device: device, now: { currentUserValueClock() })
+        }
+        publishReadingDataChange()
         return palette
     }
     func deletePalette(_ id: String) async throws -> ThemeSnapshot {
-        let configuration = userCloudConfigurationRevision
-        try await acquireCancellableUserDataOperation()
-        defer { releaseUserDataOperation() }
-        guard configuration == userCloudConfigurationRevision else { throw ReadingDataError.changed }
+        let configuration = reads.scope.configuration
+        try await writes.gate.acquireCancellable()
+        defer { writes.gate.release() }
+        guard configuration == reads.scope.configuration else { throw ReadingDataError.changed }
         guard try await themes().palettes.contains(where: { $0.custom && $0.id == id }) else { throw ReaderError.NotFound }
-        let index = try relationalUserIndex()
-        try index.savePalette(id: id, json: "null", device: userDevice, now: { userValueClock })
-        dataChanged()
+        let device = reads.scope.deviceAuthor
+        let admission = try await reads.admission()
+        try await BlockingWork.interactive.perform {
+            try reads.scope.validate(admission)
+            try admission.index.savePalette(id: id, json: "null", device: device, now: { currentUserValueClock() })
+        }
+        publishReadingDataChange()
         return try await themes()
     }
 }

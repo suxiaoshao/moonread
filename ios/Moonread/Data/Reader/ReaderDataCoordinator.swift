@@ -6,15 +6,53 @@ import MoonreadReader
 import UIKit
 
 actor ReaderDataCoordinator: ReaderDataAccess {
-    let reads: ScopedReads
-    private let facade: ReaderFacadeLink
-    private let importer: ImportCoordinator
+    private nonisolated let executor = BlockingActorExecutor("moonread.data.reader")
+    nonisolated var unownedExecutor: UnownedSerialExecutor { executor.asUnownedSerialExecutor() }
 
-    init(reads: ScopedReads, facade: ReaderFacadeLink, importer: ImportCoordinator) {
+    let reads: ScopedReads
+    let readingWork: ReadingWorkGate
+    let userDataGate: UserDataWriteGate
+    let restorations: RestorationHandle
+    let defaults: DataSourceDefaults
+    var sourceDefaults: UserDefaults { defaults.value }
+    var shownCandidates: [String: MarkBaseline] = [:]
+    var undoCandidates: [String: MarkUndo] = [:]
+    var scope: DataScopeAuthority { reads.scope }
+    var userDevice: String { scope.deviceAuthor }
+    var userCloudConfigurationRevision: UUID { scope.configuration }
+
+    let facade: ReaderFacadeLink
+    let importer: ImportCoordinator
+
+    init(
+        reads: ScopedReads, facade: ReaderFacadeLink, importer: ImportCoordinator,
+        readingWork: ReadingWorkGate, userDataGate: UserDataWriteGate, restorations: RestorationHandle, defaults: DataSourceDefaults
+    ) {
+        self.readingWork = readingWork
+        self.userDataGate = userDataGate
+        self.restorations = restorations
+        self.defaults = defaults
         self.reads = reads
         self.facade = facade
         self.importer = importer
     }
+
+    func resetScope() {
+        shownCandidates.removeAll()
+        undoCandidates.removeAll()
+    }
+
+    func indexStore() async throws -> ReaderIndex { try await reads.admission(requiresUsers: false).index }
+    func relationalUserIndex() async throws -> ReaderIndex { try await reads.admission().index }
+
+    func lease(for offered: DataSessionLease?) async throws -> DataSessionLease {
+        if let offered { return offered }
+        return try await indexStore().lease
+    }
+
+    func acquireUserDataOperation() async { await userDataGate.acquire() }
+    func acquireCancellableUserDataOperation() async throws { try await userDataGate.acquireCancellable() }
+    func releaseUserDataOperation() { userDataGate.release() }
 
     func frame(_ id: String, offset: UInt64) async throws -> ReadingFrame {
         try await reads.run { try $0.readerFrame(id, offset: offset) }
@@ -93,10 +131,9 @@ actor ReaderDataCoordinator: ReaderDataAccess {
     }
 
     func applyRebuild(_ job: any ChapterRebuildJob) async throws {
-        let service = try facade.requireService()
         // Always report a committed index change, even if the waiting view closes.
         try await Task.detached(executorPreference: BlockingWork.interactive, priority: .userInitiated) { try job.apply() }.value
-        await service.dataChanged()
+        publishReadingDataChange()
     }
 
     func observeChapterCoverage(
@@ -114,28 +151,13 @@ actor ReaderDataCoordinator: ReaderDataAccess {
     }
 
     // The facade retains lease, write and publication admission.
-    func releaseReading(_ id: String) async { await facade.service?.releaseReading(id) }
-
-    func openReading(_ id: String, diagnostic: ReaderOpenTrace?) async throws -> ReadingLease {
-        try await facade.requireService().openReading(id, diagnostic: diagnostic)
-    }
-
-    func openSourceFile(_ file: SourceFile, diagnostic: ReaderOpenTrace?, progress: (@Sendable (Double?) -> Void)?) async throws
-        -> ReadingLease
-    {
-        try await importer.openSourceFile(file, diagnostic: diagnostic, progress: progress, on: facade.requireService())
-    }
-
     func restartImport(_ id: String, encoding: String?) async throws -> ReadingLease {
-        try await importer.restartImport(id, encoding: encoding, on: facade.requireService())
+        try await importer.restartImport(id, encoding: encoding)
     }
 
-    func resumeImport(_ id: String) async throws { try await importer.resumeImport(id, on: facade.requireService()) }
-    func waitForImportFinish(_ id: String) async throws { try await importer.waitForImportFinish(id, on: facade.requireService()) }
-    func readingDecoding(_ id: String) async -> String? {
-        guard let service = facade.service else { return nil }
-        return await importer.readingDecoding(id, on: service)
-    }
+    func resumeImport(_ id: String) async throws { try await importer.resumeImport(id) }
+    func waitForImportFinish(_ id: String) async throws { try await importer.waitForImportFinish(id) }
+    func readingDecoding(_ id: String) async -> String? { await importer.readingDecoding(id) }
     func readingChangeRevision(_ id: String) async -> UInt64 { importer.readingChangeRevision(id) }
 
     func waitForChange(
@@ -144,92 +166,181 @@ actor ReaderDataCoordinator: ReaderDataAccess {
         try await importer.waitForChange(id, after: after, timeout: timeout, sleep: sleep)
     }
 
-    func correctChapter(_ id: String, offset: UInt64, title: String, level: UInt32, excluded: Bool) async throws {
-        try await facade.requireService().correctChapter(id, offset: offset, title: title, level: level, excluded: excluded)
+    func details(bookID: String) async throws -> BookDetails {
+        try await facade.requireService().metadata.details(bookID: bookID)
     }
-
-    func restoreChapterCorrections(_ id: String) async throws { try await facade.requireService().restoreChapterCorrections(id) }
-
-    func annotationWindow(_ id: String, start: UInt64, end: UInt64) async throws -> ReaderAnnotationWindow {
-        try await facade.requireService().annotationWindow(id, start: start, end: end)
-    }
-
-    func annotationEditingBundle(_ edit: AnnotationEdit) async throws -> [String: [AnnotationCandidate]] {
-        try await facade.requireService().annotationEditingBundle(edit)
-    }
-
-    func prepareAnnotation(_ id: String, start: UInt64, end: UInt64, admission: DataSessionLease?) async throws -> AnnotationEdit {
-        try await facade.requireService().prepareAnnotation(id, start: start, end: end, admission: admission)
-    }
-
-    func resolveAnnotation(_ edit: AnnotationEdit, expected: [String: [AnnotationCandidate]], content: AnnotationContent?) async throws {
-        try await facade.requireService().resolveAnnotation(edit, expected: expected, content: content)
-    }
-
-    func saveNote(_ edit: AnnotationEdit, text: String) async throws -> ReaderMark {
-        try await facade.requireService().saveNote(edit, text: text)
-    }
-
-    func mark(_ id: String) async throws -> ReaderMark { try await facade.requireService().mark(id) }
-
-    func marks(_ id: String, kind: MarkKind, offset: UInt32, snapshot: NoteCandidates?) async throws -> MarkPage {
-        try await facade.requireService().marks(id, kind: kind, offset: offset, snapshot: snapshot)
-    }
-
-    func noteCandidates(_ id: String) async throws -> NoteCandidates { try await facade.requireService().noteCandidates(id) }
-
-    func deleteMarks(_ ids: [String], deleted: Bool, expected: NoteCandidates?) async throws {
-        try await facade.requireService().deleteMarks(ids, deleted: deleted, expected: expected)
-    }
-
-    func deleteNoteSelection(_ id: String, expected: NoteCandidates, ids: Set<String>) async throws {
-        try await facade.requireService().deleteNoteSelection(id, expected: expected, ids: ids)
-    }
-
-    func bookmarkPositions(_ id: String, start: UInt64, end: UInt64) async throws -> [UInt64] {
-        try await facade.requireService().bookmarkPositions(id, start: start, end: end)
-    }
-
-    func toggleBookmark(_ id: String, at offset: UInt64, admission: DataSessionLease?) async throws -> Bool {
-        try await facade.requireService().toggleBookmark(id, at: offset, admission: admission)
-    }
-
-    func hasBookmark(_ id: String, at offset: UInt64) async throws -> Bool {
-        try await facade.requireService().hasBookmark(id, at: offset)
-    }
-
-    func details(bookID: String) async throws -> BookDetails { try await facade.requireService().details(bookID: bookID) }
 
     func coverImage(_ cover: BookCoverAsset, pixels: Int, exactSize: Bool) async throws -> UIImage? {
-        try await facade.requireService().coverImage(cover, pixels: pixels, exactSize: exactSize)
+        try await facade.requireService().metadata.coverImage(cover, pixels: pixels, exactSize: exactSize)
     }
 
-    func recordBookOpened(_ id: String, at milliseconds: Int64, admission: DataSessionLease?) async throws {
-        try await facade.requireService().recordBookOpened(id, at: milliseconds, admission: admission)
+    func systemReadingBegan(_ bookID: String) async { await facade.service?.publication.systemReadingBegan(bookID) }
+
+    func sample() async throws -> BookInfo {
+        let text = try await reads.run { try $0.prepareSample() }
+        return try await book(text.id)
+    }
+    func book(_ id: String) async throws -> BookInfo { try await snapshot(id).book }
+    func correctChapter(_ id: String, offset: UInt64, title: String, level: UInt32, excluded: Bool = false) async throws {
+        guard level <= 1, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, title.count <= 80,
+            !title.contains("\n"), !title.contains("\r")
+        else { throw ReaderError.InvalidRange }
+        let admission = try await indexStore().lease
+        try await acquireCancellableUserDataOperation()
+        defer { releaseUserDataOperation() }
+        try Task.checkCancellation()
+        let index = try await relationalUserIndex()
+        guard admission == index.lease else { throw CancellationError() }
+        try index.correctChapter(
+            bookID: id, offset: offset, title: title, level: level, excluded: excluded,
+            device: userDevice, now: { currentUserValueClock() })
+        publishReadingDataChange()
+    }
+    func restoreChapterCorrections(_ id: String) async throws {
+        let admission = try await indexStore().lease
+        try await acquireCancellableUserDataOperation()
+        defer { releaseUserDataOperation() }
+        try Task.checkCancellation()
+        let index = try await relationalUserIndex()
+        guard admission == index.lease else { throw CancellationError() }
+        try index.restoreChapterCorrections(bookID: id, device: userDevice, now: { currentUserValueClock() })
+        publishReadingDataChange()
+    }
+    func savePosition(bookID: String, offset: UInt64, at now: Int64? = nil, admission: DataSessionLease? = nil) async throws {
+        try await writePosition(bookID, offset: offset, at: now, admission: admission)
     }
 
-    func systemReadingBegan(_ bookID: String) async { await facade.service?.systemReadingBegan(bookID) }
-
-    func writePosition(
-        _ id: String, offset: UInt64, at: Int64?, expectedConfiguration: UUID?, admission: DataSessionLease?
-    ) async throws {
-        try await facade.requireService().writePosition(
-            id, offset: offset, at: at, expectedConfiguration: expectedConfiguration, admission: admission)
+    func window(book: BookInfo, offset: UInt64) async throws -> ReadingWindow {
+        let frame = try await frame(book.id, offset: offset)
+        return ReadingWindow(frame: frame)
     }
 
-    func savePosition(bookID: String, offset: UInt64, at: Int64?, admission: DataSessionLease?) async throws {
-        try await facade.requireService().savePosition(bookID: bookID, offset: offset, at: at, admission: admission)
+    func snapshot(_ id: String) async throws -> ReadingSnapshot {
+        try await reads.snapshot(id, on: reads.admission())
     }
 
-    func statisticsPreferences() async -> StatisticsPreferences {
-        await facade.service?.statisticsPreferences() ?? StatisticsPreferences(enabled: false, generation: 0)
+    func marks(_ id: String, kind: MarkKind, offset: UInt32, snapshot: NoteCandidates? = nil) async throws -> MarkPage {
+        let values = try await userMarks(id, kind: kind, snapshot: snapshot), start = min(Int(offset), values.count),
+            end = min(start + 60, values.count)
+        return MarkPage(items: Array(values[start..<end]), hasMore: end < values.count)
+    }
+    func annotations(_ id: String, start: UInt64, end: UInt64) async throws -> [ReaderMark] {
+        try await annotationWindow(id, start: start, end: end).marks
+    }
+    func bookmarkPositions(_ id: String, start: UInt64, end: UInt64) async throws -> [UInt64] {
+        try await userMarks(id, kind: .bookmark).filter { $0.startUtf8 >= start && $0.startUtf8 < end }.map(\.startUtf8)
+    }
+    func toggleBookmark(_ id: String, at offset: UInt64, admission: DataSessionLease? = nil) async throws -> Bool {
+        try await changeBookmark(id, offset: offset, ensure: false, admission: admission) != nil
+    }
+    func ensureBookmark(_ id: String, at offset: UInt64, admission: DataSessionLease? = nil) async throws -> ReaderMark {
+        guard let mark = try await changeBookmark(id, offset: offset, ensure: true, admission: admission)
+        else { throw ReaderError.InvalidRange }
+        return mark
+    }
+    func hasBookmark(_ id: String, at offset: UInt64) async throws -> Bool {
+        try await userMarks(id, kind: .bookmark).contains { $0.startUtf8 == offset }
+    }
+    func textContext(_ id: String, at offset: UInt64, before: UInt32, after: UInt32) async throws -> TextRange {
+        try await reads.run(requiresUsers: false) {
+            try $0.textContext(bookId: id, offsetUtf8: offset, beforeParagraphs: before, afterParagraphs: after)
+        }
+    }
+    func paragraph(_ id: String, containing offset: UInt64) async throws -> TextRange {
+        try await reads.run(requiresUsers: false) {
+            try $0.paragraphRange(bookId: id, containingUtf8: offset)
+        }
+    }
+    func annotate(_ id: String, start: UInt64, end: UInt64, admission: DataSessionLease? = nil) async throws -> ReaderMark {
+        let edit = try await prepareUserAnnotation(id, start: start, end: end, admission: admission)
+        if edit.baselines.values.contains(where: AnnotationReduction.conflicts) {
+            throw UserDataConflict(candidates: edit.baselines.values.flatMap { $0 })
+        }
+        return try await saveUserNote(edit, text: edit.note)
+    }
+    func mark(_ id: String) async throws -> ReaderMark { try await readAnnotationMark(id) }
+    func prepareAnnotation(_ id: String, start: UInt64, end: UInt64, admission: DataSessionLease? = nil) async throws -> AnnotationEdit {
+        try await prepareUserAnnotation(id, start: start, end: end, admission: admission)
+    }
+    func saveNote(_ edit: AnnotationEdit, text: String) async throws -> ReaderMark { try await saveUserNote(edit, text: text) }
+    func deleteMarks(_ ids: [String], deleted: Bool, expected: NoteCandidates? = nil) async throws {
+        try await userDeleteMarks(ids, deleted: deleted, expected: expected)
+    }
+    /// Verify access for callers that need the original without opening a reader.
+    func prepareSourceFile(_ file: SourceFile, progress: @escaping @Sendable (Double?) -> Void = { _ in }) async throws {
+        try await facade.requireService().withForegroundOpening {
+            try await self.importer.prepareOriginalSourceFile(file, progress: progress)
+        }
     }
 
-    func readingSegmentAuthor(_ lease: ReadingLease) async throws -> ReadingSegmentAuthor {
-        try await facade.requireService().readingSegmentAuthor(lease)
+    func openSourceFile(
+        _ file: SourceFile, diagnostic: ReaderOpenTrace? = nil,
+        progress: (@Sendable (Double?) -> Void)? = nil
+    ) async throws -> ReadingLease {
+        try await importer.openSourceFile(file, diagnostic: diagnostic, progress: progress)
     }
 
-    func saveReadingSegments(_ batch: ReadingSegmentBatch) async throws {
-        try await facade.requireService().saveReadingSegments(batch)
+    func openSourceFile(_ file: SourceFile, trackReadingSource: Bool) async throws -> ReadingLease {
+        readingWork.holdOpening()
+        restorations.cancelCurrentWork()
+        defer { readingWork.releaseOpening() }
+        return try await importer.readSourceForOpening(file, trackReadingSource: trackReadingSource, progress: nil)
     }
+
+    func prepareColdLaunchReading(_ record: ColdLaunchReading.Record) async throws -> (LibraryEntry, ReadingLease) {
+        try await facade.requireService().withForegroundOpening {
+            try await self.readColdLaunchSource(record)
+        }
+    }
+
+    private func readColdLaunchSource(_ record: ColdLaunchReading.Record) async throws -> (LibraryEntry, ReadingLease) {
+        let admission = try await reads.admission(requiresUsers: false)
+        let index = admission.index
+        guard record.environment == facade.service?.readingCloudEnvironment, record.source.scope == index.lease.scope,
+            scope.allowsColdLaunch(admission)
+        else { throw ReaderError.NotFound }
+        let sources = try await reads.run { try $0.systemBookSources(sha: record.source.sha) }
+        guard let entry = sources.first(where: { $0.entry.id == record.source.fileID && !$0.reconnect })?.entry,
+            scope.allowsColdLaunch(admission)
+        else { throw ReaderError.NotFound }
+        let lease = try await importer.readSourceForOpening(
+            entry.source, trackReadingSource: true, progress: nil, currentCopyOnly: true)
+        try await waitForImportFinish(lease.id)
+        let snapshot = try await snapshot(lease.id)
+        guard snapshot.preparation.isComplete, snapshot.readablePrefix == .readable,
+            snapshot.book.readingKey.formalSHA256 == record.source.sha,
+            lease.writeAdmission == index.lease,
+            scope.allowsColdLaunch(admission)
+        else { throw ReaderError.NotFound }
+        return (entry, lease)
+    }
+
+    func openReading(_ id: String, diagnostic: ReaderOpenTrace? = nil) async throws -> ReadingLease {
+        readingWork.holdOpening()
+        restorations.cancelCurrentWork()
+        defer { readingWork.releaseOpening() }
+        diagnostic?.mark("lease.actor.begin")
+        defer { diagnostic?.mark("lease.actor.return") }
+        // Check the body and register its lease in the same admission as a source open.
+        let admission = try await reads.admission(requiresUsers: false)
+        return try importer.withSourceAdmission {
+            guard !scope.changing else { throw CancellationError() }
+            try scope.validate(admission)
+            let index = admission.index
+            _ = try index.importStatus(bookId: id)
+            return retainReading(id, index: index)
+        }
+    }
+
+    func retainReading(_ id: String, index: ReaderIndex, sourceFileID: String? = nil) -> ReadingLease {
+        readingWork.holdReader(id, sourceFileID: sourceFileID)
+        restorations.cancelCurrentWork()
+        return ReadingLease(id: id, service: self, writeAdmission: index.lease)
+    }
+
+    func releaseReading(_ id: String) async {
+        await importer.releaseReading(id)
+        facade.service?.restoration.requestSchedule()
+    }
+
 }

@@ -128,7 +128,7 @@ private final class SystemSpotlightAcknowledgement: @unchecked Sendable {
             })
     }
 }
-extension AppDataService {
+extension SystemPublicationCoordinator {
     func clearLegacySpotlight() async throws {
         let native = await SystemSpotlightNative(reindex: {}, thumbnail: { _ in nil })
         try await native.adapter.deleteAll()
@@ -150,7 +150,7 @@ extension AppDataService {
         if let value = systemPublication.spotlightThumbnails.object(forKey: key as NSString) { return value as Data }
         let image: UIImage?
         if let cover = book.cover {
-            image = try? await coverImage(cover, pixels: 384)
+            image = try? await metadata.coverImage(cover, pixels: 384)
             guard systemPublication.catalog?.scope == scope else { return nil }
             if image == nil {
                 systemPublication.spotlightThumbnailFailures.insert(book.id)
@@ -191,7 +191,7 @@ extension AppDataService {
             ).adapter
             systemPublication.spotlightAdapter = adapter
         }
-        let index = try indexStore()
+        guard let index = try reads.scope.readAdmission(requiresUsers: false)?.index else { throw CancellationError() }
         var state = try index.systemSubmission("spotlight")
         if state.scope != snapshot.storeScope || state.contentVersion != SystemSpotlightMetadata.contentFormatVersion {
             try await adapter.deleteAll()

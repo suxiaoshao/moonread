@@ -15,12 +15,14 @@ final class DataScopeAuthority: Sendable {
         var configuration = UUID()
         var changing = false
         var usersPrepared = false
+        var publicationPending: Bool?
+        var deviceAuthor: String
     }
 
     private let state: Mutex<State>
 
-    init(index: ReaderIndex?) {
-        state = Mutex(State(index: index))
+    init(index: ReaderIndex?, deviceAuthor: String) {
+        state = Mutex(State(index: index, deviceAuthor: deviceAuthor))
     }
 
     var index: ReaderIndex? {
@@ -43,16 +45,32 @@ final class DataScopeAuthority: Sendable {
         set { state.withLock { $0.changing = newValue } }
     }
 
+    var publicationPending: Bool? {
+        get { state.withLock { $0.publicationPending } }
+        set { state.withLock { $0.publicationPending = newValue } }
+    }
+
+    var deviceAuthor: String { state.withLock { $0.deviceAuthor } }
+
+    func installIndex(_ index: ReaderIndex, deviceAuthor: String) {
+        state.withLock {
+            $0.index = index
+            $0.deviceAuthor = deviceAuthor
+            $0.usersPrepared = false
+        }
+    }
+
     func markUsersPrepared(_ index: ReaderIndex) {
         state.withLock {
             if $0.index === index { $0.usersPrepared = true }
         }
     }
 
-    func installPrepared(_ index: ReaderIndex) {
+    func installPrepared(_ index: ReaderIndex, deviceAuthor: String) {
         state.withLock {
             $0.index = index
             $0.usersPrepared = true
+            $0.deviceAuthor = deviceAuthor
         }
     }
 
@@ -65,13 +83,20 @@ final class DataScopeAuthority: Sendable {
     }
 
     /// Pin the current scope for a synchronous cross-actor commit. The body
-    /// uses the supplied index directly and does not call back into the scope.
+    /// uses the supplied index and only takes leaf locks. It must not call
+    /// back into the scope, reader gate or source admission.
     func withCurrentIndex<Value>(_ admission: Admission, _ body: (ReaderIndex) throws -> Value) throws -> Value {
         try state.withLock {
             guard !$0.changing, $0.configuration == admission.configuration, $0.index === admission.index else {
                 throw CancellationError()
             }
             return try body(admission.index)
+        }
+    }
+
+    func allowsColdLaunch(_ admission: Admission) -> Bool {
+        state.withLock {
+            !$0.changing && $0.publicationPending != true && $0.configuration == admission.configuration && $0.index === admission.index
         }
     }
 
