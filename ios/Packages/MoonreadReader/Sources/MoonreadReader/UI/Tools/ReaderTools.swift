@@ -341,7 +341,7 @@ final class ReaderToolsModel {
         self.service = service
         self.uptime = uptime
         self.sleep = sleep
-        accountChange = MainActorNotifications.observe(.readingContinuationInvalidated, object: service) { [weak self] in
+        accountChange = MainActorNotifications.observe(.readingContinuationInvalidated) { [weak self] in
             guard let self else { return }
             cancelChapterLoads()
             chapterStructure = .idle
