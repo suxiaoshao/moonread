@@ -237,7 +237,7 @@ final class LibraryFileWorkReaderIntegrationTests: ReaderIntegrationFixture {
         await fulfillment(of: [waiting], timeout: 5)
         let readerEntered = expectation(description: "An unrelated reader job enters the same actor")
         Task {
-            _ = await service.readingChangeRevision("probe")
+            _ = await service.identityMayRun()
             readerEntered.fulfill()
         }
         await fulfillment(of: [readerEntered], timeout: 1)
@@ -279,7 +279,7 @@ final class LibraryFileWorkReaderIntegrationTests: ReaderIntegrationFixture {
             }
             await fulfillment(of: [committed], timeout: 2)
             XCTAssertEqual(try core.libraryShelves().first?.location, "icloud")
-            _ = await service.readingChangeRevision("independent-reader-job")
+            _ = await service.identityMayRun()
             permit.signal()
             try await publication.value
             let outcome = try await delete.value

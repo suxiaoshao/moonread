@@ -388,7 +388,7 @@ final class AIReadingToolsTests: AIReadingToolsFixture {
         let current = try await reader.snapshot(one.id)
         XCTAssertEqual(current.book.fixtureSHA256, book.fixtureSHA256)
         XCTAssertEqual(current.book.positionUtf8, 0)
-        let source = await reader.readingSourceIDs[one.id]
+        let source = await reader.readingWork.sourceFileID(for: one.id)
         XCTAssertNil(source)
         let stats = try await reader.statistics(first: 0, last: 30000)
         XCTAssertTrue(stats.books.isEmpty)

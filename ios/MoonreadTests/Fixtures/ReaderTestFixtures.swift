@@ -57,7 +57,7 @@ actor EncodingRestartProbe {
     func run(service: AppDataService, id: String, encoding: String?) async throws -> ReadingLease {
         calls += 1
         if !holdAfterCreation { await gate.wait() }
-        let lease = try await service.restartImport(id, encoding: encoding)
+        let lease = try await service.reader.restartImport(id, encoding: encoding)
         createdIDs.append(lease.id)
         if holdAfterCreation { await gate.wait() }
         return lease

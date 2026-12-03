@@ -279,25 +279,25 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let service = AppDataService(core: try makeReaderIndexFixture(at: root))
-        let before = await service.readingChangeRevision("book")
-        await service.readingChanged("book")
-        try await service.waitForChange("book", after: before, timeout: .seconds(5))
-        let revision = await service.readingChangeRevision("book")
-        let a = Task { try await service.waitForChange("book", after: revision, timeout: .seconds(5)) }
-        let b = Task { try await service.waitForChange("book", after: revision, timeout: .seconds(5)) }
-        while await service.readingWaiterCount("book") != 2 { await Task.yield() }
-        let count = await service.readingWaiterCount("book")
+        let before = service.importer.readingChangeRevision("book")
+        await service.importer.readingChanged("book", on: service)
+        try await service.importer.waitForChange("book", after: before, timeout: .seconds(5))
+        let revision = service.importer.readingChangeRevision("book")
+        let a = Task { try await service.importer.waitForChange("book", after: revision, timeout: .seconds(5)) }
+        let b = Task { try await service.importer.waitForChange("book", after: revision, timeout: .seconds(5)) }
+        while service.importer.readingWaiterCount("book") != 2 { await Task.yield() }
+        let count = service.importer.readingWaiterCount("book")
         XCTAssertEqual(count, 2)
         a.cancel()
         do {
             try await a.value
             XCTFail("cancelled reader must not report success")
         } catch is CancellationError {}
-        let one = await service.readingWaiterCount("book")
+        let one = service.importer.readingWaiterCount("book")
         XCTAssertEqual(one, 1)
-        await service.readingChanged("book")
+        await service.importer.readingChanged("book", on: service)
         try await b.value
-        let remaining = await service.readingWaiterCount("book")
+        let remaining = service.importer.readingWaiterCount("book")
         XCTAssertEqual(remaining, 0)
     }
 

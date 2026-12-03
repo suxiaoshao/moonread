@@ -104,72 +104,9 @@ extension AppDataService {
         for key in keys { defaults.removeObject(forKey: key) }
     }
 
-    func startUserRecovery() {
-        guard !changingUserScope, !recoveredImports, recoveryTask == nil else { return }
-        recoveryTask = Task { [weak self] in await self?.recoverUserImports() }
-    }
-    func waitForUserRecovery() async { await recoveryTask?.value }
-    private func recoverUserImports() async {
-        ReaderOpenDiagnostics.background("recovery.begin")
-        defer { ReaderOpenDiagnostics.background("recovery.return") }
-        defer {
-            recoveryTask = nil
-            scheduleRecentRestoration()
-        }
-        do {
-            try cleanupOldBackupExports()
-            let admission = try indexStore().lease
-            await acquireUserDataOperation()
-            defer { releaseUserDataOperation() }
-            guard try admission == indexStore().lease else { return }
-            let index = try relationalUserIndex()
-            try index.session.prepareReadingHistory(index.lease, owner: index.session.readingInstallationID())
-            pendingPromotionIDs.formUnion(
-                try index.pendingUserPromotionKeys().compactMap {
-                    if case let .pending(id) = try parseReadingKey(value: $0) { return id }
-                    return nil
-                })
-            // A prior usr commit can have consumed every pending row before
-            // the process exited. There is still a completed index job to prove.
-            for id in try index.completedReadingImportIDs() {
-                // A blocked book cannot prevent another alias from recovering.
-                try? promoteUserDataLocked(id, index: index)
-            }
-            try reclaimImports(index)
-            recoveredImports = true
-        } catch { /* No unverified completed reading alias is reclaimed. */  }
-    }
     func userKey(_ id: String) throws -> ReadingKey {
         try indexStore().resolveBookIdentity(bookId: id).key
     }
-    func promoteUserData(_ id: String, retry: Bool = false) async throws {
-        let admission = try indexStore().lease
-        await acquireUserDataOperation()
-        defer { releaseUserDataOperation() }
-        guard try admission == indexStore().lease else { throw CancellationError() }
-        if retry { promotedUserKeys.remove(id) }
-        try promoteUserDataLocked(id)
-    }
-
-    private func promoteUserDataLocked(_ id: String, index prepared: ReaderIndex? = nil) throws {
-        let index = try prepared ?? indexStore()
-        guard !promotedUserKeys.contains(id), try !index.completedReadingImportIDs(bookId: id).isEmpty else { return }
-        do {
-            let writer = try prepared ?? relationalUserIndex()
-            switch try writer.promotePendingUserData(bookId: id) {
-            case .notReady:
-                pendingPromotionIDs.insert(id)
-            case .committed:
-                pendingPromotionIDs.remove(id)
-                promotedUserKeys.insert(id)
-            }
-        } catch {
-            pendingPromotionIDs.insert(id)
-            promotedUserKeys.remove(id)
-            throw error
-        }
-    }
-
     /// Separate LWW fact: never manufactures a reading position or activity.
     func recordBookOpened(_ id: String, at milliseconds: Int64, admission offered: DataSessionLease? = nil) async throws {
         let admission = try offered ?? indexStore().lease
@@ -179,7 +116,7 @@ extension AppDataService {
         let index = try relationalUserIndex()
         guard admission == index.lease else { throw CancellationError() }
         try index.writeReadingOpened(
-            bookID: id, openedAt: milliseconds, file: readingSourceIDs[id], device: userDevice,
+            bookID: id, openedAt: milliseconds, file: readingWork.sourceFileID(for: id), device: userDevice,
             now: readingClock, token: UUID().uuidString)
         dataChanged()
     }
@@ -195,9 +132,9 @@ extension AppDataService {
         if let expectedConfiguration, expectedConfiguration != userCloudConfigurationRevision { throw CancellationError() }
         let index = try relationalUserIndex()
         guard admission == index.lease else { throw CancellationError() }
-        try promoteUserDataLocked(id, index: index)
+        try importer.promoteUserDataLocked(id, index: index, on: self)
         try index.writeReadingPosition(
-            bookID: id, offset: offset, hint: positionSourceHint(id), file: readingSourceIDs[id],
+            bookID: id, offset: offset, hint: positionSourceHint(id), file: readingWork.sourceFileID(for: id),
             device: userDevice, now: now ?? readingClock, token: UUID().uuidString)
         dataChanged()
     }
@@ -210,7 +147,7 @@ extension AppDataService {
         try Task.checkCancellation()
         let index = try relationalUserIndex()
         guard admission == index.lease else { throw CancellationError() }
-        try promoteUserDataLocked(id, index: index)
+        try importer.promoteUserDataLocked(id, index: index, on: self)
         return index
     }
 

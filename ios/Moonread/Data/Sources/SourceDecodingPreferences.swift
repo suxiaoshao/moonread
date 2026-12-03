@@ -170,26 +170,7 @@ extension AppDataService {
         }
     }
     func prepareSourceDecoding(raw: RawSourceIdentity, selection: String? = nil) async throws -> String {
-        try Task.checkCancellation()
-        let configuration = userCloudConfigurationRevision
-        let core = try relationalUserIndex()
-        await acquireUserDataOperation()
-        defer { releaseUserDataOperation() }
-        guard configuration == userCloudConfigurationRevision else { throw CancellationError() }
-        try Task.checkCancellation()
-        let pending = try core.sourceDecodingMigrations()
-        for old in pending {
-            guard old.rawSha256 == raw.sha else { continue }
-            try core.mergeSourceDecodingEpoch(rawSHA: raw.sha, decoding: old.decoding)
-            guard configuration == userCloudConfigurationRevision else { throw CancellationError() }
-            try core.finishSourceDecodingMigration(fileId: old.fileId)
-        }
-        if let selection {
-            try core.saveSourceDecoding(rawSHA: raw.sha, selection: selection, device: userDevice, now: { userValueClock })
-            dataChanged()
-        }
-        guard configuration == userCloudConfigurationRevision else { throw CancellationError() }
-        return try currentSourceDecodings().resolve(rawSHA: raw.sha)
+        try await importer.prepareSourceDecoding(raw: raw, selection: selection, on: self)
     }
     /// Known, valid raw identities need no download. Failed candidates stay queued
     /// and are reported when that source is prepared; other books remain usable.
