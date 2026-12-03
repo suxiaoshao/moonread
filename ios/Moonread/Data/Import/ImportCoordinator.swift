@@ -559,7 +559,9 @@ actor ImportCoordinator {
             service.scheduleRecentRestoration()
         }
         do {
-            try service.cleanupOldBackupExports()
+            let configuration = scope.configuration
+            try await service.backup.cleanupOldBackupExports()
+            guard scope.configuration == configuration else { return }
             let admission = try service.indexStore().lease
             await service.acquireUserDataOperation()
             defer { service.releaseUserDataOperation() }
@@ -570,7 +572,9 @@ actor ImportCoordinator {
                 if case let .pending(id) = try parseReadingKey(value: $0) { return id }
                 return nil
             }
-            work.withLock { $0.pendingPromotionIDs.formUnion(pending) }
+            withSourceAdmission {
+                work.withLock { $0.pendingPromotionIDs.formUnion(pending) }
+            }
             // A prior user commit can consume pending rows before the process exits.
             // The completed index job still needs verification before reclaiming it.
             for id in try index.completedReadingImportIDs() {
@@ -592,6 +596,10 @@ actor ImportCoordinator {
 
     /// The caller holds the user-data write gate across promotion and any subsequent write.
     func promoteUserDataLocked(_ id: String, index prepared: ReaderIndex? = nil, on service: isolated AppDataService) throws {
+        try withSourceAdmission { try promoteUserDataAdmitted(id, index: prepared, on: service) }
+    }
+
+    private func promoteUserDataAdmitted(_ id: String, index prepared: ReaderIndex?, on service: isolated AppDataService) throws {
         let index = try prepared ?? service.indexStore()
         guard !work.withLock({ $0.promotedUserKeys.contains(id) }), try !index.completedReadingImportIDs(bookId: id).isEmpty else { return }
         do {

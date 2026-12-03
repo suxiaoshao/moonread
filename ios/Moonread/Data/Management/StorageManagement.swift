@@ -1,22 +1,21 @@
 import Foundation
 import MoonreadData
 
-extension AppDataService {
+extension BackupCoordinator {
     func storageOverview() async throws -> StorageOverview {
-        let index = try indexStore()
-        let support = index.session.layout.applicationSupport
-        let databaseFiles = try index.storageDatabaseFiles()
-        let thumbnails = try thumbnailCacheDirectory()
-        #if DEBUG
-            let fixtureShelf = storeShotCapture?.selectedScene == .storageOverview && testSession != nil ? libraryDirectoryOverride : nil
-        #else
-            let fixtureShelf: URL? = nil
-        #endif
-        return try await Task.detached(executorPreference: BlockingWork.background, priority: .utility) {
-            try Self.scanStorage(
-                support: support, databaseFiles: databaseFiles, thumbnails: thumbnails,
+        let admission = try await reads.admission(requiresUsers: false)
+        let fixtureShelf = storageFixtureShelf
+        // Settings and its storage page share this scan. Navigation cancels the
+        // settings row task, but the destination still needs its result.
+        let overview = try await BlockingWork.background.perform {
+            let index = admission.index
+            return try Self.scanStorage(
+                support: index.session.layout.applicationSupport, databaseFiles: index.storageDatabaseFiles(),
+                thumbnails: self.thumbnailCacheDirectory(),
                 fixtureShelf: fixtureShelf)
-        }.value
+        }
+        try scope.validate(admission)
+        return overview
     }
 
     private nonisolated static func scanStorage(
@@ -89,50 +88,63 @@ extension AppDataService {
         return result
     }
 
-    func storageWorkInventory() throws -> StorageWorkInventory {
-        let index = try indexStore()
-        let packages = try index.session.obsoleteMetadataPackages(
-            index.lease,
-            directory: index.session.layout.applicationSupport.appending(path: "MetadataImport", directoryHint: .isDirectory))
-        let temporary =
-            try MetadataTemporaryFiles.stale(MetadataTemporaryFiles.importRoot)
-            + MetadataTemporaryFiles.stale(coverDraftRoot())
-        return .init(temporary: temporary, packages: packages)
+    func storageWorkInventory() async throws -> StorageWorkInventory {
+        try await reads.run(requiresUsers: false, lane: BlockingWork.background) { index in
+            let packages = try index.session.obsoleteMetadataPackages(
+                index.lease,
+                directory: index.session.layout.applicationSupport.appending(path: "MetadataImport", directoryHint: .isDirectory))
+            let temporary =
+                try MetadataTemporaryFiles.stale(MetadataTemporaryFiles.importRoot)
+                + MetadataTemporaryFiles.stale(MetadataTemporaryFiles.coverDraftRoot(dataDirectoryName: self.userDirectoryName))
+            return .init(temporary: temporary, packages: packages)
+        }
     }
 
-    func clearStorageWork(_ inventory: StorageWorkInventory) throws -> UInt64 {
-        let index = try indexStore()
-        let result = try index.session.obsoleteMetadataPackages(
-            index.lease,
-            directory: index.session.layout.applicationSupport.appending(path: "MetadataImport", directoryHint: .isDirectory),
-            remove: inventory.packages.obsolete)
-        let roots = [MetadataTemporaryFiles.importRoot, coverDraftRoot()]
-        let stale = Set(try roots.flatMap { try MetadataTemporaryFiles.stale($0).map(\.url) })
-        return inventory.temporary.filter { stale.contains($0.url) }
-            .reduce(result.removed) { $0 + ((try? $1.removeIfUnchanged()) ?? 0) }
+    func clearStorageWork(_ inventory: StorageWorkInventory) async throws -> UInt64 {
+        let admission = try await reads.admission(requiresUsers: false)
+        return try await BlockingWork.background.perform { [scope, userDirectoryName] in
+            let result = try scope.withCurrentIndex(admission) { index in
+                try index.session.obsoleteMetadataPackages(
+                    index.lease,
+                    directory: index.session.layout.applicationSupport.appending(path: "MetadataImport", directoryHint: .isDirectory),
+                    remove: inventory.packages.obsolete)
+            }
+            let roots = [MetadataTemporaryFiles.importRoot, MetadataTemporaryFiles.coverDraftRoot(dataDirectoryName: userDirectoryName)]
+            let stale = Set(try roots.flatMap { try MetadataTemporaryFiles.stale($0).map(\.url) })
+            return inventory.temporary.filter { stale.contains($0.url) }
+                .reduce(result.removed) { $0 + ((try? $1.removeIfUnchanged()) ?? 0) }
+        }
     }
 
-    func storageOldIndex() throws -> [StorageFile] {
-        let index = try indexStore()
-        return try index.session.importedLegacyIndexFiles(index.lease)
+    func storageOldIndex() async throws -> [StorageFile] {
+        try await reads.run(requiresUsers: false, lane: BlockingWork.background) {
+            try $0.session.importedLegacyIndexFiles($0.lease)
+        }
     }
 
-    func clearStorageOldIndex(_ confirmed: [StorageFile]) throws -> UInt64 {
-        let available = Set(try storageOldIndex())
-        return StorageFile.remove(confirmed.filter(available.contains))
+    func clearStorageOldIndex(_ confirmed: [StorageFile]) async throws -> UInt64 {
+        let admission = try await reads.admission(requiresUsers: false)
+        return try await BlockingWork.background.perform { [scope] in
+            try scope.withCurrentIndex(admission) { index in
+                let available = Set(try index.session.importedLegacyIndexFiles(index.lease))
+                return StorageFile.remove(confirmed.filter(available.contains))
+            }
+        }
     }
 
-    func storageDatabaseInventory() throws -> StorageDatabaseInventory {
-        try relationalUserIndex().databaseInventory()
+    func storageDatabaseInventory() async throws -> StorageDatabaseInventory {
+        try await reads.run(lane: BlockingWork.background) { try $0.databaseInventory() }
     }
 
     func organizeStorageDatabase(_ value: StorageDatabaseInventory, coordinator: CloudSyncCoordinator = .shared) async throws
         -> StorageDatabaseResult
     {
-        let index = try relationalUserIndex()
+        let admission = try await reads.admission()
+        let index = admission.index
         guard index.lease == value.lease, userDataGate.tryAcquire() else { throw StorageMaintenanceError.busy }
-        defer { releaseUserDataOperation() }
+        defer { userDataGate.release() }
         try Task.checkCancellation()
+        try scope.validate(admission)
         let result = try await coordinator.organizeReadingDatabase(session: index.session, lease: index.lease)
         await removeReclaimedCoverCopies(result.reclaimedCopies, index: index)
         return result

@@ -168,7 +168,7 @@ import MoonreadReader
                 try registerStoreShotIdentity(file, root: root, core: core)
             }
             guard try core.libraryIdentityInventory(shelfId: "builtin").pending.isEmpty else { throw ReaderError.InvalidRange }
-            let inventory = try await readingDataInventory()
+            let inventory = try await backup.readingDataInventory()
             guard inventory.items.count == books.count, inventory.pending == 0, inventory.unsupported == 0,
                 try core.libraryShelves().count == 1
             else { throw ReaderError.InvalidRange }
@@ -213,7 +213,7 @@ import MoonreadReader
         }
 
         func makeStoreShotBackupReview(_ fixture: StoreShotFixture) async throws -> URL {
-            let inventory = try await readingDataInventory()
+            let inventory = try await backup.readingDataInventory()
             let core = try indexStore()
             guard let missing = inventory.items.first(where: { $0.title == fixture.books[1].title }),
                 let newer = inventory.items.first(where: { $0.title == fixture.books[4].title }),
@@ -222,8 +222,8 @@ import MoonreadReader
             else {
                 throw ReaderError.NotFound
             }
-            let url = try await exportReadingData()
-            _ = try await deleteReadingData([missing.id, newer.id], configuration: inventory.configuration)
+            let url = try await backup.exportReadingData()
+            _ = try await backup.deleteReadingData([missing.id, newer.id], configuration: inventory.configuration)
             let root = try await self.shelf.builtinLibraryURL()
             for source in [missingSource, newerSource] {
                 guard let file = try core.sourceFileSnapshots(fileId: source.id).first else { throw ReaderError.NotFound }
