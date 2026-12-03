@@ -12,7 +12,7 @@ enum ReadingFactRows {
 
     static func storageFields(_ value: FactImportColumns, book: String) throws -> [Field] {
         let slice = value.slice
-        guard let duration = value.durationMs else { throw ReaderError.InvalidRange }
+        guard let duration = value.durationMs else { throw DataError.invalidRange }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let raw = try encoder.encode(
@@ -115,7 +115,7 @@ enum ReadingFactRows {
                         // The prior snapshot used the opened copy's title even
                         // when its position and reading key were canonical.
                         guard let title = try String.fetchOne(db, sql: "SELECT title FROM main.books WHERE id=?", arguments: [slice.bookId])
-                        else { throw ReaderError.NotFound }
+                        else { throw DataError.notFound }
                         route = (body.sha, title)
                         routes[slice.bookId] = route
                     }

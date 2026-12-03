@@ -25,10 +25,10 @@ public struct BookMetadataEditPlan: Sendable {
     public static func make(base: BookMetadata, edited: BookMetadata, fields: Set<String>? = nil) throws -> BookMetadataEditPlan {
         guard base.sha == edited.sha, (try? parseSha256(value: base.sha)) != nil, edited.author.utf8.count <= 1024,
             edited.synopsis.utf8.count <= 64 * 1024, edited.tags.count <= 100
-        else { throw ReaderError.InvalidSettings }
+        else { throw DataError.invalidValue }
         let before = try JSONSerialization.jsonObject(with: Data(encodeBookMetadata(value: base).utf8)) as! [String: Any]
         let normalized = edited.normalizedForSaving
-        guard normalized.tags.allSatisfy({ $0.utf8.count <= 128 }) else { throw ReaderError.InvalidSettings }
+        guard normalized.tags.allSatisfy({ $0.utf8.count <= 128 }) else { throw DataError.invalidValue }
         let after = try JSONSerialization.jsonObject(with: Data(encodeBookMetadata(value: normalized).utf8)) as! [String: Any]
         var changes: [String: String] = [:]
         for field in ["author", "synopsis", "status", "cover"] where fields?.contains(field) ?? true {

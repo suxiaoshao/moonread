@@ -791,8 +791,9 @@ extension ShelfSourceCoordinator {
                     let identity: SourceTextIdentity
                     do {
                         identity = try SourceIdentityProbe().identify(filePath: file.path, decoding: decoding)
-                    } catch let error as ReaderError {
-                        switch error {
+                    } catch {
+                        guard let issue = ReaderError(bridging: error) else { throw error }
+                        switch issue {
                         case .Decode, .EmptyBook, .BinaryContent, .TextCapacityExceeded, .GraphemeTooLong:
                             throw ReaderError.SourceChanged
                         default: throw error
@@ -832,8 +833,7 @@ extension ShelfSourceCoordinator {
         guard configuration == scope.configuration, deletionToken == (await service.localReadingWriteLease(sha))
         else { throw ReadingDataError.changed }
         let current: SourceFileLocation
-        do { current = try await reads.admission(requiresUsers: false).index.sourceFileLocation(fileId: entry.id) } catch ReaderError
-            .NotFound
+        do { current = try await reads.admission(requiresUsers: false).index.sourceFileLocation(fileId: entry.id) } catch DataError.notFound
         {
             throw ReaderError.SourceChanged
         }
@@ -857,7 +857,7 @@ extension ShelfSourceCoordinator {
             if tool.code == "permission_denied" { return .permission }
         }
         if case LibraryFileError.conflict = error { return .occupied }
-        if case ReaderError.SourceChanged = error { return .changed }
+        if ReaderError(bridging: error) == .SourceChanged { return .changed }
         return .other
     }
     func aiMoveLibraryItem(_ entry: LibraryEntry, to destination: LibraryLocation, name: String, check: AIFileMoveCheck) async

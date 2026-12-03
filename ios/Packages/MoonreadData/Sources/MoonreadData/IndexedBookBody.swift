@@ -1,5 +1,6 @@
 import GRDB
 import MoonreadCoreBindings
+import MoonreadDataTypes
 
 public struct IndexedBookBody: Equatable, Sendable {
     public let id: String
@@ -27,14 +28,14 @@ public struct IndexedBookBody: Equatable, Sendable {
                     """, arguments: [id, scope]),
             let bytes = UInt64(exactly: row["byte_count"] as Int64),
             let count = UInt32(exactly: row["chunk_count"] as Int64)
-        else { throw ReaderError.NotFound }
+        else { throw DataError.notFound }
         return Self(id: row["id"], sha: row["content_sha256"], bytes: bytes, count: count)
     }
 
     public static func validatedChunk(index: Int64, start: Int64, end: Int64, text: String) throws -> TextChunk {
         guard let index = UInt32(exactly: index), let start = UInt64(exactly: start), let end = UInt64(exactly: end)
-        else { throw ReaderError.InvalidRange }
-        guard end >= start, end - start == text.utf8.count else { throw ReaderError.SourceChanged }
+        else { throw DataError.invalidRange }
+        guard end >= start, end - start == text.utf8.count else { throw DataError.sourceChanged }
         return .init(index: index, startUtf8: start, endUtf8: end, text: text)
     }
 
@@ -60,9 +61,9 @@ public struct IndexedBookBody: Equatable, Sendable {
                     SELECT chunk_index,start_utf8,end_utf8,text FROM main.chunks
                     WHERE book_id=? AND start_utf8<=? ORDER BY start_utf8 DESC LIMIT 1
                     """, arguments: [id, start])
-        else { throw ReaderError.NotFound }
+        else { throw DataError.notFound }
         let text = try chunk(row)
-        guard text.startUtf8 <= offset, offset <= text.endUtf8 else { throw ReaderError.SourceChanged }
+        guard text.startUtf8 <= offset, offset <= text.endUtf8 else { throw DataError.sourceChanged }
         return text
     }
 }

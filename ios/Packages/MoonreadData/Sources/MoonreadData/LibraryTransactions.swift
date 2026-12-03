@@ -6,7 +6,7 @@ extension ReaderIndex {
     public func libraryEntry(fileID: String) throws -> LibraryEntry {
         let scope = lease.scope
         let page = try session.readUsers(lease) { try FolderRead.hitCards($0, scope: scope, ids: [fileID]) }
-        guard let item = try FolderRead.entries(page).first else { throw ReaderError.NotFound }
+        guard let item = try FolderRead.entries(page).first else { throw DataError.notFound }
         return item
     }
 

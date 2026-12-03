@@ -71,7 +71,7 @@ public enum StatisticsHistoryRead {
         public let first: Int64
         public let last: Int64
         public init(_ first: Int64, _ last: Int64) throws {
-            guard first <= last else { throw ReaderError.InvalidRange }
+            guard first <= last else { throw DataError.invalidRange }
             self.first = first
             self.last = last
         }
@@ -148,7 +148,7 @@ public enum StatisticsHistoryRead {
             return try .value(perform(selection), key: nil, incomplete: incomplete)
         case .book(let target):
             switch try BookInformationRead.resolveIdentity(db, scope: scope, target: target) {
-            case .missing: throw ReaderError.NotFound
+            case .missing: throw DataError.notFound
             case .unidentified(let file): return .identityPending(file)
             case .resolved(let value): record = value
             }
@@ -169,7 +169,7 @@ public enum StatisticsHistoryRead {
 
     private static func buckets(_ db: Database, window: Window, selection: Selection) throws -> [Bucket] {
         try Row.fetchAll(db, sql: selection.aliases + " " + bucketSQL(selection), arguments: selection.rows(window)).map {
-            guard let duration = UInt64($0["duration_ms"] as String) else { throw ReaderError.InvalidRange }
+            guard let duration = UInt64($0["duration_ms"] as String) else { throw DataError.invalidRange }
             return Bucket(
                 key: $0["book_key"], day: $0["local_day"], duration: duration, first: $0["first_started_ms"],
                 last: $0["last_ended_ms"], normal: $0["last_normal_ended_ms"])
@@ -277,7 +277,7 @@ public enum StatisticsHistoryRead {
             }
         }
         let books = try input.cards.map { card -> (BookTotal, Overview.Book) in
-            guard let row = totals[card.key] else { throw ReaderError.InvalidRange }
+            guard let row = totals[card.key] else { throw DataError.invalidRange }
             let book = Overview.Book(
                 readingKey: card.key, bodyID: card.body, title: card.title, author: card.author,
                 durationMs: row.duration, firstReadMs: row.first, lastReadMs: row.last,
@@ -315,7 +315,7 @@ public enum StatisticsHistoryRead {
         ).map { row in
             guard let title: String = row["title"],
                 let first = UInt64((row["first_exposure_start"] as String?) ?? "0")
-            else { throw ReaderError.InvalidRange }
+            else { throw DataError.invalidRange }
             return Activity(
                 kind: row["kind"], recordID: row["id"], readingKey: row["book_key"], bodyID: row["body_id"],
                 sessionID: row["session_id"], title: title, localDay: row["local_day"],
@@ -376,7 +376,7 @@ public enum StatisticsHistoryRead {
     }
 
     public static func widget(_ db: Database, scope: DataScope, today: Int64, weekStart: Int64) throws -> WidgetInput? {
-        guard today >= Int64.min + 7, weekStart <= today else { throw ReaderError.InvalidRange }
+        guard today >= Int64.min + 7, weekStart <= today else { throw DataError.invalidRange }
         let selection = try Selection(scope: scope, keys: nil)
         guard try !selection.completeness(db) else { return nil }
         let window = try Window(min(weekStart, today - 6), today)
@@ -439,7 +439,7 @@ public struct StatisticsTimelineRow: Identifiable, Equatable, Sendable {
 
     public init(_ row: StatisticsHistoryRead.Activity) throws {
         guard let kind = ID.Kind(rawValue: row.kind), let offset = Int32(exactly: row.utcOffsetSeconds)
-        else { throw ReaderError.InvalidRange }
+        else { throw DataError.invalidRange }
         id = .init(kind: kind, recordID: row.recordID)
         contentKey = try parseReadingKey(value: row.readingKey)
         sessionId = row.sessionID

@@ -126,9 +126,9 @@ public enum SystemReadingRead {
         let books = try Row.fetchAll(db, sql: cards, arguments: [scope.key]).map { row -> (String, Card) in
             let key: String = row["book_key"], id: String = row["id"], name: String = row["name"]
             guard let sources = members[key], let bytes = UInt64(exactly: row["byte_count"] as Int64)
-            else { throw ReaderError.InvalidRange }
+            else { throw DataError.invalidRange }
             let offset = try (row["offset"] as String?).map { value -> UInt64 in
-                guard let offset = UInt64(value) else { throw ReaderError.InvalidRange }
+                guard let offset = UInt64(value) else { throw DataError.invalidRange }
                 return offset
             }
             let percentage =
@@ -153,7 +153,7 @@ public enum SystemReadingRead {
                 title = name
             }
             let copies = sources.reduce(Int64(0)) { $0 + ($1["copies"] as Int64) }
-            guard let sourceCount = UInt64(exactly: copies) else { throw ReaderError.InvalidRange }
+            guard let sourceCount = UInt64(exactly: copies) else { throw DataError.invalidRange }
             let card = Card(
                 readingKey: key, title: title, author: author.flatMap { $0.isEmpty ? nil : $0 }, tags: tags[key] ?? [],
                 sourceShelfIDs: sources.map { $0["shelf_id"] },

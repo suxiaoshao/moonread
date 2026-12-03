@@ -55,7 +55,7 @@ public final class ReaderIndex: @unchecked Sendable {
                 let title = try String.fetchOne(
                     db, sql: "SELECT title FROM main.books WHERE id=?",
                     arguments: [bookID])
-            else { throw ReaderError.NotFound }
+            else { throw DataError.notFound }
             return title
         }
     }
@@ -77,7 +77,7 @@ public final class ReaderIndex: @unchecked Sendable {
         _ = try parseSha256(value: sha)
         return try read { db in
             guard let id = try String.fetchOne(db, sql: "SELECT id FROM main.books WHERE content_sha256=?", arguments: [sha])
-            else { throw ReaderError.NotFound }
+            else { throw DataError.notFound }
             return id
         }
     }

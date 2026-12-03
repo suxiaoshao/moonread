@@ -82,7 +82,7 @@ public enum ReaderChapterRead {
     private static func heading(_ row: Row) throws -> ChapterInfo {
         guard let start = UInt64(exactly: row["start"] as Int64),
             let level = UInt32(exactly: row["level"] as Int64)
-        else { throw ReaderError.InvalidRange }
+        else { throw DataError.invalidRange }
         return .init(title: row["title"], startUtf8: start, level: level)
     }
 
@@ -149,7 +149,7 @@ public enum ReaderChapterRead {
             let (info, _, bodyStart) = value
             let hasNext = index + 1 < headings.count
             let end = hasNext ? headings[index + 1].1 : total
-            guard end >= bodyStart else { throw ReaderError.InvalidRange }
+            guard end >= bodyStart else { throw DataError.invalidRange }
             bounds.append(.init(startUtf8: bodyStart, endUtf8: end))
             if info.level == 0 { parent = nil }
             let result = Entry(
@@ -183,7 +183,7 @@ extension ReaderChapterRead {
     private static func chapterCorrectionLine(_ db: Database, body: IndexedBookBody, offset: UInt64) throws -> (
         chunk: TextChunk, bytes: Data
     ) {
-        guard offset < body.bytes else { throw ReaderError.InvalidRange }
+        guard offset < body.bytes else { throw DataError.invalidRange }
         let text = try IndexedBookBody.chunk(db, id: body.id, at: offset)
         let bytes = text.text.utf8, relative = Int(offset - text.startUtf8)
         let start = bytes.index(bytes.startIndex, offsetBy: relative)
@@ -191,25 +191,25 @@ extension ReaderChapterRead {
             if text.index > 0 {
                 guard let previous = try IndexedBookBody.chunks(db, id: body.id, from: text.index - 1, limit: 1).first,
                     previous.index == text.index - 1, previous.text.utf8.last == 10
-                else { throw ReaderError.InvalidRange }
+                else { throw DataError.invalidRange }
             }
         } else {
-            guard bytes[bytes.index(before: start)] == 10 else { throw ReaderError.InvalidRange }
+            guard bytes[bytes.index(before: start)] == 10 else { throw DataError.invalidRange }
         }
         let tail = bytes[start...]
         var line = Data(tail.prefix { $0 != 10 })
         if line.count == tail.count, text.index + 1 < body.count {
             guard let next = try IndexedBookBody.chunks(db, id: body.id, from: text.index + 1, limit: 1).first,
                 next.index == text.index + 1
-            else { throw ReaderError.InvalidRange }
+            else { throw DataError.invalidRange }
             let prefix = next.text.utf8.prefix { $0 != 10 }
-            guard prefix.count < next.text.utf8.count || text.index + 2 >= body.count else { throw ReaderError.InvalidRange }
+            guard prefix.count < next.text.utf8.count || text.index + 2 >= body.count else { throw DataError.invalidRange }
             line.append(contentsOf: prefix)
         }
-        guard line.count <= 4096 else { throw ReaderError.InvalidRange }
+        guard line.count <= 4096 else { throw DataError.invalidRange }
         let scalars = String(decoding: line, as: UTF8.self).unicodeScalars
         let title = scalars.drop(while: { $0.properties.isWhitespace }).reversed().drop(while: { $0.properties.isWhitespace })
-        guard !title.isEmpty, title.count <= 80 else { throw ReaderError.InvalidRange }
+        guard !title.isEmpty, title.count <= 80 else { throw DataError.invalidRange }
         return (text, line)
     }
 
@@ -225,7 +225,7 @@ extension ReaderChapterRead {
                 sql: """
                     SELECT start_char_count FROM main.chunks WHERE book_id=? AND chunk_index=?
                     """, arguments: [body.id, text.index])
-        else { throw ReaderError.SourceChanged }
+        else { throw DataError.sourceChanged }
         let counts = chapterTextCounts(
             blockPrefix: prefix, linePrefix: String(decoding: bytes[..<start], as: UTF8.self),
             title: String(decoding: line, as: UTF8.self))
@@ -298,7 +298,7 @@ public enum ChapterCoverageRead {
                     SELECT b.projection_revision,b.projection_end,j.generation
                     FROM main.books b LEFT JOIN main.import_jobs j ON j.book_id=b.id WHERE b.id=?
                     """, arguments: [body.id])
-        else { throw ReaderError.NotFound }
+        else { throw DataError.notFound }
         let aliases = try String.fetchAll(
             db,
             sql: """
@@ -389,7 +389,7 @@ public enum ChapterCoverageRead {
             let points = try JSONDecoder().decode([UInt64].self, from: Data(json.utf8))
             return .init(startUtf8: row["start_utf8"], prefix: row["start_char_count"], text: row["text"], endpoints: points)
         }
-        guard chunks.reduce(0, { $0 + $1.endpoints.count }) == offsets.count else { throw ReaderError.SourceChanged }
+        guard chunks.reduce(0, { $0 + $1.endpoints.count }) == offsets.count else { throw DataError.sourceChanged }
         return chunks
     }
 

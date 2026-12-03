@@ -452,7 +452,7 @@ public enum ReadingHistoryTransport {
         } catch let error as UserSyncCompatibilityError {
             try isolate(error.reason == .newerFormat ? "newer-fact" : "unreadable-fact")
             return
-        } catch is ReaderError {
+        } catch let error where error is ReaderError || error is DataError {
             try isolate("unreadable-fact")
             return
         }

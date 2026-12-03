@@ -61,7 +61,7 @@ public enum BookInformationRead {
             switch self {
             case .value(let source, let details): return (source, details)
             case .incompatibleMetadata: throw UserSyncCompatibilityError()
-            case .missingSource: throw ReaderError.NotFound
+            case .missingSource: throw DataError.notFound
             }
         }
     }
@@ -178,7 +178,7 @@ public enum BookInformationRead {
                 let body = try IndexedBookBody.fetch(db, id: id, scope: scope.key)
                 key = try parseReadingKey(value: body.sha)
                 associated = body.id
-            } catch ReaderError.NotFound { return .missing(target: target) }
+            } catch DataError.notFound { return .missing(target: target) }
         case .record(.formal(let sha)):
             key = .formal(sha256: try parseSha256(value: sha))
             associated = try String.fetchOne(db, sql: "SELECT id FROM main.books WHERE content_sha256=?", arguments: [sha])
@@ -188,7 +188,7 @@ public enum BookInformationRead {
                 let body = try IndexedBookBody.fetch(db, id: id, scope: scope.key)
                 key = try parseReadingKey(value: body.sha)
                 associated = body.id
-            } catch ReaderError.NotFound { key = .pending(bookId: id) }
+            } catch DataError.notFound { key = .pending(bookId: id) }
         }
         let aliases: [ReadingKey]
         if case .formal(let sha) = key {
@@ -218,7 +218,7 @@ public enum BookInformationRead {
                     SELECT raw_key,offset,position_updated_ms FROM positions
                     """, arguments: [key, scope.key])
         else { return nil }
-        guard let offset = UInt64(row["offset"] as String) else { throw ReaderError.InvalidRange }
+        guard let offset = UInt64(row["offset"] as String) else { throw DataError.invalidRange }
         return .init(key: row["raw_key"], offset: offset, updated: row["position_updated_ms"])
     }
 
@@ -232,7 +232,7 @@ public enum BookInformationRead {
     private static func bodyDetails(_ db: Database, scope: DataScope, id: String, position: UInt64) throws -> Info.Body {
         let body = try IndexedBookBody.fetch(db, id: id, scope: scope.key)
         guard let row = try Row.fetchOne(db, sql: "SELECT title,encoding FROM main.books WHERE id=?", arguments: [body.id])
-        else { throw ReaderError.NotFound }
+        else { throw DataError.notFound }
         let words = try UInt64.fetchOne(db, sql: "SELECT max(end_char_count) FROM main.chunks WHERE book_id=?", arguments: [body.id]) ?? 0
         let chapters = try ReaderChapterRead.chapterCount(db, body: body)
         let current = try ReaderChapterRead.point(db, body: body, offset: position)
@@ -332,11 +332,11 @@ extension BookInformationRead {
         switch info.kind {
         case .missing: return .missing(target: target)
         case .unidentified:
-            guard let file = info.fileID else { throw ReaderError.InvalidSettings }
+            guard let file = info.fileID else { throw DataError.invalidValue }
             return .unidentified(fileId: file)
         default: break
         }
-        guard let storageKey = info.readingKey else { throw ReaderError.InvalidSettings }
+        guard let storageKey = info.readingKey else { throw DataError.invalidValue }
         let key = try parseReadingKey(value: storageKey)
         let body = info.body.map { raw in
             BookBodyDetails(
@@ -352,13 +352,13 @@ extension BookInformationRead {
         switch (info.kind, key) {
         case (.pending, .pending): return .pending(identity: identity, body: body)
         case (.identified, .formal(let sha)):
-            guard let data = info.metadata else { throw ReaderError.InvalidSettings }
+            guard let data = info.metadata else { throw DataError.invalidValue }
             let cover = try data.cover?.asset()
             let meta = BookMetadata(
                 sha: sha, author: data.author, synopsis: data.synopsis, tags: data.tags, cover: cover,
                 status: BookStatusRead.resolve(stored: data.status, hasPosition: data.hasPosition))
             return .identified(identity: identity, details: .init(metadata: meta, body: body))
-        default: throw ReaderError.InvalidSettings
+        default: throw DataError.invalidValue
         }
     }
 
@@ -370,7 +370,7 @@ extension BookInformationRead {
                     id: row.file.id, name: row.file.name, relativePath: row.file.relativePath,
                     folderDescendants: nil, lastRead: row.lastRead, modified: row.file.modified)
             }, sort: .reading)
-        guard let id = sorted.first, let selected = sources.first(where: { $0.file.id == id }) else { throw ReaderError.InvalidSettings }
+        guard let id = sorted.first, let selected = sources.first(where: { $0.file.id == id }) else { throw DataError.invalidValue }
         let file = selected.file
         let resolution: BookResolution
         if let key = selected.readingKey {

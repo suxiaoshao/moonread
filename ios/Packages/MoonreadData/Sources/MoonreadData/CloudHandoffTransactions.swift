@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import MoonreadCoreBindings
+import MoonreadDataTypes
 
 public struct HandoffAssociation: Codable, Sendable {
     public let fileID: String
@@ -36,7 +37,7 @@ public struct CloudHandoffReceipt: Codable, Sendable {
         switch stage {
         case .copied: stage = .published
         case .published: break
-        case .intent: throw ReaderError.SourceChanged
+        case .intent: throw DataError.sourceChanged
         }
     }
 

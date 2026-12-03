@@ -3,7 +3,7 @@ import MoonreadCoreBindings
 
 public enum ReaderMessages {
     public static func error(_ error: Error, bundle: Bundle = .main) -> String {
-        guard let error = error as? ReaderError else { return error.localizedDescription }
+        guard let error = ReaderError(bridging: error) else { return error.localizedDescription }
         switch error {
         case .MetadataExchange(let message): return String(localized: String.LocalizationValue(message), table: "MetadataExchange")
         case .Backup(let message): return String(localized: String.LocalizationValue(message), table: "DataManagement")

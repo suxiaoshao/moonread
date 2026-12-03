@@ -214,7 +214,7 @@ extension FolderRead {
                         positionUtf8: book.position, byteCount: book.byteCount, chapterTitle: book.chapterTitle,
                         preferred: book.preferred, metadata: nil, cardMetadata: metadata))
             } else {
-                throw ReaderError.InvalidSettings
+                throw DataError.invalidValue
             }
             let file = entry.file
             return .init(

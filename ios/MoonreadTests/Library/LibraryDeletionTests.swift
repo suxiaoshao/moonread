@@ -143,7 +143,7 @@ final class LibraryDeletionTests: LibraryTrashFixture {
         do {
             _ = try await service.openSourceFile(child.source)
             XCTFail("The removed source must not produce a reading lease")
-        } catch ReaderError.NotFound {}
+        } catch let error where ReaderError(bridging: error) == .NotFound {}
         for entry in [sibling, other] {
             let lease = try await service.openSourceFile(entry.source)
             XCTAssertFalse(lease.id.isEmpty)

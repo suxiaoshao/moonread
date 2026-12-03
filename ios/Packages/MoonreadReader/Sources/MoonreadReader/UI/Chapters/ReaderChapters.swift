@@ -199,7 +199,7 @@ struct ChapterEditor: View {
             try await commit(job)
             return true
         } catch {
-            if let error = error as? ReaderError, [.Paused, .SourceChanged, .NotFound].contains(error) { invalid = true }
+            if let error = ReaderError(bridging: error), [.Paused, .SourceChanged, .NotFound].contains(error) { invalid = true }
             actionError = ReaderMessages.error(error)
             return false
         }

@@ -42,7 +42,7 @@ public enum ReaderOpeningRead {
             let bytes = UInt64(exactly: row["byte_count"] as Int64),
             let count = UInt32(exactly: row["chunk_count"] as Int64),
             let confirmed = UInt64(exactly: row["projection_end"] as Int64), confirmed <= bytes
-        else { throw ReaderError.NotFound }
+        else { throw DataError.notFound }
 
         let key: String = row["content_sha256"]
         let body = IndexedBookBody(id: row["id"], sha: key, bytes: bytes, count: count)
@@ -99,7 +99,7 @@ public enum ReaderOpeningRead {
                 LIMIT 1
                 """, arguments: [scope.key, body.id, body.sha])
         return try row.map { row in
-            guard let offset = UInt64(row["offset"] as String) else { throw ReaderError.InvalidRange }
+            guard let offset = UInt64(row["offset"] as String) else { throw DataError.invalidRange }
             return .init(offset: offset, updated: row["position_updated_ms"])
         }
     }
@@ -147,8 +147,8 @@ public enum ReaderOpeningRead {
     }
 
     static func location(_ db: Database, body: IndexedBookBody, percentage requested: Double) throws -> ReadingLocation {
-        guard requested.isFinite, (0...100).contains(requested) else { throw ReaderError.InvalidRange }
-        guard try isComplete(db, body: body) else { throw ReaderError.ImportBusy }
+        guard requested.isFinite, (0...100).contains(requested) else { throw DataError.invalidRange }
+        guard try isComplete(db, body: body) else { throw DataError.importBusy }
         let target = min(UInt64((Double(body.bytes) * requested / 100).rounded()), body.bytes)
         let offset = try ReaderIndex.scalarOffset(IndexedBookBody.chunk(db, id: body.id, at: target), at: target, forward: false)
         return try .init(

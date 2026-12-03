@@ -71,7 +71,7 @@ public struct ReadingDataDiagnostic: Identifiable, Sendable {
             if case .updateRequired = error { return .newerFormat }
             return .unreadable
         }
-        if error is DecodingError || error is ReaderError { return .unreadable }
+        if error is DecodingError || error is ReaderError || error is DataError { return .unreadable }
         return .readFailure
     }
 

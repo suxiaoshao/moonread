@@ -331,7 +331,7 @@ extension AppDataService {
     func waitForSystemReadingCatalog() async { await systemPublication.catalog?[.books].task?.value }
     func systemReadingCatalogError() -> String? { systemPublication.readingLastError }
     static func systemReadingRefreshMessage(_ error: Error) -> String {
-        if let error = error as? ReaderError { return ReaderMessages.error(error) }
+        if ReaderError(bridging: error) != nil { return ReaderMessages.error(error) }
         return String(localized: "系统搜索和小组件暂时无法刷新，请稍后重试。", table: "SystemReading")
     }
     private func publishSystemCatalogError(_ error: Error) {

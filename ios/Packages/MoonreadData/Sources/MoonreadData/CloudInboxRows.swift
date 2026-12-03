@@ -124,6 +124,7 @@ public enum CloudInboxRows {
             }
         } catch let error
             where error is UserSyncCompatibilityError || error is DecodingError || error is ReadingDataError || error is ReaderError
+            || error is DataError
         {
             let known = try Row.fetchOne(
                 db,
@@ -173,7 +174,7 @@ public enum CloudInboxRows {
             try isolate(db, record, trusted: key, reason: "cloud-incompatible-value")
         } catch is DecodingError {
             try isolate(db, record, trusted: key, reason: "cloud-incompatible-value")
-        } catch is ReaderError {
+        } catch let error where error is ReaderError || error is DataError {
             try isolate(db, record, trusted: key, reason: "cloud-incompatible-value")
         } catch ReadingDataError.missingAsset {
             try isolate(db, record, trusted: key, reason: "unavailable-attachment")

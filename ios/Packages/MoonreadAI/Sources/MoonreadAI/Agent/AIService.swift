@@ -248,7 +248,7 @@ public struct AISessionSummary: Identifiable {
                             + proposals.definitions(owner: id, providers: providers, makeTransport: makeTransport)
                     },
                     classifyToolError: { error in
-                        guard let issue = error as? ReaderError else { return nil }
+                        guard let issue = ReaderError(bridging: error) else { return nil }
                         switch issue {
                         case .NotFound: return AIToolError("not_found")
                         case .InvalidRange:

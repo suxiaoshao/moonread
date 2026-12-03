@@ -65,7 +65,7 @@ enum ReadingFactSettlement {
 
         init(_ value: FactImportColumns, book: String, partition: Int) throws {
             let slice = value.slice
-            guard !slice.id.isEmpty, let elapsed = value.durationMs, elapsed >= 0 else { throw ReaderError.InvalidRange }
+            guard !slice.id.isEmpty, let elapsed = value.durationMs, elapsed >= 0 else { throw DataError.invalidRange }
             _ = try parseReadingKey(value: book)
             id = ReadingFactRows.identity(slice.id)
             self.partition = partition
@@ -113,7 +113,7 @@ enum ReadingFactSettlement {
         /// Backup and sync carry the released fact, not its current (possibly
         /// cleared) contribution and not a reconstructed continuous segment.
         func wire() throws -> String {
-            guard let offset = Int32(exactly: head.utcOffset) else { throw ReaderError.InvalidRange }
+            guard let offset = Int32(exactly: head.utcOffset) else { throw DataError.invalidRange }
             let slice = ReadingSlice(
                 id: head.id, sessionId: head.session, visitId: head.visit, bookId: head.book,
                 startedMs: head.start, endedMs: head.end, localDay: head.day, utcOffsetSeconds: offset, preview: head.preview,
@@ -210,7 +210,7 @@ enum ReadingFactSettlement {
         else { return nil }
         do {
             return try Evidence(row).wire()
-        } catch is DecodingError { return nil } catch is ReaderError { return nil }
+        } catch is DecodingError { return nil } catch let error where error is ReaderError || error is DataError { return nil }
     }
 
     /// A cloud DELETE authorizes the formal fact. An identical, verified
@@ -227,7 +227,9 @@ enum ReadingFactSettlement {
             } else {
                 removePending = false
             }
-        } catch is DecodingError { removePending = false } catch is ReaderError { removePending = false }
+        } catch is DecodingError { removePending = false } catch let error where error is ReaderError || error is DataError {
+            removePending = false
+        }
         if removePending {
             try db.execute(sql: "DELETE FROM usr.reading_fact WHERE partition=1 AND fact_id=?", arguments: [id])
         }
@@ -519,7 +521,7 @@ public enum ReadingDayRows {
     public static func sumMilliseconds(_ values: some Sequence<UInt64>) throws -> UInt64 {
         try values.reduce(0) { partial, value in
             let (result, overflow) = partial.addingReportingOverflow(value)
-            guard !overflow else { throw ReaderError.InvalidRange }
+            guard !overflow else { throw DataError.invalidRange }
             return result
         }
     }
@@ -537,7 +539,7 @@ public enum ReadingDayRows {
         }
         let duration = try sumMilliseconds([previous - removed, added])
         let (count, countOverflow) = (oldCount - Int64(delta.removed.count)).addingReportingOverflow(Int64(delta.added.count))
-        guard !countOverflow else { throw ReaderError.InvalidRange }
+        guard !countOverflow else { throw DataError.invalidRange }
         if count == 0 {
             guard duration == 0 else { throw DataV2Error.incompatibleSource("empty reading day") }
             try db.execute(sql: "DELETE FROM usr.reading_day WHERE book_key=? AND local_day=?", arguments: args)

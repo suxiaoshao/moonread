@@ -166,7 +166,7 @@ public enum AnnotationRows {
             try requireReadable(view, ids: [markID])
             return (key, view.groups[markID] ?? [])
         }
-        throw ReaderError.NotFound
+        throw DataError.notFound
     }
 
     static func requireReadable(_ view: NoteCandidates, ids: Set<String>) throws {

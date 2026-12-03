@@ -8,7 +8,7 @@ import MoonreadDataTypes
 enum LibraryCardSQL {
     static func position(_ row: Row) throws -> UInt64 {
         guard let value: String = row["position"] else { return 0 }
-        guard let position = UInt64(value) else { throw ReaderError.InvalidRange }
+        guard let position = UInt64(value) else { throw DataError.invalidRange }
         return position
     }
 
