@@ -85,15 +85,17 @@ extension LibraryModel {
             scheduleRefresh()
         }
     }
-    /// One library refresh at a time. A caller arriving while one runs asks for
-    /// another pass and waits for the shared work, so a pull's spinner ends with it.
-    func refresh(showIndicator: Bool = false, userInitiated: Bool = false) async {
+    func pullToRefresh(retryRecent: Bool = true) async {
+        await refresh(userInitiated: retryRecent, restartRunning: true)
+    }
+
+    func refresh(showIndicator: Bool = false, userInitiated: Bool = false, restartRunning: Bool = false) async {
         if userInitiated {
             recentReading.retryIfFailed()
             await service.restoration.schedule(retry: true)
         }
         guard !busy else { return }
-        if !userInitiated, shell.path.contains(where: \.isReader) {
+        if !userInitiated, !restartRunning, shell.path.contains(where: \.isReader) {
             automaticRefreshDeferred = true
             return
         }
@@ -103,28 +105,50 @@ extension LibraryModel {
         }
         if !showIndicator || !userInitiated { nativeRefreshing = true }
         if userInitiated { explicitRefresh = true }
-        if let refreshWork {
+        if refreshWork != nil, !restartRunning {
             if userInitiated { refreshAgain = true }
-            await refreshWork.value
-            return
+        } else {
+            startRefresh(showIndicator: showIndicator && userInitiated)
         }
-        let request = showIndicator && userInitiated ? refreshing.begin() : nil
+
+        while let current = refreshWork {
+            await current.task.value
+            // A superseded caller keeps waiting so its indicator stays on.
+            if !current.task.isCancelled { return }
+        }
+    }
+
+    private func startRefresh(showIndicator: Bool) {
+        let previous = refreshWork?.task
+        previous?.cancel()
+        let id = UUID()
+        let request = refreshing.request ?? (showIndicator ? refreshing.begin() : nil)
         let work = Task { [self] in
+            defer {
+                if refreshWork?.id == id {
+                    refreshWork = nil
+                    nativeRefreshing = false
+                    explicitRefresh = false
+                    if let request { refreshing.finish(request) }
+                }
+            }
+            // The old scan can still be unwinding after cancellation.
+            await previous?.value
             do {
+                try Task.checkCancellation()
                 repeat {
                     refreshAgain = false
                     try await refreshLibrary()
+                    try Task.checkCancellation()
                     try await reload()
+                    try Task.checkCancellation()
                     retryPendingCloudDiscovery()
                 } while refreshAgain && !Task.isCancelled
-            } catch is CancellationError {} catch { self.error = ReaderMessages.error(error) }
+            } catch is CancellationError {} catch {
+                if !Task.isCancelled { self.error = ReaderMessages.error(error) }
+            }
         }
-        refreshWork = work
-        await work.value
-        refreshWork = nil
-        nativeRefreshing = false
-        explicitRefresh = false
-        if let request { refreshing.finish(request) }
+        refreshWork = (id, work)
     }
     func scheduleRefresh() {
         refreshAgain = true

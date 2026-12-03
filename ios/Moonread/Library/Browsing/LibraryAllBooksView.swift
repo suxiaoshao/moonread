@@ -19,7 +19,7 @@ struct LibraryAllBooksView: View {
             catalogue: CatalogueStore(service: .shared), shelfTitle: model.shelfTitle,
             reportError: { model.error = ReaderMessages.error($0) },
             selectTag: { host.navigate(.search(AppSearchScope(seeds: [.shelf($0), .tag($1)])), in: model) },
-            refresh: { await model.refresh(showIndicator: false, userInitiated: true) }
+            refresh: { await model.pullToRefresh() }
         ) { sections, accessibilityID, onRefresh in
             HostedLibraryCollection(model: model, host: host, sections: sections, accessibilityID: accessibilityID, onRefresh: onRefresh)
         }

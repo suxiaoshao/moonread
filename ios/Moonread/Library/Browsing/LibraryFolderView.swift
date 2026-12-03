@@ -39,7 +39,7 @@ struct LibraryFolderView: View {
                     if let generation { model.failCloudDiscovery(generation) }
                     model.error = ReaderMessages.error(error)
                 },
-                refresh: { await model.refresh(showIndicator: false) }),
+                refresh: { await model.pullToRefresh(retryRecent: false) }),
             folder: FolderStore(service: .shared)
         ) { sections, folder, refresh in
             HostedLibraryCollection(model: model, host: host, sections: sections, folder: folder, onRefresh: refresh)

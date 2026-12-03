@@ -11,7 +11,7 @@ struct RecentLibraryView: View {
     var body: some View {
         RecentLibraryPage(
             store: model.recentReading, layout: $model.layout,
-            refresh: { await model.refresh(showIndicator: false, userInitiated: true) }
+            refresh: { await model.pullToRefresh() }
         ) { sections, hasTopAccessory, onRefresh in
             HostedLibraryCollection(
                 model: model, host: .main, sections: sections,

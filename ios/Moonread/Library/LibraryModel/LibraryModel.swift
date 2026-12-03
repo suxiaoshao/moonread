@@ -236,9 +236,10 @@ final class LibraryModel {
         return CloudConfiguration.available(launchEnvironment: launchEnvironment) && FileManager.default.ubiquityIdentityToken != nil
     }
 
-    /// Bind before local publication. Account changes invalidate every in-flight snapshot.
-    var refreshWork: Task<Void, Never>?
+    @ObservationIgnored var refreshWork: (id: UUID, task: Task<Void, Never>)?
     var refreshAgain = false
+
+    /// Bind before local publication. Account changes invalidate every in-flight snapshot.
     func prepareUserScopeChange() async throws {
         changingUserScope = true
         cancelRecentOpening()

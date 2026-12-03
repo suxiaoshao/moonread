@@ -340,28 +340,44 @@ final class LibraryModelReaderIntegrationTests: ReaderIntegrationFixture {
 
     }
 
-    // S392: 刷新进行中收到显式再刷新不能吞掉新扫描，完成当前后再扫一次。
-    @MainActor func testPullDuringRefreshWaitsForSharedWorkAndRunsAnotherPass() async throws {
+    // A pull cancels the running scan and returns only after its replacement clears the shared state.
+    @MainActor func testPullDuringRefreshCancelsAndWaitsForReplacement() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let service = AppDataService(
             core: try makeReaderIndexFixture(at: directory.appendingPathComponent("db")),
             libraryDirectory: directory.appendingPathComponent("books"))
         let entered = expectation(description: "Automatic refresh started")
-        let probe = LibraryRefreshProbe(gate: SourceReadinessGate(entered: entered))
-        let model = LibraryModel(service: service, refreshLibrary: { await probe.refresh() })
+        let restarted = expectation(description: "Replacement refresh started while the first gate was still closed")
+        let first = AsyncStream.makeStream(of: Void.self)
+        let second = AsyncStream.makeStream(of: Void.self)
+        defer {
+            first.continuation.finish()
+            second.continuation.finish()
+        }
+        let probe = LibraryRefreshProbe(started: [entered, restarted], releases: [first.stream, second.stream])
+        let model = LibraryModel(service: service, refreshLibrary: { try await probe.refresh() })
         let loaded = await model.load()
         XCTAssertTrue(loaded)
-        // Initialization starts an automatic refresh; a pull arrives while it runs.
         await fulfillment(of: [entered], timeout: 2)
-        let pull = Task { await model.refresh(showIndicator: false, userInitiated: true) }
-        await awaitState { model.nativeRefreshing }
-        XCTAssertTrue(model.nativeRefreshing, "The pull's spinner stays while the shared refresh runs")
-        await probe.gate.release()
+        let pull = Task { await model.pullToRefresh() }
+
+        await fulfillment(of: [restarted], timeout: 2)
+        XCTAssertTrue(model.nativeRefreshing)
+        XCTAssertTrue(model.explicitRefresh)
+        let cancellations = await probe.cancellations
+        XCTAssertEqual(cancellations, 1)
+        let peakConcurrentPasses = await probe.peakConcurrentPasses
+        XCTAssertEqual(peakConcurrentPasses, 1)
+        first.continuation.finish()
+        second.continuation.finish()
         await pull.value
-        let passes = await probe.passes
-        XCTAssertEqual(passes, 2, "Joining asks for one more pass so the pull sees current files")
         XCTAssertFalse(model.nativeRefreshing)
+        XCTAssertFalse(model.explicitRefresh)
+        XCTAssertNil(model.refreshWork)
+        XCTAssertNil(model.refreshing.request)
+        let passes = await probe.passes
+        XCTAssertEqual(passes, 2)
     }
 }
 
