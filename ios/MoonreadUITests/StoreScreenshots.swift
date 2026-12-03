@@ -209,9 +209,11 @@ import XCTest
         settled(text)
         let title = language == "en" ? "Listen from here" : language == "zh-Hant" ? "從這裡開始聽" : "从这里开始听"
         let command = app.buttons[title].firstMatch
-        let more = app.buttons.matching(NSPredicate(
-            format: "identifier == 'Next' OR label IN %@", ["下一页", "下一頁", "Next Page", "Next page"]
-        )).firstMatch
+        let more = app.buttons.matching(
+            NSPredicate(
+                format: "identifier == 'Next' OR label IN %@", ["下一页", "下一頁", "Next Page", "Next page"]
+            )
+        ).firstMatch
         // A short line or a paragraph break has no word at a fixed screen position.
         for point in [CGVector(dx: 0.30, dy: 0.22), CGVector(dx: 0.44, dy: 0.27), CGVector(dx: 0.30, dy: 0.39)] {
             text.coordinate(withNormalizedOffset: point).press(forDuration: 1)
