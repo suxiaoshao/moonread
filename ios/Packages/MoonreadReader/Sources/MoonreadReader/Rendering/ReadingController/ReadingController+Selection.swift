@@ -253,6 +253,9 @@ extension ReadingController {
         let notes = [action(comment, "square.and.pencil", .comment),
                      action(String(localized: "批注整段"), "paragraphsign", .paragraph)]
         var tools: [UIMenuElement] = [action(String(localized: "从这里跨页选取"), "text.cursor", .beginRange)]
+        if selectionStart == nil, !isCoverVisible {
+            tools.append(action(String(localized: "从这里开始听"), "speaker.wave.2", .listenFromSelection))
+        }
         if allowsChapterEditing { tools.append(action(String(localized: "设为章节"), "list.bullet", .chapter)) }
         // Notes and tools share one inline group: one separator fewer before the last reader actions.
         return UIMenu(children: [UIMenu(options: .displayInline, children: primary)] + lookup + secondary

@@ -10,6 +10,7 @@
     "version": 1
   },
   "properties": {
+    "compression-type": "lossy",
     "preserves-vector-representation": false,
     "template-rendering-intent": "original"
   }

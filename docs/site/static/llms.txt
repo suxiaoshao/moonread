@@ -1,0 +1,30 @@
+# 月读 Moonread
+
+> 月读是一款 iPhone 与 iPad 上的 TXT 小说阅读器，阅读用户自己提供的 TXT 文件。免费、无广告、开源（MIT），没有书城，也不需要注册账号。需要 iOS / iPadOS 18 或更高版本。
+> Moonread is a TXT reader for iPhone and iPad that reads the user's own TXT files. Free, ad-free, open source (MIT), with no bookstore and no account. Requires iOS / iPadOS 18 or later.
+
+月读的核心是舒服、连续地读：调整字体、字号、间距、配色与纸纹，翻页或滚动阅读；从「文件」或分享菜单导入 TXT，也可以把整个文件夹添加为书架；开启 iCloud 同步后在不同设备间接着读。其他功能包括听书（逐句高亮、上一句 / 下一句、从选中处开始听）、画线与批注、书库整理与虚拟书架、阅读统计、阅读数据备份以及小说信息导入导出。AI 功能可选，使用用户自己的服务或账户，中国大陆 App Store 店面不提供。
+
+## 官网 / Website
+
+- [首页](https://suxiaoshao.github.io/moonread/): 阅读版面、导入、跨设备续读
+- [功能](https://suxiaoshao.github.io/moonread/features/): 听书、笔记、书库、统计与备份
+- [帮助与支持](https://suxiaoshao.github.io/moonread/support/): 导入与阅读、iCloud、AI、打赏、反馈问题
+- [隐私政策](https://suxiaoshao.github.io/moonread/privacy/): 月读处理哪些数据、发给谁、如何控制
+- [Home (English)](https://suxiaoshao.github.io/moonread/en/)
+- [Features](https://suxiaoshao.github.io/moonread/en/features/)
+- [Help & Support](https://suxiaoshao.github.io/moonread/en/support/)
+- [Privacy](https://suxiaoshao.github.io/moonread/en/privacy/)
+
+## 小说信息交换格式 / Metadata exchange
+
+- [格式说明](https://suxiaoshao.github.io/moonread/metadata-format/): 导出、编辑和导入作者、标签、简介与封面
+- [Metadata format (English)](https://suxiaoshao.github.io/moonread/en/metadata-format/)
+- [agent.txt](https://suxiaoshao.github.io/moonread/agent.txt): 给 AI agent 的格式与正文身份（normalization-v1）要点
+- [JSON Schema](https://suxiaoshao.github.io/moonread/schema/moonread-metadata-v1.schema.json)
+- [Agent Skill](https://suxiaoshao.github.io/moonread/skills/moonread-metadata/SKILL.md)
+
+## 获取 / Get Moonread
+
+- [App Store](https://apps.apple.com/app/id6823849812)
+- [GitHub](https://github.com/suxiaoshao/moonread): 源代码与 issue

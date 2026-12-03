@@ -22,7 +22,7 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_TARGET_DIR: ${{ github.workspace }}/target
   # One trusted writer; update explicitly when the active release changes.
-  CI_CACHE_WRITE_REF: refs/heads/release/1.11
+  CI_CACHE_WRITE_REF: refs/heads/release/1.12
 
 jobs:
   changes:
@@ -57,7 +57,8 @@ jobs:
                   'git', 'diff', '--name-only', '--no-renames', '-z',
                   os.environ['BASE_SHA'] + '...' + os.environ['HEAD_SHA'], '--',
               ]).split(b'\0')
-          github = any(path.startswith(b'.github/') for path in paths)
+          github_ci = any(path.startswith((b'.github/workflows/', b'.github/scripts/')) or
+                          path == b'.github/actionlint.yaml' for path in paths)
           rust = any(path.startswith((b'crates/', b'.cargo/')) or
                      (b'/' not in path and path.startswith((b'Cargo.', b'flake.'))) or
                      path in (b'.gitattributes', b'rust-toolchain', b'rust-toolchain.toml')
@@ -68,14 +69,14 @@ jobs:
               b'ios/Moonread/Localizable.xcstrings',
           )
           checks = {
-              'rust': all_checks or github or rust,
-              'ios': all_checks or github or rust or any(path.startswith((b'ios/', b'assets/icon/')) for path in paths),
-              'site': all_checks or github or any(
+              'rust': all_checks or github_ci or rust,
+              'ios': all_checks or github_ci or rust or any(path.startswith((b'ios/', b'assets/icon/')) for path in paths),
+              'site': all_checks or github_ci or any(
                   path.startswith((b'docs/site/', b'ios/Moonread/Assets.xcassets/ReaderBackdrop', b'crates/moonread-core/src/user/themes/')) or
                   path in site_inputs or
                   (b'/' not in path and path.startswith((b'Cargo.', b'flake.'))) or
                   path == b'crates/moonread-core/Cargo.toml' for path in paths),
-              'workflows': all_checks or github,
+              'workflows': all_checks or github_ci,
           }
           checks['cache-writer'] = (os.environ['EVENT_NAME'] == 'push' and
                                     os.environ['EVENT_REF'] == os.environ['CI_CACHE_WRITE_REF'])
@@ -85,6 +86,8 @@ jobs:
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
               summary.write('Check scope: ' + ', '.join(f'{k}={str(v).lower()}' for k, v in checks.items()) + '\n')
           PYTHON
+      - name: Check architecture references
+        run: python3 .github/scripts/check-architecture-links.py
 
 
   secrets:
@@ -275,7 +278,6 @@ jobs:
       - name: Compile current MoonreadTests (never skip a restored build)
         id: ios-build
         env:
-          SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
           MOONREAD_CI_SKIP_UNIFFI_CHECK: ${{ github.event_name == 'pull_request' && needs.changes.result == 'success' && needs.changes.outputs.rust == 'false' && steps.cargo-cache.outputs.uniffi-verified == 'true' && 'YES' || 'NO' }}
         run: |
           # Remove only old launch manifests. The current build must create its own.
@@ -284,7 +286,6 @@ jobs:
           for manifest in pathlib.Path('build/DerivedData/Build/Products').glob('*.xctestrun'):
               manifest.unlink()
           PY
-          nohup xcrun simctl boot "$SIMULATOR_UDID" >build/CI/simulator-boot.log 2>&1 &
           start=$SECONDS
           nix develop --no-update-lock-file -c xcodebuild \
             -project ios/Moonread.xcodeproj -scheme Moonread -configuration Debug \
@@ -369,10 +370,10 @@ jobs:
         run: printf 'key=%s\n' "$CACHE_KEY" >> "$GITHUB_OUTPUT"
         env:
           CACHE_KEY: ${{ steps.cache-key.outputs.key }}
-      - name: Wait for the selected simulator to finish booting
+      - name: Boot the selected simulator and wait until ready
         env:
           SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
-        run: xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+        run: xcrun simctl bootstatus "$SIMULATOR_UDID" -b 2>&1 | tee build/CI/simulator-boot.log
       - name: Run all current MoonreadTests
         env:
           SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}

@@ -1,0 +1,39 @@
+[简体中文](README.md) · [繁體中文](CHANGELOG.zh-Hant.md)
+
+<div align="center">
+  <img src="docs/site/static/icon.png" alt="Moonread icon" width="88" height="88">
+  <h1>Moonread</h1>
+  <p>A quiet place for your own TXT books</p>
+  <p><strong>Free · Ad-free · Open source</strong></p>
+  <p><a href="https://apps.apple.com/app/id6823849812">Download on the App Store</a> · <a href="https://suxiaoshao.github.io/moonread/en/">Website</a> · <a href="CHANGELOG.en.md">Changelog</a></p>
+</div>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/site/static/images/screenshots/en/F/R01-dark-480.webp">
+    <img src="docs/site/static/images/screenshots/en/F/R01-light-480.webp" alt="Reading a TXT book with a textured color palette" width="192">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/site/static/images/screenshots/en/F/R15-dark-480.webp">
+    <img src="docs/site/static/images/screenshots/en/F/R15-light-480.webp" alt="Read-aloud controls and the highlighted sentence" width="192">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/site/static/images/screenshots/en/F/R05-dark-480.webp">
+    <img src="docs/site/static/images/screenshots/en/F/R05-light-480.webp" alt="Library grid with book covers and reading progress" width="192">
+  </picture>
+</p>
+
+## Features
+
+- [Typography](https://suxiaoshao.github.io/moonread/en/#features) · Adjust fonts, spacing, and paper textures. Turn pages or let the text scroll.
+- [Read aloud](https://suxiaoshao.github.io/moonread/en/features/#listening) · Follow the highlighted text, replay a sentence from the player, or keep listening with the screen locked.
+- [Notes](https://suxiaoshao.github.io/moonread/en/features/#notes) · Highlight and annotate passages, export a book’s notes as Markdown, or share a cited excerpt.
+- [Continue reading](https://suxiaoshao.github.io/moonread/en/#continue) · Sync your position with iCloud and return from a widget, Control Center, Spotlight, Shortcuts, or Siri.
+- [Import](https://suxiaoshao.github.io/moonread/en/#import) · Open TXT files from Files or the share sheet, or add an entire folder as a shelf.
+- [Library](https://suxiaoshao.github.io/moonread/en/features/#library) · Browse by cover or list, and save tag and reading-status filters as virtual shelves.
+
+Where available, you can connect your own service to the optional AI reading assistant. It’s off by default.
+
+## Development and contributions
+
+Moonread is [MIT licensed](LICENSE). See the [contribution guide](CONTRIBUTING.md) for setup and workflow. Open an issue to discuss a new feature before submitting a PR.

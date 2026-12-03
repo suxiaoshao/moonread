@@ -111,7 +111,6 @@ final class FileAccessBoundaryLibraryTrashTests: LibraryTrashFixture {
     } catch LibraryFileError.missingShelf {}
     XCTAssertEqual(probe.values().count, before)
     let shelf = try XCTUnwrap(core.libraryShelves().first { $0.id == id })
-    XCTAssertNotNil(shelf.error)
     XCTAssertEqual(shelf.bookmark, bookmark)
     XCTAssertTrue(
       shelf.error?.contains("重新连接") == true || shelf.error?.contains("reconnect") == true)

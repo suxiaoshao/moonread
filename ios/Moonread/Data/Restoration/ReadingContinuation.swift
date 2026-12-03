@@ -8,10 +8,12 @@ extension AppDataService {
     /// and, if distant enough, the heading at the target.
     func readingResumeContext(_ id: String, currentOffset: UInt64? = nil) async throws -> ReadingResumeContext {
         let configuration = userCloudConfigurationRevision
-        guard let resume = try await fixedReaderRead({ try $0.readerResume(id, currentOffset: currentOffset) }) else {
-            return .init(localOffset: nil, candidate: nil)
+        switch try await fixedReaderRead({ try $0.readerResume(id, currentOffset: currentOffset) }) {
+        case .none: return .none
+        case .quarantined(let reason): return .quarantined(reason)
+        case .candidate(let value):
+            return .candidate(localOffset: value.localOffset,
+                candidate: .init(contentSHA: value.key, token: value.token, configuration: configuration, location: value.location))
         }
-        return .init(localOffset: resume.localOffset,
-                     candidate: .init(contentSHA: resume.key, token: resume.token, configuration: configuration, location: resume.location))
     }
 }

@@ -13,6 +13,133 @@ import XCTest
 @testable import Moonread
 
 final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
+  func testHistoryExcerptsDistinguishNearbyOffsetsAndSkipHeading() {
+    let heading = "第一章 合成\n"
+    let first = "雨水打在窗上。\n"
+    let second = "灯火落在纸上。"
+    let start = UInt64(heading.utf8.count)
+    let next = start + UInt64(first.utf8.count)
+    let end = next + UInt64(second.utf8.count)
+    let chunks = [TextChunk(index: 0, startUtf8: 0, endUtf8: end, text: heading + first + second)]
+    let paragraphs: [ReadingParagraph] = [
+      .init(startUtf8: 0, endUtf8: start, kind: .heading, continuation: false, indented: false),
+      .init(startUtf8: start, endUtf8: next, kind: .body, continuation: false, indented: false),
+      .init(startUtf8: next, endUtf8: end, kind: .body, continuation: false, indented: false),
+    ]
+    XCTAssertEqual(ReadingHistoryExcerpt.text(from: 0, chunks: chunks, paragraphs: paragraphs), first.trimmingCharacters(in: .newlines))
+    XCTAssertEqual(ReadingHistoryExcerpt.text(from: next, chunks: chunks, paragraphs: paragraphs), second)
+    XCTAssertNil(ReadingHistoryExcerpt.text(from: end, chunks: chunks, paragraphs: paragraphs))
+  }
+
+  @MainActor func testSyncedContinuationSurvivesLocalSaveButExpiresAtTarget() async throws {
+    let (root, service, index, rows, book, _, suite) = try singleBookFixture()
+    defer {
+      try? index.session.close()
+      try? FileManager.default.removeItem(at: root)
+      UserDefaults.standard.removePersistentDomain(forName: suite)
+    }
+    let origin = UInt64("第一章 合成甲\n".utf8.count)
+    let target = UInt64("第一章 合成甲\n春风吹过合成的书页。\n".utf8.count)
+    let moved = origin + 3
+    try await service.writePosition(book.id, offset: origin, at: 100)
+    try rows.seedPosition(book.fixtureSHA256, offset: target, time: 200, token: "backup")
+
+    let session = ReaderSession(service: service)
+    await session.open(.book(book.id))
+    await awaitState { session.continuation != nil }
+    XCTAssertEqual(session.anchor, origin)
+    XCTAssertEqual(session.continuation?.location.offsetUtf8, target)
+
+    let previewTarget = target + 3
+    session.browse(to: previewTarget)
+    await awaitState { !session.navigating }
+    XCTAssertEqual(session.anchor, previewTarget)
+    await session.refreshSyncedContinuation()
+    XCTAssertEqual(session.continuation?.token, "backup", "Preview does not advance formal reading")
+    await session.returnFromBrowse()
+    session.beganReadingInteraction()
+    session.moved(to: moved, settled: true, userInitiated: false)
+    await session.saveTask?.value
+    let saved = try await service.snapshot(book.id)
+    XCTAssertEqual(saved.book.positionUtf8, moved)
+    let context = try await service.readingResumeContext(book.id, currentOffset: moved)
+    guard case .none = context else { return XCTFail("The latest winner is now the local save") }
+    await session.refreshSyncedContinuation()
+    XCTAssertEqual(session.continuation?.token, "backup")
+
+    session.moved(to: target, settled: true)
+    XCTAssertNil(session.continuation)
+    let accepted = await session.acceptSyncedContinuation()
+    XCTAssertFalse(accepted)
+    XCTAssertEqual(session.history.entries.map(\.offsetUtf8), [origin, previewTarget])
+    await session.saveTask?.value
+    let reached = try await service.snapshot(book.id)
+    XCTAssertEqual(reached.book.positionUtf8, target)
+    await session.leave().value
+  }
+
+  @MainActor func testContinuingFromPreviewBeyondSyncTargetExpiresTheCandidate() async throws {
+    let (root, service, index, rows, book, _, suite) = try singleBookFixture()
+    defer {
+      try? index.session.close()
+      try? FileManager.default.removeItem(at: root)
+      UserDefaults.standard.removePersistentDomain(forName: suite)
+    }
+    let origin = UInt64("第一章 合成甲\n".utf8.count)
+    let target = UInt64("第一章 合成甲\n春风吹过合成的书页。\n".utf8.count)
+    let beyond = target + 3
+    try await service.writePosition(book.id, offset: origin, at: 100)
+    try rows.seedPosition(book.fixtureSHA256, offset: target, time: 200, token: "remote")
+    let session = ReaderSession(service: service)
+    await session.open(.book(book.id))
+    await awaitState { session.continuation != nil }
+
+    session.browse(to: beyond)
+    await awaitState { !session.navigating }
+    XCTAssertEqual(session.anchor, beyond)
+    XCTAssertEqual(session.continuation?.token, "remote")
+    await session.continueReading()
+    XCTAssertNil(session.continuation)
+    XCTAssertNil(session.browseOrigin)
+    let saved = try await service.snapshot(book.id)
+    XCTAssertEqual(saved.book.positionUtf8, beyond)
+    await session.leave().value
+  }
+
+  @MainActor func testQuarantinedSyncPositionReturnsStatusAndRemovesTheCandidate() async throws {
+    let (root, service, index, rows, book, _, suite) = try singleBookFixture()
+    defer {
+      try? index.session.close()
+      try? FileManager.default.removeItem(at: root)
+      UserDefaults.standard.removePersistentDomain(forName: suite)
+    }
+    let origin = UInt64("第一章 合成甲\n".utf8.count)
+    let target = UInt64("第一章 合成甲\n春风吹过合成的书页。\n".utf8.count)
+    let sha = book.fixtureSHA256
+    try await service.writePosition(book.id, offset: origin, at: 100)
+    try rows.seedPosition(sha, offset: target, time: 200, token: "remote")
+    let session = ReaderSession(service: service)
+    await session.open(.book(book.id))
+    await awaitState { session.continuation != nil }
+    await session.monitorTask?.value
+
+    try index.session.writeUsers(index.lease) { db in
+      try db.execute(sql: """
+        INSERT INTO usr.quarantined_record(partition,source,source_id,source_type,record_id,book_key,logical_key,
+            raw_format,raw_bytes,digest,reason,completeness)
+        VALUES(0,'fixture','formal','position_candidate','future-position',?,?,'fixture',X'00','opaque','future','complete')
+        """, arguments: [sha, "position/" + sha])
+      try ReadingPositionRows.settleCurrent(db, book: sha)
+    }
+    let context = try await service.readingResumeContext(book.id, currentOffset: origin)
+    guard case .quarantined(.unreadable) = context else { return XCTFail("Expected an explicit quarantine result") }
+    await session.refreshSyncedContinuation()
+    XCTAssertNil(session.continuation)
+    XCTAssertEqual(session.anchor, origin)
+    XCTAssertEqual(session.error, ReaderMessages.error(UserSyncCompatibilityError(reason: .unreadable)))
+    await session.leave().value
+  }
+
   // S317: 预览取消恢复正式位置，明确继续才提交；一次预览事务覆盖书签/重开，不为入口复制整套。
   @MainActor func testPreviewCancelContinueBookmarkAndImmediateReopenUseFormalPosition()
     async throws
@@ -48,17 +175,25 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
     await session.returnFromBrowse()
     XCTAssertEqual(session.anchor, origin)
     XCTAssertNil(session.browseOrigin)
-    session.browse(to: target)
+    session.synchronizeHistory()
+    XCTAssertEqual(session.history.entries.map(\.offsetUtf8), [origin, target])
+    let nextTarget = target + 6
+    session.browse(to: nextTarget)
     await awaitState { !session.navigating }
+    XCTAssertEqual(session.history.entries.map(\.offsetUtf8), [origin, target, nextTarget])
     let continuing = Task { await session.continueReading() }
     await gate.release()
     await continuing.value
     XCTAssertNil(session.browseOrigin)
+    XCTAssertEqual(session.history.entries.map(\.offsetUtf8), [origin, target, nextTarget])
     await session.leave().value
+    session.clearTransientState()
+    XCTAssertTrue(session.history.entries.isEmpty)
     let reopened = ReaderSession(service: service)
     await reopened.open(.book(book.id))
     await awaitState { reopened.window != nil }
-    XCTAssertEqual(reopened.anchor, target)
+    XCTAssertEqual(reopened.anchor, nextTarget)
+    XCTAssertTrue(reopened.history.entries.isEmpty)
     await reopened.leave().value
     let previewOnly = ReaderSession(service: service)
     await previewOnly.open(.book(other.id))

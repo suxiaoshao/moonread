@@ -27,7 +27,7 @@ private final class IdentityFileWork: @unchecked Sendable {
     private let cancellation = OSAllocatedUnfairLock(initialState: false)
     var isCancelled: Bool { cancellation.withLock { $0 } }
     func cancel() { cancellation.withLock { $0 = true }; read.cancel() }
-    func run(file: SourceFileSnapshot, shelf: LibraryShelf, core: ReaderIndex, includeCloud: Bool, service: AppDataService) async throws {
+    func run(file: SourceFileSnapshot, shelf: LibraryShelf, core: ReaderIndex, includeCloud: Bool, service: AppDataService) async throws -> Bool {
         try await withTaskCancellationHandler {
             try await Task.detached(priority: .utility) { [self] in
                 try Task.checkCancellation()
@@ -35,28 +35,46 @@ private final class IdentityFileWork: @unchecked Sendable {
                 defer { withExtendedLifetime(source) {} }
                 try source.requireContained()
                 let url = source.url
-                let keys: Set<URLResourceKey> = [.fileSizeKey,.contentModificationDateKey,.isRegularFileKey,.isSymbolicLinkKey,.isUbiquitousItemKey,.ubiquitousItemDownloadingStatusKey,.ubiquitousItemIsUploadedKey]
+                let keys = SourceCopyAvailability.keys.union([.fileSizeKey,.contentModificationDateKey,.ubiquitousItemIsUploadedKey])
                 let initial = try url.resourceValues(forKeys: keys)
-                let missing = initial.isUbiquitousItem == true && initial.ubiquitousItemDownloadingStatus == .notDownloaded
-                guard !missing || includeCloud else { return }
-                if missing { try FileManager.default.startDownloadingUbiquitousItem(at: url) }
+                let availability = SourceCopyAvailability(initial)
+                let bookmark = Data(shelf.bookmark)
+                var expected = file
+                if availability == .stale, try core.markSourceCopyStale(file: file, bookmark: bookmark) {
+                    expected.needsDownload = true
+                    await service.publishLibraryIndexChange(shelfID: shelf.id)
+                }
+                guard availability == .current || includeCloud else { return false }
+                let missing = availability == .missing
+                if missing || availability == .stale { try FileManager.default.startDownloadingUbiquitousItem(at: url) }
+                var written = false
                 // Evict only a previously absent cloud copy, immediately on completion/cancellation.
                 defer {
-                    if missing, let now = try? url.resourceValues(forKeys: keys), now.ubiquitousItemIsUploaded == true,
+                    var freshURL = url
+                    freshURL.removeAllCachedResourceValues()
+                    if missing, let now = try? freshURL.resourceValues(forKeys: keys), now.ubiquitousItemIsUploaded == true,
                        now.fileSize == initial.fileSize, now.contentModificationDate == initial.contentModificationDate {
                         do { try FileManager.default.evictUbiquitousItem(at: url) }
-                        catch { NotificationCenter.default.post(name: .libraryIdentityChanged, object: String(localized: "索引已保存，但未能移除下载。", table: "FullIndex")) }
+                        catch where written { NotificationCenter.default.post(name: .libraryIdentityChanged, object: String(localized: "索引已保存，但未能移除下载。", table: "FullIndex")) }
+                        catch {}
                     }
                 }
-                let raw = try await read.hash(at: url)
-                guard raw.size == file.size, raw.modifiedMilliseconds == file.modified else { throw ReaderError.SourceChanged }
-                let decoding = try await service.prepareSourceDecoding(raw: raw)
-                let identity = try await read.identify(at: url, raw: raw, decoding: decoding)
-                try read.checkCancellation()
-                var resolved = file; resolved.decoding = decoding
-                try core.setSourceDecoding(fileId: file.id, decoding: decoding)
-                guard try core.publishSourceIdentity(file: resolved, identity: identity) else { throw ReaderError.SourceChanged }
-
+                do {
+                    let raw = try await read.hash(at: url, currentCopyOnly: true)
+                    guard raw.size == file.size, raw.modifiedMilliseconds == file.modified else { throw ReaderError.SourceChanged }
+                    let decoding = try await service.prepareSourceDecoding(raw: raw)
+                    let identity = try await read.identify(at: url, raw: raw, decoding: decoding, currentCopyOnly: true)
+                    try read.checkCancellation()
+                    guard try core.publishSourceIdentity(file: expected, identity: identity, decoding: decoding,
+                                                         bookmark: bookmark) else { throw ReaderError.SourceChanged }
+                    written = true
+                    return true
+                } catch let unavailable as SourceCopyAvailability {
+                    if unavailable == .stale, try core.markSourceCopyStale(file: expected, bookmark: bookmark) {
+                        await service.publishLibraryIndexChange(shelfID: shelf.id)
+                    }
+                    return false
+                }
             }.value
         } onCancel: { self.cancel() }
     }
@@ -165,7 +183,9 @@ final class FullIndexController {
         if running && shelfID == shelf { return .stop }
         guard let inventory else { return .none }
         if canContinue(inventory, includeCloud: includeCloud) { return .start }
-        if failures.contains(where: { $0.file.shelfId == shelf }) { return .retry }
+        if inventory.admittedPending.contains(where: { file in
+            (includeCloud || !file.needsDownload) && failures.contains { $0.matches(file) }
+        }) { return .retry }
         return .none
     }
     func sheetIncludeCloud(_ shelf: String, selection: Bool) -> Bool {
@@ -173,8 +193,8 @@ final class FullIndexController {
         return selection
     }
     func sheetProgress(_ shelf: String, inventory: IdentityInventory?) -> (indexed: Int, total: Int)? {
-        if running && shelfID == shelf && hasInventory { return (indexed, total) }
-        return inventory.map { ($0.total - $0.pending.count, $0.total) }
+        guard let inventory, inventory.shelf.id == shelf else { return nil }
+        return (inventory.total - inventory.pending.count, inventory.total)
     }
     var hasInventory: Bool { state.progress.counts.values != nil }
     var indexed: Int { state.progress.counts.values?.indexed ?? 0 }
@@ -367,13 +387,15 @@ final class FullIndexController {
                     let nextWork = IdentityFileWork(); work = nextWork
                     do {
                         let core = try await service.identityCore()
-                        try await service.withReadingIdleWork(cancel: { nextWork.cancel() }) {
+                        let written = try await service.withReadingIdleWork(cancel: { nextWork.cancel() }) {
                             await MainActor.run { self.updateStep(.processing(next)) }
-                            try await nextWork.run(file: next, shelf: inventory.shelf, core: core, includeCloud: request.includeCloud, service: service)
+                            return try await nextWork.run(file: next, shelf: inventory.shelf, core: core, includeCloud: request.includeCloud, service: service)
                         }
-                        committed = true
-                        updateProgress { $0.failures.removeAll { $0.id == next.id } }
-                        NotificationCenter.default.post(name: .libraryIdentityChanged, object: nil)
+                        if written {
+                            committed = true
+                            updateProgress { $0.failures.removeAll { $0.id == next.id } }
+                            NotificationCenter.default.post(name: .libraryIdentityChanged, object: nil, userInfo: ["shelfID": request.shelf])
+                        }
                     } catch {
                         if Task.isCancelled { break }
                         if nextWork.isCancelled {
@@ -400,6 +422,7 @@ struct HostedFullIndexView: View {
     let shelfID: String
     let openFailure: (String) -> Void
     private let controller = FullIndexController.shared
+    @State private var inventoryRevision = 0
 
     var body: some View {
         FullIndexView(
@@ -407,14 +430,22 @@ struct HostedFullIndexView: View {
             status: .init(shelfID: controller.shelfID, running: controller.running,
                           waitingForReader: controller.waitingForReader, paused: controller.paused,
                           failures: controller.failures, currentFile: controller.currentFile, message: controller.message),
+            inventoryRevision: inventoryRevision,
             progress: { controller.sheetProgress(shelfID, inventory: $0) },
             action: { controller.sheetAction(shelfID, inventory: $0, includeCloud: $1) },
             includeCloud: { controller.sheetIncludeCloud(shelfID, selection: $0) },
             stop: { controller.cancel() },
             start: { controller.start(shelfID, includeCloud: $0, userInitiated: true, files: $1) },
-            load: { try await AppDataService.shared.identityInventory(shelfID) },
+            prepare: { try await AppDataService.shared.prepareIndexScan(shelfID) },
+            load: { try await AppDataService.shared.identityInventory(shelfID, scannedOnly: true) },
             describeError: { ReaderMessages.error($0) },
             openFailure: openFailure
         )
+        .onReceive(NotificationCenter.default.publisher(for: .libraryIndexChanged, object: AppDataService.shared)
+            .merge(with: NotificationCenter.default.publisher(for: .libraryIdentityChanged))
+            .receive(on: DispatchQueue.main)) { notification in
+            if let changedShelf = notification.userInfo?["shelfID"] as? String, changedShelf != shelfID { return }
+            inventoryRevision += 1
+        }
     }
 }

@@ -4,6 +4,11 @@ import SwiftUI
 import UIKit
 import AVFoundation
 
+enum ReaderListeningPanelTransition {
+    case starting(id: UUID, fromDetails: Bool)
+    case stopping(ReaderListeningCompactState, browsing: Bool)
+}
+
 @MainActor @Observable final class ReaderToolSession {
     enum Action {
         case showChrome, hideChrome, toggleChrome
@@ -14,7 +19,9 @@ import AVFoundation
         case closeVisit(UUID)
         case noteChanged(NoteEditorModel?)
         case showVoices(Bool)
-        case startListening, pauseListening, stopListening
+        case startListening(fromSelection: UInt64? = nil)
+        case pauseListening, stopListening
+        case skipListening(ReadingDirection)
         case startAutomatic, pauseAutomatic, showAutomaticControls, endAutomatic
         case systemRequest, sourceChanged, backgrounded
         case encode(String?)
@@ -35,6 +42,7 @@ import AVFoundation
     private(set) var opening = UUID()
     private var valid = true
     private var nativeListeningFacts = ReaderNativeListeningFacts.clear
+    private var listeningPanel: (hostID: UUID, transition: ReaderListeningPanelTransition)?
     let host = ReaderPresentationHost()
     let libraryEditing = ReaderLibraryEditing()
     private(set) var settingsEditing = ReadingSettingsEditing()
@@ -72,6 +80,7 @@ import AVFoundation
         opening = id
         valid = true
         nativeListeningFacts = .clear
+        listeningPanel = nil
         publish(.reading(.hidden))
     }
 
@@ -84,11 +93,29 @@ import AVFoundation
     private func publish(_ next: ReaderSurfaceIntent) {
         intent = next
         revision &+= 1
+        if case .starting = listeningPanel?.transition, render.compact != .listening {
+            listeningPanel = nil
+        }
+    }
+
+    func listeningPanelTransition(for token: ReaderHostToken?) -> ReaderListeningPanelTransition? {
+        guard let listeningPanel, token?.id == listeningPanel.hostID else { return nil }
+        return listeningPanel.transition
+    }
+
+    func completeListeningStart(_ id: UUID) {
+        guard case .starting(let active, _) = listeningPanel?.transition, active == id else { return }
+        listeningPanel = nil
     }
 
     func send(_ action: Action, from context: ReaderActionContext? = nil) {
         if case .nativeDismissed(let token) = action {
-            if host.completed(token) { sampleNativePresentation() }
+            if host.completed(token) {
+                if token.id == listeningPanel?.hostID, case .starting = listeningPanel?.transition {
+                    listeningPanel = nil
+                }
+                sampleNativePresentation()
+            }
             return
         }
         guard valid, reader?.isLeaving != true, context.map(accepts) != false else { return }
@@ -106,9 +133,14 @@ import AVFoundation
                 open(.quick(tool), returnTo: .init(chrome: .visible))
             }
         case .open(let route):
-            var resume = ReaderReturnContext()
-            if case .library = route, case .quick(.more) = render.visit?.route {
+            let resume: ReaderReturnContext
+            switch (route, render.visit?.route) {
+            case (.library, .quick(.more)), (.history, .quick(.more)):
                 resume = .init(target: .more, chrome: .visible)
+            case (.history, _):
+                resume = .init(chrome: render.controls ? .visible : .hidden)
+            default:
+                resume = .init()
             }
             open(route, returnTo: resume)
         case .openSearch:
@@ -142,14 +174,36 @@ import AVFoundation
             if shown { player.pause() } else { player.stopPreview() }
             visit.route = .listeningSettings(player, shown ? .voices : .controls)
             publish(.tool(visit))
-        case .startListening:
-            guard let player = reader?.activeListening else { return }
+        case .startListening(let selection):
+            guard let reader else { return }
+            if selection != nil, reader.showingCover || reader.selectionStart != nil { return }
+            guard let player = selection == nil ? reader.activeListening : reader.selectListening() else { return }
             sampleNativePresentation()
-            player.start()
-            if player.active, render.expanded { collapse() }
+            let startsFromSettings = !player.active && render.compact == .listening
+            if startsFromSettings, let token = host.token {
+                listeningPanel = (token.id, .starting(id: UUID(), fromDetails: render.expanded))
+            }
+            let started = player.start(fromSelection: selection)
+            if startsFromSettings, !player.active { listeningPanel = nil }
+            if selection != nil {
+                if started { reader.finishBrowse() }
+                tools.stopSearch()
+                publish(.accessory(.listening(player), .hidden))
+            } else if player.active, render.expanded { collapse() }
         case .pauseListening:
             reader?.pauseListening()
+        case .skipListening(let direction):
+            sampleNativePresentation()
+            reader?.activeListening?.skip(direction)
         case .stopListening:
+            if render.compact == .listening, !render.expanded, let player = reader?.activeListening,
+               player.active, let token = host.token {
+                // Keep the immutable face available to the outgoing host,
+                // including its final draw after SwiftUI clears the binding.
+                listeningPanel = (token.id, .stopping(ReaderListeningCompactState(player), browsing: reader?.browseOrigin != nil))
+                hideAccessory()
+                host.beginDismissal(.toolClosed)
+            }
             reader?.stopListening()
             if render.compact == .listening { hideAccessory() }
         case .startAutomatic:

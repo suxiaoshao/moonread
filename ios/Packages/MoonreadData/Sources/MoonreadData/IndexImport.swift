@@ -129,8 +129,8 @@ extension ReaderIndex {
                 if let source {
                     try Self.saveImportOrigin(db, id: id, source: source)
                     if let fileID = source.fileID {
-                        try db.execute(sql: "UPDATE main.library_files SET decoding=?,book_id=? WHERE id=? AND directory=0",
-                                       arguments: [decoding,id,fileID])
+                        try db.execute(sql: "UPDATE main.library_files SET book_id=? WHERE id=? AND directory=0",
+                                       arguments: [id,fileID])
                         guard db.changesCount == 1 else { throw ReaderError.NotFound }
                         try db.execute(sql: """
                             INSERT INTO main.file_import_draft(file_id,job_id) VALUES(?,?)
@@ -312,14 +312,16 @@ extension ReaderIndex {
         }
     }
 
-    public func streamImport(control: ImportControl, filePath: String, expectedRawSha256: String, encodingOverride: String?) throws {
+    @discardableResult
+    public func streamImport(control: ImportControl, filePath: String, expectedRawSha256: String,
+                             encodingOverride: String?) throws -> SourceTextIdentity {
         try control.run {
             do {
-                try IndexInput.file(filePath) { file in
+                return try IndexInput.file(filePath) { file in
                     let size = try file.seekToEnd()
                     guard let count = Int64(exactly: size) else { throw ReaderError.TextCapacityExceeded }
                     try file.seek(toOffset: 0)
-                    try decodeImport(control: control, expectedRawSha: expectedRawSha256, policy: encodingOverride ?? "auto",
+                    return try decodeImport(control: control, expectedRawSha: expectedRawSha256, policy: encodingOverride ?? "auto",
                                      sourceBytes: count, read: { max in
                          try control.check()
                          return try file.read(upToCount: max) ?? Data()
@@ -339,7 +341,7 @@ extension ReaderIndex {
     /// Owns read position, redo, expected digest and commit order; accepts a
     /// bounded Swift accessor so the real short-read path can be exercised.
     private func decodeImport(control: ImportControl, expectedRawSha: String, policy: String, sourceBytes: Int64,
-                      read input: (Int) throws -> Data, rewind: () throws -> Void) throws {
+                      read input: (Int) throws -> Data, rewind: () throws -> Void) throws -> SourceTextIdentity {
         let requested = try normalizeSourceDecoding(decoding: policy)
         try validateImportSource(control: control, key: .init(rawSha256: expectedRawSha, decoding: requested))
         let prefix = try importStatus(bookId: control.id).text
@@ -394,7 +396,7 @@ extension ReaderIndex {
                     try Self.publish(db, id: control.id, step: step)
                 }
             }
-            if step.identity != nil { return }
+            if let identity = step.identity { return identity }
             guard let next = step.next else { throw ReaderError.InvalidSettings }
             state = next
             requestedReplay = step.nextReplayChunk
@@ -453,7 +455,8 @@ extension ReaderIndex {
         }
     }
 
-    public func reuseImport(control: ImportControl, existingId: String) throws {
+    @discardableResult
+    public func reuseImport(control: ImportControl, existingId: String, source: OpenedSourceVersion? = nil) throws -> Bool {
         try write { db in
             try check(db, control)
             let current = try IndexedBookBody.fetch(db, id: control.id, scope: lease.scope.key)
@@ -464,14 +467,21 @@ extension ReaderIndex {
                   ON j.expected_raw_sha256=s.raw_sha256 AND j.decoding=s.decoding
                   WHERE j.book_id=? AND s.book_id=?)
                 """, arguments: [control.id,target.id]) == true else { throw ReaderError.SourceChanged }
+            let sourceIndexChanged = try publishOpenedSource(db, control: control, contentSHA: target.sha, source: source, identity: nil)
             try db.execute(sql: "UPDATE main.import_jobs SET canonical_id=?,phase='complete',has_text=1 WHERE book_id=?",
                            arguments: [target.id,control.id])
             try db.execute(sql: "UPDATE main.library_files SET book_id=? WHERE book_id=?", arguments: [target.id,control.id])
+            return sourceIndexChanged
         }
     }
 
     public func finishImport(control: ImportControl) throws -> String {
-        let canonical = try write { db in
+        try finishImport(control: control, source: nil, identity: nil).bookID
+    }
+
+    public func finishImport(control: ImportControl, source: OpenedSourceVersion?,
+                             identity: SourceTextIdentity?) throws -> (bookID: String, sourceIndexChanged: Bool) {
+        let result = try write { db in
             try check(db, control)
             guard let hash = try String.fetchOne(db, sql: """
                 SELECT final_sha FROM main.import_jobs WHERE book_id=? AND phase='finalizing'
@@ -480,6 +490,7 @@ extension ReaderIndex {
             if canonical == control.id {
                 try db.execute(sql: "UPDATE main.books SET content_sha256=? WHERE id=?", arguments: [hash,control.id])
             }
+            let sourceIndexChanged = try publishOpenedSource(db, control: control, contentSHA: hash, source: source, identity: identity)
             try db.execute(sql: "UPDATE main.import_jobs SET phase='complete',error=NULL,canonical_id=? WHERE book_id=?",
                            arguments: [canonical == control.id ? nil : canonical,control.id])
             try db.execute(sql: """
@@ -488,10 +499,35 @@ extension ReaderIndex {
                 ON CONFLICT(raw_sha256,decoding) DO UPDATE SET book_id=excluded.book_id
                 """, arguments: [canonical,control.id])
             try db.execute(sql: "UPDATE main.library_files SET book_id=? WHERE book_id=?", arguments: [canonical,control.id])
-            return canonical
+            return (bookID: canonical, sourceIndexChanged: sourceIndexChanged)
         }
-        if canonical != control.id { try? cleanDuplicate(control.id) }
-        return canonical
+        if result.bookID != control.id { try? cleanDuplicate(control.id) }
+        return result
+    }
+
+    private func publishOpenedSource(_ db: Database, control: ImportControl, contentSHA: String,
+                                     source: OpenedSourceVersion?, identity: SourceTextIdentity?) throws -> Bool {
+        guard let source, source.file.bookId == control.id,
+              let job = try Row.fetchOne(db, sql: """
+                  SELECT expected_raw_sha256,decoding FROM main.import_jobs WHERE book_id=? AND library_file_id=?
+                  """, arguments: [control.id,source.file.id]),
+              let raw = job["expected_raw_sha256"] as String?, let policy = job["decoding"] as String? else { return false }
+        let exactIdentity: SourceTextIdentity?
+        if let identity {
+            guard identity.contentSha256 == contentSHA else { throw ReaderError.SourceChanged }
+            exactIdentity = identity
+        } else {
+            exactIdentity = try Row.fetchOne(db, sql: """
+                SELECT encoding,utf8_bytes,char_count FROM main.source_identities
+                WHERE raw_sha256=? AND decoding=? AND content_sha256=?
+                """, arguments: [raw,policy,contentSHA]).map {
+                    .init(contentSha256: contentSHA, rawSha256: raw, encoding: $0["encoding"], sourceBytes: source.size,
+                          utf8Bytes: $0["utf8_bytes"], charCount: $0["char_count"])
+                }
+        }
+        return try Self.writeSourceIdentity(db, file: source.file, size: source.size, modified: source.modified,
+                                            key: .init(rawSha256: raw, decoding: policy), identity: exactIdentity,
+                                            bookmark: source.bookmark)
     }
 
     private func cleanDuplicate(_ id: String) throws {

@@ -12,6 +12,7 @@ struct CloudDocumentItem: Sendable, Equatable {
     let size: UInt64
     let modified: Int64
     let needsDownload: Bool
+    let stale: Bool
 }
 
 
@@ -77,7 +78,9 @@ struct CloudDocumentSnapshot: Sendable {
             return CloudDocumentItem(url: url,
                 size: (item.value(forAttribute: NSMetadataItemFSSizeKey) as? NSNumber)?.uint64Value ?? 0,
                 modified: Int64(((item.value(forAttribute: NSMetadataItemFSContentChangeDateKey) as? Date)?.timeIntervalSince1970 ?? 0) * 1000),
-                needsDownload: status == NSMetadataUbiquitousItemDownloadingStatusNotDownloaded)
+                needsDownload: status == NSMetadataUbiquitousItemDownloadingStatusNotDownloaded ||
+                    status == NSMetadataUbiquitousItemDownloadingStatusDownloaded,
+                stale: status == NSMetadataUbiquitousItemDownloadingStatusDownloaded)
         }
         query.enableUpdates()
         let ordered = items.sorted { $0.url.absoluteString < $1.url.absoluteString }
