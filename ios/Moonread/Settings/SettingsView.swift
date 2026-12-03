@@ -68,22 +68,7 @@ struct SettingsView: View {
             aiEnabled: Binding(get: { ai.availability.isEnabled }, set: { ai.availability.setEnabled($0) }),
             loadStorage: { await navigation.storage.loadOverview() }
         ) {
-            NavigationStack(path: $navigation.path) {
-                Group {
-                    if let task = navigation.selectedTask {
-                        SettingsTaskContent(task: task, library: library, navigation: navigation)
-                    } else {
-                        Color.clear
-                    }
-                }
-                .navigationDestination(for: LibraryRoute.self) { route in
-                    if case .settingsPalette(let appearance) = route {
-                        PalettePicker(reader: false, appearance: appearance, editPalette: { navigation.paletteDraft = $0 })
-                    } else {
-                        LibraryDestination(route: route)
-                    }
-                }
-            }
+            SettingsDetail(library: library, navigation: navigation)
         } debugOrigin: {
             #if DEBUG
                 if launchEnvironment.has(.readerOrigin) {
@@ -93,7 +78,7 @@ struct SettingsView: View {
             #endif
         } additionalSections: {
             #if MOONREAD_INTERNAL_TOOLS
-                SettingsDeveloperSection(selection: taskSelection)
+                SettingsDeveloperSection(selectedTask: navigation.selectedTask)
             #endif
         }
         .sheet(item: $navigation.paletteDraft) { PaletteEditor(draft: $0) }
@@ -134,21 +119,46 @@ struct SettingsView: View {
     }
 }
 
+private struct SettingsDetail: View {
+    let library: LibraryModel
+    @Bindable var navigation: SettingsNavigation
+
+    var body: some View {
+        let task = navigation.selectedTask
+        NavigationStack(path: $navigation.path) {
+            Group {
+                if let task {
+                    SettingsTaskContent(task: task, library: library, navigation: navigation)
+                } else {
+                    Color.clear
+                }
+            }
+            .navigationDestination(for: LibraryRoute.self) { route in
+                if case .settingsPalette(let appearance) = route {
+                    PalettePicker(reader: false, appearance: appearance, editPalette: { navigation.paletteDraft = $0 })
+                } else {
+                    LibraryDestination(route: route)
+                }
+            }
+        }
+    }
+}
+
 #if MOONREAD_INTERNAL_TOOLS
     private struct SettingsDeveloperSection: View {
         @Environment(\.horizontalSizeClass) private var sizeClass
         @Environment(\.theme) private var theme
-        @Binding var selection: SettingsTask?
+        let selectedTask: SettingsTask?
 
         var body: some View {
             Section {
-                SettingsTaskLink(.metadataCleanup, selection: $selection) {
+                NavigationLink(value: SettingsTask.metadataCleanup) {
                     SettingsEntry(
                         title: .init("清理小说资料", table: "DeveloperTools"),
                         symbol: "wrench.and.screwdriver",
                         summary: String(localized: "导入测试", table: "DeveloperTools"),
-                        selected: sizeClass == .regular && selection == .metadataCleanup)
-                }.accessibilityIdentifier("moonreadInternalMetadataCleanup")
+                        selected: sizeClass == .regular && selectedTask == .metadataCleanup)
+                }.tag(SettingsTask.metadataCleanup).accessibilityIdentifier("moonreadInternalMetadataCleanup")
             } header: {
                 Text("开发者", tableName: "DeveloperTools")
             }
