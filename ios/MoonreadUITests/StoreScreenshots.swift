@@ -160,6 +160,10 @@ import XCTest
             case .continuation:
                 readableBody()
                 settled(ready(app.buttons["acceptSyncedProgress"], timeout: 20))
+            case .listeningSelection:
+                photographListeningSelection()
+            case .jumpHistory:
+                photographJumpHistory(f)
             case .listening:
                 let interruption = addUIInterruptionMonitor(withDescription: "Defer Apple Account verification for R15") { alert in
                     self.deferAccountVerification(in: alert)
@@ -198,6 +202,50 @@ import XCTest
         }
         if capture.scene != "R04" { XCTAssertFalse(app.alerts.firstMatch.exists, "Unexpected alert is not a valid scene") }
         try exchange(["kind": "photo", "capture": try object(capture)])
+    }
+    private func photographListeningSelection() {
+        readableBody()
+        let text = body()
+        settled(text)
+        let title = language == "en" ? "Listen from here" : language == "zh-Hant" ? "從這裡開始聽" : "从这里开始听"
+        let command = app.buttons[title].firstMatch
+        let more = app.buttons.matching(NSPredicate(
+            format: "identifier == 'Next' OR label IN %@", ["下一页", "下一頁", "Next Page", "Next page"]
+        )).firstMatch
+        // A short line or a paragraph break has no word at a fixed screen position.
+        for point in [CGVector(dx: 0.30, dy: 0.22), CGVector(dx: 0.44, dy: 0.27), CGVector(dx: 0.30, dy: 0.39)] {
+            text.coordinate(withNormalizedOffset: point).press(forDuration: 1)
+            if more.waitForExistence(timeout: 3) {
+                more.tap()
+                break
+            }
+            if command.exists { break }
+        }
+        ready(command)
+        if !command.isHittable {
+            // UIKit expands the horizontal edit bar into a scrollable menu on iPhone.
+            let menu = app.collectionViews.containing(.button, identifier: title).firstMatch
+            let origin = ready(menu).coordinate(withNormalizedOffset: .zero)
+            origin.withOffset(CGVector(dx: menu.frame.width / 2, dy: 300)).press(
+                forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: menu.frame.width / 2, dy: 70)))
+        }
+        waitUntil { command.isHittable }
+        settled(command)
+    }
+    private func photographJumpHistory(_ fixture: StoreShotFixture) {
+        readableBody()
+        for title in [fixture.mainChapters[0], fixture.mainChapters[2]] {
+            controls()
+            ready(app.buttons["showChapters"]).tap()
+            ready(app.buttons[title]).tap()
+            ready(app.buttons["continueFromHere"]).tap()
+        }
+        controls()
+        ready(app.buttons["readerMore"]).tap()
+        ready(app.buttons["showReadingHistory"]).tap()
+        let visits = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'readingHistory-'"))
+        waitUntil { visits.count >= 3 }
+        settled(ready(app.buttons["closeReadingHistory"]))
     }
     private func deferAccountVerification() {
         _ = deferAccountVerification(in: XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch)
