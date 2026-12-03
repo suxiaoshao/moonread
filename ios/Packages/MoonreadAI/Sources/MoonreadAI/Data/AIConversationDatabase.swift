@@ -46,6 +46,21 @@ enum AIConversationDatabase {
             let source = location.deletingPathExtension().appendingPathExtension("store")
             guard source != location else { throw AIConversationStoreError.incompatible }
             legacy = source
+            if (try? exists(location)) == true {
+                // Closing a writable connection can checkpoint a newer store
+                // even when the only statement was reading its user_version.
+                var probe = Configuration()
+                probe.readonly = true
+                probe.busyMode = configuration.busyMode
+                do {
+                    _ = try DatabaseQueue(path: location.path, configuration: probe).read(readVersion)
+                } catch AIConversationStoreError.newerVersion(let found, let supported) {
+                    throw AIConversationStoreError.newerVersion(found: found, supported: supported)
+                } catch {
+                    // A hot rollback journal needs a writable connection.
+                    // Let the normal open recover the store or report its error.
+                }
+            }
             database = try DatabaseQueue(path: location.path, configuration: configuration)
         }
 
