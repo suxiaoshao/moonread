@@ -124,9 +124,10 @@ struct ReaderProgressControls: View {
 struct ReaderBrowseActions: View {
     let session: ReaderSession
     let showsHistory: Bool
+    var retainsListeningAppearance = false
     let showHistory: () -> Void
     let perform: (ReaderToolSession.Action) -> Void
-    private var returningToSpeech: Bool { session.activeListening?.active == true }
+    private var returningToSpeech: Bool { retainsListeningAppearance || session.activeListening?.active == true }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -153,7 +154,7 @@ struct ReaderBrowseActions: View {
             } label: { Text("从这里继续读").frame(minHeight: 44).contentShape(.rect) }
                 .accessibilityIdentifier("continueFromHere")
         }
-        .font(.subheadline).disabled(session.navigating)
+        .font(.subheadline).disabled(!retainsListeningAppearance && session.navigating)
         .onAppear { session.synchronizeHistory() }
     }
 
@@ -162,42 +163,5 @@ struct ReaderBrowseActions: View {
         guard session.history.entries.indices.contains(index) else { return }
         let visit = session.history.entries[index]
         perform(.navigate(.userJump(.init(start: visit.offsetUtf8, placement: .start, historyID: visit.id))))
-    }
-}
-
-struct ReaderHistorySheet: View {
-    let session: ReaderSession
-    let navigate: (UInt64, String) -> Void
-    let close: () -> Void
-    @Environment(\.theme) private var theme
-    var body: some View {
-        NavigationStack {
-            List(session.history.entries, id: \.id) { visit in
-                let current = session.history.isSelected(visit.id)
-                Button {
-                    navigate(visit.offsetUtf8, visit.id)
-                } label: {
-                    HStack {
-                        Text(visit.title).foregroundStyle(Color(uiColor: theme.ink))
-                        Spacer()
-                        if current {
-                            Image(systemName: "checkmark").accessibilityHidden(true)
-                        }
-                    }.frame(minHeight: 44)
-                }.listRowBackground(Color(uiColor: theme.surface))
-                    .accessibilityAddTraits(current ? .isSelected : [])
-                    .accessibilityIdentifier("readingHistory-\(visit.id)")
-            }.themedPage().navigationTitle("跳转历史").navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .topBarTrailing) {
-                    SystemToolbarButton("关闭", role: .close, action: close).labelStyle(.iconOnly)
-                        .accessibilityIdentifier("closeReadingHistory")
-                } }
-        }
-    }
-}
-
-extension ReadingHistory {
-    func isSelected(_ id: String) -> Bool {
-        entries.indices.contains(Int(cursor)) && entries[Int(cursor)].id == id
     }
 }

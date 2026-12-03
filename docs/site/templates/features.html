@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ section.title }} · {% if section.lang == "zh" %}月读{% else %}Moonread{% endif %}{% endblock title %}
+{% block description %}{{ section.extra.description }}{% endblock description %}
+{% block sky %}
+{% set zh = section.lang == "zh" %}
+<div class="wrap doc-head features-head">
+<h1>{{ section.title }}</h1>
+<p class="features-lede">{% if zh %}正文之外，月读还能读给你听、帮你记下想法、整理书库，也替你记着读了多少。{% else %}Beyond the page, Moonread can read to you, keep your notes, organize your library, and remember how much you’ve read.{% endif %}</p>
+<nav class="feature-jumps" aria-label="{% if zh %}功能{% else %}Features{% endif %}"><a href="#listening">{% if zh %}听书{% else %}Read aloud{% endif %}</a><a href="#notes">{% if zh %}笔记{% else %}Notes{% endif %}</a><a href="#library">{% if zh %}书库{% else %}Library{% endif %}</a><a href="#data">{% if zh %}统计与备份{% else %}Stats and backups{% endif %}</a></nav>
+{% include "device-choice.html" %}
+</div>
+{% endblock sky %}
+{% block content %}
+{% set zh = section.lang == "zh" %}
+<section class="section story" id="listening">
+<div class="story-copy"><h2 class="section-title">{% if zh %}换一种方式，听故事。{% else %}Let the story come to you.{% endif %}</h2>
+<p>{% if zh %}让月读把你的 TXT 读给你听，锁屏后也能继续。边听边看时，读到的句子会高亮。刚才那句对白没听清，点一下播放条上的「上一句」就能再听一遍。{% else %}Have Moonread read your TXT books aloud, even with the screen locked. Follow the highlighted sentence as you listen. Missed a line of dialogue? Tap Previous sentence in the player to hear it again.{% endif %}</p>
+<p>{% if zh %}想从某句话开始听，选中其中几个字，点「从这里开始听」。{% else %}To start from a particular line, select a few words in it and tap “Listen from here.”{% endif %}</p></div>
+{{ <screenshot scene="R15" lang={section.lang} label={section.extra.listening_alt} /> }}
+</section>
+<section class="section story reverse" id="notes">
+<div class="story-copy"><h2 class="section-title">{% if zh %}画下的句子，都还在。{% else %}Keep the lines that stay with you.{% endif %}</h2>
+<p>{% if zh %}读到喜欢的句子，选中后画线，也可以写下批注。下次读到画线的地方，轻点一下就能看到当时的想法。{% else %}Highlight a passage and add a note. When you come back to it, tap the highlight to see what you wrote.{% endif %}</p>
+<p>{% if zh %}所有笔记按书汇总，可以导出成 Markdown，也可以把摘录连同出处分享出去。{% else %}Notes are gathered by book. Export them as Markdown, or share an excerpt along with where it came from.{% endif %}</p></div>
+{{ <screenshot scene="R06" lang={section.lang} label={section.extra.notes_alt} /> }}
+</section>
+<section class="section story" id="library" data-gallery>
+<div class="story-copy"><h2 class="section-title">{% if zh %}自己的书，自己整理。{% else %}Your books, your way.{% endif %}</h2>
+<p>{% if zh %}按封面浏览自己的书，书名和阅读进度就在封面下。切到列表可以查看文件来源，也可以把常用的标签和阅读状态筛选存成虚拟书架。{% else %}Browse your books by cover, with titles and reading progress underneath. Switch to a list to see where a file lives, or save a tag and reading-status filter as a virtual shelf.{% endif %}</p>
+<p>{% if zh %}首页区块可以重新排序或隐藏。点小说详情里的作者名，就能找到书库中同一位作者的其他作品。{% else %}Reorder or hide sections on Home. Tap an author’s name in a book’s details to find their other works in your library.{% endif %}</p>
+<p class="story-note">{% if zh %}书多时，在书架的「更多」里建立索引，读过的书会接回之前的进度。{% else %}For a big shelf, build an index from More to bring back your progress in books you’ve already read.{% endif %}</p>
+<div class="scene-choice" hidden role="group" aria-label="{% if zh %}书库画面{% else %}Library screenshots{% endif %}"><button type="button" data-scene="R05" aria-pressed="true">{% if zh %}书架网格{% else %}Shelf grid{% endif %}</button><button type="button" data-scene="R16" aria-pressed="false">{% if zh %}继续阅读{% else %}Continue Reading{% endif %}</button><button type="button" data-scene="R17" aria-pressed="false">{% if zh %}找书{% else %}Find Books{% endif %}</button></div></div>
+{{ <screenshot scene="R05" lang={section.lang} label={section.extra.library_alt} /> }}
+</section>
+<section class="section story reverse" id="data" data-gallery>
+<div class="story-copy"><h2 class="section-title">{% if zh %}读过的，都记着。{% else %}Everything you’ve read, on record.{% endif %}</h2>
+<p>{% if zh %}阅读统计可以按 7 天、月、年或全部查看。{% else %}Look back at your reading stats for the week, month, year, or all time.{% endif %}</p>
+<p>{% if zh %}进度、书签、批注和统计可以备份到自己选的文件夹，也能交给快捷指令定期备份。导入备份前，先预览哪些书会更新。{% else %}Back up positions, bookmarks, notes, and statistics to a folder you choose, or let Shortcuts do it on a schedule. Before importing a backup, preview which books will change.{% endif %}</p>
+<p class="story-note"><a href="{{ get_url(path='@/metadata-format.md', lang=section.lang) }}">{% if zh %}在 App 外整理作者、标签与封面：了解小说信息导入导出 →{% else %}Edit authors, tags and covers outside the app: how metadata import and export work →{% endif %}</a></p>
+<div class="scene-choice" hidden role="group" aria-label="{% if zh %}统计与备份画面{% else %}Stats and backup screenshots{% endif %}"><button type="button" data-scene="R07" aria-pressed="true">{% if zh %}统计{% else %}Statistics{% endif %}</button><button type="button" data-scene="R10" aria-pressed="false">{% if zh %}备份{% else %}Backup{% endif %}</button></div></div>
+{{ <screenshot scene="R07" lang={section.lang} label={section.extra.data_alt} /> }}
+</section>
+<section class="final-cta">
+<span aria-hidden="true">☾</span>
+<h2>{% if zh %}今晚，从一本自己的书开始。{% else %}Tonight, start with a book of your own.{% endif %}</h2>
+<a data-app-store href="{% if zh %}https://apps.apple.com/cn/app/id6823849812{% else %}https://apps.apple.com/app/id6823849812{% endif %}">{% if zh %}在 App Store 查看月读 →{% else %}Find Moonread on the App Store →{% endif %}</a>
+</section>
+{% include "screenshot-script.html" %}
+{% include "app-store-link-script.html" %}
+{% endblock content %}

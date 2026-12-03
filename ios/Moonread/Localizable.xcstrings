@@ -4347,6 +4347,7 @@
     "%@ 字 · %llu 章": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "%1$@ characters · %2$llu chapters"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "%1$@ 字 · %2$llu 章"}}}},
     "%llu 字": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "%llu characters"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "%llu 字"}}}},
     "正文字数": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Character Count"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正文字數"}}}},
+    "阅读位置 %lld": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Reading position %lld"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "閱讀位置 %lld"}}}},
     "阅读位置暂不可用": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Reading position unavailable"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "閱讀位置暫不可用"}}}},
     "阅读统计暂不可用": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Reading statistics unavailable"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "閱讀統計暫不可用"}}}},
     "这段时间暂无阅读记录": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "No reading recorded in this period"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "這段時間暫無閱讀記錄"}}}},
@@ -5024,6 +5025,8 @@
     "前往": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Go"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "前往"}}}},
     "上一章": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Previous chapter"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "上一章"}}}},
     "下一章": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Next chapter"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "下一章"}}}},
+    "上一句": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Previous sentence"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "上一句"}}}},
+    "下一句": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Next sentence"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "下一句"}}}},
     "返回上个位置": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Go back"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "返回上個位置"}}}},
     "前进": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Go forward"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "前進"}}}},
     "跳转历史": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Jump History"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "跳轉歷史"}}}},
@@ -5406,6 +5409,7 @@
         }
       }
     },
+    "从这里开始听": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Listen from here"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"從這裡開始聽"}}}},
     "从这里跨页选取": {
       "localizations": {
         "en": {

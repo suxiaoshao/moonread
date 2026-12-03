@@ -1,0 +1,10 @@
+<script>
+// The App Store website sends visitors to their own storefront's home page and drops
+// the app path when a link names another storefront, so pick the link by the visitor's
+// time zone: mainland China needs the /cn link, everywhere else the storefront-free one.
+(() => {
+  const china = /^Asia\/(Shanghai|Urumqi|Chongqing|Harbin)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || "");
+  const link = china ? "https://apps.apple.com/cn/app/id6823849812" : "https://apps.apple.com/app/id6823849812";
+  for (const a of document.querySelectorAll("a[data-app-store]")) a.href = link;
+})();
+</script>

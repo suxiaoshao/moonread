@@ -529,25 +529,25 @@
         }
       }
     },
-    "包含未下载的 iCloud 文件": {
+    "包含需要下载或更新的 iCloud 文件": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "包含未下载的 iCloud 文件"
+            "value": "包含需要下载或更新的 iCloud 文件"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Include iCloud files not downloaded"
+            "value": "Include iCloud files that need downloading or updating"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "包含尚未下載的 iCloud 檔案"
+            "value": "包含需要下載或更新的 iCloud 檔案"
           }
         }
       }

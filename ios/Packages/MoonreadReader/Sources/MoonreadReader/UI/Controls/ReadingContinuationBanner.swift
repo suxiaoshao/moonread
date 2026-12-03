@@ -1,7 +1,7 @@
 import MoonreadDesign
 import SwiftUI
 
-struct ReadingContinuationBanner: View {
+struct ReadingContinuationContent: View {
     let message: String
     let busy: Bool
     let accept: () -> Void
@@ -11,21 +11,31 @@ struct ReadingContinuationBanner: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(verbatim: message)
-                .font(.footnote).lineLimit(1)
+                .font(.footnote)
                 .foregroundStyle(Color(uiColor: theme.ink))
-            HStack(spacing: 12) {
-                Button("跳过去", action: accept)
-                    .buttonStyle(ThemedProminentButtonStyle())
-                    .accessibilityIdentifier("acceptSyncedProgress")
-                Button("留在这里", action: stay)
-                    .buttonStyle(.plain).foregroundStyle(Color(uiColor: theme.secondary))
-                    .accessibilityIdentifier("stayAtLocalProgress")
+                .fixedSize(horizontal: false, vertical: true)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { actions }.fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 0) { actions }
             }
             .font(.footnote.weight(.medium)).controlSize(.small).disabled(busy)
         }
-        .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 14))
-        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Color(uiColor: theme.separator), lineWidth: 0.5) }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain).accessibilityIdentifier("syncedReadingProgress")
+    }
+
+    @ViewBuilder private var actions: some View {
+        Button("跳过去", action: accept)
+            .buttonStyle(ThemedProminentButtonStyle())
+            .frame(minHeight: LayoutTokens.hit)
+            .contentShape(.interaction, .rect)
+            .accessibilityIdentifier("acceptSyncedProgress")
+        Button(action: stay) {
+            Text("留在这里")
+                .padding(.horizontal, LayoutTokens.compact)
+                .frame(minHeight: LayoutTokens.hit).contentShape(.rect)
+        }
+        .buttonStyle(.plain).foregroundStyle(Color(uiColor: theme.secondary))
+        .accessibilityIdentifier("stayAtLocalProgress")
     }
 }

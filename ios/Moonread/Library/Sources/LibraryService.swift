@@ -24,15 +24,7 @@ struct LibraryScanSnapshot: Sendable {
     var items: [ScannedLibraryItem]
     var failedPaths: [String] = []
     var failures: [String] = []
-}
-
-extension Collection where Element == LibraryEntry {
-    var displayedMetadataKeys: Set<String> {
-        Set(flatMap { entry in
-            [entry.readingKey].compactMap { $0 } +
-                (entry.folderRow?.coverPreviews.compactMap { $0.readingKey?.storageKey } ?? [])
-        })
-    }
+    var staleCloudPaths: Set<Data> = []
 }
 
 extension AppDataService {
@@ -96,7 +88,7 @@ extension AppDataService {
         try core.saveLibraryShelf(id: "builtin", name: "我的书架", bookmark: bookmark, location: cloudLibraryRoot == nil ? "local" : "icloud", builtin: true)
         if let story = seededStory {
             let values = try story.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
-            try core.scanLibraryShelf(shelfId: "builtin", items: [.init(relativePath: story.lastPathComponent, directory: false, size: UInt64(values.fileSize ?? 0), modified: Int64(values.contentModificationDate?.timeIntervalSince1970 ?? 0), needsDownload: false)])
+            try core.scanLibraryShelf(shelfId: "builtin", items: [.init(relativePath: story.lastPathComponent, directory: false, size: UInt64(values.fileSize ?? 0), modified: Int64((values.contentModificationDate?.timeIntervalSince1970 ?? 0) * 1000), needsDownload: false)])
         }
         if let story = seededStory, let file = try core.sourceFiles(shelfId: "builtin").first(where: { $0.relativePath == story.lastPathComponent }) {
             try core.markExampleFile(file.id)
@@ -267,6 +259,22 @@ extension AppDataService {
         return try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
     }
 
+    func prepareIndexScan(_ id: String) async throws {
+        // A scan can be superseded or finish after the bookmark resolves elsewhere.
+        for _ in 0..<3 {
+            try Task.checkCancellation()
+            if let scan = libraryScanTasks[id], libraryScans[id] == scan.id {
+                do {
+                    if try await scan.task.value, indexScanIsCurrent(id) { return }
+                } catch is CancellationError { try Task.checkCancellation() }
+            } else if try await scanLibraryShelf(id), indexScanIsCurrent(id) {
+                return
+            }
+        }
+        try Task.checkCancellation()
+        throw LibraryFileError.fileWorkBusy
+    }
+
     private func performLibraryScan(_ id: String, request: UUID) async throws -> Bool {
         defer {
             if libraryScans[id] == request { libraryScans[id] = nil }
@@ -381,6 +389,8 @@ extension AppDataService {
             throw CocoaError(.fileReadNoPermission)
         }
         var result: [ScannedLibraryItem] = []
+        var staleCloudPaths = Set<Data>()
+        var unknownCloudPaths = Set<Data>()
         for case let file as URL in enumerator {
             let value: URLResourceValues
             do { value = try file.resourceValues(forKeys: keys) }
@@ -391,19 +401,28 @@ extension AppDataService {
             let path = file.resolvingSymlinksInPath().path
             guard path.hasPrefix(prefix) else { throw LibraryFileError.invalidDestination }
             let relative = String(path.dropFirst(prefix.count))
+            let availability = SourceCopyAvailability(value)
+            if !folder {
+                if availability == .stale { staleCloudPaths.insert(Data(relative.utf8)) }
+                if availability == .unknown { unknownCloudPaths.insert(Data(relative.utf8)) }
+            }
             result.append(ScannedLibraryItem(relativePath: relative, directory: folder,
                 size: UInt64(max(0, value.fileSize ?? 0)), modified: Int64((value.contentModificationDate?.timeIntervalSince1970 ?? 0) * 1000),
-                needsDownload: value.isUbiquitousItem == true && value.ubiquitousItemDownloadingStatus == .notDownloaded))
+                needsDownload: !folder && availability != .current))
         }
         var paths = Set(result.map(\.relativePath))
         for item in cloudItems {
             let path = item.url.resolvingSymlinksInPath().path
             guard path.hasPrefix(prefix) else { continue }
             let relative = String(path.dropFirst(prefix.count))
+            let relativeBytes = Data(relative.utf8)
             guard !relative.split(separator: "/").contains(where: { $0.hasPrefix(".") }) else { continue }
             if paths.insert(relative).inserted {
                 result.append(ScannedLibraryItem(relativePath: relative, directory: false,
                     size: item.size, modified: item.modified, needsDownload: item.needsDownload))
+                if item.stale { staleCloudPaths.insert(relativeBytes) }
+            } else if item.stale && unknownCloudPaths.contains(relativeBytes) {
+                staleCloudPaths.insert(relativeBytes)
             }
             var parent = (relative as NSString).deletingLastPathComponent
             while !parent.isEmpty {
@@ -414,11 +433,12 @@ extension AppDataService {
                 parent = (parent as NSString).deletingLastPathComponent
             }
         }
-        return LibraryScanSnapshot(items: result, failedPaths: failedPaths, failures: failures)
+        return LibraryScanSnapshot(items: result, failedPaths: failedPaths, failures: failures, staleCloudPaths: staleCloudPaths)
     }
 
     func applyLibraryScan(_ id: String, root: URL, scan: LibraryScanSnapshot) throws {
-        try indexStore().scanLibraryShelfPartial(shelfId: id, items: scan.items, failedPaths: scan.failedPaths)
+        try indexStore().scanLibraryShelfPartial(shelfId: id, items: scan.items, failedPaths: scan.failedPaths,
+                                                  staleCloudPaths: scan.staleCloudPaths)
         if !scan.failures.isEmpty { try indexStore().setLibraryShelfError(shelfId: id, message: scan.failures.joined(separator: "\n")) }
         observeLibraryRoot(id, root: root)
         scheduleRecentRestoration()
@@ -439,14 +459,15 @@ extension AppDataService {
     private func publishIndexScan(_ id: String, root: URL, items: [ScannedLibraryItem]) {
         let revision = UUID(), files = Set(items.filter { !$0.directory }.map(\.relativePath))
         indexScanFiles[id] = files; indexScanRoots[id] = root.standardizedFileURL; indexScanRevisions[id] = revision
-        publishLibraryIndexChange()
+        publishLibraryIndexChange(shelfID: id)
         NotificationCenter.default.post(name: .libraryIndexScanCommitted, object: LibraryIndexScan(shelfID: id, revision: revision, files: files))
     }
 
     /// The index is already committed. Consumers reread it without triggering
     /// filesystem scans or automatic-index admission for a source-only update.
-    func publishLibraryIndexChange() {
-        NotificationCenter.default.post(name: .libraryIndexChanged, object: self)
+    func publishLibraryIndexChange(shelfID: String? = nil) {
+        NotificationCenter.default.post(name: .libraryIndexChanged, object: self,
+                                        userInfo: shelfID.map { ["shelfID": $0] })
     }
 
     func observeLibraryRoot(_ id: String, root: URL) {

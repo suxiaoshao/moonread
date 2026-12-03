@@ -15,12 +15,13 @@ public struct ReadingContinuationCandidate: Sendable {
         self.location = location
     }
 }
-public struct ReadingResumeContext: Sendable {
-    public let localOffset: UInt64?
-    public let candidate: ReadingContinuationCandidate?
+public enum ReadingResumeContext: Sendable {
+    case none
+    case quarantined(UserSyncCompatibilityError.Reason)
+    case candidate(localOffset: UInt64, candidate: ReadingContinuationCandidate)
 
-    public init(localOffset: UInt64?, candidate: ReadingContinuationCandidate?) {
-        self.localOffset = localOffset
-        self.candidate = candidate
+    var localOffset: UInt64? {
+        if case .candidate(let offset, _) = self { return offset }
+        return nil
     }
 }

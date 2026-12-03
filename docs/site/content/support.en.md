@@ -7,11 +7,13 @@ kind = "support"
 
 ## Start reading
 
-Moonread reads TXT files you provide; it does not offer an online bookstore. Use Import on the bookshelf to choose TXT files from Files, or add a folder you authorize. Tap the reading page to show controls, then use chapters, search, bookmarks, and annotations to navigate. Renaming, moving, and deleting affect real files.
+Moonread reads TXT files you provide, detecting common encodings and chapters automatically; it does not offer an online bookstore. Use Import on the bookshelf to choose TXT files from Files, or add a folder you authorize. Tap the reading page to show controls, then use chapters, search, bookmarks, and annotations to navigate. Renaming, moving, and deleting affect real files.
 
 ## iCloud or unavailable files
 
 Check in the system Files app that the source is accessible and the file is downloaded. Check your connection, iCloud status, and available storage. Reconnect an external bookshelf if its permission has expired. Reading-data sync is a separate setting from file sync and is scheduled by the system, not instantaneous. Do not start troubleshooting by uninstalling the app or deleting cloud files.
+
+On a new device, files in My Library sync through iCloud Drive. With reading-data sync on, positions, bookmarks, and notes sync through your private CloudKit database. Authorize external folders again on the new device. Fonts, typography, and the selected palette stay on each device.
 
 ## Positions, notes, and statistics
 
@@ -31,8 +33,10 @@ Tips in Settings are optional, repeatable purchases that unlock no content or fe
 
 Email the app version, iOS version, device model, steps, expected result, and actual result. Redact private book titles, passages, conversations, and account information in screenshots. Do not send entire books, databases, or system logs unless a specific, limited diagnostic request has been agreed. We do not ask for passwords, verification codes, payment details, or keys. See the [Privacy Policy](@/privacy.en.md) or contact suxiaoshao@gmail.com for privacy questions.
 
+Moonread is open source under the MIT License. The code is on [GitHub](https://github.com/suxiaoshao/moonread), where you can also [open an issue](https://github.com/suxiaoshao/moonread/issues).
+
 Touch and hold an AI reply and choose “Send Feedback About This Reply” to open an email draft with the selected reply, app version, provider, and model. Review and edit it before sending. If no mail account is configured, copy the contents into your preferred email app.
 
 ## Organizing book information
 
-Import or export metadata files in Data management. Edit an exported copy or generate a new file from local TXT files using the public format—no prior export is required. Review each change before importing. This is separate from reading-data backups. See [Book metadata exchange](@/metadata-format.en.md) for the format, safety boundaries and agent skill.
+Import or export metadata files in Data management. Edit an exported copy or generate a new file from local TXT files using the public format—no prior export is required. Review each change before importing. This is separate from reading-data backups, which keep positions, bookmarks, notes, and statistics, can run on a schedule with Shortcuts, and let you preview which books will change before importing. See [Book metadata exchange](@/metadata-format.en.md) for the format, safety boundaries and agent skill.

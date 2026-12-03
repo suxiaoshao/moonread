@@ -184,8 +184,11 @@ public final class ReaderSession {
         set { browseState.history = newValue }
     }
 
-    func clearBrowse(keepingHistory: Bool = false) {
-        browseState = .reading(keepingHistory ? history : emptyReadingHistory())
+    func finishBrowse() {
+        browseState = .reading(history)
+    }
+    func resetBrowse() {
+        browseState = .reading(emptyReadingHistory())
     }
     func clearSearchFocus() {
         guard var preview = browseState.preview else { return }
@@ -488,7 +491,7 @@ public final class ReaderSession {
     func clearTransientState() {
         // Keep the presented panel's content stable until its dismissal ends.
         // The exit flag hides reader overlays immediately and blocks late work.
-        clearBrowse()
+        resetBrowse()
         selectionStart = nil; editor = nil; navigation = nil
         chapterDraft = nil
     }
@@ -515,8 +518,7 @@ public final class ReaderSession {
 
     @discardableResult
     func synchronizeHistory() {
-        guard !showingCover else { return }
-        history = updateHistoryPosition(history: history, offsetUtf8: anchor, title: chapter?.title ?? book?.title ?? "")
+        history = updateReadingHistory(history: history, event: .synchronize(position: visibleHistoryPosition))
     }
 
     func refreshOutline() async {

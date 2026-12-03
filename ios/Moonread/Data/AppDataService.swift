@@ -725,16 +725,15 @@ actor AppDataService: ReaderDataAccess {
         let shelf = try libraryShelf(entry.shelfId)
         let configuration = userCloudConfigurationRevision
         let access = SourceFileAccess(bookmark: Data(shelf.bookmark), path: entry.relativePath, progress: progress)
-        try await withTaskCancellationHandler {
+        let availability = try await withTaskCancellationHandler {
             try Task.checkCancellation()
-            try await access.prepare()
+            let availability = try await access.prepare()
             try Task.checkCancellation()
+            return availability
         } onCancel: { access.cancel() }
 
         try confirmSourceLocation(entry, shelf: shelf, configuration: configuration, core: core)
-        if try core.setSourceFileAvailability(file: entry, needsDownload: false) {
-            publishLibraryIndexChange()
-        }
+        try updateSourceAvailability(availability, entry: entry, bookmark: Data(shelf.bookmark), core: core)
     }
 
     // Provider I/O suspends this actor. Check the authority and location again
@@ -787,7 +786,7 @@ actor AppDataService: ReaderDataAccess {
         try confirmSourceLocation(entry, shelf: shelf, configuration: configuration, core: core)
         let decoding = try await prepareSourceDecoding(raw: raw)
         try confirmSourceLocation(entry, shelf: shelf, configuration: configuration, core: core)
-        if try core.setSourceFileAvailability(file: entry, needsDownload: false) { publishLibraryIndexChange() }
+        try updateSourceAvailability(raw.availability, entry: entry, bookmark: root, core: core)
         let encoding = decoding == "auto" ? nil : decoding
         if let previous = try core.fileImportDraft(file.id) {
             if let old = try core.importSource(previous),
@@ -804,6 +803,22 @@ actor AppDataService: ReaderDataAccess {
         let id = try startImport(title: file.title, descriptor: descriptor, encoding: encoding)
         if trackReadingSource { readingSourceIDs[id] = file.id }
         return retainReading(id, index: core)
+    }
+
+    private func updateSourceAvailability(_ availability: SourceCopyAvailability, entry: SourceFileLocation,
+                                          bookmark: Data, core: ReaderIndex) throws {
+        switch availability {
+        case .current:
+            if try core.setSourceFileAvailability(file: entry, needsDownload: false) {
+                publishLibraryIndexChange(shelfID: entry.shelfId)
+            }
+        case .stale:
+            if let file = try core.sourceFileSnapshots(fileId: entry.id).first,
+               try core.markSourceCopyStale(file: file, bookmark: bookmark) {
+                publishLibraryIndexChange(shelfID: entry.shelfId)
+            }
+        case .missing, .unknown: break
+        }
     }
 
     func openReading(_ id: String, diagnostic: ReaderOpenTrace? = nil) throws -> ReadingLease {
@@ -868,9 +883,12 @@ actor AppDataService: ReaderDataAccess {
 
     private func receiveImportEvent(_ id: String, token: UUID, event: SourceImportEvent) async {
         guard imports[id]?.token == token else { return }
-        ReaderOpenDiagnostics.worker(id, "service_" + event.rawValue)
+        ReaderOpenDiagnostics.worker(id, "service_" + event.name)
         readingChanged(id)
-        if event == .finished { await importFinished(id) }
+        if case .finished(let changedShelf) = event {
+            if let changedShelf { publishLibraryIndexChange(shelfID: changedShelf) }
+            await importFinished(id)
+        }
     }
 
     private func importFinished(_ id: String) async {
@@ -994,7 +1012,17 @@ actor AppDataService: ReaderDataAccess {
 
 }
 
-private enum SourceImportEvent: String, Sendable { case ready, failed, finished }
+private enum SourceImportEvent: Sendable {
+    case ready, failed, finished(changedShelf: String?)
+
+    var name: String {
+        switch self {
+        case .ready: "ready"
+        case .failed: "failed"
+        case .finished: "finished"
+        }
+    }
+}
 
 /// All properties are immutable; cancellation is a Rust atomic flag. The queue
 /// owns the coordinator and keeps authorized access throughout Swift file reads.
@@ -1027,13 +1055,37 @@ private final class SourceImportWork: @unchecked Sendable {
 
     func start(event: @escaping @Sendable (SourceImportEvent) -> Void) {
         DispatchQueue(label: "moonread.import.\(control.bookId())", qos: .userInitiated).async { [self] in
-            defer { event(.finished) }
+            var changedShelf: String?
+            defer { event(.finished(changedShelf: changedShelf)) }
             do {
                 try waitForDiagnosticGate()
                 let authorized = try ProtectedFileAccess.Source(bookmark: source.rootBookmark, relativePath: source.relativePath)
                 defer { withExtendedLifetime(authorized) {} }
-                try access.read(at: authorized.url) { url in
+                let file = try source.fileID.flatMap { id in
+                    try core.sourceFileSnapshots(fileId: id).first
+                }.flatMap { $0.relativePath.utf8.elementsEqual(source.relativePath.utf8) ? $0 : nil }
+                try access.read(at: authorized.url) { coordinatedURL in
                     ReaderOpenDiagnostics.worker(control.bookId(), "accessor")
+                    var url = coordinatedURL
+                    let keys = SourceCopyAvailability.keys.union([.fileSizeKey, .contentModificationDateKey])
+                    let before = file.flatMap { _ in try? url.resourceValues(forKeys: keys) }
+                    func verifiedVersion() throws -> OpenedSourceVersion? {
+                        try control.check()
+                        guard let file, let before else { return nil }
+                        url.removeAllCachedResourceValues()
+                        guard let after = try? url.resourceValues(forKeys: keys) else { return nil }
+                        let availability = SourceCopyAvailability(after)
+                        if availability == .stale {
+                            if try core.markSourceCopyStale(file: file, bookmark: source.rootBookmark) { changedShelf = file.shelfId }
+                            return nil
+                        }
+                        guard SourceCopyAvailability(before) == .current, availability == .current,
+                              let size = before.fileSize, size >= 0, before.fileSize == after.fileSize,
+                              before.contentModificationDate == after.contentModificationDate else { return nil }
+                        return OpenedSourceVersion(file: file, size: UInt64(size),
+                            modified: Int64((after.contentModificationDate?.timeIntervalSince1970 ?? 0) * 1000),
+                            bookmark: source.rootBookmark)
+                    }
                     let digest = try core.hashImportSource(control: control, filePath: url.path)
                     guard source.expectedRawSHA == nil || source.expectedRawSHA == digest else { throw ReaderError.SourceChanged }
                     ReaderOpenDiagnostics.worker(control.bookId(), "rawHashEnd")
@@ -1042,14 +1094,18 @@ private final class SourceImportWork: @unchecked Sendable {
                     try core.validateImportSource(control: control, key: key)
                     if initial.text.chunkCount == 0,
                        let cached = try core.sourceBook(key: key) {
-                        try core.reuseImport(control: control, existingId: cached.id)
+                        if try core.reuseImport(control: control, existingId: cached.id, source: verifiedVersion()) {
+                            changedShelf = file?.shelfId
+                        }
                         ReaderOpenDiagnostics.worker(control.bookId(), "reuseReturned")
                         event(.ready)
                         return
                     }
-                    try core.streamImport(control: control, filePath: url.path,
-                                          expectedRawSha256: digest, encodingOverride: encoding)
-                    _ = try core.finishImport(control: control)
+                    let identity = try core.streamImport(control: control, filePath: url.path,
+                                                         expectedRawSha256: digest, encodingOverride: encoding)
+                    if try core.finishImport(control: control, source: verifiedVersion(), identity: identity).sourceIndexChanged {
+                        changedShelf = file?.shelfId
+                    }
                     ReaderOpenDiagnostics.worker(control.bookId(), "finishReturned")
                     event(.ready)
                 }

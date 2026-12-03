@@ -35,17 +35,25 @@ public enum ReadingPositionRows {
         }
     }
 
-    private static func requireReadable(_ db: Database, domain: Domain, book: String, partition: Int) throws {
+    private static func compatibilityIssue(_ db: Database, domain: Domain, book: String,
+                                           partition: Int) throws -> UserSyncCompatibilityError.Reason? {
         let logicalKey = DataIdentity.canonical("\(domain.rawValue)/\(book)")
         guard try Bool.fetchOne(db, sql: """
             SELECT NOT EXISTS(SELECT 1 FROM usr.quarantined_record WHERE partition=? AND logical_key=?)
-            """, arguments: [partition,logicalKey]) == true else { throw UserSyncCompatibilityError() }
+            """, arguments: [partition,logicalKey]) == true else { return .unreadable }
         // candidateType is a fixed domain table, never a caller-supplied name.
         guard try Bool.fetchOne(db, sql: """
             SELECT NOT EXISTS(SELECT 1 FROM usr.\(domain.candidateType)
                 WHERE partition=? AND book_key=? AND schema_version<>1)
             """, arguments: [partition,DataIdentity.canonical(book)]) == true else {
-            throw UserSyncCompatibilityError(reason: .newerFormat)
+            return .newerFormat
+        }
+        return nil
+    }
+
+    private static func requireReadable(_ db: Database, domain: Domain, book: String, partition: Int) throws {
+        if let reason = try compatibilityIssue(db, domain: domain, book: book, partition: partition) {
+            throw UserSyncCompatibilityError(reason: reason)
         }
     }
 
@@ -58,13 +66,10 @@ public enum ReadingPositionRows {
     static func settleCurrent(_ db: Database, book: String) throws {
         let key = DataIdentity.canonical(book)
         func positionReadable(_ partition: Int) throws -> Bool {
-            do {
-                try requireReadable(db, domain: .position, book: key, partition: partition)
-                return true
-            } catch is UserSyncCompatibilityError { return false }
+            try compatibilityIssue(db, domain: .position, book: key, partition: partition) == nil
         }
         func readableWinner(_ row: Row?) -> Row? {
-            guard let row, (try? decodedPosition(row)) != nil else { return nil }
+            guard let row, validPosition(row) != nil else { return nil }
             return row
         }
         let formalReadable = try positionReadable(0)
@@ -123,9 +128,27 @@ public enum ReadingPositionRows {
                              opened?["partition"] as Int?,opened?["record_id"] as String?,openedAt,recent])
     }
 
+    enum PositionRead {
+        case none
+        case quarantined(UserSyncCompatibilityError.Reason)
+        case value(Position)
+    }
+
+    static func readPosition(_ db: Database, book: String, partition: Int) throws -> PositionRead {
+        if let reason = try compatibilityIssue(db, domain: .position, book: book, partition: partition) {
+            return .quarantined(reason)
+        }
+        guard let row = try latestPositionRow(db, key: DataIdentity.canonical(book), partition: partition) else { return .none }
+        guard let position = validPosition(row) else { return .quarantined(.unreadable) }
+        return .value(position)
+    }
+
     public static func position(_ db: Database, book: String, partition: Int) throws -> Position? {
-        try requireReadable(db, domain: .position, book: book, partition: partition)
-        return try latestPositionRow(db, key: DataIdentity.canonical(book), partition: partition).map(decodedPosition)
+        switch try readPosition(db, book: book, partition: partition) {
+        case .none: return nil
+        case .quarantined(let reason): throw UserSyncCompatibilityError(reason: reason)
+        case .value(let position): return position
+        }
     }
 
     private static func latestPositionRow(_ db: Database, key: String, partition: Int) throws -> Row? {
@@ -171,20 +194,25 @@ public enum ReadingPositionRows {
     }
 
     static func decodedPosition(_ row: Row) throws -> Position {
-        guard let offset = UInt64(row["offset"] as String) else { throw UserSyncCompatibilityError() }
+        guard let position = validPosition(row) else { throw UserSyncCompatibilityError() }
+        return position
+    }
+
+    private static func validPosition(_ row: Row) -> Position? {
+        guard let offset = UInt64(row["offset"] as String) else { return nil }
         let token: String = row["token"]
-        guard !token.isEmpty else { throw UserSyncCompatibilityError() }
+        guard !token.isEmpty else { return nil }
         let source: PositionSourceHint?
         if let kind = row["source_kind"] as String? {
             guard let kind = PositionSourceHint.Kind(rawValue: kind), let path = row["relative_path"] as String?,
                   let filename = row["file_name"] as String?, let decoding = row["decoding"] as String?
-            else { throw UserSyncCompatibilityError() }
+            else { return nil }
             let bytes = (row["byte_size"] as Int64?).flatMap { UInt64(exactly: $0) }
             source = .init(source_kind: kind, relative_path: path, file_name: filename, byte_size: bytes, decoding: decoding)
         } else {
             source = nil
         }
-        guard source?.hasValidShape ?? true else { throw UserSyncCompatibilityError() }
+        guard source?.hasValidShape ?? true else { return nil }
         return .init(value: .init(content_key: row["book_key"], offset: offset, source_hint: source),
                      updated: row["updated_ms"], token: token, device: row["device_id"])
     }

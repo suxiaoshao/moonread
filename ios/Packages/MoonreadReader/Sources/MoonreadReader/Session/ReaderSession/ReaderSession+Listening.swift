@@ -8,6 +8,7 @@ extension ReaderSession {
 
     func commitListeningPosition(_ offset: UInt64) {
         guard !isLeaving, let id = readingID else { return }
+        expireSyncedContinuation(at: offset)
         hasEnteredBody = true; hasLocalReadingInteraction = true
         saveTask?.cancel()
         let admission = readingLease?.writeAdmission
@@ -81,7 +82,9 @@ extension ReaderSession {
     }
 
     private func clearListeningBrowse(at offset: UInt64) {
-        clearBrowse()
+        history = updateReadingHistory(history: history, event: .returnToSpeech(
+            fromUtf8: anchor, toUtf8: offset, wasBrowsing: browseOrigin != nil))
+        finishBrowse()
         surface = .body(SourceAnchor(offset)); displayAnchor = nil
     }
 
@@ -122,8 +125,10 @@ extension ReaderSession {
             guard let self, !isLeaving, let id = readingID, let snapshot, snapshot.readablePrefix == .readable else { return nil }
             return ListeningContext(bookID: id, readingKey: snapshot.book.readingKey, generation: snapshot.generation,
                 offset: anchor, indent: settings?.indent ?? .original, title: snapshot.book.title, chapter: chapter?.title ?? "")
-        }, read: { context, offset, beginning in
-            try await provider.next(bookID: context.bookID, offset: offset, paragraphStart: beginning, indent: context.indent)
+        }, read: { context, offset, start in
+            try await provider.next(bookID: context.bookID, offset: offset, start: start, indent: context.indent)
+        }, adjacent: { context, direction, current in
+            try await provider.adjacent(direction, to: current, bookID: context.bookID, indent: context.indent)
         }, position: { [weak self] offset in
             guard let self, !isLeaving else { return }
             commitListeningPosition(offset)
@@ -139,10 +144,14 @@ extension ReaderSession {
         }, willStart: { [weak self] in
             guard let self else { return }
             saveTask?.cancel()
-            if activeListening?.active != true || !listeningOwnsPosition { clearBrowse(keepingHistory: true) }
+            if activeListening?.active != true || !listeningOwnsPosition { finishBrowse() }
         }, command: { [weak self] player, command in
             self?.toolsSession.send(.remote(player, command))
-        }, cursorChanged: { [weak self] in self?.followListeningPosition() },
+        }, cursorChanged: { [weak self] in
+            guard let self, !isLeaving else { return }
+            if let position = listeningPosition { expireSyncedContinuation(at: position) }
+            followListeningPosition()
+        },
         ended: { [weak self] offset, reveal in self?.finishListeningPosition(offset, reveal: reveal) },
         voiceAvailable: voiceAvailable, audio: audio)
     }

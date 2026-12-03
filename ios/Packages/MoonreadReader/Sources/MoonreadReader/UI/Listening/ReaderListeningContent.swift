@@ -1,11 +1,14 @@
 import MoonreadDesign
+import MoonreadCoreBindings
 import AVFoundation
 import SwiftUI
+import UIKit
 
 struct ReaderListeningContent: View {
     let session: ListeningSession
     var showsHeader = true
     var navigatesToVoices = false
+    var retainsStartControls = false
     @State private var rateDraft: Double?
     let canStart: Bool
     let openVoices: () -> Void
@@ -25,7 +28,7 @@ struct ReaderListeningContent: View {
                 SystemToolbarButton("关闭", role: .close, action: close).labelStyle(.iconOnly)
                     .accessibilityIdentifier("closeListening")
             } }
-            if session.active {
+            if session.active && !retainsStartControls {
                 Text(session.title).font(.headline).lineLimit(2)
                 if !session.chapter.isEmpty { Text(session.chapter).font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary)).lineLimit(2) }
             }
@@ -39,13 +42,14 @@ struct ReaderListeningContent: View {
                     onEditingChanged: { editing in
                         if !editing, let rateDraft { updateRate(Float(rateDraft)); self.rateDraft = nil }
                     })
+                .tint(Color(uiColor: theme.accent))
                 .accessibilityIdentifier("listeningRate")
             }
             HStack {
                 Text("定时")
                 Spacer()
                 Menu {
-                    ForEach([0, 15, 30, 60], id: \.self) { minutes in
+                    ForEach(ListeningSession.timerOptions, id: \.self) { minutes in
                         Button { updateTimer(minutes) } label: {
                             if minutes == session.timerMinutes { Label(timerLabel(minutes), systemImage: "checkmark") }
                             else { Text(timerLabel(minutes)) }
@@ -55,8 +59,8 @@ struct ReaderListeningContent: View {
                 .accessibilityIdentifier("listeningTimer")
             }
             if let notice = session.notice { Text(notice).font(.footnote).foregroundStyle(Color(uiColor: theme.secondary)) }
-            if session.phase == .preparing { ProgressView("正在准备听书") }
-            if session.phase == .idle {
+            if session.phase == .preparing && !retainsStartControls { ProgressView("正在准备听书") }
+            if session.phase == .idle || retainsStartControls {
                 Text("从当前段开始，听看共用阅读位置").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
                 playButton(title: "开始").disabled(!canStart)
             } else {
@@ -86,6 +90,119 @@ struct ReaderListeningContent: View {
     }
     private func timerLabel(_ minutes: Int) -> String {
         minutes == 0 ? String(localized: "不定时") : String(localized: "\(minutes) 分钟后结束")
+    }
+}
+
+struct ReaderListeningDetails: View {
+    let player: ListeningSession
+    let controls: ReaderListeningContent
+    let voices: Bool
+    let readyForInput: Bool
+    let theme: ThemeSurface
+    let close: () -> Void
+    let goBackFromVoices: () -> Void
+    let choose: (AVSpeechSynthesisVoice) -> Void
+    let preview: (AVSpeechSynthesisVoice) -> Void
+    let measure: (CGFloat) -> Void
+    let voicePageVisible: (Bool) -> Void
+    @State private var contentHeight: CGFloat = 0
+    @State private var navigationHeight: CGFloat = 0
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                controls
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                    .accessibilityHidden(!readyForInput)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { inset in
+                if inset > 0 { navigationHeight = inset }
+            }
+            .navigationTitle("听书")
+            .navigationBarTitleDisplayMode(.inline)
+            .background(ListeningNavigationVisibility(changed: voicePageVisible))
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    SystemToolbarButton("关闭", role: .close, action: close)
+                        .labelStyle(.iconOnly).tint(Color(uiColor: theme.ink))
+                        .accessibilityIdentifier("closeListeningDetails")
+                        .accessibilityHidden(!readyForInput)
+                }
+            }
+            .navigationDestination(isPresented: Binding(get: { voices }, set: { showing in
+                if !showing && readyForInput { goBackFromVoices() }
+            })) {
+                ListeningVoicesView(session: player, choose: choose, preview: preview)
+                    .accessibilityHidden(!readyForInput)
+            }
+        }
+        .themeScope(theme)
+        .onChange(of: contentHeight + navigationHeight, initial: true) { _, _ in
+            if contentHeight > 0 { measure(max(44, navigationHeight) + contentHeight) }
+        }
+    }
+}
+
+/// SwiftUI can remove a destination's content while its native navigation
+/// animation is still drawing. The navigation controller owns the handoff.
+private struct ListeningNavigationVisibility: UIViewControllerRepresentable {
+    let changed: (Bool) -> Void
+
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.changed = changed
+        controller.attach()
+    }
+    static func dismantleUIViewController(_ controller: Controller, coordinator: ()) { controller.detach() }
+
+    final class Controller: UIViewController, UINavigationControllerDelegate {
+        var changed: (Bool) -> Void = { _ in }
+        private weak var navigation: UINavigationController?
+        private weak var root: UIViewController?
+        private weak var forwardedDelegate: (any UINavigationControllerDelegate)?
+
+        override func didMove(toParent parent: UIViewController?) { super.didMove(toParent: parent); attach() }
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            attach()
+        }
+
+        func attach() {
+            guard let navigationController, let root = navigationController.viewControllers.first else { return }
+            if navigation !== navigationController { detach(); navigation = navigationController }
+            self.root = root
+            if navigationController.delegate !== self {
+                forwardedDelegate = navigationController.delegate
+                navigationController.delegate = self
+            }
+        }
+
+        func detach() {
+            if let navigation, navigation.delegate === self { navigation.delegate = forwardedDelegate }
+            navigation = nil
+            forwardedDelegate = nil
+        }
+
+        func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool) {
+            forwardedDelegate?.navigationController?(navigationController, willShow: viewController, animated: animated)
+            if viewController !== root { Task { @MainActor in changed(true) } }
+        }
+
+        func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool) {
+            forwardedDelegate?.navigationController?(navigationController, didShow: viewController, animated: animated)
+            let showingVoices = viewController !== root
+            Task { @MainActor in changed(showingVoices) }
+        }
+
+        override func responds(to selector: Selector!) -> Bool {
+            super.responds(to: selector) || (forwardedDelegate?.responds(to: selector) ?? false)
+        }
+
+        override func forwardingTarget(for selector: Selector!) -> Any? {
+            forwardedDelegate?.responds(to: selector) == true ? forwardedDelegate : super.forwardingTarget(for: selector)
+        }
     }
 }
 
@@ -161,38 +278,107 @@ struct ListeningVoicesView: View {
     }
 }
 
+struct ReaderListeningCompactState {
+    let preparing: Bool
+    let running: Bool
+    let chapter: String
+    let notice: String?
+    let canSkipBackward: Bool
+    let canSkipForward: Bool
+    let detached: Bool
+
+    @MainActor init(_ session: ListeningSession) {
+        preparing = session.phase == .preparing
+        running = session.running
+        chapter = session.chapter
+        notice = session.notice
+        canSkipBackward = session.canSkip(.backward)
+        canSkipForward = session.canSkip(.forward)
+        detached = session.following == .detached
+    }
+}
+
 struct ReaderListeningCompact<PositionActions: View>: View {
     let session: ListeningSession
+    let frozen: ReaderListeningCompactState?
     let expand: () -> Void
     let resume: () -> Void
     let pause: () -> Void
     let stop: () -> Void
+    let skip: (ReadingDirection) -> Void
     @ViewBuilder let positionActions: () -> PositionActions
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .subheadline) private var statusWidth = 110.0
+    @State private var stacksControls = false
+    // The floating compact sheet can scale its content below its layout size.
+    private let controlSize = LayoutTokens.hit + LayoutTokens.compact
     var body: some View {
+        let playback = frozen ?? ReaderListeningCompactState(session)
         VStack(alignment: .leading, spacing: LayoutTokens.compact) {
-            controls
+            controls(playback)
             positionActions()
-            if let notice = session.notice { Text(notice).font(.footnote).foregroundStyle(Color(uiColor: theme.secondary)) }
+            if let notice = playback.notice { Text(notice).font(.footnote).foregroundStyle(Color(uiColor: theme.secondary)) }
         }
         .padding(.horizontal, LayoutTokens.content).padding(.vertical, LayoutTokens.compact)
         .accessibilityElement(children: .contain).accessibilityIdentifier("listeningCompact")
     }
-    private var controls: some View {
-        HStack(spacing: LayoutTokens.control) {
-            Button(action: expand) {
+    private func controls(_ playback: ReaderListeningCompactState) -> some View {
+        let stacked = stacksControls || dynamicTypeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: LayoutTokens.compact))
+            : AnyLayout(HStackLayout(spacing: LayoutTokens.compact))
+        let minimumWidth = statusWidth + 4 * controlSize + 4 * LayoutTokens.compact
+        return layout {
+            status(playback)
+            playbackControls(playback, stacked: stacked)
+        }
+        .frame(maxWidth: .infinity)
+        .onGeometryChange(for: Bool.self) { $0.size.width < minimumWidth } action: { stacksControls = $0 }
+        .foregroundStyle(Color(uiColor: theme.ink))
+    }
+
+    private func status(_ playback: ReaderListeningCompactState) -> some View {
+        Button(action: expand) {
+            HStack(spacing: LayoutTokens.compact) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(session.phase == .preparing ? "正在准备听书" : session.running ? "正在朗读" : "已暂停").font(.subheadline.weight(.semibold))
-                    if !session.chapter.isEmpty { Text(session.chapter).font(.caption).foregroundStyle(Color(uiColor: theme.secondary)).lineLimit(1) }
-                }.frame(maxWidth: .infinity, minHeight: LayoutTokens.hit, alignment: .leading).contentShape(.rect)
-            }.buttonStyle(.plain).accessibilityLabel("展开听书控制")
-            if session.phase == .preparing { ProgressView() }
-            Button { if session.running { pause() } else { resume() } } label: {
-                Image(systemName: session.running ? "pause.fill" : "play.fill").frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit)
-            }.accessibilityLabel(session.running ? "暂停" : "继续").accessibilityIdentifier("compactListeningPlayback")
-            SystemToolbarButton("结束听书", role: .close, action: stop)
-                .labelStyle(.iconOnly).frame(width: LayoutTokens.hit, height: LayoutTokens.hit)
+                    Text(playback.preparing ? "正在准备听书" : playback.running ? "正在朗读" : "已暂停")
+                        .font(.subheadline.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !playback.chapter.isEmpty {
+                        Text(playback.chapter).font(.caption).foregroundStyle(Color(uiColor: theme.secondary)).lineLimit(1)
+                    }
+                }
+                if playback.preparing { ProgressView() }
+            }
+            .frame(maxWidth: .infinity, minHeight: controlSize, alignment: .leading).contentShape(.rect)
+        }.buttonStyle(.plain).accessibilityLabel("展开听书控制")
+    }
+
+    private func playbackControls(_ playback: ReaderListeningCompactState, stacked: Bool) -> some View {
+        HStack(spacing: stacked ? 0 : LayoutTokens.compact) {
+            skipButton("上一句", symbol: "backward.end.fill", direction: .backward, enabled: playback.canSkipBackward)
+            Button { if playback.running { pause() } else { resume() } } label: {
+                controlLabel(playback.running ? "暂停" : "继续", symbol: playback.running ? "pause.fill" : "play.fill")
+            }.accessibilityIdentifier("compactListeningPlayback")
+            skipButton("下一句", symbol: "forward.end.fill", direction: .forward, enabled: playback.canSkipForward)
+            Button(role: closeRole, action: stop) { controlLabel("结束听书", symbol: "xmark") }
                 .tint(Color(uiColor: theme.ink)).accessibilityIdentifier("stopListening")
-        }.foregroundStyle(Color(uiColor: theme.ink))
+        }
+    }
+
+    private var closeRole: ButtonRole? {
+        if #available(iOS 26.0, *) { return .close }
+        return nil
+    }
+
+    private func controlLabel(_ title: LocalizedStringKey, symbol: String) -> some View {
+        Label(title, systemImage: symbol).labelStyle(.iconOnly)
+            .frame(width: controlSize, height: controlSize).contentShape(.rect)
+    }
+
+    private func skipButton(_ title: LocalizedStringKey, symbol: String, direction: ReadingDirection, enabled: Bool) -> some View {
+        Button { skip(direction) } label: { controlLabel(title, symbol: symbol) }
+        .disabled(!enabled)
+        .accessibilityIdentifier(direction == .backward ? "listeningPreviousSentence" : "listeningNextSentence")
     }
 }

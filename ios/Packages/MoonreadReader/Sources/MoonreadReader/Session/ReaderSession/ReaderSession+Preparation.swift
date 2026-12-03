@@ -37,7 +37,7 @@ extension ReaderSession {
                 monitorTask?.cancel(); windowTask?.cancel(); saveTask?.cancel(); chapterTask?.cancel()
                 cancelNavigation(); navigationTask = nil
                 windowTask = nil; chapterTask = nil; pendingChapterAnchor = nil
-                clearBrowse(); navigation = nil; chapterDraft = nil
+                resetBrowse(); navigation = nil; chapterDraft = nil
                 selectionStart = nil; annotationWindow = nil; bookmarkPositions = []
                 // Transfer ownership and clear old projection before any more await.
                 activateOpening(request, lease: next); decodingPolicy = nil

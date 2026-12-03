@@ -9,8 +9,9 @@ extension ReaderPage {
         ReaderUndoAction(session: readerSession, tools: readerTools)
     }
 
-    func browsePanel(_ snapshot: ReaderRenderSnapshot) -> some View {
+    func browsePanel(_ snapshot: ReaderRenderSnapshot, retainsListeningAppearance: Bool = false) -> some View {
         ReaderBrowseActions(session: readerSession, showsHistory: snapshot.controls,
+            retainsListeningAppearance: retainsListeningAppearance,
             showHistory: { sendTool(.open(.history), from: snapshot.context) },
             perform: { sendTool($0, from: snapshot.context) })
             .padding(.horizontal, LayoutTokens.page).padding(.top, LayoutTokens.page)
@@ -28,21 +29,14 @@ extension ReaderPage {
             perform: { sendTool($0, from: context) })
     }
 
-    @ViewBuilder var continuationControl: some View {
-        if let message = readerSession.continuationMessage {
-            if readerSession.continuationCollapsed {
-                Button("同步进度") { readerSession.expandContinuation() }
-                    .font(.footnote).buttonStyle(.plain)
-                    .foregroundStyle(Color(uiColor: theme.accent))
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(Color(uiColor: theme.surface), in: .capsule)
-                    .accessibilityIdentifier("showSyncedProgress")
-            } else {
-                ReadingContinuationBanner(message: message, busy: readerSession.navigating,
-                    accept: { Task { await readerSession.acceptSyncedContinuation() } },
-                    stay: { readerSession.stayAtLocalPosition() })
+    func continuationContent(_ message: String, from context: ReaderActionContext? = nil) -> some View {
+        ReadingContinuationContent(message: message, busy: readerSession.navigating, accept: {
+            Task {
+                if await readerSession.acceptSyncedContinuation(), let context {
+                    sendTool(.hideChrome, from: context)
+                }
             }
-        }
+        }, stay: { readerSession.stayAtLocalPosition() })
     }
 
     func bottomControls(_ snapshot: ReaderRenderSnapshot, height: CGFloat) -> some View {
@@ -79,6 +73,7 @@ extension ReaderPage {
         let context = snapshot.context
         return ReaderMoreContent(session: readerSession,
             openLibrary: { sendTool(.open(.library(.listing($0))), from: context) },
+            openHistory: { sendTool(.open(.history), from: context) },
             showDetails: { openBookDetails(from: context) },
             automaticReading: { sendTool(.openAutomatic, from: context) },
             listening: { sendTool(.openListening, from: context) },

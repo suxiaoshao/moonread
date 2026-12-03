@@ -8276,12 +8276,14 @@ public func FfiConverterTypeReadingFrame_lower(_ value: ReadingFrame) -> RustBuf
 public struct ReadingHistory: Equatable, Hashable {
     public var entries: [ReadingVisit]
     public var cursor: UInt32
+    public var followsPosition: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(entries: [ReadingVisit], cursor: UInt32) {
+    public init(entries: [ReadingVisit], cursor: UInt32, followsPosition: Bool) {
         self.entries = entries
         self.cursor = cursor
+        self.followsPosition = followsPosition
     }
 
     
@@ -8301,13 +8303,15 @@ public struct FfiConverterTypeReadingHistory: FfiConverterRustBuffer {
         return
             try ReadingHistory(
                 entries: FfiConverterSequenceTypeReadingVisit.read(from: &buf), 
-                cursor: FfiConverterUInt32.read(from: &buf)
+                cursor: FfiConverterUInt32.read(from: &buf), 
+                followsPosition: FfiConverterBool.read(from: &buf)
         )
     }
 
     public static func write(_ value: ReadingHistory, into buf: inout [UInt8]) {
         FfiConverterSequenceTypeReadingVisit.write(value.entries, into: &buf)
         FfiConverterUInt32.write(value.cursor, into: &buf)
+        FfiConverterBool.write(value.followsPosition, into: &buf)
     }
 }
 
@@ -8324,6 +8328,60 @@ public func FfiConverterTypeReadingHistory_lift(_ buf: RustBuffer) throws -> Rea
 #endif
 public func FfiConverterTypeReadingHistory_lower(_ value: ReadingHistory) -> RustBuffer {
     return FfiConverterTypeReadingHistory.lower(value)
+}
+
+
+public struct ReadingHistoryPosition: Equatable, Hashable {
+    public var offsetUtf8: UInt64
+    public var title: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(offsetUtf8: UInt64, title: String) {
+        self.offsetUtf8 = offsetUtf8
+        self.title = title
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ReadingHistoryPosition: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeReadingHistoryPosition: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ReadingHistoryPosition {
+        return
+            try ReadingHistoryPosition(
+                offsetUtf8: FfiConverterUInt64.read(from: &buf), 
+                title: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ReadingHistoryPosition, into buf: inout [UInt8]) {
+        FfiConverterUInt64.write(value.offsetUtf8, into: &buf)
+        FfiConverterString.write(value.title, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeReadingHistoryPosition_lift(_ buf: RustBuffer) throws -> ReadingHistoryPosition {
+    return try FfiConverterTypeReadingHistoryPosition.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeReadingHistoryPosition_lower(_ value: ReadingHistoryPosition) -> RustBuffer {
+    return FfiConverterTypeReadingHistoryPosition.lower(value)
 }
 
 
@@ -14202,6 +14260,109 @@ public func FfiConverterTypeReadingDirection_lower(_ value: ReadingDirection) ->
 
 
 
+public enum ReadingHistoryEvent: Equatable, Hashable {
+    
+    case jump(departure: ReadingHistoryPosition?, target: ReadingHistoryPosition
+    )
+    case synchronize(position: ReadingHistoryPosition?
+    )
+    case restore(fromUtf8: UInt64, toUtf8: UInt64
+    )
+    case showCover
+    case returnToSpeech(fromUtf8: UInt64, toUtf8: UInt64, wasBrowsing: Bool
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ReadingHistoryEvent: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeReadingHistoryEvent: FfiConverterRustBuffer {
+    typealias SwiftType = ReadingHistoryEvent
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ReadingHistoryEvent {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .jump(departure: try FfiConverterOptionTypeReadingHistoryPosition.read(from: &buf), target: try FfiConverterTypeReadingHistoryPosition.read(from: &buf)
+        )
+        
+        case 2: return .synchronize(position: try FfiConverterOptionTypeReadingHistoryPosition.read(from: &buf)
+        )
+        
+        case 3: return .restore(fromUtf8: try FfiConverterUInt64.read(from: &buf), toUtf8: try FfiConverterUInt64.read(from: &buf)
+        )
+        
+        case 4: return .showCover
+        
+        case 5: return .returnToSpeech(fromUtf8: try FfiConverterUInt64.read(from: &buf), toUtf8: try FfiConverterUInt64.read(from: &buf), wasBrowsing: try FfiConverterBool.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ReadingHistoryEvent, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .jump(departure,target):
+            writeInt(&buf, Int32(1))
+            FfiConverterOptionTypeReadingHistoryPosition.write(departure, into: &buf)
+            FfiConverterTypeReadingHistoryPosition.write(target, into: &buf)
+            
+        
+        case let .synchronize(position):
+            writeInt(&buf, Int32(2))
+            FfiConverterOptionTypeReadingHistoryPosition.write(position, into: &buf)
+            
+        
+        case let .restore(fromUtf8,toUtf8):
+            writeInt(&buf, Int32(3))
+            FfiConverterUInt64.write(fromUtf8, into: &buf)
+            FfiConverterUInt64.write(toUtf8, into: &buf)
+            
+        
+        case .showCover:
+            writeInt(&buf, Int32(4))
+        
+        
+        case let .returnToSpeech(fromUtf8,toUtf8,wasBrowsing):
+            writeInt(&buf, Int32(5))
+            FfiConverterUInt64.write(fromUtf8, into: &buf)
+            FfiConverterUInt64.write(toUtf8, into: &buf)
+            FfiConverterBool.write(wasBrowsing, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeReadingHistoryEvent_lift(_ buf: RustBuffer) throws -> ReadingHistoryEvent {
+    return try FfiConverterTypeReadingHistoryEvent.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeReadingHistoryEvent_lower(_ value: ReadingHistoryEvent) -> RustBuffer {
+    return FfiConverterTypeReadingHistoryEvent.lower(value)
+}
+
+
+
+
 public enum ReadingIndent: Equatable, Hashable {
     
     case original
@@ -15424,6 +15585,30 @@ fileprivate struct FfiConverterOptionTypeReaderTextureChoice: FfiConverterRustBu
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeReaderTextureChoice.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeReadingHistoryPosition: FfiConverterRustBuffer {
+    typealias SwiftType = ReadingHistoryPosition?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeReadingHistoryPosition.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeReadingHistoryPosition.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -17142,34 +17327,22 @@ public func emptyReadingHistory() -> ReadingHistory  {
     )
 })
 }
-public func selectReadingHistory(history: ReadingHistory, id: String)throws  -> ReadingHistory  {
+public func selectReadingHistory(history: ReadingHistory, id: String, departure: ReadingHistoryPosition?)throws  -> ReadingHistory  {
     return try  FfiConverterTypeReadingHistory_lift(try rustCallWithError(FfiConverterTypeReaderError_lift) {
         uniffiCallStatus in
     uniffi_moonread_core_fn_func_select_reading_history(
         FfiConverterTypeReadingHistory_lower(history),
-        FfiConverterString.lower(id),uniffiCallStatus
+        FfiConverterString.lower(id),
+        FfiConverterOptionTypeReadingHistoryPosition.lower(departure),uniffiCallStatus
     )
 })
 }
-public func updateHistoryPosition(history: ReadingHistory, offsetUtf8: UInt64, title: String) -> ReadingHistory  {
+public func updateReadingHistory(history: ReadingHistory, event: ReadingHistoryEvent) -> ReadingHistory  {
     return try!  FfiConverterTypeReadingHistory_lift(try! rustCall() {
         uniffiCallStatus in
-    uniffi_moonread_core_fn_func_update_history_position(
+    uniffi_moonread_core_fn_func_update_reading_history(
         FfiConverterTypeReadingHistory_lower(history),
-        FfiConverterUInt64.lower(offsetUtf8),
-        FfiConverterString.lower(title),uniffiCallStatus
-    )
-})
-}
-public func visitReadingPosition(history: ReadingHistory, fromUtf8: UInt64, fromTitle: String, toUtf8: UInt64, toTitle: String) -> ReadingHistory  {
-    return try!  FfiConverterTypeReadingHistory_lift(try! rustCall() {
-        uniffiCallStatus in
-    uniffi_moonread_core_fn_func_visit_reading_position(
-        FfiConverterTypeReadingHistory_lower(history),
-        FfiConverterUInt64.lower(fromUtf8),
-        FfiConverterString.lower(fromTitle),
-        FfiConverterUInt64.lower(toUtf8),
-        FfiConverterString.lower(toTitle),uniffiCallStatus
+        FfiConverterTypeReadingHistoryEvent_lower(event),uniffiCallStatus
     )
 })
 }
@@ -17772,13 +17945,10 @@ private let initializationResult: InitializationResult = {
     if (uniffi_moonread_core_checksum_func_empty_reading_history() != 61077) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_moonread_core_checksum_func_select_reading_history() != 11445) {
+    if (uniffi_moonread_core_checksum_func_select_reading_history() != 60526) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_moonread_core_checksum_func_update_history_position() != 51951) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_moonread_core_checksum_func_visit_reading_position() != 51878) {
+    if (uniffi_moonread_core_checksum_func_update_reading_history() != 59674) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_moonread_core_checksum_func_chapter_text_counts() != 4582) {

@@ -76,6 +76,11 @@ enum ReaderBrowseState {
 }
 
 extension ReaderSession {
+    var visibleHistoryPosition: ReadingHistoryPosition? {
+        guard !showingCover else { return nil }
+        return .init(offsetUtf8: anchor, title: chapter?.title ?? book?.title ?? "")
+    }
+
     func browse(to start: UInt64, end: UInt64? = nil, placement: ReadingTargetPlacement = .context,
                 bottomObstruction: CGFloat = 0, restoring: ReadingViewport? = nil, historyID: String? = nil) {
         let target = ReaderReadingTarget(start: start, end: end, placement: placement,
@@ -91,8 +96,7 @@ extension ReaderSession {
         let firstPreview = browseOrigin == nil
         let origin = browseOrigin ?? anchor
         let leaving = anchor
-        let leavingTitle = chapter?.title ?? book?.title ?? ""
-        let leavingWasCover = showingCover
+        let departure = visibleHistoryPosition
         let originalViewport = browseOrigin == nil ? viewportAccess.capture() : browseViewport
         let visibleWindow = placement == .context && restoring == nil
             ? viewportAccess.controller?.visibleWindow(containing: start, end: end, bottomObstruction: bottomObstruction) : nil
@@ -111,11 +115,15 @@ extension ReaderSession {
                 guard currentNavigation(request) else { return }
                 let target = min(start, frame.snapshot.book.byteCount)
                 let heading = frame.chapter
-                if let historyID {
-                    history = try selectReadingHistory(history: updateHistoryPosition(history: history, offsetUtf8: leaving, title: leavingTitle), id: historyID)
-                } else if restoring == nil && !leavingWasCover && placement != .cover {
-                    history = visitReadingPosition(history: history, fromUtf8: leaving, fromTitle: leavingTitle,
-                                                   toUtf8: target, toTitle: heading?.title ?? book?.title ?? "")
+                if case .returnToPreview = intent {
+                    history = updateReadingHistory(history: history, event: .restore(fromUtf8: leaving, toUtf8: target))
+                } else if let historyID {
+                    history = try selectReadingHistory(history: history, id: historyID, departure: departure)
+                } else if placement == .cover {
+                    history = updateReadingHistory(history: history, event: .showCover)
+                } else if restoring == nil {
+                    history = updateReadingHistory(history: history, event: .jump(departure: departure,
+                        target: .init(offsetUtf8: target, title: heading?.title ?? book?.title ?? "")))
                 }
                 snapshot = frame.snapshot
                 windowTask?.cancel(); windowTask = nil
@@ -139,7 +147,7 @@ extension ReaderSession {
         toolsSession.send(.navigate(.returnToPreview(target)))
         let revision = navigationGeneration
         await navigationTask?.value
-        if !isLeaving, revision == navigationGeneration, !navigating, anchor == original { clearBrowse() }
+        if !isLeaving, revision == navigationGeneration, !navigating, anchor == original { finishBrowse() }
     }
 
     func continueReading() async {
@@ -149,7 +157,8 @@ extension ReaderSession {
         defer { finishNavigation(request) }
         do {
             guard try await adoptReadingPosition(position, bookID: id, request: request) else { return }
-            clearBrowse(); navigation = nil
+            if let position { expireSyncedContinuation(at: position) }
+            finishBrowse(); navigation = nil
         } catch { if currentNavigation(request) { self.error = ReaderMessages.error(error) } }
     }
 

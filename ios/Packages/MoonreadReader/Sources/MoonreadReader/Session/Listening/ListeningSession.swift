@@ -25,22 +25,51 @@ enum ListeningAdmission: Equatable {
 @MainActor @Observable final class ListeningSession {
     enum Phase { case idle, preparing, playing, paused }
     enum Following { case following, detached }
+
+    @MainActor
+    private final class SkipRequests {
+        var directions: [ReadingDirection]
+        private(set) var lastTap: ContinuousClock.Instant = .now
+
+        init(_ direction: ReadingDirection) {
+            directions = [direction]
+        }
+
+        func append(_ direction: ReadingDirection) {
+            directions.append(direction)
+            lastTap = .now
+        }
+    }
+
+    private enum SkipState {
+        case ready(boundary: ReadingDirection?)
+        case resolving(requests: SkipRequests, task: Task<Void, Never>, previousBoundary: ReadingDirection?)
+
+        var isResolving: Bool {
+            if case .resolving = self { return true }
+            return false
+        }
+    }
+
+    static let timerOptions = [0, 15, 30, 60]
+    private static let timerKey = "Moonread.listening.timerMinutes"
     private(set) var following = Following.following
     private(set) var phase = Phase.idle
     private(set) var notice: String?
     private(set) var title = ""
     private(set) var chapter = ""
     private(set) var currentChapter: ChapterInfo?
-    private(set) var previewing = false
+    private var previewID: UUID?
     private(set) var ownsPosition = false
     private(set) var cursor: ListeningCursor?
     private(set) var rate: Float
     private(set) var voiceID: String?
     private(set) var voiceLanguage: String?
     private(set) var timerMinutes = 0
-    private(set) var deadline: Date?
+    private(set) var timerDeadline: Date?
     var running: Bool { phase == .playing || phase == .preparing }
     var active: Bool { phase != .idle }
+    var previewing: Bool { previewID != nil }
     var voice: AVSpeechSynthesisVoice? { voiceID.flatMap(AVSpeechSynthesisVoice.init(identifier:)) }
     static var voices: [AVSpeechSynthesisVoice] { AVSpeechSynthesisVoice.speechVoices().filter { !$0.voiceTraits.contains(.isPersonalVoice) } }
     private var permission: ListeningAdmission {
@@ -48,7 +77,8 @@ enum ListeningAdmission: Equatable {
     }
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let context: () -> ListeningContext?
-    @ObservationIgnored private let read: (ListeningContext, UInt64, Bool) async throws -> ListeningRead
+    @ObservationIgnored private let read: (ListeningContext, UInt64, ListeningStart) async throws -> ListeningRead
+    @ObservationIgnored private let adjacent: (ListeningContext, ReadingDirection, SpeechSegment) async throws -> ListeningRead
     @ObservationIgnored private let position: (UInt64) -> Void
     @ObservationIgnored private let cursorChanged: () -> Void
     @ObservationIgnored private let ended: (UInt64, Bool) -> Void
@@ -63,6 +93,8 @@ enum ListeningAdmission: Equatable {
     @ObservationIgnored private var source: ListeningContext?
     @ObservationIgnored private var generation: UInt64 = 0
     @ObservationIgnored private var queue: [SpeechSegment] = []
+    private var currentSegment: SpeechSegment?
+    private var skipState = SkipState.ready(boundary: nil)
     private(set) var safeOffset: UInt64?
     @ObservationIgnored private var publishedOffset: UInt64?
     @ObservationIgnored private var nextOffset: UInt64 = 0
@@ -70,13 +102,15 @@ enum ListeningAdmission: Equatable {
     @ObservationIgnored private var preparation: Task<Void, Never>?
     @ObservationIgnored private var timer: Task<Void, Never>?
     @ObservationIgnored private var lastCheckpoint: TimeInterval = 0
-    @ObservationIgnored private var previewID: UUID?
     @ObservationIgnored private var artwork: UIImage?
     @ObservationIgnored private var coverTask: Task<Void, Never>?
 
     init(defaults: UserDefaults = .standard,
          context: @escaping () -> ListeningContext?,
-         read: @escaping (ListeningContext, UInt64, Bool) async throws -> ListeningRead,
+         read: @escaping (ListeningContext, UInt64, ListeningStart) async throws -> ListeningRead,
+         adjacent: @escaping (ListeningContext, ReadingDirection, SpeechSegment) async throws -> ListeningRead = { _, _, _ in
+             ListeningRead(segment: nil, atEnd: true)
+         },
          position: @escaping (UInt64) -> Void, flush: @escaping () -> Void,
          readabilityChanged: @escaping () -> Void, admission: @escaping () -> ListeningAdmission,
          willStart: @escaping () -> Void = {},
@@ -84,10 +118,12 @@ enum ListeningAdmission: Equatable {
          cursorChanged: @escaping () -> Void = {}, ended: @escaping (UInt64, Bool) -> Void = { _,_ in },
          voiceAvailable: @escaping (String) -> Bool = { id in ListeningSession.voices.contains { $0.identifier == id } },
          audio: @escaping () -> any ListeningAudio = { SystemListeningAudio() }) {
-        self.defaults = defaults; self.context = context; self.read = read
+        self.defaults = defaults; self.context = context; self.read = read; self.adjacent = adjacent
         self.position = position; self.flush = flush; self.readabilityChanged = readabilityChanged; self.admission = admission; self.command = command
         self.cursorChanged = cursorChanged; self.ended = ended
         makeAudio = audio; self.voiceAvailable = voiceAvailable; self.willStart = willStart
+        let storedTimer = defaults.integer(forKey: Self.timerKey)
+        if Self.timerOptions.contains(storedTimer) { timerMinutes = storedTimer }
         let stored = defaults.object(forKey: "Moonread.listening.rate") as? NSNumber
         rate = min(AVSpeechUtteranceMaximumSpeechRate, max(AVSpeechUtteranceMinimumSpeechRate, stored?.floatValue ?? AVSpeechUtteranceDefaultSpeechRate))
         voiceID = defaults.string(forKey: "Moonread.listening.voice")
@@ -105,8 +141,11 @@ enum ListeningAdmission: Equatable {
     private var audio: any ListeningAudio {
         if let native { return native }
         let value = makeAudio()
-        value.event = { [weak self] in self?.received($0) }
         native = value
+        value.event = { [weak self, weak value] event in
+            guard let self, let value, native === value else { return }
+            received(event)
+        }
         return value
     }
     #if DEBUG
@@ -123,39 +162,44 @@ enum ListeningAdmission: Equatable {
     }
     #endif
 
-    func start() {
-        guard !running else { return }
+    @discardableResult
+    func start(fromSelection selection: UInt64? = nil) -> Bool {
+        guard !running || selection != nil else { return false }
         guard let voiceID, voiceAvailable(voiceID) else {
-            notice = String(localized: "声音不可用，请重新选择系统声音。"); return
+            notice = String(localized: "声音不可用，请重新选择系统声音。"); return false
         }
-        guard permission == .allowed else { notice = String(localized: "请先关闭当前操作再继续听书。"); return }
+        guard permission == .allowed else { notice = String(localized: "请先关闭当前操作再继续听书。"); return false }
+        if skipState.isResolving, selection == nil {
+            phase = .preparing; readabilityChanged()
+            return true
+        }
         willStart()
-        guard let context = context() else { notice = String(localized: "这部分正文还未准备好"); return }
+        guard let context = context() else { notice = String(localized: "这部分正文还未准备好"); return false }
         let beginning = phase == .idle || !ownsPosition
         cancelQueue(); native?.silence()
         source = context; title = context.title
         if beginning { chapter = context.chapter }
-        cursor = nil
+        cursor = nil; currentSegment = nil
         let offset = beginning ? context.offset : (safeOffset ?? context.offset)
-        safeOffset = offset; publishedOffset = nil; nextOffset = offset; endOfText = false
-        if beginning { following = .following }
-        ownsPosition = true; notice = nil; phase = .preparing; previewing = false; previewID = nil
-        if beginning { deadline = timerMinutes == 0 ? nil : Date().addingTimeInterval(Double(timerMinutes) * 60) }
+        safeOffset = offset; publishedOffset = nil; nextOffset = selection ?? offset; endOfText = false
+        if beginning || selection != nil { following = .following }
+        ownsPosition = true; notice = nil; phase = .preparing; previewID = nil
+        if beginning { timerDeadline = timerMinutes == 0 ? nil : Date().addingTimeInterval(Double(timerMinutes) * 60) }
         readabilityChanged()
         beginTimer()
-        prepare(paragraphStart: beginning)
+        prepare(start: selection != nil ? .sentence : (beginning ? .paragraph : .exact))
+        return true
     }
-    private func prepare(paragraphStart: Bool = false) {
-        guard preparation == nil, running, let source, !endOfText, queue.count < 2 else { return }
+    private func prepare(start: ListeningStart = .exact) {
+        guard preparation == nil, !skipState.isResolving, running, let source, !endOfText, queue.count < 2 else { return }
         let generation = generation
         preparation = Task { [weak self] in
             guard let self else { return }
-            var first = paragraphStart
+            var start = start
             do {
                 while running, queue.count < 2, !endOfText {
-                    let result = try await read(source, nextOffset, first)
+                    let result = try await read(source, nextOffset, start)
                     guard self.generation == generation, !Task.isCancelled, running else { return }
-                    first = false
                     guard let segment = result.segment else {
                         endOfText = result.atEnd
                         if queue.isEmpty {
@@ -167,25 +211,136 @@ enum ListeningAdmission: Equatable {
                     if let expected = source.readingKey, let actual = segment.readingKey, expected != actual {
                         end(message: String(localized: "正文已变化，请重新打开小说。"), savePosition: false); return
                     }
-                    guard segment.end > nextOffset || paragraphStart else {
+                    guard segment.end > nextOffset || start != .exact else {
                         pause(message: String(localized: "这部分正文还未准备好")); return
                     }
-                    if queue.isEmpty {
-                        try audio.activate()
-                        phase = .playing; readabilityChanged(); publishMedia()
-                    }
-                    nextOffset = segment.end; queue.append(segment)
-                    audio.speak(id: segment.id, text: segment.text.text, voice: voiceID!, rate: rate)
+                    start = .exact
+                    try await enqueue(segment, generation: generation)
+                    guard self.generation == generation, !Task.isCancelled else { return }
                 }
-            } catch is CancellationError { }
+            } catch is CancellationError {
+                if self.generation == generation { pause() }
+            }
             catch { if self.generation == generation { pause(message: ReaderMessages.error(error)) } }
             if self.generation == generation { preparation = nil }
         }
     }
+    private func enqueue(_ segment: SpeechSegment, generation: UInt64) async throws {
+        guard self.generation == generation, !Task.isCancelled, running else { throw CancellationError() }
+        let audio = self.audio
+        if queue.isEmpty {
+            try await audio.activate()
+            guard self.generation == generation, !Task.isCancelled, native === audio, running else {
+                throw CancellationError()
+            }
+            sourceChanged()
+            guard self.generation == generation else { throw CancellationError() }
+            if let timerDeadline, Date() >= timerDeadline {
+                end(message: String(localized: "定时已结束"))
+                throw CancellationError()
+            }
+            if case .blocked = permission {
+                pause()
+                throw CancellationError()
+            }
+            currentSegment = segment; skipState = .ready(boundary: nil)
+            phase = .playing; readabilityChanged(); publishMedia()
+        }
+        nextOffset = segment.end; queue.append(segment)
+        audio.speak(id: segment.id, text: segment.text.text, voice: voiceID!, rate: rate)
+    }
+
+    func canSkip(_ direction: ReadingDirection) -> Bool {
+        guard active, ownsPosition, let currentSegment, permission == .allowed else { return false }
+        switch skipState {
+        case .resolving:
+            return true
+        case .ready(let boundary):
+            guard boundary != direction else { return false }
+            return direction == .backward ? !currentSegment.atBookStart && currentSegment.start > 0 : !currentSegment.atBookEnd
+        }
+    }
+
+    func skip(_ direction: ReadingDirection) {
+        guard canSkip(direction), let source, let segment = currentSegment else { return }
+        let previousBoundary: ReadingDirection?
+        switch skipState {
+        case .resolving(let requests, _, _):
+            requests.append(direction)
+            return
+        case .ready(let boundary):
+            previousBoundary = boundary
+        }
+
+        cancelQueue()
+        native?.discardUtterances()
+        let requests = SkipRequests(direction)
+        let generation = generation
+        let task = Task { [weak self] in
+            guard let self else { return }
+            var target = segment
+            var changed = false
+            var unavailable = false
+            var boundary: ReadingDirection?
+            do {
+                while true {
+                    if requests.directions.isEmpty {
+                        // A short quiet interval keeps a burst of taps from
+                        // briefly speaking intermediate targets.
+                        let skipQuietUntil = requests.lastTap.advanced(by: .milliseconds(160))
+                        if skipQuietUntil > .now {
+                            try await Task.sleep(until: skipQuietUntil, clock: .continuous)
+                            guard self.generation == generation, !Task.isCancelled else { return }
+                            continue
+                        }
+                        break
+                    }
+                    let direction = requests.directions.removeFirst()
+                    let result = try await adjacent(source, direction, target)
+                    guard self.generation == generation, !Task.isCancelled else { return }
+                    if case .blocked = permission { pause(); return }
+                    unavailable = result.segment == nil && !result.atEnd
+                    boundary = result.atEnd ? direction : nil
+                    guard let next = result.segment else { continue }
+                    if let expected = source.readingKey, let actual = next.readingKey, expected != actual {
+                        end(message: String(localized: "正文已变化，请重新打开小说。"), savePosition: false)
+                        return
+                    }
+                    target = next
+                    changed = true
+                }
+                if case .blocked = permission { pause(); return }
+                if let timerDeadline, Date() >= timerDeadline { end(message: String(localized: "定时已结束")); return }
+                skipState = .ready(boundary: previousBoundary)
+                notice = nil
+                if changed { present(target) }
+                if unavailable {
+                    if running { pause(message: String(localized: "这部分正文还未准备好")) }
+                    else { notice = String(localized: "这部分正文还未准备好") }
+                    return
+                }
+                if running {
+                    if changed {
+                        try await enqueue(target, generation: generation)
+                        guard self.generation == generation, !Task.isCancelled else { return }
+                    }
+                    else { nextOffset = safeOffset ?? target.start }
+                    prepare()
+                }
+                skipState = .ready(boundary: boundary)
+            } catch is CancellationError {
+                if self.generation == generation { pause() }
+            } catch {
+                if self.generation == generation { pause(message: ReaderMessages.error(error)) }
+            }
+        }
+        skipState = .resolving(requests: requests, task: task, previousBoundary: previousBoundary)
+    }
+
     func pause(message: String? = nil, savePosition: Bool = true) {
-        guard running || previewing else { if let message { notice = message }; return }
+        guard running || previewing || skipState.isResolving else { if let message { notice = message }; return }
         if savePosition { checkpoint() }
-        cancelQueue(); native?.silence(); previewID = nil; previewing = false
+        cancelQueue(); native?.silence(); previewID = nil
         if active { phase = .paused }
         if let message { notice = message }
         publishMedia(); readabilityChanged()
@@ -195,8 +350,12 @@ enum ListeningAdmission: Equatable {
         guard active || previewing || native != nil || (!savePosition && ownsPosition) else { return }
         if savePosition { checkpoint() }
         else { ownsPosition = false; safeOffset = nil; publishedOffset = nil }
-        cancelQueue(); native?.finish(); native = nil
-        phase = .idle; cursor = nil; previewID = nil; previewing = false; deadline = nil
+        cancelQueue()
+        let endingAudio = native
+        native = nil
+        endingAudio?.event = nil
+        endingAudio?.finish()
+        phase = .idle; cursor = nil; currentSegment = nil; skipState = .ready(boundary: nil); previewID = nil; timerDeadline = nil
         timer?.cancel(); timer = nil
         notice = message
         if savePosition, let safeOffset { ended(safeOffset, returnToText) }
@@ -236,22 +395,43 @@ enum ListeningAdmission: Equatable {
         defaults.set(voiceID, forKey: "Moonread.listening.voice"); defaults.set(voiceLanguage, forKey: "Moonread.listening.language")
     }
     func setTimer(_ minutes: Int) {
-        guard [0, 15, 30, 60].contains(minutes) else { return }
+        guard Self.timerOptions.contains(minutes) else { return }
         timerMinutes = minutes
-        deadline = active && minutes != 0 ? Date().addingTimeInterval(Double(minutes) * 60) : nil
+        defaults.set(minutes, forKey: Self.timerKey)
+        timerDeadline = active && minutes != 0 ? Date().addingTimeInterval(Double(minutes) * 60) : nil
     }
     func preview(_ voice: AVSpeechSynthesisVoice) {
         pause()
-        do {
-            try audio.activate()
-            let id = UUID(); previewID = id; previewing = true
-            // Original UI copy, never novel text. Same synthesizer and rate.
-            audio.speak(id: id, text: String(localized: "你好，欢迎使用月读。愿每一个故事，都陪你度过一段好时光。"), voice: voice.identifier, rate: rate)
-        } catch { notice = ReaderMessages.error(error) }
+        let id = UUID(), generation = generation, identifier = voice.identifier
+        previewID = id
+        preparation = Task { [weak self] in
+            guard let self, self.generation == generation, previewID == id, !Task.isCancelled else { return }
+            defer { if self.generation == generation { preparation = nil } }
+            let audio = self.audio
+            do {
+                try await audio.activate()
+                guard self.generation == generation, previewID == id, !Task.isCancelled, native === audio else { return }
+                if let timerDeadline, Date() >= timerDeadline {
+                    end(message: String(localized: "定时已结束"))
+                    return
+                }
+                // Original UI copy, never novel text. Same synthesizer and rate.
+                audio.speak(id: id, text: String(localized: "你好，欢迎使用月读。愿每一个故事，都陪你度过一段好时光。"), voice: identifier, rate: rate)
+            } catch {
+                guard self.generation == generation, previewID == id else { return }
+                previewID = nil
+                if !(error is CancellationError) { notice = ReaderMessages.error(error) }
+            }
+        }
     }
     func stopPreview() { if previewing { pause() } }
     private func cancelQueue() {
         generation &+= 1; preparation?.cancel(); preparation = nil; queue.removeAll()
+        if case .resolving(_, let task, let previousBoundary) = skipState {
+            task.cancel()
+            skipState = .ready(boundary: previousBoundary)
+        }
+        endOfText = false
     }
     private func checkpoint() {
         guard ownsPosition, let safeOffset, publishedOffset != safeOffset else { return }
@@ -268,7 +448,7 @@ enum ListeningAdmission: Equatable {
         }
     }
     func tick(now: Date = Date(), uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) {
-        if let deadline, now >= deadline { end(message: String(localized: "定时已结束")); return }
+        if let timerDeadline, now >= timerDeadline { end(message: String(localized: "定时已结束")); return }
         sourceChanged()
         checkPresentation()
         if running, uptime - lastCheckpoint >= 5 {
@@ -276,7 +456,7 @@ enum ListeningAdmission: Equatable {
         }
     }
     func checkPresentation() {
-        if running, case .blocked(let reason) = permission {
+        if (running || skipState.isResolving), case .blocked(let reason) = permission {
             ReaderSceneDiagnostics.record("listening.pause", opening: nil, fields: ["reason": reason.rawValue])
             pause()
         }
@@ -292,6 +472,17 @@ enum ListeningAdmission: Equatable {
     private func publishMedia() {
         guard active else { return }
         native?.publish(ListeningMetadata(title: title, chapter: chapter, artwork: artwork), playing: phase == .playing)
+    }
+    private func present(_ segment: SpeechSegment) {
+        currentSegment = segment
+        safeOffset = segment.start
+        currentChapter = segment.chapter
+        if let chapter = segment.chapter { updateChapter(chapter.title) }
+        let length = segment.text.text.first?.utf16.count ?? 0
+        if let unit = segment.sourceRange(NSRange(location: 0, length: length)) {
+            cursor = ListeningCursor(sentence: SourceSpan(startUtf8: segment.start, endUtf8: segment.end), unit: unit)
+            cursorChanged()
+        }
     }
     func updateChapter(_ value: String) {
         guard chapter != value else { return }
@@ -315,7 +506,7 @@ enum ListeningAdmission: Equatable {
         }
     }
     private func received(_ event: ListeningAudioEvent) {
-        if let deadline, Date() >= deadline { end(message: String(localized: "定时已结束")); return }
+        if let timerDeadline, Date() >= timerDeadline { end(message: String(localized: "定时已结束")); return }
         switch event {
         case .command(let command):
             guard active else { return }
@@ -325,19 +516,12 @@ enum ListeningAdmission: Equatable {
         case .routeLost: pause(message: String(localized: "音频设备已断开，点继续恢复。"))
         case .reset: pause(message: String(localized: "音频服务已重置，点继续重试。"))
         case .finished(let id) where id == previewID:
-            previewID = nil; previewing = false; native?.silence()
+            previewID = nil; native?.silence()
         case .cancelled(let id) where id == previewID:
-            previewID = nil; previewing = false
+            previewID = nil
         case .began(let id):
             guard running, let segment = queue.first, segment.id == id else { return }
-            safeOffset = segment.start
-            currentChapter = segment.chapter
-            if let chapter = segment.chapter { updateChapter(chapter.title) }
-            let length = segment.text.text.first?.utf16.count ?? 0
-            if let unit = segment.sourceRange(NSRange(location: 0, length: length)) {
-                cursor = ListeningCursor(sentence: SourceSpan(startUtf8: segment.start, endUtf8: segment.end), unit: unit)
-                cursorChanged()
-            }
+            present(segment); skipState = .ready(boundary: nil)
         case .range(let id, let range):
             guard running, let segment = queue.first, segment.id == id, let unit = segment.sourceRange(range) else { return }
             cursor = ListeningCursor(sentence: SourceSpan(startUtf8: segment.start, endUtf8: segment.end), unit: unit)
@@ -347,6 +531,7 @@ enum ListeningAdmission: Equatable {
             guard running, let segment = queue.first, segment.id == id else { return }
             if queue.count > 1 || !endOfText { safeOffset = segment.end }
             queue.removeFirst()
+            if let next = queue.first { currentSegment = next; skipState = .ready(boundary: nil) }
             if queue.isEmpty && endOfText { end(message: String(localized: "已到书末")) }
             else { prepare() }
         case .cancelled(let id):
