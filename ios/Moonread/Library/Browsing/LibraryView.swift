@@ -20,7 +20,7 @@ struct LibraryView: View {
             load: {
                 if recentUse == nil { recentUse = model.recentReading.use(limit: RecentReadingStore.homeLimit) }
                 await model.load()
-            }, refresh: { await model.refresh(showIndicator: false, userInitiated: true) },
+            }, refresh: { await model.pullToRefresh() },
             retryRecent: { model.recentReading.retry() },
             importNovels: { model.chooseFiles(.novels(LibraryLocation(shelfID: "builtin"))) },
             addShelf: { model.chooseFiles(.folder(nil)) }

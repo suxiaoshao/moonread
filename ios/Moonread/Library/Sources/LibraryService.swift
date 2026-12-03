@@ -392,14 +392,24 @@ extension ShelfSourceCoordinator {
             let shelf = try core.libraryShelf(id), root = try resolveShelf(shelf, index: core)
             let cloudItems = shelf.builtin && root == cloudLibraryRoot ? cloudDocumentItems : []
             let lane = BlockingWork.serial("moonread.library-scan", qos: .userInitiated)
-            let items = try await Task.detached(executorPreference: lane, priority: .userInitiated) { [self] in
+            let access = ProtectedFileAccess()
+            let scan = Task.detached(executorPreference: lane, priority: .userInitiated) { [self] in
+                try Task.checkCancellation()
                 #if DEBUG
                     if launchEnvironment.has(.slowScan) {
                         try await Task.sleep(for: .seconds(6))
                     }
                 #endif
-                return try scanLibraryDirectory(root, cloudItems: cloudItems)
-            }.value
+                return try scanLibraryDirectory(root, cloudItems: cloudItems, access: access)
+            }
+            let items = try await withTaskCancellationHandler {
+                let result = await scan.result
+                try Task.checkCancellation()
+                return try result.get()
+            } onCancel: {
+                scan.cancel()
+                access.cancel()
+            }
             try await fileMutations.acquireCancellable()
             defer { fileMutations.release() }
             try Task.checkCancellation()
@@ -488,11 +498,13 @@ extension ShelfSourceCoordinator {
         await reads.facade.service?.restoration.requestSchedule()
     }
 
-    nonisolated private func scanLibraryDirectory(_ root: URL, cloudItems: [CloudDocumentItem] = []) throws -> LibraryScanSnapshot {
-        let access = root.startAccessingSecurityScopedResource()
-        defer { if access { root.stopAccessingSecurityScopedResource() } }
+    nonisolated private func scanLibraryDirectory(
+        _ root: URL, cloudItems: [CloudDocumentItem] = [], access: ProtectedFileAccess = ProtectedFileAccess()
+    ) throws -> LibraryScanSnapshot {
+        let scoped = root.startAccessingSecurityScopedResource()
+        defer { if scoped { root.stopAccessingSecurityScopedResource() } }
         if let libraryScan { return try LibraryScanSnapshot(items: libraryScan(root, cloudItems)) }
-        return try LibraryFileOperations.read(root) { directory in try Self.libraryDirectoryScan(directory, cloudItems: cloudItems) }
+        return try access.read(at: root) { directory in try Self.libraryDirectoryScan(directory, cloudItems: cloudItems) }
     }
 
     /// The caller already holds a coordination claim (handoff publication).
@@ -503,6 +515,7 @@ extension ShelfSourceCoordinator {
         return scan.items
     }
     nonisolated static func libraryDirectoryScan(_ directory: URL, cloudItems: [CloudDocumentItem] = []) throws -> LibraryScanSnapshot {
+        try Task.checkCancellation()
         // FileManager can enumerate /private/var paths even when the
         // coordinated root uses /var. Compare the same filesystem spelling.
         let directory = directory.resolvingSymlinksInPath()
@@ -534,6 +547,7 @@ extension ShelfSourceCoordinator {
         var staleCloudPaths = Set<Data>()
         var unknownCloudPaths = Set<Data>()
         for case let file as URL in enumerator {
+            try Task.checkCancellation()
             let value: URLResourceValues
             do { value = try file.resourceValues(forKeys: keys) } catch {
                 record(file, error)
@@ -563,6 +577,7 @@ extension ShelfSourceCoordinator {
         }
         var paths = Set(result.map(\.relativePath))
         for item in cloudItems {
+            try Task.checkCancellation()
             let path = item.url.resolvingSymlinksInPath().path
             guard path.hasPrefix(prefix) else { continue }
             let relative = String(path.dropFirst(prefix.count))

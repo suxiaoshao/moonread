@@ -14,7 +14,7 @@ struct LibraryManagementView: View {
             automaticIndex: Binding(get: { model.fullIndex.automatic }, set: { model.fullIndex.automatic = $0 }),
             shelves: model.shelves, references: model.shelfRecovery.references,
             loading: loadingRequest, immediate: model.explicitRefresh, processingFiles: model.processingFiles,
-            refresh: { await model.refresh(showIndicator: false, userInitiated: true) },
+            refresh: { await model.pullToRefresh() },
             add: { model.chooseFiles(.folder(nil)) }, remove: { model.removingShelf = $0 },
             open: { model.shell.path.append(.folder(LibraryLocation(shelfID: $0.id))) }
         ) { reference in

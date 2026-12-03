@@ -66,11 +66,31 @@ actor EncodingRestartProbe {
 
 actor LibraryRefreshProbe {
     private(set) var passes = 0
-    let gate: SourceReadinessGate
-    init(gate: SourceReadinessGate) { self.gate = gate }
-    func refresh() async {
+    private(set) var cancellations = 0
+    private(set) var peakConcurrentPasses = 0
+    private var activePasses = 0
+    let started: [XCTestExpectation]
+    let releases: [AsyncStream<Void>]
+
+    init(started: [XCTestExpectation], releases: [AsyncStream<Void>]) {
+        self.started = started
+        self.releases = releases
+    }
+
+    func refresh() async throws {
+        let pass = passes
         passes += 1
-        if passes == 1 { await gate.wait() }
+        activePasses += 1
+        defer { activePasses -= 1 }
+        peakConcurrentPasses = max(peakConcurrentPasses, activePasses)
+        if releases.indices.contains(pass) {
+            started[pass].fulfill()
+            for await _ in releases[pass] {}
+        }
+        if Task.isCancelled {
+            cancellations += 1
+            throw CancellationError()
+        }
     }
 }
 
