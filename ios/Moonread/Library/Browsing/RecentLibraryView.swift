@@ -17,6 +17,7 @@ struct RecentLibraryView: View {
                 model: model, host: .main, sections: sections,
                 hasTopAccessory: hasTopAccessory, onRefresh: onRefresh)
         }
+        .modifier(PageLoadingOverlay(request: model.recentOpening.request, hasContent: true, label: "正在准备正文"))
     }
 }
 
@@ -59,7 +60,7 @@ private struct RecentBookRow: View {
         .accessibilityHidden(true)
         .background {
             LibraryCoverButton(entry: entry, size: Self.coverSize, detail: Text("\(chapter), \(progress)")) {
-                model.open(entry)
+                model.openRecent(entry)
             } cover: {
                 label.cover(compact: true)
                     .frame(width: Self.coverSize.width, height: Self.coverSize.height)
@@ -102,7 +103,7 @@ struct RecentBookItem: View {
             .accessibilityHidden(true)
             .background {
                 LibraryCoverButton(entry: entry, detail: Self.progress(entry)) {
-                    model.open(entry)
+                    model.openRecent(entry)
                 } cover: {
                     LibraryItemLabel(entry: entry, theme: theme).cover(compact: false)
                         .aspectRatio(0.7, contentMode: .fit)

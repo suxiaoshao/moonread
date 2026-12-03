@@ -19,7 +19,6 @@ final class ColdLaunchReading {
     private var pending: Record?
     private var task: Task<Void, Never>?
     private var openingID: UUID?
-    private var preparedSource: ReadingLease?
     private var currentReader: (id: UUID, source: ReaderResumeSource)?
     private var lifecycleNotifications: [AnyCancellable] = []
 
@@ -81,7 +80,6 @@ final class ColdLaunchReading {
         pending = nil
         task?.cancel()
         task = nil
-        preparedSource = nil
         if let openingID {
             self.openingID = nil
             library.shell.removeReaderDestination(openingID)
@@ -100,16 +98,10 @@ final class ColdLaunchReading {
                 guard !Task.isCancelled, canOpen(in: library) else { return }
                 let request = OpeningRequest(target: .source(entry.source), expectedContentSHA: record.source.sha)
                 openingID = request.id
-                preparedSource = lease
+                library.shell.prepareReaderDestination(request.id, lease: lease)
                 library.shell.libraryPath = [.reader(request)]
             } catch { /* The home screen remains the destination. */  }
         }
-    }
-
-    func takeSource(for id: UUID?) -> ReadingLease? {
-        guard let id, id == openingID else { return nil }
-        defer { preparedSource = nil }
-        return preparedSource
     }
 
     func openingFailed(_ id: UUID, in library: LibraryModel) {

@@ -13,6 +13,20 @@ import XCTest
 @testable import MoonreadReader
 
 final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
+    func testPreparationActionsDistinguishEncodingAndChangedSources() {
+        func actions(_ failure: any Error, hasReading: Bool = true, sourceAvailable: Bool = true) -> ReaderPreparationActions {
+            ReaderPreparationActions(failure: failure, hasReading: hasReading, sourceAvailable: sourceAvailable)
+        }
+        XCTAssertEqual(actions(DataError.sourceChanged).retry, .reopen)
+        XCTAssertFalse(actions(DataError.sourceChanged).offersEncoding)
+        XCTAssertEqual(actions(ReaderError.SourceChanged, hasReading: false).retry, .open)
+        XCTAssertTrue(actions(ReaderError.Decode(message: "fixture")).offersEncoding)
+        XCTAssertTrue(actions(ReaderError.BinaryContent).offersEncoding)
+        XCTAssertFalse(actions(ReaderError.BinaryContent, sourceAvailable: false).offersEncoding)
+        XCTAssertFalse(actions(ReaderError.Paused).offersEncoding)
+        XCTAssertFalse(actions(ReaderError.EmptyBook).offersEncoding)
+    }
+
     func testHistoryExcerptsDistinguishNearbyOffsetsAndSkipHeading() {
         let heading = "第一章 合成\n"
         let first = "雨水打在窗上。\n"
@@ -342,11 +356,11 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
         let firstPath = model.shell.path
         model.open(first)
         XCTAssertEqual(model.shell.path, firstPath, "A repeat tap must not push another reader")
-        model.open(next, expectedContentSHA: book.fixtureSHA256)
+        model.open(next)
         XCTAssertEqual(model.shell.path.count, 1, "A later tap must replace the in-flight destination")
         guard case .reader(let opening) = model.shell.path.last else { return XCTFail("Reader route was not submitted synchronously") }
         XCTAssertEqual(opening.target, .source(next.source))
-        XCTAssertEqual(opening.expectedContentSHA, book.fixtureSHA256)
+        XCTAssertNil(opening.expectedContentSHA)
 
         let entered = expectation(description: "source requested by the destination")
         let gate = SourceReadinessGate(entered: entered)

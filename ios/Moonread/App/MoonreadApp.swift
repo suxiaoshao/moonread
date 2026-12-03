@@ -150,6 +150,7 @@ struct MoonreadApp: App {
             } catch is CancellationError {} catch { startup = .failed(ReaderMessages.error(error)) }
         }
         .onOpenURL { url in
+            library.cancelRecentOpening()
             library.coldLaunchReading.cancel(in: library)
             if url.scheme == "moonread" {
                 do { deliverSystemRequest(try SystemReadingRequest(url: url)) } catch { library.error = ReaderMessages.error(error) }
@@ -166,7 +167,10 @@ struct MoonreadApp: App {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { library.coldLaunchReading.cancel(in: library) }
+            if phase == .background {
+                library.cancelRecentOpening()
+                library.coldLaunchReading.cancel(in: library)
+            }
         }
     }
 
@@ -528,7 +532,11 @@ private struct MoonreadRoot: View {
                 .environment(\.moonreadReduceMotion, reduceMotion)
                 .environment(\.readerTheme, readerTheme)
                 .task(id: library.savedFilters.revision) { await library.savedFilters.load() }
-                .onChange(of: library.shell.libraryPath) { _, _ in library.returnedToLibrary() }
+                .onChange(of: library.shell.libraryPath) { _, _ in
+                    library.cancelRecentOpening()
+                    library.returnedToLibrary()
+                }
+                .onChange(of: library.shell.selectedTab) { _, _ in library.cancelRecentOpening() }
                 .onReceive(NotificationCenter.default.publisher(for: .libraryFilesChanged).receive(on: DispatchQueue.main)) { _ in
                     library.retryPendingCloudDiscovery()
                     library.scheduleRefresh()

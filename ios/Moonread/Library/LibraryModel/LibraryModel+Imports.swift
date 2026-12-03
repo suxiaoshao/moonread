@@ -74,6 +74,7 @@ extension LibraryModel {
             }
             if !scan.errors.isEmpty { error = scan.errors.joined(separator: "\n") }
             guard !files.isEmpty else { return }
+            cancelRecentOpening()
             coldLaunchReading.cancel(in: self)
             enqueuedSharedBatches.formUnion(batches.map(\.directory))
             shell.selectedTab = .library

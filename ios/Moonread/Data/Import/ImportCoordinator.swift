@@ -419,7 +419,7 @@ actor ImportCoordinator {
         var descriptor = try relocatedImportSource(source)
         let raw = try await SourceDecodingRead().read(bookmark: descriptor.rootBookmark, relativePath: descriptor.relativePath)
         try scope.validate(admission)
-        let decoding = try await prepareSourceDecoding(raw: raw, selection: encoding ?? "auto")
+        let decoding = try await prepareSourceDecoding(raw: raw, selection: encoding)
         try Task.checkCancellation()
         return try withSourceAdmission {
             guard !scope.changing else { throw CancellationError() }

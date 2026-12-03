@@ -58,6 +58,7 @@ struct LibraryView: View {
                 }
             #endif
         }
+        .modifier(PageLoadingOverlay(request: model.recentOpening.request, hasContent: true, label: "正在准备正文"))
     }
 
     private var loading: UUID? {

@@ -247,7 +247,7 @@ enum ReaderListeningPanelTransition {
         case .encode(let encoding):
             tools.stopSearch()
             publish(.reading(.hidden))
-            reader?.restart(encoding: encoding)
+            reader?.restart(encoding: encoding ?? "auto")
         case .navigate(let intent):
             requestNavigation(intent)
         case .manualInteraction:

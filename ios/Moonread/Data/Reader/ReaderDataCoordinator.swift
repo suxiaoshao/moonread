@@ -293,6 +293,15 @@ actor ReaderDataCoordinator: ReaderDataAccess {
         }
     }
 
+    func prepareContinuation(
+        _ file: SourceFile, expectedSHA: String, progress: (@Sendable (Double?) -> Void)? = nil
+    ) async throws -> ReadingLease {
+        try await facade.requireService().withForegroundOpening {
+            let admission = try await self.reads.admission(requiresUsers: false)
+            return try await self.prepareMatchingSource(file, expectedSHA: expectedSHA, admission: admission, progress: progress)
+        }
+    }
+
     private func readColdLaunchSource(_ record: ColdLaunchReading.Record) async throws -> (LibraryEntry, ReadingLease) {
         let admission = try await reads.admission(requiresUsers: false)
         let index = admission.index
@@ -303,16 +312,31 @@ actor ReaderDataCoordinator: ReaderDataAccess {
         guard let entry = sources.first(where: { $0.entry.id == record.source.fileID && !$0.reconnect })?.entry,
             scope.allowsColdLaunch(admission)
         else { throw ReaderError.NotFound }
-        let lease = try await importer.readSourceForOpening(
-            entry.source, trackReadingSource: true, progress: nil, currentCopyOnly: true)
-        try await waitForImportFinish(lease.id)
-        let snapshot = try await snapshot(lease.id)
-        guard snapshot.preparation.isComplete, snapshot.readablePrefix == .readable,
-            snapshot.book.readingKey.formalSHA256 == record.source.sha,
-            lease.writeAdmission == index.lease,
-            scope.allowsColdLaunch(admission)
-        else { throw ReaderError.NotFound }
+        let lease = try await prepareMatchingSource(
+            entry.source, expectedSHA: record.source.sha, admission: admission, currentCopyOnly: true)
+        guard scope.allowsColdLaunch(admission) else { throw ReaderError.NotFound }
         return (entry, lease)
+    }
+
+    private func prepareMatchingSource(
+        _ file: SourceFile, expectedSHA: String, admission: DataScopeAuthority.Admission,
+        progress: (@Sendable (Double?) -> Void)? = nil, currentCopyOnly: Bool = false
+    ) async throws -> ReadingLease {
+        let lease = try await importer.readSourceForOpening(
+            file, trackReadingSource: true, progress: progress, currentCopyOnly: currentCopyOnly)
+        try scope.validate(admission)
+        guard lease.writeAdmission == admission.index.lease else { throw CancellationError() }
+        try await waitForImportFinish(lease.id)
+        let prepared = try await reads.snapshot(lease.id, on: admission)
+        try Task.checkCancellation()
+        try scope.validate(admission)
+        if let failure = prepared.preparation.failure { throw failure }
+        if prepared.preparation.isPaused { throw ReaderError.Paused }
+        guard prepared.preparation.isComplete else { throw ReaderError.ImportBusy }
+        guard prepared.readablePrefix == .readable else { throw ReaderError.EmptyBook }
+        guard let actualSHA = prepared.book.readingKey.formalSHA256 else { throw ReaderError.NotFound }
+        guard actualSHA == expectedSHA else { throw SystemReadingRouteError.contentChanged }
+        return lease
     }
 
     func openReading(_ id: String, diagnostic: ReaderOpenTrace? = nil) async throws -> ReadingLease {

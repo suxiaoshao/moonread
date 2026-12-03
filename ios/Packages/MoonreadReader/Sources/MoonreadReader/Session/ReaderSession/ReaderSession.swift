@@ -20,6 +20,7 @@ public final class ReaderSession {
     }
     private struct OpenFailure {
         let request: OpeningRequest
+        let cause: any Error
         var reading: ReadingContext?
     }
     private enum OpeningState {
@@ -75,10 +76,19 @@ public final class ReaderSession {
     }
     func failOpening(_ error: any Error) {
         guard !isLeaving, let request = opening.request else { return }
-        if window == nil { openingState = .failed(.init(request: request, reading: openingState.reading)) }
-        self.error = ReaderMessages.error(error)
+        if window == nil { openingState = .failed(.init(request: request, cause: error, reading: openingState.reading)) }
+        self.error = ReaderMessages.openingError(error)
         isLoading = false
         updateOpening()
+    }
+    var preparationFailure: (any Error)? {
+        if case .failed(let failure) = openingState { return failure.cause }
+        return snapshot?.preparation.failure
+    }
+    func resumeOpeningAfterFailure() {
+        if case .failed(let failure) = openingState, let reading = failure.reading {
+            openingState = .active(reading)
+        }
     }
     var snapshot: ReadingSnapshot? {
         get { openingState.reading?.snapshot }
@@ -372,7 +382,8 @@ public final class ReaderSession {
     func updateOpening() {
         opening.update(
             ready: settings != nil && window.map { $0.status != .awaiting && $0.projectionAnchor != nil } == true,
-            terminal: error != nil || snapshot.map { $0.preparation.isPaused || $0.preparation.isFailed } == true)
+            terminal: error != nil || preparationFailure != nil
+                || snapshot.map { $0.preparation.isPaused || $0.preparation.isFailed } == true)
     }
     func retry(_ route: ReaderRoute) async {
         guard !isLeaving, openingWork == nil else { return }

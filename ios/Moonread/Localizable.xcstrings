@@ -6002,6 +6002,8 @@
         }
       }
     },
+    "读取时文件发生了变化，请重新打开。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"The file changed while it was being read. Please open it again."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"讀取時檔案發生了變更，請重新開啟。"}}}},
+    "重新打开": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Open Again"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"重新開啟"}}}},
     "原文件已变化，之前的正文和阅读位置已保留。": {
       "localizations": {
         "en": {

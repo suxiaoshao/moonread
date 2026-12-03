@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import MoonreadCoreBindings
+import MoonreadDataTypes
 import XCTest
 
 @testable import Moonread
@@ -36,6 +37,34 @@ import XCTest
             XCTFail("Cached text must not replace a missing original")
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {}
         withExtendedLifetime(lease) {}
+    }
+
+    func testContinuationRequiresMatchingPreparedTextEvenWithAnOldIndex() async throws {
+        let f = try await fixture(["sample.txt": Data("Chapter 1\nSynthetic original.\n".utf8)])
+        defer { f.clean() }
+        try await scan(f)
+        let file = try XCTUnwrap(f.core.sourceFileSnapshots(fileId: nil).first)
+        let url = f.directory.appendingPathComponent(file.relativePath)
+        let original = try SourceIdentityProbe().identify(filePath: url.path, decoding: file.decoding)
+        XCTAssertTrue(try f.core.publishSourceIdentity(file: file, identity: original))
+        let source = SourceFile(id: file.id, shelfID: file.shelfId, relativePath: file.relativePath)
+
+        try Data("Chapter 1\r\nSynthetic original.\r\n".utf8).write(to: url)
+        let continued = try await f.service.reader.prepareContinuation(source, expectedSHA: original.contentSha256)
+        let unchanged = try await f.service.reader.snapshot(continued.id)
+        XCTAssertEqual(unchanged.book.readingKey.formalSHA256, original.contentSha256)
+
+        try Data("Chapter 1\nA different synthetic body.\n".utf8).write(to: url)
+        do {
+            _ = try await f.service.reader.prepareContinuation(source, expectedSHA: original.contentSha256)
+            XCTFail("A visible history item must not open another body.")
+        } catch SystemReadingRouteError.contentChanged {}
+
+        let direct = try await f.service.reader.openSourceFile(source)
+        try await f.service.importer.waitForImportFinish(direct.id)
+        let changed = try await f.service.reader.snapshot(direct.id)
+        let changedSHA = try XCTUnwrap(changed.book.readingKey.formalSHA256)
+        XCTAssertNotEqual(changedSHA, original.contentSha256)
     }
 
     func testCompleteAndReusedReadingPublishSameIdentityAsBatch() async throws {

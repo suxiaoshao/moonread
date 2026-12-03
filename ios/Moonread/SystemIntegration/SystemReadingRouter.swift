@@ -178,25 +178,42 @@ final class SystemReadingRouter: ReaderSystemConfirmation {
         handoff = .opening(context)
         return true
     }
-    private func publishEntry(_ entry: LibraryEntry, expectedSHA: String?, in library: LibraryModel) {
-        library.shell.selectedTab = .library
-        library.shell.libraryPath = Array(library.shell.libraryPath.prefix { !$0.isReader })
-        library.open(entry, expectedContentSHA: expectedSHA)
-    }
     private func openEntry(
         _ entry: LibraryEntry, expectedSHA: String?,
         in library: LibraryModel, context: RequestContext
-    ) async -> Bool {
+    ) async throws -> Bool {
         guard sceneActive, requestID == context.token, !Task.isCancelled else { return false }
         if expectedSHA == nil, let id = entry.bookId, reader?.isLeaving == false, reader?.readingID == id { return true }
         guard beginOpening(entry, in: library, context: context) else { return false }
+        let originTab = library.shell.selectedTab, originPath = library.shell.path
+        let prepared: Result<ReadingLease?, any Error>
+        if let expectedSHA {
+            do {
+                prepared = .success(try await service.reader.prepareContinuation(entry.source, expectedSHA: expectedSHA))
+            } catch {
+                prepared = .failure(error)
+            }
+        } else {
+            prepared = .success(nil)
+        }
+        guard sceneActive, requestID == context.token, !Task.isCancelled else { return false }
+        guard library.shell.selectedTab == originTab, library.shell.path == originPath else {
+            handoff = .idle(context.token)
+            return false
+        }
+        let lease = try prepared.get()
         await finishReader(in: library)
         guard sceneActive, requestID == context.token, !Task.isCancelled else { return false }
-        publishEntry(entry, expectedSHA: expectedSHA, in: library)
+        library.shell.selectedTab = .library
+        library.shell.libraryPath = Array(library.shell.libraryPath.prefix { !$0.isReader })
+        library.publishReader(entry, expectedSHA: expectedSHA, lease: lease)
         return true
     }
     func submit(_ request: SystemReadingRequest) {
-        if let library { library.coldLaunchReading.cancel(in: library) }
+        if let library {
+            library.cancelRecentOpening()
+            library.coldLaunchReading.cancel(in: library)
+        }
         guard !changingUserScope, pending != request else { return }
         requestError = nil
         handoff = .resolving(.init(request: request))
@@ -271,7 +288,7 @@ final class SystemReadingRouter: ReaderSystemConfirmation {
                     guard let entry = try await service.scopedReads.recentLibrary(1).first else { throw SystemReadingRouteError.noRecent }
                     guard sceneActive, requestID == current, !Task.isCancelled else { return }
                     guard let formal = try entry.systemReadingIdentity else {
-                        if await openEntry(entry, expectedSHA: nil, in: library, context: context) { handoff = .idle(current) }
+                        if try await openEntry(entry, expectedSHA: nil, in: library, context: context) { handoff = .idle(current) }
                         return
                     }
                     id = formal
@@ -293,12 +310,16 @@ final class SystemReadingRouter: ReaderSystemConfirmation {
                     handoff = .idle(current)
                     return  // Never reset an already displayed session to an older saved position.
                 }
-                if await openEntry(entry, expectedSHA: id.sha, in: library, context: context) { handoff = .idle(current) }
+                if try await openEntry(entry, expectedSHA: id.sha, in: library, context: context) { handoff = .idle(current) }
             } catch is CancellationError {} catch {
                 guard sceneActive, requestID == current, !Task.isCancelled else { return }
                 // Resolution errors must never leave the current reader/editor.
                 handoff = .idle(current)
-                if reader == nil { library.error = ReaderMessages.error(error) } else { requestError = ReaderMessages.error(error) }
+                if reader == nil {
+                    library.error = ReaderMessages.openingError(error)
+                } else {
+                    requestError = ReaderMessages.openingError(error)
+                }
             }
         }
     }
