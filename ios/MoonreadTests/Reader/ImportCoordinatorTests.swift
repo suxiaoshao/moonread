@@ -123,7 +123,7 @@ final class ImportCoordinatorTests: ReaderIntegrationFixture {
         }
         let first = try await service.openSourceFile(entry.source)
         let initial = try await complete(first)
-        let auto = await service.readingDecoding(first.id)
+        let auto = await service.reader.readingDecoding(first.id)
         XCTAssertEqual(auto, "auto")
         try await service.savePosition(bookID: first.id, offset: 10)
         _ = try await service.ensureBookmark(first.id, at: 10)
@@ -131,13 +131,13 @@ final class ImportCoordinatorTests: ReaderIntegrationFixture {
         _ = try await service.saveNote(edit, text: "Original annotation")
         // Both decoders succeed; the second is visibly wrong, so failure-only UI
         // cannot solve this case. Completion must not prevent a new import.
-        let changed = try await service.restartImport(first.id, encoding: "windows-1252")
+        let changed = try await service.reader.restartImport(first.id, encoding: "windows-1252")
         let changedBook = try await complete(changed)
         XCTAssertNotEqual(changedBook.book.fixtureSHA256, initial.book.fixtureSHA256)
         XCTAssertEqual(changedBook.book.positionUtf8, 0)
         let newMarks = try await service.marks(changed.id, kind: .annotation, offset: 0)
         XCTAssertTrue(newMarks.items.isEmpty)
-        let restored = try await service.restartImport(changed.id, encoding: "UTF-8")
+        let restored = try await service.reader.restartImport(changed.id, encoding: "UTF-8")
         let restoredBook = try await complete(restored)
         XCTAssertEqual(restoredBook.book.fixtureSHA256, initial.book.fixtureSHA256)
         XCTAssertEqual(restoredBook.book.positionUtf8, 10)

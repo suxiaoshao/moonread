@@ -45,7 +45,7 @@ Rust 的[流式文本处理](../../../crates/moonread-core/src/reading/compute.r
 
 新任务提前分配 UUID；内部 `pending:` 内容标识不会作为 SHA 暴露。完成后新内容原地成为正式书籍；若 SHA 已存在，任务映射到正式书籍，当前阅读会话 ID 保持稳定。`isEndOfBook` 只有在完成且窗口包含真正尾部时才成立。
 
-Swift 阅读会话持有 `ReadingLease`，后台 worker 也独立持有任务。两者均释放且用户数据转正后，`AppDataService.reclaimReleasedImport` 交给 `IndexImport` 在 Swift 数据层事务中回收，将文件引用转到正式内容并删除已完成的临时别名和任务行。首次导入产生的正式书籍只删除任务行，正式正文和 SHA 阅读数据继续保留。任务完成和会话释放只回收当前已转正且无 lease 的任务。全局 pending 恢复与回收在本地首页建立后启动一次，首次阅读查询可照常读取仍待转正的 pending 内容。
+Swift 阅读会话持有 `ReadingLease`，后台 worker 也独立持有任务。两者均释放且用户数据转正后，`ImportCoordinator` 交给 `IndexImport` 在 Swift 数据层事务中回收，将文件引用转到正式内容并删除已完成的临时别名和任务行。首次导入产生的正式书籍只删除任务行，正式正文和 SHA 阅读数据继续保留。任务完成和会话释放只回收当前已转正且无 lease 的任务。全局 pending 恢复与回收在本地首页建立后启动一次，首次阅读查询可照常读取仍待转正的 pending 内容。
 
 本机来源描述 `import_origin` 和当前草稿指针 `file_import_draft` 随任务事务写入，回收任务时级联清理。1.6 升级提交后清除对应旧 Defaults 键，若退出发生在两者之间，下次只补清理。暂停、失败任务及尚未完成用户数据归属的任务保留，不能当作无用缓存删除。阅读页上方打开设置不会结束阅读持有期。 用户选择的解码策略通过 `source-decoding/<rawSHA>` 保存，任务描述冻结实际采用的策略；回收后重新打开由同一同步 resolver 按原始 SHA 读取选择，文件行只描述缓存策略。
 
@@ -56,7 +56,7 @@ Swift 阅读会话持有 `ReadingLease`，后台 worker 也独立持有任务。
 开书预检、正文导入、索引、最近阅读恢复和缓存验证共用 `Data/Sources/ProtectedFileAccess.swift`：书签解析、安全作用域和协调读取只在此实现；各入口原有的下载、路径准入和取消错误映射保持不变。安全作用域覆盖多阶段读取，协调 accessor 内不等待 actor。
 
 1. `LibraryModel.open` 直接建立带请求身份的 `.source` 阅读路由，不等待文件准备；重复点同一目标不叠加阅读页，改点其他目标替换待打开目标。目的页 `ReaderSession.open` 持有本次请求、进度、重试和取消任务，返回或换目标后丢弃迟到进度与 lease，重试保留预期正文身份。
-2. `AppDataService.openSourceFile` 在原前台访问边界内通过 `SourceDecodingRead` 协调获取原件和原始 SHA；等待期间向阅读页报告进度，随后重验书架授权、云配置和来源位置，再决定复用或创建正文任务。流式导入在自身受保护的 accessor 内解码、复核原始字节并完成提交；不以书架可用性快照绕过权限或字节校验。`prepareSourceFile` 仍供其他需要单独确认原件可用性的入口使用，不再是阅读导航前置步骤。
+2. `ImportCoordinator` 在 `ReadingWorkGate` 管理的前台访问边界内通过 `SourceDecodingRead` 协调获取原件和原始 SHA；等待期间向阅读页报告进度，随后重验书架授权、云配置和来源位置，再决定复用或创建正文任务。流式导入在自身受保护的 accessor 内解码、复核原始字节并完成提交；不以书架可用性快照绕过权限或字节校验。`prepareSourceFile` 仍供其他需要单独确认原件可用性的入口使用，不再是阅读导航前置步骤。
 3. Rust 使用有界缓冲完成解码、规范化、SHA 和章节扫描。约 12 KiB 一个块，优先换行并保留完整扩展字素簇（含组合重音和 emoji ZWJ 序列）；尾部保留 lookahead，单个字素簇可延伸至 64 KiB；更长时仅在 Unicode 标量边界拆成有界片段，正文码点与顺序不变，极端组合的显示／选区可能降级。首个可见块立即短事务提交，后续按约 128 KiB 或 80ms 批量提交。
 4. SQLite WAL 的独立只读连接提供快照和正文；串行写连接只在提交时占用，解码与源 I/O 不持有写锁。进度保存可在批次间完成。
 5. Swift 先读变更代次，再查询 snapshot/frame，随后等待该代次变化；快开就绪立即唤醒，准备时 150ms、其他监测状态 1000ms 超时只作兜底。新增内容远离当前窗口时不重读正文、不触发布局；退出取消监测。首次 snapshot/frame 共用一次单书不可变用户投影。

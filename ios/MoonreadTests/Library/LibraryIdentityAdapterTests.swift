@@ -145,7 +145,7 @@ final class LibraryIdentityAdapterTests: ReaderIntegrationFixture {
         try await waitForComplete(secondLease.id)
         // Restart uses the same descriptor path for failed, paused and completed tasks.
         // Keep leases alive so the descriptor remains available for this explicit restart.
-        let restarted = try await service.restartImport(secondLease.id, encoding: "gb18030")
+        let restarted = try await service.reader.restartImport(secondLease.id, encoding: "gb18030")
         try await waitForComplete(restarted.id)
         try await service.savePosition(bookID: restarted.id, offset: 20)
         let snapshot = try await service.snapshot(restarted.id)
@@ -196,6 +196,15 @@ final class LibraryIdentityAdapterTests: ReaderIntegrationFixture {
                 XCTAssertEqual(snapshot.book.positionUtf8, position)
                 let bookmarked = try await service.hasBookmark(id, at: position)
                 XCTAssertTrue(bookmarked)
+            }
+            if index == 0 {
+                var overlapping: ReadingLease? = try await service.openReading(id)
+                let released = try XCTUnwrap(overlapping?.released)
+                overlapping = nil
+                for await _ in released {}
+                let stillProtected = await service.cacheProtectedBookIDs()
+                XCTAssertTrue(stillProtected.contains(id))
+                try await service.reclaimImports(core)
             }
             XCTAssertNotNil(try core.importSource(id))
             withExtendedLifetime(lease) {}

@@ -179,7 +179,7 @@ final class RecentRestorationWork: @unchecked Sendable {
 
 extension AppDataService {
     func positionSourceHint(_ id: String) -> PositionSourceHint? {
-        guard let fileID = readingSourceIDs[id], let file = try? indexStore().sourceFileSnapshots(fileId: fileID).first,
+        guard let fileID = readingWork.sourceFileID(for: id), let file = try? indexStore().sourceFileSnapshots(fileId: fileID).first,
             let shelf = try? libraryShelf(file.shelfId)
         else { return nil }
         let kind: PositionSourceHint.Kind = shelf.builtin ? (shelf.location == "icloud" ? .managedICloud : .managedLocal) : .external
@@ -310,7 +310,7 @@ extension AppDataService {
                     try await work.validateResult(result)
                     guard recentRestorationActive, !work.isCancelled, generation == recentRestorationGeneration,
                         try stillSelected(position),
-                        !readingSourceIDs.values.contains(candidate.file.id),
+                        !readingWork.isReadingSource(candidate.file.id),
                         identityMayRun(),
                         let fresh = try restorationCandidate(candidate.file.id),
                         restorationFingerprint([fresh], position: position, decodings: decodings)

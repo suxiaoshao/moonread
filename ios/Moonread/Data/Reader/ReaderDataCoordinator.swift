@@ -8,10 +8,12 @@ import UIKit
 actor ReaderDataCoordinator: ReaderDataAccess {
     let reads: ScopedReads
     private let facade: ReaderFacadeLink
+    private let importer: ImportCoordinator
 
-    init(reads: ScopedReads, facade: ReaderFacadeLink) {
+    init(reads: ScopedReads, facade: ReaderFacadeLink, importer: ImportCoordinator) {
         self.reads = reads
         self.facade = facade
+        self.importer = importer
     }
 
     func frame(_ id: String, offset: UInt64) async throws -> ReadingFrame {
@@ -111,7 +113,7 @@ actor ReaderDataCoordinator: ReaderDataAccess {
         }
     }
 
-    // The facade still owns preparation, leases, write admission and publication.
+    // The facade retains lease, write and publication admission.
     func releaseReading(_ id: String) async { await facade.service?.releaseReading(id) }
 
     func openReading(_ id: String, diagnostic: ReaderOpenTrace?) async throws -> ReadingLease {
@@ -121,22 +123,25 @@ actor ReaderDataCoordinator: ReaderDataAccess {
     func openSourceFile(_ file: SourceFile, diagnostic: ReaderOpenTrace?, progress: (@Sendable (Double?) -> Void)?) async throws
         -> ReadingLease
     {
-        try await facade.requireService().openSourceFile(file, diagnostic: diagnostic, progress: progress)
+        try await importer.openSourceFile(file, diagnostic: diagnostic, progress: progress, on: facade.requireService())
     }
 
     func restartImport(_ id: String, encoding: String?) async throws -> ReadingLease {
-        try await facade.requireService().restartImport(id, encoding: encoding)
+        try await importer.restartImport(id, encoding: encoding, on: facade.requireService())
     }
 
-    func resumeImport(_ id: String) async throws { try await facade.requireService().resumeImport(id) }
-    func waitForImportFinish(_ id: String) async throws { try await facade.requireService().waitForImportFinish(id) }
-    func readingDecoding(_ id: String) async -> String? { await facade.service?.readingDecoding(id) }
-    func readingChangeRevision(_ id: String) async -> UInt64 { await facade.service?.readingChangeRevision(id) ?? 0 }
+    func resumeImport(_ id: String) async throws { try await importer.resumeImport(id, on: facade.requireService()) }
+    func waitForImportFinish(_ id: String) async throws { try await importer.waitForImportFinish(id, on: facade.requireService()) }
+    func readingDecoding(_ id: String) async -> String? {
+        guard let service = facade.service else { return nil }
+        return await importer.readingDecoding(id, on: service)
+    }
+    func readingChangeRevision(_ id: String) async -> UInt64 { importer.readingChangeRevision(id) }
 
     func waitForChange(
         _ id: String, after: UInt64, timeout: Duration, sleep: @escaping @Sendable (Duration) async throws -> Void
     ) async throws {
-        try await facade.requireService().waitForChange(id, after: after, timeout: timeout, sleep: sleep)
+        try await importer.waitForChange(id, after: after, timeout: timeout, sleep: sleep)
     }
 
     func correctChapter(_ id: String, offset: UInt64, title: String, level: UInt32, excluded: Bool) async throws {
