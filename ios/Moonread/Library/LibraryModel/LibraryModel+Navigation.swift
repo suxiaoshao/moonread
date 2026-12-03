@@ -33,28 +33,36 @@ extension LibraryModel {
         }
     }
     func open(
-        _ entry: LibraryEntry, expectedContentSHA: String? = nil, tap: TimeInterval = ProcessInfo.processInfo.systemUptime,
+        _ entry: LibraryEntry, tap: TimeInterval = ProcessInfo.processInfo.systemUptime,
         push: ((LibraryRoute) -> Void)? = nil, isCurrent: @escaping () -> Bool = { true }
     ) {
         guard isCurrent() else { return }
+        cancelRecentOpening()
         coldLaunchReading.cancel(in: self)
         if entry.directory {
             if let push { push(.folder(entry.location)) } else { shell.path.append(.folder(entry.location)) }
             return
         }
-        let target = ReaderRoute.source(entry.source)
+        guard systemReading.cancelForLibraryOpen() else { return }
         if push == nil, case .reader(let previous) = shell.path.last,
             case .source(let source) = previous.target, source.id == entry.id,
-            previous.expectedContentSHA == expectedContentSHA
+            previous.expectedContentSHA == nil
         {
             return
         }
 
-        let route = LibraryRoute.reader(
-            OpeningRequest(
-                target: target, tap: tap,
-                expectedContentSHA: expectedContentSHA, metadataHint: entry.metadata,
-                coverHint: entry.bookRow?.cardMetadata.map { .init(sha: entry.readingIdentity?.formalSHA256, card: $0) }))
+        publishReader(entry, tap: tap, push: push)
+    }
+
+    func publishReader(
+        _ entry: LibraryEntry, tap: TimeInterval = ProcessInfo.processInfo.systemUptime,
+        expectedSHA: String? = nil, lease: ReadingLease? = nil, push: ((LibraryRoute) -> Void)? = nil
+    ) {
+        let request = OpeningRequest(
+            target: .source(entry.source), tap: tap, expectedContentSHA: expectedSHA, metadataHint: entry.metadata,
+            coverHint: entry.bookRow?.cardMetadata.map { .init(sha: entry.readingIdentity?.formalSHA256, card: $0) })
+        if let lease { shell.prepareReaderDestination(request.id, lease: lease) }
+        let route = LibraryRoute.reader(request)
         if let push {
             push(route)
         }
@@ -68,8 +76,44 @@ extension LibraryModel {
     }
     /// #287: capture the exact visible copy and identity before any await.
     func openRecent(_ entry: LibraryEntry) {
+        guard let sha = entry.readingIdentity?.formalSHA256 else {
+            open(entry)
+            return
+        }
         guard systemReading.cancelForLibraryOpen() else { return }
-        open(entry, expectedContentSHA: entry.readingIdentity?.formalSHA256)
+        cancelRecentOpening()
+        coldLaunchReading.cancel(in: self)
+        let origin = shell.libraryPath
+        let tap = ProcessInfo.processInfo.systemUptime
+        let request = recentOpening.begin()
+        recentOpeningTask = Task { [weak self] in
+            guard let self else { return }
+            defer {
+                if recentOpening.request == request {
+                    recentOpening.finish(request)
+                    recentOpeningTask = nil
+                }
+            }
+            do {
+                let lease = try await service.reader.prepareContinuation(entry.source, expectedSHA: sha)
+                guard recentOpeningIsCurrent(request, from: origin) else { return }
+                publishReader(entry, tap: tap, expectedSHA: sha, lease: lease)
+            } catch is CancellationError {} catch {
+                guard recentOpeningIsCurrent(request, from: origin) else { return }
+                self.error = ReaderMessages.openingError(error)
+            }
+        }
+    }
+
+    private func recentOpeningIsCurrent(_ request: UUID, from path: [LibraryRoute]) -> Bool {
+        !Task.isCancelled && !changingUserScope && recentOpening.request == request
+            && shell.selectedTab == .library && shell.libraryPath == path
+    }
+
+    func cancelRecentOpening() {
+        recentOpeningTask?.cancel()
+        recentOpeningTask = nil
+        if let request = recentOpening.request { recentOpening.finish(request) }
     }
 
     func hideRecent(_ entry: LibraryEntry) async {

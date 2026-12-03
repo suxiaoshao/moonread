@@ -250,7 +250,7 @@ struct LibraryFileRow: View {
         .accessibilityHidden(true)
         .background {
             LibraryCoverButton(entry: entry, size: BookFileRowLayout.coverSize, detail: accessibilityDetail) {
-                if recent { model.open(entry) } else { interaction.activate(entry, in: model) }
+                if recent { model.openRecent(entry) } else { interaction.activate(entry, in: model) }
             } cover: {
                 cover
             } actions: {

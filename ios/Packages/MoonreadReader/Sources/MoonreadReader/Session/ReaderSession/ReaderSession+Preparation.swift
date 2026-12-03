@@ -5,13 +5,14 @@ import UIKit
 
 extension ReaderSession {
     func retryPreparation() {
-        guard !isLeaving, snapshot?.preparation.isFailed == true, let id = readingID else { return }
+        guard !isLeaving, let id = readingID else { return }
+        resumeOpeningAfterFailure()
         error = nil
         Task {
             do {
                 try await service.resumeImport(id)
                 startMonitoring()
-            } catch { if !isLeaving { self.error = ReaderMessages.error(error) } }
+            } catch is CancellationError {} catch { if !isLeaving { failOpening(error) } }
         }
     }
 
@@ -71,7 +72,7 @@ extension ReaderSession {
                 else { return }
                 decodingPolicy = policy
                 try await service.waitForImportFinish(next.id)
-            } catch is CancellationError {} catch { if !isLeaving, !Task.isCancelled { self.error = ReaderMessages.error(error) } }
+            } catch is CancellationError {} catch { if !isLeaving, !Task.isCancelled { failOpening(error) } }
         }
     }
 

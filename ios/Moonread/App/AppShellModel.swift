@@ -1,6 +1,7 @@
 import MoonreadAI
 import MoonreadDesign
 import MoonreadLibrary
+import MoonreadReader
 import MoonreadSettings
 import SwiftUI
 
@@ -13,7 +14,14 @@ final class AppShellModel {
     }
     /// Search is a quick entry: leaving it returns to the tab it was entered from.
     var searchOrigin = AppTab.library
-    var libraryPath: [LibraryRoute] = []
+    var libraryPath: [LibraryRoute] = [] {
+        didSet {
+            if let source = preparedReaderSource, libraryPath.last?.readerOpeningID != source.id {
+                preparedReaderSource = nil
+            }
+        }
+    }
+    @ObservationIgnored private var preparedReaderSource: (id: UUID, lease: ReadingLease)?
     var statisticsPath: [LibraryRoute] = []
     var searchPath: [LibraryRoute] = []
     let settingsNavigation: SettingsNavigation
@@ -111,6 +119,17 @@ final class AppShellModel {
         return nil
     }
     func containsReaderDestination(_ id: UUID) -> Bool { readerDestinationLocation(id) != nil }
+
+    func prepareReaderDestination(_ id: UUID, lease: ReadingLease) {
+        preparedReaderSource = (id, lease)
+    }
+
+    func takePreparedReaderSource(_ id: UUID?) -> ReadingLease? {
+        guard let source = preparedReaderSource, source.id == id else { return nil }
+        preparedReaderSource = nil
+        return source.lease
+    }
+
     func removeReaderDestination(_ id: UUID) {
         func removing(_ path: [LibraryRoute]) -> [LibraryRoute] {
             guard

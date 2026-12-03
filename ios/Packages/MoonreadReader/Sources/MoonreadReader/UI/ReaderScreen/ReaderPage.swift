@@ -76,13 +76,17 @@ public struct ReaderPage: View {
     public init(
         route: ReaderRoute, openingRequest: OpeningRequest? = nil, service: any ReaderDataAccess,
         launchEnvironment: LaunchEnvironment = .production,
-        settingsStore: ReaderSettingsStore, host: ReaderPageHost, onExit: @escaping (String?, UInt64) -> Void
+        settingsStore: ReaderSettingsStore, host: ReaderPageHost,
+        openSource: (@Sendable (SourceFile, ReaderOpenTrace?, @escaping @Sendable (Double?) -> Void) async throws -> ReadingLease)? = nil,
+        onExit: @escaping (String?, UInt64) -> Void
     ) {
         self.route = route
         self.openingRequest = openingRequest
         self.host = host
         self.onExit = onExit
-        _session = State(initialValue: ReaderSession(service: service, settingsStore: settingsStore, launchEnvironment: launchEnvironment))
+        _session = State(
+            initialValue: ReaderSession(
+                service: service, settingsStore: settingsStore, launchEnvironment: launchEnvironment, openSource: openSource))
     }
 
     func readingView(window: ReadingWindow, settings: ReaderSettings) -> some View {

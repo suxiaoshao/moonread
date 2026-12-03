@@ -19,9 +19,16 @@ struct ReaderScreen: View {
     @State private var returnToReading = ReturnToReading()
 
     var body: some View {
+        let reader = library.service.reader
         ReaderPage(
-            route: route, openingRequest: openingRequest, service: library.service.reader, launchEnvironment: launchEnvironment,
-            settingsStore: .shared, host: host, onExit: onExit)
+            route: route, openingRequest: openingRequest, service: reader, launchEnvironment: launchEnvironment,
+            settingsStore: .shared, host: host,
+            openSource: { [expectedSHA = openingRequest?.expectedContentSHA] source, diagnostic, progress in
+                if let expectedSHA {
+                    return try await reader.prepareContinuation(source, expectedSHA: expectedSHA, progress: progress)
+                }
+                return try await reader.openSourceFile(source, diagnostic: diagnostic, progress: progress)
+            }, onExit: onExit)
     }
 
     private var quickPaletteChoices: ReaderQuickPaletteChoices {
@@ -117,7 +124,7 @@ struct ReaderScreen: View {
                 #endif
             },
             resumeSourceChanged: { id, source in library.coldLaunchReading.update(reader: id, source: source) },
-            takePreparedSource: { library.coldLaunchReading.takeSource(for: $0) },
+            takePreparedSource: { library.shell.takePreparedReaderSource($0) },
             openingFailed: { library.coldLaunchReading.openingFailed($0, in: library) }
         )
     }

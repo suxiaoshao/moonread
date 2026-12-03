@@ -36,12 +36,7 @@ extension ReaderSession {
                     snapshot = value
                     autoReading?.updatePreparationFailure(value.preparation.failure.map { ReaderMessages.error($0) })
                     isLoading = value.readablePrefix != .readable && preparing
-                    let expected = opening.request?.expectedContentSHA
-                    if let expected, value.preparation.isComplete, value.book.readingKey.formalSHA256 != expected {
-                        throw SystemReadingRouteError.contentChanged
-                    }
-                    // A system identity must be verified before any prefix is displayed.
-                    if value.readablePrefix == .readable && (expected == nil || value.preparation.isComplete) {
+                    if value.readablePrefix == .readable {
                         let firstDisplay = window?.projectionAnchor == nil
                         if firstDisplay {
                             ReaderOpenDiagnostics.mark(attempt, "canRead")

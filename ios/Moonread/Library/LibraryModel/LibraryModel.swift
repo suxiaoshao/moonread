@@ -52,6 +52,8 @@ final class LibraryModel {
     let loading = LoadingState()
     let refreshing = LoadingState()
     let summaries = LoadingState()
+    let recentOpening = LoadingState()
+    @ObservationIgnored var recentOpeningTask: Task<Void, Never>?
     var nativeRefreshing = false
     var explicitRefresh = false
     var readingInputRevision: UInt64 = 0
@@ -239,6 +241,7 @@ final class LibraryModel {
     var refreshAgain = false
     func prepareUserScopeChange() async throws {
         changingUserScope = true
+        cancelRecentOpening()
         coldLaunchReading.cancel(in: self)
         coldLaunchReading.clearRecord()
         try await systemReading.prepareForUserScopeChange()
