@@ -1,5 +1,6 @@
 import AISDKProvider
 import GRDB
+import SQLite3
 import SwiftData
 import XCTest
 
@@ -230,6 +231,46 @@ final class AIConversationMigrationTests: AIRepositoryFixture {
             XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT x FROM future"), 1)
             XCTAssertEqual(try String.fetchAll(db, sql: "SELECT name FROM sqlite_master WHERE type = 'table'"), ["future"])
         }
+    }
+
+    func testOpeningRecoversHotJournalFromInterruptedLegacyImport() async throws {
+        let url = try fixtureURL()
+        let (suite, defaults) = defaults(for: url)
+        let legacy = legacyURL(for: url)
+        let large = Data(repeating: 0x79, count: 512 * 1024)
+        _ = try writeV1(at: legacy, bytes: pixels(), large: large)
+
+        // Copy the real import transaction after dirty pages spill but before commit.
+        let seed = url.appendingPathExtension("seed")
+        let writer = try AIConversationDatabase.open(inMemory: false, url: seed, session: nil, defaults: defaults, afterImportPage: nil)
+        try await writer.writeWithoutTransaction { db in
+            try db.execute(sql: "PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; DELETE FROM import_state")
+            try db.inTransaction(.immediate) {
+                _ = try AIConversationLegacyImport.copy(from: legacy, into: db, rewriteTools: true, afterPage: nil)
+                XCTAssertEqual(sqlite3_db_cacheflush(db.sqliteConnection), SQLITE_OK)
+                for suffix in ["", "-journal"] {
+                    try FileManager.default.copyItem(atPath: seed.path + suffix, toPath: url.path + suffix)
+                }
+                return .rollback
+            }
+        }
+        try writer.close()
+
+        var readOnly = Configuration()
+        readOnly.readonly = true
+        do {
+            _ = try await DatabaseQueue(path: url.path, configuration: readOnly).read { try Int.fetchOne($0, sql: "PRAGMA user_version") }
+            XCTFail("The fixture must need rollback recovery")
+        } catch let error as DatabaseError {
+            XCTAssertEqual(error.extendedResultCode, .SQLITE_READONLY_ROLLBACK)
+        }
+
+        let repository = try await AIRepository.open(url: url, defaultsSuite: suite)
+        let saved = try await repository.assetBytes("large-image", sessionID: "same")
+        XCTAssertEqual(saved, large)
+        try readDatabase(url) { try assertImport($0, source: "swiftdata-v1", counts: [6, 6, 8, 2, 0]) }
+        try assertCleaned(url, defaults: defaults)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path + "-journal"))
     }
 
     private func legacyURL(for url: URL) -> URL { url.deletingPathExtension().appendingPathExtension("store") }
