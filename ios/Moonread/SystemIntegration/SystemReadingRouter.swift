@@ -202,6 +202,8 @@ final class SystemReadingRouter: ReaderSystemConfirmation {
             return false
         }
         let lease = try prepared.get()
+        // The current reader can acquire a draft while the other book is being prepared.
+        guard expectedSHA == nil || admit(title: entry.title, library: library) else { return false }
         await finishReader(in: library)
         guard sceneActive, requestID == context.token, !Task.isCancelled else { return false }
         library.shell.selectedTab = .library
