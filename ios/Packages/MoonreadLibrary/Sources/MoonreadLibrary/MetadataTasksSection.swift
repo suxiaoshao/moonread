@@ -128,7 +128,7 @@ public struct MetadataTasksSection: View {
                     if phase == .renaming {
                         detail(Text("已处理 \(completed) / \(total) 个改名", tableName: "MetadataExchange"))
                     } else {
-                        detail(Text("已保存 \(completed) / \(total) 本", tableName: "MetadataExchange"))
+                        detail(Text("已处理 \(completed) / \(total) 本", tableName: "MetadataExchange"))
                     }
                 } else {
                     ProgressView().controlSize(.small)

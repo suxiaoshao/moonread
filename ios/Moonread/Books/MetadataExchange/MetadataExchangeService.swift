@@ -268,7 +268,7 @@ extension BookMetadataCoordinator {
             if page.done { break }
         } while true
         progress?(.matchingBooks(shas.count))
-        let inputs = try await metadataExchangeInputs(.import(shas: shas), configuration: session.configuration)
+        let (inputs, lease, deletionTokens) = try await metadataPreviewInputs(shas, configuration: session.configuration)
         let bases = Dictionary(uniqueKeysWithValues: inputs.read.books.map { ($0.metadata.sha, $0) })
         var books: [MetadataPreviewBook] = []
         var coverCache = PreviewCoverCache()
@@ -423,31 +423,40 @@ extension BookMetadataCoordinator {
             item.validateSelection()
             books.append(item)
         }
-        guard session.configuration == userCloudConfigurationRevision else { throw ReadingDataError.changed }
+        try validateMetadataScope(configuration: session.configuration, lease: lease)
         try Task.checkCancellation()
         session.retainDrafts(newDrafts)
         keepDrafts = true
-        return .init(session: session, books: books, diagnostics: diagnostics)
+        return .init(session: session, books: books, diagnostics: diagnostics, lease: lease, deletionTokens: deletionTokens)
+    }
+
+    private func metadataPreviewInputs(_ shas: [String], configuration: UUID) async throws
+        -> (MetadataExchangeRows.Result, DataSessionLease, [String: UUID])
+    {
+        try await acquireCancellableUserDataOperation()
+        defer { releaseUserDataOperation() }
+        let admission = try await reads.admission()
+        guard configuration == userCloudConfigurationRevision else { throw ReadingDataError.changed }
+        let inputs = try await reads.run(on: admission) { try $0.metadataExchangeInputs(.import(shas: shas)) }
+        let deletionTokens = Dictionary(
+            uniqueKeysWithValues: inputs.read.books.map {
+                ($0.metadata.sha, tokens.token(for: $0.metadata.sha))
+            })
+        return (inputs, admission.index.lease, deletionTokens)
     }
 
     func confirmMetadata(_ preview: MetadataImportPreview) async throws -> MetadataConfirmedImport {
         try Task.checkCancellation()
-        guard preview.session.configuration == userCloudConfigurationRevision else { throw ReadingDataError.changed }
+        try validateMetadataScope(configuration: preview.session.configuration, lease: preview.lease)
         let books = preview.books.filter { !$0.changedFields.isEmpty }
         guard Set(books.map(\.id)).count == books.count,
             books.allSatisfy({ $0.selectionError == nil })
         else { throw ReaderError.InvalidSettings }
-        try await acquireCancellableUserDataOperation()
-        defer { releaseUserDataOperation() }
-        let lease = try await relationalUserIndex().lease
-        let deletionTokens = Dictionary(uniqueKeysWithValues: books.map { ($0.id, tokens.token(for: $0.id)) })
-        guard preview.session.configuration == userCloudConfigurationRevision else { throw ReadingDataError.changed }
-        try Task.checkCancellation()
         return .init(
             session: preview.session, books: books,
             writeIndices: books.indices.filter { !books[$0].changedMetadataFields.isEmpty },
             renameIndices: books.indices.filter { books[$0].renameName != nil },
-            lease: lease, deletionTokens: deletionTokens)
+            lease: preview.lease, deletionTokens: preview.deletionTokens)
     }
 
     private struct PreparedMetadataBook: Sendable {
@@ -526,15 +535,20 @@ extension BookMetadataCoordinator {
         var next: PreparedMetadataBook?
         do {
             try Task.checkCancellation()
-            let outstanding = Array(writes.dropFirst(checkpoint.committed)) + Array(renames.dropFirst(checkpoint.renamedThrough))
-            try validateMetadataScope(confirmed, indices: outstanding)
+            try validateMetadataScope(confirmed)
             while checkpoint.committed < writes.count {
                 try Task.checkCancellation()
                 var prepared: [PreparedMetadataBook] = []
+                var deleted: [Int] = []
                 var budget = MetadataBatchBudget.zero
-                while checkpoint.committed + prepared.count < writes.count {
+                while checkpoint.committed + prepared.count + deleted.count < writes.count {
                     try Task.checkCancellation()
-                    let index = writes[checkpoint.committed + prepared.count]
+                    let index = writes[checkpoint.committed + prepared.count + deleted.count]
+                    if metadataWasDeleted(confirmed, at: index) {
+                        deleted.append(index)
+                        next = nil
+                        continue
+                    }
                     let candidate = try next ?? prepareMetadataBook(index, bookAt[index])
                     guard let combined = budget.adding(candidate.budget, within: .target) else {
                         if prepared.isEmpty {
@@ -564,20 +578,32 @@ extension BookMetadataCoordinator {
                     defer { releaseUserDataOperation() }
                     try Task.checkCancellation()
                     let writer = try await relationalUserIndex()
-                    try validateMetadataScope(confirmed, indices: prepared.map(\.index))
-                    let reclaimed = try writer.commitBookMetadata(
-                        entries, admission: confirmed.lease, device: userDevice, now: { currentUserValueClock() })
-                    // A successful save is a fact even when a stop raced the return.
-                    checkpoint.committed += prepared.count
-                    wroteThisRun = true
+                    try validateMetadataScope(confirmed)
+                    let writable = zip(prepared, entries).filter { !metadataWasDeleted(confirmed, at: $0.0.index) }
+                    let reclaimed =
+                        writable.isEmpty
+                        ? []
+                        : try writer.commitBookMetadata(
+                            writable.map { $0.1 }, admission: confirmed.lease, device: userDevice, now: { currentUserValueClock() })
+                    // Advance past saved and deleted books only after the batch succeeds.
+                    checkpoint.committed += prepared.count + deleted.count
+                    for index in deleted { recordMetadataDeletion(at: index, in: &checkpoint) }
+                    let saved = Set(writable.map { $0.0.index })
                     for item in prepared {
-                        let book = bookAt[item.index]
-                        checkpoint.outcomes[item.index] = .init(
-                            id: book.id, title: book.title, saved: true,
-                            message: nil, cover: book.edited?.cover, savedFieldCount: book.changedMetadataFields.count)
+                        if saved.contains(item.index) {
+                            let book = bookAt[item.index]
+                            checkpoint.outcomes[item.index] = .init(
+                                id: book.id, title: book.title, saved: true,
+                                message: nil, cover: book.edited?.cover, savedFieldCount: book.changedMetadataFields.count)
+                        } else {
+                            recordMetadataDeletion(at: item.index, in: &checkpoint)
+                        }
                     }
-                    publishMetadataCommit(prepared.map(\.plan))
-                    await removeReclaimedCoverCopies(reclaimed, index: writer)
+                    if !writable.isEmpty {
+                        wroteThisRun = true
+                        publishMetadataCommit(writable.map { $0.0.plan })
+                        await removeReclaimedCoverCopies(reclaimed, index: writer)
+                    }
                 }
                 progress(.init(phase: .saving, completed: checkpoint.committed, total: writes.count))
             }
@@ -588,18 +614,21 @@ extension BookMetadataCoordinator {
             while checkpoint.renamedThrough < renames.count {
                 try Task.checkCancellation()
                 let index = renames[checkpoint.renamedThrough]
-                try validateMetadataScope(confirmed, indices: [index])
+                try validateMetadataScope(confirmed)
                 let book = bookAt[index]
                 guard let name = book.renameName, let source = book.source else { throw ReaderError.InvalidSettings }
                 var outcome =
                     checkpoint.outcomes[index] ?? .init(id: book.id, title: book.title, saved: false, message: nil, cover: book.base?.cover)
                 do {
+                    guard !metadataWasDeleted(confirmed, at: index) else { throw MetadataRenameAdmissionError.deleted }
                     try await reads.facade.requireService().shelf.renameLibraryBook(
                         source, name: name, expected: .formal(sha256: book.id),
-                        configuration: confirmed.session.configuration,
+                        configuration: confirmed.session.configuration, lease: confirmed.lease,
                         deletionToken: confirmed.deletionTokens[book.id])
                     outcome.renamed = true
                     wroteThisRun = true
+                } catch MetadataRenameAdmissionError.deleted {
+                    outcome.skippedAfterDeletion = true
                 } catch is CancellationError { throw CancellationError() } catch let error as ReadingDataError { throw error } catch let
                     error as AIFileExecutionError
                 {
@@ -614,7 +643,7 @@ extension BookMetadataCoordinator {
                     default: outcome.message = Self.metadataRenameFailure(error.underlying, saved: outcome.saved)
                     }
                 } catch { outcome.message = Self.metadataRenameFailure(error, saved: outcome.saved) }
-                outcome.renameAttempted = true
+                outcome.renameAttempted = !outcome.skippedAfterDeletion
                 checkpoint.outcomes[index] = outcome
                 checkpoint.renamedThrough += 1
                 progress(.init(phase: .renaming, completed: checkpoint.renamedThrough, total: renames.count))
@@ -628,7 +657,9 @@ extension BookMetadataCoordinator {
             let book = bookAt[$0]
             return .init(id: book.id, title: book.title, saved: false, message: nil, cover: book.base?.cover)
         }
-        result.remainingRenames = renames.dropFirst(checkpoint.renamedThrough).map {
+        result.remainingRenames = renames.dropFirst(checkpoint.renamedThrough).filter {
+            checkpoint.outcomes[$0]?.skippedAfterDeletion != true
+        }.map {
             let book = bookAt[$0]
             return checkpoint.outcomes[$0] ?? .init(id: book.id, title: book.title, saved: false, message: nil, cover: book.base?.cover)
         }
@@ -639,15 +670,27 @@ extension BookMetadataCoordinator {
         return (checkpoint, result)
     }
 
-    private func validateMetadataScope(_ confirmed: MetadataConfirmedImport, indices: [Int]) throws {
-        guard confirmed.session.configuration == userCloudConfigurationRevision, !scopeAuthority.changing,
-            confirmed.lease == scopeAuthority.index?.lease,
-            indices.allSatisfy({ index in
-                let key = confirmed.books[index].id
-                return confirmed.deletionTokens[key] == tokens.token(for: key)
-            })
+    private func validateMetadataScope(_ confirmed: MetadataConfirmedImport) throws {
+        try validateMetadataScope(configuration: confirmed.session.configuration, lease: confirmed.lease)
+    }
+
+    private func validateMetadataScope(configuration: UUID, lease: DataSessionLease) throws {
+        guard configuration == userCloudConfigurationRevision, !scopeAuthority.changing, lease == scopeAuthority.index?.lease
         else { throw ReadingDataError.changed }
     }
+
+    private func metadataWasDeleted(_ confirmed: MetadataConfirmedImport, at index: Int) -> Bool {
+        let key = confirmed.books[index].id
+        return confirmed.deletionTokens[key] != tokens.token(for: key)
+    }
+
+    private func recordMetadataDeletion(at index: Int, in checkpoint: inout MetadataConfirmedImport) {
+        let book = checkpoint.books[index]
+        var outcome = checkpoint.outcomes[index] ?? .init(id: book.id, title: book.title, saved: false)
+        outcome.skippedAfterDeletion = true
+        checkpoint.outcomes[index] = outcome
+    }
+
     private nonisolated static func metadataRenameFailure(_ error: Error, saved: Bool) -> String {
         if let error = error as? AIToolError, error.code == "needs_preparation" {
             return String(localized: saved ? "资料已保存，文件未改名：原文件尚未下载；本次不会下载" : "文件未改名：原文件尚未下载；本次不会下载", table: "MetadataExchange")
