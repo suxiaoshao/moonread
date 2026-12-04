@@ -38,7 +38,7 @@
 </section>
 <section class="section story" id="continue" data-gallery>
 <div class="story-copy"><h2 class="section-title">{% if zh %}换个地方，接着这一段。{% else %}Pick up the story wherever you are.{% endif %}</h2>
-<p>{% if zh %}开启 iCloud 同步，换一台 iPhone 或 iPad 也能接着读；另一台读得更远时，由你决定要不要跳过去。桌面小组件和 Siri 也能一步回到书里。{% else %}Turn on iCloud sync to keep reading on another iPhone or iPad. When another device has read further, you choose whether to jump there. Widgets and Siri take you straight back to your book.{% endif %}</p>
+<p>{% if zh %}开启 iCloud 同步，换一台 iPhone 或 iPad 也能接着读；另一台读得更远时，由你决定要不要跳过去。桌面小组件和 Siri 也能一步回到书里。上次在阅读中离开时，重新打开月读也会回到那本书。{% else %}Turn on iCloud sync to keep reading on another iPhone or iPad. When another device has read further, you choose whether to jump there. Widgets and Siri take you straight back to your book. If you left while reading, reopening Moonread takes you back to that book.{% endif %}</p>
 <div class="scene-choice" hidden role="group" aria-label="{% if zh %}续读画面{% else %}Continue reading screenshots{% endif %}"><button type="button" data-scene="R03" aria-pressed="true">{% if zh %}跨设备进度{% else %}Synced progress{% endif %}</button><button type="button" data-scene="R04" aria-pressed="false">{% if zh %}桌面续读{% else %}Widgets{% endif %}</button></div></div>
 {{ <screenshot scene="R03" lang={section.lang} label={section.extra.sync_alt} /> }}
 </section>

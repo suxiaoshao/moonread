@@ -17,7 +17,9 @@ On a new device, files in My Library sync through iCloud Drive. With reading-dat
 
 ## Positions, notes, and statistics
 
-Reopening the same book content attempts to resume your position. Editing the source text may create a new content identity. Removing a source file and deleting reading data are separate operations. You can pause or clear reading statistics in their settings; clearing affects statistics only. Read the stated scope before confirming deletion.
+If a book’s file has changed, Continue Reading tells you that the contents changed. Open the current version from your library. If the file changes while you’re reading, tap Reopen when prompted. The edited file opens as new content from the beginning; your earlier position and notes are not deleted.
+
+Removing a source file and deleting reading data are separate operations. You can pause or clear reading statistics in their settings; clearing affects statistics only. Read the stated scope before confirming deletion.
 
 ## Optional AI
 
