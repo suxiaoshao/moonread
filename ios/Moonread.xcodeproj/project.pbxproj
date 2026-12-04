@@ -305,8 +305,6 @@ D31000000000000000000005 = {isa = PBXBuildFile; fileRef = D320000000000000000000
 		A37605000000000000000003 /* MoonreadSettings in Frameworks */ = {isa = PBXBuildFile; productRef = A37605000000000000000002; };
 		A37604000000000000000005 /* MoonreadInstalledFonts in Frameworks */ = {isa = PBXBuildFile; productRef = A37604000000000000000004; };
 		A37604000000000000000006 /* MoonreadInstalledFonts in Frameworks */ = {isa = PBXBuildFile; productRef = A37604000000000000000004; };
-		DFAE71A3FE206F04E934BE17 /* StatisticsTimelineBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19C631D7C70E8B48BA9D0330 /* StatisticsTimelineBridge.swift */;};
-		90DC1D342A8D7016A9BD0C31 /* StatisticsTimelineBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19C631D7C70E8B48BA9D0330 /* StatisticsTimelineBridge.swift */;};
 		7B0CB7D00EDB777049B35980 /* BlockingWorkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BD9BC73C30104CC450C8EDB /* BlockingWorkTests.swift */;};
 		460356AD23E3AEE115259BCB /* DataBackupCoverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0001AA24B52FEE75E96686 /* DataBackupCoverTests.swift */;};
 		C7220727A8428C886DA8E01E /* DataCacheMaintenanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FA0D79BB6D78DA87786F578 /* DataCacheMaintenanceTests.swift */;};
@@ -321,7 +319,6 @@ D31000000000000000000005 = {isa = PBXBuildFile; fileRef = D320000000000000000000
 		61A65B422EF75E8060C19A8D /* MoonreadData in Frameworks */ = {isa = PBXBuildFile; productRef = 478F5075C7147C5C1B19B0CB /* MoonreadData */;};
 		1D1EE080945A9FD85611AAB9 /* MoonreadDataTypes in Frameworks */ = {isa = PBXBuildFile; productRef = 0B73E916275CE19C680247FD /* MoonreadDataTypes */;};
 		BD5B4C68FBA4823972C3FCDC /* MoonreadSearchText in Frameworks */ = {isa = PBXBuildFile; productRef = 655C5AA09314F32731482BA5 /* MoonreadSearchText */;};
-		2ECC0F9AFEAF5812FD4754FA /* MoonreadStatistics in Frameworks */ = {isa = PBXBuildFile; productRef = 599371373D5BDD3A92E833C3 /* MoonreadStatistics */;};
 		163DB17A365E7EEA2B4D8DCE /* AIAgentPersistenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA540E31B626A6231858043D /* AIAgentPersistenceTests.swift */;};
 		57E263D92AF2719AC5FDCC72 /* AIAgentQueueTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E65061429942683D83ED034 /* AIAgentQueueTests.swift */;};
 		CC2B896FA2A296E18E480E89 /* AIAgentQueueTitleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75091331D655D0084459BAD4 /* AIAgentQueueTitleTests.swift */;};
@@ -798,7 +795,6 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 		12275A26185B26FF2806322A /* RestorationGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadLibrary/Tests/Support/RestorationGate.swift"; sourceTree = SOURCE_ROOT;};
 		FCFAC1EA783CF3FEFE656DF8 /* TipJarTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadSettings/Tests/Support/TipJarTestFixtures.swift"; sourceTree = SOURCE_ROOT;};
 		210AF18217C29DEBE91E120A /* TipJarTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadSettings/Tests/TipJarTests.swift"; sourceTree = SOURCE_ROOT;};
-		19C631D7C70E8B48BA9D0330 /* StatisticsTimelineBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StatisticsTimelineBridge.swift"; sourceTree = "<group>";};
 		A8BFDF4A08CF715576EFE64F /* MoonreadDataTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MoonreadDataTests.xctest; sourceTree = BUILT_PRODUCTS_DIR;};
 		3C30490CA4E7FF8340AA216B /* MoonreadAITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MoonreadAITests.xctest; sourceTree = BUILT_PRODUCTS_DIR;};
 		5FA7C8336A52530CC29AD360 /* MoonreadReaderTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MoonreadReaderTests.xctest; sourceTree = BUILT_PRODUCTS_DIR;};
@@ -857,7 +853,6 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 				61A65B422EF75E8060C19A8D /* MoonreadData in Frameworks */,
 				1D1EE080945A9FD85611AAB9 /* MoonreadDataTypes in Frameworks */,
 				BD5B4C68FBA4823972C3FCDC /* MoonreadSearchText in Frameworks */,
-				2ECC0F9AFEAF5812FD4754FA /* MoonreadStatistics in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -913,7 +908,7 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 
 /* Begin PBXGroup section */
         270D00000000000000000040 /* Database */ = {isa = PBXGroup; children = (270D00000000000000000004); path = Database; sourceTree = "<group>";};
-        270E30000000000000000000 /* Queries */ = {isa = PBXGroup; children = (270E1000000000000000000E, 270E1000000000000000000F, 270E10000000000000000031, 270E10000000000000000051, 270E10000000000000000070, 270E10000000000000000090, 19C631D7C70E8B48BA9D0330 /* StatisticsTimelineBridge.swift */, 270E100000000000000000A0, 270E100000000000000000B0); path = Queries; sourceTree = "<group>";};
+        270E30000000000000000000 /* Queries */ = {isa = PBXGroup; children = (270E1000000000000000000E, 270E1000000000000000000F, 270E10000000000000000031, 270E10000000000000000051, 270E10000000000000000070, 270E10000000000000000090, 270E100000000000000000A0, 270E100000000000000000B0); path = Queries; sourceTree = "<group>";};
 		12BD6151DCDE468C8BAEC02A /* Concurrency */ = {isa = PBXGroup; children = (D8E67FFF06C64902B16D3A2D /* MainActorNotifications.swift */,); path = Concurrency; sourceTree = "<group>"; };
 		A50000000000000000000001 = {
 			isa = PBXGroup;
@@ -1877,7 +1872,6 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 				478F5075C7147C5C1B19B0CB /* MoonreadData */,
 				0B73E916275CE19C680247FD /* MoonreadDataTypes */,
 				655C5AA09314F32731482BA5 /* MoonreadSearchText */,
-				599371373D5BDD3A92E833C3 /* MoonreadStatistics */,
 			);
 			name = MoonreadDataTests;
 			productName = MoonreadDataTests;
@@ -2143,7 +2137,6 @@ OS1000000000000000000001,
                 270D0000000000000000003D,
                 270E2000000000000000000E,
                 270E20000000000000000090,
-				DFAE71A3FE206F04E934BE17 /* StatisticsTimelineBridge.swift in Sources */,
                 270E200000000000000000A0,
                 270E200000000000000000B0,
                 270E20000000000000000070,
@@ -2400,7 +2393,6 @@ F01900000000000000000001,
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				90DC1D342A8D7016A9BD0C31 /* StatisticsTimelineBridge.swift in Sources */,
 				7B0CB7D00EDB777049B35980 /* BlockingWorkTests.swift in Sources */,
 				460356AD23E3AEE115259BCB /* DataBackupCoverTests.swift in Sources */,
 				C7220727A8428C886DA8E01E /* DataCacheMaintenanceTests.swift in Sources */,
@@ -2569,7 +2561,6 @@ F01900000000000000000001,
 		478F5075C7147C5C1B19B0CB /* MoonreadData */ = {isa = XCSwiftPackageProductDependency; package = A37603000000000000000011; productName = MoonreadData;};
 		0B73E916275CE19C680247FD /* MoonreadDataTypes */ = {isa = XCSwiftPackageProductDependency; package = A37603000000000000000011; productName = MoonreadDataTypes;};
 		655C5AA09314F32731482BA5 /* MoonreadSearchText */ = {isa = XCSwiftPackageProductDependency; package = A37603000000000000000011; productName = MoonreadSearchText;};
-		599371373D5BDD3A92E833C3 /* MoonreadStatistics */ = {isa = XCSwiftPackageProductDependency; package = A37602000000000000000001; productName = MoonreadStatistics;};
 		C7D8837F3BE5B3B71A26E08A /* GRDB */ = {isa = XCSwiftPackageProductDependency; package = 270D00000000000000000041; productName = GRDB;};
 		80D318FAB52B468E8C26AD4F /* MoonreadAI */ = {isa = XCSwiftPackageProductDependency; package = A1A276000000000000000003; productName = MoonreadAI;};
 		ABF7E38713D09ED244333991 /* MoonreadCoreBindings */ = {isa = XCSwiftPackageProductDependency; package = A37603000000000000000001; productName = MoonreadCoreBindings;};

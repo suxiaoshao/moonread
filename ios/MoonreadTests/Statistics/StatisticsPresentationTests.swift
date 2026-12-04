@@ -216,3 +216,27 @@ final class StatisticsPresentationTests: ReaderIntegrationFixture {
         }
     }
 }
+
+final class StatisticsFixedReadTests: XCTestCase {
+    func testTimelineUsesSettledDurationAndOriginalAdjacencyAcrossTypes() throws {
+        let key = String(repeating: "a", count: 64)
+        func row(kind: String, start: Int64, end: Int64, duration: UInt64, offset: Int = 0) throws -> StatisticsTimelineRow {
+            try .init(
+                .init(
+                    kind: kind, recordID: "same", readingKey: key, bodyID: nil, sessionID: "shared", title: "Synthetic",
+                    localDay: 1, utcOffsetSeconds: offset, preview: false, startedMs: start, endedMs: end,
+                    durationMs: duration, firstExposureStart: 0))
+        }
+        let legacy = try row(kind: "fact", start: 100, end: 200, duration: 80)
+        let adjacent = try row(kind: "segment", start: 202, end: 240, duration: 23)
+        let joined = try StatisticsSpan.merge([legacy, adjacent])
+        XCTAssertEqual(joined.spans.map(\.milliseconds), [103])
+        XCTAssertEqual(joined.spans.first?.id.kind, .fact)
+        XCTAssertEqual(joined.durationMs, 103)
+        let differentZone = try row(kind: "segment", start: 202, end: 240, duration: 23, offset: 3600)
+        let separated = try StatisticsSpan.merge([legacy, differentZone])
+        XCTAssertEqual(Set(separated.spans.map(\.id)).count, 2, "The same string ID in two families is not a UI collision")
+        XCTAssertEqual(try StatisticsSpan.merge([legacy, row(kind: "segment", start: 203, end: 240, duration: 23)]).spans.count, 2)
+        XCTAssertThrowsError(try StatisticsSpan.merge([legacy, row(kind: "segment", start: 202, end: 240, duration: UInt64.max)]))
+    }
+}
