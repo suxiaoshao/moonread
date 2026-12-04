@@ -12,8 +12,4 @@ class AIReadingMoonFixture: XCTestCase {
     {
         AIMoonSnapshot(conversationID: id, running: running, status: .init(status), pose: pose, label: "")
     }
-
 }
-
-/// Renders the character through the production views so its small-size,
-/// light/dark and still (Reduce Motion) frames can be inspected as images.

@@ -11,7 +11,7 @@ import XCTest
 @testable import Moonread
 @testable import MoonreadAI
 
-final class AIAvailabilityConversationTests: ConversationFixture {
+final class AIAvailabilityConversationTests: AppConversationFixture {
     // S149: CHN 拒绝四个实际外发入口且不取凭据；统一一条安全契约，各入口保留命名子断言，不能只留 transport。
     func testChinaStorefrontTransportEntry() async throws {
         try await assertStorefrontAdmission { gate, config in

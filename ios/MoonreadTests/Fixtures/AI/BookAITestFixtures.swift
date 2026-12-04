@@ -67,7 +67,7 @@ actor CoverCallGate {
     }
 }
 
-@MainActor class BookAIFixture: XCTestCase {
+@MainActor class BookAIFixture: BookAIValueFixture {
     func fixture(text: String = "第一章 月\n\n甲乙丙丁。\n第二段文字。\n") async throws
         -> (URL, AppDataService, ImportText, UserRowsFixture, String)
     {
@@ -89,12 +89,7 @@ actor CoverCallGate {
         try core.linkLibraryFile(fileId: entry.id, bookId: book.id)
         return (root, reader, book, users, shelf)
     }
-    func pixels() -> Data {
-        UIGraphicsImageRenderer(size: CGSize(width: 8, height: 12)).pngData { context in
-            UIColor.blue.setFill()
-            context.fill(CGRect(x: 0, y: 0, width: 8, height: 12))
-        }
-    }
+
     func registry(_ repository: AIRepository, reader: AppDataService, owner: String) async
         -> AIProposalRegistry
     {
@@ -105,25 +100,6 @@ actor CoverCallGate {
         registry.endApplication = { _, _ in }
         registry.attach = { _, _, _ in }
         return registry
-    }
-    func entry(_ output: JSONValue, name: String, sequence: Int = 0) -> AIAgentEntry {
-        .init(
-            sequence: sequence, turn: "turn-\(sequence)", provider: "fixture", model: "fixture",
-            message: .object([
-                "role": .string("tool"),
-                "content": .array([
-                    .object([
-                        "type": .string("tool-result"), "toolCallId": .string("call-\(sequence)"),
-                        "toolName": .string(name),
-                        "output": .object(["type": .string("json"), "value": output]),
-                    ])
-                ]),
-            ]))
-    }
-    func append(_ entry: AIAgentEntry, repository: AIRepository, owner: String) async throws {
-        var head = try await repository.head(owner)
-        head.nextSequence = entry.sequence + 1
-        try await AIAgentStore(repository: repository).commit(owner, head: head, entries: [entry])
     }
 
 }

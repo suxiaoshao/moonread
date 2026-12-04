@@ -12,7 +12,6 @@ import UIKit
 import XCTest
 
 @testable import MoonreadData
-@testable import MoonreadReader
 
 final class LibraryFixedQueryAdapterTests: XCTestCase {
     @MainActor func testCatalogueKeepsPublishedGroupingUntilReplacementAndRejectsLateRows() async throws {

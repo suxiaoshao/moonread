@@ -12,10 +12,9 @@ import SwiftUI
 import UIKit
 import XCTest
 
-@testable import Moonread
 @testable import MoonreadAI
 
-final class AIModelCatalogBookAITests: BookAIFixture {
+final class AIModelCatalogBookAITests: BookAIValueFixture {
     // S093: 隐藏模型只影响展示选择，不破坏已保存会话的执行配置；删连接名称搜索排列。
     func testDisabledModelsPersistAndRemainExecutableWhileSearchMatchesConnection() throws {
         let name = "AI-Models-" + UUID().uuidString

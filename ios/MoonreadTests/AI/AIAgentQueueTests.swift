@@ -10,7 +10,7 @@ import XCTest
 @testable import Moonread
 @testable import MoonreadAI
 
-final class AIAgentQueueConversationTests: ConversationFixture {
+final class AIAgentQueueConversationTests: AppConversationFixture {
     // S162: 已持久任务只在明确重开后续接一次，不重复排队；进程中取消和重启后重开各一个代表。
     func testReopeningQuickTaskPersistedBeforeProcessExitResumesQueueOnce() async throws {
         let (original, repository, connection, suite) = try await fixture()

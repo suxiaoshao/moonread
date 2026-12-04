@@ -4,14 +4,12 @@ import Litext
 import MarkdownView
 import MoonreadCoreBindings
 import MoonreadDataTypes
-import MoonreadLibrary
 import SwiftData
 import SwiftUI
 import UIKit
 import XCTest
 
 @testable import MoonreadAI
-@testable import MoonreadReader
 
 final class AIConversationProjectionAgentRuntimeTests: AgentRuntimeFixture {
     // S015: 提交与实时更新交错时同一回复只显示一次；只断言最终可见内容，不锁内部 normalize 顺序。

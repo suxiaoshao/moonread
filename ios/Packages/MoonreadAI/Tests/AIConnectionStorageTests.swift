@@ -6,7 +6,6 @@ import SwiftData
 import SwiftUI
 import XCTest
 
-@testable import Moonread
 @testable import MoonreadAI
 
 final class AIConnectionStorageTests: ConversationFixture {

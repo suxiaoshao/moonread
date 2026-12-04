@@ -4,7 +4,6 @@ import Litext
 import MarkdownView
 import MoonreadCoreBindings
 import MoonreadDataTypes
-import MoonreadLibrary
 import SwiftData
 import SwiftUI
 import UIKit

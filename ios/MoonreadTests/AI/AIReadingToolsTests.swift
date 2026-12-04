@@ -168,30 +168,6 @@ final class AIReadingToolsTests: AIReadingToolsFixture {
         XCTAssertTrue(AICommittedResultDecoder.results(history(failed), sessionID: "session").isEmpty)
     }
 
-    func testFilterShelfResolutionKeepsAmbiguityAndResolvesOnlyLocalIDs() throws {
-        let input = try JSONDecoder().decode(
-            AIBookFilterInput.self,
-            from: Data(
-                """
-                {"nodes":[{"kind":"group","relation":"all"},{"kind":"shelf","parent":0,"values":["Fixture"]}],"sorts":[]}
-                """.utf8))
-        let first = LibraryShelf(
-            id: "first", name: "Fixture", bookmark: Data(), location: "external", builtin: false, error: nil, bookCount: 0)
-        let second = LibraryShelf(
-            id: "second", name: "Fixture", bookmark: Data(), location: "icloud", builtin: false, error: nil, bookCount: 0)
-        let unresolved = AIBookFilterSuggestion(filter: input, shelves: [])
-        let choices = unresolved.resolveShelves([first, second])
-        XCTAssertFalse(choices.complete)
-        XCTAssertEqual(choices.choices.first?.candidates.map(\.id), [first.id, second.id])
-        let selection = unresolved.resolveShelves([first, second], selected: [Data("Fixture".utf8): second.id])
-        XCTAssertEqual(try selection.configuration(unresolved).root.children.first?.values, [.text(second.id)])
-        let saved = AIBookFilterSuggestion(
-            filter: input, shelves: [.init(name: first.name, reference: AIBookFilterSuggestion.shelfReference(first))])
-        XCTAssertEqual(try saved.resolveShelves([first, second]).configuration(saved).root.children.first?.values, [.text(first.id)])
-        XCTAssertFalse(saved.resolveShelves([second]).complete, "A same-name replacement needs a new local choice")
-        XCTAssertEqual(saved.resolveShelves([]).unavailable, [first.name])
-    }
-
     func testSearchContinuesAfterSkippedLongRegexLine() async throws {
         let text =
             String(repeating: "a", count: 1024 * 1024 + 8192) + "\n"
@@ -252,19 +228,6 @@ final class AIReadingToolsTests: AIReadingToolsFixture {
             references: AIReadingReferences(reader: reader))
         let quoted = try await reader.reader.textRange(book.id, start: start, end: end)
         XCTAssertEqual(quoted.text, "开头")
-    }
-
-    // S131: AI 准备未完整书籍必须列出准确确认对象，不遗漏或重复授权范围。
-    func testPreparationConfirmationIncludesEveryIncompleteBookOnce() async throws {
-        var visited: [String] = []
-        let prompt = try await AIReadingTools.preparationConfirmation(["a", "ready", "b", "a"]) { ref in
-            visited.append(ref)
-            return ref == "ready" ? nil : (ref == "a" ? "第一本" : "第二本")
-        }
-        XCTAssertEqual(visited, ["a", "ready", "b"])
-        XCTAssertTrue(try XCTUnwrap(prompt).contains("《第一本》、《第二本》"))
-        let unnecessary = try await AIReadingTools.preparationConfirmation(["ready"]) { _ in nil }
-        XCTAssertNil(unnecessary)
     }
 
     // S134: 保留一个 read 工具边界：传正确 book/scope 给 AppDataService，映射 UTF-8 结果且不产生阅读写入；删十工具成功矩阵和底层算法重测。

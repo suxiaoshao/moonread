@@ -9,7 +9,7 @@ import XCTest
 @testable import Moonread
 @testable import MoonreadAI
 
-final class AIModelSelectionConversationTests: ConversationFixture {
+final class AIModelSelectionConversationTests: AppConversationFixture {
     // S184: 已选配置从草稿到请求及持久会话一致，目录未就绪不串用其他连接；一个 effort 代表，不测 picker 画面。
     func testConversationBeforeModelDirectoryInheritsConnectionDefaults() async throws {
         let (service, _, oldConnection, suite) = try await fixture()
