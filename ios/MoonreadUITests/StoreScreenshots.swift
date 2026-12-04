@@ -42,6 +42,8 @@ import XCTest
         ]
         app.launchEnvironment["MOONREAD_TEST_CREDENTIALS"] = "memory"
         app.launch()
+        let settingsOverview = capture.scene == "R10" || capture.scene == "R21"
+        if settingsOverview { deferAccountVerification() }
         if capture.isPage {
             let readyID = [
                 "book-details": "statisticsSummary", "reader-settings": "readerTypographyControls",
@@ -199,6 +201,18 @@ import XCTest
                 readableBody()
                 settled(body())
             }
+        }
+        if settingsOverview {
+            deferAccountVerification()
+            if capture.isPad {
+                // Dismiss the iPad window switcher hint without activating a settings row.
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.96)).tap()
+                let content = capture.scene == "R10" ? app.buttons["exportAllReadingData"] : element("storageCategory-database")
+                settled(ready(content))
+            }
+            XCTAssertFalse(
+                XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists,
+                "Cannot capture a system alert")
         }
         if capture.scene != "R04" { XCTAssertFalse(app.alerts.firstMatch.exists, "Unexpected alert is not a valid scene") }
         try exchange(["kind": "photo", "capture": try object(capture)])
