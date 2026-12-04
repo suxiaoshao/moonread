@@ -202,6 +202,7 @@ public struct SettingsEntry: View {
     private let summary: String
     private let selected: Bool
     @Environment(\.theme) private var theme
+    @Environment(\.backgroundProminence) private var backgroundProminence
     @ScaledMetric(relativeTo: .body) private var iconSize = 20.0
 
     public init(title: LocalizedStringResource, symbol: String, summary: String, selected: Bool = false) {
@@ -212,14 +213,18 @@ public struct SettingsEntry: View {
     }
 
     public var body: some View {
+        let prominentSelection = selected && backgroundProminence == .increased
+        let titleColor = Color(uiColor: prominentSelection ? theme.onAccent : theme.ink)
+        let summaryColor = Color(uiColor: prominentSelection ? theme.onAccent : theme.secondary)
         HStack(spacing: 12) {
             Image(systemName: symbol).font(.system(size: iconSize))
-                .frame(width: iconSize + 6).foregroundStyle(Color(uiColor: selected ? theme.onAccent : theme.secondary))
+                .frame(width: iconSize + 6)
+                .foregroundStyle(selected ? titleColor : summaryColor)
                 .accessibilityHidden(true)
             LabeledContent {
-                Text(verbatim: summary).foregroundStyle(Color(uiColor: selected ? theme.onAccent : theme.secondary))
+                Text(verbatim: summary).foregroundStyle(summaryColor)
             } label: {
-                Text(title).foregroundStyle(Color(uiColor: selected ? theme.onAccent : theme.ink))
+                Text(title).foregroundStyle(titleColor)
             }
         }
     }
