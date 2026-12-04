@@ -197,7 +197,7 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 | `Shared` | `Theme`、`MoonView`/`MoonCharacter`/`BrandSeal`、输入焦点及跨功能错误文案 `ReaderMessages` |
 | `AI` 与 `ios/Packages/MoonreadAI` | 包持有 AI 服务、运行时、仓储、连接、认证、模型目录、传输、工具及建议审阅，也持有会话列表、聊天、输入、附件、任务与设置界面。App 注入授权正文读取、文件与资料写入、批注编辑和跨功能导航。共享行、封面呈现和阅读器月亮快照由 `MoonreadDesign` 提供。运行时在 AI 入口首用时初始化。 |
 
-`ios/MoonreadTests` 按 Library、Reader、Data、Settings、Statistics、Platform 与已有 AI 归目录，AI 夹具在 `Fixtures/AI/`；会话支撑留在 `ConversationTestFixtures.swift`，会话网络协议及共享状态、连接/认证协议与店面查询、原生事务 fixture 分别位于 `AIConversationProtocolFixtures.swift`、`AIConnectionFixtures.swift`、`AINativeToolsFixture.swift`；类/方法名和测试发现保持，UITests/TestPlan/scheme 入口不变。
+Data、AI、Reader、Library 和 Settings 的规则测试放在 `ios/Packages/<包>/Tests/`，由无宿主的 Xcode 单元测试 target 编译。共享测试夹具可加入多个 target，App 依赖留在宿主侧。需要组合根、旧版模型、仅 App 编译的共享源码、App 本地化资源或真实系统适配器的测试保留在 `ios/MoonreadTests`。
 
 `ios/MoonreadShare` 是独立分享扩展 target，只负责接收与取消。`ios/ShareReceiveShared` 同时编译进主 App 与扩展，提供版本化 ShareInbox、原字节复制和 provider 生命周期适配；不依赖主 App 的 Rust、SwiftData、AI 或阅读 UI。App Group 只共享待导入原件，主 App 继续独占书架写入和正文准备。
 

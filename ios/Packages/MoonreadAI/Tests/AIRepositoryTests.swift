@@ -5,7 +5,6 @@ import MoonreadCoreBindings
 import UIKit
 import XCTest
 
-@testable import Moonread
 @testable import MoonreadAI
 
 final class AIRepositoryTests: AIRepositoryFixture {

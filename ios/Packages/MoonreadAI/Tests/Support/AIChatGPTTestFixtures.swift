@@ -8,7 +8,6 @@ import Security
 import UIKit
 import XCTest
 
-@testable import Moonread
 @testable import MoonreadAI
 
 struct SignedIdentity {

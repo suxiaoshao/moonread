@@ -5,7 +5,6 @@ import SwiftUI
 import UIKit
 import XCTest
 
-@testable import Moonread
 @testable import MoonreadAI
 
 final class AIDataSharingConsentAgentRuntimeTests: AgentRuntimeFixture {

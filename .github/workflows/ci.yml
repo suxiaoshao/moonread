@@ -293,7 +293,7 @@ jobs:
             2>&1 | tee build/CI/SwiftPMResolve.log
           git diff --exit-code HEAD -- "$SWIFTPM_LOCK"
           printf 'swiftpm_resolve\t%s\n' "$((SECONDS - start))" >> build/CI/timings.tsv
-      - name: Compile current MoonreadTests (never skip a restored build)
+      - name: Compile current iOS unit tests (never skip a restored build)
         id: ios-build
         env:
           MOONREAD_CI_SKIP_UNIFFI_CHECK: ${{ github.event_name == 'pull_request' && needs.changes.result == 'success' && needs.changes.outputs.rust == 'false' && steps.cargo-cache.outputs.uniffi-verified == 'true' && 'YES' || 'NO' }}
@@ -315,7 +315,9 @@ jobs:
             ARCHS=arm64 \
             COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES \
             "COMPILATION_CACHE_CAS_PATH=$GITHUB_WORKSPACE/build/DerivedData/CompilationCache.noindex" \
-            -only-testing:MoonreadTests -parallel-testing-enabled NO \
+            -only-testing:MoonreadTests -only-testing:MoonreadDataTests -only-testing:MoonreadAITests \
+            -only-testing:MoonreadReaderTests -only-testing:MoonreadLibraryTests -only-testing:MoonreadSettingsTests \
+            -parallel-testing-enabled NO \
             -testLanguage zh-Hans -testRegion CN \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
             -maximum-test-execution-time-allowance 300 \
@@ -392,7 +394,7 @@ jobs:
         env:
           SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
         run: xcrun simctl bootstatus "$SIMULATOR_UDID" -b 2>&1 | tee build/CI/simulator-boot.log
-      - name: Run all current MoonreadTests
+      - name: Run all current iOS unit tests
         env:
           SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
           CURRENT_XCTESTRUN: ${{ steps.ios-build.outputs.xctestrun }}
@@ -403,7 +405,9 @@ jobs:
             -xctestrun "$CURRENT_XCTESTRUN" \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             -resultBundlePath build/CI/MoonreadTests.xcresult \
-            -only-testing:MoonreadTests -parallel-testing-enabled NO \
+            -only-testing:MoonreadTests -only-testing:MoonreadDataTests -only-testing:MoonreadAITests \
+            -only-testing:MoonreadReaderTests -only-testing:MoonreadLibraryTests -only-testing:MoonreadSettingsTests \
+            -parallel-testing-enabled NO \
             -testLanguage zh-Hans -testRegion CN \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
             -maximum-test-execution-time-allowance 300 \

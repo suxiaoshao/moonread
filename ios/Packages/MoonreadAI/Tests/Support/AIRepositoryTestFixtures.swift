@@ -4,7 +4,6 @@ import GRDB
 import UIKit
 import XCTest
 
-@testable import Moonread
 @testable import MoonreadAI
 
 @MainActor class AIRepositoryFixture: XCTestCase {

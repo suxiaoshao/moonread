@@ -1,9 +1,7 @@
 import Foundation
 import MoonreadCoreBindings
-import StoreKitTest
 import XCTest
 
-@testable import Moonread
 @testable import MoonreadSettings
 
 @MainActor final class FakePurchaseGateway: PurchaseGateway {

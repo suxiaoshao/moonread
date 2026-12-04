@@ -2,8 +2,6 @@ import Foundation
 import MoonreadCoreBindings
 import XCTest
 
-@testable import Moonread
-@testable import MoonreadAI
 @testable import MoonreadSettings
 
 final class TipJarTests: TipJarFixture {
@@ -33,7 +31,7 @@ final class TipJarTests: TipJarFixture {
         await store.buy(product)
         XCTAssertFalse(store.thanked)
         XCTAssertTrue(gateway.finished.isEmpty)
-        gateway.buy = { _ in throw AIError.invalidResponse }
+        gateway.buy = { _ in throw PurchaseFixtureError.failed }
         await store.buy(product)
         XCTAssertFalse(store.thanked)
         XCTAssertTrue(gateway.finished.isEmpty)
@@ -100,7 +98,7 @@ final class TipJarTests: TipJarFixture {
         XCTAssertEqual(store.catalog, .unavailable)
         await store.buy(gateway.catalog[0])
         XCTAssertTrue(gateway.purchases.isEmpty)
-        gateway.load = { throw AIError.invalidResponse }
+        gateway.load = { throw PurchaseFixtureError.failed }
         await store.load()
         XCTAssertEqual(store.catalog, .unavailable)
         gateway.catalog = TipJar.productIDs.map {
@@ -125,3 +123,5 @@ final class TipJarTests: TipJarFixture {
         XCTAssertNil(store.purchasing)
     }
 }
+
+private enum PurchaseFixtureError: Error { case failed }

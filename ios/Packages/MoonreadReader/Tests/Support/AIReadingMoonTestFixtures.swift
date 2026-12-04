@@ -2,7 +2,6 @@ import MoonreadDesign
 import SwiftUI
 import XCTest
 
-@testable import Moonread
 @testable import MoonreadAI
 @testable import MoonreadReader
 

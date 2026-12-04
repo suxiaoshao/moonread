@@ -1,6 +1,5 @@
 import XCTest
 
-@testable import Moonread
 @testable import MoonreadAI
 
 @MainActor class AINativeToolsFixture: XCTestCase {
