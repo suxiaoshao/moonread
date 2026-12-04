@@ -6,6 +6,19 @@
 	objectVersion = 56;
 	objects = {
 
+/* Begin PBXAggregateTarget section */
+		ECB39CF48EFAFF2FF0507CB8 /* MoonreadRust */ = {
+			isa = PBXAggregateTarget;
+			buildConfigurationList = CB3155545E70C70062767F2A /* Build configuration list for MoonreadRust */;
+			buildPhases = (
+				A60000000000000000000001 /* Build Rust core and verify UniFFI bindings */,
+			);
+			dependencies = ();
+			name = MoonreadRust;
+			productName = MoonreadRust;
+		};
+/* End PBXAggregateTarget section */
+
 /* Begin PBXBuildFile section */
         A37603000000000000000025 /* MoonreadSearchText in App Frameworks */ = {isa = PBXBuildFile; productRef = A37603000000000000000024; };
         A37603000000000000000027 /* MoonreadSearchText in Widget Frameworks */ = {isa = PBXBuildFile; productRef = A37603000000000000000026; };
@@ -321,6 +334,7 @@ D31000000000000000000005 = {isa = PBXBuildFile; fileRef = D320000000000000000000
 		};
 		72DACA4B8D1E5727AAF77721 /* Share Target Proxy */ = { isa = PBXContainerItemProxy; containerPortal = A90000000000000000000001; proxyType = 1; remoteGlobalIDString = 04C2476D974D589BB2C7513F; remoteInfo = MoonreadShare; };
 		37E2CAB8FF304630B382A542 = {isa = PBXContainerItemProxy; containerPortal = A90000000000000000000001; proxyType = 1; remoteGlobalIDString = AF656EF2055C4EDC80ED01F9; remoteInfo = MoonreadWidgets; };
+		455A476B358697A818307966 /* MoonreadRust proxy */ = {isa = PBXContainerItemProxy; containerPortal = A90000000000000000000001; proxyType = 1; remoteGlobalIDString = ECB39CF48EFAFF2FF0507CB8; remoteInfo = MoonreadRust;};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -1448,7 +1462,6 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 			buildConfigurationList = A70000000000000000000001 /* Build configuration list for PBXNativeTarget "Moonread" */;
 			buildPhases = (
                 6502577E2278509DB864FF63,
-				A60000000000000000000001 /* Build Rust core and verify UniFFI bindings */,
 				A60000000000000000000002 /* Sources */,
 				A40000000000000000000001 /* Frameworks */,
 				A60000000000000000000003 /* Resources */,
@@ -1457,6 +1470,7 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 			buildRules = (
 			);
 			dependencies = (
+				5DC876F4AAD18C879758532C /* MoonreadRust dependency */,
                 F1C19004BB32432C8F23B23B,
                 24EC65B9F10B59B19FF49005,
 			);
@@ -1559,6 +1573,7 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 				A80000000000000000000001 /* Moonread */,
 				A80000000000000000000002 /* MoonreadUITests */,
 				A80000000000000000000003 /* MoonreadTests */,
+				ECB39CF48EFAFF2FF0507CB8 /* MoonreadRust */,
 			);
 		};
 /* End PBXProject section */
@@ -1930,6 +1945,7 @@ F01900000000000000000001,
 		};
 		24EC65B9F10B59B19FF49005 /* Share Target Dependency */ = { isa = PBXTargetDependency; target = 04C2476D974D589BB2C7513F; targetProxy = 72DACA4B8D1E5727AAF77721; };
 		F1C19004BB32432C8F23B23B = {isa = PBXTargetDependency; target = AF656EF2055C4EDC80ED01F9; targetProxy = 37E2CAB8FF304630B382A542; };
+		5DC876F4AAD18C879758532C /* MoonreadRust dependency */ = {isa = PBXTargetDependency; target = ECB39CF48EFAFF2FF0507CB8; targetProxy = 455A476B358697A818307966;};
 /* End PBXTargetDependency section */
 
 
@@ -2242,6 +2258,22 @@ SWIFT_STRICT_CONCURRENCY = complete;
 SWIFT_VERSION = 6.0;
 TARGETED_DEVICE_FAMILY = "1,2";
 }; name = Release; };
+		B2F0FF961884F4AB43A1608E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A2000000000000000000000E /* Configuration.xcconfig */;
+			buildSettings = {
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+			};
+			name = Debug;
+		};
+		BCBB6447E064037631C10E10 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A2000000000000000000000E /* Configuration.xcconfig */;
+			buildSettings = {
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -2283,6 +2315,15 @@ TARGETED_DEVICE_FAMILY = "1,2";
 		};
 		B0A8488C9CD75E49AB087C16 /* Share Build Configurations */ = { isa = XCConfigurationList; buildConfigurations = (1FF0DD6CEC3B5A399A673FEA,5F615DEDBAA3557AB5E6B48D,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		0E91A9D300784A34AE232948 = {isa = XCConfigurationList; buildConfigurations = (D169C1A3633B4A5AA938943E,9731E3AA1E41424182A5C9A4,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		CB3155545E70C70062767F2A /* Build configuration list for MoonreadRust */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B2F0FF961884F4AB43A1608E /* Debug */,
+				BCBB6447E064037631C10E10 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 	};
 	rootObject = A90000000000000000000001 /* Project object */;
