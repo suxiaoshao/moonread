@@ -6,6 +6,19 @@
 	objectVersion = 56;
 	objects = {
 
+/* Begin PBXAggregateTarget section */
+		ECB39CF48EFAFF2FF0507CB8 /* MoonreadRust */ = {
+			isa = PBXAggregateTarget;
+			buildConfigurationList = CB3155545E70C70062767F2A /* Build configuration list for MoonreadRust */;
+			buildPhases = (
+				A60000000000000000000001 /* Build Rust core and verify UniFFI bindings */,
+			);
+			dependencies = ();
+			name = MoonreadRust;
+			productName = MoonreadRust;
+		};
+/* End PBXAggregateTarget section */
+
 /* Begin PBXBuildFile section */
         A37603000000000000000025 /* MoonreadSearchText in App Frameworks */ = {isa = PBXBuildFile; productRef = A37603000000000000000024; };
         A37603000000000000000027 /* MoonreadSearchText in Widget Frameworks */ = {isa = PBXBuildFile; productRef = A37603000000000000000026; };
@@ -25,9 +38,6 @@
 		C3660000000000000000000A /* ReleasedReadingDataLayoutMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C36600000000000000000009 /* ReleasedReadingDataLayoutMigrationTests.swift */; };
         270D00000000000000000024 = {isa = PBXBuildFile; fileRef = 270D00000000000000000004;};
 
-
-
-		148B00000000000000000005 /* AIConnectionUsageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 148A00000000000000000005 /* AIConnectionUsageTests.swift */; };
 		6FE86863DC904E4183EE7017 /* MainActorNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8E67FFF06C64902B16D3A2D /* MainActorNotifications.swift */; };
 		6FE466A10D361A647F688D3A /* SourceDecodingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B52B2668125D1619DF27BF6A /* SourceDecodingTests.swift */; };
 		E446B0000000000000000001 /* ReaderErrorBridgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E446B0000000000000000002 /* ReaderErrorBridgeTests.swift */; };
@@ -55,21 +65,19 @@ F01900000000000000000001 = {isa = PBXBuildFile; fileRef = F019000000000000000000
         FC1100000000000000000002 = {isa = PBXBuildFile; fileRef = FC3100000000000000000001; };
 
 OS1000000000000000000001 = {isa = PBXBuildFile; fileRef = OS2000000000000000000001; };
-		F01800000000000000000003 /* AIChatGPTTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = F01800000000000000000004 /* AIChatGPTTestFixtures.swift */; };
+
 
 		785244D6C1DB4AF6B15A8AA0 /* CloudSchemaPreparationTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = F14BDB0397FE4C25963665F6 /* CloudSchemaPreparationTestFixtures.swift */; };
-		01800FD10FB1423B93ABB34E /* AIDataSharingConsentTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BE80CBCD8D744E1B33B2306 /* AIDataSharingConsentTestFixtures.swift */; };
+
 CAA8B00EBC8041F6A299A6A5 = {isa = PBXBuildFile; fileRef = AAE9AA532FE14842BCFEA016; };
 
-		5AEB90FA1BD147BDA6246668 /* AppStorePrivacyTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C23901BA4E14CF6AA3F4140 /* AppStorePrivacyTestFixtures.swift */; };
 AP1000000000000000000001 = {isa = PBXBuildFile; fileRef = AP2000000000000000000001; };
-		F01700000000000000000005 /* TipJarTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = F01700000000000000000006 /* TipJarTestFixtures.swift */; };
+
         F01600000000000000000001 = {isa = PBXBuildFile; fileRef = F01600000000000000000002; };
 		AF1000000000000000000005 /* LibraryDropTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF2000000000000000000005 /* LibraryDropTestFixtures.swift */; };
 
-		E61000000000000000000077 /* AIReadingMoonTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = E62000000000000000000077 /* AIReadingMoonTestFixtures.swift */; };
 		E61000000000000000000007 /* AIReadingToolsTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = E62000000000000000000007 /* AIReadingToolsTestFixtures.swift */; };
-		E61000000000000000000004 /* AIAgentRuntimeTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = E62000000000000000000004 /* AIAgentRuntimeTestFixtures.swift */; };
+
 
 
 E51000000000000000000008 = {isa = PBXBuildFile; fileRef = E52000000000000000000008; };
@@ -138,7 +146,7 @@ D31000000000000000000005 = {isa = PBXBuildFile; fileRef = D320000000000000000000
 
 		B2B2CB5D001B4F72BFAEBD3F /* BookAITestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E96BC33B1F24360B74F39AF /* BookAITestFixtures.swift */; };
 		1E29F78A7797494D83F655FD /* AITaskFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 261A8A86E7F248BC959C51BC; };
-		0824CF925F1146178BFD0FD1 /* AIRepositoryTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7773498FC5E46E7B6D20EE9 /* AIRepositoryTestFixtures.swift */; };
+
 		338EBE51F11D4BDC98985D77 /* ReaderOpenBenchmark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23A44BEF4C3D4FE0A71CCB03; };
 		FD64F53149DE5DBFB6AA04F1 /* ShareInbox in App Sources */ = { isa = PBXBuildFile; fileRef = AF3B627D29215FAB93FC0C44;  };
 		83C1F3DE49DE5AC693D3E8E8 /* ShareReceive strings in App Resources */ = { isa = PBXBuildFile; fileRef = 5DA1E57CF521587EAF48FEFB;  };
@@ -152,26 +160,23 @@ D31000000000000000000005 = {isa = PBXBuildFile; fileRef = D320000000000000000000
 		C14A00000000000000000004 /* Widget InfoPlist in Resources */ = {isa = PBXBuildFile; fileRef = C14A00000000000000000002; };
 		14EBF385EEB12E8854251B0C /* AIAgentPersistenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FECAE1F1197902C7933F3209; };
 		8ECACDBA0D7E7C50A82DCB52 /* AIAgentQueueTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9885E1115585BFC576D92B57; };
-		E4A6194DE08E299191611D3F /* AIAuthenticationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5B1F1DDF46216CE59BA4F14; };
+
 		5D839F8292B36707B3F44EDE /* AIAvailabilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F93DDBA5E540729F4860E1A; };
-		EF9F15D1120F37D85EE8F10F /* AICompactionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B633ACC2BFB26FCE7339697A; };
-		BFB4D8321C6FC6CC2E84DF67 /* AIConnectionStorageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10AAE623C3B1DC1FC59DAED1; };
+
 		81DD9062D9B410471F40DC5D /* AIConversationProjectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 937C6A32791BD8B0E6407D6E; };
 		19BA9AC0468B112E989203A6 /* AICoverFetchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C924E516A986D14FDC657DB5; };
-		EB41A2879F6CB1DD80787829 /* AIDataSharingConsentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C3F02DF5EE306A431E8B4A8; };
-		62DA209640B00D364995AFFB /* AIImageToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A492DD12CE0AF234B210CF0; };
-		731E1EB84D9538A57B6C407B /* AIModelCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DFCC359F996547326EC87C4; };
+
 		8599C422EE9D8E84ED491CED /* AIModelSelectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E2E75C2CD1E7CA3ED2E854E; };
 		9F9D724053DE8ACEAEEC9480 /* AIOrganizationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66B900FB4BCE784675F820E6; };
 		A42F5036E21C30DF0133F85D /* AIProposalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B2823E6565B64903C341816; };
 		12EBEEC4F22C0486610AA73C /* AIProviderAdapterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C9D9D5ED487655CDCA50AB5; };
 		8CE6179419AE41997E869E71 /* AIReadingContextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00996C5B9E6688C2AD00D2FD; };
 		8FB5248BDBC8632F5DE25847 /* AIReadingToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4ADAE13E62F9B6DFCF7231CE; };
-		E9E42CAADE0F187D523B244C /* AIRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBC4FA70AD36EBBC6255CC2E; };
-		A248391D84304153961E54B6 /* AIConversationMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F01FD59CFA63484190E02B55; };
+
+
 		B655BB5D171526C03A6E8221 /* AIRequestPrivacyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 146D6F8B3B559A05F45D37B2; };
 		E47B11B71F8C697D308B882B /* AIResultSourceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92B2FA6BFFE8E4A18DDD1E6C; };
-		61F55FC302B85570703ADDB1 /* AIToolAuthorizationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26B287A0524D3F1263977CC1; };
+
 		86AE89B8BFEF8406636166F1 /* AnnotationEditingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DB797D2C3C5EB500E7790F3; };
 		8D269C69D9C73C8B6C4D2E12 /* BookCoverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 935BE5D3F950E5A945F22D53; };
 		5E8349A2AE852911802CBB0A /* CloudAccountTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B7347C8B711202E4F6D8DF4; };
@@ -197,7 +202,7 @@ D31000000000000000000005 = {isa = PBXBuildFile; fileRef = D320000000000000000000
 		B0A7A083928F00E06E35E879 /* StatisticsPresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15D0125F4ECD43EA56E08E62; };
 		8A25D2AB32A8BB6602648C70 /* SyncCompatibilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A723932B98F96B1B0C890B9B; };
 		81DD4FE55F103B8987AA6C01 /* TextCoordinatesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 285C1ED4B1E1FD8BAF9996F5; };
-		8708446F28EB929FDBF3DF5B /* TipJarTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AC33131D026ECD095CC101C; };
+
 		542E6B712E2CF6CEA71DD1E2 /* UserDataConflictTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED575D4FB40600C79376B30D; };
 		9F8DE62685C2F88403C6ECD7 /* UserPersistenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DD6B800901BD6C290FD4CBA; };
 		714F48D3E479BA56DD626210 /* TipJar.storekit in Test Resources */ = {isa = PBXBuildFile; fileRef = F01700000000000000000004 /* TipJar.storekit */; };
@@ -289,9 +294,7 @@ D31000000000000000000005 = {isa = PBXBuildFile; fileRef = D320000000000000000000
 		FBEC3350F1726A8D25FE408B /* AIChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A9A1F23534B032F5051C81C /* AIChatView.swift */; };
 		EC01BD4B8052624B73BD6031 /* LibraryDirectoryObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = F54437FA5E94BE01B694DE2D /* LibraryDirectoryObserver.swift */; };
 		BD8D1CFA6FD24E97B0C90D6A /* ListeningTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A18BA5D42144A6CAF36FCB2; };
-		DEE84EA507BD5833583CE850 /* AIConversationProtocolFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 465891D88D369B6F3EFE2B27 /* AIConversationProtocolFixtures.swift */; };
-		338BB8A6D7043A0DD640FC65 /* AIConnectionFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E81C5D3417332DCB4691CF5 /* AIConnectionFixtures.swift */; };
-		7CE986CF432C7B672BAB0E6F /* AINativeToolsFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C1DA2437A2F7FD02A7278FB /* AINativeToolsFixture.swift */; };
+
 		A37602000000000000000006 /* MoonreadStatistics in Frameworks */ = {isa = PBXBuildFile; productRef = A37602000000000000000003; };
 		A37602000000000000000008 /* MoonreadDesign in Frameworks */ = {isa = PBXBuildFile; productRef = A37602000000000000000005; };
 		A37603000000000000000003 /* MoonreadCoreBindings in Frameworks */ = {isa = PBXBuildFile; productRef = A37603000000000000000002; };
@@ -302,6 +305,130 @@ D31000000000000000000005 = {isa = PBXBuildFile; fileRef = D320000000000000000000
 		A37605000000000000000003 /* MoonreadSettings in Frameworks */ = {isa = PBXBuildFile; productRef = A37605000000000000000002; };
 		A37604000000000000000005 /* MoonreadInstalledFonts in Frameworks */ = {isa = PBXBuildFile; productRef = A37604000000000000000004; };
 		A37604000000000000000006 /* MoonreadInstalledFonts in Frameworks */ = {isa = PBXBuildFile; productRef = A37604000000000000000004; };
+		7B0CB7D00EDB777049B35980 /* BlockingWorkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BD9BC73C30104CC450C8EDB /* BlockingWorkTests.swift */;};
+		460356AD23E3AEE115259BCB /* DataBackupCoverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0001AA24B52FEE75E96686 /* DataBackupCoverTests.swift */;};
+		C7220727A8428C886DA8E01E /* DataCacheMaintenanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FA0D79BB6D78DA87786F578 /* DataCacheMaintenanceTests.swift */;};
+		3490ED7F464CB6A2D2A5FFAF /* LibraryFixedQueryAdapterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8238C89D96D762A5CD297826 /* LibraryFixedQueryAdapterTests.swift */;};
+		B89BD2626C705BC1E55F1D52 /* StatisticsDayCountTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24CF681EBB07611100FC8983 /* StatisticsDayCountTests.swift */;};
+		616BCCE58092E3EB7C4AC781 /* StatisticsFixedReadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 811AEDED830FAB8650EB26B7 /* StatisticsFixedReadTests.swift */;};
+		67ED6A1388E31793C9974CBF /* DataTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B501EB6608F7F58E95C75BC /* DataTestSupport.swift */;};
+		EC4CBA08737EF7C3C0F6F717 /* LibraryFixedQueryAdapterFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3A6657A44C3D7B8D0451080 /* LibraryFixedQueryAdapterFixture.swift */;};
+		17CD058F8A5CF72E342347DC /* TestStateSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C72A165B268D98724CBA9747 /* TestStateSupport.swift */;};
+		F9F8EC7EE594460F717AD8F2 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = 280922A4C6233C39924E8A44 /* GRDB */;};
+		314DEBB71164C17510C65164 /* MoonreadCoreBindings in Frameworks */ = {isa = PBXBuildFile; productRef = 3A5357BC0261E0E00B1EBC46 /* MoonreadCoreBindings */;};
+		61A65B422EF75E8060C19A8D /* MoonreadData in Frameworks */ = {isa = PBXBuildFile; productRef = 478F5075C7147C5C1B19B0CB /* MoonreadData */;};
+		1D1EE080945A9FD85611AAB9 /* MoonreadDataTypes in Frameworks */ = {isa = PBXBuildFile; productRef = 0B73E916275CE19C680247FD /* MoonreadDataTypes */;};
+		BD5B4C68FBA4823972C3FCDC /* MoonreadSearchText in Frameworks */ = {isa = PBXBuildFile; productRef = 655C5AA09314F32731482BA5 /* MoonreadSearchText */;};
+		163DB17A365E7EEA2B4D8DCE /* AIAgentPersistenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA540E31B626A6231858043D /* AIAgentPersistenceTests.swift */;};
+		57E263D92AF2719AC5FDCC72 /* AIAgentQueueTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E65061429942683D83ED034 /* AIAgentQueueTests.swift */;};
+		CC2B896FA2A296E18E480E89 /* AIAgentQueueTitleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75091331D655D0084459BAD4 /* AIAgentQueueTitleTests.swift */;};
+		47BD4FEAC07360DDCBD8BE71 /* AIAuthenticationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC317060E2BD3EAF78A505C1 /* AIAuthenticationTests.swift */;};
+		E95D3002014C7F94B949949B /* AIAvailabilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DB1DBB54CF62264852ABB2B /* AIAvailabilityTests.swift */;};
+		332D63B5D51988AB32685840 /* AICompactionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55DE4450E7F80833AD0494D4 /* AICompactionTests.swift */;};
+		753446B42A00E6B911F3BD84 /* AIConnectionStorageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A99027E5D4754F8D147DAD2B /* AIConnectionStorageTests.swift */;};
+		D67250E1A548D02147345CB3 /* AIConnectionUsageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B59E5B9978F21B3A48D60B4 /* AIConnectionUsageTests.swift */;};
+		F06F60F7307C56169321CF44 /* AIConversationMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05ACB6327FADDD835957CB4B /* AIConversationMigrationTests.swift */;};
+		94394CAFA589D7617544BDCF /* AIConversationProcessTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 557120BC718FD3B60A4028B9 /* AIConversationProcessTests.swift */;};
+		65A5FF55ECE7987833CB30DD /* AIConversationProjectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76E2D1C8410572E6AA9ED608 /* AIConversationProjectionTests.swift */;};
+		A2A7FFFCE4ACE9C4F2E09423 /* AICoverRefererTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69CE67B51D6F6A858C3D39B9 /* AICoverRefererTests.swift */;};
+		7D1CA99378CB31CF659EB633 /* AIDataSharingConsentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5183E50335C2AA92769BD361 /* AIDataSharingConsentTests.swift */;};
+		FD2F060E2131F017F75CF0EB /* AIImageMetadataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9F93169FD6336B93C69C333 /* AIImageMetadataTests.swift */;};
+		403440D9B0C2E5C7F5C00235 /* AIImageToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8EBA24E3BC7687EB3C3FC44 /* AIImageToolsTests.swift */;};
+		7F00AB7C854A76B13F3F1C29 /* AIModelCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A44D75133498D95EE79255EC /* AIModelCatalogTests.swift */;};
+		4AD9DE4C677249AE956EAAE3 /* AIModelDefaultsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68C26D67D5F0C22DB1EA715E /* AIModelDefaultsTests.swift */;};
+		449ABC09C716C4AB78ECE3F4 /* AIModelSelectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B615EDD983DFB4D579C72A2 /* AIModelSelectionTests.swift */;};
+		41A37388B630F371FD1F3408 /* AIProtocolContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0D4E52BFA02BDA715FBBFA1 /* AIProtocolContractTests.swift */;};
+		87B3CCDF3C5AC5BE23BFBB6C /* AIProviderAdapterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 885D06F81CBF8F1AEAE652D0 /* AIProviderAdapterTests.swift */;};
+		6066E541DF659F8930A37383 /* AIReadingToolContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331ABA79D6974A5771D86C64 /* AIReadingToolContractTests.swift */;};
+		448B546298D85719DEE22022 /* AIRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F87D80C7672ED8BCC9AE1290 /* AIRepositoryTests.swift */;};
+		98FDF9D4FF836D4974201EC8 /* AIRequestPrivacyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBB2911160D552A512ED5884 /* AIRequestPrivacyTests.swift */;};
+		A5EC4D2BC75DDBB70D3C8368 /* AIResultProjectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7B03728E34C122EF98A24DE /* AIResultProjectionTests.swift */;};
+		615429D36D8EFD191698F407 /* AIToolAuthorizationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8EC3419B72960795CCDA782 /* AIToolAuthorizationTests.swift */;};
+		7DAF76C689B5A02DC971CE00 /* AIAgentRuntimeTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67414435524D9672170F71C7 /* AIAgentRuntimeTestFixtures.swift */;};
+		19F9A4D6079080880F2CBFE8 /* AIChatGPTTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AB30E86A730EF90F44CB9E6 /* AIChatGPTTestFixtures.swift */;};
+		F0BA2B4E52BFE475918D6C2A /* AIConnectionFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39268DD9591CA335786135F3 /* AIConnectionFixtures.swift */;};
+		B9D2DCBADE9BE517D20748F2 /* AIConversationProtocolFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 614F8059552E0AF8BC45E592 /* AIConversationProtocolFixtures.swift */;};
+		02348870BBF07A6D1674EDC3 /* AIDataSharingConsentTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BA5B4FE4ABE46B917B56B36 /* AIDataSharingConsentTestFixtures.swift */;};
+		F4550A18ACECCD79447C8288 /* AINativeToolsFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4565A7AE750F8E7FCDE96834 /* AINativeToolsFixture.swift */;};
+		B0B9EAE8B27D8D623D3DD0C3 /* AIProviderContractFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67C3DCE27895D312238B9CC4 /* AIProviderContractFixture.swift */;};
+		6C3D83E0208F997F85DF0D05 /* AIRepositoryTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80F6A5FBA8E6ABC46BE81F62 /* AIRepositoryTestFixtures.swift */;};
+		C9C8C80A1DF5A39E092836E2 /* AITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEA0FC4694D5983ABB41DCF7 /* AITestSupport.swift */;};
+		AE4008BF65481D2A0BF25E3B /* BookAIValueFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 249CAD308D72CC928A6EE56B /* BookAIValueFixture.swift */;};
+		ABF9E97A88B4125E6D981E54 /* ConversationFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD8DE21FA5F1192C2E74E8CC /* ConversationFixture.swift */;};
+		DEB994AC00DC98B2703C2F09 /* DataTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B501EB6608F7F58E95C75BC /* DataTestSupport.swift */;};
+		B8B988ADFCA04E6B1D446AC3 /* TestStateSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C72A165B268D98724CBA9747 /* TestStateSupport.swift */;};
+		ABE098262430C33B3F8B41A7 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = C7D8837F3BE5B3B71A26E08A /* GRDB */;};
+		5D0A47DE0DADD7E26BC5F812 /* MoonreadAI in Frameworks */ = {isa = PBXBuildFile; productRef = 80D318FAB52B468E8C26AD4F /* MoonreadAI */;};
+		AB206DFED10110FABBBC64BD /* MoonreadCoreBindings in Frameworks */ = {isa = PBXBuildFile; productRef = ABF7E38713D09ED244333991 /* MoonreadCoreBindings */;};
+		CB2943A0C4FE3B7694DD6907 /* MoonreadData in Frameworks */ = {isa = PBXBuildFile; productRef = 9E886171E554FCF037FE946B /* MoonreadData */;};
+		076F06CD4401BE8932FE48EC /* MoonreadDataTypes in Frameworks */ = {isa = PBXBuildFile; productRef = 63C6BE668139A85D36798D40 /* MoonreadDataTypes */;};
+		999F2F6F750695A2C68CD180 /* DataTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B501EB6608F7F58E95C75BC /* DataTestSupport.swift */;};
+		E2FA6F7D99866909A2054E81 /* TestStateSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C72A165B268D98724CBA9747 /* TestStateSupport.swift */;};
+		B025DDDD6C8EFD17B610FC7C /* AIReadingMoonTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE89D51EA3232B77DC72E169 /* AIReadingMoonTests.swift */;};
+		373F6CA143ED38F7637392D2 /* ListeningSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28AA6F1988FDE3E6BCA55CE5 /* ListeningSessionTests.swift */;};
+		C6000628DCF343541F90519D /* ReaderBatteryAndSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1288C2D5C815A530AA53C02C /* ReaderBatteryAndSettingsTests.swift */;};
+		A45538A555713427CC1A5225 /* ReaderRenderingCoordinateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B42497635F71EB8ECC071287 /* ReaderRenderingCoordinateTests.swift */;};
+		C1AF34DD4549F70E68182869 /* ReaderSelectionCoordinateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C51BAD2BCD697E87D5783723 /* ReaderSelectionCoordinateTests.swift */;};
+		E1439D929C74B19848D654F0 /* ReaderSessionBehaviorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8645D84095D02A2A223E4815 /* ReaderSessionBehaviorTests.swift */;};
+		3047AA365491062D2E302DCE /* ReaderSessionSelectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E02BE5DCC6AE1070C325FAF /* ReaderSessionSelectionTests.swift */;};
+		50C66E42C7CA901AC4D9CC56 /* ReadingActivityPresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD828A010069726CC7E33A8E /* ReadingActivityPresentationTests.swift */;};
+		9F7DD716729C859C2F52AE58 /* AIReadingMoonTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44BC36FD8EAFD82CB9B51923 /* AIReadingMoonTestFixtures.swift */;};
+		243EEFDA12B92703B7BEDCFF /* AppStorePrivacyTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 264D6DC7940F34AE49CEAB23 /* AppStorePrivacyTestFixtures.swift */;};
+		5DF7CF947050066D7E080F9E /* FakeListeningAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 896A7B4F1D918B5A587A20D2 /* FakeListeningAudio.swift */;};
+		9E0688D1F0275019105DEC21 /* ListeningTestModal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3973264F9DA975BBED4E7E54 /* ListeningTestModal.swift */;};
+		D1B27C18B605C52663D8845A /* ReaderRenderingFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 402792A070C1B34D99090D1F /* ReaderRenderingFixture.swift */;};
+		C8CA7DFB6F71B2EB4D185DB6 /* ReaderSelectionFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = B90FFF627AD6477E65978849 /* ReaderSelectionFixture.swift */;};
+		7A55C266BF80304D9D6500A1 /* SourceReadinessGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2487CD3DC3A9E385BB5F0951 /* SourceReadinessGate.swift */;};
+		03975EDC5FD6B2E21CB5E78C /* StatisticsPresentationController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B7ADF54DB03B35D563C8B97 /* StatisticsPresentationController.swift */;};
+		656BA30D7DF3B80C2079411A /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = BC734E3FAE64D3129EC3B955 /* GRDB */;};
+		909DC0F0CBE0DDD33D751A48 /* MoonreadAI in Frameworks */ = {isa = PBXBuildFile; productRef = 0CF074ADFFFDDD14D1244B4E /* MoonreadAI */;};
+		B7D53AD193A2C86FE787CA37 /* MoonreadCoreBindings in Frameworks */ = {isa = PBXBuildFile; productRef = 83F5A34BB00B74216CEE1CE3 /* MoonreadCoreBindings */;};
+		3E9664900A08914778771B11 /* MoonreadData in Frameworks */ = {isa = PBXBuildFile; productRef = AEFB151599CFC14992B51692 /* MoonreadData */;};
+		C8BD3B25406E380ACC0C4965 /* MoonreadDataTypes in Frameworks */ = {isa = PBXBuildFile; productRef = 7BEFD30B996258E96B4347CC /* MoonreadDataTypes */;};
+		D98B824B66EC0D0C31269FE1 /* MoonreadDesign in Frameworks */ = {isa = PBXBuildFile; productRef = BA41E8CAE646B97BC07C2B60 /* MoonreadDesign */;};
+		CDF2CACE6CDD35FA0E055D2B /* MoonreadReader in Frameworks */ = {isa = PBXBuildFile; productRef = CCBA7CE6B29619E21E714E37 /* MoonreadReader */;};
+		587A73CE7BF6F1FF20704965 /* DataTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B501EB6608F7F58E95C75BC /* DataTestSupport.swift */;};
+		52BDA5917CFB94785029C8BF /* TestStateSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C72A165B268D98724CBA9747 /* TestStateSupport.swift */;};
+		3E9C8495E22A5E088F38A489 /* FullIndexCallbackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49B9D2A860B9C27E16F12090 /* FullIndexCallbackTests.swift */;};
+		D78091ABDF536D0083FAB719 /* LibraryDropPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222721FD684F4C503D2598D4 /* LibraryDropPolicyTests.swift */;};
+		489AB47D7573E110BC4AEAED /* LibraryFixedQueryAdapterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EFA1F89FD7C51CC77EEC6BD /* LibraryFixedQueryAdapterTests.swift */;};
+		F72A6CAA8B11AD04BF7612BA /* LibraryQueryRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04ECE02AC0F4C7BDEF0F2EAD /* LibraryQueryRulesTests.swift */;};
+		2B329ADFDDF976DD9626D39B /* LibraryDropValueFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B9FEC10B09B559C5A0F1D40 /* LibraryDropValueFixture.swift */;};
+		2277148CEBEBE19E79AEA84B /* RestorationGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12275A26185B26FF2806322A /* RestorationGate.swift */;};
+		73F07E6910EE0D338D243E1E /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = CB642B505A5065193596D6AC /* GRDB */;};
+		278A9DFB98AFBAA66E8AC10C /* MoonreadCoreBindings in Frameworks */ = {isa = PBXBuildFile; productRef = 0C7C857B5906EA2590F33CFE /* MoonreadCoreBindings */;};
+		26292BD663C83AC05ADC8C9F /* MoonreadData in Frameworks */ = {isa = PBXBuildFile; productRef = E6097BBB68891143A9749F34 /* MoonreadData */;};
+		37AE22E68F0A37E907401E1D /* MoonreadDataTypes in Frameworks */ = {isa = PBXBuildFile; productRef = FAE069FD9D408589B89B0065 /* MoonreadDataTypes */;};
+		BBB43D7C1ACF08D34B2B9385 /* MoonreadLibrary in Frameworks */ = {isa = PBXBuildFile; productRef = E9CD19B218A5F3A39650B951 /* MoonreadLibrary */;};
+		66B391912C88480143BF4A08 /* MoonreadSearchText in Frameworks */ = {isa = PBXBuildFile; productRef = 497A5D1AFC3D9C071E05DDFC /* MoonreadSearchText */;};
+		6E093B8BA8918145E66D0E85 /* TestStateSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C72A165B268D98724CBA9747 /* TestStateSupport.swift */;};
+		A5CCE50B1407D98D7146F2C4 /* TipJarTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCFAC1EA783CF3FEFE656DF8 /* TipJarTestFixtures.swift */;};
+		AD7AB98FF9A88420607DF94D /* TipJarTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 210AF18217C29DEBE91E120A /* TipJarTests.swift */;};
+		E4519F47E19A153A26C3C269 /* MoonreadCoreBindings in Frameworks */ = {isa = PBXBuildFile; productRef = 245BA33B3DED3C81F08470C8 /* MoonreadCoreBindings */;};
+		278517F8CEE07032DD0D6041 /* MoonreadSettings in Frameworks */ = {isa = PBXBuildFile; productRef = B5465D30E59B93ED22CAE9B6 /* MoonreadSettings */;};
+		30C3B47F938564334747836A /* AIAgentRuntimeTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67414435524D9672170F71C7 /* AIAgentRuntimeTestFixtures.swift */;};
+		62A1E084AF8FE9C10D7447CC /* AIChatGPTTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AB30E86A730EF90F44CB9E6 /* AIChatGPTTestFixtures.swift */;};
+		8465016191FFB2C05A3A77D0 /* AIConnectionFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39268DD9591CA335786135F3 /* AIConnectionFixtures.swift */;};
+		09B6BABE0446F099C34DB554 /* AIConversationProtocolFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 614F8059552E0AF8BC45E592 /* AIConversationProtocolFixtures.swift */;};
+		187EBB2A55B3CCD47A2AB810 /* AIDataSharingConsentTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BA5B4FE4ABE46B917B56B36 /* AIDataSharingConsentTestFixtures.swift */;};
+		E7B8BE5696E2F5EAFA154F69 /* AINativeToolsFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4565A7AE750F8E7FCDE96834 /* AINativeToolsFixture.swift */;};
+		05001EEAFF1008159C6C3071 /* AIRepositoryTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80F6A5FBA8E6ABC46BE81F62 /* AIRepositoryTestFixtures.swift */;};
+		AFD01B32F1175DA05D7F1F3B /* AITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEA0FC4694D5983ABB41DCF7 /* AITestSupport.swift */;};
+		EEAD61367ACEACC43C71679C /* BookAIValueFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 249CAD308D72CC928A6EE56B /* BookAIValueFixture.swift */;};
+		4D88CC57729B20D4EA01D457 /* ConversationFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD8DE21FA5F1192C2E74E8CC /* ConversationFixture.swift */;};
+		03C85B41D2FB45CC17346C62 /* DataTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B501EB6608F7F58E95C75BC /* DataTestSupport.swift */;};
+		626D4E3C6F5A170C0D739318 /* LibraryFixedQueryAdapterFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3A6657A44C3D7B8D0451080 /* LibraryFixedQueryAdapterFixture.swift */;};
+		46B23CA9165ACB28DD95D85F /* TestStateSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C72A165B268D98724CBA9747 /* TestStateSupport.swift */;};
+		96F7A4AFA12E30610DB26275 /* LibraryDropValueFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B9FEC10B09B559C5A0F1D40 /* LibraryDropValueFixture.swift */;};
+		00675E9B777935816E42F219 /* RestorationGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12275A26185B26FF2806322A /* RestorationGate.swift */;};
+		B96D2ABCD5F41F952C4288F5 /* AppStorePrivacyTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 264D6DC7940F34AE49CEAB23 /* AppStorePrivacyTestFixtures.swift */;};
+		7F4B154A42CE9B19FEE1A30C /* FakeListeningAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 896A7B4F1D918B5A587A20D2 /* FakeListeningAudio.swift */;};
+		C0A38AED6EA5757BDF51E2CD /* ListeningTestModal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3973264F9DA975BBED4E7E54 /* ListeningTestModal.swift */;};
+		4500E349C36CABB6E6B734AE /* ReaderRenderingFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 402792A070C1B34D99090D1F /* ReaderRenderingFixture.swift */;};
+		BBC7C8AE0727D6657B4235B7 /* ReaderSelectionFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = B90FFF627AD6477E65978849 /* ReaderSelectionFixture.swift */;};
+		4FB51DD424200D0D1D92E736 /* SourceReadinessGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2487CD3DC3A9E385BB5F0951 /* SourceReadinessGate.swift */;};
+		6EDEBA00E3949D3BFE5AB58C /* StatisticsPresentationController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B7ADF54DB03B35D563C8B97 /* StatisticsPresentationController.swift */;};
+		156DF0838A99E18252C4DCF8 /* TipJarTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCFAC1EA783CF3FEFE656DF8 /* TipJarTestFixtures.swift */;};
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -321,6 +448,12 @@ D31000000000000000000005 = {isa = PBXBuildFile; fileRef = D320000000000000000000
 		};
 		72DACA4B8D1E5727AAF77721 /* Share Target Proxy */ = { isa = PBXContainerItemProxy; containerPortal = A90000000000000000000001; proxyType = 1; remoteGlobalIDString = 04C2476D974D589BB2C7513F; remoteInfo = MoonreadShare; };
 		37E2CAB8FF304630B382A542 = {isa = PBXContainerItemProxy; containerPortal = A90000000000000000000001; proxyType = 1; remoteGlobalIDString = AF656EF2055C4EDC80ED01F9; remoteInfo = MoonreadWidgets; };
+		455A476B358697A818307966 /* MoonreadRust proxy */ = {isa = PBXContainerItemProxy; containerPortal = A90000000000000000000001; proxyType = 1; remoteGlobalIDString = ECB39CF48EFAFF2FF0507CB8; remoteInfo = MoonreadRust;};
+		32A0DE0BD3C0689BE5E7F814 /* MoonreadRust proxy */ = {isa = PBXContainerItemProxy; containerPortal = A90000000000000000000001; proxyType = 1; remoteGlobalIDString = ECB39CF48EFAFF2FF0507CB8; remoteInfo = MoonreadRust;};
+		3EE9D8BBAB9292549DA1CE98 /* MoonreadRust proxy */ = {isa = PBXContainerItemProxy; containerPortal = A90000000000000000000001; proxyType = 1; remoteGlobalIDString = ECB39CF48EFAFF2FF0507CB8; remoteInfo = MoonreadRust;};
+		4685B003F3B214EFDBA73D47 /* MoonreadRust proxy */ = {isa = PBXContainerItemProxy; containerPortal = A90000000000000000000001; proxyType = 1; remoteGlobalIDString = ECB39CF48EFAFF2FF0507CB8; remoteInfo = MoonreadRust;};
+		E71FEC7F0944850EF76EC2E8 /* MoonreadRust proxy */ = {isa = PBXContainerItemProxy; containerPortal = A90000000000000000000001; proxyType = 1; remoteGlobalIDString = ECB39CF48EFAFF2FF0507CB8; remoteInfo = MoonreadRust;};
+		413B4F13101E521372B1AA07 /* MoonreadRust proxy */ = {isa = PBXContainerItemProxy; containerPortal = A90000000000000000000001; proxyType = 1; remoteGlobalIDString = ECB39CF48EFAFF2FF0507CB8; remoteInfo = MoonreadRust;};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -342,9 +475,6 @@ D31000000000000000000005 = {isa = PBXBuildFile; fileRef = D320000000000000000000
 		C36600000000000000000009 /* ReleasedReadingDataLayoutMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoonreadTests/Data/ReleasedReadingDataLayoutMigrationTests.swift; sourceTree = SOURCE_ROOT; };
         270D00000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LegacyUserImport.swift"; sourceTree = "<group>";};
 
-
-
-		148A00000000000000000005 /* AIConnectionUsageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIConnectionUsageTests.swift"; sourceTree = "SOURCE_ROOT"; };
 		D8E67FFF06C64902B16D3A2D /* MainActorNotifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainActorNotifications.swift; sourceTree = "<group>"; };
 		B52B2668125D1619DF27BF6A /* SourceDecodingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SourceDecodingTests.swift"; sourceTree = "<group>"; };
 		E446B0000000000000000002 /* ReaderErrorBridgeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ReaderErrorBridgeTests.swift"; sourceTree = "<group>"; };
@@ -373,21 +503,20 @@ F01900000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourceco
         FC2100000000000000000004 = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 
 OS2000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = text; path = Moonread/Resources/ThirdPartyNotices.txt; sourceTree = SOURCE_ROOT; };
-		F01800000000000000000004 /* AIChatGPTTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AIChatGPTTestFixtures.swift"; sourceTree = "<group>"; };
+
 
 		F14BDB0397FE4C25963665F6 /* CloudSchemaPreparationTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/Fixtures/CloudSchemaPreparationTestFixtures.swift"; sourceTree = SOURCE_ROOT; };
-		3BE80CBCD8D744E1B33B2306 /* AIDataSharingConsentTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AIDataSharingConsentTestFixtures.swift"; sourceTree = "<group>"; };
+
 AAE9AA532FE14842BCFEA016 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Moonread/App/AppLinks.swift; sourceTree = SOURCE_ROOT; };
 
-		8C23901BA4E14CF6AA3F4140 /* AppStorePrivacyTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/Fixtures/AppStorePrivacyTestFixtures.swift"; sourceTree = SOURCE_ROOT; };
 AP2000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = text.xml; path = Moonread/PrivacyInfo.xcprivacy; sourceTree = SOURCE_ROOT; };
-		F01700000000000000000006 /* TipJarTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/Fixtures/TipJarTestFixtures.swift"; sourceTree = SOURCE_ROOT; };
+
         F01700000000000000000004 = {isa = PBXFileReference; lastKnownFileType = text; path = Moonread/Settings/TipJar.storekit; sourceTree = SOURCE_ROOT; };
         F01600000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Onboarding.swift; sourceTree = "<group>"; };
 		AF2000000000000000000005 /* LibraryDropTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/Fixtures/LibraryDropTestFixtures.swift"; sourceTree = SOURCE_ROOT; };
-		E62000000000000000000077 /* AIReadingMoonTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AIReadingMoonTestFixtures.swift"; sourceTree = "<group>"; };
+
 		E62000000000000000000007 /* AIReadingToolsTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AIReadingToolsTestFixtures.swift"; sourceTree = "<group>"; };
-		E62000000000000000000004 /* AIAgentRuntimeTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AIAgentRuntimeTestFixtures.swift"; sourceTree = "<group>"; };
+
 
 
 E52000000000000000000008 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AIReadingEntry.swift"; sourceTree = "<group>"; };
@@ -458,7 +587,7 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 
 		6E96BC33B1F24360B74F39AF /* BookAITestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookAITestFixtures.swift"; sourceTree = "<group>"; };
 		261A8A86E7F248BC959C51BC /* AITaskFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AITaskFixtures.swift"; sourceTree = "<group>"; };
-		F7773498FC5E46E7B6D20EE9 /* AIRepositoryTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AIRepositoryTestFixtures.swift"; sourceTree = "<group>"; };
+
 		23A44BEF4C3D4FE0A71CCB03 /* ReaderOpenBenchmark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ReaderOpenBenchmark.swift"; sourceTree = "<group>"; };
 		AF3B627D29215FAB93FC0C44 /* ShareInbox.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ShareInbox.swift"; sourceTree = "<group>"; };
 		5DA1E57CF521587EAF48FEFB /* ShareReceive.xcstrings */ = { isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = "ShareReceive.xcstrings"; sourceTree = "<group>"; };
@@ -471,26 +600,23 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 		C14A00000000000000000002 /* Share InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		FECAE1F1197902C7933F3209 /* AIAgentPersistenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIAgentPersistenceTests.swift"; sourceTree = SOURCE_ROOT; };
 		9885E1115585BFC576D92B57 /* AIAgentQueueTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIAgentQueueTests.swift"; sourceTree = SOURCE_ROOT; };
-		F5B1F1DDF46216CE59BA4F14 /* AIAuthenticationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIAuthenticationTests.swift"; sourceTree = SOURCE_ROOT; };
+
 		3F93DDBA5E540729F4860E1A /* AIAvailabilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIAvailabilityTests.swift"; sourceTree = SOURCE_ROOT; };
-		B633ACC2BFB26FCE7339697A /* AICompactionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AICompactionTests.swift"; sourceTree = SOURCE_ROOT; };
-		10AAE623C3B1DC1FC59DAED1 /* AIConnectionStorageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIConnectionStorageTests.swift"; sourceTree = SOURCE_ROOT; };
+
 		937C6A32791BD8B0E6407D6E /* AIConversationProjectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIConversationProjectionTests.swift"; sourceTree = SOURCE_ROOT; };
 		C924E516A986D14FDC657DB5 /* AICoverFetchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AICoverFetchTests.swift"; sourceTree = SOURCE_ROOT; };
-		1C3F02DF5EE306A431E8B4A8 /* AIDataSharingConsentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIDataSharingConsentTests.swift"; sourceTree = SOURCE_ROOT; };
-		7A492DD12CE0AF234B210CF0 /* AIImageToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIImageToolsTests.swift"; sourceTree = SOURCE_ROOT; };
-		1DFCC359F996547326EC87C4 /* AIModelCatalogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIModelCatalogTests.swift"; sourceTree = SOURCE_ROOT; };
+
 		6E2E75C2CD1E7CA3ED2E854E /* AIModelSelectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIModelSelectionTests.swift"; sourceTree = SOURCE_ROOT; };
 		66B900FB4BCE784675F820E6 /* AIOrganizationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIOrganizationTests.swift"; sourceTree = SOURCE_ROOT; };
 		9B2823E6565B64903C341816 /* AIProposalTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIProposalTests.swift"; sourceTree = SOURCE_ROOT; };
 		9C9D9D5ED487655CDCA50AB5 /* AIProviderAdapterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIProviderAdapterTests.swift"; sourceTree = SOURCE_ROOT; };
 		00996C5B9E6688C2AD00D2FD /* AIReadingContextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIReadingContextTests.swift"; sourceTree = SOURCE_ROOT; };
 		4ADAE13E62F9B6DFCF7231CE /* AIReadingToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIReadingToolsTests.swift"; sourceTree = SOURCE_ROOT; };
-		BBC4FA70AD36EBBC6255CC2E /* AIRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIRepositoryTests.swift"; sourceTree = SOURCE_ROOT; };
-		F01FD59CFA63484190E02B55 /* AIConversationMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIConversationMigrationTests.swift"; sourceTree = SOURCE_ROOT; };
+
+
 		146D6F8B3B559A05F45D37B2 /* AIRequestPrivacyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIRequestPrivacyTests.swift"; sourceTree = SOURCE_ROOT; };
 		92B2FA6BFFE8E4A18DDD1E6C /* AIResultSourceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIResultSourceTests.swift"; sourceTree = SOURCE_ROOT; };
-		26B287A0524D3F1263977CC1 /* AIToolAuthorizationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/AI/AIToolAuthorizationTests.swift"; sourceTree = SOURCE_ROOT; };
+
 		9DB797D2C3C5EB500E7790F3 /* AnnotationEditingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AnnotationEditingTests.swift"; sourceTree = "<group>"; };
 		935BE5D3F950E5A945F22D53 /* BookCoverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookCoverTests.swift"; sourceTree = "<group>"; };
 		8B7347C8B711202E4F6D8DF4 /* CloudAccountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CloudAccountTests.swift"; sourceTree = "<group>"; };
@@ -516,7 +642,7 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 		15D0125F4ECD43EA56E08E62 /* StatisticsPresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StatisticsPresentationTests.swift"; sourceTree = "<group>"; };
 		A723932B98F96B1B0C890B9B /* SyncCompatibilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyncCompatibilityTests.swift"; sourceTree = "<group>"; };
 		285C1ED4B1E1FD8BAF9996F5 /* TextCoordinatesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TextCoordinatesTests.swift"; sourceTree = "<group>"; };
-		1AC33131D026ECD095CC101C /* TipJarTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TipJarTests.swift"; sourceTree = "<group>"; };
+
 		ED575D4FB40600C79376B30D /* UserDataConflictTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UserDataConflictTests.swift"; sourceTree = "<group>"; };
 		5DD6B800901BD6C290FD4CBA /* UserPersistenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UserPersistenceTests.swift"; sourceTree = "<group>"; };
         B39A20000000000000000001 /* ShelfRecovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ShelfRecovery.swift"; sourceTree = "<group>"; };
@@ -599,9 +725,81 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 		7A9A1F23534B032F5051C81C /* AIChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIChatView.swift; sourceTree = "<group>"; };
 		F54437FA5E94BE01B694DE2D /* LibraryDirectoryObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryDirectoryObserver.swift; sourceTree = "<group>"; };
 		6A18BA5D42144A6CAF36FCB2 /* ListeningTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ListeningTests.swift"; sourceTree = "<group>"; };
-		465891D88D369B6F3EFE2B27 /* AIConversationProtocolFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AIConversationProtocolFixtures.swift"; sourceTree = "<group>"; };
-		9E81C5D3417332DCB4691CF5 /* AIConnectionFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AIConnectionFixtures.swift"; sourceTree = "<group>"; };
-		3C1DA2437A2F7FD02A7278FB /* AINativeToolsFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AINativeToolsFixture.swift"; sourceTree = "<group>"; };
+
+		2BD9BC73C30104CC450C8EDB /* BlockingWorkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadData/Tests/BlockingWorkTests.swift"; sourceTree = SOURCE_ROOT;};
+		FE0001AA24B52FEE75E96686 /* DataBackupCoverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadData/Tests/DataBackupCoverTests.swift"; sourceTree = SOURCE_ROOT;};
+		2FA0D79BB6D78DA87786F578 /* DataCacheMaintenanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadData/Tests/DataCacheMaintenanceTests.swift"; sourceTree = SOURCE_ROOT;};
+		8238C89D96D762A5CD297826 /* LibraryFixedQueryAdapterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadData/Tests/LibraryFixedQueryAdapterTests.swift"; sourceTree = SOURCE_ROOT;};
+		24CF681EBB07611100FC8983 /* StatisticsDayCountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadData/Tests/StatisticsDayCountTests.swift"; sourceTree = SOURCE_ROOT;};
+		811AEDED830FAB8650EB26B7 /* StatisticsFixedReadTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadData/Tests/StatisticsFixedReadTests.swift"; sourceTree = SOURCE_ROOT;};
+		4B501EB6608F7F58E95C75BC /* DataTestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadData/Tests/Support/DataTestSupport.swift"; sourceTree = SOURCE_ROOT;};
+		B3A6657A44C3D7B8D0451080 /* LibraryFixedQueryAdapterFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadData/Tests/Support/LibraryFixedQueryAdapterFixture.swift"; sourceTree = SOURCE_ROOT;};
+		C72A165B268D98724CBA9747 /* TestStateSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadData/Tests/Support/TestStateSupport.swift"; sourceTree = SOURCE_ROOT;};
+		FA540E31B626A6231858043D /* AIAgentPersistenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AIAgentPersistenceTests.swift"; sourceTree = SOURCE_ROOT;};
+		3E65061429942683D83ED034 /* AIAgentQueueTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AIAgentQueueTests.swift"; sourceTree = SOURCE_ROOT;};
+		75091331D655D0084459BAD4 /* AIAgentQueueTitleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AIAgentQueueTitleTests.swift"; sourceTree = SOURCE_ROOT;};
+		DC317060E2BD3EAF78A505C1 /* AIAuthenticationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AIAuthenticationTests.swift"; sourceTree = SOURCE_ROOT;};
+		2DB1DBB54CF62264852ABB2B /* AIAvailabilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AIAvailabilityTests.swift"; sourceTree = SOURCE_ROOT;};
+		55DE4450E7F80833AD0494D4 /* AICompactionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AICompactionTests.swift"; sourceTree = SOURCE_ROOT;};
+		A99027E5D4754F8D147DAD2B /* AIConnectionStorageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AIConnectionStorageTests.swift"; sourceTree = SOURCE_ROOT;};
+		4B59E5B9978F21B3A48D60B4 /* AIConnectionUsageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AIConnectionUsageTests.swift"; sourceTree = SOURCE_ROOT;};
+		05ACB6327FADDD835957CB4B /* AIConversationMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AIConversationMigrationTests.swift"; sourceTree = SOURCE_ROOT;};
+		557120BC718FD3B60A4028B9 /* AIConversationProcessTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AIConversationProcessTests.swift"; sourceTree = SOURCE_ROOT;};
+		76E2D1C8410572E6AA9ED608 /* AIConversationProjectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AIConversationProjectionTests.swift"; sourceTree = SOURCE_ROOT;};
+		69CE67B51D6F6A858C3D39B9 /* AICoverRefererTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AICoverRefererTests.swift"; sourceTree = SOURCE_ROOT;};
+		5183E50335C2AA92769BD361 /* AIDataSharingConsentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AIDataSharingConsentTests.swift"; sourceTree = SOURCE_ROOT;};
+		F9F93169FD6336B93C69C333 /* AIImageMetadataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AIImageMetadataTests.swift"; sourceTree = SOURCE_ROOT;};
+		F8EBA24E3BC7687EB3C3FC44 /* AIImageToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AIImageToolsTests.swift"; sourceTree = SOURCE_ROOT;};
+		A44D75133498D95EE79255EC /* AIModelCatalogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AIModelCatalogTests.swift"; sourceTree = SOURCE_ROOT;};
+		68C26D67D5F0C22DB1EA715E /* AIModelDefaultsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AIModelDefaultsTests.swift"; sourceTree = SOURCE_ROOT;};
+		4B615EDD983DFB4D579C72A2 /* AIModelSelectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AIModelSelectionTests.swift"; sourceTree = SOURCE_ROOT;};
+		D0D4E52BFA02BDA715FBBFA1 /* AIProtocolContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AIProtocolContractTests.swift"; sourceTree = SOURCE_ROOT;};
+		885D06F81CBF8F1AEAE652D0 /* AIProviderAdapterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AIProviderAdapterTests.swift"; sourceTree = SOURCE_ROOT;};
+		331ABA79D6974A5771D86C64 /* AIReadingToolContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AIReadingToolContractTests.swift"; sourceTree = SOURCE_ROOT;};
+		F87D80C7672ED8BCC9AE1290 /* AIRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AIRepositoryTests.swift"; sourceTree = SOURCE_ROOT;};
+		BBB2911160D552A512ED5884 /* AIRequestPrivacyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AIRequestPrivacyTests.swift"; sourceTree = SOURCE_ROOT;};
+		F7B03728E34C122EF98A24DE /* AIResultProjectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AIResultProjectionTests.swift"; sourceTree = SOURCE_ROOT;};
+		D8EC3419B72960795CCDA782 /* AIToolAuthorizationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/AIToolAuthorizationTests.swift"; sourceTree = SOURCE_ROOT;};
+		67414435524D9672170F71C7 /* AIAgentRuntimeTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/Support/AIAgentRuntimeTestFixtures.swift"; sourceTree = SOURCE_ROOT;};
+		8AB30E86A730EF90F44CB9E6 /* AIChatGPTTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/Support/AIChatGPTTestFixtures.swift"; sourceTree = SOURCE_ROOT;};
+		39268DD9591CA335786135F3 /* AIConnectionFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/Support/AIConnectionFixtures.swift"; sourceTree = SOURCE_ROOT;};
+		614F8059552E0AF8BC45E592 /* AIConversationProtocolFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/Support/AIConversationProtocolFixtures.swift"; sourceTree = SOURCE_ROOT;};
+		7BA5B4FE4ABE46B917B56B36 /* AIDataSharingConsentTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/Support/AIDataSharingConsentTestFixtures.swift"; sourceTree = SOURCE_ROOT;};
+		4565A7AE750F8E7FCDE96834 /* AINativeToolsFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/Support/AINativeToolsFixture.swift"; sourceTree = SOURCE_ROOT;};
+		67C3DCE27895D312238B9CC4 /* AIProviderContractFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/Support/AIProviderContractFixture.swift"; sourceTree = SOURCE_ROOT;};
+		80F6A5FBA8E6ABC46BE81F62 /* AIRepositoryTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/Support/AIRepositoryTestFixtures.swift"; sourceTree = SOURCE_ROOT;};
+		FEA0FC4694D5983ABB41DCF7 /* AITestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/Support/AITestSupport.swift"; sourceTree = SOURCE_ROOT;};
+		249CAD308D72CC928A6EE56B /* BookAIValueFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/Support/BookAIValueFixture.swift"; sourceTree = SOURCE_ROOT;};
+		CD8DE21FA5F1192C2E74E8CC /* ConversationFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadAI/Tests/Support/ConversationFixture.swift"; sourceTree = SOURCE_ROOT;};
+		AE89D51EA3232B77DC72E169 /* AIReadingMoonTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadReader/Tests/AIReadingMoonTests.swift"; sourceTree = SOURCE_ROOT;};
+		28AA6F1988FDE3E6BCA55CE5 /* ListeningSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadReader/Tests/ListeningSessionTests.swift"; sourceTree = SOURCE_ROOT;};
+		1288C2D5C815A530AA53C02C /* ReaderBatteryAndSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadReader/Tests/ReaderBatteryAndSettingsTests.swift"; sourceTree = SOURCE_ROOT;};
+		B42497635F71EB8ECC071287 /* ReaderRenderingCoordinateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadReader/Tests/ReaderRenderingCoordinateTests.swift"; sourceTree = SOURCE_ROOT;};
+		C51BAD2BCD697E87D5783723 /* ReaderSelectionCoordinateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadReader/Tests/ReaderSelectionCoordinateTests.swift"; sourceTree = SOURCE_ROOT;};
+		8645D84095D02A2A223E4815 /* ReaderSessionBehaviorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadReader/Tests/ReaderSessionBehaviorTests.swift"; sourceTree = SOURCE_ROOT;};
+		4E02BE5DCC6AE1070C325FAF /* ReaderSessionSelectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadReader/Tests/ReaderSessionSelectionTests.swift"; sourceTree = SOURCE_ROOT;};
+		CD828A010069726CC7E33A8E /* ReadingActivityPresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadReader/Tests/ReadingActivityPresentationTests.swift"; sourceTree = SOURCE_ROOT;};
+		44BC36FD8EAFD82CB9B51923 /* AIReadingMoonTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadReader/Tests/Support/AIReadingMoonTestFixtures.swift"; sourceTree = SOURCE_ROOT;};
+		264D6DC7940F34AE49CEAB23 /* AppStorePrivacyTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadReader/Tests/Support/AppStorePrivacyTestFixtures.swift"; sourceTree = SOURCE_ROOT;};
+		896A7B4F1D918B5A587A20D2 /* FakeListeningAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadReader/Tests/Support/FakeListeningAudio.swift"; sourceTree = SOURCE_ROOT;};
+		3973264F9DA975BBED4E7E54 /* ListeningTestModal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadReader/Tests/Support/ListeningTestModal.swift"; sourceTree = SOURCE_ROOT;};
+		402792A070C1B34D99090D1F /* ReaderRenderingFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadReader/Tests/Support/ReaderRenderingFixture.swift"; sourceTree = SOURCE_ROOT;};
+		B90FFF627AD6477E65978849 /* ReaderSelectionFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadReader/Tests/Support/ReaderSelectionFixture.swift"; sourceTree = SOURCE_ROOT;};
+		2487CD3DC3A9E385BB5F0951 /* SourceReadinessGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadReader/Tests/Support/SourceReadinessGate.swift"; sourceTree = SOURCE_ROOT;};
+		7B7ADF54DB03B35D563C8B97 /* StatisticsPresentationController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadReader/Tests/Support/StatisticsPresentationController.swift"; sourceTree = SOURCE_ROOT;};
+		49B9D2A860B9C27E16F12090 /* FullIndexCallbackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadLibrary/Tests/FullIndexCallbackTests.swift"; sourceTree = SOURCE_ROOT;};
+		222721FD684F4C503D2598D4 /* LibraryDropPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadLibrary/Tests/LibraryDropPolicyTests.swift"; sourceTree = SOURCE_ROOT;};
+		9EFA1F89FD7C51CC77EEC6BD /* LibraryFixedQueryAdapterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadLibrary/Tests/LibraryFixedQueryAdapterTests.swift"; sourceTree = SOURCE_ROOT;};
+		04ECE02AC0F4C7BDEF0F2EAD /* LibraryQueryRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadLibrary/Tests/LibraryQueryRulesTests.swift"; sourceTree = SOURCE_ROOT;};
+		2B9FEC10B09B559C5A0F1D40 /* LibraryDropValueFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadLibrary/Tests/Support/LibraryDropValueFixture.swift"; sourceTree = SOURCE_ROOT;};
+		12275A26185B26FF2806322A /* RestorationGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadLibrary/Tests/Support/RestorationGate.swift"; sourceTree = SOURCE_ROOT;};
+		FCFAC1EA783CF3FEFE656DF8 /* TipJarTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadSettings/Tests/Support/TipJarTestFixtures.swift"; sourceTree = SOURCE_ROOT;};
+		210AF18217C29DEBE91E120A /* TipJarTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Packages/MoonreadSettings/Tests/TipJarTests.swift"; sourceTree = SOURCE_ROOT;};
+		A8BFDF4A08CF715576EFE64F /* MoonreadDataTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MoonreadDataTests.xctest; sourceTree = BUILT_PRODUCTS_DIR;};
+		3C30490CA4E7FF8340AA216B /* MoonreadAITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MoonreadAITests.xctest; sourceTree = BUILT_PRODUCTS_DIR;};
+		5FA7C8336A52530CC29AD360 /* MoonreadReaderTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MoonreadReaderTests.xctest; sourceTree = BUILT_PRODUCTS_DIR;};
+		9D1DF5E1C069C5A21C6C8089 /* MoonreadLibraryTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MoonreadLibraryTests.xctest; sourceTree = BUILT_PRODUCTS_DIR;};
+		DAD59B8BBB4659C8B42A1E2B /* MoonreadSettingsTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MoonreadSettingsTests.xctest; sourceTree = BUILT_PRODUCTS_DIR;};
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -646,6 +844,66 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 		};
 		C3E05493EB5F54BB9BFA12EA /* Share Frameworks */ = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		3FC6D6EDD8194024ADBFC58B = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (A37603000000000000000027,A37604000000000000000006,); runOnlyForDeploymentPostprocessing = 0; };
+		38E5D0321A741521B662615B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F9F8EC7EE594460F717AD8F2 /* GRDB in Frameworks */,
+				314DEBB71164C17510C65164 /* MoonreadCoreBindings in Frameworks */,
+				61A65B422EF75E8060C19A8D /* MoonreadData in Frameworks */,
+				1D1EE080945A9FD85611AAB9 /* MoonreadDataTypes in Frameworks */,
+				BD5B4C68FBA4823972C3FCDC /* MoonreadSearchText in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5CEAF69F266CF4F4279B0328 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				ABE098262430C33B3F8B41A7 /* GRDB in Frameworks */,
+				5D0A47DE0DADD7E26BC5F812 /* MoonreadAI in Frameworks */,
+				AB206DFED10110FABBBC64BD /* MoonreadCoreBindings in Frameworks */,
+				CB2943A0C4FE3B7694DD6907 /* MoonreadData in Frameworks */,
+				076F06CD4401BE8932FE48EC /* MoonreadDataTypes in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FFC57001FFB57C50CA913FE1 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				656BA30D7DF3B80C2079411A /* GRDB in Frameworks */,
+				909DC0F0CBE0DDD33D751A48 /* MoonreadAI in Frameworks */,
+				B7D53AD193A2C86FE787CA37 /* MoonreadCoreBindings in Frameworks */,
+				3E9664900A08914778771B11 /* MoonreadData in Frameworks */,
+				C8BD3B25406E380ACC0C4965 /* MoonreadDataTypes in Frameworks */,
+				D98B824B66EC0D0C31269FE1 /* MoonreadDesign in Frameworks */,
+				CDF2CACE6CDD35FA0E055D2B /* MoonreadReader in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		890D5B023C430FC452F58236 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				73F07E6910EE0D338D243E1E /* GRDB in Frameworks */,
+				278A9DFB98AFBAA66E8AC10C /* MoonreadCoreBindings in Frameworks */,
+				26292BD663C83AC05ADC8C9F /* MoonreadData in Frameworks */,
+				37AE22E68F0A37E907401E1D /* MoonreadDataTypes in Frameworks */,
+				BBB43D7C1ACF08D34B2B9385 /* MoonreadLibrary in Frameworks */,
+				66B391912C88480143BF4A08 /* MoonreadSearchText in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		05C964CD1980D0A6BB95B544 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E4519F47E19A153A26C3C269 /* MoonreadCoreBindings in Frameworks */,
+				278517F8CEE07032DD0D6041 /* MoonreadSettings in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -663,6 +921,11 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 				A2000000000000000000000E /* Configuration.xcconfig */,
 				A50000000000000000000002 /* Moonread */,
 				A50000000000000000000003 /* MoonreadUITests */,
+				47DACC5007D44386350F4646 /* MoonreadDataTests */,
+				134A61D601731CC9B05AB6CB /* MoonreadAITests */,
+				0CC6133AC30B073201E7D397 /* MoonreadReaderTests */,
+				5DE792D24B6DAFA19B5E9CC5 /* MoonreadLibraryTests */,
+				AA6277DA450DCE6799A0F5FF /* MoonreadSettingsTests */,
 				A50000000000000000000006 /* MoonreadTests */,
 				A50000000000000000000004 /* App Icon */,
 				A50000000000000000000005 /* Products */,
@@ -718,6 +981,11 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
                 44920FD9D2A9541EA0D84A3B,
 				A2000000000000000000000A /* Moonread.app */,
 				A2000000000000000000000B /* MoonreadUITests-Runner.app */,
+				A8BFDF4A08CF715576EFE64F /* MoonreadDataTests.xctest */,
+				3C30490CA4E7FF8340AA216B /* MoonreadAITests.xctest */,
+				5FA7C8336A52530CC29AD360 /* MoonreadReaderTests.xctest */,
+				9D1DF5E1C069C5A21C6C8089 /* MoonreadLibraryTests.xctest */,
+				DAD59B8BBB4659C8B42A1E2B /* MoonreadSettingsTests.xctest */,
 				A2000000000000000000000D /* MoonreadTests.xctest */,
 			);
 			name = Products;
@@ -755,27 +1023,17 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 				A646A3C5D706F9F236975A04 /* AIConnectionWriteTests.swift */,
                 FECAE1F1197902C7933F3209 /* AIAgentPersistenceTests.swift */,
                 9885E1115585BFC576D92B57 /* AIAgentQueueTests.swift */,
-                F5B1F1DDF46216CE59BA4F14 /* AIAuthenticationTests.swift */,
                 3F93DDBA5E540729F4860E1A /* AIAvailabilityTests.swift */,
-                148A00000000000000000005 /* AIConnectionUsageTests.swift */,
-                B633ACC2BFB26FCE7339697A /* AICompactionTests.swift */,
-                10AAE623C3B1DC1FC59DAED1 /* AIConnectionStorageTests.swift */,
                 937C6A32791BD8B0E6407D6E /* AIConversationProjectionTests.swift */,
                 C924E516A986D14FDC657DB5 /* AICoverFetchTests.swift */,
-                1C3F02DF5EE306A431E8B4A8 /* AIDataSharingConsentTests.swift */,
-                7A492DD12CE0AF234B210CF0 /* AIImageToolsTests.swift */,
-                1DFCC359F996547326EC87C4 /* AIModelCatalogTests.swift */,
                 6E2E75C2CD1E7CA3ED2E854E /* AIModelSelectionTests.swift */,
                 66B900FB4BCE784675F820E6 /* AIOrganizationTests.swift */,
                 9B2823E6565B64903C341816 /* AIProposalTests.swift */,
                 9C9D9D5ED487655CDCA50AB5 /* AIProviderAdapterTests.swift */,
                 00996C5B9E6688C2AD00D2FD /* AIReadingContextTests.swift */,
                 4ADAE13E62F9B6DFCF7231CE /* AIReadingToolsTests.swift */,
-                BBC4FA70AD36EBBC6255CC2E /* AIRepositoryTests.swift */,
-                F01FD59CFA63484190E02B55 /* AIConversationMigrationTests.swift */,
                 146D6F8B3B559A05F45D37B2 /* AIRequestPrivacyTests.swift */,
                 92B2FA6BFFE8E4A18DDD1E6C /* AIResultSourceTests.swift */,
-                26B287A0524D3F1263977CC1 /* AIToolAuthorizationTests.swift */,
             ); path = AI; sourceTree = "<group>"; };
 		C69F370A1A8A46EDAB23B47D /* App */ = {
 			isa = PBXGroup;
@@ -940,14 +1198,12 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 		F398589F111A211464165FBE /* Fixtures */ = {
 			isa = PBXGroup;
 			children = (
-				8C23901BA4E14CF6AA3F4140 /* AppStorePrivacyTestFixtures.swift */,
 				F14BDB0397FE4C25963665F6 /* CloudSchemaPreparationTestFixtures.swift */,
 				AF2000000000000000000005 /* LibraryDropTestFixtures.swift */,
 				A2000000000000000000000C /* ReaderTestFixtures.swift */,
 				025DA6C47C21404F889514D9 /* ReadingReviewTestFixtures.swift */,
 				F01900000000000000000004 /* RecentReadingRestorationTestFixtures.swift */,
 				2C3B5BE72B6F578DB4C13BA1 /* ShareInboxTestFixtures.swift */,
-				F01700000000000000000006 /* TipJarTestFixtures.swift */,
 				C22000000000000000000004 /* UserDataTestFixtures.swift */,
 				5FAB061C4623E102149A708B /* AI */,
 			);
@@ -1102,7 +1358,6 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 				81C513DD3B3547100726BEAA /* PlatformAdapterTests.swift */,
 				2615DD1F53E4572FD0DCCE8D /* ReadingReviewTests.swift */,
 				E8C0BA2669701DB256AD6C1E /* ShareInboxTests.swift */,
-				1AC33131D026ECD095CC101C /* TipJarTests.swift */,
 			);
 			path = "Platform";
 			sourceTree = "<group>";
@@ -1174,17 +1429,9 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 		5FAB061C4623E102149A708B /* AI */ = {
 			isa = PBXGroup;
 			children = (
-				E62000000000000000000004 /* AIAgentRuntimeTestFixtures.swift */,
-				F01800000000000000000004 /* AIChatGPTTestFixtures.swift */,
-				3BE80CBCD8D744E1B33B2306 /* AIDataSharingConsentTestFixtures.swift */,
-				E62000000000000000000077 /* AIReadingMoonTestFixtures.swift */,
 				E62000000000000000000007 /* AIReadingToolsTestFixtures.swift */,
-				F7773498FC5E46E7B6D20EE9 /* AIRepositoryTestFixtures.swift */,
 				6E96BC33B1F24360B74F39AF /* BookAITestFixtures.swift */,
 				D32000000000000000000006 /* ConversationTestFixtures.swift */,
-				3C1DA2437A2F7FD02A7278FB /* AINativeToolsFixture.swift */,
-				9E81C5D3417332DCB4691CF5 /* AIConnectionFixtures.swift */,
-				465891D88D369B6F3EFE2B27 /* AIConversationProtocolFixtures.swift */,
 			);
 			path = "AI";
 			sourceTree = "<group>";
@@ -1440,6 +1687,110 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 			); path = "Listening"; sourceTree = "<group>"; };
 		26591D9AEDAC45B48997D4C9 /* Listening */ = {isa = PBXGroup; children = (
 			); path = "Listening"; sourceTree = "<group>"; };
+		47DACC5007D44386350F4646 /* MoonreadDataTests */ = {
+			isa = PBXGroup;
+			children = (
+				2BD9BC73C30104CC450C8EDB /* BlockingWorkTests.swift */,
+				FE0001AA24B52FEE75E96686 /* DataBackupCoverTests.swift */,
+				2FA0D79BB6D78DA87786F578 /* DataCacheMaintenanceTests.swift */,
+				8238C89D96D762A5CD297826 /* LibraryFixedQueryAdapterTests.swift */,
+				24CF681EBB07611100FC8983 /* StatisticsDayCountTests.swift */,
+				811AEDED830FAB8650EB26B7 /* StatisticsFixedReadTests.swift */,
+				4B501EB6608F7F58E95C75BC /* DataTestSupport.swift */,
+				B3A6657A44C3D7B8D0451080 /* LibraryFixedQueryAdapterFixture.swift */,
+				C72A165B268D98724CBA9747 /* TestStateSupport.swift */,
+			);
+			name = MoonreadDataTests;
+			sourceTree = "<group>";
+		};
+		134A61D601731CC9B05AB6CB /* MoonreadAITests */ = {
+			isa = PBXGroup;
+			children = (
+				FA540E31B626A6231858043D /* AIAgentPersistenceTests.swift */,
+				3E65061429942683D83ED034 /* AIAgentQueueTests.swift */,
+				75091331D655D0084459BAD4 /* AIAgentQueueTitleTests.swift */,
+				DC317060E2BD3EAF78A505C1 /* AIAuthenticationTests.swift */,
+				2DB1DBB54CF62264852ABB2B /* AIAvailabilityTests.swift */,
+				55DE4450E7F80833AD0494D4 /* AICompactionTests.swift */,
+				A99027E5D4754F8D147DAD2B /* AIConnectionStorageTests.swift */,
+				4B59E5B9978F21B3A48D60B4 /* AIConnectionUsageTests.swift */,
+				05ACB6327FADDD835957CB4B /* AIConversationMigrationTests.swift */,
+				557120BC718FD3B60A4028B9 /* AIConversationProcessTests.swift */,
+				76E2D1C8410572E6AA9ED608 /* AIConversationProjectionTests.swift */,
+				69CE67B51D6F6A858C3D39B9 /* AICoverRefererTests.swift */,
+				5183E50335C2AA92769BD361 /* AIDataSharingConsentTests.swift */,
+				F9F93169FD6336B93C69C333 /* AIImageMetadataTests.swift */,
+				F8EBA24E3BC7687EB3C3FC44 /* AIImageToolsTests.swift */,
+				A44D75133498D95EE79255EC /* AIModelCatalogTests.swift */,
+				68C26D67D5F0C22DB1EA715E /* AIModelDefaultsTests.swift */,
+				4B615EDD983DFB4D579C72A2 /* AIModelSelectionTests.swift */,
+				D0D4E52BFA02BDA715FBBFA1 /* AIProtocolContractTests.swift */,
+				885D06F81CBF8F1AEAE652D0 /* AIProviderAdapterTests.swift */,
+				331ABA79D6974A5771D86C64 /* AIReadingToolContractTests.swift */,
+				F87D80C7672ED8BCC9AE1290 /* AIRepositoryTests.swift */,
+				BBB2911160D552A512ED5884 /* AIRequestPrivacyTests.swift */,
+				F7B03728E34C122EF98A24DE /* AIResultProjectionTests.swift */,
+				D8EC3419B72960795CCDA782 /* AIToolAuthorizationTests.swift */,
+				67414435524D9672170F71C7 /* AIAgentRuntimeTestFixtures.swift */,
+				8AB30E86A730EF90F44CB9E6 /* AIChatGPTTestFixtures.swift */,
+				39268DD9591CA335786135F3 /* AIConnectionFixtures.swift */,
+				614F8059552E0AF8BC45E592 /* AIConversationProtocolFixtures.swift */,
+				7BA5B4FE4ABE46B917B56B36 /* AIDataSharingConsentTestFixtures.swift */,
+				4565A7AE750F8E7FCDE96834 /* AINativeToolsFixture.swift */,
+				67C3DCE27895D312238B9CC4 /* AIProviderContractFixture.swift */,
+				80F6A5FBA8E6ABC46BE81F62 /* AIRepositoryTestFixtures.swift */,
+				FEA0FC4694D5983ABB41DCF7 /* AITestSupport.swift */,
+				249CAD308D72CC928A6EE56B /* BookAIValueFixture.swift */,
+				CD8DE21FA5F1192C2E74E8CC /* ConversationFixture.swift */,
+			);
+			name = MoonreadAITests;
+			sourceTree = "<group>";
+		};
+		0CC6133AC30B073201E7D397 /* MoonreadReaderTests */ = {
+			isa = PBXGroup;
+			children = (
+				AE89D51EA3232B77DC72E169 /* AIReadingMoonTests.swift */,
+				28AA6F1988FDE3E6BCA55CE5 /* ListeningSessionTests.swift */,
+				1288C2D5C815A530AA53C02C /* ReaderBatteryAndSettingsTests.swift */,
+				B42497635F71EB8ECC071287 /* ReaderRenderingCoordinateTests.swift */,
+				C51BAD2BCD697E87D5783723 /* ReaderSelectionCoordinateTests.swift */,
+				8645D84095D02A2A223E4815 /* ReaderSessionBehaviorTests.swift */,
+				4E02BE5DCC6AE1070C325FAF /* ReaderSessionSelectionTests.swift */,
+				CD828A010069726CC7E33A8E /* ReadingActivityPresentationTests.swift */,
+				44BC36FD8EAFD82CB9B51923 /* AIReadingMoonTestFixtures.swift */,
+				264D6DC7940F34AE49CEAB23 /* AppStorePrivacyTestFixtures.swift */,
+				896A7B4F1D918B5A587A20D2 /* FakeListeningAudio.swift */,
+				3973264F9DA975BBED4E7E54 /* ListeningTestModal.swift */,
+				402792A070C1B34D99090D1F /* ReaderRenderingFixture.swift */,
+				B90FFF627AD6477E65978849 /* ReaderSelectionFixture.swift */,
+				2487CD3DC3A9E385BB5F0951 /* SourceReadinessGate.swift */,
+				7B7ADF54DB03B35D563C8B97 /* StatisticsPresentationController.swift */,
+			);
+			name = MoonreadReaderTests;
+			sourceTree = "<group>";
+		};
+		5DE792D24B6DAFA19B5E9CC5 /* MoonreadLibraryTests */ = {
+			isa = PBXGroup;
+			children = (
+				49B9D2A860B9C27E16F12090 /* FullIndexCallbackTests.swift */,
+				222721FD684F4C503D2598D4 /* LibraryDropPolicyTests.swift */,
+				9EFA1F89FD7C51CC77EEC6BD /* LibraryFixedQueryAdapterTests.swift */,
+				04ECE02AC0F4C7BDEF0F2EAD /* LibraryQueryRulesTests.swift */,
+				2B9FEC10B09B559C5A0F1D40 /* LibraryDropValueFixture.swift */,
+				12275A26185B26FF2806322A /* RestorationGate.swift */,
+			);
+			name = MoonreadLibraryTests;
+			sourceTree = "<group>";
+		};
+		AA6277DA450DCE6799A0F5FF /* MoonreadSettingsTests */ = {
+			isa = PBXGroup;
+			children = (
+				FCFAC1EA783CF3FEFE656DF8 /* TipJarTestFixtures.swift */,
+				210AF18217C29DEBE91E120A /* TipJarTests.swift */,
+			);
+			name = MoonreadSettingsTests;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -1448,7 +1799,6 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 			buildConfigurationList = A70000000000000000000001 /* Build configuration list for PBXNativeTarget "Moonread" */;
 			buildPhases = (
                 6502577E2278509DB864FF63,
-				A60000000000000000000001 /* Build Rust core and verify UniFFI bindings */,
 				A60000000000000000000002 /* Sources */,
 				A40000000000000000000001 /* Frameworks */,
 				A60000000000000000000003 /* Resources */,
@@ -1457,6 +1807,7 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 			buildRules = (
 			);
 			dependencies = (
+				5DC876F4AAD18C879758532C /* MoonreadRust dependency */,
                 F1C19004BB32432C8F23B23B,
                 24EC65B9F10B59B19FF49005,
 			);
@@ -1504,6 +1855,121 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 		};
 		04C2476D974D589BB2C7513F /* MoonreadShare */ = { isa = PBXNativeTarget; buildConfigurationList = B0A8488C9CD75E49AB087C16; buildPhases = (67F838CFAF2F527F8C8EE359,C3E05493EB5F54BB9BFA12EA,CA0C3527F96E5A318EE28FC7,); buildRules = (); dependencies = (); name = MoonreadShare; productName = MoonreadShare; productReference = 44920FD9D2A9541EA0D84A3B; productType = "com.apple.product-type.app-extension"; };
 		AF656EF2055C4EDC80ED01F9 /* MoonreadWidgets */ = {isa = PBXNativeTarget; buildConfigurationList = 0E91A9D300784A34AE232948; buildPhases = (D68B24CD446A49FDAD76CC77,3FC6D6EDD8194024ADBFC58B,EC1986FEC42C4A9A940AE0B0,); buildRules = (); dependencies = (); packageProductDependencies = (A37603000000000000000026,A37604000000000000000004,); name = MoonreadWidgets; productName = MoonreadWidgets; productReference = 62E1DE86580044548A03C0AA; productType = "com.apple.product-type.app-extension"; };
+		AFDF0AF6D8BC1B41BCD5668B /* MoonreadDataTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E8FC6D455FCF1A20411998DA /* Build configuration list for MoonreadDataTests */;
+			buildPhases = (
+				04F8C7868D3CB92B41E854A9 /* Sources */,
+				38E5D0321A741521B662615B /* Frameworks */,
+			);
+			buildRules = ();
+			dependencies = (
+				F8B23F9AD7DED19A4C0A9051 /* MoonreadRust dependency */,
+			);
+			packageProductDependencies = (
+				280922A4C6233C39924E8A44 /* GRDB */,
+				3A5357BC0261E0E00B1EBC46 /* MoonreadCoreBindings */,
+				478F5075C7147C5C1B19B0CB /* MoonreadData */,
+				0B73E916275CE19C680247FD /* MoonreadDataTypes */,
+				655C5AA09314F32731482BA5 /* MoonreadSearchText */,
+			);
+			name = MoonreadDataTests;
+			productName = MoonreadDataTests;
+			productReference = A8BFDF4A08CF715576EFE64F /* MoonreadDataTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		D5A878B9689E97E3A42D1DF3 /* MoonreadAITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E8BC6EC562041E47268A1D1F /* Build configuration list for MoonreadAITests */;
+			buildPhases = (
+				7C605184FE13584102E9EBFE /* Sources */,
+				5CEAF69F266CF4F4279B0328 /* Frameworks */,
+			);
+			buildRules = ();
+			dependencies = (
+				7EEE61F7351F786FD5D051AF /* MoonreadRust dependency */,
+			);
+			packageProductDependencies = (
+				C7D8837F3BE5B3B71A26E08A /* GRDB */,
+				80D318FAB52B468E8C26AD4F /* MoonreadAI */,
+				ABF7E38713D09ED244333991 /* MoonreadCoreBindings */,
+				9E886171E554FCF037FE946B /* MoonreadData */,
+				63C6BE668139A85D36798D40 /* MoonreadDataTypes */,
+			);
+			name = MoonreadAITests;
+			productName = MoonreadAITests;
+			productReference = 3C30490CA4E7FF8340AA216B /* MoonreadAITests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		C3F8A1B3CA3DCBB3CEF4120E /* MoonreadReaderTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 917DF84A881FB7CA6DB57ACF /* Build configuration list for MoonreadReaderTests */;
+			buildPhases = (
+				6FCAEFDD3874E859A67B8C35 /* Sources */,
+				FFC57001FFB57C50CA913FE1 /* Frameworks */,
+			);
+			buildRules = ();
+			dependencies = (
+				054B500DBBC79F1112E75A97 /* MoonreadRust dependency */,
+			);
+			packageProductDependencies = (
+				BC734E3FAE64D3129EC3B955 /* GRDB */,
+				0CF074ADFFFDDD14D1244B4E /* MoonreadAI */,
+				83F5A34BB00B74216CEE1CE3 /* MoonreadCoreBindings */,
+				AEFB151599CFC14992B51692 /* MoonreadData */,
+				7BEFD30B996258E96B4347CC /* MoonreadDataTypes */,
+				BA41E8CAE646B97BC07C2B60 /* MoonreadDesign */,
+				CCBA7CE6B29619E21E714E37 /* MoonreadReader */,
+			);
+			name = MoonreadReaderTests;
+			productName = MoonreadReaderTests;
+			productReference = 5FA7C8336A52530CC29AD360 /* MoonreadReaderTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		85D0A33D05D46129AEF396D6 /* MoonreadLibraryTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EC52ADB925ABFA9278EA8A5F /* Build configuration list for MoonreadLibraryTests */;
+			buildPhases = (
+				762B08DC5266CFCA0C9FCCC4 /* Sources */,
+				890D5B023C430FC452F58236 /* Frameworks */,
+			);
+			buildRules = ();
+			dependencies = (
+				A82CB971E83795C29D28DB30 /* MoonreadRust dependency */,
+			);
+			packageProductDependencies = (
+				CB642B505A5065193596D6AC /* GRDB */,
+				0C7C857B5906EA2590F33CFE /* MoonreadCoreBindings */,
+				E6097BBB68891143A9749F34 /* MoonreadData */,
+				FAE069FD9D408589B89B0065 /* MoonreadDataTypes */,
+				E9CD19B218A5F3A39650B951 /* MoonreadLibrary */,
+				497A5D1AFC3D9C071E05DDFC /* MoonreadSearchText */,
+			);
+			name = MoonreadLibraryTests;
+			productName = MoonreadLibraryTests;
+			productReference = 9D1DF5E1C069C5A21C6C8089 /* MoonreadLibraryTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		F34121B86FDC199AFD7D06E1 /* MoonreadSettingsTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1C8F9E64519AC4768C90EF07 /* Build configuration list for MoonreadSettingsTests */;
+			buildPhases = (
+				AF6FB968628072899801C32E /* Sources */,
+				05C964CD1980D0A6BB95B544 /* Frameworks */,
+			);
+			buildRules = ();
+			dependencies = (
+				FE95F431E836DEC13BBA450B /* MoonreadRust dependency */,
+			);
+			packageProductDependencies = (
+				245BA33B3DED3C81F08470C8 /* MoonreadCoreBindings */,
+				B5465D30E59B93ED22CAE9B6 /* MoonreadSettings */,
+			);
+			name = MoonreadSettingsTests;
+			productName = MoonreadSettingsTests;
+			productReference = DAD59B8BBB4659C8B42A1E2B /* MoonreadSettingsTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXVariantGroup section */
@@ -1559,6 +2025,12 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 				A80000000000000000000001 /* Moonread */,
 				A80000000000000000000002 /* MoonreadUITests */,
 				A80000000000000000000003 /* MoonreadTests */,
+				AFDF0AF6D8BC1B41BCD5668B /* MoonreadDataTests */,
+				D5A878B9689E97E3A42D1DF3 /* MoonreadAITests */,
+				C3F8A1B3CA3DCBB3CEF4120E /* MoonreadReaderTests */,
+				85D0A33D05D46129AEF396D6 /* MoonreadLibraryTests */,
+				F34121B86FDC199AFD7D06E1 /* MoonreadSettingsTests */,
+				ECB39CF48EFAFF2FF0507CB8 /* MoonreadRust */,
 			);
 		};
 /* End PBXProject section */
@@ -1816,6 +2288,29 @@ F01900000000000000000001,
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A60000000000000000000006 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				30C3B47F938564334747836A /* AIAgentRuntimeTestFixtures.swift in Sources */,
+				62A1E084AF8FE9C10D7447CC /* AIChatGPTTestFixtures.swift in Sources */,
+				8465016191FFB2C05A3A77D0 /* AIConnectionFixtures.swift in Sources */,
+				09B6BABE0446F099C34DB554 /* AIConversationProtocolFixtures.swift in Sources */,
+				187EBB2A55B3CCD47A2AB810 /* AIDataSharingConsentTestFixtures.swift in Sources */,
+				E7B8BE5696E2F5EAFA154F69 /* AINativeToolsFixture.swift in Sources */,
+				05001EEAFF1008159C6C3071 /* AIRepositoryTestFixtures.swift in Sources */,
+				AFD01B32F1175DA05D7F1F3B /* AITestSupport.swift in Sources */,
+				EEAD61367ACEACC43C71679C /* BookAIValueFixture.swift in Sources */,
+				4D88CC57729B20D4EA01D457 /* ConversationFixture.swift in Sources */,
+				03C85B41D2FB45CC17346C62 /* DataTestSupport.swift in Sources */,
+				626D4E3C6F5A170C0D739318 /* LibraryFixedQueryAdapterFixture.swift in Sources */,
+				46B23CA9165ACB28DD95D85F /* TestStateSupport.swift in Sources */,
+				96F7A4AFA12E30610DB26275 /* LibraryDropValueFixture.swift in Sources */,
+				00675E9B777935816E42F219 /* RestorationGate.swift in Sources */,
+				B96D2ABCD5F41F952C4288F5 /* AppStorePrivacyTestFixtures.swift in Sources */,
+				7F4B154A42CE9B19FEE1A30C /* FakeListeningAudio.swift in Sources */,
+				C0A38AED6EA5757BDF51E2CD /* ListeningTestModal.swift in Sources */,
+				4500E349C36CABB6E6B734AE /* ReaderRenderingFixture.swift in Sources */,
+				BBC7C8AE0727D6657B4235B7 /* ReaderSelectionFixture.swift in Sources */,
+				4FB51DD424200D0D1D92E736 /* SourceReadinessGate.swift in Sources */,
+				6EDEBA00E3949D3BFE5AB58C /* StatisticsPresentationController.swift in Sources */,
+				156DF0838A99E18252C4DCF8 /* TipJarTestFixtures.swift in Sources */,
                 270D0000000000000000002A,
 				C3660000000000000000000A /* ReleasedReadingDataLayoutMigrationTests.swift in Sources */,
 
@@ -1833,47 +2328,27 @@ F01900000000000000000001,
                 1324E15761CF5ED68712722E,
                 2E2559685C214716AEE5F325,
                 785244D6C1DB4AF6B15A8AA0,
-                01800FD10FB1423B93ABB34E,
-                5AEB90FA1BD147BDA6246668,
-                0824CF925F1146178BFD0FD1,
                 B2B2CB5D001B4F72BFAEBD3F,
-                E61000000000000000000077,
-                E61000000000000000000004,
                 E61000000000000000000007,
-                F01800000000000000000003,
                 D31000000000000000000006,
-				7CE986CF432C7B672BAB0E6F /* AINativeToolsFixture.swift in Sources */,
-				338BB8A6D7043A0DD640FC65 /* AIConnectionFixtures.swift in Sources */,
-				DEE84EA507BD5833583CE850 /* AIConversationProtocolFixtures.swift in Sources */,
                 A1000000000000000000000A,
                 AF1000000000000000000005,
                 C21000000000000000000004,
                 F01900000000000000000003,
-                F01700000000000000000005,
                 F02200000000000000000001,
                 14EBF385EEB12E8854251B0C,
                 8ECACDBA0D7E7C50A82DCB52,
-                E4A6194DE08E299191611D3F,
                 5D839F8292B36707B3F44EDE,
-                148B00000000000000000005,
-                EF9F15D1120F37D85EE8F10F,
-                BFB4D8321C6FC6CC2E84DF67,
                 81DD9062D9B410471F40DC5D,
                 19BA9AC0468B112E989203A6,
-                EB41A2879F6CB1DD80787829,
-                62DA209640B00D364995AFFB,
-                731E1EB84D9538A57B6C407B,
                 8599C422EE9D8E84ED491CED,
                 9F9D724053DE8ACEAEEC9480,
                 A42F5036E21C30DF0133F85D,
                 12EBEEC4F22C0486610AA73C,
                 8CE6179419AE41997E869E71,
                 8FB5248BDBC8632F5DE25847,
-                E9E42CAADE0F187D523B244C,
-                A248391D84304153961E54B6,
                 B655BB5D171526C03A6E8221,
                 E47B11B71F8C697D308B882B,
-                61F55FC302B85570703ADDB1,
                 86AE89B8BFEF8406636166F1,
                 8D269C69D9C73C8B6C4D2E12,
                 5E8349A2AE852911802CBB0A,
@@ -1900,7 +2375,6 @@ F01900000000000000000001,
                 B0A7A083928F00E06E35E879,
                 8A25D2AB32A8BB6602648C70,
                 81DD4FE55F103B8987AA6C01,
-                8708446F28EB929FDBF3DF5B,
                 542E6B712E2CF6CEA71DD1E2,
                 9F8DE62685C2F88403C6ECD7,
             ); runOnlyForDeploymentPostprocessing = 0; };
@@ -1915,6 +2389,117 @@ F01900000000000000000001,
                 B56C2D6C1C9A4E179056846B /* SystemReadingSnapshot.swift */,
                 174FF1DA006A482FA274E861 /* SystemReadingEntities.swift */,
                 DB1FD46172074EF9A1016624 /* MoonreadWidgets.swift */,); runOnlyForDeploymentPostprocessing = 0; };
+		04F8C7868D3CB92B41E854A9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7B0CB7D00EDB777049B35980 /* BlockingWorkTests.swift in Sources */,
+				460356AD23E3AEE115259BCB /* DataBackupCoverTests.swift in Sources */,
+				C7220727A8428C886DA8E01E /* DataCacheMaintenanceTests.swift in Sources */,
+				3490ED7F464CB6A2D2A5FFAF /* LibraryFixedQueryAdapterTests.swift in Sources */,
+				B89BD2626C705BC1E55F1D52 /* StatisticsDayCountTests.swift in Sources */,
+				616BCCE58092E3EB7C4AC781 /* StatisticsFixedReadTests.swift in Sources */,
+				67ED6A1388E31793C9974CBF /* DataTestSupport.swift in Sources */,
+				EC4CBA08737EF7C3C0F6F717 /* LibraryFixedQueryAdapterFixture.swift in Sources */,
+				17CD058F8A5CF72E342347DC /* TestStateSupport.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7C605184FE13584102E9EBFE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				163DB17A365E7EEA2B4D8DCE /* AIAgentPersistenceTests.swift in Sources */,
+				57E263D92AF2719AC5FDCC72 /* AIAgentQueueTests.swift in Sources */,
+				CC2B896FA2A296E18E480E89 /* AIAgentQueueTitleTests.swift in Sources */,
+				47BD4FEAC07360DDCBD8BE71 /* AIAuthenticationTests.swift in Sources */,
+				E95D3002014C7F94B949949B /* AIAvailabilityTests.swift in Sources */,
+				332D63B5D51988AB32685840 /* AICompactionTests.swift in Sources */,
+				753446B42A00E6B911F3BD84 /* AIConnectionStorageTests.swift in Sources */,
+				D67250E1A548D02147345CB3 /* AIConnectionUsageTests.swift in Sources */,
+				F06F60F7307C56169321CF44 /* AIConversationMigrationTests.swift in Sources */,
+				94394CAFA589D7617544BDCF /* AIConversationProcessTests.swift in Sources */,
+				65A5FF55ECE7987833CB30DD /* AIConversationProjectionTests.swift in Sources */,
+				A2A7FFFCE4ACE9C4F2E09423 /* AICoverRefererTests.swift in Sources */,
+				7D1CA99378CB31CF659EB633 /* AIDataSharingConsentTests.swift in Sources */,
+				FD2F060E2131F017F75CF0EB /* AIImageMetadataTests.swift in Sources */,
+				403440D9B0C2E5C7F5C00235 /* AIImageToolsTests.swift in Sources */,
+				7F00AB7C854A76B13F3F1C29 /* AIModelCatalogTests.swift in Sources */,
+				4AD9DE4C677249AE956EAAE3 /* AIModelDefaultsTests.swift in Sources */,
+				449ABC09C716C4AB78ECE3F4 /* AIModelSelectionTests.swift in Sources */,
+				41A37388B630F371FD1F3408 /* AIProtocolContractTests.swift in Sources */,
+				87B3CCDF3C5AC5BE23BFBB6C /* AIProviderAdapterTests.swift in Sources */,
+				6066E541DF659F8930A37383 /* AIReadingToolContractTests.swift in Sources */,
+				448B546298D85719DEE22022 /* AIRepositoryTests.swift in Sources */,
+				98FDF9D4FF836D4974201EC8 /* AIRequestPrivacyTests.swift in Sources */,
+				A5EC4D2BC75DDBB70D3C8368 /* AIResultProjectionTests.swift in Sources */,
+				615429D36D8EFD191698F407 /* AIToolAuthorizationTests.swift in Sources */,
+				7DAF76C689B5A02DC971CE00 /* AIAgentRuntimeTestFixtures.swift in Sources */,
+				19F9A4D6079080880F2CBFE8 /* AIChatGPTTestFixtures.swift in Sources */,
+				F0BA2B4E52BFE475918D6C2A /* AIConnectionFixtures.swift in Sources */,
+				B9D2DCBADE9BE517D20748F2 /* AIConversationProtocolFixtures.swift in Sources */,
+				02348870BBF07A6D1674EDC3 /* AIDataSharingConsentTestFixtures.swift in Sources */,
+				F4550A18ACECCD79447C8288 /* AINativeToolsFixture.swift in Sources */,
+				B0B9EAE8B27D8D623D3DD0C3 /* AIProviderContractFixture.swift in Sources */,
+				6C3D83E0208F997F85DF0D05 /* AIRepositoryTestFixtures.swift in Sources */,
+				C9C8C80A1DF5A39E092836E2 /* AITestSupport.swift in Sources */,
+				AE4008BF65481D2A0BF25E3B /* BookAIValueFixture.swift in Sources */,
+				ABF9E97A88B4125E6D981E54 /* ConversationFixture.swift in Sources */,
+				DEB994AC00DC98B2703C2F09 /* DataTestSupport.swift in Sources */,
+				B8B988ADFCA04E6B1D446AC3 /* TestStateSupport.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6FCAEFDD3874E859A67B8C35 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				999F2F6F750695A2C68CD180 /* DataTestSupport.swift in Sources */,
+				E2FA6F7D99866909A2054E81 /* TestStateSupport.swift in Sources */,
+				B025DDDD6C8EFD17B610FC7C /* AIReadingMoonTests.swift in Sources */,
+				373F6CA143ED38F7637392D2 /* ListeningSessionTests.swift in Sources */,
+				C6000628DCF343541F90519D /* ReaderBatteryAndSettingsTests.swift in Sources */,
+				A45538A555713427CC1A5225 /* ReaderRenderingCoordinateTests.swift in Sources */,
+				C1AF34DD4549F70E68182869 /* ReaderSelectionCoordinateTests.swift in Sources */,
+				E1439D929C74B19848D654F0 /* ReaderSessionBehaviorTests.swift in Sources */,
+				3047AA365491062D2E302DCE /* ReaderSessionSelectionTests.swift in Sources */,
+				50C66E42C7CA901AC4D9CC56 /* ReadingActivityPresentationTests.swift in Sources */,
+				9F7DD716729C859C2F52AE58 /* AIReadingMoonTestFixtures.swift in Sources */,
+				243EEFDA12B92703B7BEDCFF /* AppStorePrivacyTestFixtures.swift in Sources */,
+				5DF7CF947050066D7E080F9E /* FakeListeningAudio.swift in Sources */,
+				9E0688D1F0275019105DEC21 /* ListeningTestModal.swift in Sources */,
+				D1B27C18B605C52663D8845A /* ReaderRenderingFixture.swift in Sources */,
+				C8CA7DFB6F71B2EB4D185DB6 /* ReaderSelectionFixture.swift in Sources */,
+				7A55C266BF80304D9D6500A1 /* SourceReadinessGate.swift in Sources */,
+				03975EDC5FD6B2E21CB5E78C /* StatisticsPresentationController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		762B08DC5266CFCA0C9FCCC4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				587A73CE7BF6F1FF20704965 /* DataTestSupport.swift in Sources */,
+				52BDA5917CFB94785029C8BF /* TestStateSupport.swift in Sources */,
+				3E9C8495E22A5E088F38A489 /* FullIndexCallbackTests.swift in Sources */,
+				D78091ABDF536D0083FAB719 /* LibraryDropPolicyTests.swift in Sources */,
+				489AB47D7573E110BC4AEAED /* LibraryFixedQueryAdapterTests.swift in Sources */,
+				F72A6CAA8B11AD04BF7612BA /* LibraryQueryRulesTests.swift in Sources */,
+				2B329ADFDDF976DD9626D39B /* LibraryDropValueFixture.swift in Sources */,
+				2277148CEBEBE19E79AEA84B /* RestorationGate.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AF6FB968628072899801C32E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6E093B8BA8918145E66D0E85 /* TestStateSupport.swift in Sources */,
+				A5CCE50B1407D98D7146F2C4 /* TipJarTestFixtures.swift in Sources */,
+				AD7AB98FF9A88420607DF94D /* TipJarTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -1930,6 +2515,12 @@ F01900000000000000000001,
 		};
 		24EC65B9F10B59B19FF49005 /* Share Target Dependency */ = { isa = PBXTargetDependency; target = 04C2476D974D589BB2C7513F; targetProxy = 72DACA4B8D1E5727AAF77721; };
 		F1C19004BB32432C8F23B23B = {isa = PBXTargetDependency; target = AF656EF2055C4EDC80ED01F9; targetProxy = 37E2CAB8FF304630B382A542; };
+		5DC876F4AAD18C879758532C /* MoonreadRust dependency */ = {isa = PBXTargetDependency; target = ECB39CF48EFAFF2FF0507CB8; targetProxy = 455A476B358697A818307966;};
+		F8B23F9AD7DED19A4C0A9051 /* MoonreadRust dependency */ = {isa = PBXTargetDependency; target = ECB39CF48EFAFF2FF0507CB8; targetProxy = 32A0DE0BD3C0689BE5E7F814;};
+		7EEE61F7351F786FD5D051AF /* MoonreadRust dependency */ = {isa = PBXTargetDependency; target = ECB39CF48EFAFF2FF0507CB8; targetProxy = 3EE9D8BBAB9292549DA1CE98;};
+		054B500DBBC79F1112E75A97 /* MoonreadRust dependency */ = {isa = PBXTargetDependency; target = ECB39CF48EFAFF2FF0507CB8; targetProxy = 4685B003F3B214EFDBA73D47;};
+		A82CB971E83795C29D28DB30 /* MoonreadRust dependency */ = {isa = PBXTargetDependency; target = ECB39CF48EFAFF2FF0507CB8; targetProxy = E71FEC7F0944850EF76EC2E8;};
+		FE95F431E836DEC13BBA450B /* MoonreadRust dependency */ = {isa = PBXTargetDependency; target = ECB39CF48EFAFF2FF0507CB8; targetProxy = 413B4F13101E521372B1AA07;};
 /* End PBXTargetDependency section */
 
 
@@ -1965,6 +2556,31 @@ F01900000000000000000001,
 		A37604000000000000000002 /* MoonreadReader */ = {isa = XCSwiftPackageProductDependency; package = A37604000000000000000001; productName = MoonreadReader; };
 		A37605000000000000000002 /* MoonreadSettings */ = {isa = XCSwiftPackageProductDependency; package = A37605000000000000000001; productName = MoonreadSettings; };
 		A37604000000000000000004 /* MoonreadInstalledFonts */ = {isa = XCSwiftPackageProductDependency; package = A37604000000000000000001; productName = MoonreadInstalledFonts; };
+		280922A4C6233C39924E8A44 /* GRDB */ = {isa = XCSwiftPackageProductDependency; package = 270D00000000000000000041; productName = GRDB;};
+		3A5357BC0261E0E00B1EBC46 /* MoonreadCoreBindings */ = {isa = XCSwiftPackageProductDependency; package = A37603000000000000000001; productName = MoonreadCoreBindings;};
+		478F5075C7147C5C1B19B0CB /* MoonreadData */ = {isa = XCSwiftPackageProductDependency; package = A37603000000000000000011; productName = MoonreadData;};
+		0B73E916275CE19C680247FD /* MoonreadDataTypes */ = {isa = XCSwiftPackageProductDependency; package = A37603000000000000000011; productName = MoonreadDataTypes;};
+		655C5AA09314F32731482BA5 /* MoonreadSearchText */ = {isa = XCSwiftPackageProductDependency; package = A37603000000000000000011; productName = MoonreadSearchText;};
+		C7D8837F3BE5B3B71A26E08A /* GRDB */ = {isa = XCSwiftPackageProductDependency; package = 270D00000000000000000041; productName = GRDB;};
+		80D318FAB52B468E8C26AD4F /* MoonreadAI */ = {isa = XCSwiftPackageProductDependency; package = A1A276000000000000000003; productName = MoonreadAI;};
+		ABF7E38713D09ED244333991 /* MoonreadCoreBindings */ = {isa = XCSwiftPackageProductDependency; package = A37603000000000000000001; productName = MoonreadCoreBindings;};
+		9E886171E554FCF037FE946B /* MoonreadData */ = {isa = XCSwiftPackageProductDependency; package = A37603000000000000000011; productName = MoonreadData;};
+		63C6BE668139A85D36798D40 /* MoonreadDataTypes */ = {isa = XCSwiftPackageProductDependency; package = A37603000000000000000011; productName = MoonreadDataTypes;};
+		BC734E3FAE64D3129EC3B955 /* GRDB */ = {isa = XCSwiftPackageProductDependency; package = 270D00000000000000000041; productName = GRDB;};
+		0CF074ADFFFDDD14D1244B4E /* MoonreadAI */ = {isa = XCSwiftPackageProductDependency; package = A1A276000000000000000003; productName = MoonreadAI;};
+		83F5A34BB00B74216CEE1CE3 /* MoonreadCoreBindings */ = {isa = XCSwiftPackageProductDependency; package = A37603000000000000000001; productName = MoonreadCoreBindings;};
+		AEFB151599CFC14992B51692 /* MoonreadData */ = {isa = XCSwiftPackageProductDependency; package = A37603000000000000000011; productName = MoonreadData;};
+		7BEFD30B996258E96B4347CC /* MoonreadDataTypes */ = {isa = XCSwiftPackageProductDependency; package = A37603000000000000000011; productName = MoonreadDataTypes;};
+		BA41E8CAE646B97BC07C2B60 /* MoonreadDesign */ = {isa = XCSwiftPackageProductDependency; package = A37602000000000000000002; productName = MoonreadDesign;};
+		CCBA7CE6B29619E21E714E37 /* MoonreadReader */ = {isa = XCSwiftPackageProductDependency; package = A37604000000000000000001; productName = MoonreadReader;};
+		CB642B505A5065193596D6AC /* GRDB */ = {isa = XCSwiftPackageProductDependency; package = 270D00000000000000000041; productName = GRDB;};
+		0C7C857B5906EA2590F33CFE /* MoonreadCoreBindings */ = {isa = XCSwiftPackageProductDependency; package = A37603000000000000000001; productName = MoonreadCoreBindings;};
+		E6097BBB68891143A9749F34 /* MoonreadData */ = {isa = XCSwiftPackageProductDependency; package = A37603000000000000000011; productName = MoonreadData;};
+		FAE069FD9D408589B89B0065 /* MoonreadDataTypes */ = {isa = XCSwiftPackageProductDependency; package = A37603000000000000000011; productName = MoonreadDataTypes;};
+		E9CD19B218A5F3A39650B951 /* MoonreadLibrary */ = {isa = XCSwiftPackageProductDependency; package = A37603000000000000000021; productName = MoonreadLibrary;};
+		497A5D1AFC3D9C071E05DDFC /* MoonreadSearchText */ = {isa = XCSwiftPackageProductDependency; package = A37603000000000000000011; productName = MoonreadSearchText;};
+		245BA33B3DED3C81F08470C8 /* MoonreadCoreBindings */ = {isa = XCSwiftPackageProductDependency; package = A37603000000000000000001; productName = MoonreadCoreBindings;};
+		B5465D30E59B93ED22CAE9B6 /* MoonreadSettings */ = {isa = XCSwiftPackageProductDependency; package = A37605000000000000000001; productName = MoonreadSettings;};
 /* End XCSwiftPackageProductDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -2152,7 +2768,7 @@ F01900000000000000000001,
 				PRODUCT_BUNDLE_IDENTIFIER = dev.moonread.MoonreadTests;
 				CODE_SIGN_ENTITLEMENTS = "";
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) $(MOONREAD_TOOLS_CONDITION)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) $(MOONREAD_TOOLS_CONDITION) MOONREAD_APP_HOST_TESTS";
 				SWIFT_INCLUDE_PATHS = ("$(inherited)", "$(MOONREAD_BINDINGS_DIR)/moonread_coreFFI");
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -2170,6 +2786,7 @@ F01900000000000000000001,
 				CODE_SIGN_ENTITLEMENTS = "";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_INCLUDE_PATHS = ("$(inherited)", "$(MOONREAD_BINDINGS_DIR)/moonread_coreFFI");
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) MOONREAD_APP_HOST_TESTS";
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Moonread.app/Moonread";
@@ -2242,6 +2859,182 @@ SWIFT_STRICT_CONCURRENCY = complete;
 SWIFT_VERSION = 6.0;
 TARGETED_DEVICE_FAMILY = "1,2";
 }; name = Release; };
+		B2F0FF961884F4AB43A1608E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A2000000000000000000000E /* Configuration.xcconfig */;
+			buildSettings = {
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+			};
+			name = Debug;
+		};
+		BCBB6447E064037631C10E10 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A2000000000000000000000E /* Configuration.xcconfig */;
+			buildSettings = {
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+			};
+			name = Release;
+		};
+		26E4D37A81A2F739B460350F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				OTHER_LDFLAGS = ("$(inherited)", "$(SRCROOT)/../target/$(MOONREAD_RUST_TARGET)/$(MOONREAD_CARGO_OUTPUT)/libmoonread_core.a");
+				PRODUCT_BUNDLE_IDENTIFIER = dev.moonread.MoonreadDataTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_INCLUDE_PATHS = ("$(inherited)", "$(MOONREAD_BINDINGS_DIR)/moonread_coreFFI");
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		2A663E97B6D2A0B5DC817FB0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				OTHER_LDFLAGS = ("$(inherited)", "$(SRCROOT)/../target/$(MOONREAD_RUST_TARGET)/$(MOONREAD_CARGO_OUTPUT)/libmoonread_core.a");
+				PRODUCT_BUNDLE_IDENTIFIER = dev.moonread.MoonreadDataTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_INCLUDE_PATHS = ("$(inherited)", "$(MOONREAD_BINDINGS_DIR)/moonread_coreFFI");
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		6E6CF6E0F0CCD62AF23B0642 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				OTHER_LDFLAGS = ("$(inherited)", "$(SRCROOT)/../target/$(MOONREAD_RUST_TARGET)/$(MOONREAD_CARGO_OUTPUT)/libmoonread_core.a");
+				PRODUCT_BUNDLE_IDENTIFIER = dev.moonread.MoonreadAITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_INCLUDE_PATHS = ("$(inherited)", "$(MOONREAD_BINDINGS_DIR)/moonread_coreFFI");
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		43DA0189FAAA4514E8CB6EB1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				OTHER_LDFLAGS = ("$(inherited)", "$(SRCROOT)/../target/$(MOONREAD_RUST_TARGET)/$(MOONREAD_CARGO_OUTPUT)/libmoonread_core.a");
+				PRODUCT_BUNDLE_IDENTIFIER = dev.moonread.MoonreadAITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_INCLUDE_PATHS = ("$(inherited)", "$(MOONREAD_BINDINGS_DIR)/moonread_coreFFI");
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		3072DCC04B9D3347B30159A0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				OTHER_LDFLAGS = ("$(inherited)", "$(SRCROOT)/../target/$(MOONREAD_RUST_TARGET)/$(MOONREAD_CARGO_OUTPUT)/libmoonread_core.a");
+				PRODUCT_BUNDLE_IDENTIFIER = dev.moonread.MoonreadReaderTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_INCLUDE_PATHS = ("$(inherited)", "$(MOONREAD_BINDINGS_DIR)/moonread_coreFFI");
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		486EF02F28806602729B0F3B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				OTHER_LDFLAGS = ("$(inherited)", "$(SRCROOT)/../target/$(MOONREAD_RUST_TARGET)/$(MOONREAD_CARGO_OUTPUT)/libmoonread_core.a");
+				PRODUCT_BUNDLE_IDENTIFIER = dev.moonread.MoonreadReaderTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_INCLUDE_PATHS = ("$(inherited)", "$(MOONREAD_BINDINGS_DIR)/moonread_coreFFI");
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		12C97470194EEF8C16E4993E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				OTHER_LDFLAGS = ("$(inherited)", "$(SRCROOT)/../target/$(MOONREAD_RUST_TARGET)/$(MOONREAD_CARGO_OUTPUT)/libmoonread_core.a");
+				PRODUCT_BUNDLE_IDENTIFIER = dev.moonread.MoonreadLibraryTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_INCLUDE_PATHS = ("$(inherited)", "$(MOONREAD_BINDINGS_DIR)/moonread_coreFFI");
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		01B6E4CCFA46916B49F15446 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				OTHER_LDFLAGS = ("$(inherited)", "$(SRCROOT)/../target/$(MOONREAD_RUST_TARGET)/$(MOONREAD_CARGO_OUTPUT)/libmoonread_core.a");
+				PRODUCT_BUNDLE_IDENTIFIER = dev.moonread.MoonreadLibraryTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_INCLUDE_PATHS = ("$(inherited)", "$(MOONREAD_BINDINGS_DIR)/moonread_coreFFI");
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		5FE6A11AD7B2F589AB398091 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				OTHER_LDFLAGS = ("$(inherited)", "$(SRCROOT)/../target/$(MOONREAD_RUST_TARGET)/$(MOONREAD_CARGO_OUTPUT)/libmoonread_core.a");
+				PRODUCT_BUNDLE_IDENTIFIER = dev.moonread.MoonreadSettingsTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_INCLUDE_PATHS = ("$(inherited)", "$(MOONREAD_BINDINGS_DIR)/moonread_coreFFI");
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		B65B8E2EEB5797F75ECAC5C7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				OTHER_LDFLAGS = ("$(inherited)", "$(SRCROOT)/../target/$(MOONREAD_RUST_TARGET)/$(MOONREAD_CARGO_OUTPUT)/libmoonread_core.a");
+				PRODUCT_BUNDLE_IDENTIFIER = dev.moonread.MoonreadSettingsTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_INCLUDE_PATHS = ("$(inherited)", "$(MOONREAD_BINDINGS_DIR)/moonread_coreFFI");
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -2283,6 +3076,60 @@ TARGETED_DEVICE_FAMILY = "1,2";
 		};
 		B0A8488C9CD75E49AB087C16 /* Share Build Configurations */ = { isa = XCConfigurationList; buildConfigurations = (1FF0DD6CEC3B5A399A673FEA,5F615DEDBAA3557AB5E6B48D,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		0E91A9D300784A34AE232948 = {isa = XCConfigurationList; buildConfigurations = (D169C1A3633B4A5AA938943E,9731E3AA1E41424182A5C9A4,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		CB3155545E70C70062767F2A /* Build configuration list for MoonreadRust */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B2F0FF961884F4AB43A1608E /* Debug */,
+				BCBB6447E064037631C10E10 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E8FC6D455FCF1A20411998DA /* Build configuration list for MoonreadDataTests */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				26E4D37A81A2F739B460350F /* Debug */,
+				2A663E97B6D2A0B5DC817FB0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E8BC6EC562041E47268A1D1F /* Build configuration list for MoonreadAITests */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6E6CF6E0F0CCD62AF23B0642 /* Debug */,
+				43DA0189FAAA4514E8CB6EB1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		917DF84A881FB7CA6DB57ACF /* Build configuration list for MoonreadReaderTests */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3072DCC04B9D3347B30159A0 /* Debug */,
+				486EF02F28806602729B0F3B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		EC52ADB925ABFA9278EA8A5F /* Build configuration list for MoonreadLibraryTests */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				12C97470194EEF8C16E4993E /* Debug */,
+				01B6E4CCFA46916B49F15446 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		1C8F9E64519AC4768C90EF07 /* Build configuration list for MoonreadSettingsTests */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5FE6A11AD7B2F589AB398091 /* Debug */,
+				B65B8E2EEB5797F75ECAC5C7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 	};
 	rootObject = A90000000000000000000001 /* Project object */;

@@ -11,14 +11,7 @@ import XCTest
 @testable import Moonread
 @testable import MoonreadAI
 
-final class AIAvailabilityAgentRuntimeTests: AgentRuntimeFixture {
-    // S004: 关闭状态不得从旧运行交接重新启动发送；与允许重新启用的队列规则分开。
-    func testDisabledAvailabilityPreventsStoppedRunHandoff() async throws {
-        try await assertStoppedRunHandoff(toggleAvailability: true, disableBeforeExit: true)
-    }
-}
-
-final class AIAvailabilityConversationTests: ConversationFixture {
+final class AIAvailabilityConversationTests: AppConversationFixture {
     // S149: CHN 拒绝四个实际外发入口且不取凭据；统一一条安全契约，各入口保留命名子断言，不能只留 transport。
     func testChinaStorefrontTransportEntry() async throws {
         try await assertStorefrontAdmission { gate, config in

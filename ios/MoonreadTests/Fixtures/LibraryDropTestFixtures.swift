@@ -102,7 +102,7 @@ final class CallbackURLProvider: NSItemProvider {
     }
 }
 
-@MainActor class LibraryDropFixture: XCTestCase {
+@MainActor class LibraryDropFixture: LibraryDropValueFixture {
     struct Fixture {
         let root: URL, books: URL
         let core: ReaderIndex
@@ -149,19 +149,6 @@ final class CallbackURLProvider: NSItemProvider {
             (try? FileManager.default.contentsOfDirectory(
                 at: FileManager.default.temporaryDirectory.appendingPathComponent("Moonread-Drops"),
                 includingPropertiesForKeys: nil)) ?? [])
-    }
-    func entry(_ path: String, directory: Bool = false) -> LibraryEntry {
-        .init(
-            id: path, shelfId: "builtin", shelfName: "Builtin", relativePath: path,
-            parentPath: (path as NSString).deletingLastPathComponent,
-            name: (path as NSString).lastPathComponent,
-            size: 0, modified: 0, lastRead: 0,
-            item: directory
-                ? .folder(row: .init(childBookCount: 0, coverPreviews: []))
-                : .book(
-                    row: .init(
-                        resolution: .unidentified(fileId: path), needsDownload: false,
-                        positionUtf8: 0, byteCount: 0, chapterTitle: nil, preferred: false, metadata: nil, cardMetadata: nil)))
     }
 
 }

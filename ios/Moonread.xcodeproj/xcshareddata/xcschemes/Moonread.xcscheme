@@ -48,6 +48,76 @@
                ReferencedContainer = "container:Moonread.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "AFDF0AF6D8BC1B41BCD5668B"
+               BuildableName = "MoonreadDataTests.xctest"
+               BlueprintName = "MoonreadDataTests"
+               ReferencedContainer = "container:Moonread.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "D5A878B9689E97E3A42D1DF3"
+               BuildableName = "MoonreadAITests.xctest"
+               BlueprintName = "MoonreadAITests"
+               ReferencedContainer = "container:Moonread.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "C3F8A1B3CA3DCBB3CEF4120E"
+               BuildableName = "MoonreadReaderTests.xctest"
+               BlueprintName = "MoonreadReaderTests"
+               ReferencedContainer = "container:Moonread.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "85D0A33D05D46129AEF396D6"
+               BuildableName = "MoonreadLibraryTests.xctest"
+               BlueprintName = "MoonreadLibraryTests"
+               ReferencedContainer = "container:Moonread.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "F34121B86FDC199AFD7D06E1"
+               BuildableName = "MoonreadSettingsTests.xctest"
+               BlueprintName = "MoonreadSettingsTests"
+               ReferencedContainer = "container:Moonread.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction

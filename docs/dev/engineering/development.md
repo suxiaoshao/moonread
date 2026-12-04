@@ -272,6 +272,8 @@ xcodebuild "${common[@]}" STORE_SCREENSHOT_DEVICE=ipad-13 \
 
 PNG 保存到 `build/PageShots/<设备组>/<场景>-浅.png` 或 `-深.png`；simctl 按实际 display 导出横屏像素，去掉会让查看器再次旋转的方向元数据，不缩放，不从 XCTest attachment 转图。模拟器按专用测试/截图机保留，不要求结束后关闭或恢复设置。未设置 `PAGE_SHOT_SCENE` 时，使用上文 R01–R13、R15 场景及统一 raw 输出目录。
 
+单元测试共用 `Moonread` scheme 和 test plan。`MoonreadTests` 使用 App 宿主。五个无宿主 target 分别是 `MoonreadDataTests`、`MoonreadAITests`、`MoonreadReaderTests`、`MoonreadLibraryTests`、`MoonreadSettingsTests`。用 `-only-testing:MoonreadDataTests` 等参数可按包运行。包测试由 Xcode 构建并显式链接 Rust 静态库，项目的 `MoonreadRust` aggregate target 集中完成 Cargo 构建和 UniFFI 核对，由 App 和包测试依赖。
+
 按改动选受影响的核心测试、原生排版回归和必要交互流程；需要时使用 `-only-testing:` 限定测试，不因小修自动重复全部验收。UI 用例各自使用独立测试存储，同一用例重启仍复用该目录，不覆盖正常书库。DEBUG 下同时提供 `--ui-testing` 和有效 UUID `--ui-test-session` 时，新会话重置标准 defaults 的阅读设置及设置分类，从默认滚动模式、20 号字开始；相同 UUID 的重启保留修改以验证持久化，正常启动不重置。
 
 ## 试用入口
