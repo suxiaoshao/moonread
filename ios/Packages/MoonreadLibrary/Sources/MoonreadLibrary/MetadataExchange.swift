@@ -320,11 +320,18 @@ public struct MetadataImportPreview: Sendable {
     public let session: MetadataImportSession
     public var books: [MetadataPreviewBook]
     public var diagnostics: [MetadataDiagnostic]
+    public let lease: DataSessionLease
+    public let deletionTokens: [String: UUID]
 
-    public init(session: MetadataImportSession, books: [MetadataPreviewBook], diagnostics: [MetadataDiagnostic]) {
+    public init(
+        session: MetadataImportSession, books: [MetadataPreviewBook], diagnostics: [MetadataDiagnostic],
+        lease: DataSessionLease, deletionTokens: [String: UUID]
+    ) {
         self.session = session
         self.books = books
         self.diagnostics = diagnostics
+        self.lease = lease
+        self.deletionTokens = deletionTokens
     }
 }
 public struct MetadataImportOutcome: Identifiable, Sendable {
@@ -336,6 +343,7 @@ public struct MetadataImportOutcome: Identifiable, Sendable {
     public var savedFieldCount = 0
     public var renamed = false
     public var renameAttempted = false
+    public var skippedAfterDeletion = false
     public var summary: String {
         if !saved && renamed { return String(localized: "文件已改名", table: "MetadataExchange") }
         if !saved && renameAttempted { return message ?? String(localized: "文件未改名", table: "MetadataExchange") }

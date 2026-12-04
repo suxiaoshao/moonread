@@ -462,7 +462,7 @@ struct MetadataImportView: View {
 
     private var runningMessage: Text {
         if model.displayPhase == .renaming {
-            return Text(model.hasCommittedMetadataBeforeRenaming ? "资料已保存完成，正在处理你选择的文件名。" : "正在处理你选择的文件名。", tableName: "MetadataExchange")
+            return Text("正在处理你选择的文件名。", tableName: "MetadataExchange")
         }
         switch model.phase {
         case .receiving: return Text("正在接收所选资料包。", tableName: "MetadataExchange")
@@ -479,7 +479,7 @@ struct MetadataImportView: View {
         }.monospacedDigit()
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
-                Text(renaming ? "已处理 \(completed) / \(total) 个改名" : "已保存 \(completed) / \(total) 本", tableName: "MetadataExchange"))
+                Text(renaming ? "已处理 \(completed) / \(total) 个改名" : "已处理 \(completed) / \(total) 本", tableName: "MetadataExchange"))
     }
 
     private func terminalHeading(_ title: Text, symbol: String, color: UIColor, message: Text) -> some View {
@@ -563,6 +563,12 @@ struct MetadataImportView: View {
                     resultLine(
                         Text(model.phase == .failed ? "已保存" : "资料已保存", tableName: "MetadataExchange"),
                         Text("\(model.savedCount) 本", tableName: "MetadataExchange"))
+                    ThemedDivider()
+                }
+                if model.skippedAfterDeletionCount > 0 {
+                    resultLine(
+                        Text("因清除阅读数据跳过", tableName: "MetadataExchange"),
+                        Text("\(model.skippedAfterDeletionCount) 本", tableName: "MetadataExchange"))
                     ThemedDivider()
                 }
                 if model.phase != .completed, let writes, !model.renameOnlyContinuation {

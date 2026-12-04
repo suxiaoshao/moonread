@@ -386,6 +386,53 @@ final class MetadataExchangeTests: ReaderIntegrationFixture {
             cancelled.remaining.first { $0.id == second.fixtureSHA256 }?.cover, existingCover,
             "An unprocessed book keeps its existing cover")
     }
+    @MainActor func testMetadataImportSkipsBookDeletedAfterPreview() async throws {
+        let (root, service, core, _, first, second, suite) = try singleBookFixture()
+        let fm = FileManager.default
+        defer {
+            try? core.session.close()
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+            try? fm.removeItem(at: root)
+        }
+        try await service.reader.savePosition(bookID: first.id, offset: 12)
+        let input = root.appendingPathComponent("import.jsonl")
+        let records: [[String: Any]] = [
+            ["v": 1, "content_sha256": first.fixtureSHA256, "title": "Rename Fixture", "author": "Updated A"],
+            ["v": 1, "content_sha256": second.fixtureSHA256, "author": "Updated B"],
+        ]
+        let jsonl = try records.map { String(decoding: try JSONSerialization.data(withJSONObject: $0), as: UTF8.self) }
+        try jsonl.joined(separator: "\n").write(to: input, atomically: true, encoding: .utf8)
+
+        var preview = try await service.metadata.previewMetadata(input)
+        let book = try XCTUnwrap(preview.books.firstIndex { $0.id == first.fixtureSHA256 })
+        let title = try XCTUnwrap(preview.books[book].fields.firstIndex { $0.field == .title })
+        preview.books[book].fields[title].selected = preview.books[book].fields[title].options[0].id
+        XCTAssertNotNil(preview.books[book].renameName)
+        let model = MetadataExchangeModel(service: service)
+        model.review(preview)
+
+        _ = try await service.backup.deleteReadingData([first.fixtureSHA256])
+        model.save()
+        let deadline = ContinuousClock.now + .seconds(5)
+        while model.result == nil, model.error == nil, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        XCTAssertEqual(model.phase, .completed)
+        XCTAssertEqual(model.savedCount, 1)
+        XCTAssertEqual(model.skippedAfterDeletionCount, 1)
+        let skipped = try XCTUnwrap(model.result?.outcomes.first { $0.id == first.fixtureSHA256 })
+        XCTAssertTrue(skipped.skippedAfterDeletion)
+        XCTAssertFalse(skipped.saved)
+        XCTAssertFalse(skipped.renameAttempted)
+        XCTAssertTrue(fm.fileExists(atPath: root.appendingPathComponent("a.txt").path))
+        XCTAssertFalse(fm.fileExists(atPath: root.appendingPathComponent("Rename Fixture.txt").path))
+        let firstDetails = try await service.metadata.details(sha: first.fixtureSHA256)
+        let secondDetails = try await service.metadata.details(sha: second.fixtureSHA256)
+        XCTAssertEqual(firstDetails.metadata.author, "")
+        XCTAssertEqual(secondDetails.metadata.author, "Updated B")
+    }
+
     @MainActor func testMetadataImportSkipsRenameWhenSourceWasReplacedAfterPreview() async throws {
         let (root, service, _, _, first, second, suite) = try singleBookFixture()
         let fm = FileManager.default

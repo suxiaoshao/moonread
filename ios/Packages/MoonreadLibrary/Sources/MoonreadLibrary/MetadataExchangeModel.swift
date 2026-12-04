@@ -51,6 +51,7 @@ import SwiftUI
         var saved: Int
         var renamed: Int
         var renameIssues: Int
+        var skippedAfterDeletion: Int?
     }
 
     public private(set) var phase: Phase = .idle
@@ -86,6 +87,9 @@ import SwiftUI
     public var canRepreview: Bool { hasCompleteInput && !sourceScopeChanged }
     public var onlyRenameIssueSummary: Bool { phase == .completed && result == nil && renameIssueCount > 0 }
     public var savedCount: Int { result?.outcomes.filter(\.saved).count ?? record?.summary?.saved ?? 0 }
+    public var skippedAfterDeletionCount: Int {
+        result?.outcomes.count(where: \.skippedAfterDeletion) ?? record?.summary?.skippedAfterDeletion ?? 0
+    }
     public var renamedCount: Int { result?.outcomes.filter(\.renamed).count ?? record?.summary?.renamed ?? 0 }
     public var renameIssueCount: Int {
         result?.outcomes.filter { $0.renameAttempted && $0.message != nil }.count ?? record?.summary?.renameIssues ?? 0
@@ -119,7 +123,6 @@ import SwiftUI
         if let checkpoint { return checkpoint.renameIndices.count }
         return result.map { $0.outcomes.filter(\.renameAttempted).count + $0.remainingRenames.count }
     }
-    public var hasCommittedMetadataBeforeRenaming: Bool { (checkpoint?.writeIndices.count ?? 0) > 0 }
     public var displayPhase: Phase {
         if phase == .saving && (total == 0 || renameOnlyContinuation) { return .renaming }
         return phase
@@ -396,7 +399,9 @@ import SwiftUI
         result = applied.result
         requiresNewPreview = applied.result.requiresNewPreview
         checkpoint = applied.checkpoint
-        let summary = Summary(saved: savedCount, renamed: renamedCount, renameIssues: renameIssueCount)
+        let summary = Summary(
+            saved: savedCount, renamed: renamedCount, renameIssues: renameIssueCount,
+            skippedAfterDeletion: skippedAfterDeletionCount)
         record?.summary = summary
         if applied.result.cancelled {
             phase = systemPaused ? .paused : .stopped
@@ -589,7 +594,7 @@ import SwiftUI
                 phase == .renaming
                 ? String(localized: "已处理 \(completed) / \(total) 个改名", table: "MetadataExchange")
                 : phase == .saving
-                    ? String(localized: "已保存 \(completed) / \(total) 本", table: "MetadataExchange")
+                    ? String(localized: "已处理 \(completed) / \(total) 本", table: "MetadataExchange")
                     : String(localized: "准备预览", table: "MetadataExchange")
             task.updateTitle(task.title, subtitle: subtitle)
         }

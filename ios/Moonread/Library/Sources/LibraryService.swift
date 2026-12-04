@@ -8,6 +8,8 @@ import MoonreadDataTypes
 import MoonreadDesign
 import MoonreadLibrary
 
+enum MetadataRenameAdmissionError: Error { case deleted }
+
 extension Notification.Name {
     static let libraryFilesChanged = Notification.Name("Moonread.libraryFilesChanged")
     static let libraryIndexChanged = Notification.Name("Moonread.libraryIndexChanged")
@@ -831,7 +833,7 @@ extension ShelfSourceCoordinator {
     /// proves both those bytes and the preview's normalized reading identity.
     func renameLibraryBook(
         _ entry: MetadataExchangeFile, name: String, expected key: ReadingKey,
-        configuration: UUID, deletionToken: UUID?
+        configuration: UUID, lease: DataSessionLease, deletionToken: UUID?
     ) async throws {
         guard configuration == scope.configuration else { throw ReadingDataError.changed }
         guard case .formal(let sha) = key else { throw ReaderError.SourceChanged }
@@ -842,8 +844,8 @@ extension ShelfSourceCoordinator {
         try await userDataGate.acquireCancellable()
         defer { userDataGate.release() }
         try Task.checkCancellation()
-        guard configuration == scope.configuration, deletionToken == service.deletionTokens.token(for: sha)
-        else { throw ReadingDataError.changed }
+        guard configuration == scope.configuration, !scope.changing, lease == scope.index?.lease else { throw ReadingDataError.changed }
+        guard deletionToken == service.deletionTokens.token(for: sha) else { throw MetadataRenameAdmissionError.deleted }
         let current: SourceFileLocation
         do { current = try await reads.admission(requiresUsers: false).index.sourceFileLocation(fileId: entry.id) } catch DataError.notFound
         {
