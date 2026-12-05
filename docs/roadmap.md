@@ -6,7 +6,7 @@
 
 - 跨书笔记中心仍待设计，不与阅读时间线捆绑；已有单本笔记导出见[阅读工具](dev/reader/tools.md)。
 - #41 手动逐本恢复、候选选择与恢复后跳转尚未实现，现有整架恢复规则见[数据与来源](dev/data/README.md#书架提示重新授权与扫描后索引)。
-- #25 已决定不做 App 独立主动离线管理，使用系统“文件”的“保持下载”；入口与保留能力取决于提供方。当前按需下载、本机副本回收和派生缓存清理边界见[iOS 系统集成](dev/design/ios-integration.md#离线与空间管理的含义)，不把这些现状列为新离线功能。
+- #25 已决定不做 App 独立主动离线管理，使用系统“文件”的“保持下载”；入口与保留能力取决于提供方。当前按需下载、本机副本回收和派生缓存清理边界见[iOS 系统集成](dev/design/system/ios-integration.md#离线与空间管理的含义)，不把这些现状列为新离线功能。
 
 ## 阅读扩展候选
 
@@ -22,9 +22,30 @@
 | 配色导入/导出 | 当前可在本机新建、编辑、删除配色，尚无配色文件交换；需要先确定交换格式和校验规则 |
 | EPUB/PDF | 当前只支持 TXT。新增格式单独确定结构、资源和位置模型；PDF 固定版面不能套用 TXT 重排 |
 
+阅读提醒仍是候选，当前无设置项。入口与行为由具体提醒场景决定。
+
 ## iOS 系统集成候选
 
-Live Activities、灵动岛与 Handoff 仍是候选，需确定生命周期和跨设备边界；现有系统入口见[产品设计](dev/design/ios-integration.md)与[技术合同](dev/engineering/system-integration.md)。
+### 阅读会话的灵动岛与实时活动
+
+用户提出阅读中退出应用后，希望仍有灵动岛与实时活动入口。苹果的 [Live Activities 设计规范](https://developer.apple.com/design/human-interface-guidelines/live-activities)面向正在进行的任务或事件，并要求任务结束时结束活动；[ActivityKit](https://developer.apple.com/documentation/activitykit/displaying-live-data-with-live-activities)负责生命周期与更新，WidgetKit 描述界面。灵动岛是支持设备上的一种呈现位置，不是另一个独立常驻组件，也不能保证永久显示。
+
+候选范围与待确认条件如下。
+
+
+- 阅读会话内展示书名、当前章节、已累计的有效阅读时长，提供返回当前书入口。紧凑布局不塞正文或多个统计指标。
+- 切到后台或锁屏，立即暂停阅读计时与覆盖累计。如果保留短暂续读窗口，必须标明“已暂停”，冻结时长；返回正文后沿用既定计时规则。不能因为卡片还在而继续计时。
+- 用户结束阅读、换书时结束旧活动；后台暂停最多保留多久、默认是否自动开启，留待实施前确定。不要把“退出后一直存在”作为承诺，长期续读由小组件承担。
+- 锁屏隐藏书名/封面的选项、用户关闭实时活动、无灵动岛设备、系统移除活动、应用被终止都需可用降级；任何入口打开应用后重新校验书籍及来源状态。
+- 实时活动不赋予应用持续后台执行能力。后续若展示下载进度，须先确认真实下载任务的后台生命周期；不得让活动显示的进度代替实际任务。
+
+当前设计保留现有计时，无阅读目标或预计读完时间。
+
+### Handoff
+
+候选场景是从另一台支持月读的设备继续读。先取得真实 iCloud 双设备证据，再确定书籍身份和位置交接。接收端核对同 SHA 原文可用，Handoff 不传输小说或阅读数据库。[Apple NSUserActivity](https://developer.apple.com/documentation/foundation/nsuseractivity)
+
+现有入口见[系统集成界面](dev/design/system/ios-integration.md)与[技术合同](dev/engineering/system-integration.md)。
 
 ## 阅读统计待完成
 
@@ -38,7 +59,7 @@ Live Activities、灵动岛与 Handoff 仍是候选，需确定生命周期和�
 
 从时间/书籍明细跳到当时正文，复用临时查阅与原正式位置保护。检查原件不可用、准备中、目录修正和跨窗口；回到正式阅读不误写历史位置，不把查看统计算正文阅读。
 
-数据边界以[统计设计](dev/design/statistics.md)和[数据同步](dev/data/sync.md)为准。
+数据边界以[统计设计](dev/design/statistics/overview.md)和[数据同步](dev/data/sync.md)为准。
 
 ## 明确暂缓与后续产品阶段
 

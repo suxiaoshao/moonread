@@ -12,3 +12,5 @@ description: 在月读中评估问题、整理 Issue、开分支与 PR、处理�
 - 按实际范围使用[验证入口](../moonread-verification/SKILL.md)；从 GitHub 区分排队／基础设施中断、测试真正失败和检查成功。合入 release 或 hotfix 后，获准时手动关对应 issue，记录合入分支与提交，并更新看板。发布后合回 main 的规则见[发布入口](../moonread-release/SKILL.md)。
 - 每版复用或建立「文档整理与代码清理」议题，确认待修事实与死代码后安排范围。最后单列可删除的 build/ 或缓存路径、大小、依据及保留项，待用户确认再删。「官网、商店截图与 GitHub 文档」议题先盘点实际变化，再决定要改的材料。
 - 提交前核对 diff、数据与素材来源以及第三方许可。公开问题与 PR 使用脱敏复现、准确版本和实际验证；签名资料、凭据、真实小说原件、私人路径和原始诊断材料留本地。渠道与模板见[仓库文档](../../../docs/dev/engineering/repository.md#提交与反馈)。
+
+更新规则归属表时，把新增源文件写成仓库内 Markdown 链接。依赖变更审核锁定版本、许可与字体或素材来源。每次建立 release 分支时更新 Dependabot 的 Cargo 与 Actions 两个 `target-branch`。安全更新 PR 送到默认分支时，将 base 改到当前 release；紧急线上漏洞按[仓库 hotfix 规则](../../../docs/dev/engineering/repository.md#仓库设置)处理。

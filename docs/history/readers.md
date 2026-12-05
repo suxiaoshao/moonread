@@ -38,7 +38,7 @@ Readest 手机底部用同一个活动面板状态管理导航、字体和配色
 
 证据：[底部动作与面板切换](https://github.com/readest/readest/blob/8d76d3fc1f0e26f8c5dbe1fc343f9d69256eefc2/apps/readest-app/src/app/reader/components/footerbar/FooterBar.tsx#L102)、[手机底部面板](https://github.com/readest/readest/blob/8d76d3fc1f0e26f8c5dbe1fc343f9d69256eefc2/apps/readest-app/src/app/reader/components/footerbar/MobileFooterBar.tsx#L24)、[排版快捷控制](https://github.com/readest/readest/blob/8d76d3fc1f0e26f8c5dbe1fc343f9d69256eefc2/apps/readest-app/src/app/reader/components/footerbar/FontLayoutPanel.tsx#L54)。
 
-月读当前目录/书签/笔记同级，搜索保持独立会话并在药丸与详情之间切换；阅读任务复用一个原生 sheet，完整设置使用页面导航。排版、配色、阅读控制已在统一设置中实现，工具栏翻页箭头已移除。现有交互见[阅读工具](../dev/reader/tools.md)与[弹层布局](../dev/design/reader-panels.md)，扩展候选见后续计划。
+月读当前目录/书签/笔记同级，搜索保持独立会话并在药丸与详情之间切换；阅读任务复用一个原生 sheet，完整设置使用页面导航。排版、配色、阅读控制已在统一设置中实现，工具栏翻页箭头已移除。现有交互见[阅读工具](../dev/reader/tools.md)与[弹层布局](../dev/design/reader/panels.md)，扩展候选见后续计划。
 
 同一固定版本的动画时长核对（2026-09-30）：Readest `FooterBar.tsx:222` 用 `duration-300` 同时改变透明度与位移，声明时长 300ms；内部导航、字体、配色面板使用 `transition-all`，组件没有单独声明毫秒数，不能据此编造实测时长。KOReader `readermenu.lua:396` 经 `UIManager:show/close` 直接入栈、移除并请求重绘，这条路径没有按毫秒插值的显隐转场；墨水屏刷新耗时不等于“0ms 动画”。以上仅源码证据，未运行或测量两款参考应用。
 
@@ -70,7 +70,7 @@ Readest 将字号、行距、边距、正文最大行宽等分别传给渲染器
 
 证据：[Readest 最大行宽设置](https://github.com/readest/readest/blob/8d76d3fc1f0e26f8c5dbe1fc343f9d69256eefc2/apps/readest-app/src/app/reader/components/FoliateViewer.tsx#L793)。本地对应 `ReadingView.swift` 的 `ReadingTextMetrics`、`attributes()` 和 `ReaderSettingsSheet`。
 
-建议先用长中文小说确定章节标题、段间距、缩进与行宽的默认规则，再提供必要调整入口。规则作用于显示，保留原文与位置映射；不能直接删除空行或改写源文。App/阅读的继承和独立浅深配色现已进入[主题设计](../dev/design/themes.md)，不照抄 Readest 的继承方向。
+建议先用长中文小说确定章节标题、段间距、缩进与行宽的默认规则，再提供必要调整入口。规则作用于显示，保留原文与位置映射；不能直接删除空行或改写源文。App/阅读的继承和独立浅深配色现已进入[主题设计](../dev/design/foundations/themes.md)，不照抄 Readest 的继承方向。
 
 ## 首次打开：源码说明了什么
 
@@ -144,7 +144,7 @@ Readest 本轮核实的是计时、数据、同步和阅读速度估计路径，
 | 夜间跨日归属 | KOReader [一天起始配置](https://github.com/koreader/koreader/blob/1f780ac65ff20f67a997a502828d62a66e1fb488/plugins/statistics.koplugin/main.lua#L1185)及[官方指南](https://koreader.rocks/user_guide/)说明可调整时间线，日历可选沿用，其他报表不全受影响 | 不采用自定义起点。月读已确定阅读发生地自然日、午夜分界和系统周起始；全部相关查询共用日期口径 |
 | 已完成书籍冻结统计 | KOReader [可选冻结设置](https://github.com/koreader/koreader/blob/1f780ac65ff20f67a997a502828d62a66e1fb488/plugins/statistics.koplugin/main.lua#L1107)；单书页面也区分累计时间与去重页上的封顶时间 | 不采用冻结：用户希望看重复阅读，读完的书仍应增加回读时长；不把参考中的两种“时间”混成一个总计 |
 
-补充内容已进入[统计设计](../dev/design/statistics.md)与[实施计划](../roadmap.md#阅读统计待完成)：日期小时分布、单书阅读日期/平均值和正文地图有明确位置；速度估算保持候选。已确定自然日，不采用凌晨跨日设置或预计读完时间；当前没有朗读功能，不把参考项目的朗读统计加入月读规划。
+补充内容已进入[统计设计](../dev/design/statistics/overview.md)与[实施计划](../roadmap.md#阅读统计待完成)：日期小时分布、单书阅读日期/平均值和正文地图有明确位置；速度估算保持候选。已确定自然日，不采用凌晨跨日设置或预计读完时间；这轮参考研究未把朗读纳入阅读统计。当前[听书](../dev/reader/tools.md#听书)采用单独的播放规则。
 
 ### 停留、快滑、慢滚与回看
 
@@ -162,7 +162,7 @@ Readest 本轮核实的是计时、数据、同步和阅读速度估计路径，
 
 这些统计路径以页为单位，未看到按滚动速度分类或稳定正文范围的停留聚合。Readest 的闲置定时器由页信息更新路径重置，不能概括成已验证所有正文交互。KOReader 还按总页数比例映射重排前后的页统计（[页统计视图](https://github.com/koreader/koreader/blob/1f780ac65ff20f67a997a502828d62a66e1fb488/plugins/statistics.koplugin/main.lua#L435)）；这不等于精确的正文字符覆盖，也不证明一个范围被完整读了几遍。
 
-月读已确认并接入：保留 120 秒闲置规则，以原文范围连续可见 3 秒作为估算覆盖门槛，慢滚重叠范围延续停留，回看时长增加而覆盖取并集。不照搬短页事件丢弃规则去减少总阅读时长。覆盖不因检查点或重复回调重复累计，独立回看次数仍需处理边界微调；当前规则见[小说详情](../dev/design/statistics.md#章节覆盖计算)。不新增速度估算、摄像头检测、阈值设置页或独立阅读轨迹。
+月读已确认并接入：保留 120 秒闲置规则，以原文范围连续可见 3 秒作为估算覆盖门槛，慢滚重叠范围延续停留，回看时长增加而覆盖取并集。不照搬短页事件丢弃规则去减少总阅读时长。覆盖不因检查点或重复回调重复累计，独立回看次数仍需处理边界微调；当前规则见[章节覆盖计算](../dev/engineering/architecture.md#章节覆盖计算)。不新增速度估算、摄像头检测、阈值设置页或独立阅读轨迹。
 
 ## 锁屏媒体与实时活动的区别（2026-10-24–25 调研）
 

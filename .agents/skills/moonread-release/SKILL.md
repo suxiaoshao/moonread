@@ -16,6 +16,6 @@ description: 在月读中准备版本亮点、商店和官网素材、TestFlight
 
 ## 分发
 
-- 从目标受保护分支选定完整 HEAD SHA。发版分支建立时在工程 PR 中统一更新营销版本与构建号，保证 Debug、Release 和各 target 一致；同期核对 Dependabot 的当前目标分支。候选号比 ASC 已上传最大构建号高。
+- 从目标受保护分支选定完整 HEAD SHA。发版分支建立时在工程 PR 中统一更新营销版本与构建号，保证 Debug、Release 和各 target 一致；同期按[协作流程](../moonread-collaboration/SKILL.md)更新 Dependabot 的目标分支。候选号比 ASC 已上传最大构建号高。
 - 查同 SHA 的必需 push 检查与分发先决条件。只核验用 `verify`；提审已获授权时可直接 `upload`，该模式会先核验同一份产物。分发状态与签名合同见[发布工作流](../../../docs/dev/engineering/release.md)。触发、归档、ASC 阶段和故障取证见[分发参考](references/distribution.md)。
 - CloudKit 生产变更按[生产 schema 核对](references/cloudkit.md)执行。真实跨设备证据通过[验证入口](../moonread-verification/SKILL.md)另行取得。

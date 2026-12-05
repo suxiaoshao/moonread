@@ -1,6 +1,6 @@
 # 首次使用与引导
 
-四步开场、使用指南、三条 TipKit 提示和空书架引导已实现。真实 iCloud 与设备验证范围见[验证记录](../engineering/verification.md)，不能由注入的登录状态推断真实云同步通过。
+四步开场、使用指南、三条 TipKit 提示和空书架引导已实现。真实 iCloud 与设备验证范围见[验证记录](../../engineering/verification.md)，不能由注入的登录状态推断真实云同步通过。
 
 ## 四步开场
 
@@ -8,7 +8,7 @@
 
 1. 欢迎：应用图标、名称和阅读定位。
 2. 存储：账户可用时说明固定 iCloud 书架，并默认勾选阅读数据同步；不可用时说明本机存储和以后启用方式。不提供书架根位置选择或文件 iCloud 开关。
-3. 可选 AI：默认关闭，不在引导填写连接或密钥；入口遵守地区可用性。首次内容发送仍需独立许可，见[AI 产品规则](ai.md)。
+3. 可选 AI：默认关闭，不在引导填写连接或密钥；入口遵守地区可用性。首次内容发送仍需独立许可，见[AI 产品规则](../ai/conversation.md)。
 4. 开始阅读：导入第一本书或读原创示例《月光下的归途》。已有书时显示“打开书架”。选择即完成引导；取消后续文件选择器不反复弹引导。
 
 第二、三步的选择保留到最后一步统一提交：先同步保存本机同步意愿，再写完成标记；后台初始化 CloudKit，不阻塞进入 App。全屏引导关闭后再打开选择器/阅读器，不同时替换导航和弹层。
@@ -29,7 +29,7 @@
 | 阅读工具 | 首次进入书籍，工具隐藏 | 显示工具或关闭 |
 | 长按选字 | 已显示工具且从未选字 | 选字或关闭 |
 
-只用这三条，新增先修改本表。提示跟随所处 App/阅读主题，使用 surface/ink/secondary，名称本地化；AI 相关文字遵守可用性。不用提示遮挡正文或引导页。
+使用指南和三条 TipKit 提示使用 surface 卡片、ink 文字、secondary 关闭图标与 border。书架跟随应用配色，阅读器内提示跟随阅读配色。
 
 ## 空书架
 
@@ -37,7 +37,7 @@
 
 ### 架构：沿用内置根发现状态
 
-[CloudDocumentQuery](../../../ios/Moonread/Library/Sources/CloudLibrary.swift) 区分首次 gathering 完成与增量更新，发布带代次、revision 和 gathered 的快照，并处理查询启动失败。内置根使用 `notRequired / discovering / ready / unavailable`；只有采用快照并读回对应目录后才进入 ready。开场引导与文件夹页使用同一个目录读取确认入口，不另外判定云端是否为空。
+[CloudDocumentQuery](../../../../ios/Moonread/Library/Sources/CloudLibrary.swift) 区分首次 gathering 完成与增量更新，发布带代次、revision 和 gathered 的快照，并处理查询启动失败。内置根使用 `notRequired / discovering / ready / unavailable`；只有采用快照并读回对应目录后才进入 ready。开场引导与文件夹页使用同一个目录读取确认入口，不另外判定云端是否为空。
 
 `homeReady` 仅保证本地首页快照，`cloudLibraryUpdating` 表示根交接，`CloudStore.status.syncing` 表示 CloudKit 用户数据同步，三者均不能替代 iCloud Documents 初次发现状态。发现状态只控制空的内置根，不扩展为全应用同步状态机。
 
@@ -46,11 +46,10 @@
 3. 页面以“目录确实为空 + 无目录错误 + 发现状态为 ready/notRequired”显示“还没有小说”。发现中的空根显示已有轻量加载反馈；失败、账户变化、`query.start()` 失败或等待过久显示“暂未完成发现/重试”一类中性状态，并保留导入和指南入口，不把超时当作云端为空。账户/根变化重置代次，忽略旧任务结果。后续增量更新静默应用，不把已经显示的非空目录反复切回加载页。
 4. Apple 的首次 gathering 完成只表示**当前元数据索引的首轮匹配结果已收集**，之后仍有 live updates；它不能证明服务器上永远没有其他文件。实现和文案应承诺“不在已知发现过程未完成时先显示空”，不承诺一次回调证明云端全量同步结束。[Apple：NSMetadataQuery 两阶段](https://developer.apple.com/documentation/foundation/nsmetadataquery)、[iCloud 文档发现示例](https://developer.apple.com/documentation/uikit/synchronizing-documents-in-the-icloud-environment)
 
-涉及 [ShelfSourceCoordinator](../../../ios/Moonread/Library/Sources/ShelfSourceCoordinator.swift)、`Library/Sources/CloudLibrary.swift`、`Library/Sources/LibraryService.swift`、`Library/LibraryModel/LibraryModel.swift`、`Library/Browsing/LibraryView.swift`，以及 `Settings/Cloud/CloudStore.swift` / `App/MoonreadApp.swift` 的启动与账户变化接线。全局启动遮罩继续只等本地首屏，不延长到云发现完成。
+涉及 [ShelfSourceCoordinator](../../../../ios/Moonread/Library/Sources/ShelfSourceCoordinator.swift)、`Library/Sources/CloudLibrary.swift`、`Library/Sources/LibraryService.swift`、`Library/LibraryModel/LibraryModel.swift`、`Library/Browsing/LibraryView.swift`，以及 `Settings/Cloud/CloudStore.swift` / `App/MoonreadApp.swift` 的启动与账户变化接线。全局启动遮罩继续只等本地首屏，不延长到云发现完成。
 
-模拟器注入可控发现源，覆盖：首次结果延迟但最终非空、首次结果为空、结果已到而扫描仍在途、启动失败/超时、旧账户迟到回调、已有本地内容时云发现未完成。使用真实 LibraryModel→页面状态链路断言无空状态中间帧。现有 `--ui-testing` 会关闭真实云能力，所谓“模拟登录”应明确为依赖注入，不能当作真实 iCloud 账户或服务时序验收。
-
+模拟器使用依赖注入验证，引导相关试验见[书架与阅读面板](../../../../.agents/skills/moonread-verification/references/system-ai-ui.md#书架与阅读面板)。`--ui-testing` 关闭真实云能力。
 
 ## 验收边界
 
-保护引导选择保存、取消、发现未完成不写示例、过期结果不发布、示例不计导入。测试职责见[验证原则](../engineering/verification.md)，不复制系统 TipKit 行为测试或语言/外观排列矩阵。真实云发现与真机最终试用单独记录。
+引导保存用户的选择，取消与过期发现不写错误结果。启动中的云发现不写示例，示例不计作导入。真实云发现与真机最终试用单独记录。

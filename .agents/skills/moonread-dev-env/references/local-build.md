@@ -26,6 +26,16 @@ nix develop --no-update-lock-file -c bash .github/scripts/swift-format.sh format
 
 定向运行可用 `-only-testing:MoonreadDataTests` 或指定 App 宿主的类／方法。无宿主测试与 App 宿主的组合见工程文档。
 
+## 工程文件、锁文件与绑定
+
+- 在依赖更新任务中显式更新需要变更的 flake lock 输入，审阅 diff。日常仍用 `nix develop --no-update-lock-file`。
+- 移动应用源文件时保留原 file reference、Sources UUID 和 target membership。拆分文件单独加入相应 target，保持资源路径、签名、类型、状态 owner 和 actor 隔离。目录子视图只接收 Binding 与回调；UIKit 跨文件扩展仅把需要的成员提升到模块内，保留其余 private 及原有 public 边界。设置和统计按完整 View 或 model 移动。
+- Rust ABI 变动时，用 Xcode 构建阶段同一 UniFFI 生成命令（含 `--no-format`），更新 `MoonreadCoreBindings` 包中提交的 Swift 接口、C 头和 module map，核对三份 diff。[工程接线](../../../../docs/dev/engineering/development.md#xcode-与-rust-集成)
+
+## 图片资源
+
+新增或调整 SVG 后，把源图放入既有图片资源，用目标 SDK 编译 asset catalog，打开实际显示检查形状和缩放。图标与启动图还要核对各自的资源层和各系统尺寸。[图标资源分工](../../../../docs/dev/design/foundations/app-icon.md#资源分工)
+
 ## 签名与安装
 
 在 Xcode 登录 Apple 账户，在设备开启开发者模式。将 [LocalSigning.example.xcconfig](../../../../ios/LocalSigning.example.xcconfig) 复制为 `ios/LocalSigning.xcconfig` 并填写自己的团队 ID；公共配置通过可选 include 读取它，本地文件已被 Git 忽略。项目不写入个人团队，证书和描述文件由 Xcode 管理。首次安装若要求信任个人开发者，在设备上完成确认。
@@ -76,13 +86,13 @@ done
 xcrun devicectl device install app --device "<设备标识>" build/DeviceDerivedData/Build/Products/Release-iphoneos/Moonread.app
 ```
 
-若只授权安装，记录安装回执。启动权限另按当轮任务。
+试用包安装前核对 Info.plist 和实际签名的 CloudKit 环境一致；混装历史的设备按[数据环境升级](../../../../docs/dev/data/sync.md)确认旧库来源。若只授权安装，记录安装回执。启动权限另按当轮任务。
 
 
 ### 内部开发工具
 
-需要反复验证小说信息导入时，在现有 Moonread scheme 的本机构建命令中增加 `MOONREAD_TOOLS_CONDITION=MOONREAD_INTERNAL_TOOLS`。真机试用仍使用 `-configuration Release` 保留 Swift 与 Rust 优化，并核对 Development 的签名与资料环境。需要运行开发工具的资料回归测试时，可对 Debug 测试传入同一设置。
+已授权清理资料时，打开「开发者 → 清理小说资料」，选择已识别的小说及字段，核对当前资料库范围后点「清理」确认。需要反复验证小说信息导入时，在现有 Moonread scheme 的本机构建命令中增加 `MOONREAD_TOOLS_CONDITION=MOONREAD_INTERNAL_TOOLS`。真机试用仍使用 `-configuration Release` 保留 Swift 与 Rust 优化，并核对 Development 的签名与资料环境。需要运行开发工具的资料回归测试时，可对 Debug 测试传入同一设置。
 
 ## 本地化操作
 
-以[本地化契约](../../../../docs/dev/design/localization.md)为准。简中作为源键，繁中可用 OpenCC `s2twp` 起稿，人工核对台湾用语。保留格式占位符、用户内容与协议标识。
+以[本地化契约](../../../../docs/dev/design/foundations/localization.md)为准。简中作为源键，繁中可用 OpenCC `s2twp` 起稿，人工核对台湾用语。同文不同义时使用语义键和明确默认文案，为歧义短标签和插值参数写 catalog 注释。普通 Swift String 先本地化，带参数和无障碍文案使用完整插值，多个独立数量用 substitutions。保持占位符、用户内容与协议标识。编译提取及实际系统语言检查见[语言与夹具](../../moonread-verification/references/system-ai-ui.md#单页画面语言与夹具)。

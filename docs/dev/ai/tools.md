@@ -194,7 +194,7 @@ search_cover 在执行期间暂存本次候选／图片，不提前发布结果�
 
 ## 内部上下文与确认
 
-入口设计包括书籍/阅读位置/选区、目录 scopeRef、多选 selectedFileRefs、统计明确 fromDate/toDate 与可选 bookRef。`AIEntryContext` 为 association＋attachments；`AIReadingAttachment.Kind` 包含 book/position/selection/bookmark/annotation/folder/files/statistics/image。目录携带 scopeRef、多选携带 fileRefs、统计携带明确日期，图片使用 session-owned attachmentRef，表示图片工具参考；对话只收到 opaque ref/标题及尚未看过像素的说明，不自动上传像素。generate_image 才按 owner 解析图片，缺失引用返回 not_found（referenceAttachmentRefs）。对话工具能力与图片服务编辑能力决定当前编辑请求可用性，不以对话视觉能力筛选，也不阻止历史参考图后的无关文本请求。显式添加按次生成出现项 UUID，重复对象保留且只移除选定出现项。附件发送前可移除、发送后固定，不注入系统提示或充当权限。具体交互见[阅读附件设计](../design/ai.md)。选区请求投影按既有预算标注截断，不修改历史原始选文。
+入口设计包括书籍/阅读位置/选区、目录 scopeRef、多选 selectedFileRefs、统计明确 fromDate/toDate 与可选 bookRef。`AIEntryContext` 为 association＋attachments；`AIReadingAttachment.Kind` 包含 book/position/selection/bookmark/annotation/folder/files/statistics/image。目录携带 scopeRef、多选携带 fileRefs、统计携带明确日期，图片使用 session-owned attachmentRef，表示图片工具参考；对话只收到 opaque ref/标题及尚未看过像素的说明，不自动上传像素。generate_image 才按 owner 解析图片，缺失引用返回 not_found（referenceAttachmentRefs）。对话工具能力与图片服务编辑能力决定当前编辑请求可用性，不以对话视觉能力筛选，也不阻止历史参考图后的无关文本请求。显式添加按次生成出现项 UUID，重复对象保留且只移除选定出现项。附件发送前可移除、发送后固定，不注入系统提示或充当权限。具体交互见[阅读附件设计](../design/ai/conversation.md)。选区请求投影按既有预算标注截断，不修改历史原始选文。
 
 书籍、目录、多选、选区和统计附件均为用户上下文，不因入口不同设置额外权限白名单。整理工具以提案自身的 scopeRef 构建可审核方案，实际执行仍按用户确认的项目和业务文件检查进行。
 

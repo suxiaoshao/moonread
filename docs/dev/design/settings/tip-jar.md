@@ -1,6 +1,6 @@
 # 打赏
 
-状态：已实现。付款验证证据见[验证记录](../engineering/verification.md)，商品和分发核对见[发布手册](../engineering/release.md)。
+状态：已实现。付款验证证据见[验证记录](../../engineering/verification.md)，商品和分发核对见[发布手册](../../engineering/release.md)。
 
 ## 目标与原则
 
@@ -53,7 +53,7 @@
 - **失败：**在该行下方显示简短原因，可以重试。
 - **商品读取失败或离线：**四档位置显示“暂时无法连接 App Store”和“重试”按钮。入口始终保留，不因读取失败而隐藏。
 
-## 技术方案
+## 交易履行
 
 - 使用 StoreKit 2，最低系统 iOS 18 可直接用，不引入第三方库。
   - 读取商品：`Product.products(for:)`；
@@ -66,8 +66,8 @@
 - `TipJar`（`@Observable`）负责读取商品和处理交易，页面只负责显示，商品读取由它持有单一 Task，不随页面取消；未 ready 时进入页面会等待已有读取或新建读取，结果更新 ready／unavailable，完成后释放任务。失败后再进入自动重试，ready 不重复读取。
 - 文字放进 `Localizable.xcstrings`。商品名称和说明同时在 App Store Connect 中按语言填写。
 
-## 边界与验证
+## 数据与交易边界
 
-只用 Apple 应用内购买，不加外部付款链接、订阅、付费功能、排行、支持者标记或主动提醒。付款由 Apple 处理，App 不维护购买历史。AI 主动发送的第三方数据边界单列在[隐私政策](../../site/content/privacy.md)，不把书和阅读记录的存储说明扩成所有功能离线。
+只用 Apple 应用内购买，不加外部付款链接、订阅、付费功能、排行、支持者标记或主动提醒。付款由 Apple 处理，App 不维护购买历史。AI 主动发送的第三方数据边界单列在[隐私政策](../../../site/content/privacy.md)，不把书和阅读记录的存储说明扩成所有功能离线。
 
-历史 StoreKitTest 覆盖本机付款状态和业务边界。沙盒和实际交易另有验证边界，见[系统验证](../../../.agents/skills/moonread-verification/references/system-ai-ui.md#模型目录消息呈现与主题)。
+历史 StoreKitTest 覆盖本机付款状态和业务边界。商店商品和协议的核对见[分发参考](../../../../.agents/skills/moonread-release/references/distribution.md)。沙盒和实际交易另有验证边界，见[系统验证](../../../../.agents/skills/moonread-verification/references/system-ai-ui.md#打赏与交易)。

@@ -1,6 +1,6 @@
 # 主题与产品化参考
 
-研究日期：2026-09-27。本轮查阅本地 gpui-component 源码、Apple 官方材料和 iOS 开发者原文；未运行参考项目，也未据此更换 Moonread 技术栈。产品提案入口见[外观与产品化](../dev/design/themes.md)。
+研究日期：2026-09-27。本轮查阅本地 gpui-component 源码、Apple 官方材料和 iOS 开发者原文；未运行参考项目，也未据此更换 Moonread 技术栈。产品提案入口见[外观与产品化](../dev/design/foundations/themes.md)。
 
 ## gpui-component：借鉴类型分工
 
@@ -49,8 +49,33 @@
 
 ## 纸张纹理调研的可复用结论（2026-10-24）
 
-2026-10-30 从本机调研压缩整理，未重新访问来源或运行参考 App。纯色主题、背景图片、纹理强度、屏幕亮度是不同能力，不能合并统计。月读自己的字段和强度规则仍以[主题设计](../dev/design/themes.md)为准。
+2026-10-30 从本机调研压缩整理，未重新访问来源或运行参考 App。纯色主题、背景图片、纹理强度、屏幕亮度是不同能力，不能合并统计。月读自己的字段和强度规则仍以[主题设计](../dev/design/foundations/themes.md)为准。
 
 微信读书官方帮助只说明背景颜色/夜间模式；第三方脚本描述的纹理数量不能当成官方当前规格。[官方帮助](https://weread.qq.com/wrpage/app/help/detail/qReadingBgAndFront)。Legado 的历史公开源码/更新日志记录了背景文件和透明度，但不能推导当前安装包的数量或滑杆形态。[历史日志](https://github.com/TsaiYongChuan/legado/blob/main/app/src/main/assets/updateLog.md)。没有查到某个产品的纹理说明不等于产品不支持，电纸书前光档位也不等于纹理强度。
 
 后续纹理选择辨识度由 [#151](https://github.com/suxiaoshao/moonread/issues/151) 跟踪；不能只凭竞品数目或静态对比度，宣称深色预览已经可辨。
+
+## v8 阅读纹理拆层记录
+
+素材只从 v8 原画稿拆层：雾紫取上下自然云雾并修整内侧 alpha；竹按中央透明区划出完整左右竹组；薄荷沿自然连通枝叶组整理四角，左下/右下之间沿弱 alpha 走廊分离，不能按半幅矩形截断长主枝。RGB 与全局 opacity 不变；只在原透明边缘做 alpha 羽化。纸色两张原文件保持。旧竹绿/薄荷深的横向整图退出生产资源，作为 v8 对照保留在本地研究材料；所有容器用相同块，不新增横向画稿。
+
+以下为一次性拆层来源记录。坐标为原 402×874 参考画布，所有成品为对应 3× 像素，App/网站逐字节相同。上游 v8 画稿分别为 paper-v2、bamboo-source、v7/mint-source、v8/mint-dark-source、mist；浅深混合参数仍由 Rust 提供。完整输入/输出 hash、alpha 边界与锚点清单留于本次实现报告。
+
+| 正式资源 | v8 纯素材 | 参考裁取区域 x/y/w/h | 成品 SHA-256 |
+| --- | --- | --- | --- |
+| ReaderBackdropPaperLight | paper-v2（既有滤镜/镜像） | 0/0/402/874 | `e8712927487b3f4885c22d1de16eb6bfcf47af0dbe2ba638989b0287ca805796` |
+| ReaderBackdropPaperDark | paper-v2（既有滤镜/镜像） | 0/0/402/874 | `9dfcab201aec7f86881c3e6f30ff0299705939284e5e7bf1015a334259c16a94` |
+| ReaderBackdropMistLightTop | MistLight.png | 0/0/402/306 | `b7cefe99ee77e42e53b8ad82cdb39357991be81af6e9dd9cde847679f7519c4c` |
+| ReaderBackdropMistLightBottom | MistLight.png | 0/568/402/306 | `a35fb8434c2ede8064d780325864e2d5e8d98488572a894220c5481a1508cea6` |
+| ReaderBackdropMistDarkTop | MistDark.png | 0/0/402/306 | `b30ff73d956776bd566767c4deb56a04245457d9357604023c43ffbe270078ac` |
+| ReaderBackdropMistDarkBottom | MistDark.png | 0/568/402/306 | `43da1d93669745e7ce2ddcac4779ea075cbf731d19a055548c7d6a28147e7f3c` |
+| ReaderBackdropBambooLeft | Bamboo.png | 0/0/198/874 | `2f9649bed111872179becc68bc2fc9cba8b791d8c22a5610e767b40e2307977e` |
+| ReaderBackdropBambooRight | Bamboo.png | 245/0/157/874 | `c64536de214f2c173a9534ca751f8dd9453e5da00b088e714c5be0a5f124b1ec` |
+| ReaderBackdropMintLightTopLeft | MintLight.png | 0/0/220/335 | `3d7e08f8bd2f1abad48e4cf353a09fe60174478f47c177442e10a7fa8ec9eee2` |
+| ReaderBackdropMintLightTopRight | MintLight.png | 260/0/142/265 | `afba4e9e32877d411c5aee63ed349d2ca7bff4988aa36e5c2d997a5721a28eec` |
+| ReaderBackdropMintLightBottomLeft | MintLight.png | 0/630/112/244 | `eba542918bb44829da3941260ceb5f130724342069e8a091186c0416c1cbd11c` |
+| ReaderBackdropMintLightBottomRight | MintLight.png | 80/260/322/614 | `e3aea2130f7858e890294434c825428c3e93a66abc0ddb323cff980011d1470b` |
+| ReaderBackdropMintDarkTopLeft | MintDark.png | 0/0/220/335 | `8f7a96ab04f9fc6384cf9368d6d561e6d2b96a2c6033267e94ff1488ca020951` |
+| ReaderBackdropMintDarkTopRight | MintDark.png | 260/0/142/265 | `4db1647db4f9a4e6449a02cb0dc5d06e495e1ea4cad5f8ce7a7b4e353dbc0537` |
+| ReaderBackdropMintDarkBottomLeft | MintDark.png | 0/630/112/244 | `08a55018012c76713b0901099415b56b1437711f118624c37452775b1cda6e9b` |
+| ReaderBackdropMintDarkBottomRight | MintDark.png | 80/260/322/614 | `923081c6e96f21bb5cf637cccae5d2fd4f474538a47b56f5d191ed71bf890e35` |

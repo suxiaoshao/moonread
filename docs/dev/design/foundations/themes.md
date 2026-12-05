@@ -1,6 +1,6 @@
 # 主题模型、结构规则与配色
 
-状态：2026-09-27 首轮已实现。结构统一、颜色按配色定义，App 和阅读分别保存浅深槽位。现状见[样式盘点](ui-inventory.md)，调研依据见[主题参考](../../history/theme-references.md)。
+状态：2026-09-27 首轮已实现。结构统一、颜色按配色定义，App 和阅读分别保存浅深槽位。现状见[样式盘点](ui-inventory.md)，调研依据见[主题参考](../../../history/theme-references.md)。
 
 ## 三个维度分开
 
@@ -16,7 +16,7 @@ App 保存一份浅色配色选择和一份深色选择；阅读同样保存两�
 
 ## 数据契约
 
-下列表示共享契约的逻辑结构。实际 [Rust/UniFFI 类型](../../../crates/moonread-core/src/user/themes/mod.rs) 使用显式 appLight/appDark/readerLight/readerDark 字段保存槽位，PaletteId 指向指定明暗的完整调色板，ResolvedTheme 另携带高对比状态。
+下列表示共享契约的逻辑结构。实际 [Rust/UniFFI 类型](../../../../crates/moonread-core/src/user/themes/mod.rs) 使用显式 appLight/appDark/readerLight/readerDark 字段保存槽位，PaletteId 指向指定明暗的完整调色板，ResolvedTheme 另携带高对比状态。
 
 ```text
 Appearance = Light | Dark
@@ -81,36 +81,18 @@ Rust 保存偏好、调色板与纯数据解析规则；平台输入系统明暗
 | 边界 | `separator`、`border` | 分隔线与需要可见边界的输入框；颜色随主题，宽度不变 |
 | 阅读记录 | `annotation`、`search`、`searchCurrent`、`selection` | 分别用于标注、搜索命中、当前命中与选区，正文仍使用 `ink` |
 | 状态 | `destructive`、`onDestructive`、`warning`、`success` | 保留含义，并结合文字/图标，不用主题主色替代所有状态 |
-| 品牌 | `moon`、`maria` | UI 月亮的对比适配；桌面 `.icon` 不随阅读主题重着色 |
+| 品牌 | `moon`、`maria` | 配色结构保留这两个角色；当前月光角色与桌面图标使用固定品牌色，阅读月光的间隙、状态角标取主题语义色 |
 
 实心强调按钮使用原生 `.borderedProminent`，由 `ThemedProminentButtonStyle` 将 `accent` 与 `onAccent` 成对应用到背景、文字和图标。不能继承页面的普通 `ink`：浅色主题的深底需要浅字，深色主题的浅底需要深字；自定义配色同样使用自身的 `onAccent`。
 
 系统材质使用语义策略而非“固定背景色”。选择原生 sheet、菜单、导航的材质时尊重系统，不为追求 RGB 一致覆盖整个玻璃表面。阅读面板继承阅读作用域的明暗、文字、输入和选择状态；若材质导致颜色失控或降低对比，可使用阅读 `surface` 的不透明内容区。降低透明度和提高对比度均需有可读结果。[Apple Color](https://developer.apple.com/design/human-interface-guidelines/color)、[Materials](https://developer.apple.com/design/human-interface-guidelines/materials)
 
-## 统一的结构规则
-
-以下是设计基线建议，主题文件仅改变颜色，不能覆盖这些尺寸。系统组件继续拥有其内部尺寸；不要把所有原生 List/Form 间距重新画一遍。
-
-| 类型 | 建议统一值/规则 |
-| --- | --- |
-| 间距尺度 | 4、8、12、16、20、24、32pt；2pt 仅作图形细部调整，不用于随机填补页面 |
-| 页面/表单 | 自定义页面标准内容边距 20；紧凑工具/输入内部 12–16；相关项目间 8–12；章节间 24–32。实际按语义选择 |
-| 圆角 | 小状态块 8、输入与普通表面 16、独立浮层 20、pill 全圆；系统 sheet 的外轮廓由系统优先决定 |
-| 边框 | 自定义输入描边 1pt；纯分隔线用原生 Divider 或按显示比例取 1px；聚焦只改绘制不挤压内容 |
-| 操作触区 | 常规图标按钮至少 44×44pt；图形本身可更小；大字时允许内容撑高 |
-| 字体层次 | App 用系统 text style 和 Dynamic Type；阅读排版独立保存，不作为主题的一部分 |
-| 阴影 | 普通书架行和正文不用阴影；浮层优先系统材质，自绘阴影仅建立层级时使用 |
-| 特殊阅读参数 | 正文 16pt 边距、22pt 信息栏、底部渐变、104pt 编辑器最小高度等按真实用途管理，不强行四舍五入到通用间距尺度 |
-
-全文搜索和配色名称使用各自页面内的点击规则。点击输入区域外释放 `FocusState`，收起键盘并恢复普通边框，外部按钮仍执行其原操作。输入区域包括清除等自身附件，框内光标和选字不收键盘。列表和表单保留原生拖动收键盘，切换章节、书签、笔记页签也结束编辑。规则只作用于当前页面，不向全 App 广播 `endEditing`。章节搜索使用系统 searchable 和交互式收键盘，见[阅读工具](../reader/tools.md)。批注继续由原生编辑表单处理输入边界和键盘，不重复叠加手势。
-
-通过窄类型 `LayoutTokens / BorderTokens / RadiusTokens / TypographyRoles / MotionTokens` 使用。不同页面需要不同的合理尺寸，但同一语义用途共享值；不要求所有圆角都变成同一个数字。
+结构由[当前布局和共享 token](ui-inventory.md#结构规则)持有，配色只改变颜色。
 
 ## 配色方向：明快、温软、可爱
 
 这不是单一色相名称。明快与明度、清晰层次有关；温软通常来自克制的色度、温和的色相搭配及大面积低色度背景；可爱还来自圆润图形、适当留白和轻巧反馈。深色主题也可以温软，不需把夜间底面做亮。
 
-设计时可用 OKLCH 的感知明度 L、色度 C、色相 h 控制差异；C 与 HSL 的“饱和度”不是同一个数值。最终转换为明确色域的 sRGB 并检查实际对比，不直接用一套色相旋转或浅色反相生成所有主题。[W3C 色彩定义](https://www.w3.org/TR/css-color-4/#ok-lab)
 
 提供 **纸色**（温暖、轻甜）、**薄荷**（清爽、安静）、**雾紫**（柔和、带夜色感）。每种浅深版本独立设计，避免大面积高饱和底色；新增纯黑夜间、素白、竹绿三个完整预设。下表是当前核心颜色；完整角色、高对比增强与校验位于 Rust。自定义配色增强对比若导致其他表面不可读，会保留已经校验的原色，避免破坏颜色关系。
 
@@ -128,22 +110,22 @@ Rust 保存偏好、调色板与纯数据解析规则；平台输入系统明暗
 
 静态配色示意见[配色草图](palette-study.svg)。它只比较颜色方向，不代表最终组件布局或月亮资产改版。
 
-纸色·浅的纸面比其他浅色更暖、更暗（OKLCH L≈0.945、C≈0.026），作为默认的暖纸。原有三套深色正文把对比控制在 10:1 左右，尝试较柔和的深色正文，舒适度待用户试读。继续降低正文亮度时需同时检查批注与搜索底色上的文字对比，不能只检查 paper。浅色的普通命中、当前命中与批注底色彼此保持可见差别（OKLCH ΔE 约 0.06–0.11），选区由系统按 accent 绘制。
+纸色·浅的纸面比其他浅色更暖、更暗（OKLCH L≈0.945、C≈0.026），作为默认的暖纸。原有三套深色正文把对比控制在 10:1 左右，尝试较柔和的深色正文，舒适度待用户试读。浅色的普通命中、当前命中与批注底色彼此保持可见差别（OKLCH ΔE 约 0.06–0.11），选区由系统按 accent 绘制。
 
-按 sRGB 相对亮度计算，原有六组 `readerInk/paper` 对比依次为 9.77、9.96、10.28、9.87、10.75、9.61；次要文字/paper 最低 4.79。此结果不涵盖透明叠加、玻璃材质、选中/禁用/破坏性按钮或高对比版本，不等于真机视觉验收。使用 WCAG 的普通文字 4.5:1 作为可量化参考，正文优先争取 7:1 以上，同时由夜间实读决定舒适度，不宣称护眼效果。[对比度参考](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
+按 sRGB 相对亮度计算，原有六组 `readerInk/paper` 对比依次为 9.77、9.96、10.28、9.87、10.75、9.61；次要文字/paper 最低 4.79。此结果不涵盖透明叠加、玻璃材质、选中/禁用/破坏性按钮或高对比版本，不等于真机视觉验收。夜间阅读舒适度仍待实读确认。[对比度参考](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
 
 ## iOS 应用方式与稳定性
 
 - SwiftUI 用一次注入的主题环境传递解析结果；App 与 Reader 各有作用域，UIKit 正文和编辑器显式接收相同结果，避免读取另一套全局单例。
-- `.preferredColorScheme` 作用于最近 presentation（如 window/sheet），不能随意放在阅读子视图后假设只改变正文。阅读容器须有明确的原生 appearance 边界，并将同一结果传给其 sheet、菜单、键盘和原生文字视图；退出后不污染设置页。原型时验证 push、弹层和交互取消。[Apple API](https://developer.apple.com/documentation/swiftui/view/preferredcolorscheme(_:))
+- `.preferredColorScheme` 作用于最近 presentation（如 window/sheet），不能随意放在阅读子视图后假设只改变正文。阅读容器须有明确的原生 appearance 边界，并将同一结果传给其 sheet、菜单、键盘和原生文字视图；退出后不污染设置页。[Apple API](https://developer.apple.com/documentation/swiftui/view/preferredcolorscheme(_:))
 - 真实系统明暗从覆盖范围之外获取，避免“App 固定深色后，阅读跟随系统却始终变深色”的反馈环。仅颜色角色不同且明暗一致时无需重设系统 appearance。
 - 颜色切换只触发绘制和界面状态变化，不改变正文尺寸、重建页面控制器或写入阅读位置。`CGColor` 等解析快照在主题/trait 改变时更新；动态颜色、渐变、输入边框、选区 tint 一起更新。
 - 自定义预览用独立 draft，“完成”原子保存，“取消”不改正式数据。预设选择即时保存。保存前校验角色、引用、明暗槽和 RGB 格式；可读性只作提示；删除弹窗明确说明受影响的 App 槽恢复纸色、阅读槽恢复跟随 App，其余槽保留，核心原子执行。
 - 用户偏好与颜色业务由 Rust 管理；平台可持有可丢弃的启动显示快照以尽早画背景，不能变成第二套权威设置。初始化路径见[月亮与动效](motion-and-moon.md)。
 
-## 实施验收
+## 配色切换的稳定性
 
-改色保留正文行、选区、页边界、进度及设备偏好。组合、重启及辅助功能检查见[主题验证](../../../.agents/skills/moonread-verification/references/system-ai-ui.md#模型目录消息呈现与主题)。
+改色保留正文行、选区、页边界、进度及设备偏好。组合、重启及辅助功能检查见[主题验证](../../../../.agents/skills/moonread-verification/references/system-ai-ui.md#模型目录消息呈现与主题)。
 
 ## 数据保存
 
@@ -178,28 +160,7 @@ Rust `builtin_reader_textures` 是支持项、资源变体、参考画布、blen
 - 竹绿左右完整组贴底，薄荷四个完整组靠角；各块保持比例，scale=min(S/402, W×maxWidth/referenceWidth, H×maxHeight/referenceHeight)，anchor/最大占比由 descriptor 给出。竹各半宽/全高，薄荷各半宽/半高。短容器缩小、宽屏中间更疏，不拉长或切主枝。
 - 层的颜色准备结果可不透明，但槽位不重叠，边缘先在原 RGBA 上渐隐到透明，再与相同 paper 合成，不以不透明块互相遮叶。双页只有根背景的一套，不给每个叶页重复放图。
 
-素材只从 v8 原画稿拆层：雾紫取上下自然云雾并修整内侧 alpha；竹按中央透明区划出完整左右竹组；薄荷沿自然连通枝叶组整理四角，左下/右下之间沿弱 alpha 走廊分离，不能按半幅矩形截断长主枝。RGB 与全局 opacity 不变；只在原透明边缘做 alpha 羽化。纸色两张原文件保持。旧竹绿/薄荷深的横向整图退出生产资源，作为 v8 对照保留在本地研究材料；所有容器用相同块，不新增横向画稿。
-
-以下为一次性拆层来源记录（不是另一份运行支持表）；坐标为原 402×874 参考画布，所有成品为对应 3× 像素，App/网站逐字节相同。上游 v8 画稿分别为 paper-v2、bamboo-source、v7/mint-source、v8/mint-dark-source、mist；浅深混合参数仍由 Rust 提供。完整输入/输出 hash、alpha 边界与锚点清单留于本次实现报告。
-
-| 正式资源 | v8 纯素材 | 参考裁取区域 x/y/w/h | 成品 SHA-256 |
-| --- | --- | --- | --- |
-| ReaderBackdropPaperLight | paper-v2（既有滤镜/镜像） | 0/0/402/874 | `e8712927487b3f4885c22d1de16eb6bfcf47af0dbe2ba638989b0287ca805796` |
-| ReaderBackdropPaperDark | paper-v2（既有滤镜/镜像） | 0/0/402/874 | `9dfcab201aec7f86881c3e6f30ff0299705939284e5e7bf1015a334259c16a94` |
-| ReaderBackdropMistLightTop | MistLight.png | 0/0/402/306 | `b7cefe99ee77e42e53b8ad82cdb39357991be81af6e9dd9cde847679f7519c4c` |
-| ReaderBackdropMistLightBottom | MistLight.png | 0/568/402/306 | `a35fb8434c2ede8064d780325864e2d5e8d98488572a894220c5481a1508cea6` |
-| ReaderBackdropMistDarkTop | MistDark.png | 0/0/402/306 | `b30ff73d956776bd566767c4deb56a04245457d9357604023c43ffbe270078ac` |
-| ReaderBackdropMistDarkBottom | MistDark.png | 0/568/402/306 | `43da1d93669745e7ce2ddcac4779ea075cbf731d19a055548c7d6a28147e7f3c` |
-| ReaderBackdropBambooLeft | Bamboo.png | 0/0/198/874 | `2f9649bed111872179becc68bc2fc9cba8b791d8c22a5610e767b40e2307977e` |
-| ReaderBackdropBambooRight | Bamboo.png | 245/0/157/874 | `c64536de214f2c173a9534ca751f8dd9453e5da00b088e714c5be0a5f124b1ec` |
-| ReaderBackdropMintLightTopLeft | MintLight.png | 0/0/220/335 | `3d7e08f8bd2f1abad48e4cf353a09fe60174478f47c177442e10a7fa8ec9eee2` |
-| ReaderBackdropMintLightTopRight | MintLight.png | 260/0/142/265 | `afba4e9e32877d411c5aee63ed349d2ca7bff4988aa36e5c2d997a5721a28eec` |
-| ReaderBackdropMintLightBottomLeft | MintLight.png | 0/630/112/244 | `eba542918bb44829da3941260ceb5f130724342069e8a091186c0416c1cbd11c` |
-| ReaderBackdropMintLightBottomRight | MintLight.png | 80/260/322/614 | `e3aea2130f7858e890294434c825428c3e93a66abc0ddb323cff980011d1470b` |
-| ReaderBackdropMintDarkTopLeft | MintDark.png | 0/0/220/335 | `8f7a96ab04f9fc6384cf9368d6d561e6d2b96a2c6033267e94ff1488ca020951` |
-| ReaderBackdropMintDarkTopRight | MintDark.png | 260/0/142/265 | `4db1647db4f9a4e6449a02cb0dc5d06e495e1ea4cad5f8ce7a7b4e353dbc0537` |
-| ReaderBackdropMintDarkBottomLeft | MintDark.png | 0/630/112/244 | `08a55018012c76713b0901099415b56b1437711f118624c37452775b1cda6e9b` |
-| ReaderBackdropMintDarkBottomRight | MintDark.png | 80/260/322/614 | `923081c6e96f21bb5cf637cccae5d2fd4f474538a47b56f5d191ed71bf890e35` |
+v8 的原画稿、裁取区域及成品哈希见[纹理素材记录](../../../history/theme-references.md#v8-阅读纹理拆层记录)。
 
 ## 视觉方向与研究图
 

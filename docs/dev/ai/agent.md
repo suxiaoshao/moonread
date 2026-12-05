@@ -93,7 +93,7 @@ AI 运行、工具与真实协议链路的回归场景见[系统与 AI 验证](.
 
 ### 新输入设计的接入要求
 
-页面信息改为 user 消息内的 readingAttachments，详见[对话骨架与阅读附件](../design/ai.md)。coordinator 已移除固定入口提示；队列输入支持 readingAttachments，并在 user 消息投影中发送。正式页面直接使用该队列与历史投影。正文 SHA 的会话关联仅用于导航，不再成为隐含系统上下文。旧文本服务已删除。
+页面信息改为 user 消息内的 readingAttachments，详见[对话骨架与阅读附件](../design/ai/conversation.md#对话骨架与阅读附件2026-10-03)。coordinator 已移除固定入口提示；队列输入支持 readingAttachments，并在 user 消息投影中发送。正式页面直接使用该队列与历史投影。正文 SHA 的会话关联仅用于导航，不再成为隐含系统上下文。旧文本服务已删除。
 
 ### 会话、草稿与展示分类
 

@@ -26,19 +26,29 @@
 - [存储、文件书架与正文身份](data/README.md)。
 - [同步、冲突与删除](data/sync.md)、[备份与缓存清理](data/backup-and-cleanup.md)、[最近阅读恢复](data/recent-reading-restoration.md)。
 
-## 阅读与界面
+## 正文与阅读技术
 
-- [正文准备与编码](reader/import.md)、[排版与阅读交互](reader/reading.md)、[目录/搜索/批注与导航](reader/tools.md)。
-- [界面设计原则](design/principles.md)。
-- [首页与书架](design/library.md)、[小说详情](design/book-details.md)、[阅读统计](design/statistics.md)、[阅读弹层](design/reader-panels.md)。
-- [当前设置页](design/settings.md)、[设置信息架构与新增入口规则](design/settings-information-architecture.md)、[系统集成设计](design/ios-integration.md)。
-- [主题模型与纹理](design/themes.md)、[界面样式归属](design/ui-inventory.md)、[动效与月亮](design/motion-and-moon.md)。
-- [应用图标](design/app-icon.md)、[配色研究图](design/palette-study.svg)、[本地化](design/localization.md)。
-- [首次引导](design/onboarding.md)、[支持月读](design/tip-jar.md)。
+- [正文准备与编码](reader/import.md)、[排版与阅读交互](reader/reading.md)、[目录、搜索、批注与导航](reader/tools.md)。
 
-## AI
+## 界面设计现状
 
-- [产品入口、许可与业务确认](design/ai.md)、[内部分层与存储](ai/architecture.md)。
+### 视觉基础
+
+- [界面样式与组件归属](design/foundations/ui-inventory.md)、[主题与纹理](design/foundations/themes.md)、[配色研究图](design/foundations/palette-study.svg)。
+- [动效与月亮](design/foundations/motion-and-moon.md)、[应用图标](design/foundations/app-icon.md)、[本地化](design/foundations/localization.md)。
+
+### 用户任务
+
+- **书架**：[首页与文件夹书架](design/library/library.md)、[小说详情](design/library/book-details.md)、[首次使用与引导](design/library/onboarding.md)。
+- **阅读**：[阅读弹层与工具](design/reader/panels.md)。
+- **统计**：[阅读统计](design/statistics/overview.md)。
+- **设置**：[首页分组与导航](design/settings/settings.md)、[支持月读](design/settings/tip-jar.md)。
+- **AI**：[对话、入口与许可](design/ai/conversation.md)、[任务与结果复核](design/ai/tasks.md)、[连接与模型](design/ai/connections.md)。
+- **系统**：[搜索、快捷指令、小组件及后台任务](design/system/ios-integration.md)。
+
+## AI 技术合同
+
+- [内部分层与存储](ai/architecture.md)。
 - [Agent 执行](ai/agent.md)、[工具契约](ai/tools.md)、[原生搜索与生图](ai/native-tools.md)、[封面提取](ai/cover-fetch.md)。
 - [消息呈现](ai/rendering.md)、[工具展示映射](ai/tool-presentation.md)。
 - [供应商与身份](ai/providers.md)、[模型目录](ai/model-catalog.md)。

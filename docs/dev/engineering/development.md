@@ -4,7 +4,7 @@
 
 ## 进入环境
 
-环境命令见[开发环境技能](../../../.agents/skills/moonread-dev-env/SKILL.md)。
+环境命令和现有模拟器操作见[开发环境技能](../../../.agents/skills/moonread-dev-env/SKILL.md)。分支、保护和持续集成见[仓库文档](repository.md#仓库设置)；分发机制见[发布工作流](release.md)，触发和取证见[分发参考](../../../.agents/skills/moonread-release/references/distribution.md)。
 
 `flake.nix` 声明 Rust、Cargo、Clippy、rustfmt、swift-format 和 iOS 标准库，`flake.lock` 固定输入版本。不另加安装/构建脚本，也不在构建时执行 `rustup target add`。
 
@@ -15,7 +15,7 @@
 
 Nix 管理开发依赖；本机 Xcode 提供 Apple SDK、Clang、链接器、资源编译、签名及设备运行。macOS 使用 `mkShellNoCC`，移除 Rust overlay 隐式传播的 Nix 编译器和目标库，避免与 Xcode SDK 混用。iOS App 不宣称是完全可复现的 `nix build` 产物；Linux 环境仅供 Rust 核心开发。个人签名配置与小说不进入 Nix store。
 
-依赖更新显式修改锁文件，普通构建使用已提交的锁定输入。
+普通构建使用已提交的锁定输入。
 
 项目级 [SwiftUI Expert skill](../../../.agents/skills/swiftui-expert-skill/SKILL.md) 用于 SwiftUI 开发与审阅。来源为 [AvdLee/SwiftUI-Agent-Skill](https://github.com/AvdLee/SwiftUI-Agent-Skill)，固定 `4.2.0` / `9692ec5c3e78a0acc7757de2dbe8e64e519a72fb`，保留上游 [MIT 许可](../../../.agents/skills/swiftui-expert-skill/LICENSE)；更新时显式选择版本。
 
@@ -23,22 +23,18 @@ Nix 管理开发依赖；本机 Xcode 提供 Apple SDK、Clang、链接器、资
 
 ## 本地化
 
-三语资源与格式契约见[本地化](../design/localization.md)。显示名与 iCloud 容器名来自各语言的 InfoPlist 资源，工程使用标准 `zh-Hans`、`zh-Hant` 和 `en`。
-
-## 分支与协作
-
-分支、保护与持续集成见[仓库文档](repository.md)。Issue、PR 和合入收尾见[协作技能](../../../.agents/skills/moonread-collaboration/SKILL.md)。
+三语资源与格式契约见[本地化](../design/foundations/localization.md)。显示名与 iCloud 容器名来自各语言的 InfoPlist 资源，工程使用标准 `zh-Hans`、`zh-Hant` 和 `en`。
 
 ## Xcode 与 Rust 集成
 
-应用 Swift 源码的真实目录与显式 Xcode groups 对应，见[源码目录职责](architecture.md#swift-源码目录)。移动现有文件保留 file reference、Sources UUID 与 target membership；拆分文件单独加入应用 target，资源及签名配置继续使用原路径。
+应用 Swift 源码的真实目录与显式 Xcode groups 对应，见[源码目录职责](architecture.md#swift-源码目录)。工程保留显式 Sources membership，资源和签名配置有固定路径。
 
-工程使用 Swift 6 及完整并发检查。在 Xcode 选择 `Moonread` scheme；从 Finder 打开工程也会通过 `nix develop --no-update-lock-file` 使用锁定 Cargo。
+工程使用 Swift 6 及完整并发检查。主 App 使用 `Moonread` scheme；从 Finder 打开工程也会通过 `nix develop --no-update-lock-file` 使用锁定 Cargo。
 
 - 构建阶段先进入 Nix devShell，再在本机按 PATH、`$HOME/.cargo/bin/mbx` 的顺序寻找 mbx；找到时用 `mbx build`，否则用 `cargo build`。CI 始终直接用 Cargo。mbx 使用 devShell 中锁定的 Cargo/Rust（含 iOS targets），不选系统 rustup 工具链；UniFFI 绑定生成仍用 Cargo。
 - 构建阶段每次编译当前 Rust 库与 host bindgen 工具，再运行生成器；三段分别输出耗时。target、Debug/Release、链接路径声明在 [Rust.xcconfig](../../../ios/Rust.xcconfig)。
 - 主 App 的 `Prune unused math fonts` 阶段依赖 SwiftPM 已复制的资源 bundle，在 Release 签名前只保留 Latin Modern Math 的 OTF、metrics plist 与三份许可证；上游依赖不变。该阶段每次构建执行，防止增量复制恢复未用字体，缺少必需资源时构建失败。Debug 的 SwiftPM 资源 bundle 有独立临时签名，不做裁剪。
-- UniFFI 绑定由本地 Swift 包 `ios/Packages/MoonreadCoreBindings` 编译。包内提交 Swift 接口、C 头和 module map。Xcode 构建使用锁定生成器和 [uniffi.toml](../../../crates/moonread-core/uniffi.toml)，对当前 SDK 的 Rust 静态库用 `--no-format` 重新生成到临时目录，逐文件比对。接口缺失或内容不一致会使构建失败。只有符合[缓存复用条件](repository.md#单份-macos-缓存)的 PR CI 跳过重新生成。ABI 变动时，用同一生成命令更新包内三份接口并提交。
+- UniFFI 绑定由本地 Swift 包 `ios/Packages/MoonreadCoreBindings` 编译。包内提交 Swift 接口、C 头和 module map。Xcode 构建使用锁定生成器和 [uniffi.toml](../../../crates/moonread-core/uniffi.toml)，对当前 SDK 的 Rust 静态库用 `--no-format` 重新生成到临时目录，逐文件比对。接口缺失或内容不一致会使构建失败。只有符合[缓存复用条件](repository.md#单份-macos-缓存)的 PR CI 跳过重新生成。
 - 链接明确指定 `libmoonread_core.a`，避免同目录动态库被优先选中或把 Mac 路径带进 iPhone。
 - 主 App 另外链接 `libmoonread_ai_cover.a`，由同一个 Nix 构建阶段编译。封面 crate 含网页解析，C 接口不参与正文 UniFFI 生成。Swift 包通过 App 注入的封面适配调用该接口。
 - `ios/Packages/MoonreadAI` 是 iOS 18 / Swift 6 本地包。Swift AI SDK、Litext、MarkdownView 版本在其清单声明，由 Xcode workspace 同一 `Package.resolved` 锁定。模型快照和品牌资源随包资源复制。对话列表、聊天布局、输入框、原生消息滚动与 Markdown、AI 设置列表和附件/原文预览界面也在此包，宿主注入路由、许可、实际授权读取和提案执行。测试继续由 Moonread scheme 运行。
@@ -55,10 +51,6 @@ Nix 管理开发依赖；本机 Xcode 提供 Apple SDK、Clang、链接器、资
 
 首次运行需要下载工具链和 Cargo 依赖，之后复用缓存。
 
-### 本机模拟器约定
-
-使用已有设备，最低系统与工程可用范围见[iOS 支持策略](ios-support.md)。本机选择与操作见[开发环境技能](../../../.agents/skills/moonread-dev-env/SKILL.md)。
-
 ## 签名与安装
 
 工程通过可选 include 读取本机 `LocalSigning.xcconfig`，Xcode 管理签名。签名与安装操作见[开发环境技能](../../../.agents/skills/moonread-dev-env/references/local-build.md)。
@@ -69,9 +61,9 @@ Nix 管理开发依赖；本机 Xcode 提供 Apple SDK、Clang、链接器、资
 
 ### 内部开发工具
 
-工具从设置末尾的「开发者 → 清理小说资料」进入。在表单选择已识别的小说及字段，按正文 SHA 去重，再点导航栏的「清理」确认。默认清理作者、简介、标签与封面引用，手动阅读状态需单独选中。清理保留小说文件、文件名、正文缓存、封面附件及阅读记录，之后可从原数据管理页重试导入。
+工具位于「开发者 → 清理小说资料」，用正文 SHA 去重已识别的书籍，经确认才清理。默认清理作者、简介、标签与封面引用，手动阅读状态需单独选中。清理保留小说文件、文件名、正文缓存、封面附件及阅读记录，之后可从原数据管理页重试导入。
 
-内测标记由 App 目标控制工具入口和本地化资源。数据包始终提供资料交换快照中的原始阅读状态，工具从 App 接入。清理前按当前实际资料库提示范围。本机库只写入本机，账户库沿用原有同步，暂停同步的变更会在恢复后上传。普通 Debug、Release 及提审候选默认关闭工具。
+内测标记由 App 目标控制工具入口和本地化资源。数据包始终提供资料交换快照中的原始阅读状态，工具从 App 接入。工具按当前实际资料库提示范围。本机库只写入本机，账户库沿用原有同步，暂停同步的变更会在恢复后上传。普通 Debug、Release 及提审候选默认关闭工具。
 
 构建条件见[本机构建参考](../../../.agents/skills/moonread-dev-env/references/local-build.md)。
 
@@ -79,13 +71,9 @@ Nix 管理开发依赖；本机 Xcode 提供 Apple SDK、Clang、链接器、资
 
 `StoreScreenshots` 是独立 scheme。拍摄参数、原创样书和入口使用 DEBUG 隔离夹具，拒绝用户 iCloud／Downloads 路径，不访问真实 AI 服务。场景及输出由 [StoreScreenshots.swift](../../../ios/MoonreadUITests/StoreScreenshots.swift) 和 [export.py](../../../ios/StoreScreenshots/export.py) 定义，批次、单页对照和来源核验见[截图参考](../../../.agents/skills/moonread-release/references/screenshots.md)。
 
-### TestFlight 手动 CI
-
-来源、签名与产物核验见[发布工作流](release.md)，触发与取证见[分发参考](../../../.agents/skills/moonread-release/references/distribution.md)。
-
 ### 云能力与 Personal Team
 
-主 App 的 Info.plist 与默认 entitlements 共用 `MOONREAD_READING_CLOUD_ENVIRONMENT`。本机 Debug 和 Release 默认使用 Development，关系库在 `Data/v3/development`。App Store 工作流归档时指定 Production，审计导出 IPA 中主 App 的 `MoonreadReadingCloudEnvironment` 和实际签名的 CloudKit 环境都为 Production，关系库在 `Data/v3/production`。真机试用包也要核对两处环境一致。混装历史的设备先按[阅读数据环境升级](../data/sync.md)确认旧库来源。
+主 App 的 Info.plist 与默认 entitlements 共用 `MOONREAD_READING_CLOUD_ENVIRONMENT`。本机 Debug 和 Release 默认使用 Development，关系库在 `Data/v3/development`。App Store 工作流归档时指定 Production，审计导出 IPA 中主 App 的 `MoonreadReadingCloudEnvironment` 和实际签名的 CloudKit 环境都为 Production，关系库在 `Data/v3/production`。真机试用包沿用同一环境一致性要求。[旧库来源与数据环境](../data/sync.md)。
 
 默认工程声明 iCloud 能力。没有相应 entitlement 的 Personal Team 仅可使用本地无云试用配置，不能替代可验证云交付的签名包。
 
@@ -97,4 +85,4 @@ Nix 管理开发依赖；本机 Xcode 提供 Apple SDK、Clang、链接器、资
 
 ## 试用入口
 
-产品入口见[书架](../design/library.md)与[阅读交互](../reader/reading.md)。`LaunchEnvironment` 负责选择测试、截图等隔离配置。UI 测试参数仅在 DEBUG 编译，测试 session 使用独立存储，显式重启同一 session 可验证持久化。Release 产物检查拒绝 UI 测试参数。具体试用与夹具见[验证技能](../../../.agents/skills/moonread-verification/SKILL.md)。
+产品入口见[书架](../design/library/library.md)与[阅读交互](../reader/reading.md)。`LaunchEnvironment` 负责选择测试、截图等隔离配置。UI 测试参数仅在 DEBUG 编译，测试 session 使用独立存储，显式重启同一 session 可验证持久化。Release 产物检查拒绝 UI 测试参数。具体试用与夹具见[验证技能](../../../.agents/skills/moonread-verification/SKILL.md)。
