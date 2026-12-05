@@ -511,7 +511,6 @@ actor CloudSyncCoordinator {
     private func publish() { NotificationCenter.default.post(name: .readingCloudStatusChanged, object: nil) }
 }
 extension AppDataService {
-    func cloudSyncRequested() -> Bool { cloudSyncIntent.requested }
     func setCloudSyncRequested(_ requested: Bool) { cloudSyncIntent.set(requested) }
     func approveReadingCloudDuringLegacyCleanup() throws {
         // The mislabelled store may still carry its released Development key.
