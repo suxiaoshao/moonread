@@ -194,7 +194,7 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 | `Settings` 与 `MoonreadSettings` | 包持有设置菜单、引导、帮助、iCloud 设置、关于与打赏，以及配色编辑和选择、数据管理、阅读数据问题和清单、存储空间各页及其状态。App 接线场景导航与首次引导选择，保有现行 TipKit 类型和完成记录，注入资料交换、文件授权、后台执行、存储清理及 ThemeStore。阅读预览继续由阅读包提供，App 负责装配。应用的唯一打赏实例从 App 启动时监听交易。 |
 | `Data` | `AppDataService`、`DataScopeAuthority`、`ScopedReads`、`ScopedWrites`、`Reader/ReaderDataCoordinator`、`ReadingWorkGate`、[UserDataWriteGate](../../../ios/Moonread/Data/UserDataWriteGate.swift)、`Import/` 中的导入及晋升协调、GRDB 用户数据及同步协调；`UserData/` 中 UserDataModels/UserDataValues 保留原模型与载荷，UserDataStore 的事务/存储留在同目录 UserData.swift，Values/Annotations/Statistics/Projection/Transfer 只物理拆分方法；UserDataService/Backup/SyncJSON/Themes 归入同目录，`Cloud/` 汇集云同步，`Restoration/` 中的 `RestorationScheduler` 管理续读恢复，`Management/` 中的 `BackupCoordinator` 编排备份、存储维护与缓存清理，`Sources/` 汇集受保护访问与编码解析 |
 | `SystemIntegration` / `SystemIntegrationShared` | 主 App 派生快照、系统入口路由与平台更新；共享部分只有稳定链接、只读 DTO、最小 Entity/配置与无状态文字卡片。Widget/Control 目标不含数据库/正文服务；任意队列系统回调显式 nonisolated / @Sendable 后再交接 |
-| `Shared` | `Theme`、`MoonView`/`MoonCharacter`/`BrandSeal`、输入焦点及跨功能错误文案 `ReaderMessages` |
+| `Shared` | App 的 `Theme/Theme.swift` 与 `Concurrency/MainActorNotifications.swift`。月亮绘制与 `BrandSeal` 由 `MoonreadDesign` 提供，`ReaderMessages` 位于 `MoonreadData` 包的 `MoonreadDataTypes` 产品。 |
 | `AI` 与 `ios/Packages/MoonreadAI` | 包持有 AI 服务、运行时、仓储、连接、认证、模型目录、传输、工具及建议审阅，也持有会话列表、聊天、输入、附件、任务与设置界面。App 注入授权正文读取、文件与资料写入、批注编辑和跨功能导航。共享行、封面呈现和阅读器月亮快照由 `MoonreadDesign` 提供。运行时在 AI 入口首用时初始化。 |
 
 Data、AI、Reader、Library 和 Settings 的规则测试放在 `ios/Packages/<包>/Tests/`，由无宿主的 Xcode 单元测试 target 编译。共享测试夹具可加入多个 target，App 依赖留在宿主侧。需要组合根、旧版模型、仅 App 编译的共享源码、App 本地化资源或真实系统适配器的测试保留在 `ios/MoonreadTests`。

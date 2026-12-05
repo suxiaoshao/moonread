@@ -133,7 +133,7 @@ VT、FF、C0/C1 等已解码控制字符及零星 NUL 按原码点保留，不�
 ### 就绪通知与生命周期
 
 **等待**
-- `waitForChange` 在 AppDataService actor 内同一段无 await 代码中复核代次并登记 waiter。每个 waiter 有独立 UUID；change、timeout、cancel 三条路径共用 take-and-remove，只有取到 continuation 的一方 resume，并取消对应的 timeout 任务。
+- `ReaderDataCoordinator` 将 `waitForChange` 转交 `ImportCoordinator`。代次复核与 continuation 登记在 `changes` 的同一次加锁内完成。每个 waiter 有独立 UUID；change、timeout、cancel 三条路径共用 take-and-remove，只有取到 continuation 的一方 resume，并取消对应的 timeout 任务。
 - onCancel 投递到 actor 处理，不直接碰字典。登记时再查 `Task.isCancelled`，返回后 `checkCancellation`。超时是普通唤醒，不算状态变更。
 - 同一本书可以有多个 lease 和 waiter，互不取消。代次计数至少活到对应 lease 和 waiter 释放，`importFinished`、回前台时不清零。
 - 这个“变更代次”与 Rust `ImportControl.generation`、阅读页 `openingAttemptID` 是三个不同的东西。
@@ -172,11 +172,11 @@ VT、FF、C0/C1 等已解码控制字符及零星 NUL 按原码点保留，不�
 - reader 路由携带 `OpeningRequest`（唯一 attemptID、target、单调时钟 routeRequested），与 SourceFile 身份分开。
 - 在 `LibraryModel.open` 两个 push 分支中、通过 isCurrent/path 校验之后当场取时间。tap 时间在 `open` 同步入口另记。搜索、书架、最近阅读、导入后自动打开都走这个函数。
 - `BookInformation.swift` 的 `.reader(.book(id))`；DEBUG 设置入口直接构造 ReaderScreen 的，在首次 task 中初始化一次。不在 `LibraryDestination.body` 或 ReaderScreen 重建时生成时间戳，不用全局变量。
-- 页面内重新准备或失败重试算新 attempt，标记 navigationSettled，并重新计 300/800ms。设置返回、回前台不重置原 attempt。
+- 页面内重新打开或失败重试算新 attempt，标记 navigationSettled，并重新计 300/800ms。设置返回、回前台不重置原 attempt。
 
 **诊断**
 - 状态机单测注入时钟和 ready 事件，精确验证 299/301、799/801 和同一轮到达的情况。
-- 集成测试在 SourceImportWork 开始协调读取前放一个可取消的延迟 gate，不阻塞 AppDataService 和 MainActor，也不延长文件协调的持有时间。按实际 ready 相对 routeRequested 的时间判断落在哪一档。取消 gate 后仍要执行 finished 清理。
+- 集成测试在 SourceImportWork 开始协调读取前放一个可取消的延迟 gate，延迟可取消，运行在导入工作通道，发生在文件协调之前。按实际 ready 相对 routeRequested 的时间判断落在哪一档。取消 gate 后仍要执行 finished 清理。
 - 不借用 `--ui-test-download-progress`。
 - 编译条件、隔离 benchmark 参数与诊断命令统一见[性能测量](../engineering/performance.md#隔离开书诊断)。
 

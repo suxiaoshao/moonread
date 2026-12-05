@@ -29,7 +29,7 @@ Nix 管理开发依赖；本机 Xcode 提供 Apple SDK、Clang、链接器、资
 
 界面支持简体中文 `zh-Hans`、台湾繁体中文 `zh-Hant` 与英文 `en`。`ios/Moonread/Localizable.xcstrings` 的源键保留简体，繁体翻译按 OpenCC `s2twp` 生成并人工校正台湾用语（設定、檔案、資料夾、字型、匯入、複製、回饋）。不要转换源键、格式占位符、协议／模型 ID、用户命名或小说正文；英文数量文案保留单复数。新增文案同步补齐三语，不直接把中文动态 String 当界面值。
 
-可在常规 Xcode 构建中加 `SWIFT_EMIT_LOC_STRINGS=YES`，核对编译器提取的键，尤其插值和自定义视图的标题；测试用的 `full/half/compact` 等诊断值不翻译。显示名与 iCloud 容器名在各语言的 `InfoPlist.strings` 中声明（英文 Moonread、繁体月讀、简体月读），工程地区只保留规范的 `zh-Hans`／`zh-Hant`。`AppStorePrivacyTests` 验证随包资源、格式参数及名称；英文／繁体巡检须区分界面漏翻与保持原样的书籍／连接内容。
+可在常规 Xcode 构建中加 `SWIFT_EMIT_LOC_STRINGS=YES`，核对编译器提取的键，尤其插值和自定义视图的标题；测试用的 `full/half/compact` 等诊断值不翻译。显示名与 iCloud 容器名在各语言的 `InfoPlist.strings` 中声明（英文 Moonread、繁体月讀、简体月读），工程地区只保留规范的 `zh-Hans`／`zh-Hant`。App 宿主的 `LibraryQueryRulesTests.testEnglishCountResourcesSelectSingularAndIndependentPluralArguments` 核验编译资源中的英文单复数与独立格式参数；英文／繁体巡检须区分界面漏翻与保持原样的书籍／连接内容。
 
 ## 分支与协作
 
@@ -164,15 +164,9 @@ R04 的桌面只需准备一次：倒数第二页是拍摄页，只放月读中�
 
 pre-action 调用 `ios/StoreScreenshots/export.py` 展开所选批次并启动导出协作器；post-action 只停止协作器，保留 runner、桌面和组件配置。不要求拍完恢复系统语言或明暗。固定系统状态栏 9:41、满电满格，阅读器当前时间仍走真实路径。
 
-R15 使用隔离合成书库，在正文就绪后以生产播放条和高亮显示固定的朗读句，不创建语音合成任务。三种语言、五个设备组、两种明暗共 30 个组合；按上面的流程每个设备姿态选 `R15` 和两个明暗，供官网与商店第 2 张共用。一次性同步 1.6 用途索引：
+R15 使用隔离合成书库，在正文就绪后以生产播放条和高亮显示固定的朗读句，不创建语音合成任务。按版本已登记的用途 ID 选择语言、设备和明暗，官网与商店复用原图。
 
-```sh
-/usr/bin/python3 ios/StoreScreenshots/export.py sync-sources --root "$PWD"
-```
-
-R15 原图写到 `build/Release/1.4-screenshots/raw/1.6/<语言>/<设备组>/<light|dark>/R15.png`，按 `R15-<F|P|L|O|I>-<语言>-<明暗>` 更新同集 `raw/manifest.json`；`sources.json` 可列待拍项，文件和 manifest 才证明已经拍摄。Manifest 记录来源提交与 dirty 摘要、设备/运行时、像素、方向、请求配置、App 实际 receipt 和 PNG SHA。旧图保留原来源与哈希，不随索引改写；同一张原图重拍后再重新派生各用途。
-
-[导出脚本](../../../ios/StoreScreenshots/export.py)的 `VERSIONED_GALLERY_SCENES` 表列出各版本直写长期集的场景。命中表的原图写到 `raw/<版本>/<语言>/<设备组>/<light|dark>/<场景>.png`，当轮凭证写到 `raw/<版本>/capture-manifest.json`。逐张核对后再更新长期集的 `sources.json` 和 `raw/manifest.json`，旧图留在原版本目录。其余商店场景写到 `build/Release/<工程MARKETING_VERSION>-screenshots/raw/<语言>/<设备组>/<light|dark>/<场景>.png`，R15 按上面的路径处理。
+[导出脚本](../../../ios/StoreScreenshots/export.py)的 `VERSIONED_GALLERY_SCENES` 表列出各版本直写长期集的场景。命中表的原图写入长期集 `build/Release/1.4-screenshots/raw/<版本>/<语言>/<设备组>/<light|dark>/<场景>.png`，本批凭证写入对应版本的 `capture-manifest.json`。凭证记录来源提交与差异摘要、设备和运行时、像素、方向、App 实际应用的配置及 PNG SHA。逐张核对后再更新长期集的 `sources.json` 和 `raw/manifest.json`，旧图留在原版本目录。其余商店场景写入 `build/Release/<工程MARKETING_VERSION>-screenshots/raw/` 下对应设备、语言和明暗的目录。
 
 只导出原生 PNG，不缩放、不叠标题；按 RGB 排除黑图，去掉误导方向的 EXIF，核对尺寸/姿态。manifest 的像素检查不代替人工审图，默认 `review=pending-visual-review`。错误写入 `build/StoreScreenshots/export.log` 并使当前用例失败。中断后保留已有原图与证据，继续时只补缺项，不要求清理模拟器或重拍已完成且画面未变的页面。
 
@@ -194,7 +188,7 @@ archive、本地 export、upload export 都使用 `-allowProvisioningUpdates` �
 
 公开仓库 artifact **仅**保存白名单脱敏 JSON（来源 SHA、版本/构建、锁文件与 IPA 哈希、审计结果、失败类别/ASC 状态），保留 7 天；不上传 IPA、archive、dSYM、完整签名日志、profile、entitlements 或密钥。原始资料只在临时 runner，结束时删除；需要私有 dSYM 留存时另行授权配置。失败按网络、权限/签名、协议和构建/导出区分；日志不输出凭据。只有上传命令成功才只读查询准确版本/构建，最多 20 分钟；分别记录 Xcode 接受上传、ASC VALID/PROCESSING/FAILED/INVALID/结果待确认。目标 Moonread Auto 组由维护者在 ASC 配置/核对，工作流不改分组、外部测试、审核或发布状态。
 
-首次验收为：用户合并工作流并配置 Environment 后，手动执行一次 `verify`，审计通过再单独授权 upload。PR CI 或 actionlint 通过只证明对应检查，不证明自动签名或上传已成功。
+首次接入工作流时，配置 Environment 后可用 `verify` 核验签名与归档。日常运行按[发布手册](release.md#构建来源与递增)选择模式。自动签名与上传结果分别以实际工作流记录为准。
 
 ### 当前真机云能力构建
 
@@ -270,9 +264,9 @@ xcodebuild "${common[@]}" STORE_SCREENSHOT_DEVICE=ipad-13 \
 
 `PAGE_SHOT_SCENE` 可选 `book-details`（小说详情）、`reader-settings`（阅读设置）、`settings`（设置，regular 宽度自动两栏）、`library-home`（书架首页）、`reader`（单页阅读器）。每次只运行指定页面；`PAGE_SHOT_APPEARANCE=light|dark` 选择杏桃浅／深，页面模式默认只用简中，也可通过 `STORE_SCREENSHOT_LANGUAGES` 指定一个语言。`PAGE_SHOT_ORIENTATION=portrait|landscape|current` 控制方向，默认 iPad 横屏、iPhone 竖屏、Duo 保持当前姿态。沿用现有四个设备组与 UUID destination；Duo 内屏须先手动在 DeviceHub 展开，再用 `duo-inner`，不自动折叠或创建模拟器。
 
-PNG 保存到 `build/PageShots/<设备组>/<场景>-浅.png` 或 `-深.png`；simctl 按实际 display 导出横屏像素，去掉会让查看器再次旋转的方向元数据，不缩放，不从 XCTest attachment 转图。模拟器按专用测试/截图机保留，不要求结束后关闭或恢复设置。未设置 `PAGE_SHOT_SCENE` 时，使用上文 R01–R13、R15 场景及统一 raw 输出目录。
+PNG 保存到 `build/PageShots/<设备组>/<场景>-浅.png` 或 `-深.png`；simctl 按实际 display 导出横屏像素，去掉会让查看器再次旋转的方向元数据，不缩放，不从 XCTest attachment 转图。模拟器按专用测试/截图机保留，不要求结束后关闭或恢复设置。商店批量模式的默认场景由 `export.py` 的 `SCENES` 定义，按用途拍摄时应显式选择场景或矩阵。
 
-单元测试共用 `Moonread` scheme 和 test plan。`MoonreadTests` 使用 App 宿主。五个无宿主 target 分别是 `MoonreadDataTests`、`MoonreadAITests`、`MoonreadReaderTests`、`MoonreadLibraryTests`、`MoonreadSettingsTests`。用 `-only-testing:MoonreadDataTests` 等参数可按包运行。包测试由 Xcode 构建并显式链接 Rust 静态库，项目的 `MoonreadRust` aggregate target 集中完成 Cargo 构建和 UniFFI 核对，由 App 和包测试依赖。
+单元测试共用 `Moonread` scheme 和 test plan。`MoonreadTests` 使用 App 宿主。五个无宿主 target 分别是 `MoonreadDataTests`、`MoonreadAITests`、`MoonreadReaderTests`、`MoonreadLibraryTests`、`MoonreadSettingsTests`。用 `-only-testing:MoonreadDataTests` 等参数可按包运行。包测试由 Xcode 构建并显式链接 Rust 静态库，项目的 `MoonreadRust` aggregate target 集中完成 Cargo 构建和 UniFFI 核对，由 App 和包测试依赖。读取统计时间线并验证 App 侧 `StatisticsSpan.merge` 转换的用例留在 `MoonreadTests`。
 
 按改动选受影响的核心测试、原生排版回归和必要交互流程；需要时使用 `-only-testing:` 限定测试，不因小修自动重复全部验收。UI 用例各自使用独立测试存储，同一用例重启仍复用该目录，不覆盖正常书库。DEBUG 下同时提供 `--ui-testing` 和有效 UUID `--ui-test-session` 时，新会话重置标准 defaults 的阅读设置及设置分类，从默认滚动模式、20 号字开始；相同 UUID 的重启保留修改以验证持久化，正常启动不重置。
 

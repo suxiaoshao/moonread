@@ -17,7 +17,7 @@
 
 ## 可左滑的列表
 
-- 可左滑的圆角分组列表统一用共享的 `ThemedGroupedList`（`Shared/Components/ThemedGroupedList.swift`，UICollectionViewListCell + `UIBackgroundConfiguration`）绘制主题行底，不用 `listRowBackground`，左滑时由系统保持圆角形状。
+- 可左滑的圆角分组列表统一用共享的 `ThemedGroupedList`（[`MoonreadDesign/ThemedGroupedList.swift`](../../../ios/Packages/MoonreadDesign/Sources/MoonreadDesign/ThemedGroupedList.swift)，UICollectionViewListCell + `UIBackgroundConfiguration`）绘制主题行底，不用 `listRowBackground`，左滑时由系统保持圆角形状。
 - 左滑删除、移除等破坏性操作使用系统红色。
 - 不可左滑的列表和 `.plain` 列表维持现状。新界面中的可左滑列表按此实现。
 

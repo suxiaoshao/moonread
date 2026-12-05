@@ -26,7 +26,7 @@
 
 相关 18 条 SystemReading 单测及既有 U12（97.213 秒）通过。新增格式变更全量重提、失败不误标完成、默认杏桃导出数据与 Rust owner 相等、画廊只复制界面主题而不复制用户书目/统计断言；attributes 同时填写 displayName。Spotlight 与 Siri donation 独立排队，普通位置刷新不反复取消同 scope 的批次。结果 `build/SystemReading/SearchRebuild.xcresult`。
 
-代码核查不能证明用户真机上此前未重建：旧实现冷启动也会重新提交，只是没有内容格式失效标记或提交状态。画廊未接主题则已由 sample 路径 appearance=nil 确认。当时将“已提交给 Core Spotlight”与“系统检索已可见”分开；真实部分词/拼音与缩略图留待试用确认，不以假适配器测试代替。
+代码核查不能证明用户真机上此前未重建：旧实现冷启动也会重新提交，只是没有内容格式失效标记或提交状态。画廊未接主题则已由 sample 路径 appearance=nil 确认。当时将“已提交给 Core Spotlight”与“系统检索已可见”分开；真实部分词／拼音、缩略图和系统建议投放未由该批次验证。
 
 ## 数据、文件与发布
 
@@ -41,7 +41,7 @@
 | 2026-10-14 最近删除真机 | iPhone 13、Release `514d7d7`：内置 iCloud 与外部 iCloud Drive 单个 TXT 可删，Files“选择→恢复”可恢复 | 长按入口差异用户接受；本机内置根、文件夹及跨设备未覆盖。`build/LibraryTrashImplementation/policy-tests.xcresult` 另含四项失败策略回归 |
 | 2026-10-14 最近删除探针 | 直接 trashItem 成功；协调写入包裹调用超 10 秒未返回，采用直接 IO | 该旧实验只解释取舍，不要求每 PR 重测系统；早期长按恢复失败不能覆盖后来的选择恢复通过 |
 | 2026-10-15 原生拖放 | 正式模拟器拖放、首页目标准入、外部 TXT 过滤与拖动预览定向回归通过 | 跨 App/跨页实际手感仍需对应试用，不把公开 XCUITest 的限制当作范围回退 |
-| 2026-10-02 用户事实替换 | SwiftData 模型、候选裁决、取消编辑、统计事实与本地/云配置回归 | 本机模型不等于真实云端端到端；旧 CKSyncEngine/Rust 用户库不是现行架构 |
+| 2026-10-02 用户事实替换 | SwiftData 模型、候选裁决、取消编辑、统计事实与本地/云配置回归 | 当时为 1.6 SwiftData 镜像阶段的本机回归。现行 GRDB 与 CKSyncEngine 见[同步设计](../data/sync.md#当前阅读数据同步) |
 
 ## 阅读、界面与性能
 

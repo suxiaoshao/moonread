@@ -1,6 +1,6 @@
 # AI 内部分层与内容任务技术设计
 
-现行专题整理：2026-10-13。下方描述当前源码中的存储与业务应用边界。快捷任务、提案业务和结果 UI 已接入；未完成范围见[AI 计划](../plans/ai.md)，验证证据见[验证记录](../engineering/verification.md)。源码接入不代表真实供应商或真机验收。
+本页描述 AI 运行、存储、快捷任务与业务应用的边界。未完成范围见[AI 计划](../plans/ai.md)，真实供应商与真机验证见[验证记录](../engineering/verification.md)。
 
 ## 当前实现
 
@@ -14,7 +14,7 @@ AI 通过本地 Swift 包 `ios/Packages/MoonreadAI` 常规链接。主 App 启�
 | `MoonreadAI/Tools` 与 `MoonreadAI/UI` | 读取工具契约与注册、原生工具、Markdown 缓存、工具展示和复用同一主题色值的呈现组件 |
 | `ios/Moonread/AI` | 注入授权书架和正文服务的读取适配、提案复核与写入、App 导航下的会话/任务页面和界面投影 |
 
-AI 包对宿主暴露有类型的阅读工具操作。App 用已有 `AppDataService` 校验、准备正文、读取业务事实并返回结果。协调器按会话合并读取、原生及提案工具。包接收封面提取纯函数，平台 C ABI 与 Rust 正文绑定分别链接。解析器处理网页候选，URL 授权和图片下载仍归封面执行器。
+AI 包对宿主暴露有类型的阅读工具操作。App 的 `AppDataService` 装配 `aiReadingAccess` 与 `aiProposalHost`。读取闭包按职责调用 `ScopedReads`、`ReaderDataCoordinator`、`BookMetadataCoordinator` 与 `AIPreparationCoordinator`。协调器按会话合并读取、原生及提案工具。包接收封面提取纯函数，平台 C ABI 与 Rust 正文绑定分别链接。解析器处理网页候选，URL 授权和图片下载仍归封面执行器。
 
 ## 状态归属
 
@@ -56,7 +56,7 @@ AI 会话与附件存于 `Application Support/Moonread/ai-conversations.sqlite`�
 
 ## 快捷任务与业务提案
 
-快捷任务共用包内 Agent、SDK 和本机会话仓储。业务复核与写入经 AppDataService、Rust 正文计算和 GRDB 索引与用户库。App 载入活动投影并主持现有原生面板。
+快捷任务共用包内 Agent、SDK 和本机会话仓储。App 通过 `aiProposalHost` 按动作接入书架、资料和阅读协调器，分别复核并执行文件操作、资料及封面写入、批注及书签操作。正文计算沿用 Rust，索引与用户数据使用 GRDB。App 载入活动投影并呈现原生面板。
 
 ### 模型启用与搜索
 

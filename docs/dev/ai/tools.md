@@ -1,6 +1,6 @@
 # AI 工具契约
 
-状态：2026-11-27（#378 起），10 个读取工具、原生搜索／生图及资料／笔记／书签／封面／整理业务工具已注册，共 19 个。本文定义模型可填参数、结果与用户应用边界；[Agent 基础](agent.md)定义运行与保存，[内容任务技术设计](architecture.md#快捷任务与业务提案)说明当前存储与业务接口。业务结果 UI 已接入并完成受影响定向回归，验证边界见实施计划。
+注册表定义 10 个基础读取工具和 10 个原生内容及业务工具。原生搜索、生图和封面搜索按用途配置启用。本文定义参数、结果与用户应用边界。[Agent 基础](agent.md)说明运行与保存，[内容任务技术设计](architecture.md#快捷任务与业务提案)说明存储与业务接口。验证覆盖与缺口见[验证记录](../engineering/verification.md)。
 
 ## 共同约定
 
@@ -25,7 +25,7 @@
 
 分页 cursor 为查询签名和偏移编码，不绑定会话内字典、不设置闲置过期或数据修订门槛；重开服务可继续同一查询。后续页保持查询字段一致，可改变 limit/maxHits/maxBytes。列表默认100条，每页按50 KiB条目预算返回完整 JSON；单个完整条目超过预算仍返回，不用通用响应硬上限丢弃内容。正文每次最多2000行或50 KiB，命中摘录最多500字符，采用 Pi 的工具输出预算。截取时返回 nextCursor，完整内容可继续获取。
 
-## 基础工具：一次交付全部接通
+## 基础工具
 
 ### 1. `list_shelf` — 浏览授权书架树
 
@@ -40,7 +40,7 @@
 
 结果 `data={parentRef:null|string,items:[{ref,kind:"shelf"|"folder"|"file",name,bookRef?,availability,sizeBytes?,childBookCount?}]}`。availability 为 `ready/needs_download/needs_parse/preparing/unavailable`。显示名称/面包屑可返回，系统绝对路径与 security-scoped bookmark 不返回。只列一层，不默认递归扫描或下载。
 
-实现依据：`AppDataService.shelves/libraryEntries`；工具层实现稳定目录引用解析和分页投影。不要把 relativePath 直接当模型操作参数。
+实现依据：`ScopedReads.shelves` 和 `ScopedReads.libraryEntries`；工具层实现稳定目录引用解析和分页投影。不要把 relativePath 直接当模型操作参数。
 
 ### 2. `find_books` — 找书
 
@@ -63,7 +63,7 @@
 
 结果 `data={bookRef?,title,author?,synopsis?,tags,readingStatus?,wordCount?,chapterCount?,progress?:{offsetUtf8,positionRef,percent,chapterTitle?,lastReadAt?},cover?:{assetRef,width,height},availability,availableUtf8?,totalUtf8?,files:[{fileRef,name,parentRef,availability}],filesTruncated}`。返回完整简介及所有来源。cover 仅元信息，不自动读取图片/上传。`progress.percent` 是同一正文 SHA 的规范化 UTF-8 进度百分数，与界面共用比例计算。正式位置与估算覆盖分别命名。
 
-依据：`AppDataService.details(bookID:sha:)`、`snapshot`、库来源投影。正文不可用时仍返回可取得的 SHA 用户资料；文件改动须重新验证映射，不能复用旧 SHA 的资料当成新正文。
+依据：`BookMetadataCoordinator.details(sha:)`、`details(bookID:)`、`ReaderDataCoordinator.snapshot` 和书架来源投影。正文不可用时仍返回可取得的 SHA 用户资料；文件改动须重新验证映射，不能复用旧 SHA 的资料当成新正文。
 
 ### 4. `list_chapters` — 当前有效目录
 
@@ -71,7 +71,7 @@
 
 结果 `data={bookRef,outlineComplete:bool,items:[{chapterRef,positionRef,title,level:0|1,parentChapterRef?,range:{startUtf8,endUtf8},wordCount,countComplete,estimatedCoveredCharacters?}]}`，positionRef 指章节起点。
 
-依据：`AppDataService.chapters` （实现见 `Data/Queries/ReaderChapterQuery.swift`）。章节结束用下一有效条目起点/正文终点计算；卷条目与章条目可能层级重叠，不能声称每项互不相交。返回用户更正后的目录，删除的标题不出现；分页前统一解析有效目录。未完整准备先进入下方确认流程。
+依据：`ReaderDataCoordinator.chapters`（实现见 `Data/Queries/ReaderChapterQuery.swift`）。章节结束用下一有效条目起点/正文终点计算；卷条目与章条目可能层级重叠，不能声称每项互不相交。返回用户更正后的目录，删除的标题不出现；分页前统一解析有效目录。未完整准备先进入下方确认流程。
 
 ### 5. `read_text` — 有界正文读取
 
@@ -86,7 +86,7 @@
 
 结果 `data={bookRef,text,range,positionRef,sourceRef}` 加 page，positionRef 指本页文本起点。按字符边界截断，可优先保留完整段落；nextCursor 指向下一字节。page.complete 表示请求范围读完，不表示全书。无正文或不完整时不自动只读前缀；先确认准备。不得通过自动展开整章绕过大小限制。
 
-依据：`AppDataService.textRange/textContext`；Rust 解析前后段边界。底层上下文最多1 MiB，AI 仍按 maxBytes 分页，后续页保持上下文参数不变。工具读取不调用 `writePosition`、不启动阅读计时。
+依据：`ReaderDataCoordinator.textRange` 和 `textContext`；Rust 解析前后段边界。底层上下文最多1 MiB，AI 仍按 maxBytes 分页，后续页保持上下文参数不变。工具读取不调用 `writePosition`、不启动阅读计时。
 
 ### 6. `search_text` — 正文检索
 
@@ -104,7 +104,7 @@
 
 范围在 Rust 扫描之前生效，不先全书搜索再过滤；正则锚点以选定范围中的行片段为边界。complete 表示 requestedRange 扫描完整，scannedUtf8 是已扫描到的绝对正文偏移，availableUtf8 为本次扫描终点。范围是按用户问题选择的查询条件，不是强制剧透策略。
 
-依据：`AppDataService.search` → 最终有效章节投影 → `SearchJob.nextBatch/cancel`。按相同查询及偏移重扫，不跨调用保留活跃句柄；退出或取消释放任务。不设置单书2000或多书5000总命中上限。收集到当前页及下一条命中后停止本次扫描，coverage 明确未扫描完的范围；用 nextCursor 继续。
+依据：`ReaderDataCoordinator.search` → 最终有效章节投影 → `SearchJob.nextBatch/cancel`。按相同查询及偏移重扫，不跨调用保留活跃句柄；退出或取消释放任务。不设置单书2000或多书5000总命中上限。收集到当前页及下一条命中后停止本次扫描，coverage 明确未扫描完的范围；用 nextCursor 继续。
 
 ### 7. `list_marks` — 书签和批注
 
@@ -147,7 +147,7 @@
 
 相同来源准备请求合并；取消 AI 等待只释放本任务的等待与租约，不取消读者或其他会话仍需要的共享导入。内容校验后若 SHA 改变，返回 stale_reference 和新的可查询身份，不能悄悄把旧书引用重绑新正文。来源失效提示重新授权，由用户走系统文件入口。
 
-当前工具已使用 `AppDataService.aiPrepare` 共享准备入口，内部通过 `openSourceFile(trackReadingSource: false)` 取得租约，不建立正式阅读来源或启动计时；不要改用默认正式开书路径。
+共享准备由 `AIPreparationCoordinator.aiPrepare` 管理，通过 `ReaderDataCoordinator.openSourceFile(trackReadingSource: false)` 取得租约，不建立正式阅读来源或启动计时。
 
 ## 业务提案与原生内容工具
 

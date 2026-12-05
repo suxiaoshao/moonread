@@ -73,15 +73,15 @@ Rust 保存偏好、调色板与纯数据解析规则；平台输入系统明暗
 
 “统一”是角色与使用规则统一，不要求书架列表底色与阅读纸面逐像素相同。同一主题应有协调的 `canvas/surface/paper`，默认不再出现没有归属的第三套颜色。
 
-| 角色组 | 必要角色 | 用途 |
+| 角色组 | `ThemeSurface` 属性 | 用途 |
 | --- | --- | --- |
-| 表面 | `canvas`、`surface`、`surfaceRaised`、`inputSurface`、`paper` | App 页面、分组/浮层、输入区、正文纸面 |
-| 文字 | `textPrimary`、`textSecondary`、`textDisabled`、`readerInk`、`readerMetadata` | 界面与长文区分；正文不能靠高透明度获得柔和感 |
-| 操作 | `accent`、`accentSurface`、`onAccent`、`focus`、`pressedSurface`、`selectedSurface` | 按钮、焦点、按压/选择反馈；不再根级 `.tint(.primary)`。导航栏与工具栏中的导航、工具与新建图标（齿轮、返回、×、…、定位、＋、新对话）由 `toolbarGlyph()` 显式使用当前主题 `ink`，作为工具栏层面的细化，根级仍为 accent；选中／当前状态、焦点与主要提交按钮保持 accent，破坏性操作保持红色 |
+| 表面 | `canvas`、`surface`、`raised`、`input`、`paper` | App 页面、分组/浮层、输入区、正文纸面 |
+| 文字 | `ink`、`secondary` | 正文与主要文字使用 `ink`，次要说明使用 `secondary`。禁用状态沿用控件反馈 |
+| 操作 | `accent`、`accentSurface`、`onAccent`、`focus`、`selected` | 按钮、焦点与选中背景。按压反馈由控件提供。导航栏与工具栏中的导航、工具与新建图标（齿轮、返回、×、…、定位、＋、新对话）由 `toolbarGlyph()` 显式使用当前主题 `ink`，作为工具栏层面的细化，根级仍为 accent；选中／当前状态、焦点与主要提交按钮保持 accent，破坏性操作保持红色 |
 | 边界 | `separator`、`border` | 分隔线与需要可见边界的输入框；颜色随主题，宽度不变 |
-| 阅读记录 | `annotationFill`、`searchFill`、`searchCurrentFill`、`selectionTint` | 标注与搜索保持可辨；正文 glyph 仍使用 readerInk，不把整行染色 |
+| 阅读记录 | `annotation`、`search`、`searchCurrent`、`selection` | 分别用于标注、搜索命中、当前命中与选区，正文仍使用 `ink` |
 | 状态 | `destructive`、`onDestructive`、`warning`、`success` | 保留含义，并结合文字/图标，不用主题主色替代所有状态 |
-| 品牌 | `moonBody`、`moonMaria` | UI 月亮的对比适配；桌面 `.icon` 不随阅读主题重着色 |
+| 品牌 | `moon`、`maria` | UI 月亮的对比适配；桌面 `.icon` 不随阅读主题重着色 |
 
 实心强调按钮使用原生 `.borderedProminent`，由 `ThemedProminentButtonStyle` 将 `accent` 与 `onAccent` 成对应用到背景、文字和图标。不能继承页面的普通 `ink`：浅色主题的深底需要浅字，深色主题的浅底需要深字；自定义配色同样使用自身的 `onAccent`。
 

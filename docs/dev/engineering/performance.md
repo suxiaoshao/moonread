@@ -58,7 +58,7 @@ display-link、onAppear、layout completion 都是程序代理，不能声称光
 
 | 项目与证据入口 | 剩余风险及建议 | 重新启动的测量条件 |
 | --- | --- | --- |
-| **P1-2 AI 启动与会话列表**：`AIService.load/connect`、`AIRepository.sessions` | 启动逐个连接会话、每个读取最近历史；未分页会话数和长消息解码可能抢首屏/开书。先加载摘要、打开会话才取历史，仅恢复确需运行/确认/排队的 runtime；不能丢恢复语义。对话列表分页为明确未实现项 | 1/100/500 会话，消息 0.8/20KB，启动可交互、actor/主线程等待、RSS；延迟 AI 初始化消融。单会话回放不能覆盖此成本 |
+| **P1-2 AI 启动与会话列表**：`AIService.load/connect`、`AIRepository.sessions` | 普通 App 冷启动不创建 AIService。首次读取会话历史时，`AIService.load` 读取列表并逐个 `connect` 会话，每个会话加载最近一页。待评估先加载摘要、打开会话时再读历史，并保留运行、确认与队列恢复语义。消息已有分页，会话列表仍未分页 | 1/100/500 会话，消息 0.8/20KB，分开测普通冷启动与首次进入 AI 的可交互时间、actor／主线程等待及 RSS。会话数量与历史消息大小单独控制 |
 | **统计与章节事实** | 1.7 读取用户库的事实、书×日时长与章节覆盖。1.6 全量 TEMP 投影不再是当前测量项 | 在同一数据规模与日期范围下测固定查询耗时、内存和废弃请求数 |
 | **P1-4 AI 长会话内存与长帧**：[AINativeMarkdownCache.swift](../../../ios/Packages/MoonreadAI/Sources/MoonreadAI/UI/AINativeMarkdownCache.swift)、`AIConversation` | sizing pool 有界，但 parsed/retained views、高度和用户已加载历史仍可能累计；先测 1000 条及多会话，再决定各缓存 cost 上限、近邻逐出。不能全清缓存导致空白重建 | 缓存项/RSS、流结束/队列换 turn/胶囊消失/拖动结束复合时序。保留历史坏样本，未复现不算修复 |
 | **P2-5 搜索规模**：`MoonreadReader/UI/Tools/ReaderTools.swift`、Rust [search_compute.rs](../../../crates/moonread-core/src/library/tools/search_compute.rs)、Swift 数据层的[搜索分批读取](../../../ios/Packages/MoonreadData/Sources/MoonreadData/IndexTasks.swift)和[书库搜索查询](../../../ios/Packages/MoonreadData/Sources/MoonreadData/LibrarySearchQuery.swift)、`AIRepository` | 单批有界但 UI hits 持续累计；扫描 sleep 与 UI 节流耦合。跨会话先全 fetch 再筛允许会话，书架搜索全取排序。考虑分页显示/内存窗口、存储范围下推与扫描发布解耦，不静默截断既有全结果 | 高频单字/无命中/regex/1MiB 长行/连续改词，首批、全搜、取消、结果数与 RSS。分批等待的估计不当实测 |

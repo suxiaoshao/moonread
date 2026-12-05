@@ -1,6 +1,6 @@
 # 发布与 TestFlight
 
-此页维护发布操作顺序，不代表某次构建、审核、地区开放或生产同步已完成。分支规则见[开发协作](development.md#分支与协作)，历史证据见[验证记录](verification.md)。1.2 已发布是文档整理的产品基线，地区供应与审核状态另以当次 ASC 核对为准。
+此页维护发布操作顺序，不代表某次构建、审核、地区开放或生产同步已完成。分支规则见[开发协作](development.md#分支与协作)，历史证据见[验证记录](verification.md)。当前已发布版本与开发分支见[开发首页](../README.md)。地区供应与审核状态以当次 ASC 核对为准。
 
 ## 构建来源与递增
 
@@ -29,7 +29,7 @@ TestFlight 运行汇总记录现有 Release 归档的 App 逻辑字节数、导�
 - 面向提审的 TestFlight 构建显式关闭开发工具。核验编译条件与 IPA 中的开发工具入口标识及专用本地化资源。启用工具的本机 Development 试用包用于单独验证。
 - 检查 IPA/归档导出、架构和日志；workflow 的失败分类区分构建/签名/核验与上传服务失败，不把失败当成上传成功。
 
-源工程决定本次应有的扩展集合：旧版本只有 Share，新版本为 Share 与 Widget；缺少或出现未知扩展均拒绝。逐一核对 App、Share、Widget 的版本、签名、profile、App Group、arm64、隐私清单及 Release 测试入口；三个 bundle 的 `CFBundleDisplayName` 必须是非空字符串。不能只检查主 App，或认为 archive/export 成功就已满足上传要求。
+当前工程的分发包包含 Share 与 Widget 扩展，验证流程拒绝缺失或未知的扩展。逐一核对 App、Share、Widget 的版本、签名、profile、App Group、arm64、隐私清单及 Release 测试入口；三个 bundle 的 `CFBundleDisplayName` 必须是非空字符串。不能只检查主 App，或认为 archive/export 成功就已满足上传要求。
 
 ### 上传失败的诊断
 
