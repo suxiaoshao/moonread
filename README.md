@@ -34,4 +34,4 @@
 
 ## 开发与贡献
 
-代码采用 [MIT 许可证](LICENSE)，开发环境和协作流程见[贡献指南](CONTRIBUTING.md)。提出新功能请先开 issue 讨论。
+代码采用 [MIT 许可证](LICENSE)。想参与开发，请从[贡献指南](CONTRIBUTING.md)开始。产品与工程规则、常见任务入口见[开发文档](docs/dev/README.md)。新功能请先开 issue 讨论。

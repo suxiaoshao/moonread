@@ -1,6 +1,6 @@
 # 架构与数据约定
 
-本文记录已采用的技术与共同契约。功能现状从[开发文档入口](../README.md)进入，未完成范围统一见[后续计划](../roadmap.md)。当前存储与统一文件夹书架设计见[数据专题](../data/README.md)，iCloud Documents/CloudKit 分工见[同步设计](../data/sync.md)，代码接入与云端验证边界见[接入实施](../data/sync.md)。
+本文记录已采用的技术与共同契约。功能现状从[开发文档入口](../README.md)进入，未完成范围统一见[后续计划](../../roadmap.md)。当前存储与统一文件夹书架设计见[数据专题](../data/README.md)，iCloud Documents/CloudKit 分工见[同步设计](../data/sync.md)，代码接入与云端验证边界见[接入实施](../data/sync.md)。
 
 ## 平台与职责
 
@@ -25,9 +25,9 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 
 ## 规则归属表
 
-每条独立规则只在一处实现；调用层只测边界及自身状态。表中“后续”项登记待收敛的现存副本，不将它们写成已经单源。Rust 路径前缀为 `crates/moonread-core/src/`，Swift 主 App 前缀为 `ios/Moonread/`。
+每条独立规则只在一处实现。表中“后续”项登记待收敛的现存副本，不将它们写成已经单源。Rust 路径前缀为 `crates/moonread-core/src/`，Swift 主 App 前缀为 `ios/Moonread/`。
 
-新增源文件路径使用仓库内 Markdown 链接。CI 检查本文中的本地链接目标是否存在。
+CI 检查本文中的本地链接目标是否存在。
 
 | 独立规则 | 唯一归属方 / 文件 | 理由与其他层边界 | 现状 / 边界 |
 | --- | --- | --- | --- |
@@ -137,7 +137,7 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 | 听书播放、跟随与瞬时高亮 | Swift `MoonreadReader/Session/Listening/`、`ReaderSession+Listening`、`ReadingController+Listening` / `ReadingLayoutManager` | AVSpeech/Now Playing 的单一 Session 控制播放；ListeningTextProvider 以选区起点所在源段落查找句首，复用朗读分句；既有 TextCoordinates 映射语音范围，音频锚点与内存浏览分离，渲染只画临时范围；正文/规范化和统计规则仍归 Rust | 声音、语速与定时档是本机偏好，定时截止只在会话内；不新增位置、CloudKit、备份字段；声音不计阅读统计 |
 | 阅读工具意图、关闭与输入 | Swift `ReaderToolSession` / `ReaderPresentationHost`、`ReaderBottomPanel` | ReaderSession 每次打开持有一个工具 owner。工具通过带 opening、访问 ID 和版本的动作修改 SurfaceIntent；根工具关闭统一从当前有效会话裁决恢复。宿主只记录物理安装和对应快照，同一快照驱动内容与真实页脚；旧回调只能释放原安装 | 不改公共导航、正文容量或存储 |
 | 阅读执行、搜索与听书门禁 | Swift `ReaderExecution`（由 `ReaderSession` 持有）、`ReaderToolsModel`、`ReaderToolSession` / 原生呈现适配 | ReaderExecution 只持有当前执行主体，搜索任务独立于收起或展开；ReaderToolSession 从位置动作、选区和实际原生层的来源裁决一次播放资格。统计和自动阅读继续按正文可读性独立判断 | 均为会话状态；不持久化 |
-| v2 统计总览、书目、时段和 Widget 固定读 | Swift `StatisticsHistoryRead` | 期间总时长、日历和书目读 `reading_day`，按记录的自然日精确归并 UInt64；作者页按当前作品确认正文键批量选取同一总览，纳入已验证旧键并复用书目、总时长和正式阅读顺序；每书只定点补历史标题、作者与封面引用。时段从两种 current 读取起止、结算时长、类型 ID、首位置与历史标题。未知事实标不完整，相交未知清除阻止出数；覆盖仍由 Rust 计算 | 快捷指令仅取日量 |
+| v2 统计总览、书目、时段和 Widget 固定读 | Swift `StatisticsHistoryRead` | 期间总时长、日历和书目读 `reading_day`，按记录的自然日精确归并 UInt64；作者页按当前作品确认正文键批量选取同一总览，纳入已验证旧键并复用书目、总时长和正式阅读顺序；每书只定点补历史标题、作者与封面引用。时段从两种 current 读取起止、结算时长、类型 ID、首位置与历史标题。未知事实标不完整，相交未知清除阻止出数；[覆盖](#章节覆盖计算)仍由 Rust 计算 | 快捷指令仅取日量 |
 | 有效阅读日 | Swift `MoonreadDataTypes/StatisticsDays.swift::activeDayCount` | 在已筛选的日记录中按当地 day ID 对正结算时长的日期去重；App 统计和 AI 用总览的日记录，邀评复用同一规则并独立读取全书全期日量 | 单书累计日数与 Widget 连续日沿用各自查询 |
 | 章节结构与覆盖加载 | Swift `ReaderChapterQuery.swift` / `ReaderToolsModel`，Rust `user/statistics/coverage.rs` | 目录结构先发布，不取事实。当前消费者只读目标书有效头、曝光文本与端点块；Rust 解码并裁去清除前缀，按连续停留算字节覆盖，再映射至非空白字符前缀。账户、正文边界或选中头变化时淘汰旧计算；兼容性阻断不显示 0%。离开后释放覆盖 | 无派生范围表或跨请求缓存 |
 | 目录/临时跳转与正式续读保存 | Swift `ReaderSession`、`ReaderToolsModel`、[ReaderWindowRead](../../../ios/Packages/MoonreadData/Sources/MoonreadData/ReaderWindowRead.swift)，交换值为 `ReadingFrame` | 目录断 visit 并 enqueue，不等统计 writer drain、不预读笔记；Swift 数据层在同次读取中装配快照、目标章节标题与窗口正文，阅读会话一起发布。Rust 的坐标与计算规则保持独立；临时原点只在会话内存，原已接受保存走现有 saveTask；明确采用浏览位置或同步进度共用位置交还，结束听书后提交新位置，旧 flush 不得回写旧位置 | 不改正式位置格式 |
@@ -158,7 +158,6 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 | 存储盘点与数据库维护 | Swift `BackupCoordinator`、`DataSession` 和 `CloudSyncCoordinator` | 文件按容器归类、去重，删除资格由各数据所有者给出；手动整理只操作当前附加用户库，排除在途同步，写闸门忙时拒绝。附件回收与同字节封面复用归 `UserValueRows`。提交后由封面加载器移除闲置读出副本，盘点时核对共用目录对应的各本机库 | 不改变持久化格式 |
 
 维护约定：新增规则先查本表；已存在则调用 owner。新增或改变归属必须在同一 PR 更新表、实现入口及测试位置。两个策略若故意不同，命名其输入/输出契约；不能仅以语言或调用入口不同为理由再实现一份。
-
 
 备份容器布局、受限解包与路径/摘要验证由 Rust `storage/maintenance/backup_archive.rs` 负责；用户备份 envelope 和非事实接入由 Swift `UserDataBackup.swift` 调用各领域关系 writer。`BackupCoordinator` 的 [ReadingDataManagement.swift](../../../ios/Moonread/Data/Management/ReadingDataManagement.swift) 编排本机事务交接和临时目录，[CacheManagement.swift](../../../ios/Moonread/Data/Management/CacheManagement.swift) 处理缓存清理准入与活动保护，[StorageManagement.swift](../../../ios/Moonread/Data/Management/StorageManagement.swift) 汇总存储空间。`ProtectedFileAccess.swift` 负责 bookmark、安全作用域和协调读取。数据管理列表的自然顺序调用 Rust `reading_data_order`，本地化文本匹配复用 `LibraryQueryRules`。
 
@@ -194,14 +193,14 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 | `Settings` 与 `MoonreadSettings` | 包持有设置菜单、引导、帮助、iCloud 设置、关于与打赏，以及配色编辑和选择、数据管理、阅读数据问题和清单、存储空间各页及其状态。App 接线场景导航与首次引导选择，保有现行 TipKit 类型和完成记录，注入资料交换、文件授权、后台执行、存储清理及 ThemeStore。阅读预览继续由阅读包提供，App 负责装配。应用的唯一打赏实例从 App 启动时监听交易。 |
 | `Data` | `AppDataService`、`DataScopeAuthority`、`ScopedReads`、`ScopedWrites`、`Reader/ReaderDataCoordinator`、`ReadingWorkGate`、[UserDataWriteGate](../../../ios/Moonread/Data/UserDataWriteGate.swift)、`Import/` 中的导入及晋升协调、GRDB 用户数据及同步协调；`UserData/` 中 UserDataModels/UserDataValues 保留原模型与载荷，UserDataStore 的事务/存储留在同目录 UserData.swift，Values/Annotations/Statistics/Projection/Transfer 只物理拆分方法；UserDataService/Backup/SyncJSON/Themes 归入同目录，`Cloud/` 汇集云同步，`Restoration/` 中的 `RestorationScheduler` 管理续读恢复，`Management/` 中的 `BackupCoordinator` 编排备份、存储维护与缓存清理，`Sources/` 汇集受保护访问与编码解析 |
 | `SystemIntegration` / `SystemIntegrationShared` | 主 App 派生快照、系统入口路由与平台更新；共享部分只有稳定链接、只读 DTO、最小 Entity/配置与无状态文字卡片。Widget/Control 目标不含数据库/正文服务；任意队列系统回调显式 nonisolated / @Sendable 后再交接 |
-| `Shared` | `Theme`、`MoonView`/`MoonCharacter`/`BrandSeal`、输入焦点及跨功能错误文案 `ReaderMessages` |
+| `Shared` | App 的 `Theme/Theme.swift` 与 `Concurrency/MainActorNotifications.swift`。月亮绘制与 `BrandSeal` 由 `MoonreadDesign` 提供，`ReaderMessages` 位于 `MoonreadData` 包的 `MoonreadDataTypes` 产品。 |
 | `AI` 与 `ios/Packages/MoonreadAI` | 包持有 AI 服务、运行时、仓储、连接、认证、模型目录、传输、工具及建议审阅，也持有会话列表、聊天、输入、附件、任务与设置界面。App 注入授权正文读取、文件与资料写入、批注编辑和跨功能导航。共享行、封面呈现和阅读器月亮快照由 `MoonreadDesign` 提供。运行时在 AI 入口首用时初始化。 |
 
 Data、AI、Reader、Library 和 Settings 的规则测试放在 `ios/Packages/<包>/Tests/`，由无宿主的 Xcode 单元测试 target 编译。共享测试夹具可加入多个 target，App 依赖留在宿主侧。需要组合根、旧版模型、仅 App 编译的共享源码、App 本地化资源或真实系统适配器的测试保留在 `ios/MoonreadTests`。
 
 `ios/MoonreadShare` 是独立分享扩展 target，只负责接收与取消。`ios/ShareReceiveShared` 同时编译进主 App 与扩展，提供版本化 ShareInbox、原字节复制和 provider 生命周期适配；不依赖主 App 的 Rust、SwiftData、AI 或阅读 UI。App Group 只共享待导入原件，主 App 继续独占书架写入和正文准备。
 
-拆分保留现有类型、状态 owner 和 actor 隔离；SwiftUI 的 `@State` / `@FocusState` 留在原父视图，目录子视图只接收 Binding 和回调。UIKit 控制器跨文件扩展共用状态与方法时，仅将必要成员调整为模块内访问，其余保持 private，不增加 public API。原有 Sources UUID 与 target membership 保留，新增拆分文件显式加入应用 target。设置和统计按完整 View/model 类型移动，原有私有状态和 actor 标注保持；共享的页面与图表 helper 只在必要时由文件私有调整为模块内访问。
+SwiftUI 的 `@State` 和 `@FocusState` 由父视图持有，目录子视图接收 Binding 和回调。拆分文件共享原状态与 actor 隔离。
 
 `MoonreadApp` 在启动时解析 `LaunchEnvironment`，由 `AppDataServiceFactory` 用它选择普通、测试、截图或诊断配置。服务和视图接收同一份类型化配置。App 的 `SystemPublicationCoordinator` 管理书目、Widget、Spotlight 与捐赠，按门面的换户编排撤销并重接观察。`MoonreadData` 拥有唯一的 `DataSession`、GRDB 连接池、账户和引擎 lease、`ReaderIndex`、SQL 资源及关系结算规则。AI 书目引用、批注分组、系统来源查询以及 Spotlight 提交状态的读取与替换事务同样经 `ReaderIndex`。发布版阅读 SwiftData 模型和只读库打开器保留在主 App，借由 `LegacyUserStore` 在原事务中分页递交字段。AI 的冻结模型和只读迁入器位于 `MoonreadAI/Data/Legacy`。
 
@@ -216,7 +215,7 @@ Data、AI、Reader、Library 和 Settings 的规则测试放在 `ios/Packages/<�
 - 当前阅读与正文准备只读小说原件，阅读记录、索引和缓存放在应用数据区。统一书架设计允许用户主动重命名、移动、建目录与删除真实文件；这些操作由平台协调执行，Swift 管理文件索引，Rust 只计算正文身份。
 - 系统文件选择器决定可访问范围；“选择目录”不代表能够访问整个 iOS 文件系统。
 - Swift 在安全授权和文件协调有效期内提供可读源，Rust 执行文本处理。平台路径、授权 bookmark、凭据不作为跨设备书籍身份。
-- 当前按已授权根枚举真实子目录与 TXT，成功扫描后事务更新文件索引；失败保留已知清单。Swift 索引 writer 保留稳定文件 ID；目录和最近阅读的固定查询在 2c 接入，Rust 自然比较保留；Swift LibraryQueryRules 负责书目匹配与搜索排名，平台层管理系统授权与 NSFileCoordinator。见[数据与来源](../data/README.md)与[书架界面](../design/library.md)。
+- 当前按已授权根枚举真实子目录与 TXT，成功扫描后事务更新文件索引；失败保留已知清单。Swift 索引 writer 保留稳定文件 ID；目录和最近阅读的固定查询在 2c 接入，Rust 自然比较保留；Swift LibraryQueryRules 负责书目匹配与搜索排名，平台层管理系统授权与 NSFileCoordinator。见[数据与来源](../data/README.md)与[书架界面](../design/library/library.md)。
 - 目录暂时不可用或扫描缺失不等于删除阅读记录。“移除来源”“删除原文件”“清除用户记录”需要分别定义，不互相隐含执行。
 
 文件提供方可能在交出可读 URL 前完整下载云端文件；不能把本地渐进解析等同于云端边下载边读。原始 SHA 与解码策略快开、协调读取及中断恢复详见[渐进正文准备](../reader/import.md)。外部目录中的 iCloud Drive 文件由提供方管理，不代表月读已同步设置或阅读记录。
@@ -236,9 +235,36 @@ Data、AI、Reader、Library 和 Settings 的规则测试放在 `ios/Packages/<�
 
 自然阅读、布局重排和显式跳转是不同操作。目录、搜索、书签与批注的临时浏览保护统一见[阅读工具的定位契约](../reader/tools.md#共同的数据与定位契约)。正式续读原点与跳转历史分别维护。Swift 传入导航事件，Rust 决定显式跳转（含接受同步进度）的出发点、去重、返回点及游标是否跟随当前位置。历史最多记 32 项，回退或前进不重复入栈，新的跳转截断前进分支。Swift 阅读会话保存历史到关书，确认继续阅读或恢复原位均保留历史。
 
-主题类型与解析分工见[主题模型](../design/themes.md)：Rust 管理配色校验和继承计算；新用户库保存配色方案本体，UserDefaults 保存各设备的显示选择与首帧快照；平台负责语义颜色和渲染。
+主题类型与解析分工见[主题模型](../design/foundations/themes.md)：Rust 管理配色校验和继承计算；新用户库保存配色方案本体，UserDefaults 保存各设备的显示选择与首帧快照；平台负责语义颜色和渲染。
 
 文件定位与正文关联实现见[关联交接](../data/README.md#文件定位与-sha-关联)。保留 SHA、现有存储职责和规则归属边界；交接发布关联必须先于扫描，外部修改重新核验。SQLite 事务同时发布最后已知关联与固定根，平台记录保护复制和清理之间的中断重试；临时任务不作为已完成快开缓存。
+
+## 章节覆盖计算
+
+`本章覆盖率 = 有效阅读范围并集中的本章正文字符数 / 本章正文字符总数`
+
+坐标使用规范 UTF-8 偏移，字符口径沿用章字数：排除标题和空白，包含标点。通过已索引字符前缀与范围边界计算，不用字节比例代替字符比例，不逐行扫描章节全文。
+
+| 场景 | 结果 |
+| --- | --- |
+| 跳章/搜索/书签定位 | 只计实际可见且达标的范围，不补齐跳过内容 |
+| 重复阅读 | 时长继续增加，覆盖取并集，最多 100% |
+| 有观察但没有范围达标 | 0% |
+| 没有记录、章终点未定或正文字数为零 | —，不从续读位置伪造历史 |
+| 大于零但不足 1% | 已读不足 1%；其他比例向下取整，避免提前显示 100% |
+| 字号/方向/阅读方式改变 | 同原文范围保持覆盖，不依赖页码 |
+| 修改目录边界 | 按新边界重新归属既有范围 |
+| 暂停/清理统计 | 暂停不增长；清理按剩余事实一起重算 |
+
+[统计页面的累计口径](../design/statistics/overview.md#章节覆盖与重复阅读)说明读者看到的数值。覆盖是阅读事实的可重建结果，不单独存一套权威百分比。清理不修改正文、续读、书签、批注、补充信息或手动状态。打开目录时结束当前统计 visit 并将片段交给 writer，目录查询不等待写入队列清空。目录与覆盖批量查询，按需绘制行。
+
+### 采集与计时
+
+Swift 上报正文可见性、实际交互、场景状态、单调时间和墙上时间；Rust 负责闲置、切片、跨午夜、覆盖与聚合；用户库持久化事实。每秒采样可见 UTF-8 范围，正文交互最多每秒 4 次通知且不重复解析视口；每 15 秒输出一个不可变片段，暂停/离开及时结算。稳定片段 ID 保证重试不翻倍。强退只保留已落盘记录，不把下次打开前的间隔算作阅读。
+
+计时平台依据：[ScenePhase](https://developer.apple.com/documentation/swiftui/scenephase)、[失活时暂停与保存](https://developer.apple.com/documentation/uikit/uiscenedelegate/scenewillresignactive(_:))、[ContinuousClock](https://developer.apple.com/documentation/swift/continuousclock)。Apple Books 提供阅读分钟和目标功能，但[公开说明](https://support.apple.com/guide/iphone/set-reading-goals-iph6013e96f4/ios)没有公布可照搬的闲置算法。
+
+经过时长使用单调时钟、日期使用墙钟。ContinuousClock 在睡眠期间仍前进，失活时必须结算，恢复建立新基准；系统时间变化只重新锚定展示时间，不改已累计时长。强退仅保留成功落盘记录，正常存储条件下最多损失一个15秒检查点，不承诺任意失败零丢失；迟到回调仍按闲置截止时间截断。
 
 ## 持久化
 
@@ -248,7 +274,9 @@ Swift 关系库是本机用户数据权威；旧阅读库与旧对话库的 Swif
 
 ## 持久化演进与发布兼容
 
-兼容只对照已发布给用户的版本（main，或已提审且会先上架的构建）。release 分支开发中的中间结构不做兼容和迁移，可直接修改；未发布的新结构（如小组件标识、共享快照字段）直接按最终形状写。检查时对照基线提交 diff 持久化与共享结构；设计文档讨论兼容时须注明基线版本。
+迁入后的正常读取和写入收敛为同一条业务路径。保留已发布格式的只读迁入、旧身份映射及生产 schema 兼容入口。
+
+兼容只对照已发布给用户的版本（main，或已提审且会先上架的构建）。release 分支开发中的中间结构不做兼容和迁移，可直接修改；未发布的新结构（如小组件标识、共享快照字段）直接按最终形状写。[升级验证](../../../.agents/skills/moonread-verification/references/statistics-cloud.md#发布数据升级)
 
 从 1.0.0 发布基线开始，SQLite、SwiftData/CloudKit、UserDefaults、Keychain、同步 payload 与缓存的格式变更必须保持已有数据可读。持久化枚举只增加、不删除或更改已有 raw value；退役功能可停止展示，不能用未知值使整个集合读取失败。新增字段使用可选值或明确默认值；结构调整须带版本、升级路径与迁移测试（旧数据、重复打开、失败回滚、降级拒绝），不能以删除重装代替升级。内部非持久化接口仍可直接整理，不要求保留无用的重复实现。
 

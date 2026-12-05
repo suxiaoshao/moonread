@@ -36,4 +36,4 @@ Where available, you can connect your own service to the optional AI reading ass
 
 ## Development and contributions
 
-Moonread is [MIT licensed](LICENSE). See the [contribution guide](CONTRIBUTING.md) for setup and workflow. Open an issue to discuss a new feature before submitting a PR.
+Moonread is [MIT licensed](LICENSE). Start with the [contribution guide](CONTRIBUTING.md) to set up your environment. The [development docs](docs/dev/README.md) cover product behavior, architecture, and common workflows. Open an issue to discuss a new feature before submitting a PR.

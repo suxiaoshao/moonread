@@ -4,7 +4,6 @@
 
 本文及文本核心中的 `import` 指**正文准备**：解码、规范化并保存正文块。书架的“导入小说”另负责复制原始 TXT 到内置真实目录，随后复用本管线；用户授权的外部目录直接复用同一阅读管线。术语见[数据与来源](../data/README.md#先统一术语)。
 
-
 外部 TXT 分享由 Share Extension 先保存原字节到版本化 ShareInbox，主 App 在启动／前台自动复制进「我的书架」根，再复用本文的渐进正文准备。扩展不解码或规范化原文，也不改变 `normalization-v1` 身份；同名确认及取消清理见[分享接收](../data/README.md#txt-分享与默认打开)。
 
 ## 阅读体验
@@ -26,7 +25,7 @@
 
 阅读百分比只在全文完成后显示。源文件处理百分比属于“正文准备进度”，不会当作阅读进度，也不会随着正文追加让阅读百分比倒退。
 
-正文准备过程遵循[正文交互](reading.md)：默认沉浸、工具覆盖正文、选区优先，不因后台处理改变正在读的行。配色见[外观设计](../design/themes.md)。
+正文准备过程遵循[正文交互](reading.md)：默认沉浸、工具覆盖正文、选区优先，不因后台处理改变正在读的行。配色见[外观设计](../design/foundations/themes.md)。
 
 ## 数据契约
 
@@ -99,7 +98,7 @@ VT、FF、C0/C1 等已解码控制字符及零星 NUL 按原码点保留，不�
 
 ## 验证与边界
 
-原创编码样本见 `crates/moonread-core/tests/fixtures/encodings/corpus.json`，运行时生成原始字节，经直接/渐进导入核对编码、规范正文和 SHA；升级识别库须保持样本预期不变，旧简体 GB18030 的固定 SHA 另有回归。首屏先于 EOF 可读、导入期间查询/保存、暂停恢复、后段失败、去重与窗口交接已有回归，分期结果见[验证历史](../engineering/verification-history.md#阅读界面与性能)。用户最长小说、旧系统、第三方文件提供方仍有未覆盖场景，见[验证边界](../engineering/verification.md)。
+原创编码样本见 `crates/moonread-core/tests/fixtures/encodings/corpus.json`，样本保护已支持编码、规范正文和 SHA，旧简体 GB18030 的固定 SHA 有独立回归。依赖升级的复验方式见[编码验证](../../../.agents/skills/moonread-verification/references/reading-performance.md#编码与正文身份)。首屏先于 EOF 可读、导入期间查询/保存、暂停恢复、后段失败、去重与窗口交接已有回归，分期结果见[验证历史](../../history/verification-history.md#阅读界面与性能)。用户最长小说、旧系统、第三方文件提供方仍有未覆盖场景，见[验证边界](../engineering/verification.md)。
 
 目录、搜索、书签和批注已经接入已提交正文，按[阅读工具](tools.md)处理部分内容与正式版本映射；主题选择器与 AI 阅读工具均已接入；CKSyncEngine 阅读数据同步已接入，跨设备交付仍待验证。
 
@@ -133,7 +132,7 @@ VT、FF、C0/C1 等已解码控制字符及零星 NUL 按原码点保留，不�
 ### 就绪通知与生命周期
 
 **等待**
-- `waitForChange` 在 AppDataService actor 内同一段无 await 代码中复核代次并登记 waiter。每个 waiter 有独立 UUID；change、timeout、cancel 三条路径共用 take-and-remove，只有取到 continuation 的一方 resume，并取消对应的 timeout 任务。
+- `ReaderDataCoordinator` 将 `waitForChange` 转交 `ImportCoordinator`。代次复核与 continuation 登记在 `changes` 的同一次加锁内完成。每个 waiter 有独立 UUID；change、timeout、cancel 三条路径共用 take-and-remove，只有取到 continuation 的一方 resume，并取消对应的 timeout 任务。
 - onCancel 投递到 actor 处理，不直接碰字典。登记时再查 `Task.isCancelled`，返回后 `checkCancellation`。超时是普通唤醒，不算状态变更。
 - 同一本书可以有多个 lease 和 waiter，互不取消。代次计数至少活到对应 lease 和 waiter 释放，`importFinished`、回前台时不清零。
 - 这个“变更代次”与 Rust `ImportControl.generation`、阅读页 `openingAttemptID` 是三个不同的东西。
@@ -172,11 +171,11 @@ VT、FF、C0/C1 等已解码控制字符及零星 NUL 按原码点保留，不�
 - reader 路由携带 `OpeningRequest`（唯一 attemptID、target、单调时钟 routeRequested），与 SourceFile 身份分开。
 - 在 `LibraryModel.open` 两个 push 分支中、通过 isCurrent/path 校验之后当场取时间。tap 时间在 `open` 同步入口另记。搜索、书架、最近阅读、导入后自动打开都走这个函数。
 - `BookInformation.swift` 的 `.reader(.book(id))`；DEBUG 设置入口直接构造 ReaderScreen 的，在首次 task 中初始化一次。不在 `LibraryDestination.body` 或 ReaderScreen 重建时生成时间戳，不用全局变量。
-- 页面内重新准备或失败重试算新 attempt，标记 navigationSettled，并重新计 300/800ms。设置返回、回前台不重置原 attempt。
+- 页面内重新打开或失败重试算新 attempt，标记 navigationSettled，并重新计 300/800ms。设置返回、回前台不重置原 attempt。
 
 **诊断**
 - 状态机单测注入时钟和 ready 事件，精确验证 299/301、799/801 和同一轮到达的情况。
-- 集成测试在 SourceImportWork 开始协调读取前放一个可取消的延迟 gate，不阻塞 AppDataService 和 MainActor，也不延长文件协调的持有时间。按实际 ready 相对 routeRequested 的时间判断落在哪一档。取消 gate 后仍要执行 finished 清理。
+- 集成测试在 SourceImportWork 开始协调读取前放一个可取消的延迟 gate，延迟可取消，运行在导入工作通道，发生在文件协调之前。按实际 ready 相对 routeRequested 的时间判断落在哪一档。取消 gate 后仍要执行 finished 清理。
 - 不借用 `--ui-test-download-progress`。
 - 编译条件、隔离 benchmark 参数与诊断命令统一见[性能测量](../engineering/performance.md#隔离开书诊断)。
 

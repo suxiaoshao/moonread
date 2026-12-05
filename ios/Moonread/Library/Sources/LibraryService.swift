@@ -631,7 +631,7 @@ extension ShelfSourceCoordinator {
         try index.scanLibraryShelf(shelfId: id, items: items)
         if observe { observeLibraryRoot(id, root: root) }
         publishIndexScan(id, root: root, items: items)
-        await reads.facade.service?.restoration.requestSchedule()
+        await reads.facade.service?.restoration.schedule()
     }
 
     func indexScanIsCurrent(_ id: String, index: ReaderIndex) -> Bool {

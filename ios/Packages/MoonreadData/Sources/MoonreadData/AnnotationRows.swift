@@ -11,16 +11,6 @@ public enum AnnotationRows {
         ))))
         """
 
-    static func hasUnreadable(_ db: Database, key: String) throws -> Bool {
-        try Bool.fetchOne(
-            db,
-            sql: """
-                SELECT EXISTS(SELECT 1 FROM usr.quarantined_record WHERE partition=?1
-                    AND source_type IN (\(quarantineTypes)) AND \(quarantineScope)
-                    UNION ALL SELECT 1 FROM usr.annotation_candidate WHERE partition=?1 AND book_key=?2 AND schema_version<>1)
-                """, arguments: [ReadingPositionRows.partition(for: key), DataIdentity.canonical(key), nil]) == true
-    }
-
     public static func snapshot(
         _ db: Database, key: String, markID: String? = nil, partition supplied: Int? = nil,
         reducing: Bool = true, settled: Bool = false
