@@ -1,13 +1,13 @@
 # 开发文档
 
-月读以舒服、连续的本地小说阅读为目标。产品介绍见[项目 README](../../README.md)，开发起步见[CONTRIBUTING](../../CONTRIBUTING.md)，取舍见[产品方向](product.md)，工作规则见[AGENTS.md](../../AGENTS.md)。`main` 对应线上 [1.11](https://github.com/suxiaoshao/moonread/releases/tag/v1.11)，当前开发分支为 [`release/1.12`](https://github.com/suxiaoshao/moonread/tree/release/1.12)。已实现行为以专题与源码为准，已确认但未实现的范围见[后续安排](roadmap.md)。发布不等于所有设备、云端和长时场景已验收，具体证据见[验证记录](engineering/verification.md)。
+月读以舒服、连续的本地小说阅读为目标。产品介绍见[项目 README](../../README.md)，开发起步见[CONTRIBUTING](../../CONTRIBUTING.md)，取舍见[产品方向](product.md)，工作规则见[AGENTS.md](../../AGENTS.md)。`main` 对应线上 [1.11](https://github.com/suxiaoshao/moonread/releases/tag/v1.11)，当前开发分支为 [`release/1.12`](https://github.com/suxiaoshao/moonread/tree/release/1.12)。已实现行为以专题与源码为准，已确认但未实现的范围见[后续安排](../roadmap.md)。发布不等于所有设备、云端和长时场景已验收，具体证据见[验证记录](engineering/verification.md)。
 
 ## 开发与发布
 
 - [系统集成技术合同](engineering/system-integration.md)。
 - [架构与规则归属](engineering/architecture.md)：Rust/Swift 单一 owner、正文身份、坐标与持久化演进。
 - [开发环境与分支协作](engineering/development.md)、[仓库与持续集成](engineering/repository.md)、[iOS 支持策略](engineering/ios-support.md)。
-- [性能设计与待优化](engineering/performance.md)、[测试原则与验证边界](engineering/verification.md)、[验证历史](engineering/verification-history.md)。
+- [性能设计与待优化](engineering/performance.md)、[测试原则与验证边界](engineering/verification.md)、[验证历史](../history/verification-history.md)。
 - [CloudKit 发布核对](data/cloudkit-release-checklist.md)、[发布与 TestFlight](engineering/release.md)。
 
 ## 数据与同步
@@ -31,15 +31,14 @@
 - [Agent 执行](ai/agent.md)、[工具契约](ai/tools.md)、[原生搜索与生图](ai/native-tools.md)、[封面提取](ai/cover-fetch.md)。
 - [消息呈现](ai/rendering.md)、[工具展示映射](ai/tool-presentation.md)。
 - [供应商与身份](ai/providers.md)、[模型目录](ai/model-catalog.md)。
-- [历史选型与 Pi 调研](research/ai-integration-history.md)：固定证据不作为当前运行规范。
+- [历史选型与 Pi 调研](../history/ai-integration-history.md)：固定证据不作为当前运行规范。
 
 ## 计划与研究
 
-- [后续安排](roadmap.md)：已定稿待实施、候选和暂缓范围的索引。
-- 活跃专题计划：[AI 未完成工作](plans/ai.md)、[统计回看与历史位置](plans/statistics.md)。
-- [CloudKit 同步测试研究](research/cloudkit-sync-testing.md)：模拟器、真机、schema 与私有库证据边界。
-- 历史调研：[CI 缓存与测量边界](research/ci-cache-history.md)、[元数据交换格式取舍](research/metadata-exchange-history.md)；旧建议不构成当前实施承诺。
-- 固定版本研究：[开源阅读器](research/readers.md)、[主题参考](research/theme-references.md)。
+- [后续安排](../roadmap.md)：已定稿待实施、候选和暂缓范围的索引。
+- [CloudKit 同步测试研究](../history/cloudkit-sync-testing.md)：模拟器、真机、schema 与私有库证据边界。
+- 历史调研：[CI 缓存与测量边界](../history/ci-cache-history.md)、[元数据交换格式取舍](../history/metadata-exchange-history.md)；旧建议不构成当前实施承诺。
+- 固定版本研究：[开源阅读器](../history/readers.md)、[主题参考](../history/theme-references.md)。
 
 ## 维护方式
 

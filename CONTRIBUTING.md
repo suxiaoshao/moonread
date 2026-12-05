@@ -31,4 +31,4 @@ open ios/Moonread.xcodeproj
 
 [开发文档](docs/dev/README.md)按数据、阅读、界面、AI、工程与计划组织；[仓库与 CI](docs/dev/engineering/repository.md)维护 GitHub 设置和持续检查；[发布手册](docs/dev/engineering/release.md)维护 verify / upload 与 App Store 阶段。测试日志、截图和实验材料放忽略的 build，小说原件与凭据不提交。
 
-修复实际行为时同步更新对应规则；历史结果写[验证历史](docs/dev/engineering/verification-history.md)，不要把某次 CI 或试用结果当成全平台保证。
+修复实际行为时同步更新对应规则；历史结果写[验证历史](docs/history/verification-history.md)，不要把某次 CI 或试用结果当成全平台保证。

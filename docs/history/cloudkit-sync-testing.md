@@ -1,8 +1,8 @@
 # 1.6 CloudKit / SwiftData 跨设备同步研究
 
-本文记录 2026-10 的 1.6 SwiftData 镜像研究。当前阅读数据用 GRDB 与 CKSyncEngine，传输设计和生产核验分别见[同步设计](../data/sync.md)与[发布核对](../data/cloudkit-release-checklist.md)。
+本文记录 2026-10 的 1.6 SwiftData 镜像研究。当前阅读数据用 GRDB 与 CKSyncEngine，传输设计和生产核验分别见[同步设计](../dev/data/sync.md)与[发布核对](../dev/data/cloudkit-release-checklist.md)。
 
-2026-10-26。只读调研，不改代码、不登录 iCloud、不调用 cktool。当时的 1.6 阅读事实使用 SwiftData，底层是 `NSPersistentCloudKitContainer` 镜像私有库；小说原件走 iCloud Documents，不进 `CKAsset`。见[同步合同](../data/sync.md)。本文只谈阅读事实这条 CloudKit 路径。
+2026-10-26。只读调研，不改代码、不登录 iCloud、不调用 cktool。当时的 1.6 阅读事实使用 SwiftData，底层是 `NSPersistentCloudKitContainer` 镜像私有库；小说原件走 iCloud Documents，不进 `CKAsset`。见[同步合同](../dev/data/sync.md)。本文只谈阅读事实这条 CloudKit 路径。
 
 整理说明（2026-10-30）：保留原调查日期与证据层级；本次未重新访问外部来源，也未执行文中任何账号、令牌或 schema 操作。它不是当前平台能力保证或自动化执行授权。
 
@@ -30,7 +30,7 @@
 
 5. 从 Xcode 11.4 起，`xcrun simctl push` 可以把你自己写的 `.apns` 投进模拟器。这是应用可见通知的模拟，不是 CloudKit 服务器发出的 `CKDatabaseNotification`。没有找到 Apple 文档说用这条命令能驱动 `NSPersistentCloudKitContainer` 的导入。来源：<https://developer.apple.com/forums/thread/> 以外的说明见模拟器测试文章，例如 <https://www.donnywals.com/testing-push-notifications-in-the-simulator-with-xcode-11-4/>。2023 年有工程师写道，Xcode 14、macOS 13、Apple 芯片或 T2 上，模拟器可以拿到 APNs Sandbox 设备令牌。这是第三方观察，不是 Apple 对 Core Data 镜像的更新说明：<https://nilcoalescing.com/blog/TestingRemotePushOniOSSimulator/>。
 
-6. SwiftData 的 CloudKit 同步使用同一套 `NSPersistentCloudKitContainer`。DTS 在 2025-10 和 2026-02 都这样说，并指向 TN3162、TN3163、TN3164。同步通常不是立即的。开发 schema 用 `initializeCloudKitSchema()`：它上传一组代表性记录再删掉，只应放在 DEBUG。Console 里核对每种实体和字段是否出现。来源：<https://developer.apple.com/documentation/swiftdata/syncing-model-data-across-a-persons-devices>，<https://developer.apple.com/documentation/coredata/nspersistentcloudkitcontainer/initializecloudkitschema(options:)>，<https://developer.apple.com/forums/thread/804577>，<https://developer.apple.com/forums/thread/798951>。当时调研记录了 DEBUG 参数 `--initialize-cloudkit-development-schema`，属于旧镜像接入。现行 schema 准备见[发布核对](../data/cloudkit-release-checklist.md)。
+6. SwiftData 的 CloudKit 同步使用同一套 `NSPersistentCloudKitContainer`。DTS 在 2025-10 和 2026-02 都这样说，并指向 TN3162、TN3163、TN3164。同步通常不是立即的。开发 schema 用 `initializeCloudKitSchema()`：它上传一组代表性记录再删掉，只应放在 DEBUG。Console 里核对每种实体和字段是否出现。来源：<https://developer.apple.com/documentation/swiftdata/syncing-model-data-across-a-persons-devices>，<https://developer.apple.com/documentation/coredata/nspersistentcloudkitcontainer/initializecloudkitschema(options:)>，<https://developer.apple.com/forums/thread/804577>，<https://developer.apple.com/forums/thread/798951>。当时调研记录了 DEBUG 参数 `--initialize-cloudkit-development-schema`，属于旧镜像接入。现行 schema 准备见[发布核对](../dev/data/cloudkit-release-checklist.md)。
 
 7. 导出和导入可以在日志里分开看。子系统 `com.apple.coredata`，消息里有 `Observed`、`Scheduling automated import`、`CKNotification`。TN3163 的示例通知写明 zone 是 `com.apple.coredata.cloudkit.zone`，订阅 ID 是 `com.apple.coredata.cloudkit.private.subscription`，数据库是 Private。来源：<https://developer.apple.com/documentation/technotes/tn3163-understanding-the-synchronization-of-nspersistentcloudkitcontainer>。WWDC22 session 10119 用两台已登录设备加系统日志讲同一过程：<https://developer.apple.com/videos/play/wwdc2022/10119/>。
 
@@ -63,7 +63,7 @@
 
 17. 公开材料里，稳定的自动化是不连网的 Core Data 栈：每个测试一个独立 SQLite，或测历史事务和合并策略。示例把 CloudKit 选项在测试里关掉，并写明内存库不会因为另一个 coordinator 的写入发出 `NSPersistentStoreRemoteChange`，因此测不了 iCloud 镜像。来源：<https://briancoyner.github.io/articles/2021-08-28-testing-core-data>，<https://stackoverflow.com/questions/72837329/how-to-set-up-2-core-data-stacks-that-use-the-same-in-memory-persistent-store>。没有找到把 `NSPersistentCloudKitContainer` 端到端放进 GitHub Actions、并稳定收推送的公开范例。
 
-18. 月读自己的验证记录已经把边界写清：本地备份和删除测试不证明 CloudKit 删除传播；schema 部署不代表生产读写或跨设备通过；最近阅读的真实 CloudKit 到达要单独验收。来源：`docs/dev/engineering/verification-history.md`，`docs/dev/data/recent-reading-restoration.md`，`docs/dev/data/sync.md`。
+18. 月读自己的验证记录已经把边界写清：本地备份和删除测试不证明 CloudKit 删除传播；schema 部署不代表生产读写或跨设备通过；最近阅读的真实 CloudKit 到达要单独验收。来源见[验证历史](verification-history.md)、[最近阅读恢复](../dev/data/recent-reading-restoration.md)与[同步设计](../dev/data/sync.md)。
 
 ## 推测
 
@@ -72,7 +72,7 @@
 - 两台模拟器登录同一账号，在新系统上也许能靠 APNs Sandbox 互相同步。Apple 样例没有改口。把它当作可试现象，不当作 CI 前提。
 - 论坛里有人把 Sandbox 测试员登进模拟器的 iCloud。和 DTS「共享必须用真实 Apple ID」放在一起，不能把 Sandbox 账号当成月读私有库的测试账号。
 
-## 可试的做法
+## 当时拟议的验证方法
 
 不改生产 schema，不把令牌或私人书库写进仓库或日志。
 
@@ -85,7 +85,7 @@
 3. 导入用第二台已经登录同一 iCloud 的真机，或关掉再打开模拟器。用 Console 的 Act As iCloud Account 看私有区，用 TN3163 的日志区分导出和导入。
 4. CI 至多跑管理令牌能做的 schema 差分或 `reset-schema`。那会把开发库打回生产定义，会清掉开发 schema 上尚未部署的字段，不能对着月读正在用的开发容器随手执行。私有数据不进 CI。
 
-## 需要一次准备的东西
+## 当时设想的准备条件
 
 - 一个专用 iCloud 账号，不要用日常书库的 Apple ID。在一台模拟器和一台真机的设置里登录，打开 iCloud。这是普通 Apple ID，不是 App Store Sandbox 测试员。
 - 开发者账号能打开该容器的 CloudKit Console，并对这个专用账号使用 Act As iCloud Account。

@@ -1,6 +1,6 @@
 # 架构与数据约定
 
-本文记录已采用的技术与共同契约。功能现状从[开发文档入口](../README.md)进入，未完成范围统一见[后续计划](../roadmap.md)。当前存储与统一文件夹书架设计见[数据专题](../data/README.md)，iCloud Documents/CloudKit 分工见[同步设计](../data/sync.md)，代码接入与云端验证边界见[接入实施](../data/sync.md)。
+本文记录已采用的技术与共同契约。功能现状从[开发文档入口](../README.md)进入，未完成范围统一见[后续计划](../../roadmap.md)。当前存储与统一文件夹书架设计见[数据专题](../data/README.md)，iCloud Documents/CloudKit 分工见[同步设计](../data/sync.md)，代码接入与云端验证边界见[接入实施](../data/sync.md)。
 
 ## 平台与职责
 
@@ -159,7 +159,6 @@ TextKit 1 的显式字形范围和文本容器用于两种阅读模式。Swift �
 
 维护约定：新增规则先查本表；已存在则调用 owner。新增或改变归属必须在同一 PR 更新表、实现入口及测试位置。两个策略若故意不同，命名其输入/输出契约；不能仅以语言或调用入口不同为理由再实现一份。
 
-
 备份容器布局、受限解包与路径/摘要验证由 Rust `storage/maintenance/backup_archive.rs` 负责；用户备份 envelope 和非事实接入由 Swift `UserDataBackup.swift` 调用各领域关系 writer。`BackupCoordinator` 的 [ReadingDataManagement.swift](../../../ios/Moonread/Data/Management/ReadingDataManagement.swift) 编排本机事务交接和临时目录，[CacheManagement.swift](../../../ios/Moonread/Data/Management/CacheManagement.swift) 处理缓存清理准入与活动保护，[StorageManagement.swift](../../../ios/Moonread/Data/Management/StorageManagement.swift) 汇总存储空间。`ProtectedFileAccess.swift` 负责 bookmark、安全作用域和协调读取。数据管理列表的自然顺序调用 Rust `reading_data_order`，本地化文本匹配复用 `LibraryQueryRules`。
 
 ## Rust 源码目录
@@ -247,6 +246,8 @@ Data、AI、Reader、Library 和 Settings 的规则测试放在 `ios/Packages/<�
 Swift 关系库是本机用户数据权威；旧阅读库与旧对话库的 SwiftData 文件仅以只读方式迁入。旧 ReaderQuery 和 TEMP 已退场，页面、AI 批注、数据管理与备份均读新用户表。所有书架是统一真实目录：云端 TXT 与目录结构交给 iCloud Documents，用户可从系统文件工具直接整理；CloudKit 只同步阅读数据与配色方案，不镜像书架文件清单或原文。运行中的 SQLite 不放进云文件夹。职责与冲突规则见[同步设计](../data/sync.md)。
 
 ## 持久化演进与发布兼容
+
+迁入后的正常读取和写入收敛为同一条业务路径。保留已发布格式的只读迁入、旧身份映射及生产 schema 兼容入口。
 
 兼容只对照已发布给用户的版本（main，或已提审且会先上架的构建）。release 分支开发中的中间结构不做兼容和迁移，可直接修改；未发布的新结构（如小组件标识、共享快照字段）直接按最终形状写。检查时对照基线提交 diff 持久化与共享结构；设计文档讨论兼容时须注明基线版本。
 

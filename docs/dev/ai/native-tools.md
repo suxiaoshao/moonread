@@ -60,7 +60,6 @@ Swift 层提供独立于页面的 AIWebSearchInput、AIGenerateImageInput 与 AI
 - 失败沿用现有短错误与用户发送“继续”的方式，不增加自动重试、备用供应商、付费降级或恢复中心。
 - 工具结果和来源随正式消息保存；历史重新打开能读出附件，删除历史按现有资源所有权清理附件，不影响已应用的用户封面。
 
-
 ## 调研依据
 
 2026-10-04 阅读本机 Pi 扩展源码，未读取其凭证，也未进行真实服务调用：
@@ -70,4 +69,4 @@ Swift 层提供独立于页面的 AIWebSearchInput、AIGenerateImageInput 与 AI
 - pi-xai-oauth：extensions/xai/tools/custom-tools.ts 的 xai_generate_image 单独选择图片模型并按认证解析 route。插件实现不等于本机账户权限已经验证。
 - [OpenAI 生图工具](https://developers.openai.com/api/docs/guides/tools-image-generation)、[xAI 生图工具](https://docs.x.ai/developers/tools/image-generation)。官方 API 资料与订阅 backend 分别核对。
 
-既有服务证据见 [接入调研](../research/ai-integration-history.md)，产品长期规则见 [AI 产品设计](../design/ai.md)。
+既有服务证据见 [接入调研](../../history/ai-integration-history.md)，产品长期规则见 [AI 产品设计](../design/ai.md)。

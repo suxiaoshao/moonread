@@ -1,6 +1,6 @@
 # AI 内部分层与内容任务技术设计
 
-本页描述 AI 运行、存储、快捷任务与业务应用的边界。未完成范围见[AI 计划](../plans/ai.md)，真实供应商与真机验证见[验证记录](../engineering/verification.md)。
+本页描述 AI 运行、存储、快捷任务与业务应用的边界。未完成范围见[AI 计划](../../roadmap.md#ai-扩展候选)，真实供应商与真机验证见[验证记录](../engineering/verification.md)。
 
 ## 当前实现
 

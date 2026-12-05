@@ -25,7 +25,7 @@
 
 ### 共同动效参数
 
-`MotionTokens` 当前包含减少动态 100ms、工具 180ms、快捷内容/任务切换 200ms、搜索面板 240ms 和配色 180ms；工具位移 12pt。快捷内容进入 120ms、移除 80ms，无延迟。参考应用源码依据见[阅读器对照](../research/readers.md)；这些是本应用配置时长，不冒充实机逐帧测量。系统导航、sheet 和键盘转场由系统计时，不叠加固定延迟。
+`MotionTokens` 当前包含减少动态 100ms、工具 180ms、快捷内容/任务切换 200ms、搜索面板 240ms 和配色 180ms；工具位移 12pt。快捷内容进入 120ms、移除 80ms，无延迟。参考应用源码依据见[阅读器对照](../../history/readers.md)；这些是本应用配置时长，不冒充实机逐帧测量。系统导航、sheet 和键盘转场由系统计时，不叠加固定延迟。
 
 减弱动态优先级：`系统减弱动态 OR App 选择减少动效`。开启时移除旋转、缩放与大位移，必要的短淡变或直接状态切换保留；后台、离屏、无活动任务时停止持续动画。把动画挂在局部状态，避免导入轮询、时间/电量更新触发全页动画。[Apple Reduce Motion](https://developer.apple.com/documentation/swiftui/environmentvalues/accessibilityreducemotion)
 

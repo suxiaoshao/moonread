@@ -1,6 +1,6 @@
 # AI 接入的历史依据
 
-本页汇总 2026-10-03 至 10-16 的选型和审查记录；外部资料未因本次文档整理重新核验。依赖以锁文件为准，现行身份/模型/执行/显示契约见 [AI 架构](../ai/architecture.md)。历史可行不等于当前全部供应商、账号或设备验收通过。
+本页汇总 2026-10-03 至 10-16 的选型和审查记录；外部资料未因本次文档整理重新核验。依赖以锁文件为准，现行身份/模型/执行/显示契约见 [AI 架构](../dev/ai/architecture.md)。历史可行不等于当前全部供应商、账号或设备验收通过。
 
 ## 执行与目录的固定源码
 
@@ -36,7 +36,7 @@ SDK 源码来自 `build/AIDerivedData/SourcePackages/checkouts/swift-ai-sdk/Sour
 
 以下整理自 Grok 的只读源码回报，未在本次文档整理中逐项复核调用链，也未发真实目录请求、读取凭据或运行应用。固定来源为 [Pi e7a0df27](https://github.com/earendil-works/pi/tree/e7a0df27c09d11bf4161d3605246cbf57a129cb2) 与 [Zed 025d2a06](https://github.com/zed-industries/zed/tree/025d2a06ee7920777bf4947f11e46a1f52e62cbb)。上文 `200387122` 和 `generate-models.ts` 是旧版本依据，不作为这两个新快照的路径说明。
 
-**两者没有统一的“公开目录非空便跳过账户目录”或“所有供应商优先账户 /models”规则。** 按供应商和认证方式区分资料、可访问型号与元数据来源。月读的候选改进由 [#149](https://github.com/suxiaoshao/moonread/issues/149) 跟踪；研究不改变[当前模型目录契约](../ai/model-catalog.md)。
+**两者没有统一的“公开目录非空便跳过账户目录”或“所有供应商优先账户 /models”规则。** 按供应商和认证方式区分资料、可访问型号与元数据来源。月读的候选改进由 [#149](https://github.com/suxiaoshao/moonread/issues/149) 跟踪；研究不改变[当前模型目录契约](../dev/ai/model-catalog.md)。
 
 | 层次 / 通道 | Pi 固定快照 | Zed 固定快照 |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ SDK 源码来自 `build/AIDerivedData/SourcePackages/checkouts/swift-ai-sdk/Sour
 
 ## 选型与退出的路径
 
-- 早期调研曾推荐 SwiftStreamingMarkdown；正式界面已经采用 UITableView 块列表 + MarkdownView，旧建议不再是实施依据。技术选择和性能候选分别见[消息呈现](../ai/rendering.md)与[性能](../engineering/performance.md)。
+- 早期调研曾推荐 SwiftStreamingMarkdown；正式界面已经采用 UITableView 块列表 + MarkdownView，旧建议不再是实施依据。技术选择和性能候选分别见[消息呈现](../dev/ai/rendering.md)与[性能](../dev/engineering/performance.md)。
 - Pi 的供应商适配、工具边界、用量估算与压缩提供固定版本参照；月读复用 Swift AI SDK，不移植另一套 TypeScript Agent。Pi 自带自动重试与应用所选“普通网络失败不自动重试”不同，不将两者混写。
 - 2026-10-16 移除借用其他客户端身份的 Codex 设备码/私有网关路径，改官方 ChatGPT SIWC。此前成功的历史请求不证明新的官方登录、刷新或分发范围。
 - 同日不保留 GitHub Copilot OAuth 接入：OAuth 登录 GitHub 与官方支持第三方直接调用 Copilot 推理是不同问题。也不将历史文稿中“issue #19”当作当前仓库关联（当前编号是其他任务）。Kimi/Meta/xAI 保留 API Key，移除其订阅/设备码登录；OpenRouter 保留官方 PKCE。
@@ -62,6 +62,6 @@ SDK 源码来自 `build/AIDerivedData/SourcePackages/checkouts/swift-ai-sdk/Sour
 
 ## 证据边界
 
-2026-10-16 的模拟器 loopback 探针用合成 code 验证浏览器返回本机 listener，未访问真实认证或读取凭据；用户真机随后确认的登录/普通回答/账户目录范围见[验证历史](../engineering/verification-history.md)。旧 SDK 调研基线、临时探针与阶段测试数量不作为新增测试要求。
+2026-10-16 的模拟器 loopback 探针用合成 code 验证浏览器返回本机 listener，未访问真实认证或读取凭据；用户真机随后确认的登录/普通回答/账户目录范围见[验证历史](verification-history.md)。旧 SDK 调研基线、临时探针与阶段测试数量不作为新增测试要求。
 
 完整旧调研与实现审计保留在 Git 历史：[6dc282a 的 AI feasibility](https://github.com/suxiaoshao/moonread/blob/6dc282a/docs/dev/engineering/ai-feasibility.md)、[providers](https://github.com/suxiaoshao/moonread/blob/6dc282a/docs/dev/engineering/ai-providers.md)、[implementation audit](https://github.com/suxiaoshao/moonread/blob/6dc282a/docs/dev/engineering/ai-implementation-audit.md)。这些是有日期的证据，不是当前规范。

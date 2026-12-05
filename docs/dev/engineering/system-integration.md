@@ -81,6 +81,8 @@ Spotlight 另记 `contentFormatVersion`（当前 8）：提交字段、关键词
 
 ## 可用性与验收
 
+Spotlight 和小组件分别使用各自的设置项、范围与发布条件。设备本机展示以该系统入口的披露边界为准。
+
 最低 iOS/iPadOS 18，Widget target 同下限。普通 AppEntity/EntityQuery/OpenIntent、Controls 与传统 CSSearchableIndex 足够；不用 iOS 18.4 hideInSpotlight 作18.0开关，不依赖 iOS27 IndexedEntityQuery/allowedExecutionTargets。较新 supportedModes 等仅 availability 分支。API 可用性依据原方案的本机 SDK 核查，实现时再查锁定 SDK，不以新网页示例抬高下限。
 
 打开动作由主 App 执行；共享声明不得误初始化 AppDataService。Controls target 归属与 iOS18/当前系统实际打开进程需设备验收，不能用27-only执行目标修饰解决旧系统边界。Widget 不配置 CloudKit/iCloud Documents 权限，只加入已有 App Group，并走既有签名核验。

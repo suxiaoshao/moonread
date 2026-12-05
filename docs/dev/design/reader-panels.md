@@ -1,6 +1,6 @@
 # 阅读弹层与工具布局
 
-日期：2026-10-29。所有尺寸共用四列入口、阅读设置与实时预览、底部 sheet 和目录整理，配合[正文](../reader/reading.md)与[阅读工具](../reader/tools.md)。分期运行结果见[验证历史](../engineering/verification-history.md#阅读界面与性能)，方法及设备边界见[验证边界](../engineering/verification.md)。
+日期：2026-10-29。所有尺寸共用四列入口、阅读设置与实时预览、底部 sheet 和目录整理，配合[正文](../reader/reading.md)与[阅读工具](../reader/tools.md)。分期运行结果见[验证历史](../../history/verification-history.md#阅读界面与性能)，方法及设备边界见[验证边界](../engineering/verification.md)。
 
 小说详情按钮位于阅读页右上角，与返回按钮同一行并随工具显隐；“更多”第一行的“详情”是第二个入口。底部进度和快捷设置不放详情。原生导航和返回上下文见[小说详情](book-details.md#阅读弹层中的信息按钮)。
 
@@ -135,7 +135,7 @@ Apple 建议 sheet 聚焦当前任务，主界面同一时间只展示一个 she
 
 复用 Reader 作用域的 surface、input、ink、secondary、accent、separator、destructive；搜索和永久标注继续使用不同语义色。沿用 LayoutTokens 的间距和至少 44pt 触区，原生控件内部尺寸交给系统。拖拽条可见；×、勾号、删除图标有完整无障碍名称。
 
-验收包含浅色、深色与真实 iPhone 尺寸试排，不仅截展开/收起两张图，还检查切分类、改字号、拖面板、弹键盘、跳转恢复和来源页退出的连续画面。具体已测范围集中于验证记录。
+连续画面与操作的回归场景见[系统与界面验证](../../../.agents/skills/moonread-verification/references/system-ai-ui.md#单页画面语言与夹具)。实际覆盖见[验证记录](../engineering/verification.md)。
 
 - 四列工具等宽稳定，长英文与大字号可读可点击；内容溢出时允许滚动/展开，不压缩为不可辨识的小字。
 - 第一屏能直接调常用项；当前章节不占独立空行，目录/笔记有足够可见条目。

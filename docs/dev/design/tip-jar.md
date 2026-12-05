@@ -70,4 +70,4 @@
 
 只用 Apple 应用内购买，不加外部付款链接、订阅、付费功能、排行、支持者标记或主动提醒。付款由 Apple 处理，App 不维护购买历史。AI 主动发送的第三方数据边界单列在[隐私政策](../../site/content/privacy.md)，不把书和阅读记录的存储说明扩成所有功能离线。
 
-Swift 测试只保护本机付款状态和业务边界，不测试真实 StoreKit/账号；付款联调在明确授权的沙盒环境另验，不作为每 PR 单测依赖。历史 StoreKitTest 通过不证明当前真机沙盒或正式交易通过。
+历史 StoreKitTest 覆盖本机付款状态和业务边界。沙盒和实际交易另有验证边界，见[系统验证](../../../.agents/skills/moonread-verification/references/system-ai-ui.md#模型目录消息呈现与主题)。

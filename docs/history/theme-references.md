@@ -1,6 +1,6 @@
 # 主题与产品化参考
 
-研究日期：2026-09-27。本轮查阅本地 gpui-component 源码、Apple 官方材料和 iOS 开发者原文；未运行参考项目，也未据此更换 Moonread 技术栈。产品提案入口见[外观与产品化](../design/themes.md)。
+研究日期：2026-09-27。本轮查阅本地 gpui-component 源码、Apple 官方材料和 iOS 开发者原文；未运行参考项目，也未据此更换 Moonread 技术栈。产品提案入口见[外观与产品化](../dev/design/themes.md)。
 
 ## gpui-component：借鉴类型分工
 
@@ -49,7 +49,7 @@
 
 ## 纸张纹理调研的可复用结论（2026-10-24）
 
-2026-10-30 从本机调研压缩整理，未重新访问来源或运行参考 App。纯色主题、背景图片、纹理强度、屏幕亮度是不同能力，不能合并统计。月读自己的字段和强度规则仍以[主题设计](../design/themes.md)为准。
+2026-10-30 从本机调研压缩整理，未重新访问来源或运行参考 App。纯色主题、背景图片、纹理强度、屏幕亮度是不同能力，不能合并统计。月读自己的字段和强度规则仍以[主题设计](../dev/design/themes.md)为准。
 
 微信读书官方帮助只说明背景颜色/夜间模式；第三方脚本描述的纹理数量不能当成官方当前规格。[官方帮助](https://weread.qq.com/wrpage/app/help/detail/qReadingBgAndFront)。Legado 的历史公开源码/更新日志记录了背景文件和透明度，但不能推导当前安装包的数量或滑杆形态。[历史日志](https://github.com/TsaiYongChuan/legado/blob/main/app/src/main/assets/updateLog.md)。没有查到某个产品的纹理说明不等于产品不支持，电纸书前光档位也不等于纹理强度。
 

@@ -4,7 +4,6 @@
 
 本文及文本核心中的 `import` 指**正文准备**：解码、规范化并保存正文块。书架的“导入小说”另负责复制原始 TXT 到内置真实目录，随后复用本管线；用户授权的外部目录直接复用同一阅读管线。术语见[数据与来源](../data/README.md#先统一术语)。
 
-
 外部 TXT 分享由 Share Extension 先保存原字节到版本化 ShareInbox，主 App 在启动／前台自动复制进「我的书架」根，再复用本文的渐进正文准备。扩展不解码或规范化原文，也不改变 `normalization-v1` 身份；同名确认及取消清理见[分享接收](../data/README.md#txt-分享与默认打开)。
 
 ## 阅读体验
@@ -99,7 +98,7 @@ VT、FF、C0/C1 等已解码控制字符及零星 NUL 按原码点保留，不�
 
 ## 验证与边界
 
-原创编码样本见 `crates/moonread-core/tests/fixtures/encodings/corpus.json`，运行时生成原始字节，经直接/渐进导入核对编码、规范正文和 SHA；升级识别库须保持样本预期不变，旧简体 GB18030 的固定 SHA 另有回归。首屏先于 EOF 可读、导入期间查询/保存、暂停恢复、后段失败、去重与窗口交接已有回归，分期结果见[验证历史](../engineering/verification-history.md#阅读界面与性能)。用户最长小说、旧系统、第三方文件提供方仍有未覆盖场景，见[验证边界](../engineering/verification.md)。
+原创编码样本见 `crates/moonread-core/tests/fixtures/encodings/corpus.json`，样本保护已支持编码、规范正文和 SHA，旧简体 GB18030 的固定 SHA 有独立回归。依赖升级的复验方式见[编码验证](../../../.agents/skills/moonread-verification/references/reading-performance.md#编码与正文身份)。首屏先于 EOF 可读、导入期间查询/保存、暂停恢复、后段失败、去重与窗口交接已有回归，分期结果见[验证历史](../../history/verification-history.md#阅读界面与性能)。用户最长小说、旧系统、第三方文件提供方仍有未覆盖场景，见[验证边界](../engineering/verification.md)。
 
 目录、搜索、书签和批注已经接入已提交正文，按[阅读工具](tools.md)处理部分内容与正式版本映射；主题选择器与 AI 阅读工具均已接入；CKSyncEngine 阅读数据同步已接入，跨设备交付仍待验证。
 

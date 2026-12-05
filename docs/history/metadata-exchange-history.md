@@ -1,6 +1,6 @@
 # 元数据交换格式历史调研
 
-调查日期：2026-10-21；2026-10-30 从本机调研稿提炼。原稿提出的 `.moonread-metadata`、JSON `books[]`、CSV/OPF 适配器及具体字段只是当时建议，未确认为产品格式；本页不冻结 schema、不重启旧实施方案。当前身份与备份合同以[数据](../data/README.md)及[备份](../data/backup-and-cleanup.md)为准。
+调查日期：2026-10-21；2026-10-30 从本机调研稿提炼。原稿提出的 `.moonread-metadata`、JSON `books[]`、CSV/OPF 适配器及具体字段只是当时建议，未确认为产品格式；本页不冻结 schema、不重启旧实施方案。当前身份与备份合同以[数据](../dev/data/README.md)及[备份](../dev/data/backup-and-cleanup.md)为准。
 
 ## 保留的格式取舍
 
