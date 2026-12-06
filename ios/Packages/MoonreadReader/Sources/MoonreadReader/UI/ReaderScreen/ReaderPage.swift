@@ -803,7 +803,9 @@ public struct ReaderPage: View {
                     guard !nativeHost.dismissing else { return }
                     sendTool(expanded ? .expand : .collapse, from: context)
                 }), compactHeight: $dockHeight, canExpand: snapshot.canExpand,
-            listeningPage: listeningPage, isPlaybackActive: { listening?.active == true },
+            listeningPage: listeningPage,
+            standalonePlayback: snapshot.compact == .listening && showsPlayback && !showsFooterTools && snapshot.taskID == nil,
+            isPlaybackActive: { listening?.active == true },
             currentListeningTransition: currentListeningTransition,
             completeListeningStart: { toolSession.completeListeningStart($0) },
             input: nativeHost.input(for: render.context), dismissing: nativeHost.dismissing, taskID: snapshot.taskID,

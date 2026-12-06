@@ -362,9 +362,9 @@ struct ReaderListeningCompact<PositionActions: View>: View {
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .subheadline) private var statusWidth = 110.0
-    @State private var stacksControls = false
     // The floating compact sheet can scale its content below its layout size.
-    private let controlSize = LayoutTokens.hit + LayoutTokens.compact
+    @ScaledMetric(relativeTo: .body) private var controlSize = LayoutTokens.hit + LayoutTokens.compact
+    @State private var stacksControls = false
     var body: some View {
         let playback = frozen ?? ReaderListeningCompactState(session)
         VStack(alignment: .leading, spacing: LayoutTokens.compact) {
@@ -377,14 +377,23 @@ struct ReaderListeningCompact<PositionActions: View>: View {
     }
     private func controls(_ playback: ReaderListeningCompactState) -> some View {
         let stacked = stacksControls || dynamicTypeSize.isAccessibilitySize
-        let layout =
-            stacked
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: LayoutTokens.compact))
-            : AnyLayout(HStackLayout(spacing: LayoutTokens.compact))
-        let minimumWidth = statusWidth + 4 * controlSize + 4 * LayoutTokens.compact
-        return layout {
-            status(playback)
-            playbackControls(playback, stacked: stacked)
+        let minimumWidth = statusWidth + 4 * controlSize
+        return Group {
+            if stacked {
+                VStack(spacing: LayoutTokens.compact) {
+                    HStack(spacing: 0) {
+                        status(playback)
+                        stopButton
+                    }
+                    playbackControls(playback)
+                }
+            } else {
+                HStack(spacing: 0) {
+                    status(playback)
+                    playbackControls(playback)
+                    stopButton
+                }
+            }
         }
         .frame(maxWidth: .infinity)
         .onGeometryChange(for: Bool.self) {
@@ -393,46 +402,75 @@ struct ReaderListeningCompact<PositionActions: View>: View {
             stacksControls = $0
         }
         .foregroundStyle(Color(uiColor: theme.ink))
+        .accessibilityElement(children: .contain)
     }
 
     private func status(_ playback: ReaderListeningCompactState) -> some View {
-        Button(action: expand) {
-            HStack(spacing: LayoutTokens.compact) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(playback.preparing ? "正在准备听书" : playback.running ? "正在朗读" : "已暂停")
+        let state: LocalizedStringKey = playback.preparing ? "正在准备听书" : playback.running ? "正在朗读" : "已暂停"
+        let hasChapter = !playback.chapter.isEmpty
+        let stateLabel = HStack(spacing: 4) {
+            if playback.preparing { ProgressView().controlSize(.mini).accessibilityHidden(true) }
+            Text(state)
+        }
+        return Button(action: expand) {
+            VStack(alignment: .leading, spacing: 3) {
+                if hasChapter {
+                    Text(verbatim: playback.chapter)
                         .font(.subheadline.weight(.semibold))
-                        .fixedSize(horizontal: false, vertical: true)
-                    if !playback.chapter.isEmpty {
-                        Text(playback.chapter).font(.caption).foregroundStyle(Color(uiColor: theme.secondary)).lineLimit(1)
-                    }
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+                    stateLabel.font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
+                } else {
+                    stateLabel.font(.subheadline.weight(.semibold))
                 }
-                if playback.preparing { ProgressView() }
             }
             .frame(maxWidth: .infinity, minHeight: controlSize, alignment: .leading).contentShape(.rect)
-        }.buttonStyle(.plain).accessibilityLabel("展开听书控制")
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(hasChapter ? Text(verbatim: playback.chapter) : Text(state))
+        .accessibilityValue(hasChapter ? Text(state) : Text(verbatim: ""))
+        .accessibilityHint("展开听书控制")
+        .accessibilitySortPriority(2)
     }
 
-    private func playbackControls(_ playback: ReaderListeningCompactState, stacked: Bool) -> some View {
-        HStack(spacing: stacked ? 0 : LayoutTokens.compact) {
+    private func playbackControls(_ playback: ReaderListeningCompactState) -> some View {
+        HStack(spacing: 0) {
             skipButton("上一句", symbol: "backward.end.fill", direction: .backward, enabled: playback.canSkipBackward)
             Button {
                 if playback.running { pause() } else { resume() }
             } label: {
-                controlLabel(playback.running ? "暂停" : "继续", symbol: playback.running ? "pause.fill" : "play.fill")
+                controlLabel(playback.running ? "暂停" : "继续", symbol: playback.running ? "pause.fill" : "play.fill", font: .title2)
             }.accessibilityIdentifier("compactListeningPlayback")
             skipButton("下一句", symbol: "forward.end.fill", direction: .forward, enabled: playback.canSkipForward)
-            Button(role: closeRole, action: stop) { controlLabel("结束听书", symbol: "xmark") }
-                .tint(Color(uiColor: theme.ink)).accessibilityIdentifier("stopListening")
         }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .contain)
+        .accessibilitySortPriority(1)
     }
 
-    private var closeRole: ButtonRole? {
-        if #available(iOS 26.0, *) { return .close }
-        return nil
+    private var stopButton: some View {
+        Group {
+            if #available(iOS 26.0, *) {
+                Button(role: .close, action: stop) {
+                    Image(systemName: "xmark").font(.body.weight(.semibold))
+                }
+                .buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large)
+                .frame(width: controlSize, height: controlSize)
+            } else {
+                Button(action: stop) {
+                    controlLabel("结束听书", symbol: "xmark.circle.fill", font: .title2)
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(Color(uiColor: theme.secondary))
+                }.buttonStyle(.plain)
+            }
+        }
+        .tint(Color(uiColor: theme.ink))
+        .padding(.trailing, -11)
+        .accessibilityLabel("结束听书")
+        .accessibilityIdentifier("stopListening")
     }
 
-    private func controlLabel(_ title: LocalizedStringKey, symbol: String) -> some View {
-        Label(title, systemImage: symbol).labelStyle(.iconOnly)
+    private func controlLabel(_ title: LocalizedStringKey, symbol: String, font: Font) -> some View {
+        Label(title, systemImage: symbol).labelStyle(.iconOnly).font(font)
             .frame(width: controlSize, height: controlSize).contentShape(.rect)
     }
 
@@ -440,7 +478,7 @@ struct ReaderListeningCompact<PositionActions: View>: View {
         Button {
             skip(direction)
         } label: {
-            controlLabel(title, symbol: symbol)
+            controlLabel(title, symbol: symbol, font: .body)
         }
         .disabled(!enabled)
         .accessibilityIdentifier(direction == .backward ? "listeningPreviousSentence" : "listeningNextSentence")

@@ -10,6 +10,7 @@ struct ReaderBottomPanel<Compact: View, Footer: View, Details: View, TaskContent
     @Binding var compactHeight: CGFloat
     let canExpand: Bool
     let listeningPage: ReaderListeningVisit?
+    let standalonePlayback: Bool
     let isPlaybackActive: () -> Bool
     let currentListeningTransition: () -> ReaderListeningPanelTransition?
     let completeListeningStart: (UUID) -> Void
@@ -56,6 +57,17 @@ struct ReaderBottomPanel<Compact: View, Footer: View, Details: View, TaskContent
         if case .stopping = listeningTransition { return true }
         return false
     }
+
+    private var usesPlaybackGlass: Bool {
+        if #available(iOS 26.0, *) {
+            // Use the same native handoff that swaps the compact and expanded faces.
+            let showsStart = listeningStart.map { $0 != revealedStart } ?? false
+            return standalonePlayback && !showsStart && listeningDetailsVisible != true
+        }
+        return false
+    }
+
+    private var panelSurface: Color { usesPlaybackGlass ? .clear : Color(uiColor: theme.surface) }
 
     var body: some View {
         GeometryReader { geometry in
@@ -108,8 +120,14 @@ struct ReaderBottomPanel<Compact: View, Footer: View, Details: View, TaskContent
                 if canExpand, expanded != large { expanded = large }
             }.allowsHitTesting(false).accessibilityHidden(true)
         )
-        .background { Color(uiColor: theme.surface).ignoresSafeArea() }
-        .presentationBackground(Color(uiColor: theme.surface))
+        .background { panelSurface.ignoresSafeArea() }
+        .presentationBackground {
+            if #available(iOS 26.0, *), usesPlaybackGlass {
+                Color.clear.glassEffect(.regular, in: .rect).ignoresSafeArea()
+            } else {
+                Color(uiColor: theme.surface).ignoresSafeArea()
+            }
+        }
         .onPreferenceChange(ReaderPanelSize.self, perform: updateMeasurement)
         .onChange(of: wantsExpanded, initial: true) { _, expanded in setExpanded(expanded) }
         .onChange(of: showsAnnotations) { _, showing in if !showing { annotationHeight = nil } }
@@ -243,7 +261,7 @@ struct ReaderBottomPanel<Compact: View, Footer: View, Details: View, TaskContent
         .safeAreaInset(edge: .bottom, spacing: 0) {
             footer(keepsStartControls)
                 .frame(maxWidth: .infinity).frame(height: footerHeight)
-                .background(Color(uiColor: theme.surface))
+                .background(panelSurface)
         }
         .clipped()
     }
