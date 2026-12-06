@@ -25,7 +25,7 @@
         }
       }
     },
-    "你之前添加过这些书架": {
+    "你之前添加过这些书架" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
@@ -43,7 +43,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bookshelves you added before"
+            "value": "Shelves you added before"
           }
         }
       }
@@ -94,7 +94,7 @@
         }
       }
     },
-    "建立索引以恢复整个书架": {
+    "建立索引以恢复整个书架" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
@@ -112,7 +112,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Build an index to restore this bookshelf"
+            "value": "Build an index to restore this shelf"
           }
         }
       }

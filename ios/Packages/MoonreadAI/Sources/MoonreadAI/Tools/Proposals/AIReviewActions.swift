@@ -141,7 +141,7 @@ extension AIProposalRegistry {
                     }
                     try await host.saveMetadata(base, edited)
                     liveMetadata[value.id] = edited.normalizedForSaving
-                    feedback[value.id] = String(localized: "资料已更新")
+                    feedback[value.id] = String(localized: "小说信息已更新")
                     await refreshLive(value.id)
                 } catch { lastErrors[value.id] = AIRequestError.message(error) }
             }

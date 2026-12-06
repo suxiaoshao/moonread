@@ -58,7 +58,7 @@ public struct AISettingsPage<Defaults: View>: View {
                     if let error {
                         Label(error, systemImage: "exclamationmark.circle").foregroundStyle(Color(uiColor: theme.destructive))
                     }
-                    Text("登录、模型发现和公共模型目录刷新只用于连接与能力信息，不发送小说或聊天内容。内容共享会在发送前另行询问。")
+                    Text("登录、模型发现和公共模型目录刷新只用于连接与能力信息，不发送小说或对话内容。内容共享会在发送前另行询问。")
                 }.foregroundStyle(Color(uiColor: theme.secondary))
             }.listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))
         }.themedPage().navigationTitle("AI 助手")

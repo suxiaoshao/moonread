@@ -26,7 +26,7 @@ final class LibraryQueryRulesTests: XCTestCase {
             String(localized: "\(Int64(1)) 项需要处理", table: "DataManagement", bundle: english, locale: locale), "1 item needs attention")
         XCTAssertEqual(
             String(localized: "包含 \(Int64(1)) 本小说的阅读数据，其中 \(Int64(1)) 本在书架上", table: "DataManagement", bundle: english, locale: locale),
-            "Reading data for 1 book; 1 on your bookshelf.")
+            "Reading data for 1 book; 1 on shelves.")
         XCTAssertEqual(
             String(localized: "已清理 \(Int64(1)) 本缓存，保留 \(Int64(2)) 本", table: "DataManagement", bundle: english, locale: locale),
             "Cleared cache for 1 book; kept 2")

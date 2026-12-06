@@ -43,8 +43,8 @@
     "已取消，已清理 %@。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Cancelled. Cleared %@."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"已取消，已清理 %@。"}}}},
     "正在统计占用": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Measuring storage"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"正在統計用量"}}}},
     "将清理%@，约 %@。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"This will clear %1$@, about %2$@."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"將清理%1$@，約 %2$@。"}}}},
-    "再次阅读需要原文件。进度、书签、批注和统计会保留。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"You’ll need the original file to read again. Progress, bookmarks, annotations, and statistics are kept."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"再次閱讀需要原始檔案。進度、書籤、批註和統計都會保留。"}}}},
-    "将保存进度并关闭%@。听书和自动阅读也会停止。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Progress will be saved and %@ will close. Listening and auto-reading will stop."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"將儲存進度並關閉%@。聽書和自動閱讀也會停止。"}}}},
+    "再次阅读需要原文件。进度、书签、标注与批注、统计会保留。" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"You’ll need the original file to read again. Progress, bookmarks, highlights, notes, and statistics are kept."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"再次閱讀需要原始檔案。進度、書籤、標註與批註、統計都會保留。"}}}},
+    "将保存进度并关闭%@。听书和自动阅读也会停止。" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Progress will be saved and %@ will close. Read Aloud and auto-reading will stop."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"將儲存進度並關閉%@。聽書和自動閱讀也會停止。"}}}},
     "关闭阅读页并清理？": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Close Reading Pages and Clear?"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"關閉閱讀頁面並清理？"}}}},
     "清理所选项目？": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Clear Selected Items?"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"清理所選項目？"}}}},
     "清理": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Clear"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"清理"}}}},
@@ -66,5 +66,5 @@
     "整理当前账户的阅读数据库？": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Optimize the Current Reading Database?"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"整理目前帳戶的閱讀資料庫？"}}}},
     "整理": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Optimize"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"整理"}}}},
     "将清除 %lld 个未使用的封面。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Unused covers to remove: %lld."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"將清除 %lld 個未使用的封面。"}}}},
-    "将收回空闲空间。进度、批注和正在使用的封面会保留。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Unused space will be reclaimed. Progress, notes, and covers in use will be kept."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"將收回空閒空間。進度、批註和正在使用的封面會保留。"}}}}
+    "将收回空闲空间。进度、标注与批注和正在使用的封面会保留。" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Unused space will be reclaimed. Progress, highlights, notes, and covers in use will be kept."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"將收回空閒空間。進度、標註與批註和正在使用的封面會保留。"}}}}
 },"version":"1.0"}

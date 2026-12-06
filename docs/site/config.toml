@@ -42,8 +42,8 @@ privacy_desc = "月读处理哪些数据、发给谁，以及你能怎么控制�
 support_desc = "导入与阅读、iCloud、AI、打赏，以及如何反馈问题。"
 
 [languages.en.translations]
-metadata = "Metadata format"
-metadata_desc = "Export, edit and import book metadata with stable text identities, a schema and an agent skill."
+metadata = "Book information format"
+metadata_desc = "Export, edit and import book information with stable text identities, a schema and an agent skill."
 privacy = "Privacy"
 privacy_short = "Privacy"
 features = "Features"

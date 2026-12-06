@@ -127,7 +127,7 @@ public struct SettingsHome<Detail: View, DebugOrigin: View, AdditionalSections: 
                     Text("AI 助手")
                 } footer: {
                     if values.aiRegionMessage == nil {
-                        Text("关闭后隐藏所有 AI 功能，已有连接、会话和数据共享许可保留。")
+                        Text("关闭后隐藏所有 AI 功能，已有连接、对话和数据共享许可保留。")
                             .padding(.bottom, 16)
                     }
                 }.listRowBackground(sizeClass == .regular ? nil : Color(uiColor: theme.surface)).listRowSeparatorTint(

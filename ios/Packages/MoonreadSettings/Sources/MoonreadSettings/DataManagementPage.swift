@@ -39,7 +39,7 @@ public struct DataManagementPage<Metadata: View, Backup: View, Issues: View, Rec
                         Image(systemName: "externaldrive")
                     }.font(.headline)
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("备份进度、书签、笔记等阅读数据，与小说信息分开。", tableName: "MetadataExchange").font(.subheadline).foregroundStyle(
+                        Text("备份进度、书签、标注与批注等阅读数据，与小说信息分开。", tableName: "MetadataExchange").font(.subheadline).foregroundStyle(
                             Color(uiColor: theme.secondary))
                         backup()
                         if let message { Text(verbatim: message).font(.footnote).accessibilityIdentifier("readingDataResult") }

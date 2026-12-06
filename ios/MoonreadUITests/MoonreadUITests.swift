@@ -504,10 +504,10 @@ import XCTest
         waitUntil { (editor.value as? String)?.contains("合成批注") == true }
         app.buttons["saveNote"].tap()
         XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
-        list("笔记")
+        list("标注与批注")
         let saved = ready(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'noteRow-'")).firstMatch)
         XCTAssertTrue(saved.label.contains("合成批注"))
-        ready(app.buttons["选择标注与笔记"]).tap()
+        ready(app.buttons["选择标注与批注"]).tap()
         let row = ready(app.cells.containing(NSPredicate(format: "identifier BEGINSWITH 'noteRow-'")).firstMatch)
         XCTAssertFalse(app.buttons["分享"].isEnabled)
         XCTAssertFalse(app.buttons["删除"].isEnabled)
@@ -579,8 +579,8 @@ import XCTest
         editor.typeText("不要保存")
         app.buttons["closeNote"].tap()
         XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
-        list("笔记")
-        ready(app.staticTexts["暂无笔记"])
+        list("标注与批注")
+        ready(app.staticTexts["暂无标注与批注"])
     }
 
     func testU23ReturnToSpeechKeepsFooterInteractive() {

@@ -154,11 +154,11 @@ struct StatisticsView: View {
                 if ai.availability.isAvailable {
                     ForEach([AIQuickTaskRequest.Family.metadata, .cover], id: \.self) { family in
                         if let request = bookRequest(family) {
-                            Button(family == .metadata ? "完善资料" : "封面…", systemImage: family == .metadata ? "sparkles" : "photo") {
+                            Button(family == .metadata ? "完善小说信息" : "封面…", systemImage: family == .metadata ? "sparkles" : "photo") {
                                 aiRequest = request
                             }
                             if let runtime = ai.runtime, let task = request.task(runtime) {
-                                Button(family == .metadata ? "移除资料任务" : "移除封面任务", systemImage: "trash", role: .destructive) {
+                                Button(family == .metadata ? "移除小说信息任务" : "移除封面任务", systemImage: "trash", role: .destructive) {
                                     removingTask = task
                                 }.disabled(task.deleting)
                             }
@@ -223,7 +223,7 @@ struct StatisticsView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text("文件信息").font(.headline)
                 VStack(spacing: 12) {
-                    detailFact("书架", value: entry.shelfName)
+                    detailFact("shelf.label", value: entry.shelfName)
                     detailFact("路径", value: entry.relativePath)
                     detailFact("文件大小", value: ByteCountFormatter.string(fromByteCount: Int64(entry.size), countStyle: .file))
                     if let count = information.details?.wordCount, count > 0 {

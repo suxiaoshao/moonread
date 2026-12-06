@@ -196,7 +196,7 @@ struct AIToolResultDetails {
                 }
                 if let index, (0..<5).contains(index) {
                     let number = index + 1
-                    if code == "not_found" { return String(localized: "书库中找不到书单的第 \(number) 项。") }
+                    if code == "not_found" { return String(localized: "书架中找不到书单的第 \(number) 项。") }
                     if code == "invalid_argument" { return String(localized: "书单的第 \(number) 项不是有效的小说。") }
                 }
                 if code == "invalid_argument" { return String(localized: "书单须包含 1–5 个不同的书目引用。") }
@@ -307,8 +307,8 @@ struct AIToolResultDetails {
                 let type =
                     switch field("kind") {
                     case "bookmark": String(localized: "书签")
-                    case "annotation": String(localized: "批注")
-                    default: String(localized: "书签与批注")
+                    case "annotation": String(localized: "标注与批注")
+                    default: String(localized: "书签、标注与批注")
                     }
                 put("kind", String(localized: "类型"), type)
                 query()
@@ -398,7 +398,7 @@ struct AIToolResultDetails {
         switch input["field"]?.string {
         case "tag": String(localized: "标签")
         case "author": String(localized: "作者")
-        case "shelf": String(localized: "书架")
+        case "shelf": String(localized: "shelf.label")
         default: nil
         }
     }
@@ -541,7 +541,7 @@ struct AIToolResultDetails {
         let chapters = value.chapterCount.map { String(localized: "\($0) 章") }
         let progress = value.progress.map { ($0.percent / 100).formatted(.percent.precision(.fractionLength(0...1))) }
         add(
-            ["book"], String(localized: "书籍资料"),
+            ["book"], String(localized: "小说信息"),
             [
                 .init(key: ["title"], text: value.title),
                 .fact("author", String(localized: "作者"), value.author),
@@ -654,16 +654,16 @@ struct AIToolResultDetails {
                 ?? joined(
                     [
                         bookmarks > 0 ? String(localized: "\(bookmarks) 个书签") : nil,
-                        annotations > 0 ? String(localized: "\(annotations) 条批注") : nil,
+                        annotations > 0 ? String(localized: "\(annotations) 条标注与批注") : nil,
                     ], separator: String(localized: "、"))
             empty = value.items.isEmpty
-            add(["marks"], String(localized: "书签与批注"), value.items.map(markRow))
+            add(["marks"], String(localized: "书签、标注与批注"), value.items.map(markRow))
         } else if let mark = list?.items.first ?? decode(AIMarkResult.self) {
             let variants = mark.variants ?? []
             let note = mark.noteText ?? mark.note
             fact =
                 variants.isEmpty
-                ? (Self.snippet(note) ?? Self.snippet(mark.excerpt) ?? markKind(mark)) : String(localized: "\(variants.count) 个批注版本")
+                ? (Self.snippet(note) ?? Self.snippet(mark.excerpt) ?? markKind(mark)) : String(localized: "\(variants.count) 个标注与批注版本")
             let type = Row.fact("kind", String(localized: "类型"), markKind(mark))
             if let note, !note.isEmpty {
                 let excerpt = mark.noteTruncated == true || hasUnreturnedPage
@@ -680,7 +680,7 @@ struct AIToolResultDetails {
                 add(["location"], String(localized: "位置"), [markRow(mark)])
             }
             add(
-                ["variants"], String(localized: "批注版本"),
+                ["variants"], String(localized: "标注与批注版本"),
                 variants.enumerated().map { index, variant in
                     Row(key: ["variant", variant.variantRef], text: variant.noteSnippet, label: String(localized: "版本 \(index + 1)"))
                 })
@@ -907,7 +907,7 @@ struct AIToolResultDetails {
             var fields = changes.compactMap { $0?.label }
             if value.rename != nil { fields.append(String(localized: "文件名")) }
             if let fields = list(fields) { fact = String(localized: "建议修改\(fields)") }
-            add(["metadata"], String(localized: "资料变更"), changes)
+            add(["metadata"], String(localized: "小说信息变更"), changes)
             if let rename = value.rename, let target = try? rename.filename(stem: rename.name) {
                 add(
                     ["rename"], String(localized: "文件名变更"),
@@ -958,7 +958,7 @@ struct AIToolResultDetails {
             switch value.kind {
             case "folder": String(localized: "文件夹")
             case "file": String(localized: "文件")
-            case "shelf": String(localized: "书架")
+            case "shelf": String(localized: "shelf.label")
             default: nil
             }
         let children = value.kind == "folder" || value.kind == "shelf" ? value.childBookCount.map { String(localized: "\($0) 本小说") } : nil
@@ -979,15 +979,22 @@ struct AIToolResultDetails {
 
     private func markKind(_ value: AIMarkResult) -> String? {
         switch value.kind {
-        case "bookmark": String(localized: "书签")
-        case "annotation": String(localized: "批注")
-        default: nil
+        case "bookmark":
+            return String(localized: "书签")
+        case "annotation":
+            guard value.hasConflict != true, let note = value.noteText ?? value.note else {
+                return String(localized: "标注与批注")
+            }
+            if !note.isEmpty { return String(localized: "批注") }
+            return value.noteTruncated == true ? String(localized: "标注与批注") : String(localized: "标注")
+        default:
+            return nil
         }
     }
 
     private func markRow(_ value: AIMarkResult) -> Row {
         let subtitle = joined([value.createdAt.map { displayDate($0) }, value.hasConflict == true ? String(localized: "有多个版本") : nil])
-        let title = markKind(value) ?? String(localized: "标注")
+        let title = markKind(value) ?? String(localized: "标注与批注")
         let note = (value.noteText ?? value.note).map { value.noteTruncated == true && !$0.isEmpty ? abbreviatedText($0) : $0 }
         let excerpt = value.excerpt.map { value.excerptTruncated == true && !$0.isEmpty ? abbreviatedText($0) : $0 }
         return .init(

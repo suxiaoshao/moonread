@@ -108,7 +108,7 @@ public struct ReaderAnnotationWindow: Sendable {
 }
 public struct UserDataConflict: LocalizedError {
     public let candidates: [AnnotationCandidate]
-    public var errorDescription: String? { String(localized: "这条批注存在并发修改，请在编辑页处理。") }
+    public var errorDescription: String? { String(localized: "这条记录有多个修改版本，请在编辑页处理。") }
 
     public init(candidates: [AnnotationCandidate]) {
         self.candidates = candidates

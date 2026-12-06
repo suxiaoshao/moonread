@@ -74,7 +74,7 @@ public struct AIBookListCard: View {
         } status: {
             Group {
                 if missing {
-                    Text("书库中已没有这本书")
+                    Text("书架中已没有这本书")
                 } else {
                     Text(verbatim: ReadingProgressLabel.text(needsDownload: item.needsDownload, fraction: item.progress)).lineLimit(1)
                 }

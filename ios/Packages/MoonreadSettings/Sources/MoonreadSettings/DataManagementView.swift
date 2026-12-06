@@ -278,7 +278,7 @@ public struct ReadingDataDeletionPrompt: ViewModifier {
             }
             Button("取消", role: .cancel) { model.deleting = nil }
         } message: {
-            Text("将移除进度、书签、批注、人工目录、小说信息、封面和统计，并尝试清理正文缓存。小说文件不变，阅读时长从统计扣除；可能失去离线缓存，无法在 App 内撤销。已有备份仍可恢复。", tableName: "DataManagement")
+            Text("将移除进度、书签、人工目录、小说信息、封面和统计，删除标注与批注，并尝试清理正文缓存。小说文件不变，阅读时长从统计扣除；可能失去离线缓存，无法在 App 内撤销。已有备份仍可恢复。", tableName: "DataManagement")
             Text("开启同步时，对已同步对象的删除将由 iCloud 传播；新数据保留。同步关闭时仅本机生效，不承诺追溯删除未同步记录。", tableName: "DataManagement")
         }
     }
@@ -606,7 +606,7 @@ extension BackupDataKind {
         switch self {
         case .progress: String(localized: "阅读进度", table: "DataManagement")
         case .bookmark: String(localized: "书签", table: "DataManagement")
-        case .annotation: String(localized: "批注", table: "DataManagement")
+        case .annotation: String(localized: "标注与批注", table: "DataManagement")
         case .metadata: String(localized: "小说信息", table: "DataManagement")
         case .chapter: String(localized: "人工目录", table: "DataManagement")
         case .history: String(localized: "阅读时长", table: "DataManagement")

@@ -15,11 +15,11 @@ import SwiftUI
 
         var title: LocalizedStringKey {
             switch self {
-            case .idle: "导入信息"
-            case .receiving: "正在接收资料"
+            case .idle: "导入小说信息"
+            case .receiving: "正在接收小说信息"
             case .preparing: "正在准备预览"
             case .review: "等待确认"
-            case .saving: "正在保存资料"
+            case .saving: "正在保存小说信息"
             case .renaming: "正在整理文件名"
             case .completed: "导入已完成"
             case .stopped: "导入已停止"
@@ -354,15 +354,15 @@ import SwiftUI
         if writeCount > 0 {
             details.append(
                 rename > 0
-                    ? String(localized: "保存 \(writeCount) 本资料，另将 \(rename) 个文件改名。", table: "MetadataExchange")
-                    : String(localized: "保存 \(writeCount) 本资料。", table: "MetadataExchange"))
+                    ? String(localized: "保存 \(writeCount) 本小说信息，另将 \(rename) 个文件改名。", table: "MetadataExchange")
+                    : String(localized: "保存 \(writeCount) 本小说信息。", table: "MetadataExchange"))
         } else {
             details.append(String(localized: "改名 \(rename) 个文件。", table: "MetadataExchange"))
         }
         if clear > 0 { details.append(String(localized: "清空 \(clear) 个字段。", table: "MetadataExchange")) }
         if removed > 0 { details.append(String(localized: "移除 \(removed) 个标签。", table: "MetadataExchange")) }
         if writeCount > 0 {
-            details.append(String(localized: "已保存的资料不会因停止或后续失败撤回。", table: "MetadataExchange"))
+            details.append(String(localized: "已保存的小说信息不会因停止或后续失败撤回。", table: "MetadataExchange"))
         } else {
             details.append(String(localized: "已完成的改名不会因停止或后续失败撤回。", table: "MetadataExchange"))
         }
@@ -523,7 +523,7 @@ import SwiftUI
             systemExecution.begin(
                 kind: "metadata-import",
                 title: String(localized: "导入小说信息", table: "MetadataExchange"),
-                subtitle: String(localized: "正在处理已选择的资料", table: "MetadataExchange"),
+                subtitle: String(localized: "正在处理已选择的小说信息", table: "MetadataExchange"),
                 canAttach: { [weak self] in self?.cancellationRequested == false },
                 didAttach: { [weak self] in self?.publishSystemProgress() },
                 didExpire: { [weak self] reason in
@@ -569,7 +569,7 @@ import SwiftUI
                 let subtitle: String
                 switch preparation {
                 case .readingPackage:
-                    subtitle = String(localized: "正在读取资料包", table: "MetadataExchange")
+                    subtitle = String(localized: "正在读取小说信息包", table: "MetadataExchange")
                 case .matchingBooks(let count):
                     subtitle = String(localized: "正在匹配 \(count) 本书", table: "MetadataExchange")
                 case .preparingBooks(let done, let count):
@@ -579,7 +579,7 @@ import SwiftUI
                 case nil:
                     subtitle =
                         phase == .receiving
-                        ? String(localized: "接收资料包", table: "MetadataExchange")
+                        ? String(localized: "接收小说信息包", table: "MetadataExchange")
                         : String(localized: "准备预览", table: "MetadataExchange")
                 }
                 task.updateTitle(task.title, subtitle: subtitle)

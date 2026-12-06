@@ -30,7 +30,7 @@ struct ReaderAnnotationDetails: View {
                                     }
                                 }
                             } else {
-                                ContentUnavailableView("暂无笔记", systemImage: "note.text")
+                                ContentUnavailableView("暂无标注与批注", systemImage: "note.text")
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -64,7 +64,7 @@ struct ReaderAnnotationDetails: View {
     }
 
     private func title(for marks: [ReaderMark]) -> Text {
-        if marks.count > 1 { return Text("此处的批注（\(marks.count)）") }
+        if marks.count > 1 { return Text("此处的标注与批注（\(marks.count)）") }
         if marks.first?.note.isEmpty == true { return Text("标注") }
         return Text("批注")
     }
@@ -97,7 +97,7 @@ struct ReaderAnnotationDetails: View {
                         deleting = false
                     }
                 } label: {
-                    Label("移除批注", systemImage: "trash")
+                    Label(mark.note.isEmpty ? "删除标注" : "删除批注", systemImage: "trash")
                 }
                 .foregroundStyle(Color(uiColor: theme.destructive))
             }

@@ -7,7 +7,7 @@ public enum AITaskKind: Codable, Hashable, Sendable {
     case metadata, cover(mode: AICoverMode), organization, statistics
     public var purpose: String {
         switch self {
-        case .metadata: String(localized: "完善资料")
+        case .metadata: String(localized: "完善小说信息")
         case .cover(.find): String(localized: "查找封面")
         case .cover(.generate): String(localized: "生成封面")
         case .organization: String(localized: "整理")

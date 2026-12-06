@@ -1,18 +1,18 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
-  "需要重新连接书架": {
+  "需要重新连接书架" : {
     "localizations": {
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Reconnect the bookshelf"
+          "value": "Reconnect the shelf"
         }
       },
       "zh-Hant": {
         "stringUnit": {
           "state": "translated",
-          "value": "需要重新連接書架"
+          "value": "需要重新連結書架"
         }
       },
       "zh-Hans": {
@@ -45,7 +45,7 @@
       }
     }
   },
-    "打开一本书后，即可在这里继续。": {
+  "打开一本书后，即可在这里继续。": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -67,51 +67,51 @@
         }
       }
     },
-    "找不到这本书的原文件，请在书架管理中重新连接来源。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The original file is unavailable. Reconnect its source in Library Management."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "找不到这本书的原文件，请在书架管理中重新连接来源。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "找不到這本書的原始檔，請在書架管理中重新連接來源。"
-          }
+  "找不到这本书的原文件，请在书架管理中重新连接来源。" : {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "The original file is unavailable. Reconnect its source in Manage Shelves."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "找不到这本书的原文件，请在书架管理中重新连接来源。"
+        }
+      },
+      "zh-Hant": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "找不到這本書的原始檔，請在書架管理中重新連結來源。"
         }
       }
-    },
-    "请先在书架管理中重新连接这本书的来源。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reconnect this book’s source in Library Management first."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请先在书架管理中重新连接这本书的来源。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "請先在書架管理中重新連接這本書的來源。"
-          }
+    }
+  },
+  "请先在书架管理中重新连接这本书的来源。" : {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Reconnect this book’s source in Manage Shelves first."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "请先在书架管理中重新连接这本书的来源。"
+        }
+      },
+      "zh-Hant": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "請先在書架管理中重新連結這本書的來源。"
         }
       }
-    },
-    "文件内容已变化，无法继续上次的阅读。可以从书架打开当前版本。": {
+    }
+  },
+  "文件内容已变化，无法继续上次的阅读。可以从书架打开当前版本。": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -133,7 +133,7 @@
         }
       }
     },
-    "今天读了 %@。": {
+  "今天读了 %@。": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -155,7 +155,7 @@
         }
       }
     },
-    "本周读了 %@。": {
+  "本周读了 %@。": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -177,7 +177,7 @@
         }
       }
     },
-    "这本书不在系统搜索范围内，请从书架打开。": {
+  "这本书不在系统搜索范围内，请从书架打开。": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -199,7 +199,7 @@
         }
       }
     },
-    "系统搜索和小组件暂时无法刷新，请稍后重试。": {
+  "系统搜索和小组件暂时无法刷新，请稍后重试。": {
       "localizations": {
         "en": {
           "stringUnit": {

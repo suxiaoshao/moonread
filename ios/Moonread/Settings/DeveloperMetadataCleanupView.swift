@@ -33,7 +33,7 @@ import MoonreadSearchText
                 if let completed {
                     ContentUnavailableView {
                         Label {
-                            Text("已清理 \(completed) 本的资料", tableName: "DeveloperTools")
+                            Text("已清理 \(completed) 本小说的信息", tableName: "DeveloperTools")
                         } icon: {
                             Image(systemName: "checkmark.circle")
                         }
@@ -51,7 +51,7 @@ import MoonreadSearchText
                 } else if let error {
                     ContentUnavailableView {
                         Label {
-                            Text("暂时无法读取小说资料", tableName: "DeveloperTools")
+                            Text("暂时无法读取小说信息", tableName: "DeveloperTools")
                         } icon: {
                             Image(systemName: "exclamationmark.circle")
                         }
@@ -67,7 +67,7 @@ import MoonreadSearchText
             .themedPage()
             .navigationTitle(
                 completed == nil
-                    ? Text("清理小说资料", tableName: "DeveloperTools")
+                    ? Text("清理小说信息", tableName: "DeveloperTools")
                     : Text("清理结果", tableName: "DeveloperTools")
             )
             .navigationBarTitleDisplayMode(.inline)
@@ -88,7 +88,7 @@ import MoonreadSearchText
             .onAppear {
                 if inventory == nil { startInventoryLoad() }
             }
-            .alert(Text("清理小说资料？", tableName: "DeveloperTools"), isPresented: $confirming, presenting: confirmation) { value in
+            .alert(Text("清理小说信息？", tableName: "DeveloperTools"), isPresented: $confirming, presenting: confirmation) { value in
                 Button("取消", role: .cancel) { confirmation = nil }
                 Button(role: .destructive) {
                     confirmation = nil
@@ -101,7 +101,7 @@ import MoonreadSearchText
                 let description = ListFormatter.localizedString(byJoining: names)
                 let count = value.count
                 Text(
-                    String(localized: "清理 \(count) 本小说的资料：\(description)。", table: "DeveloperTools")
+                    String(localized: "清理 \(count) 本小说的信息：\(description)。", table: "DeveloperTools")
                         + "\n" + impact(of: value.lease.scope))
             }
         }
@@ -164,7 +164,7 @@ import MoonreadSearchText
                 HStack {
                     if task.cleaningMetadata {
                         ProgressView {
-                            Text("正在清理小说资料", tableName: "DeveloperTools")
+                            Text("正在清理小说信息", tableName: "DeveloperTools")
                         }
                     } else if let message {
                         message
@@ -181,7 +181,7 @@ import MoonreadSearchText
         private func cleanupMessage(_ preview: Result<MetadataCleanupConfirmation, Error>?, count: Int) -> Text? {
             if let error { return Text(error) }
             if !task.canCleanMetadata {
-                return Text("小说资料任务尚未结束，请结束任务后再清理。", tableName: "DeveloperTools")
+                return Text("小说信息任务尚未结束，请结束任务后再清理。", tableName: "DeveloperTools")
             }
             if case .failure(let error)? = preview { return Text(ReaderMessages.error(error)) }
             if !selection.isEmpty && !fields.isEmpty && count == 0 {
@@ -264,7 +264,7 @@ import MoonreadSearchText
                         VStack(alignment: .leading, spacing: LayoutTokens.compact) {
                             Text(verbatim: book.title)
                             if book.copies > 1 {
-                                Text("\(book.copies) 份相同正文 · 共用资料", tableName: "DeveloperTools")
+                                Text("\(book.copies) 份相同正文 · 共用小说信息", tableName: "DeveloperTools")
                                     .font(.caption).foregroundStyle(.secondary)
                             } else {
                                 Text(verbatim: book.shelf).font(.caption).foregroundStyle(.secondary)

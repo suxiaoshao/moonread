@@ -115,9 +115,9 @@ private struct BookTagUntaggedStatus: View {
             VStack(spacing: LayoutTokens.compact) {
                 if let count {
                     if count == 0 {
-                        Text("书库里还没有符合此条件的小说。")
+                        Text("书架里还没有符合此条件的小说。")
                     } else {
-                        Text("书库里有 \(count) 本小说没有标签。")
+                        Text("书架里有 \(count) 本小说没有标签。")
                     }
                 }
                 Text("无需再选标签，点右上角的 ✓ 完成。")

@@ -272,6 +272,7 @@ final class ReaderToolsModel {
 
     func deleteSelectedNotes() async {
         guard !isLeaving, let id = bookID, case .active(let marks) = noteSelection, !marks.isEmpty else { return }
+        let removesBookmarks = noteKind == .bookmark
         do {
             guard let key = noteSnapshot?.key else { throw UserDataConflict(candidates: []) }
             var groups: [String: [AnnotationCandidate]] = [:]
@@ -298,6 +299,7 @@ final class ReaderToolsModel {
             try await service.deleteNoteSelection(
                 id, expected: NoteCandidates(key: key, groups: groups, blocked: blocked, admission: selectedAccount), ids: ids)
             guard !isLeaving, id == bookID else { return }
+            removedBookmarks = removesBookmarks
             deletedIDs = ids.sorted()
             clearNoteSelection()
             await loadNotes(reset: true)
@@ -308,6 +310,7 @@ final class ReaderToolsModel {
             error = String(localized: "这些记录已变化，本次未删除，请重新选择。")
         } catch { if !isLeaving, id == bookID { self.error = ReaderMessages.error(error) } }
     }
+    private(set) var removedBookmarks = false
     var deletedIDs: [String]? {
         didSet {
             guard deletedIDs != oldValue else { return }
@@ -577,14 +580,15 @@ final class ReaderToolsModel {
     }
 
     func delete(_ mark: ReaderMark) async {
-        await delete([mark.id])
+        await delete([mark.id], removesBookmarks: mark.kind == .bookmark)
     }
-    func delete(_ ids: [String], expected: NoteCandidates? = nil) async {
+    func delete(_ ids: [String], expected: NoteCandidates? = nil, removesBookmarks: Bool = false) async {
         guard !isLeaving, !ids.isEmpty else { return }
         error = nil
         do {
             try await service.deleteMarks(ids, deleted: true, expected: expected ?? noteSnapshot)
             guard !isLeaving else { return }
+            removedBookmarks = removesBookmarks
             deletedIDs = ids
             await loadNotes(reset: true)
         } catch { if !isLeaving { self.error = ReaderMessages.error(error) } }
