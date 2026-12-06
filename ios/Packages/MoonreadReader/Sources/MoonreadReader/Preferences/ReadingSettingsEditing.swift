@@ -19,8 +19,7 @@ public enum ReadingSettingsTab: String, CaseIterable {
     public var previewPresented: Bool {
         get { readerTools?.settingsPreviewPresented ?? localPreviewPresented }
         set {
-            if let readerTools { readerTools.setSettingsPreview(newValue) }
-            else { localPreviewPresented = newValue }
+            if let readerTools { readerTools.setSettingsPreview(newValue) } else { localPreviewPresented = newValue }
         }
     }
     public var previewDetent = PresentationDetent.height(60)
@@ -38,12 +37,14 @@ public enum ReadingSettingsTab: String, CaseIterable {
         return draft
     }
     public func beginPalette(_ draft: PaletteDraft, presenter: ReaderEditPresenter) {
-        if let readerTools { readerTools.beginEditing(.palette(draft), presenter: presenter) }
-        else if localEditor == nil { localEditor = ReaderEditSession(payload: .palette(draft), presenter: presenter) }
+        if let readerTools {
+            readerTools.beginEditing(.palette(draft), presenter: presenter)
+        } else if localEditor == nil {
+            localEditor = ReaderEditSession(payload: .palette(draft), presenter: presenter)
+        }
     }
     func finishPalette(_ id: UUID) {
-        if let readerTools { readerTools.finishEditing(id) }
-        else if localEditor?.id == id { localEditor = nil }
+        if let readerTools { readerTools.finishEditing(id) } else if localEditor?.id == id { localEditor = nil }
     }
     func paletteSession(for presenter: ReaderEditPresenter) -> ReaderEditSession? {
         paletteSession.flatMap { $0.presenter == presenter ? $0 : nil }
@@ -52,12 +53,14 @@ public enum ReadingSettingsTab: String, CaseIterable {
 
     public func paletteBinding(_ presenter: ReaderEditPresenter) -> Binding<PaletteDraft?> {
         let current = paletteSession(for: presenter)
-        return Binding(get: {
-            guard let visit = self.paletteSession(for: presenter), case .palette(let draft) = visit.payload else { return nil }
-            return draft
-        }, set: {
-            if $0 == nil, let current { self.finishPalette(current.id) }
-        })
+        return Binding(
+            get: {
+                guard let visit = self.paletteSession(for: presenter), case .palette(let draft) = visit.payload else { return nil }
+                return draft
+            },
+            set: {
+                if $0 == nil, let current { self.finishPalette(current.id) }
+            })
     }
 
     public var navigation = NavigationPresentationState()

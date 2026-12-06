@@ -1,6 +1,6 @@
-import MoonreadReader
-import MoonreadDesign
 import MoonreadCoreBindings
+import MoonreadDesign
+import MoonreadReader
 import SwiftUI
 
 /// Settings retain their own scroll and focus state while the preview covers them.
@@ -38,7 +38,11 @@ struct ReadingSettingsControls: View {
             HStack {
                 Text("明暗模式")
                 Spacer()
-                Picker("明暗模式", selection: Binding(get: { themes.snapshot.preferences.readerMode }, set: { mode in themes.update { $0.readerMode = mode } })) {
+                Picker(
+                    "明暗模式",
+                    selection: Binding(
+                        get: { themes.snapshot.preferences.readerMode }, set: { mode in themes.update { $0.readerMode = mode } })
+                ) {
                     Text("跟随应用").tag(ReaderAppearanceMode.app)
                     Text("跟随系统").tag(ReaderAppearanceMode.system)
                     Text("浅色").tag(ReaderAppearanceMode.light)
@@ -50,13 +54,18 @@ struct ReadingSettingsControls: View {
                 Text("深色时").tag(ThemeAppearance.dark).accessibilityIdentifier("paletteSlot-dark")
             }.pickerStyle(.segmented).padding(.horizontal, LayoutTokens.content).padding(.bottom, LayoutTokens.compact)
                 .accessibilityIdentifier("readerPaletteSlots")
-            PalettePicker(reader: true, appearance: appearance, embedded: true, bottomContentInset: bottomContentInset, editPalette: editPalette)
+            PalettePicker(
+                reader: true, appearance: appearance, embedded: true, bottomContentInset: bottomContentInset, editPalette: editPalette)
         }
     }
     private func binding<Value>(_ key: WritableKeyPath<ReaderSettings, Value>) -> Binding<Value> {
-        Binding(get: { settings[keyPath: key] }, set: { value in
-            var next = settings; next[keyPath: key] = value; settings = next
-        })
+        Binding(
+            get: { settings[keyPath: key] },
+            set: { value in
+                var next = settings
+                next[keyPath: key] = value
+                settings = next
+            })
     }
     private var fontName: String {
         if case .imported(let font, _) = settings.fontChoice { return ReaderFontLibrary.shared.name(for: font) }
@@ -83,15 +92,21 @@ struct ReadingSettingsControls: View {
                         Text(verbatim: fontName).foregroundStyle(Color(uiColor: theme.secondary))
                     }
                 }.accessibilityIdentifier("readingFont")
-                numberRow("字号", value: binding(\.fontSize), range: typographyControls.fontSize.range, step: typographyControls.fontSize.step, id: "fontSize")
-                numberRow("行距", value: binding(\.lineSpacing), range: typographyControls.lineSpacing.range, step: typographyControls.lineSpacing.step, id: "lineSpacing")
+                numberRow(
+                    "字号", value: binding(\.fontSize), range: typographyControls.fontSize.range, step: typographyControls.fontSize.step,
+                    id: "fontSize")
+                numberRow(
+                    "行距", value: binding(\.lineSpacing), range: typographyControls.lineSpacing.range,
+                    step: typographyControls.lineSpacing.step, id: "lineSpacing")
             }.listRowBackground(Color(uiColor: theme.surface))
             Section("段落") {
                 Picker("首行缩进", selection: binding(\.indent)) {
                     Text("按原文").tag(ReadingIndent.original)
                     Text("智能两字").tag(ReadingIndent.smart)
                 }.accessibilityIdentifier("readingIndent")
-                numberRow("段间距", value: binding(\.paragraphSpacing), range: typographyControls.paragraphSpacing.range, step: typographyControls.paragraphSpacing.step, id: "paragraphSpacing")
+                numberRow(
+                    "段间距", value: binding(\.paragraphSpacing), range: typographyControls.paragraphSpacing.range,
+                    step: typographyControls.paragraphSpacing.step, id: "paragraphSpacing")
             }.listRowBackground(Color(uiColor: theme.surface))
             Section("页面") {
                 numberRow("左右边距", value: binding(\.horizontalMargin), range: 12...48, step: 2, id: "horizontalMargin")
@@ -102,7 +117,9 @@ struct ReadingSettingsControls: View {
         .contentMargins(.bottom, bottomContentInset, for: .scrollContent)
         .themedPage().accessibilityIdentifier("readerTypographyControls")
     }
-    private func numberRow(_ title: LocalizedStringKey, value: Binding<Double>, range: ClosedRange<Double>, step: Double, id: String) -> some View {
+    private func numberRow(_ title: LocalizedStringKey, value: Binding<Double>, range: ClosedRange<Double>, step: Double, id: String)
+        -> some View
+    {
         Stepper(value: value, in: range, step: step) {
             HStack {
                 Text(title)
@@ -119,13 +136,23 @@ private struct ReaderControlsForm: View {
     var bottomContentInset: CGFloat = 0
     @Environment(\.theme) private var theme
     private func binding<Value>(_ key: WritableKeyPath<ReaderSettings, Value>) -> Binding<Value> {
-        Binding(get: { settings[keyPath: key] }, set: { value in var next = settings; next[keyPath: key] = value; settings = next })
+        Binding(
+            get: { settings[keyPath: key] },
+            set: { value in
+                var next = settings
+                next[keyPath: key] = value
+                settings = next
+            })
     }
     var body: some View {
         Form {
             Section("阅读方式") {
-                ReadingModePicker(mode: settings.mode) { var value = settings; value.mode = $0; settings = value }
-                    .equatable().pickerStyle(.segmented).accessibilityIdentifier("readingMode")
+                ReadingModePicker(mode: settings.mode) {
+                    var value = settings
+                    value.mode = $0
+                    settings = value
+                }
+                .equatable().pickerStyle(.segmented).accessibilityIdentifier("readingMode")
             }.listRowBackground(Color(uiColor: theme.surface))
             Section("屏幕") {
                 Picker("屏幕方向", selection: binding(\.orientation)) {
@@ -136,13 +163,28 @@ private struct ReaderControlsForm: View {
                 Toggle("阅读常亮", isOn: binding(\.keepAwake)).accessibilityIdentifier("readingKeepAwake")
             }.listRowBackground(Color(uiColor: theme.surface))
             Section("亮度") {
-                Toggle("亮度跟随系统", isOn: Binding(get: { settings.brightness == nil }, set: { follows in
-                    var value = settings; value.brightness = follows ? nil : 0.5; settings = value
-                })).accessibilityIdentifier("brightnessFollowsSystem")
+                Toggle(
+                    "亮度跟随系统",
+                    isOn: Binding(
+                        get: { settings.brightness == nil },
+                        set: { follows in
+                            var value = settings
+                            value.brightness = follows ? nil : 0.5
+                            settings = value
+                        })
+                ).accessibilityIdentifier("brightnessFollowsSystem")
                 if settings.brightness != nil {
                     HStack(spacing: LayoutTokens.content) {
                         Image(systemName: "sun.min").accessibilityHidden(true)
-                        Slider(value: Binding(get: { settings.brightness ?? 0.5 }, set: { brightness in var value = settings; value.brightness = brightness; settings = value }), in: 0...1) {
+                        Slider(
+                            value: Binding(
+                                get: { settings.brightness ?? 0.5 },
+                                set: { brightness in
+                                    var value = settings
+                                    value.brightness = brightness
+                                    settings = value
+                                }), in: 0...1
+                        ) {
                             Text("阅读亮度")
                         }.accessibilityIdentifier("readingBrightness")
                         Image(systemName: "sun.max").accessibilityHidden(true)

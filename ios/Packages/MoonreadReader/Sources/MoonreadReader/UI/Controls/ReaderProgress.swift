@@ -1,7 +1,6 @@
+import MoonreadCoreBindings
 import MoonreadDataTypes
 import MoonreadDesign
-import MoonreadData
-import MoonreadCoreBindings
 import SwiftUI
 
 struct ReaderProgressControls: View {
@@ -23,8 +22,11 @@ struct ReaderProgressControls: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(scrubbing ? (preview?.chapter?.title ?? session.chapter?.title ?? "") : (session.chapter?.title ?? session.book?.title ?? ""))
-                    .lineLimit(1).foregroundStyle(Color(uiColor: theme.ink))
+                Text(
+                    scrubbing
+                        ? (preview?.chapter?.title ?? session.chapter?.title ?? "") : (session.chapter?.title ?? session.book?.title ?? "")
+                )
+                .lineLimit(1).foregroundStyle(Color(uiColor: theme.ink))
                 Spacer(minLength: 12)
                 if locating { LoadingActivity(size: 22, waitingLabel: "正在定位") }
                 if !session.incomplete {
@@ -40,7 +42,10 @@ struct ReaderProgressControls: View {
                             .keyboardInputRegion()
                             .accessibilityIdentifier("confirmReadingPercentage")
                     } else {
-                        Button { input = String(format: "%.1f", percentage); isEditing = true } label: {
+                        Button {
+                            input = String(format: "%.1f", percentage)
+                            isEditing = true
+                        } label: {
                             // A quiet capsule marks the value as editable inside a 44pt target.
                             Text(percentage / 100, format: .percent.precision(.fractionLength(1)))
                                 .monospacedDigit()
@@ -53,16 +58,25 @@ struct ReaderProgressControls: View {
                 }
             }.font(.subheadline)
             HStack(spacing: 12) {
-                Button { if let previous { jump(previous.startUtf8) } } label: {
+                Button {
+                    if let previous { jump(previous.startUtf8) }
+                } label: {
                     Text("上一章").frame(minWidth: 44, minHeight: 44).contentShape(.rect)
                 }.disabled(previous == nil).accessibilityIdentifier("previousChapter")
                 if !session.incomplete {
-                    Slider(value: $percentage, in: 0...100, onEditingChanged: { editing in
-                        scrubbing = editing
-                        if !editing { navigate(percentage: percentage) }
-                    }) { Text("阅读进度") }.accessibilityIdentifier("readingPositionSlider")
-                } else { Spacer() }
-                Button { if let next { jump(next.startUtf8) } } label: {
+                    Slider(
+                        value: $percentage, in: 0...100,
+                        onEditingChanged: { editing in
+                            scrubbing = editing
+                            if !editing { navigate(percentage: percentage) }
+                        }
+                    ) { Text("阅读进度") }.accessibilityIdentifier("readingPositionSlider")
+                } else {
+                    Spacer()
+                }
+                Button {
+                    if let next { jump(next.startUtf8) }
+                } label: {
                     Text("下一章").frame(minWidth: 44, minHeight: 44).contentShape(.rect)
                 }.disabled(next == nil).accessibilityIdentifier("nextChapter")
             }.font(.caption)
@@ -83,7 +97,8 @@ struct ReaderProgressControls: View {
                 let previous = try await session.service.adjacentChapter(id, offset: session.anchor, forward: false)
                 let next = try await session.service.adjacentChapter(id, offset: session.anchor, forward: true)
                 guard !Task.isCancelled else { return }
-                self.previous = previous; self.next = next
+                self.previous = previous
+                self.next = next
             } catch { if !Task.isCancelled { self.error = ReaderMessages.error(error) } }
         }
         .task(id: percentage) {
@@ -97,11 +112,15 @@ struct ReaderProgressControls: View {
     }
 
     private func enterPercentage() {
-        let normalized = input.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: Locale.current.decimalSeparator ?? ".", with: ".")
+        let normalized = input.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(
+            of: Locale.current.decimalSeparator ?? ".", with: ".")
         guard let value = Double(normalized), value.isFinite, (0...100).contains(value) else {
-            error = String(localized: "请输入 0 到 100 之间的百分比。"); return
+            error = String(localized: "请输入 0 到 100 之间的百分比。")
+            return
         }
-        editingPercentage = false; percentage = value; navigate(percentage: value)
+        editingPercentage = false
+        percentage = value
+        navigate(percentage: value)
     }
     private func navigate(percentage: Double) {
         guard !locating, let id = session.readingID else { return }
@@ -116,7 +135,8 @@ struct ReaderProgressControls: View {
         }
     }
     private func jump(_ offset: UInt64) {
-        editingPercentage = false; navigateTo(offset)
+        editingPercentage = false
+        navigateTo(offset)
     }
 }
 
@@ -133,8 +153,10 @@ struct ReaderBrowseActions: View {
         HStack(spacing: 8) {
             Button {
                 perform(returningToSpeech ? .returnToSpeech : .returnToPreview)
-            } label: { Text(returningToSpeech ? "回到朗读处" : "回到刚才").frame(minHeight: 44).contentShape(.rect) }
-                .accessibilityIdentifier(returningToSpeech ? "returnToSpeech" : "returnFromBrowse")
+            } label: {
+                Text(returningToSpeech ? "回到朗读处" : "回到刚才").frame(minHeight: 44).contentShape(.rect)
+            }
+            .accessibilityIdentifier(returningToSpeech ? "returnToSpeech" : "returnFromBrowse")
             Spacer(minLength: 0)
             if showsHistory {
                 Menu {
@@ -147,12 +169,16 @@ struct ReaderBrowseActions: View {
                 } label: {
                     Text("历史").font(.caption).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
                 }.accessibilityIdentifier("readingHistoryMenu")
-            } else { ThemedDivider().frame(height: 16) }
+            } else {
+                ThemedDivider().frame(height: 16)
+            }
             Spacer(minLength: 0)
             Button {
                 perform(.continueHere)
-            } label: { Text("从这里继续读").frame(minHeight: 44).contentShape(.rect) }
-                .accessibilityIdentifier("continueFromHere")
+            } label: {
+                Text("从这里继续读").frame(minHeight: 44).contentShape(.rect)
+            }
+            .accessibilityIdentifier("continueFromHere")
         }
         .font(.subheadline).disabled(!retainsListeningAppearance && session.navigating)
         .onAppear { session.synchronizeHistory() }

@@ -1,6 +1,8 @@
-import MoonreadSettings
 import MoonreadAI
+import MoonreadDesign
 import MoonreadLibrary
+import MoonreadReader
+import MoonreadSettings
 import SwiftUI
 
 @MainActor @Observable
@@ -12,7 +14,14 @@ final class AppShellModel {
     }
     /// Search is a quick entry: leaving it returns to the tab it was entered from.
     var searchOrigin = AppTab.library
-    var libraryPath: [LibraryRoute] = []
+    var libraryPath: [LibraryRoute] = [] {
+        didSet {
+            if let source = preparedReaderSource, libraryPath.last?.readerOpeningID != source.id {
+                preparedReaderSource = nil
+            }
+        }
+    }
+    @ObservationIgnored private var preparedReaderSource: (id: UUID, lease: ReadingLease)?
     var statisticsPath: [LibraryRoute] = []
     var searchPath: [LibraryRoute] = []
     let settingsNavigation: SettingsNavigation
@@ -48,9 +57,9 @@ final class AppShellModel {
     /// An AI quick task opened from the library; the session itself lives in AIService.
     var aiRequest: AIQuickTaskRequest?
 
-    init(service: AppDataService) {
+    init(service: AppDataService, dataManagementExecution: (@MainActor () -> DataExchangeExecution)?) {
         settingsNavigation = SettingsNavigation(service: service)
-        dataManagement = DataManagementModel(service: service)
+        dataManagement = DataManagementModel(service: service, execution: dataManagementExecution)
     }
 
     func updateAvailableTabs(aiAvailable: Bool) {
@@ -65,9 +74,15 @@ final class AppShellModel {
     }
     func dismissAIPaths() {
         func withoutAI(_ path: [LibraryRoute]) -> [LibraryRoute] {
-            Array(path.prefix { if case .conversation = $0 { return false }; return true })
+            Array(
+                path.prefix {
+                    if case .conversation = $0 { return false }
+                    return true
+                })
         }
-        libraryPath = withoutAI(libraryPath); statisticsPath = withoutAI(statisticsPath); searchPath = withoutAI(searchPath)
+        libraryPath = withoutAI(libraryPath)
+        statisticsPath = withoutAI(statisticsPath)
+        searchPath = withoutAI(searchPath)
         settingsNavigation.path = withoutAI(settingsNavigation.path)
         aiRequest = nil
     }
@@ -95,21 +110,38 @@ final class AppShellModel {
     }
 
     func readerDestinationLocation(_ id: UUID) -> (tab: AppTab, depth: Int)? {
-        for (tab, path) in [(AppTab.library, libraryPath), (.statistics, statisticsPath),
-                            (.search, searchPath), (.settings, settingsNavigation.path)] {
+        for (tab, path) in [
+            (AppTab.library, libraryPath), (.statistics, statisticsPath),
+            (.search, searchPath), (.settings, settingsNavigation.path),
+        ] {
             if let index = path.firstIndex(where: { $0.readerOpeningID == id }) { return (tab, index + 2) }
         }
         return nil
     }
     func containsReaderDestination(_ id: UUID) -> Bool { readerDestinationLocation(id) != nil }
+
+    func prepareReaderDestination(_ id: UUID, lease: ReadingLease) {
+        preparedReaderSource = (id, lease)
+    }
+
+    func takePreparedReaderSource(_ id: UUID?) -> ReadingLease? {
+        guard let source = preparedReaderSource, source.id == id else { return nil }
+        preparedReaderSource = nil
+        return source.lease
+    }
+
     func removeReaderDestination(_ id: UUID) {
         func removing(_ path: [LibraryRoute]) -> [LibraryRoute] {
-            guard let index = path.firstIndex(where: { route in
-                route.readerOpeningID == id
-            }) else { return path }
+            guard
+                let index = path.firstIndex(where: { route in
+                    route.readerOpeningID == id
+                })
+            else { return path }
             return Array(path[..<index])
         }
-        libraryPath = removing(libraryPath); statisticsPath = removing(statisticsPath)
-        settingsNavigation.path = removing(settingsNavigation.path); searchPath = removing(searchPath)
+        libraryPath = removing(libraryPath)
+        statisticsPath = removing(statisticsPath)
+        settingsNavigation.path = removing(settingsNavigation.path)
+        searchPath = removing(searchPath)
     }
 }

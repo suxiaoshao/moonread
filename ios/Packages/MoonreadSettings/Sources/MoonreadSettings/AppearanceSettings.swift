@@ -11,9 +11,11 @@ public struct AppearanceSettings<Route: Hashable>: View {
     let route: (ThemeAppearance) -> Route
     let paletteName: (ThemeAppearance) -> String
 
-    public init(mode: Binding<AppAppearanceMode>, reduceMotion: Binding<Bool>, saving: Bool,
-                preview: ThemeSurface, route: @escaping (ThemeAppearance) -> Route,
-                paletteName: @escaping (ThemeAppearance) -> String) {
+    public init(
+        mode: Binding<AppAppearanceMode>, reduceMotion: Binding<Bool>, saving: Bool,
+        preview: ThemeSurface, route: @escaping (ThemeAppearance) -> Route,
+        paletteName: @escaping (ThemeAppearance) -> String
+    ) {
         _mode = mode
         _reduceMotion = reduceMotion
         self.saving = saving
@@ -25,11 +27,11 @@ public struct AppearanceSettings<Route: Hashable>: View {
     public var body: some View {
         Form {
             Section {
-                    Picker("明暗模式", selection: $mode) {
-                        Text("跟随系统").tag(AppAppearanceMode.system)
-                        Text("浅色").tag(AppAppearanceMode.light)
-                        Text("深色").tag(AppAppearanceMode.dark)
-                    }.accessibilityIdentifier("appAppearanceMode")
+                Picker("明暗模式", selection: $mode) {
+                    Text("跟随系统").tag(AppAppearanceMode.system)
+                    Text("浅色").tag(AppAppearanceMode.light)
+                    Text("深色").tag(AppAppearanceMode.dark)
+                }.accessibilityIdentifier("appAppearanceMode")
             }.disabled(saving).listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))
             Section("配色") {
                 slot(.light, title: "浅色时")

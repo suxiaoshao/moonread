@@ -1,6 +1,6 @@
-import MoonreadDesign
-import MoonreadCoreBindings
 import AVFoundation
+import MoonreadCoreBindings
+import MoonreadDesign
 import SwiftUI
 import UIKit
 
@@ -22,26 +22,35 @@ struct ReaderListeningContent: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if showsHeader { HStack {
-                Text("听书").font(.headline)
-                Spacer()
-                SystemToolbarButton("关闭", role: .close, action: close).labelStyle(.iconOnly)
-                    .accessibilityIdentifier("closeListening")
-            } }
+            if showsHeader {
+                HStack {
+                    Text("听书").font(.headline)
+                    Spacer()
+                    SystemToolbarButton("关闭", role: .close, action: close).labelStyle(.iconOnly)
+                        .accessibilityIdentifier("closeListening")
+                }
+            }
             if session.active && !retainsStartControls {
                 Text(session.title).font(.headline).lineLimit(2)
-                if !session.chapter.isEmpty { Text(session.chapter).font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary)).lineLimit(2) }
+                if !session.chapter.isEmpty {
+                    Text(session.chapter).font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary)).lineLimit(2)
+                }
             }
             Button(action: openVoices) { voiceLabel }
                 .buttonStyle(.plain).accessibilityIdentifier("listeningVoices")
             VStack(alignment: .leading) {
                 Text("语速").font(.subheadline)
-                Slider(value: Binding(get: { rateDraft ?? Double(session.rate) }, set: { rateDraft = $0 }),
+                Slider(
+                    value: Binding(get: { rateDraft ?? Double(session.rate) }, set: { rateDraft = $0 }),
                     in: Double(AVSpeechUtteranceMinimumSpeechRate)...Double(AVSpeechUtteranceMaximumSpeechRate),
                     label: { Text("语速") }, minimumValueLabel: { Text("慢") }, maximumValueLabel: { Text("快") },
                     onEditingChanged: { editing in
-                        if !editing, let rateDraft { updateRate(Float(rateDraft)); self.rateDraft = nil }
-                    })
+                        if !editing, let rateDraft {
+                            updateRate(Float(rateDraft))
+                            self.rateDraft = nil
+                        }
+                    }
+                )
                 .tint(Color(uiColor: theme.accent))
                 .accessibilityIdentifier("listeningRate")
             }
@@ -50,12 +59,19 @@ struct ReaderListeningContent: View {
                 Spacer()
                 Menu {
                     ForEach(ListeningSession.timerOptions, id: \.self) { minutes in
-                        Button { updateTimer(minutes) } label: {
-                            if minutes == session.timerMinutes { Label(timerLabel(minutes), systemImage: "checkmark") }
-                            else { Text(timerLabel(minutes)) }
+                        Button {
+                            updateTimer(minutes)
+                        } label: {
+                            if minutes == session.timerMinutes {
+                                Label(timerLabel(minutes), systemImage: "checkmark")
+                            } else {
+                                Text(timerLabel(minutes))
+                            }
                         }
                     }
-                } label: { Text(timerLabel(session.timerMinutes)) }
+                } label: {
+                    Text(timerLabel(session.timerMinutes))
+                }
                 .accessibilityIdentifier("listeningTimer")
             }
             if let notice = session.notice { Text(notice).font(.footnote).foregroundStyle(Color(uiColor: theme.secondary)) }
@@ -64,14 +80,17 @@ struct ReaderListeningContent: View {
                 Text("从当前段开始，听看共用阅读位置").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
                 playButton(title: "开始").disabled(!canStart)
             } else {
-                let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+                let layout =
+                    dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
                 layout {
                     Button(action: stop) { Text("结束").frame(maxWidth: .infinity) }
                         .buttonStyle(ThemedSecondaryButtonStyle()).controlSize(.large).accessibilityIdentifier("endListening")
                     if session.running {
                         Button(action: pause) { Text("暂停").frame(maxWidth: .infinity) }
                             .buttonStyle(ThemedProminentButtonStyle()).controlSize(.large).accessibilityIdentifier("pauseListening")
-                    } else { playButton(title: "继续").disabled(!canStart) }
+                    } else {
+                        playButton(title: "继续").disabled(!canStart)
+                    }
                 }
             }
         }.padding(.horizontal, 24).padding(.vertical, 16)
@@ -79,7 +98,8 @@ struct ReaderListeningContent: View {
     }
     private var voiceLabel: some View {
         HStack {
-            Text("声音"); Spacer()
+            Text("声音")
+            Spacer()
             Text(session.voice?.name ?? String(localized: "选择声音")).foregroundStyle(Color(uiColor: theme.secondary)).lineLimit(1)
             if !navigatesToVoices { Image(systemName: "chevron.right").font(.caption) }
         }.contentShape(.rect)
@@ -113,11 +133,17 @@ struct ReaderListeningDetails: View {
             ScrollView {
                 controls
                     .fixedSize(horizontal: false, vertical: true)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.height
+                    } action: {
+                        contentHeight = $0
+                    }
                     .accessibilityHidden(!readyForInput)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { inset in
+            .onGeometryChange(for: CGFloat.self) {
+                $0.safeAreaInsets.top
+            } action: { inset in
                 if inset > 0 { navigationHeight = inset }
             }
             .navigationTitle("听书")
@@ -131,9 +157,13 @@ struct ReaderListeningDetails: View {
                         .accessibilityHidden(!readyForInput)
                 }
             }
-            .navigationDestination(isPresented: Binding(get: { voices }, set: { showing in
-                if !showing && readyForInput { goBackFromVoices() }
-            })) {
+            .navigationDestination(
+                isPresented: Binding(
+                    get: { voices },
+                    set: { showing in
+                        if !showing && readyForInput { goBackFromVoices() }
+                    })
+            ) {
                 ListeningVoicesView(session: player, choose: choose, preview: preview)
                     .accessibilityHidden(!readyForInput)
             }
@@ -163,7 +193,10 @@ private struct ListeningNavigationVisibility: UIViewControllerRepresentable {
         private weak var root: UIViewController?
         private weak var forwardedDelegate: (any UINavigationControllerDelegate)?
 
-        override func didMove(toParent parent: UIViewController?) { super.didMove(toParent: parent); attach() }
+        override func didMove(toParent parent: UIViewController?) {
+            super.didMove(toParent: parent)
+            attach()
+        }
         override func viewWillAppear(_ animated: Bool) {
             super.viewWillAppear(animated)
             attach()
@@ -171,7 +204,10 @@ private struct ListeningNavigationVisibility: UIViewControllerRepresentable {
 
         func attach() {
             guard let navigationController, let root = navigationController.viewControllers.first else { return }
-            if navigation !== navigationController { detach(); navigation = navigationController }
+            if navigation !== navigationController {
+                detach()
+                navigation = navigationController
+            }
             self.root = root
             if navigationController.delegate !== self {
                 forwardedDelegate = navigationController.delegate
@@ -185,12 +221,14 @@ private struct ListeningNavigationVisibility: UIViewControllerRepresentable {
             forwardedDelegate = nil
         }
 
-        func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool) {
+        func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool)
+        {
             forwardedDelegate?.navigationController?(navigationController, willShow: viewController, animated: animated)
             if viewController !== root { Task { @MainActor in changed(true) } }
         }
 
-        func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool) {
+        func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool)
+        {
             forwardedDelegate?.navigationController?(navigationController, didShow: viewController, animated: animated)
             let showingVoices = viewController !== root
             Task { @MainActor in changed(showingVoices) }
@@ -227,10 +265,12 @@ struct ListeningVoicesView: View {
         // Use system language/region names, including the UI language and the
         // App's supported languages. A Chinese UI can still find “English”.
         return [locale, Locale(identifier: "zh-Hans"), Locale(identifier: "zh-Hant"), Locale(identifier: "en")].contains { display in
-            [display.localizedString(forIdentifier: language),
-             voiceLocale.language.languageCode.flatMap { display.localizedString(forLanguageCode: $0.identifier) },
-             voiceLocale.region.flatMap { display.localizedString(forRegionCode: $0.identifier) }]
-                .compactMap { $0 }.contains { $0.localizedStandardContains(query) }
+            [
+                display.localizedString(forIdentifier: language),
+                voiceLocale.language.languageCode.flatMap { display.localizedString(forLanguageCode: $0.identifier) },
+                voiceLocale.region.flatMap { display.localizedString(forRegionCode: $0.identifier) },
+            ]
+            .compactMap { $0 }.contains { $0.localizedStandardContains(query) }
         }
     }
     private var languages: [String] { Set(filtered.map(\.language)).sorted() }
@@ -240,30 +280,42 @@ struct ListeningVoicesView: View {
                 Section(Locale.current.localizedString(forIdentifier: language) ?? language) {
                     ForEach(filtered.filter { $0.language == language }, id: \.identifier) { voice in
                         HStack {
-                            Button { choose(voice) } label: {
+                            Button {
+                                choose(voice)
+                            } label: {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(voice.name).foregroundStyle(Color(uiColor: theme.ink))
                                         Text(quality(voice)).font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
                                     }
                                     Spacer()
-                                    if session.voiceID == voice.identifier { Image(systemName: "checkmark").foregroundStyle(Color(uiColor: theme.accent)) }
+                                    if session.voiceID == voice.identifier {
+                                        Image(systemName: "checkmark").foregroundStyle(Color(uiColor: theme.accent))
+                                    }
                                 }.contentShape(.rect)
                             }.buttonStyle(.plain)
-                            Button { preview(voice) } label: { Image(systemName: "play.circle") }
-                                .buttonStyle(.borderless).accessibilityLabel("试听 \(voice.name)")
+                            Button {
+                                preview(voice)
+                            } label: {
+                                Image(systemName: "play.circle")
+                            }
+                            .buttonStyle(.borderless).accessibilityLabel("试听 \(voice.name)")
                         }.listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))
                     }
                 }
             }
-            Section { } footer: {
+            Section {
+            } footer: {
                 Text("在系统设置的“辅助功能 → 朗读内容 → 声音”中管理声音。此处只列出系统可用声音，不会自动下载。")
                     .foregroundStyle(Color(uiColor: theme.secondary))
             }
         }
         .overlay {
-            if voices.isEmpty { ContentUnavailableView("没有可用的系统声音", systemImage: "speaker.slash") }
-            else if filtered.isEmpty { ContentUnavailableView.search(text: search) }
+            if voices.isEmpty {
+                ContentUnavailableView("没有可用的系统声音", systemImage: "speaker.slash")
+            } else if filtered.isEmpty {
+                ContentUnavailableView.search(text: search)
+            }
         }
         .searchable(text: $search, prompt: Text("搜索声音"))
         .navigationTitle("声音").navigationBarTitleDisplayMode(.inline).themedPage()
@@ -325,7 +377,9 @@ struct ReaderListeningCompact<PositionActions: View>: View {
     }
     private func controls(_ playback: ReaderListeningCompactState) -> some View {
         let stacked = stacksControls || dynamicTypeSize.isAccessibilitySize
-        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: LayoutTokens.compact))
+        let layout =
+            stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: LayoutTokens.compact))
             : AnyLayout(HStackLayout(spacing: LayoutTokens.compact))
         let minimumWidth = statusWidth + 4 * controlSize + 4 * LayoutTokens.compact
         return layout {
@@ -333,7 +387,11 @@ struct ReaderListeningCompact<PositionActions: View>: View {
             playbackControls(playback, stacked: stacked)
         }
         .frame(maxWidth: .infinity)
-        .onGeometryChange(for: Bool.self) { $0.size.width < minimumWidth } action: { stacksControls = $0 }
+        .onGeometryChange(for: Bool.self) {
+            $0.size.width < minimumWidth
+        } action: {
+            stacksControls = $0
+        }
         .foregroundStyle(Color(uiColor: theme.ink))
     }
 
@@ -357,7 +415,9 @@ struct ReaderListeningCompact<PositionActions: View>: View {
     private func playbackControls(_ playback: ReaderListeningCompactState, stacked: Bool) -> some View {
         HStack(spacing: stacked ? 0 : LayoutTokens.compact) {
             skipButton("上一句", symbol: "backward.end.fill", direction: .backward, enabled: playback.canSkipBackward)
-            Button { if playback.running { pause() } else { resume() } } label: {
+            Button {
+                if playback.running { pause() } else { resume() }
+            } label: {
                 controlLabel(playback.running ? "暂停" : "继续", symbol: playback.running ? "pause.fill" : "play.fill")
             }.accessibilityIdentifier("compactListeningPlayback")
             skipButton("下一句", symbol: "forward.end.fill", direction: .forward, enabled: playback.canSkipForward)
@@ -377,7 +437,11 @@ struct ReaderListeningCompact<PositionActions: View>: View {
     }
 
     private func skipButton(_ title: LocalizedStringKey, symbol: String, direction: ReadingDirection, enabled: Bool) -> some View {
-        Button { skip(direction) } label: { controlLabel(title, symbol: symbol) }
+        Button {
+            skip(direction)
+        } label: {
+            controlLabel(title, symbol: symbol)
+        }
         .disabled(!enabled)
         .accessibilityIdentifier(direction == .backward ? "listeningPreviousSentence" : "listeningNextSentence")
     }

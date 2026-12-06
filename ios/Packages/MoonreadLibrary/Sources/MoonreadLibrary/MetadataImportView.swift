@@ -1,5 +1,5 @@
-import MoonreadDesign
 import MoonreadCoreBindings
+import MoonreadDesign
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -37,9 +37,13 @@ struct MetadataImportView: View {
                         .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 420)
                 } detail: {
                     Group {
-                        if let detailedBookID, let binding = model.binding(detailedBookID) { MetadataFieldView(book: binding) }
-                        else {
-                            MetadataStatusView(symbol: "book", title: String(localized: "选择一本小说", table: "MetadataExchange"), message: String(localized: "查看资料前后变化，并决定哪些内容要采用。", table: "MetadataExchange")).themedPage()
+                        if let detailedBookID, let binding = model.binding(detailedBookID) {
+                            MetadataFieldView(book: binding)
+                        } else {
+                            MetadataStatusView(
+                                symbol: "book", title: String(localized: "选择一本小说", table: "MetadataExchange"),
+                                message: String(localized: "查看资料前后变化，并决定哪些内容要采用。", table: "MetadataExchange")
+                            ).themedPage()
                         }
                     }.toolbar { closeButton }
                 }.modifier(MetadataTaskBar { importButton })
@@ -63,21 +67,37 @@ struct MetadataImportView: View {
         .onChange(of: model.phase, initial: true) { _, phase in
             if phase == .review {
                 if !model.books.isEmpty, model.reviewCompletion == nil { inspectingPreview = true }
-            } else { inspectingPreview = false; selected = nil }
+            } else {
+                inspectingPreview = false
+                selected = nil
+            }
         }
         .alert(Text("导入小说信息？", tableName: "MetadataExchange"), isPresented: $confirm) {
-            Button { model.save() } label: { Text("确认导入", tableName: "MetadataExchange") }
-                .accessibilityIdentifier("executeMetadataImport")
+            Button {
+                model.save()
+            } label: {
+                Text("确认导入", tableName: "MetadataExchange")
+            }
+            .accessibilityIdentifier("executeMetadataImport")
             Button("取消", role: .cancel) {}
-        } message: { Text(verbatim: model.confirmation) }
+        } message: {
+            Text(verbatim: model.confirmation)
+        }
         .alert(Text("结束本次导入？", tableName: "MetadataExchange"), isPresented: $confirmEnd) {
-            Button(role: .destructive) { model.clear(); dismiss() } label: { Text("结束导入", tableName: "MetadataExchange") }
+            Button(role: .destructive) {
+                model.clear()
+                dismiss()
+            } label: {
+                Text("结束导入", tableName: "MetadataExchange")
+            }
             Button("取消", role: .cancel) {}
         } message: {
             Text("已保存的资料和已完成的改名会保留。未保存的选择和预览将丢弃，下次导入需要重新预览。", tableName: "MetadataExchange")
         }
         .alert(Text(model.renameOnlyContinuation ? "继续剩余改名？" : "继续导入和改名？", tableName: "MetadataExchange"), isPresented: $confirmContinue) {
-            Button { model.continueTask() } label: {
+            Button {
+                model.continueTask()
+            } label: {
                 Text(model.renameOnlyContinuation ? "继续改名" : "继续导入", tableName: "MetadataExchange")
             }
             Button("取消", role: .cancel) {}
@@ -88,7 +108,9 @@ struct MetadataImportView: View {
                 Text("会继续保存未提交的资料，并处理尚未执行的改名。", tableName: "MetadataExchange")
             }
         }
-        .sheet(isPresented: Binding(get: { sharing != nil }, set: { if !$0 { sharing = nil } })) { if let sharing { ShareSheet(files: sharing) } }
+        .sheet(isPresented: Binding(get: { sharing != nil }, set: { if !$0 { sharing = nil } })) {
+            if let sharing { ShareSheet(files: sharing) }
+        }
     }
     private var bookList: some View {
         let pending = model.pending
@@ -99,9 +121,13 @@ struct MetadataImportView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
-                    if writeCount > 0 { Text("将更新 \(writeCount) 本", tableName: "MetadataExchange").font(.title.weight(.semibold)) }
-                    else if renameCount > 0 { Text("将改名 \(renameCount) 个文件", tableName: "MetadataExchange").font(.title.weight(.semibold)) }
-                    else { Text("没有待保存的改动", tableName: "MetadataExchange").font(.title.weight(.semibold)) }
+                    if writeCount > 0 {
+                        Text("将更新 \(writeCount) 本", tableName: "MetadataExchange").font(.title.weight(.semibold))
+                    } else if renameCount > 0 {
+                        Text("将改名 \(renameCount) 个文件", tableName: "MetadataExchange").font(.title.weight(.semibold))
+                    } else {
+                        Text("没有待保存的改动", tableName: "MetadataExchange").font(.title.weight(.semibold))
+                    }
                     Text("\(model.books.count) 本 · \(kept) 本保留现有资料", tableName: "MetadataExchange")
                         .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
                     if model.unmatchedCount > 0 || model.skippedCount > 0 {
@@ -113,7 +139,9 @@ struct MetadataImportView: View {
                     Text("全部", tableName: "MetadataExchange").tag(0)
                     Text("将更新", tableName: "MetadataExchange").tag(1)
                     Text("未更新", tableName: "MetadataExchange").tag(2)
-                } label: { Text("预览范围", tableName: "MetadataExchange") }.pickerStyle(.segmented)
+                } label: {
+                    Text("预览范围", tableName: "MetadataExchange")
+                }.pickerStyle(.segmented)
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").foregroundStyle(Color(uiColor: theme.secondary))
                     TextField(text: $query) { Text("搜索小说", tableName: "MetadataExchange") }
@@ -122,16 +150,21 @@ struct MetadataImportView: View {
                 }.padding(10).background(Color(uiColor: theme.input), in: .rect(cornerRadius: 11))
                 if rows.isEmpty {
                     ContentUnavailableView {
-                        Label { Text("没有匹配的小说", tableName: "MetadataExchange") } icon: { Image(systemName: "magnifyingglass") }
+                        Label {
+                            Text("没有匹配的小说", tableName: "MetadataExchange")
+                        } icon: {
+                            Image(systemName: "magnifyingglass")
+                        }
                     }
-                }
-                else {
+                } else {
                     MetadataReviewRows(rows: rows) { book in
                         Button {
                             selected = book.id
                             if wide { compactColumn = .detail }
-                        } label: { bookRow(book) }
-                            .buttonStyle(.plain).accessibilityIdentifier("metadataBook-" + book.id)
+                        } label: {
+                            bookRow(book)
+                        }
+                        .buttonStyle(.plain).accessibilityIdentifier("metadataBook-" + book.id)
                     }
                 }
                 Text("默认补空白资料、追加标签。已有不同值保留，改名需要单独选择。", tableName: "MetadataExchange")
@@ -143,7 +176,9 @@ struct MetadataImportView: View {
     private func bookRow(_ book: MetadataPreviewBook) -> some View {
         let disposition = book.disposition
         return HStack(spacing: 12) {
-            MetadataBookThumbnail(title: book.title, cover: book.edited?.cover, contentSHA256: book.id, author: book.edited?.author, size: CGSize(width: 44, height: 66), contentMode: .fit)
+            MetadataBookThumbnail(
+                title: book.title, cover: book.edited?.cover, contentSHA256: book.id, author: book.edited?.author,
+                size: CGSize(width: 44, height: 66), contentMode: .fit)
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: book.title).font(.body.weight(.medium)).foregroundStyle(Color(uiColor: theme.ink))
                 if disposition == .unchanged {
@@ -154,7 +189,8 @@ struct MetadataImportView: View {
                     if fields.isEmpty {
                         Text("仅修改文件名", tableName: "MetadataExchange").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
                     } else if rename {
-                        Text("\(fields)待更新 · 已选改名", tableName: "MetadataExchange").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
+                        Text("\(fields)待更新 · 已选改名", tableName: "MetadataExchange").font(.footnote).foregroundStyle(
+                            Color(uiColor: theme.secondary))
                     } else {
                         Text("\(fields)待更新", tableName: "MetadataExchange").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
                     }
@@ -176,12 +212,21 @@ struct MetadataImportView: View {
                     let diagnostic = issue.value
                     VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: String(localized: String.LocalizationValue(diagnostic.message), table: "MetadataExchange"))
-                        Text(verbatim: metadataSourceDescription(sourceLine: diagnostic.sourceLine, recordIndex: diagnostic.recordIndex) ?? diagnostic.code)
-                            .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
+                        Text(
+                            verbatim: metadataSourceDescription(sourceLine: diagnostic.sourceLine, recordIndex: diagnostic.recordIndex)
+                                ?? diagnostic.code
+                        )
+                        .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
                     }.listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))
                 }.themedPage().navigationTitle(Text("未应用内容", tableName: "MetadataExchange"))
-            } label: { Text("\(diagnostics.count) 条未应用内容", tableName: "MetadataExchange") }
-            Button { do { sharing = try model.diagnosticFile() } catch { model.showError(model.describeError(error)) } } label: { Text("导出问题清单", tableName: "MetadataExchange") }
+            } label: {
+                Text("\(diagnostics.count) 条未应用内容", tableName: "MetadataExchange")
+            }
+            Button {
+                do { sharing = try model.diagnosticFile() } catch { model.showError(model.describeError(error)) }
+            } label: {
+                Text("导出问题清单", tableName: "MetadataExchange")
+            }
         }.font(.footnote).foregroundStyle(Color(uiColor: theme.accent))
     }
     @ToolbarContentBuilder private var closeButton: some ToolbarContent {
@@ -192,20 +237,39 @@ struct MetadataImportView: View {
     @ToolbarContentBuilder private var previewOptions: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
             Menu {
-                Button { model.adopt(true) } label: { Text("采用导入值", tableName: "MetadataExchange") }
-                Button { model.adopt(false) } label: { Text("全部保留现有值", tableName: "MetadataExchange") }
-                Button { model.adopt(true, replaceTags: true) } label: { Text("采用导入值并替换标签", tableName: "MetadataExchange") }
+                Button {
+                    model.adopt(true)
+                } label: {
+                    Text("采用导入值", tableName: "MetadataExchange")
+                }
+                Button {
+                    model.adopt(false)
+                } label: {
+                    Text("全部保留现有值", tableName: "MetadataExchange")
+                }
+                Button {
+                    model.adopt(true, replaceTags: true)
+                } label: {
+                    Text("采用导入值并替换标签", tableName: "MetadataExchange")
+                }
                 Text("批量操作不包含清空、改名或冲突字段。", tableName: "MetadataExchange")
-                Button(role: .destructive) { confirmEnd = true } label: { Text("结束本次导入", tableName: "MetadataExchange") }
-            } label: { Image(systemName: "ellipsis") }
-                .toolbarGlyph().accessibilityLabel(Text("批量规则", tableName: "MetadataExchange"))
+                Button(role: .destructive) {
+                    confirmEnd = true
+                } label: {
+                    Text("结束本次导入", tableName: "MetadataExchange")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+            }
+            .toolbarGlyph().accessibilityLabel(Text("批量规则", tableName: "MetadataExchange"))
         }
     }
     private var importButton: some View {
         MetadataTaskActions {
             if let error = model.error { Text(verbatim: error).font(.footnote).foregroundStyle(Color(uiColor: theme.destructive)) }
             if model.invalidSelection {
-                Text("所选资料超出编辑限制；请减少标签、改为替换或保留现有值。", tableName: "MetadataExchange").font(.footnote).foregroundStyle(Color(uiColor: theme.destructive))
+                Text("所选资料超出编辑限制；请减少标签、改为替换或保留现有值。", tableName: "MetadataExchange").font(.footnote).foregroundStyle(
+                    Color(uiColor: theme.destructive))
             }
             importAction
         }
@@ -217,15 +281,21 @@ struct MetadataImportView: View {
         if pending.isEmpty, !model.invalidSelection {
             finishButton()
         } else {
-            Button { confirm = true } label: {
+            Button {
+                confirm = true
+            } label: {
                 Group {
-                    if writes > 0 { Text("导入 \(writes) 本", tableName: "MetadataExchange") }
-                    else if renames > 0 { Text("确认改名 \(renames) 个文件", tableName: "MetadataExchange") }
-                    else { Text("没有待保存的改动", tableName: "MetadataExchange") }
+                    if writes > 0 {
+                        Text("导入 \(writes) 本", tableName: "MetadataExchange")
+                    } else if renames > 0 {
+                        Text("确认改名 \(renames) 个文件", tableName: "MetadataExchange")
+                    } else {
+                        Text("没有待保存的改动", tableName: "MetadataExchange")
+                    }
                 }.frame(maxWidth: .infinity)
             }
-                .buttonStyle(MetadataActionButtonStyle(prominent: true)).disabled(model.invalidSelection)
-                .accessibilityIdentifier("confirmMetadataImport")
+            .buttonStyle(MetadataActionButtonStyle(prominent: true)).disabled(model.invalidSelection)
+            .accessibilityIdentifier("confirmMetadataImport")
         }
     }
 
@@ -243,19 +313,33 @@ struct MetadataImportView: View {
         if (model.canContinue || canStartFreshPreview) && model.phase != .completed {
             ToolbarItem(placement: .topBarLeading) {
                 Menu {
-                    Button(role: .destructive) { confirmEnd = true } label: {
+                    Button(role: .destructive) {
+                        confirmEnd = true
+                    } label: {
                         Text("结束本次导入", tableName: "MetadataExchange")
                     }
-                } label: { Image(systemName: "ellipsis") }
-                    .toolbarGlyph().accessibilityLabel(Text("更多操作", tableName: "MetadataExchange"))
+                } label: {
+                    Image(systemName: "ellipsis")
+                }
+                .toolbarGlyph().accessibilityLabel(Text("更多操作", tableName: "MetadataExchange"))
             }
         } else if completion == .unchanged {
             ToolbarItem(placement: .topBarLeading) {
                 Menu {
-                    Button { inspectingPreview = true } label: { Text("查看逐书预览", tableName: "MetadataExchange") }
-                    Button(role: .destructive) { confirmEnd = true } label: { Text("结束本次导入", tableName: "MetadataExchange") }
-                } label: { Image(systemName: "ellipsis") }
-                    .toolbarGlyph().accessibilityLabel(Text("更多操作", tableName: "MetadataExchange"))
+                    Button {
+                        inspectingPreview = true
+                    } label: {
+                        Text("查看逐书预览", tableName: "MetadataExchange")
+                    }
+                    Button(role: .destructive) {
+                        confirmEnd = true
+                    } label: {
+                        Text("结束本次导入", tableName: "MetadataExchange")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                }
+                .toolbarGlyph().accessibilityLabel(Text("更多操作", tableName: "MetadataExchange"))
             }
         }
     }
@@ -302,17 +386,19 @@ struct MetadataImportView: View {
                 } else if case .unselected(let changedBooks)? = completion {
                     Text("有 \(changedBooks) 本有改动，都未勾选", tableName: "MetadataExchange")
                 }
-            }.modifier(MetadataTaskBar {
-                MetadataTaskActions {
-                    if case .unselected? = completion {
-                        primary(Text("查看逐书预览", tableName: "MetadataExchange")) { inspectingPreview = true }
+            }.modifier(
+                MetadataTaskBar {
+                    MetadataTaskActions {
+                        if case .unselected? = completion {
+                            primary(Text("查看逐书预览", tableName: "MetadataExchange")) { inspectingPreview = true }
+                        }
+                        finishButton(prominent: completion == .unchanged)
                     }
-                    finishButton(prominent: completion == .unchanged)
-                }
-            })
+                })
         case .review:
             centered {
-                MetadataStatusView(symbol: "tray", title: String(localized: "清单中没有小说", table: "MetadataExchange"),
+                MetadataStatusView(
+                    symbol: "tray", title: String(localized: "清单中没有小说", table: "MetadataExchange"),
                     message: String(localized: "这份清单没有可预览的书目。没有保存任何信息。", table: "MetadataExchange"))
                 if let diagnostics = model.preview?.diagnostics, !diagnostics.isEmpty { issues(diagnostics) }
                 if let error = model.error { note(Text(verbatim: error)) }
@@ -330,8 +416,10 @@ struct MetadataImportView: View {
         let saving = phase == .saving
         let (completed, total) = model.displayedProgress
         return centered {
-            statusHeading(Text(phase.title, tableName: "MetadataExchange"),
-                          symbol: saving ? "tray.and.arrow.down" : "doc.text", color: saving ? theme.accent : theme.secondary, message: runningMessage)
+            statusHeading(
+                Text(phase.title, tableName: "MetadataExchange"),
+                symbol: saving ? "tray.and.arrow.down" : "doc.text", color: saving ? theme.accent : theme.secondary, message: runningMessage
+            )
             if (saving || renaming) && total > 0 {
                 VStack(spacing: 8) {
                     progressCount(completed, total: total, renaming: renaming)
@@ -345,27 +433,36 @@ struct MetadataImportView: View {
             } else {
                 ProgressView().controlSize(.regular).accessibilityLabel(Text(phase.title, tableName: "MetadataExchange"))
             }
-            if saving { note(Text("可以关闭此页面，保存会继续。", tableName: "MetadataExchange")) }
-            else if renaming { note(Text("关闭页面不会停止任务。", tableName: "MetadataExchange")) }
-            else { note(Text("可以关闭此页面，稍后从“小说信息”查看。", tableName: "MetadataExchange")) }
+            if saving {
+                note(Text("可以关闭此页面，保存会继续。", tableName: "MetadataExchange"))
+            } else if renaming {
+                note(Text("关闭页面不会停止任务。", tableName: "MetadataExchange"))
+            } else {
+                note(Text("可以关闭此页面，稍后从“小说信息”查看。", tableName: "MetadataExchange"))
+            }
             if model.cancellationRequested {
                 note(Text("正在停止；已完成的操作会保留。", tableName: "MetadataExchange"))
             }
-        }.modifier(MetadataTaskBar {
-            MetadataTaskActions {
-                Button(role: .destructive) { model.cancel() } label: {
-                    Label {
-                        Text(renaming ? "停止后续改名" : "停止导入", tableName: "MetadataExchange")
-                    } icon: { Image(systemName: "stop.circle") }
+        }.modifier(
+            MetadataTaskBar {
+                MetadataTaskActions {
+                    Button(role: .destructive) {
+                        model.cancel()
+                    } label: {
+                        Label {
+                            Text(renaming ? "停止后续改名" : "停止导入", tableName: "MetadataExchange")
+                        } icon: {
+                            Image(systemName: "stop.circle")
+                        }
                         .frame(maxWidth: .infinity)
-                }.buttonStyle(MetadataActionButtonStyle(destructive: true)).disabled(model.cancellationRequested)
-            }
-        })
+                    }.buttonStyle(MetadataActionButtonStyle(destructive: true)).disabled(model.cancellationRequested)
+                }
+            })
     }
 
     private var runningMessage: Text {
         if model.displayPhase == .renaming {
-            return Text(model.hasCommittedMetadataBeforeRenaming ? "资料已保存完成，正在处理你选择的文件名。" : "正在处理你选择的文件名。", tableName: "MetadataExchange")
+            return Text("正在处理你选择的文件名。", tableName: "MetadataExchange")
         }
         switch model.phase {
         case .receiving: return Text("正在接收所选资料包。", tableName: "MetadataExchange")
@@ -381,12 +478,15 @@ struct MetadataImportView: View {
                 .font(.title3).foregroundStyle(Color(uiColor: theme.secondary))
         }.monospacedDigit()
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(renaming ? "已处理 \(completed) / \(total) 个改名" : "已保存 \(completed) / \(total) 本", tableName: "MetadataExchange"))
+            .accessibilityLabel(
+                Text(renaming ? "已处理 \(completed) / \(total) 个改名" : "已处理 \(completed) / \(total) 本", tableName: "MetadataExchange"))
     }
 
     private func terminalHeading(_ title: Text, symbol: String, color: UIColor, message: Text) -> some View {
         ContentUnavailableView {
-            Label { title.foregroundStyle(Color(uiColor: theme.ink)) } icon: {
+            Label {
+                title.foregroundStyle(Color(uiColor: theme.ink))
+            } icon: {
                 Image(systemName: symbol).foregroundStyle(Color(uiColor: color))
             }
         } description: {
@@ -405,22 +505,32 @@ struct MetadataImportView: View {
         let warn = model.renameIssueCount > 0
         switch model.phase {
         case .completed:
-            terminalHeading(completedTitle, symbol: warn ? "exclamationmark.circle" : "checkmark.circle",
-                color: warn ? theme.warning : theme.success, message: Text(warn
-                    ? (model.savedCount > 0 ? "文件改名问题不影响已保存的资料。" : "请在书架核对未完成的文件改名。")
-                    : "可以继续阅读了。", tableName: "MetadataExchange"))
+            terminalHeading(
+                completedTitle, symbol: warn ? "exclamationmark.circle" : "checkmark.circle",
+                color: warn ? theme.warning : theme.success,
+                message: Text(
+                    warn
+                        ? (model.savedCount > 0 ? "文件改名问题不影响已保存的资料。" : "请在书架核对未完成的文件改名。")
+                        : "可以继续阅读了。", tableName: "MetadataExchange"))
         case .stopped, .paused:
-            terminalHeading(Text(model.phase.title, tableName: "MetadataExchange"), symbol: "pause.circle", color: theme.secondary,
-                            message: pauseMessage)
+            terminalHeading(
+                Text(model.phase.title, tableName: "MetadataExchange"), symbol: "pause.circle", color: theme.secondary,
+                message: pauseMessage)
         case .failed:
-            terminalHeading(Text(model.preview == nil && model.result == nil ? "导入未完成" : "保存未完成", tableName: "MetadataExchange"),
-                            symbol: "exclamationmark.circle", color: theme.warning, message: Text(model.preview == nil && model.result == nil
-                                ? "没有保存任何资料。" : "本次提交未完成，此前保存的资料保留。", tableName: "MetadataExchange"))
+            terminalHeading(
+                Text(model.preview == nil && model.result == nil ? "导入未完成" : "保存未完成", tableName: "MetadataExchange"),
+                symbol: "exclamationmark.circle", color: theme.warning,
+                message: Text(
+                    model.preview == nil && model.result == nil
+                        ? "没有保存任何资料。" : "本次提交未完成，此前保存的资料保留。", tableName: "MetadataExchange"))
         case .interrupted:
-            terminalHeading(Text(model.phase.title, tableName: "MetadataExchange"), symbol: "exclamationmark.circle",
-                color: theme.warning, message: Text(model.hasCompleteInput
-                    ? "应用退出前，部分资料可能已经保存。请重新预览，核对当前资料后再确认。"
-                    : "资料包尚未接收完整，请结束本次导入后重新选择文件。", tableName: "MetadataExchange"))
+            terminalHeading(
+                Text(model.phase.title, tableName: "MetadataExchange"), symbol: "exclamationmark.circle",
+                color: theme.warning,
+                message: Text(
+                    model.hasCompleteInput
+                        ? "应用退出前，部分资料可能已经保存。请重新预览，核对当前资料后再确认。"
+                        : "资料包尚未接收完整，请结束本次导入后重新选择文件。", tableName: "MetadataExchange"))
         default: EmptyView()
         }
     }
@@ -450,8 +560,15 @@ struct MetadataImportView: View {
             VStack(spacing: 0) {
                 ThemedDivider()
                 if model.phase != .completed || model.savedCount > 0 || (renamed == 0 && model.renameIssueCount == 0) {
-                    resultLine(Text(model.phase == .failed ? "已保存" : "资料已保存", tableName: "MetadataExchange"),
-                               Text("\(model.savedCount) 本", tableName: "MetadataExchange"))
+                    resultLine(
+                        Text(model.phase == .failed ? "已保存" : "资料已保存", tableName: "MetadataExchange"),
+                        Text("\(model.savedCount) 本", tableName: "MetadataExchange"))
+                    ThemedDivider()
+                }
+                if model.skippedAfterDeletionCount > 0 {
+                    resultLine(
+                        Text("因清除阅读数据跳过", tableName: "MetadataExchange"),
+                        Text("\(model.skippedAfterDeletionCount) 本", tableName: "MetadataExchange"))
                     ThemedDivider()
                 }
                 if model.phase != .completed, let writes, !model.renameOnlyContinuation {
@@ -459,9 +576,10 @@ struct MetadataImportView: View {
                     ThemedDivider()
                 }
                 if renamed > 0 || model.renameIssueCount > 0 || (model.knownRenameTotal ?? 0) > renames {
-                    resultLine(Text("文件已改名", tableName: "MetadataExchange"),
-                               model.knownRenameTotal.map { Text("\(renamed)／\($0) 个", tableName: "MetadataExchange") }
-                                ?? Text("\(renamed) 个", tableName: "MetadataExchange"))
+                    resultLine(
+                        Text("文件已改名", tableName: "MetadataExchange"),
+                        model.knownRenameTotal.map { Text("\(renamed)／\($0) 个", tableName: "MetadataExchange") }
+                            ?? Text("\(renamed) 个", tableName: "MetadataExchange"))
                     ThemedDivider()
                 }
                 if renames > 0 {
@@ -509,12 +627,20 @@ struct MetadataImportView: View {
                         }.padding(.vertical, 4)
                     }
                     ForEach(unwritten) { item in
-                        Label { Text(verbatim: item.title) } icon: { Image(systemName: "doc.text") }
-                            .accessibilityValue(Text("尚未开始保存", tableName: "MetadataExchange"))
+                        Label {
+                            Text(verbatim: item.title)
+                        } icon: {
+                            Image(systemName: "doc.text")
+                        }
+                        .accessibilityValue(Text("尚未开始保存", tableName: "MetadataExchange"))
                     }
                     ForEach(unrenamed) { item in
-                        Label { Text(verbatim: item.title) } icon: { Image(systemName: "pencil") }
-                            .accessibilityValue(Text("文件未改名", tableName: "MetadataExchange"))
+                        Label {
+                            Text(verbatim: item.title)
+                        } icon: {
+                            Image(systemName: "pencil")
+                        }
+                        .accessibilityValue(Text("文件未改名", tableName: "MetadataExchange"))
                     }
                     if model.onlyRenameIssueSummary {
                         Text("这次只保留了结果摘要，请在书架核对文件。", tableName: "MetadataExchange")
@@ -536,7 +662,9 @@ struct MetadataImportView: View {
     }
 
     private var endAction: some View {
-        Button(role: .destructive) { confirmEnd = true } label: {
+        Button(role: .destructive) {
+            confirmEnd = true
+        } label: {
             Text("结束本次导入", tableName: "MetadataExchange").frame(maxWidth: .infinity)
         }.buttonStyle(MetadataActionButtonStyle(destructive: true))
     }
@@ -552,28 +680,37 @@ struct MetadataImportView: View {
             resultRows
             resultIssues
             resultNotes
-        }.modifier(MetadataTaskBar {
-            MetadataTaskActions {
-                if model.phase == .completed {
-                    if let error = model.error {
-                        Text(verbatim: error).font(.footnote).foregroundStyle(Color(uiColor: theme.destructive))
+        }.modifier(
+            MetadataTaskBar {
+                MetadataTaskActions {
+                    if model.phase == .completed {
+                        if let error = model.error {
+                            Text(verbatim: error).font(.footnote).foregroundStyle(Color(uiColor: theme.destructive))
+                        }
+                        if canStartFreshPreview {
+                            Button {
+                                model.reviewAgain()
+                            } label: {
+                                Text("重新预览", tableName: "MetadataExchange")
+                            }
+                        }
+                        finishButton()
+                    } else if model.canContinue {
+                        primary(
+                            Text(
+                                model.renameOnlyContinuation ? "查看剩余改名" : model.continuingPreparation ? "继续准备" : "继续导入",
+                                tableName: "MetadataExchange")
+                        ) {
+                            if model.continueNeedsRenameConfirmation { confirmContinue = true } else { model.continueTask() }
+                        }
+                    } else if canStartFreshPreview {
+                        primary(Text("重新预览", tableName: "MetadataExchange")) { model.reviewAgain() }
+                    } else {
+                        endAction
                     }
-                    if canStartFreshPreview {
-                        Button { model.reviewAgain() } label: { Text("重新预览", tableName: "MetadataExchange") }
-                    }
-                    finishButton()
-                } else if model.canContinue {
-                    primary(Text(model.renameOnlyContinuation ? "查看剩余改名" : model.continuingPreparation ? "继续准备" : "继续导入", tableName: "MetadataExchange")) {
-                        if model.continueNeedsRenameConfirmation { confirmContinue = true }
-                        else { model.continueTask() }
-                    }
-                } else if canStartFreshPreview {
-                    primary(Text("重新预览", tableName: "MetadataExchange")) { model.reviewAgain() }
-                } else {
-                    endAction
                 }
             }
-        }).accessibilityIdentifier("metadataImportResult")
+        ).accessibilityIdentifier("metadataImportResult")
     }
 }
 
@@ -589,17 +726,34 @@ private struct MetadataFieldView: View {
                         .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
                 }.padding(.bottom, 8)
                 if book.disposition == .unmatched {
-                    ContentUnavailableView { Label { Text("找不到这本书", tableName: "MetadataExchange") } icon: { Image(systemName: "book.closed") } } description: {
+                    ContentUnavailableView {
+                        Label {
+                            Text("找不到这本书", tableName: "MetadataExchange")
+                        } icon: {
+                            Image(systemName: "book.closed")
+                        }
+                    } description: {
                         Text("请确认这本书已加入书架并建立索引。若清单由 TXT 生成，请使用与月读相同的编码；仍不匹配时可改用月读导出。", tableName: "MetadataExchange")
                     }
                 } else {
                     if book.disposition == .unchanged {
-                        MetadataStatusView(symbol: book.hasSuggestedChanges ? "info.circle" : "checkmark", title: String(localized: book.hasSuggestedChanges ? "未选择改动" : "无变化", table: "MetadataExchange"), message: String(localized: book.hasSuggestedChanges ? "现有信息将保留。" : "当前信息与导入文件相同，不会重复保存。", table: "MetadataExchange"))
-                            .fixedSize(horizontal: false, vertical: true)
+                        MetadataStatusView(
+                            symbol: book.hasSuggestedChanges ? "info.circle" : "checkmark",
+                            title: String(localized: book.hasSuggestedChanges ? "未选择改动" : "无变化", table: "MetadataExchange"),
+                            message: String(
+                                localized: book.hasSuggestedChanges ? "现有信息将保留。" : "当前信息与导入文件相同，不会重复保存。", table: "MetadataExchange")
+                        )
+                        .fixedSize(horizontal: false, vertical: true)
                     }
-                    ForEach(book.messages, id: \.self) { Text(verbatim: $0).font(.footnote).foregroundStyle(Color(uiColor: theme.warning)).padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Color(uiColor: theme.accentSurface), in: .rect(cornerRadius: 13)) }
+                    ForEach(book.messages, id: \.self) {
+                        Text(verbatim: $0).font(.footnote).foregroundStyle(Color(uiColor: theme.warning)).padding(14).frame(
+                            maxWidth: .infinity, alignment: .leading
+                        ).background(Color(uiColor: theme.accentSurface), in: .rect(cornerRadius: 13))
+                    }
                 }
-                if let error = book.selectionError { Text(verbatim: error).font(.footnote).foregroundStyle(Color(uiColor: theme.destructive)) }
+                if let error = book.selectionError {
+                    Text(verbatim: error).font(.footnote).foregroundStyle(Color(uiColor: theme.destructive))
+                }
                 ForEach($book.fields) { $choice in
                     if choice.field == .cover, choice.options.contains(where: { $0.cover != nil }) {
                         MetadataCoverField(book: book, choice: $choice)
@@ -619,30 +773,44 @@ private struct MetadataFieldView: View {
                                 if choice.options.count > 1 {
                                     Picker(selection: $choice.selected) {
                                         Text("保留现有值", tableName: "MetadataExchange").tag(String?.none)
-                                        ForEach(choice.options) { option in Text(option.display + " · " + option.sources.joined(separator: "、")).tag(Optional(option.id)) }
-                                    } label: { Text("清单中的值有冲突", tableName: "MetadataExchange") }.pickerStyle(.menu)
+                                        ForEach(choice.options) { option in
+                                            Text(option.display + " · " + option.sources.joined(separator: "、")).tag(Optional(option.id))
+                                        }
+                                    } label: {
+                                        Text("清单中的值有冲突", tableName: "MetadataExchange")
+                                    }.pickerStyle(.menu)
                                 }
                                 if choice.field == .tags && choice.chosen?.clearing != true {
                                     Picker(selection: $choice.replaceTags) {
                                         Text("追加", tableName: "MetadataExchange").tag(false)
                                         Text("替换", tableName: "MetadataExchange").tag(true)
-                                    } label: { Text("标签处理", tableName: "MetadataExchange") }.pickerStyle(.segmented)
+                                    } label: {
+                                        Text("标签处理", tableName: "MetadataExchange")
+                                    }.pickerStyle(.segmented)
                                 }
                                 if choice.field != .title {
                                     VStack(alignment: .leading, spacing: 5) {
-                                        Text("现有资料", tableName: "MetadataExchange").font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
-                                        Text(verbatim: book.current(choice.field).isEmpty ? String(localized: "未填写", table: "MetadataExchange") : book.current(choice.field)).textSelection(.enabled)
+                                        Text("现有资料", tableName: "MetadataExchange").font(.caption).foregroundStyle(
+                                            Color(uiColor: theme.secondary))
+                                        Text(
+                                            verbatim: book.current(choice.field).isEmpty
+                                                ? String(localized: "未填写", table: "MetadataExchange") : book.current(choice.field)
+                                        ).textSelection(.enabled)
                                     }.frame(maxWidth: .infinity, alignment: .leading)
                                     if let option = choice.chosen ?? (choice.options.count == 1 ? choice.options.first : nil) {
                                         VStack(alignment: .leading, spacing: 5) {
-                                            Text("导入资料", tableName: "MetadataExchange").font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
+                                            Text("导入资料", tableName: "MetadataExchange").font(.caption).foregroundStyle(
+                                                Color(uiColor: theme.secondary))
                                             Text(verbatim: optionValue(option, choice: choice)).textSelection(.enabled)
                                                 .foregroundStyle(Color(uiColor: choice.chosen == nil ? theme.secondary : theme.accent))
                                         }
                                     }
                                 }
                                 if choice.options.count == 1, let option = choice.options.first {
-                                    Toggle(isOn: Binding(get: { choice.selected == option.id }, set: { choice.selected = $0 ? option.id : nil })) {
+                                    Toggle(
+                                        isOn: Binding(
+                                            get: { choice.selected == option.id }, set: { choice.selected = $0 ? option.id : nil })
+                                    ) {
                                         Text(choice.field == .title ? "同时修改文件名" : "采用导入值", tableName: "MetadataExchange")
                                     }
                                 }
@@ -651,9 +819,18 @@ private struct MetadataFieldView: View {
                                         .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary)).textSelection(.enabled)
                                 }
                             }.padding(16).background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 17))
-                            if choice.field == .title { Text("这是对原文件的真实改名；不移动文件，不覆盖同名文件。未下载时不会触发下载。", tableName: "MetadataExchange").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary)).padding(.horizontal, 14) }
-                            else if choice.options.contains(where: \.clearing) { Text("只有明确选择后才会清空。", tableName: "MetadataExchange").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary)).padding(.horizontal, 14) }
-                            else if choice.field == .tags { Text(choice.replaceTags ? "替换会移除未包含在导入值中的旧标签。" : "追加会保留已有标签。", tableName: "MetadataExchange").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary)).padding(.horizontal, 14) }
+                            if choice.field == .title {
+                                Text("这是对原文件的真实改名；不移动文件，不覆盖同名文件。未下载时不会触发下载。", tableName: "MetadataExchange").font(.footnote)
+                                    .foregroundStyle(Color(uiColor: theme.secondary)).padding(.horizontal, 14)
+                            } else if choice.options.contains(where: \.clearing) {
+                                Text("只有明确选择后才会清空。", tableName: "MetadataExchange").font(.footnote).foregroundStyle(
+                                    Color(uiColor: theme.secondary)
+                                ).padding(.horizontal, 14)
+                            } else if choice.field == .tags {
+                                Text(choice.replaceTags ? "替换会移除未包含在导入值中的旧标签。" : "追加会保留已有标签。", tableName: "MetadataExchange").font(
+                                    .footnote
+                                ).foregroundStyle(Color(uiColor: theme.secondary)).padding(.horizontal, 14)
+                            }
                         }
                     }
                 }
@@ -662,7 +839,8 @@ private struct MetadataFieldView: View {
                         VStack(alignment: .leading, spacing: 16) {
                             Text("封面", tableName: "MetadataExchange").font(.headline)
                             MetadataCoverComparison(book: book, option: nil)
-                            Toggle(isOn: .constant(false)) { Text("采用新封面", tableName: "MetadataExchange").font(.body.weight(.semibold)) }.disabled(true)
+                            Toggle(isOn: .constant(false)) { Text("采用新封面", tableName: "MetadataExchange").font(.body.weight(.semibold)) }
+                                .disabled(true)
                         }.padding(16).background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 17))
                         Text("包内图片缺失或无法读取，封面已跳过；其他信息可继续导入。这里只是预览，确认导入后才保存。", tableName: "MetadataExchange")
                             .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary)).padding(.horizontal, 14)
@@ -673,15 +851,17 @@ private struct MetadataFieldView: View {
         }.themedPage().navigationBarTitleDisplayMode(.inline).accessibilityIdentifier("metadataFieldDetails")
     }
     private func optionValue(_ option: MetadataOption, choice: MetadataFieldChoice) -> String {
-        if choice.field == .readingState { return option.text.flatMap(MetadataOption.status).map(MetadataPreviewBook.stateTitle) ?? option.display }
+        if choice.field == .readingState {
+            return option.text.flatMap(MetadataOption.status).map(MetadataPreviewBook.stateTitle) ?? option.display
+        }
         if choice.field == .tags && !option.clearing, let index = book.fields.firstIndex(where: { $0.id == choice.id }) {
-            var proposed = book; proposed.fields[index].selected = option.id
+            var proposed = book
+            proposed.fields[index].selected = option.id
             return proposed.edited?.tags.joined(separator: "、") ?? option.display
         }
         return option.display
     }
 }
-
 
 private struct MetadataCoverField: View {
     let book: MetadataPreviewBook
@@ -696,20 +876,31 @@ private struct MetadataCoverField: View {
                     MetadataCoverComparison(book: book, option: option)
                 }
                 if same {
-                    HStack { Text("采用新封面", tableName: "MetadataExchange").font(.body.weight(.semibold)); Spacer(); Text("相同", tableName: "MetadataExchange").foregroundStyle(Color(uiColor: theme.secondary)) }
+                    HStack {
+                        Text("采用新封面", tableName: "MetadataExchange").font(.body.weight(.semibold))
+                        Spacer()
+                        Text("相同", tableName: "MetadataExchange").foregroundStyle(Color(uiColor: theme.secondary))
+                    }
                 } else if choice.options.count == 1, let option = choice.options.first {
-                    Toggle(isOn: Binding(get: { choice.selected == option.id }, set: { choice.selected = $0 ? option.id : nil })) { Text("采用新封面", tableName: "MetadataExchange").font(.body.weight(.semibold)) }
+                    Toggle(isOn: Binding(get: { choice.selected == option.id }, set: { choice.selected = $0 ? option.id : nil })) {
+                        Text("采用新封面", tableName: "MetadataExchange").font(.body.weight(.semibold))
+                    }
                 } else {
                     Picker(selection: $choice.selected) {
                         Text("保留现有值", tableName: "MetadataExchange").tag(String?.none)
-                        ForEach(choice.options) { option in Text(option.display + " · " + option.sources.joined(separator: "、")).tag(Optional(option.id)) }
-                    } label: { Text("采用新封面", tableName: "MetadataExchange") }.pickerStyle(.menu)
+                        ForEach(choice.options) { option in
+                            Text(option.display + " · " + option.sources.joined(separator: "、")).tag(Optional(option.id))
+                        }
+                    } label: {
+                        Text("采用新封面", tableName: "MetadataExchange")
+                    }.pickerStyle(.menu)
                 }
             }.padding(16).background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 17))
             Text(same ? "封面相同，无需重复保存。" : "确认导入后才会保存。", tableName: "MetadataExchange")
                 .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary)).padding(.horizontal, 14)
             if choice.options.contains(where: \.clearing) {
-                Text("只有明确选择后才会清空。", tableName: "MetadataExchange").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary)).padding(.horizontal, 14)
+                Text("只有明确选择后才会清空。", tableName: "MetadataExchange").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
+                    .padding(.horizontal, 14)
             }
             MetadataCoverSources(paths: book.coverFiles)
         }
@@ -736,22 +927,32 @@ private struct MetadataCoverComparison: View {
                 side(title: "当前封面", cover: book.base?.cover)
                 side(title: "导入封面", cover: option?.cover, missing: unavailable)
             }.frame(maxWidth: .infinity, alignment: .leading)
-            Text(verbatim: String(localized: outcome, table: "MetadataExchange")).font(.footnote).foregroundStyle(Color(uiColor: unavailable ? theme.warning : theme.secondary))
+            Text(verbatim: String(localized: outcome, table: "MetadataExchange")).font(.footnote).foregroundStyle(
+                Color(uiColor: unavailable ? theme.warning : theme.secondary))
         }
     }
     private func side(title: String.LocalizationValue, cover: BookCoverAsset?, missing: Bool = false) -> some View {
         VStack(spacing: 8) {
-            Text(verbatim: String(localized: title, table: "MetadataExchange")).font(.footnote).foregroundStyle(Color(uiColor: theme.secondary)).multilineTextAlignment(.center)
+            Text(verbatim: String(localized: title, table: "MetadataExchange")).font(.footnote).foregroundStyle(
+                Color(uiColor: theme.secondary)
+            ).multilineTextAlignment(.center)
             ZStack {
                 Color(uiColor: theme.input)
                 if missing {
-                    VStack(spacing: 8) { Image(systemName: "exclamationmark.triangle"); Text("图片缺失或无法读取", tableName: "MetadataExchange").font(.footnote).multilineTextAlignment(.center) }.padding(8).foregroundStyle(Color(uiColor: theme.secondary))
+                    VStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle")
+                        Text("图片缺失或无法读取", tableName: "MetadataExchange").font(.footnote).multilineTextAlignment(.center)
+                    }.padding(8).foregroundStyle(Color(uiColor: theme.secondary))
                 } else {
-                    MetadataCoverPreview(title: book.title, cover: cover, contentSHA256: book.id, author: book.base?.author, contentMode: .fit)
+                    MetadataCoverPreview(
+                        title: book.title, cover: cover, contentSHA256: book.id, author: book.base?.author, contentMode: .fit)
                 }
             }.aspectRatio(2.0 / 3.0, contentMode: .fit)
                 .clipShape(.rect(cornerRadius: 5))
-                .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(Color(uiColor: theme.separator), style: StrokeStyle(lineWidth: 1, dash: missing ? [4, 3] : [])) }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 5).strokeBorder(
+                        Color(uiColor: theme.separator), style: StrokeStyle(lineWidth: 1, dash: missing ? [4, 3] : []))
+                }
         }.frame(maxWidth: 124).frame(maxWidth: .infinity)
     }
 }
@@ -762,9 +963,13 @@ private struct MetadataCoverSources: View {
     var body: some View {
         if !paths.isEmpty {
             DisclosureGroup {
-                ForEach(paths, id: \.self) { Text(verbatim: $0).font(.footnote).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
-            } label: { Text("封面文件", tableName: "MetadataExchange") }
-                .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary)).padding(.horizontal, 14)
+                ForEach(paths, id: \.self) {
+                    Text(verbatim: $0).font(.footnote).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } label: {
+                Text("封面文件", tableName: "MetadataExchange")
+            }
+            .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary)).padding(.horizontal, 14)
         }
     }
 }

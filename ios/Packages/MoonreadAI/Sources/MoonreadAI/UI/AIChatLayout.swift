@@ -20,8 +20,7 @@ public struct AIChatSurface<Content: View>: View {
     private var background: UIColor { placement == .page ? theme.canvas : theme.surface }
     private var chat: some View {
         Group {
-            if available { content() }
-            else { ContentUnavailableView("对话不可用", systemImage: "exclamationmark.bubble") }
+            if available { content() } else { ContentUnavailableView("对话不可用", systemImage: "exclamationmark.bubble") }
         }
         // Both placements keep their own canvas behind the system bar.
         .foregroundStyle(Color(uiColor: theme.ink)).tint(Color(uiColor: theme.accent))
@@ -93,7 +92,11 @@ public struct AIChatLayout<Messages: View, Composer: View>: View {
                     }
                     if !queue.isEmpty {
                         AIQueuedStatus(queue: queue) { cancelQueued($0) }
-                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { queueHeight = $0 }
+                            .onGeometryChange(for: CGFloat.self) {
+                                $0.size.height
+                            } action: {
+                                queueHeight = $0
+                            }
                             .opacity(queueHeight > 0 ? 1 : 0)
                             .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: queueHeight > 0)
                             .transition(.opacity)
@@ -102,7 +105,11 @@ public struct AIChatLayout<Messages: View, Composer: View>: View {
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: queue.isEmpty)
                 composer()
                     .padding(.bottom, composerBottomPadding)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.height
+                    } action: {
+                        composerHeight = $0
+                    }
             }
         }
         .background {

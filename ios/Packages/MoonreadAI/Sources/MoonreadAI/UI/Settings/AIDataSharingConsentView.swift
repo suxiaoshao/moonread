@@ -1,5 +1,6 @@
-import MoonreadDesign
 import MoonreadCoreBindings
+import MoonreadDataTypes
+import MoonreadDesign
 import SwiftUI
 
 struct AIDataSharingConsentView: View {
@@ -36,7 +37,8 @@ struct AIDataSharingConsentView: View {
                             Link(destination: policy) { Label("服务商隐私政策", systemImage: "arrow.up.right") }
                         }
                     }.foregroundStyle(Color(uiColor: theme.accent)).tint(Color(uiColor: theme.accent))
-                }.padding([.horizontal, .top], LayoutTokens.page).padding(.bottom).frame(maxWidth: 640, alignment: .leading).frame(maxWidth: .infinity)
+                }.padding([.horizontal, .top], LayoutTokens.page).padding(.bottom).frame(maxWidth: 640, alignment: .leading).frame(
+                    maxWidth: .infinity)
             }.themedPage()
                 .safeAreaInset(edge: .bottom, spacing: 0) { actions }
                 .navigationTitle("数据共享许可").navigationBarTitleDisplayMode(.inline)
@@ -44,16 +46,24 @@ struct AIDataSharingConsentView: View {
     }
 
     private static func providerPrivacy(_ provider: String) -> URL? {
-        let links = ["openai": "https://openai.com/policies/privacy-policy/", "anthropic": "https://www.anthropic.com/legal/privacy", "google": "https://policies.google.com/privacy", "xai": "https://x.ai/legal/privacy-policy", "openrouter": "https://openrouter.ai/privacy"]
+        let links = [
+            "openai": "https://openai.com/policies/privacy-policy/", "anthropic": "https://www.anthropic.com/legal/privacy",
+            "google": "https://policies.google.com/privacy", "xai": "https://x.ai/legal/privacy-policy",
+            "openrouter": "https://openrouter.ai/privacy",
+        ]
         return links[provider].flatMap(URL.init(string:))
     }
 
     private var actions: some View {
         VStack(spacing: 10) {
-            Button { ai.sharing.answer(request.id, approved: true) } label: {
+            Button {
+                ai.sharing.answer(request.id, approved: true)
+            } label: {
                 Text("同意并发送").frame(maxWidth: .infinity, minHeight: LayoutTokens.hit)
             }.buttonStyle(ThemedProminentButtonStyle()).accessibilityIdentifier("approveAIDataSharing")
-            Button(role: .cancel) { ai.sharing.answer(request.id, approved: false) } label: {
+            Button(role: .cancel) {
+                ai.sharing.answer(request.id, approved: false)
+            } label: {
                 Text("暂不发送").frame(maxWidth: .infinity, minHeight: LayoutTokens.hit)
             }.buttonStyle(ThemedSecondaryButtonStyle()).accessibilityIdentifier("declineAIDataSharing")
         }.controlSize(.large).frame(maxWidth: 640).padding(LayoutTokens.page).frame(maxWidth: .infinity)
@@ -74,25 +84,35 @@ struct AIDataSharingConsentView: View {
 
 /// Presented by the currently visible chat/task sheet, never by the root window.
 struct AIDataSharingPresentation: ViewModifier {
+    @Environment(\.launchEnvironment) private var launchEnvironment
     @Environment(AIService.self) private var ai
     let owner: String
     @State private var presentedID: UUID?
     func body(content: Content) -> some View {
-        content.sheet(item: Binding(get: { ai.sharing.requests.first { $0.owner == owner } }, set: { _ in }), onDismiss: {
-            if let id = presentedID { ai.sharing.answer(id, approved: false) }
-            presentedID = nil
-        }) { request in
+        content.sheet(
+            item: Binding(get: { ai.sharing.requests.first { $0.owner == owner } }, set: { _ in }),
+            onDismiss: {
+                if let id = presentedID { ai.sharing.answer(id, approved: false) }
+                presentedID = nil
+            }
+        ) { request in
             AIDataSharingConsentView(request: request).onAppear { presentedID = request.id }
         }.onDisappear { ai.sharing.cancel(owner: owner) }
-        .task {
-            #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--ui-testing"), ProcessInfo.processInfo.arguments.contains("--ui-test-ai-sharing") {
-                let connection = AIConnection(id: "sharing-fixture", name: "Fixture", billing: .usage, baseURL: "https://example.com/v1", providerID: "custom", providerName: "Example AI", wireProtocol: .chat, authMethod: .apiKey)
-                ai.conversation(owner)?.draft = "Synthetic sharing draft"
-                // Render the actual waiting flow without credentials or content transport.
-                try? await ai.sharing.authorize(connection, owner: owner, purpose: String(localized: "阅读问答"), scopes: Set(AIDataSharingConsent.Scope.allCases)) { connection }
+            .task {
+                #if DEBUG
+                    if launchEnvironment.uiTesting,
+                        launchEnvironment.has(.aiSharing)
+                    {
+                        let connection = AIConnection(
+                            id: "sharing-fixture", name: "Fixture", billing: .usage, baseURL: "https://example.com/v1",
+                            providerID: "custom", providerName: "Example AI", wireProtocol: .chat, authMethod: .apiKey)
+                        ai.conversation(owner)?.draft = "Synthetic sharing draft"
+                        // Render the actual waiting flow without credentials or content transport.
+                        try? await ai.sharing.authorize(
+                            connection, owner: owner, purpose: String(localized: "阅读问答"), scopes: Set(AIDataSharingConsent.Scope.allCases)
+                        ) { connection }
+                    }
+                #endif
             }
-            #endif
-        }
     }
 }

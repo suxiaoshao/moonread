@@ -1,8 +1,8 @@
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import CryptoKit
 import Foundation
 import GRDB
+import MoonreadCoreBindings
+import MoonreadDataTypes
 
 public struct DataLayout: Sendable {
     public let applicationSupport: URL
@@ -29,11 +29,6 @@ public struct DataLayout: Sendable {
 
     public func user(_ scope: DataScope) throws -> URL { try directory(scope).appending(path: "user.sqlite") }
     public func staging(_ scope: DataScope) throws -> URL { try directory(scope).appending(path: "staging", directoryHint: .isDirectory) }
-}
-
-public struct DataSessionLease: Equatable, Sendable {
-    public let scope: DataScope
-    fileprivate let identity: UUID
 }
 
 /// Network permission for one engine instance. Re-enabling an account must
@@ -64,14 +59,17 @@ public final class DataSession: @unchecked Sendable {
     /// The optional bootstrap owner is accepted only before any owner
     /// decision exists. It comes from a positively attributed legacy store,
     /// not simply from the system's current login.
-    public init(layout: DataLayout, confirmedLegacyOwner: @autoclosure () throws -> DataScope? = nil,
-         releasedDevelopmentApproval: String? = nil) throws {
+    public init(
+        layout: DataLayout, confirmedLegacyOwner: @autoclosure () throws -> DataScope? = nil,
+        releasedDevelopmentApproval: String? = nil
+    ) throws {
         self.layout = layout
         releasedLayout = try ReadingDataLayoutUpgrade.prepare(layout, developmentApproval: releasedDevelopmentApproval)
         try ReadingDataLayoutUpgrade.finishAccountChange(in: layout)
         var state = try DataOwnerState.load(at: layout.ownerState)
         if releasedLayout != .otherEnvironment, !FileManager.default.fileExists(atPath: layout.ownerState.path),
-           let confirmedLegacyOwner = try confirmedLegacyOwner() {
+            let confirmedLegacyOwner = try confirmedLegacyOwner()
+        {
             guard confirmedLegacyOwner.valid, confirmedLegacyOwner != .local else { throw DataV2Error.invalidOwnerState }
             state.current = confirmedLegacyOwner
             state.lastConfirmed = confirmedLegacyOwner
@@ -132,7 +130,8 @@ public final class DataSession: @unchecked Sendable {
     }
 
     public func activate(_ status: DataIdentityStatus) throws -> (DataSessionLease, DataScopeSelection) {
-        lifecycle.lock(); defer { lifecycle.unlock() }
+        lifecycle.lock()
+        defer { lifecycle.unlock() }
         // A failed write can leave an already verified layout change to finish
         // on this session's next activation, before it opens either account.
         if try ReadingDataLayoutUpgrade.hasPendingAccountChange(in: layout) {
@@ -162,7 +161,9 @@ public final class DataSession: @unchecked Sendable {
             throw error
         }
         let token = DataSessionLease(scope: next.scope, identity: UUID())
-        verifiedAccount = verified; selection = next; lease = token
+        verifiedAccount = verified
+        selection = next
+        lease = token
         return (token, next)
     }
 
@@ -171,10 +172,17 @@ public final class DataSession: @unchecked Sendable {
     }
 
     private func closeLocked() throws {
-        lease = nil; cloudLease = nil; selection = nil; indexReady = false; usersReady = false; historyReady = false
+        lease = nil
+        cloudLease = nil
+        selection = nil
+        indexReady = false
+        usersReady = false
+        historyReady = false
         guard let pool else { return }
-        do { try pool.close() }
-        catch { closeFailed = true; throw error }
+        do { try pool.close() } catch {
+            closeFailed = true
+            throw error
+        }
         self.pool = nil
         closeFailed = false
     }
@@ -186,8 +194,10 @@ public final class DataSession: @unchecked Sendable {
 
     /// Used for bounded SQL only. File coordination and Rust steps finish
     /// outside this lock; the closure must never re-enter the session.
-    public func read<T: Sendable>(_ token: DataSessionLease, requireIndex: Bool = false,
-                           _ body: @Sendable (Database) throws -> T) throws -> T {
+    public func read<T: Sendable>(
+        _ token: DataSessionLease, requireIndex: Bool = false,
+        _ body: @Sendable (Database) throws -> T
+    ) throws -> T {
         try lifecycle.withLock {
             let reader = try active(token)
             guard !requireIndex || indexReady else { throw DataV2Error.migrationNotVerified }
@@ -196,7 +206,8 @@ public final class DataSession: @unchecked Sendable {
     }
 
     func importLegacyIndex(_ file: URL, token: DataSessionLease) throws {
-        lifecycle.lock(); defer { lifecycle.unlock() }
+        lifecycle.lock()
+        defer { lifecycle.unlock() }
         try importLegacyIndexLocked(file, token: token)
     }
 
@@ -212,7 +223,8 @@ public final class DataSession: @unchecked Sendable {
     /// (or absence of a source) and prevents re-import after Swift writes.
     /// Activation of the complete user/query authority is still separate.
     public func prepareIndex(_ legacyFile: URL, token: DataSessionLease, legacyDefaults: [String: Any] = [:]) throws {
-        lifecycle.lock(); defer { lifecycle.unlock() }
+        lifecycle.lock()
+        defer { lifecycle.unlock() }
         let writer = try active(token)
         guard !indexReady else { return }
         let imported = try writer.read {
@@ -230,8 +242,9 @@ public final class DataSession: @unchecked Sendable {
                 try importLegacyIndexLocked(legacyFile, token: token, defaults: legacyDefaults)
             } else {
                 try writer.write { db in
-                    try IndexImport.migrateLocalState(db, defaults: releasedLayout == .otherEnvironment ? [:] : legacyDefaults,
-                                                      legacyUserScope: token.scope.key, cleanupDone: true)
+                    try IndexImport.migrateLocalState(
+                        db, defaults: releasedLayout == .otherEnvironment ? [:] : legacyDefaults,
+                        legacyUserScope: token.scope.key, cleanupDone: true)
                     try db.execute(sql: "INSERT INTO main.index_import_state VALUES(1,0)")
                 }
             }
@@ -282,7 +295,8 @@ public final class DataSession: @unchecked Sendable {
     /// will publish it only after the user import and all release gates pass.
 
     func importLegacyUsers(_ snapshot: LegacyUserSnapshot, token: DataSessionLease) throws {
-        lifecycle.lock(); defer { lifecycle.unlock() }
+        lifecycle.lock()
+        defer { lifecycle.unlock() }
         guard let sourceScope = snapshot.scope, sourceScope == token.scope else {
             throw DataV2Error.incompatibleSource("unconfirmed legacy user ownership")
         }
@@ -292,8 +306,10 @@ public final class DataSession: @unchecked Sendable {
     /// Prepare one local user authority. The caller resolves the old store's
     /// provenance; nil means this scope has no legacy source, not that opening
     /// or attributing a source failed.
-    public func prepareUsers(_ token: DataSessionLease, progress: (@Sendable (LegacyImportProgress) -> Void)? = nil,
-                      legacy: () throws -> LegacyUserSnapshot?) throws {
+    public func prepareUsers(
+        _ token: DataSessionLease, progress: (@Sendable (LegacyImportProgress) -> Void)? = nil,
+        legacy: () throws -> LegacyUserSnapshot?
+    ) throws {
         let needsSource = try lifecycle.withLock {
             let writer = try active(token)
             guard indexReady else { throw DataV2Error.migrationNotVerified }
@@ -372,8 +388,10 @@ public final class DataSession: @unchecked Sendable {
     /// Register the read while the capability and pool are protected. The
     /// pool serves it on a reader of that same immutable attachment; waiting
     /// for SQL does not hold the lifecycle lock across unrelated reads/writes.
-    public func readUsersForPublication<T: Sendable>(_ token: DataSessionLease,
-        _ body: @escaping @Sendable (Database) throws -> T) async throws -> T {
+    public func readUsersForPublication<T: Sendable>(
+        _ token: DataSessionLease,
+        _ body: @escaping @Sendable (Database) throws -> T
+    ) async throws -> T {
         try Task.checkCancellation()
         let result: T = try await withCheckedThrowingContinuation { continuation in
             do {
@@ -403,8 +421,10 @@ public final class DataSession: @unchecked Sendable {
         try lifecycle.withLock {
             let writer = try active(token)
             guard indexReady, releasedLayout != .otherEnvironment,
-                  let version = try writer.read({ try Int.fetchOne($0, sql: "SELECT legacy_version FROM main.index_import_state WHERE id=1") }),
-                  (20...23).contains(version) else { return [] }
+                let version = try writer.read({ try Int.fetchOne($0, sql: "SELECT legacy_version FROM main.index_import_state WHERE id=1") }
+                ),
+                (20...23).contains(version)
+            else { return [] }
             return try StorageDatabaseFiles.group(layout.applicationSupport.appending(path: "reader.sqlite3"))
         }
     }
@@ -427,12 +447,14 @@ public final class DataSession: @unchecked Sendable {
                     }
                     try db.checkpoint(.truncate, on: "usr")
                     guard try String.fetchAll(db, sql: "PRAGMA usr.quick_check") == ["ok"],
-                          try Row.fetchOne(db, sql: "PRAGMA usr.foreign_key_check") == nil else {
+                        try Row.fetchOne(db, sql: "PRAGMA usr.foreign_key_check") == nil
+                    else {
                         throw DataV2Error.migrationNotVerified
                     }
                     let after = try StorageDatabaseFiles.bytes(file)
-                    return .init(coversRemoved: removed.count, bytesRecovered: before > after ? before - after : 0,
-                                 incomplete: false, reclaimedCopies: removed.copies)
+                    return .init(
+                        coversRemoved: removed.count, bytesRecovered: before > after ? before - after : 0,
+                        incomplete: false, reclaimedCopies: removed.copies)
                 } catch {
                     guard removed.count > 0 else { throw error }
                     return .init(coversRemoved: removed.count, bytesRecovered: 0, incomplete: true, reclaimedCopies: removed.copies)
@@ -442,7 +464,8 @@ public final class DataSession: @unchecked Sendable {
     }
 
     public func obsoleteMetadataPackages(_ token: DataSessionLease, directory: URL, remove: [StorageDirectory] = [])
-    throws -> StorageMetadataPackages {
+        throws -> StorageMetadataPackages
+    {
         try lifecycle.withLock {
             let writer = try active(token)
             guard indexReady else { throw DataV2Error.migrationNotVerified }
@@ -452,10 +475,14 @@ public final class DataSession: @unchecked Sendable {
             }
             var ids = Set(try writer.read { try taskIDs($0).map { $0.uppercased() } })
             let support = layout.applicationSupport
-            let alternate = [DataScope.Environment.development, .production].map { DataLayout(applicationSupport: support, environment: $0).index }
-            let released = ["Data/v2/index.sqlite", "Data/v2/development/index.sqlite",
-                            "Data/v3/.development-upgrade/index.sqlite", "Data/v3/.production-upgrade/index.sqlite"]
-                .map { support.appending(path: $0) }
+            let alternate = [DataScope.Environment.development, .production].map {
+                DataLayout(applicationSupport: support, environment: $0).index
+            }
+            let released = [
+                "Data/v2/index.sqlite", "Data/v2/development/index.sqlite",
+                "Data/v3/.development-upgrade/index.sqlite", "Data/v3/.production-upgrade/index.sqlite",
+            ]
+            .map { support.appending(path: $0) }
             var canVerify = true
             for file in alternate + released where file != layout.index {
                 do {
@@ -529,8 +556,10 @@ public final class DataSession: @unchecked Sendable {
 
     /// The publication callback runs on the writer at commit. It only
     /// increments a stamp and signals a stream; it cannot reenter the session.
-    func observePublicationCommits(_ token: DataSessionLease, _ observation: DatabaseRegionObservation,
-        changed: @escaping @Sendable () -> Void, failed: @escaping @Sendable (Error) -> Void) throws -> AnyDatabaseCancellable {
+    func observePublicationCommits(
+        _ token: DataSessionLease, _ observation: DatabaseRegionObservation,
+        changed: @escaping @Sendable () -> Void, failed: @escaping @Sendable (Error) -> Void
+    ) throws -> AnyDatabaseCancellable {
         try lifecycle.withLock {
             let writer = try active(token)
             guard usersReady else { throw DataV2Error.migrationNotVerified }
@@ -544,8 +573,10 @@ public final class DataSession: @unchecked Sendable {
     /// writer, so keep expensive computation outside the fetch closure.
     /// The store owns cancellation and checks its parameter generation again
     /// on delivery, since a scope may change after a callback is queued.
-    public func observeUsers<R: ValueReducer>(_ token: DataSessionLease, _ observation: ValueObservation<R>,
-                                      receive: @escaping @Sendable (Result<R.Value, Error>) -> Void) throws -> AnyDatabaseCancellable
+    public func observeUsers<R: ValueReducer>(
+        _ token: DataSessionLease, _ observation: ValueObservation<R>,
+        receive: @escaping @Sendable (Result<R.Value, Error>) -> Void
+    ) throws -> AnyDatabaseCancellable
     where R.Value: Sendable {
         try lifecycle.withLock {
             let writer = try active(token)
@@ -557,15 +588,17 @@ public final class DataSession: @unchecked Sendable {
                 guard let self, lifecycle.withLock({ lease == token }) else { return }
                 receive(result)
             }
-            return observation.start(in: writer, scheduling: scheduler, onError: { callback(.failure($0)) },
-                                     onChange: { callback(.success($0)) })
+            return observation.start(
+                in: writer, scheduling: scheduler, onError: { callback(.failure($0)) },
+                onChange: { callback(.success($0)) })
         }
     }
 
     /// Called only from the confirmed enable flow. Merely learning the current
     /// iCloud account does not transfer local records.
     public func claimLocal(for target: DataScope) throws {
-        lifecycle.lock(); defer { lifecycle.unlock() }
+        lifecycle.lock()
+        defer { lifecycle.unlock() }
         guard target.valid, target != .local, verifiedAccount == target else {
             throw DataV2Error.invalidOwnerState
         }
@@ -574,7 +607,8 @@ public final class DataSession: @unchecked Sendable {
         guard FileManager.default.fileExists(atPath: source.path) else {
             try closeLocked()
             var state = owner
-            state.current = target; state.lastConfirmed = target
+            state.current = target
+            state.lastConfirmed = target
             try saveOwner(state)
             return
         }
@@ -605,8 +639,7 @@ public final class DataSession: @unchecked Sendable {
         guard let move = owner.move else { return }
         try closeLocked()
         try openPool(move.target)
-        do { try finishLocalMove(move) }
-        catch {
+        do { try finishLocalMove(move) } catch {
             try closeLocked()
             throw error
         }
@@ -626,8 +659,9 @@ public final class DataSession: @unchecked Sendable {
             // The target already owns pending rows. Rebind the frozen local
             // tasks in a separate idempotent index transaction before cleanup.
             try pool.write { db in
-                try db.execute(sql: "UPDATE main.import_jobs SET pending_owner=? WHERE pending_owner='local'",
-                               arguments: [move.target.key])
+                try db.execute(
+                    sql: "UPDATE main.import_jobs SET pending_owner=? WHERE pending_owner='local'",
+                    arguments: [move.target.key])
             }
             try pool.writeWithoutTransaction { db in
                 try LocalScopeImport.withSource(db, url: source, readOnly: false) {
@@ -647,10 +681,11 @@ extension DataSession {
 
     public func saveMetadataImportTaskRecord(id: UUID, record: Data) throws {
         try writeDeviceTask { db in
-            try db.execute(sql: """
-                INSERT INTO main.metadata_import_task VALUES(1,?,?)
-                ON CONFLICT(singleton) DO UPDATE SET task_id=excluded.task_id, record=excluded.record
-                """, arguments: [id.uuidString, record])
+            try db.execute(
+                sql: """
+                    INSERT INTO main.metadata_import_task VALUES(1,?,?)
+                    ON CONFLICT(singleton) DO UPDATE SET task_id=excluded.task_id, record=excluded.record
+                    """, arguments: [id.uuidString, record])
         }
     }
 
@@ -660,7 +695,6 @@ extension DataSession {
         }
     }
 }
-
 
 extension DataSession {
     public func updateSystemCatalogueScope(_ scope: String) throws {

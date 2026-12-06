@@ -1,5 +1,5 @@
-import MoonreadDesign
 import MoonreadCoreBindings
+import MoonreadDesign
 import SwiftUI
 import UIKit
 
@@ -26,9 +26,12 @@ struct ReaderSearchContent: View {
     var body: some View {
         Group {
             if showsDetails {
-                ReaderSearchPage(model: model, session: session, expanded: expanded, readyForInput: readyForInput,
-                                 selectHit: select, collapseSearch: collapse, closeSearch: close)
-            } else { searchCapsule }
+                ReaderSearchPage(
+                    model: model, session: session, expanded: expanded, readyForInput: readyForInput,
+                    selectHit: select, collapseSearch: collapse, closeSearch: close)
+            } else {
+                searchCapsule
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("readerSearchPanel")
@@ -37,7 +40,9 @@ struct ReaderSearchContent: View {
     private var searchCapsule: some View {
         VStack(spacing: 4) {
             HStack(spacing: 4) {
-                Button { withAnimation(panelAnimation) { expanded = true } } label: {
+                Button {
+                    withAnimation(panelAnimation) { expanded = true }
+                } label: {
                     HStack(spacing: 10) {
                         Group {
                             if model.searching {
@@ -103,6 +108,5 @@ struct ReaderSearchContent: View {
         model.searchListPosition = hit.startUtf8
         select(hit)
     }
-
 
 }

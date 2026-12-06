@@ -23,9 +23,11 @@ public struct CloudSettingsPage<Route: Hashable>: View {
     let libraryRoute: Route
     let actions: CloudSettingsActions
 
-    public init(enabled: Binding<Bool>, confirmationAccount: Binding<String?>, error: Binding<String?>,
-                busy: Bool, card: CloudSyncCard, canRetry: Bool, conflictPath: String?, libraryStatus: String,
-                libraryRoute: Route, actions: CloudSettingsActions) {
+    public init(
+        enabled: Binding<Bool>, confirmationAccount: Binding<String?>, error: Binding<String?>,
+        busy: Bool, card: CloudSyncCard, canRetry: Bool, conflictPath: String?, libraryStatus: String,
+        libraryRoute: Route, actions: CloudSettingsActions
+    ) {
         _enabled = enabled
         _confirmationAccount = confirmationAccount
         _error = error
@@ -49,8 +51,9 @@ public struct CloudSettingsPage<Route: Hashable>: View {
                         .font(.headline).disabled(busy).accessibilityIdentifier("readingDataSyncToggle")
                     if card != .off {
                         ThemedDivider()
-                        CloudSyncStatusRow(card: card, canRetry: canRetry, busy: busy,
-                                           retry: actions.retry, confirm: actions.requestConfirmation)
+                        CloudSyncStatusRow(
+                            card: card, canRetry: canRetry, busy: busy,
+                            retry: actions.retry, confirm: actions.requestConfirmation)
                     }
                 }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 22))
@@ -115,19 +118,31 @@ public struct CloudSettingsPage<Route: Hashable>: View {
             .presentationDetents([.medium, .large])
         }
         .task { await actions.updateStatus() }
-        .alert("是否将本机阅读数据同步到此账户？",
-               isPresented: Binding(get: { confirmationAccount != nil }, set: { if !$0 { confirmationAccount = nil } }),
-               presenting: confirmationAccount) { account in
+        .alert(
+            "是否将本机阅读数据同步到此账户？",
+            isPresented: Binding(get: { confirmationAccount != nil }, set: { if !$0 { confirmationAccount = nil } }),
+            presenting: confirmationAccount
+        ) { account in
             Button("同步到此账户") { actions.confirmAccount(account) }.accessibilityIdentifier("approveCloudAccount")
             Button("取消", role: .cancel) { confirmationAccount = nil }
-        } message: { _ in Text("仅同步当前本机仍存在的阅读数据，不移动小说文件。") }
-        .alert("替换同名文件？", isPresented: Binding(get: { replacing != nil }, set: { if !$0 { replacing = nil } }), presenting: replacing) { path in
-            Button("替换", role: .destructive) { replacing = nil; actions.replaceCloudFile(path) }
+        } message: { _ in
+            Text("仅同步当前本机仍存在的阅读数据，不移动小说文件。")
+        }
+        .alert("替换同名文件？", isPresented: Binding(get: { replacing != nil }, set: { if !$0 { replacing = nil } }), presenting: replacing) {
+            path in
+            Button("替换", role: .destructive) {
+                replacing = nil
+                actions.replaceCloudFile(path)
+            }
             Button("取消", role: .cancel) { replacing = nil }
-        } message: { path in Text("iCloud 中已有“\(path)”，替换后将使用本机文件。取消会保留两处原件。") }
+        } message: { path in
+            Text("iCloud 中已有“\(path)”，替换后将使用本机文件。取消会保留两处原件。")
+        }
         .alert("暂时无法完成", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("知道了", role: .cancel) { error = nil }
-        } message: { Text(error ?? "") }
+        } message: {
+            Text(error ?? "")
+        }
     }
 }
 
@@ -177,11 +192,14 @@ private struct CloudSyncStatusRow: View {
         }
     }
 
-    private func line(_ title: Text, symbol: String? = nil, spinning: Bool = false,
-                      @ViewBuilder details: () -> some View = { EmptyView() }) -> some View {
+    private func line(
+        _ title: Text, symbol: String? = nil, spinning: Bool = false,
+        @ViewBuilder details: () -> some View = { EmptyView() }
+    ) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            if spinning { ProgressView().controlSize(.small).accessibilityHidden(true) }
-            else if let symbol {
+            if spinning {
+                ProgressView().controlSize(.small).accessibilityHidden(true)
+            } else if let symbol {
                 Image(systemName: symbol).foregroundStyle(Color(uiColor: theme.secondary)).accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 8) {
@@ -219,9 +237,11 @@ private extension CloudSyncIssue {
     let confirmAccount: (String) -> Void
     let replaceCloudFile: (String) -> Void
 
-    public init(updateStatus: @escaping () async -> Void, retry: @escaping () -> Void,
-                requestConfirmation: @escaping () -> Void, confirmAccount: @escaping (String) -> Void,
-                replaceCloudFile: @escaping (String) -> Void) {
+    public init(
+        updateStatus: @escaping () async -> Void, retry: @escaping () -> Void,
+        requestConfirmation: @escaping () -> Void, confirmAccount: @escaping (String) -> Void,
+        replaceCloudFile: @escaping (String) -> Void
+    ) {
         self.updateStatus = updateStatus
         self.retry = retry
         self.requestConfirmation = requestConfirmation

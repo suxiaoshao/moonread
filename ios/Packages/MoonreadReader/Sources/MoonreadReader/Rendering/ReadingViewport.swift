@@ -12,15 +12,15 @@ enum ReadingTextMetrics {
     }
 
     static func contentSize(in size: CGSize, insets: UIEdgeInsets = ReadingTextMetrics.insets) -> CGSize {
-        CGSize(width: max(1, size.width - insets.left - insets.right),
-               height: max(1, size.height - insets.top - insets.bottom))
+        CGSize(
+            width: max(1, size.width - insets.left - insets.right),
+            height: max(1, size.height - insets.top - insets.bottom))
     }
 
     static func fadeOpacity(remaining: CGFloat, isEndOfBook: Bool, isPreparedTail: Bool = false, height: CGFloat = 24) -> Float {
         (isEndOfBook || isPreparedTail) ? Float(min(1, max(0, remaining) / max(1, height))) : 1
     }
 }
-
 
 struct SourceAnchor: Equatable, Sendable {
     let offset: UInt64
@@ -34,7 +34,6 @@ enum ReadingSurface: Equatable, Sendable {
 }
 
 enum ReadingTargetPlacement { case start, context, cover }
-
 
 /// Transient display geometry, kept only for the current reader's return point.
 /// Persistent locations remain Rust-owned UTF-8 offsets.
@@ -53,14 +52,17 @@ struct ReadingViewport {
     var groupStart: UInt64? = nil
 }
 
-
 @MainActor
 struct ReadingNavigation {
     var placement: ReadingTargetPlacement = .start
     var bottomObstruction: CGFloat = 0
     var restoring: ReadingViewport?
-    func restoration(size: CGSize, settings: ReaderSettings?, typeSize: DynamicTypeSize, pageSize: CGSize? = nil, leafCount: Int = 1) -> ReadingViewport? {
-        guard let saved = restoring, saved.layoutVersion == ReadingTypography.layoutVersion, saved.size == size, saved.settings == settings, saved.typeSize == typeSize, saved.pageSize == pageSize, saved.leafCount == leafCount else { return nil }
+    func restoration(size: CGSize, settings: ReaderSettings?, typeSize: DynamicTypeSize, pageSize: CGSize? = nil, leafCount: Int = 1)
+        -> ReadingViewport?
+    {
+        guard let saved = restoring, saved.layoutVersion == ReadingTypography.layoutVersion, saved.size == size, saved.settings == settings,
+            saved.typeSize == typeSize, saved.pageSize == pageSize, saved.leafCount == leafCount
+        else { return nil }
         return saved
     }
     func pageIndex(in pages: [TextPage], anchor: UInt64) -> Int { pages.lastIndex { $0.start <= anchor } ?? 0 }
@@ -74,13 +76,15 @@ struct ReadingNavigation {
     }
 }
 
-
 @MainActor
 final class ReadingViewportAccess {
     weak var controller: ReadingController?
     private let captureOverride: (() -> ReadingViewport?)?
     private let rangeOverride: (() -> (UInt64, UInt64)?)?
-    init(capture: (() -> ReadingViewport?)? = nil, range: (() -> (UInt64, UInt64)?)? = nil) { captureOverride = capture; rangeOverride = range }
+    init(capture: (() -> ReadingViewport?)? = nil, range: (() -> (UInt64, UInt64)?)? = nil) {
+        captureOverride = capture
+        rangeOverride = range
+    }
     func statisticsRange() -> (UInt64, UInt64)? { rangeOverride.map { $0() } ?? controller?.statisticsRange() }
     func capture() -> ReadingViewport? { captureOverride.map { $0() } ?? controller?.captureViewport() }
     func hasBlockingPresentation(allowingReaderAccessory: Bool, allowAccessoryTransitions: Bool = false) -> Bool {
@@ -107,8 +111,10 @@ final class ReadingViewportAccess {
         return modal(in: presented) != nil
     }
 
-    func nativeListeningFacts(registry: ReaderNativeLayerRegistry, opening: UUID, requestingDock: Bool,
-                              searchVisit: UUID? = nil) -> ReaderNativeListeningFacts {
+    func nativeListeningFacts(
+        registry: ReaderNativeLayerRegistry, opening: UUID, requestingDock: Bool,
+        searchVisit: UUID? = nil
+    ) -> ReaderNativeListeningFacts {
         guard let controller else { return .clear }
         var checked = Set<ObjectIdentifier>()
         var facts = ReaderNativeListeningFacts.clear
@@ -118,14 +124,17 @@ final class ReadingViewportAccess {
                 case .readerTool(let origin, _) where origin == opening: break
                 case .selectionTask(let origin) where origin == opening: facts = .selection
                 case .voiceTask(let origin) where origin == opening: facts = .voice
-                case .external where searchVisit.map({ visit in
+                case .external
+                where searchVisit.map({ visit in
                     guard let search = presented as? UISearchController else { return false }
                     return registry.registerSearchInput(search, opening: opening, visit: visit)
                 }) == true: break
                 default:
-                    ReaderSceneDiagnostics.record("native.unregistered", opening: opening, fields: [
-                        "type": String(describing: type(of: presented)), "owner": String(describing: type(of: owner)),
-                    ])
+                    ReaderSceneDiagnostics.record(
+                        "native.unregistered", enabled: controller.launchEnvironment.readerEvents, opening: opening,
+                        fields: [
+                            "type": String(describing: type(of: presented)), "owner": String(describing: type(of: owner)),
+                        ])
                     facts = .external
                 }
                 if facts == .external { return }
@@ -171,11 +180,15 @@ enum ReadingContainerRegions {
                 let overlap = region.intersection(frame)
                 guard !overlap.isNull, overlap.width > 0, overlap.height > 0 else { return [region] }
                 if overlap.height >= overlap.width {
-                    return [CGRect(x: region.minX, y: region.minY, width: overlap.minX - region.minX, height: region.height),
-                            CGRect(x: overlap.maxX, y: region.minY, width: region.maxX - overlap.maxX, height: region.height)].filter { $0.width > 0 }
+                    return [
+                        CGRect(x: region.minX, y: region.minY, width: overlap.minX - region.minX, height: region.height),
+                        CGRect(x: overlap.maxX, y: region.minY, width: region.maxX - overlap.maxX, height: region.height),
+                    ].filter { $0.width > 0 }
                 }
-                return [CGRect(x: region.minX, y: region.minY, width: region.width, height: overlap.minY - region.minY),
-                        CGRect(x: region.minX, y: overlap.maxY, width: region.width, height: region.maxY - overlap.maxY)].filter { $0.height > 0 }
+                return [
+                    CGRect(x: region.minX, y: region.minY, width: region.width, height: overlap.minY - region.minY),
+                    CGRect(x: region.minX, y: overlap.maxY, width: region.width, height: region.maxY - overlap.maxY),
+                ].filter { $0.height > 0 }
             }
         }
     }

@@ -1,6 +1,6 @@
+import MoonreadCoreBindings
 import MoonreadDataTypes
 import MoonreadDesign
-import MoonreadCoreBindings
 import SwiftUI
 import UIKit
 
@@ -15,8 +15,17 @@ struct ReaderNotesList: View {
     var body: some View {
         VStack(spacing: 0) {
             if model.deletedIDs != nil {
-                HStack { Text("已删除"); Spacer(); Button("撤销") { Task { await model.undoDelete(); session.notesChanged() } } }
-                    .font(.subheadline).padding(.horizontal).padding(.vertical, 8)
+                HStack {
+                    Text("已删除")
+                    Spacer()
+                    Button("撤销") {
+                        Task {
+                            await model.undoDelete()
+                            session.notesChanged()
+                        }
+                    }
+                }
+                .font(.subheadline).padding(.horizontal).padding(.vertical, 8)
             }
             if let error = model.notesLoadError {
                 HStack {
@@ -37,87 +46,119 @@ struct ReaderNotesList: View {
                                 .frame(width: 3).frame(maxHeight: .infinity)
                         }
                         Group {
-                            if model.selectingNotes { noteContent(mark) }
-                            else {
+                            if model.selectingNotes {
+                                noteContent(mark)
+                            } else {
                                 Button {
-                                    navigate(mark.startUtf8, mark.kind == .annotation ? mark.endUtf8 : nil, mark.kind == .annotation ? .context : .start)
-                                } label: { noteContent(mark) }.buttonStyle(.plain)
+                                    navigate(
+                                        mark.startUtf8, mark.kind == .annotation ? mark.endUtf8 : nil,
+                                        mark.kind == .annotation ? .context : .start)
+                                } label: {
+                                    noteContent(mark)
+                                }.buttonStyle(.plain)
                             }
                         }.accessibilityIdentifier("noteRow-\(mark.id)")
                         if mark.kind == .annotation && !model.selectingNotes {
-                            Button { edit(mark) } label: { Image(systemName: "square.and.pencil").frame(minWidth: 44, minHeight: 44) }
-                                .buttonStyle(.borderless).accessibilityLabel("编辑批注").accessibilityIdentifier("editNote-\(mark.id)")
+                            Button {
+                                edit(mark)
+                            } label: {
+                                Image(systemName: "square.and.pencil").frame(minWidth: 44, minHeight: 44)
+                            }
+                            .buttonStyle(.borderless).accessibilityLabel("编辑批注").accessibilityIdentifier("editNote-\(mark.id)")
                         }
                     }.frame(maxWidth: 680).frame(maxWidth: .infinity).padding(.vertical, 8)
                         .tag(mark.id).selectionDisabled(!model.selectingNotes)
                         .listRowBackground(Color(uiColor: theme.surface))
                         .listRowSeparatorTint(Color(uiColor: theme.separator))
                         .swipeActions {
-                            if !model.selectingNotes { Button("删除", systemImage: "trash", role: .destructive) {
-                                Task { await model.delete(mark); session.notesChanged() }
+                            if !model.selectingNotes {
+                                Button("删除", systemImage: "trash", role: .destructive) {
+                                    Task {
+                                        await model.delete(mark)
+                                        session.notesChanged()
+                                    }
+                                }
+                                .labelStyle(.titleAndIcon)
+                                .tint(Color(uiColor: theme.destructive))
                             }
-                            .labelStyle(.titleAndIcon)
-                            .tint(Color(uiColor: theme.destructive)) }
                         }
                 }
-                if model.moreNotes { LoadingActivity().selectionDisabled().task(id: model.notes.count) { await model.loadNotes(reset: false) }.listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator)) }
+                if model.moreNotes {
+                    LoadingActivity().selectionDisabled().task(id: model.notes.count) { await model.loadNotes(reset: false) }
+                        .listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))
+                }
             }.listStyle(.plain).scrollContentBackground(.hidden)
                 .environment(\.editMode, .constant(model.selectingNotes ? .active : .inactive))
                 .overlay {
                     if model.notes.isEmpty && model.loadingNotes {
                         LoadingActivity(fullPage: true, waitingLabel: "正在加载")
                     } else if model.notes.isEmpty && !model.loadingNotes && model.notesLoadError == nil {
-                        ThemedEmptyState(title: model.noteKind == .bookmark ? String(localized: "暂无书签") : String(localized: "暂无笔记"), symbol: model.noteKind == .bookmark ? "bookmark" : "square.and.pencil")
+                        ThemedEmptyState(
+                            title: model.noteKind == .bookmark ? String(localized: "暂无书签") : String(localized: "暂无笔记"),
+                            symbol: model.noteKind == .bookmark ? "bookmark" : "square.and.pencil")
                     }
                 }
         }.disabled(busy)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Group {
-                    if model.selectingNotes {
-                        SystemToolbarButton("结束选择", role: .confirm) { model.finishNoteSelection() }
-                    } else {
-                        Button { model.beginNoteSelection() } label: { Image(systemName: "checklist") }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Group {
+                        if model.selectingNotes {
+                            SystemToolbarButton("结束选择", role: .confirm) { model.finishNoteSelection() }
+                        } else {
+                            Button {
+                                model.beginNoteSelection()
+                            } label: {
+                                Image(systemName: "checklist")
+                            }
                             .accessibilityLabel(model.noteKind == .bookmark ? String(localized: "选择书签") : String(localized: "选择标注与笔记"))
-                    }
-                }.disabled(busy || (model.notes.isEmpty && !model.selectingNotes))
-            }
-            if model.noteKind == .annotation {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        if let id = model.noteBookID { NavigationLink("导出整本笔记") { NoteExportView(bookID: id, service: model.service) } }
-                    } label: { Image(systemName: "ellipsis") }.accessibilityLabel("小说选项")
-                }
-            }
-            if model.selectingNotes {
-                ToolbarItem(placement: .bottomBar) {
-                    Button("分享", systemImage: "square.and.arrow.up") { Task { await shareSelected() } }.disabled(busy || model.selectedNotes.isEmpty)
-                }
-                ToolbarItem(placement: .bottomBar) { Spacer() }
-                selectionStatusItem
-                ToolbarItem(placement: .bottomBar) { Spacer() }
-                ToolbarItem(placement: .bottomBar) {
-                    Button("删除", systemImage: "trash", role: .destructive) {
-                        busy = true
-                        Task {
-                            await model.deleteSelectedNotes()
-                            busy = false; session.notesChanged()
                         }
-                    }.disabled(busy || model.selectedNotes.isEmpty).tint(Color(uiColor: theme.destructive))
+                    }.disabled(busy || (model.notes.isEmpty && !model.selectingNotes))
+                }
+                if model.noteKind == .annotation {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            if let id = model.noteBookID { NavigationLink("导出整本笔记") { NoteExportView(bookID: id, service: model.service) } }
+                        } label: {
+                            Image(systemName: "ellipsis")
+                        }.accessibilityLabel("小说选项")
+                    }
+                }
+                if model.selectingNotes {
+                    ToolbarItem(placement: .bottomBar) {
+                        Button("分享", systemImage: "square.and.arrow.up") { Task { await shareSelected() } }.disabled(
+                            busy || model.selectedNotes.isEmpty)
+                    }
+                    ToolbarItem(placement: .bottomBar) { Spacer() }
+                    selectionStatusItem
+                    ToolbarItem(placement: .bottomBar) { Spacer() }
+                    ToolbarItem(placement: .bottomBar) {
+                        Button("删除", systemImage: "trash", role: .destructive) {
+                            busy = true
+                            Task {
+                                await model.deleteSelectedNotes()
+                                busy = false
+                                session.notesChanged()
+                            }
+                        }.disabled(busy || model.selectedNotes.isEmpty).tint(Color(uiColor: theme.destructive))
+                    }
                 }
             }
-        }
-        .onChange(of: model.deletedIDs, initial: true) { _, ids in model.setUndoVisible(ids != nil) }
-        .onDisappear { model.setUndoVisible(false) }
-        .sheet(item: $sharing) { ShareSheet(files: $0.files, text: $0.text) }
+            .onChange(of: model.deletedIDs, initial: true) { _, ids in model.setUndoVisible(ids != nil) }
+            .onDisappear { model.setUndoVisible(false) }
+            .sheet(item: $sharing) { ShareSheet(files: $0.files, text: $0.text) }
     }
     private func noteContent(_ mark: ReaderMark) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: mark.excerpt).foregroundStyle(Color(uiColor: theme.ink)).lineLimit(3)
             if !mark.note.isEmpty { Text(verbatim: mark.note).foregroundStyle(Color(uiColor: theme.secondary)).lineLimit(2) }
-            Text(verbatim: [model.noteLocations[mark.id], Date(timeIntervalSince1970: Double(mark.created) / 1000).formatted(date: .abbreviated, time: .omitted)]
-                .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                .font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
+            Text(
+                verbatim: [
+                    model.noteLocations[mark.id],
+                    Date(timeIntervalSince1970: Double(mark.created) / 1000).formatted(date: .abbreviated, time: .omitted),
+                ]
+                .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+            )
+            .font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
         }.frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
     }
     private var selectionStatus: some View {
@@ -135,10 +176,14 @@ struct ReaderNotesList: View {
     }
     private func shareSelected() async {
         guard !busy, let id = model.noteBookID else { return }
-        busy = true; defer { busy = false }
+        busy = true
+        defer { busy = false }
         do {
             let document = try await model.service.noteDocument(id, ids: model.selectedNotes)
-            guard !document.records.isEmpty else { await model.loadNotes(reset: true); return }
+            guard !document.records.isEmpty else {
+                await model.loadNotes(reset: true)
+                return
+            }
             sharing = NoteSharePayload(text: document.render(.text, file: false))
         } catch { model.error = ReaderMessages.error(error) }
     }

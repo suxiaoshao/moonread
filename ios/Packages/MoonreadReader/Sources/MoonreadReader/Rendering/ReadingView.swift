@@ -1,8 +1,7 @@
-import MoonreadDesign
-import MoonreadData
 import MoonreadCoreBindings
+import MoonreadDataTypes
+import MoonreadDesign
 import SwiftUI
-
 import UIKit
 
 struct ReadingContentGeometry: Equatable {
@@ -11,13 +10,14 @@ struct ReadingContentGeometry: Equatable {
 
 struct ReadingView: UIViewControllerRepresentable {
     var fontRevision = ReadingTypography.layoutVersion
+    @Environment(\.launchEnvironment) private var launchEnvironment
     @Environment(\.theme) private var theme
     @Environment(\.moonreadReduceMotion) private var reduceMotion
     let window: ReadingWindow
     let settings: ReaderSettings
     let anchor: UInt64
     var openingID: UUID? = nil
-    var requestWindow: (ReadingDirection, SourceSpan) -> Bool = { _,_ in false }
+    var requestWindow: (ReadingDirection, SourceSpan) -> Bool = { _, _ in false }
     let dark: Bool
     let dynamicTypeSize: DynamicTypeSize
     var navigationRevision: Int = 0
@@ -69,6 +69,7 @@ struct ReadingView: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> ReadingController {
         let controller = ReadingController()
+        controller.launchEnvironment = launchEnvironment
         viewportAccess?.controller = controller
         return controller
     }
@@ -102,17 +103,19 @@ struct ReadingView: UIViewControllerRepresentable {
         controller.bodyDisplayed = bodyDisplayed
         controller.statisticsInteraction = statisticsInteraction
         controller.statisticsPresentationChanged = statisticsPresentationChanged
-        controller.configure(window: window, settings: settings, anchor: anchor,
-                             dark: dark, typeSize: dynamicTypeSize, theme: theme, reduceMotion: reduceMotion,
-                             navigationRevision: navigationRevision, navigation: navigation, annotations: annotations,
-                             bookmarkPositions: bookmarkPositions, focusRange: focusRange,
-                             selectionStart: selectionStart, selection: selection, edgeChanged: edgeChanged,
-                             coverTitle: coverTitle, coverInformation: coverInformation, showBookDetails: showBookDetails,
-                             showingCover: showingCover, coverChanged: coverChanged,
-                             compactHeaderHeight: compactHeaderHeight,
-                             controlsVisible: controlsVisible, toggleControls: toggleControls,
-                             readingBegan: readingBegan, changed: positionChanged)
-        controller.updateListening(cursor: listeningUIActive && listening?.running == true ? listening?.cursor : nil,
+        controller.configure(
+            window: window, settings: settings, anchor: anchor,
+            dark: dark, typeSize: dynamicTypeSize, theme: theme, reduceMotion: reduceMotion,
+            navigationRevision: navigationRevision, navigation: navigation, annotations: annotations,
+            bookmarkPositions: bookmarkPositions, focusRange: focusRange,
+            selectionStart: selectionStart, selection: selection, edgeChanged: edgeChanged,
+            coverTitle: coverTitle, coverInformation: coverInformation, showBookDetails: showBookDetails,
+            showingCover: showingCover, coverChanged: coverChanged,
+            compactHeaderHeight: compactHeaderHeight,
+            controlsVisible: controlsVisible, toggleControls: toggleControls,
+            readingBegan: readingBegan, changed: positionChanged)
+        controller.updateListening(
+            cursor: listeningUIActive && listening?.running == true ? listening?.cursor : nil,
             following: listeningUIActive && listening?.following == .following)
         controller.updateAutomaticReadingEdge()
     }

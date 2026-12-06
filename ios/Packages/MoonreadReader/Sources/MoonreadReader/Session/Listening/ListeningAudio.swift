@@ -1,7 +1,7 @@
-import MoonreadCoreBindings
 import AVFoundation
 import Combine
 import MediaPlayer
+import MoonreadCoreBindings
 import Synchronization
 import UIKit
 
@@ -28,13 +28,15 @@ struct ListeningMetadata {
 /// AVAudioSession is shared by all reader openings and voice previews. Submit
 /// both system calls from MainActor in intent order and execute them off it.
 @MainActor final class ListeningAudioSessionQueue {
-    static let shared = ListeningAudioSessionQueue(activate: {
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playback, mode: .spokenAudio)
-        try session.setActive(true)
-    }, deactivate: {
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-    })
+    static let shared = ListeningAudioSessionQueue(
+        activate: {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, mode: .spokenAudio)
+            try session.setActive(true)
+        },
+        deactivate: {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        })
 
     private let worker = DispatchQueue(label: "moonread.listening.audio-session", qos: .userInitiated)
     private let activateSystem: @Sendable () throws -> Void
@@ -93,8 +95,11 @@ struct ListeningMetadata {
         self.audioSession = audioSession
         super.init()
         configureSynthesizer()
-        if #available(iOS 27, *) { observe(AVAudioSession.didBecomeInactiveNotification, kind: .inactive) }
-        else { observe(AVAudioSession.interruptionNotification, kind: .interruption) }
+        if #available(iOS 27, *) {
+            observe(AVAudioSession.didBecomeInactiveNotification, kind: .inactive)
+        } else {
+            observe(AVAudioSession.interruptionNotification, kind: .interruption)
+        }
         observe(AVAudioSession.routeChangeNotification, kind: .route)
         observe(AVAudioSession.mediaServicesWereResetNotification, kind: .reset)
     }
@@ -115,14 +120,22 @@ struct ListeningMetadata {
                 // A previous stop can report our own deactivation after the
                 // next start was submitted. Only system interruptions pause it.
                 if #available(iOS 27, *),
-                   let context = note.userInfo?[AVAudioSession.deactivationContextKey] as? AVAudioSession.DeactivationContext,
-                   context.source == .app { return }
+                    let context = note.userInfo?[AVAudioSession.deactivationContextKey] as? AVAudioSession.DeactivationContext,
+                    context.source == .app
+                {
+                    return
+                }
                 event = .interrupted
             case .interruption:
-                guard (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue else { return }
+                guard (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue else {
+                    return
+                }
                 event = .interrupted
             case .route:
-                guard (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt) == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
+                guard
+                    (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt)
+                        == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue
+                else { return }
                 event = .routeLost
             case .reset: event = .reset
             }
@@ -133,12 +146,18 @@ struct ListeningMetadata {
         guard !finished, activationID.withLock({ $0 }) == activation else { return }
         if let activation, !audioSession.owns(activation) { return }
         if case .reset = value {
-            active = false; items.removeAll(); synthesizer = AVSpeechSynthesizer(); configureSynthesizer()
-        } else if activation == nil { return }
+            active = false
+            items.removeAll()
+            synthesizer = AVSpeechSynthesizer()
+            configureSynthesizer()
+        } else if activation == nil {
+            return
+        }
         event?(value)
     }
     private func configureSynthesizer() {
-        synthesizer.delegate = self; synthesizer.usesApplicationAudioSession = true
+        synthesizer.delegate = self
+        synthesizer.usesApplicationAudioSession = true
     }
     func activate() async throws {
         guard !finished else { throw CancellationError() }
@@ -157,15 +176,21 @@ struct ListeningMetadata {
     }
     func speak(id: UUID, text: String, voice: String, rate: Float) {
         guard active, let activation = activationID.withLock({ $0 }), audioSession.owns(activation) else { return }
-        guard let selected = AVSpeechSynthesisVoice(identifier: voice) else { event?(.unavailableVoice); return }
+        guard let selected = AVSpeechSynthesisVoice(identifier: voice) else {
+            event?(.unavailableVoice)
+            return
+        }
         let item = AVSpeechUtterance(string: text)
-        item.voice = selected; item.rate = rate
-        item.preUtteranceDelay = 0; item.postUtteranceDelay = 0
+        item.voice = selected
+        item.rate = rate
+        item.preUtteranceDelay = 0
+        item.postUtteranceDelay = 0
         items[ObjectIdentifier(item)] = id
         synthesizer.speak(item)
     }
     func discardUtterances() {
-        items.removeAll(); synthesizer.stopSpeaking(at: .immediate)
+        items.removeAll()
+        synthesizer.stopSpeaking(at: .immediate)
     }
     func silence() {
         discardUtterances()
@@ -181,8 +206,11 @@ struct ListeningMetadata {
         guard !finished else { return }
         if Self.mediaOwner !== self {
             guard playing, active, let activation = activationID.withLock({ $0 }), audioSession.owns(activation) else { return }
-            if let previous = Self.mediaOwner { previous.removeCommands() }
-            else { UIApplication.shared.beginReceivingRemoteControlEvents() }
+            if let previous = Self.mediaOwner {
+                previous.removeCommands()
+            } else {
+                UIApplication.shared.beginReceivingRemoteControlEvents()
+            }
             Self.mediaOwner = self
             registerCommands()
         }
@@ -190,7 +218,7 @@ struct ListeningMetadata {
             MPMediaItemPropertyTitle: metadata.title, MPMediaItemPropertyArtist: metadata.chapter,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
             MPNowPlayingInfoPropertyPlaybackRate: playing ? 1.0 : 0.0,
-            MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0
+            MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
         ]
         if let image = metadata.artwork { info[MPMediaItemPropertyArtwork] = Self.artwork(image) }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
@@ -200,11 +228,14 @@ struct ListeningMetadata {
     private nonisolated static func artwork(_ image: UIImage) -> MPMediaItemArtwork {
         MPMediaItemArtwork(boundsSize: image.size) { _ in image }
     }
-    private nonisolated static func remoteHandler(_ command: ListeningCommand, owner: SystemListeningAudio) -> (MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus {
+    private nonisolated static func remoteHandler(_ command: ListeningCommand, owner: SystemListeningAudio) -> (MPRemoteCommandEvent) ->
+        MPRemoteCommandHandlerStatus
+    {
         { [weak owner] _ in
             Task { @MainActor [weak owner] in
                 guard let owner, Self.mediaOwner === owner,
-                      owner.audioSession.acceptsCommands(from: owner.activationID.withLock({ $0 })) else { return }
+                    owner.audioSession.acceptsCommands(from: owner.activationID.withLock({ $0 }))
+                else { return }
                 owner.event?(.command(command))
             }
             return .success
@@ -212,12 +243,18 @@ struct ListeningMetadata {
     }
     private func registerCommands() {
         let center = MPRemoteCommandCenter.shared()
-        for (command, intent) in [(center.playCommand, ListeningCommand.play), (center.pauseCommand, .pause), (center.stopCommand, .stop), (center.togglePlayPauseCommand, .toggle)] {
+        for (command, intent) in [
+            (center.playCommand, ListeningCommand.play), (center.pauseCommand, .pause), (center.stopCommand, .stop),
+            (center.togglePlayPauseCommand, .toggle),
+        ] {
             command.isEnabled = true
             let token = command.addTarget(handler: Self.remoteHandler(intent, owner: self))
             commands.append((command, token))
         }
-        for command in [center.nextTrackCommand, center.previousTrackCommand, center.skipForwardCommand, center.skipBackwardCommand, center.changePlaybackPositionCommand] { command.isEnabled = false }
+        for command in [
+            center.nextTrackCommand, center.previousTrackCommand, center.skipForwardCommand, center.skipBackwardCommand,
+            center.changePlaybackPositionCommand,
+        ] { command.isEnabled = false }
     }
     private func removeCommands() {
         for (command, token) in commands { command.removeTarget(token) }
@@ -253,8 +290,16 @@ struct ListeningMetadata {
             self.event?(value)
         }
     }
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) { send(utterance) { .began($0) } }
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, willSpeakRangeOfSpeechString range: NSRange, utterance: AVSpeechUtterance) { send(utterance) { .range($0, range) } }
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { send(utterance) { .finished($0) } }
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { send(utterance) { .cancelled($0) } }
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
+        send(utterance) { .began($0) }
+    }
+    nonisolated func speechSynthesizer(
+        _ synthesizer: AVSpeechSynthesizer, willSpeakRangeOfSpeechString range: NSRange, utterance: AVSpeechUtterance
+    ) { send(utterance) { .range($0, range) } }
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        send(utterance) { .finished($0) }
+    }
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        send(utterance) { .cancelled($0) }
+    }
 }

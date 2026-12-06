@@ -16,7 +16,10 @@ final class LibraryDirectoryObserver: NSObject, NSFilePresenter, @unchecked Send
     }
     func stop() {
         NSFileCoordinator.removeFilePresenter(self)
-        if accessed { presentedItemURL?.stopAccessingSecurityScopedResource(); accessed = false }
+        if accessed {
+            presentedItemURL?.stopAccessingSecurityScopedResource()
+            accessed = false
+        }
     }
     private func changed() { NotificationCenter.default.post(name: .libraryFilesChanged, object: nil) }
     func presentedItemDidChange() { changed() }
@@ -25,6 +28,7 @@ final class LibraryDirectoryObserver: NSObject, NSFilePresenter, @unchecked Send
     func presentedSubitemDidChange(at url: URL) { changed() }
     func presentedSubitem(at oldURL: URL, didMoveTo newURL: URL) { changed() }
     func accommodatePresentedSubitemDeletion(at url: URL, completionHandler: @escaping (Error?) -> Void) {
-        completionHandler(nil); changed()
+        completionHandler(nil)
+        changed()
     }
 }

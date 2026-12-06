@@ -67,8 +67,10 @@ public struct ReaderPassageContext {
     let title: (ThemePalette) -> String
     let choose: (ReaderPaletteSource) -> Void
 
-    public init(selected: ReaderPaletteSource, palettes: [ThemePalette], title: @escaping (ThemePalette) -> String,
-                choose: @escaping (ReaderPaletteSource) -> Void) {
+    public init(
+        selected: ReaderPaletteSource, palettes: [ThemePalette], title: @escaping (ThemePalette) -> String,
+        choose: @escaping (ReaderPaletteSource) -> Void
+    ) {
         self.selected = selected
         self.palettes = palettes
         self.title = title
@@ -103,6 +105,9 @@ typealias ReaderCoverRenderer = (String, BookCoverAsset?, String?, String?) -> A
     let smokeEnabled: Bool
     let annotationWitness: String?
     let bodyDisplayed: (ReaderSession) -> Void
+    let resumeSourceChanged: (UUID, ReaderResumeSource?) -> Void
+    let takePreparedSource: (UUID?) -> ReadingLease?
+    let openingFailed: (UUID) -> Void
 
     public init(
         source: @escaping (UUID?) -> ReaderSourceNavigation,
@@ -117,7 +122,10 @@ typealias ReaderCoverRenderer = (String, BookCoverAsset?, String?, String?) -> A
         aiPage: @escaping (ReaderAIPage) -> AnyView,
         showsControlsTip: Bool, showsSelectionTip: Bool, controlsTip: @escaping () -> AnyView,
         selectionTip: @escaping () -> AnyView, didShowControls: @escaping () -> Void, didSelectText: @escaping () -> Void,
-        smokeEnabled: Bool = false, annotationWitness: String? = nil, bodyDisplayed: @escaping (ReaderSession) -> Void = { _ in }
+        smokeEnabled: Bool = false, annotationWitness: String? = nil, bodyDisplayed: @escaping (ReaderSession) -> Void = { _ in },
+        resumeSourceChanged: @escaping (UUID, ReaderResumeSource?) -> Void = { _, _ in },
+        takePreparedSource: @escaping (UUID?) -> ReadingLease? = { _ in nil },
+        openingFailed: @escaping (UUID) -> Void = { _ in }
     ) {
         self.source = source
         self.register = register
@@ -143,5 +151,15 @@ typealias ReaderCoverRenderer = (String, BookCoverAsset?, String?, String?) -> A
         self.smokeEnabled = smokeEnabled
         self.annotationWitness = annotationWitness
         self.bodyDisplayed = bodyDisplayed
+        self.resumeSourceChanged = resumeSourceChanged
+        self.takePreparedSource = takePreparedSource
+        self.openingFailed = openingFailed
     }
+}
+
+/// Identity of a visible, verified source. Positions stay with the reading session.
+public struct ReaderResumeSource: Codable, Equatable, Sendable {
+    public let fileID: String
+    public let sha: String
+    public let scope: DataScope
 }

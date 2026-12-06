@@ -1,5 +1,5 @@
-import MoonreadDesign
 import MoonreadCoreBindings
+import MoonreadDesign
 import SwiftUI
 
 /// A unary native List row. The list can obtain its ID from ForEach without
@@ -12,7 +12,9 @@ struct ReaderChapterRow<Actions: View>: View {
     @ViewBuilder let actions: () -> Actions
 
     var body: some View {
-        let count = chapter.countComplete ? String(localized: "\(chapter.wordCount.formatted()) 字") : String(localized: "\(chapter.wordCount.formatted())+ 字")
+        let count =
+            chapter.countComplete
+            ? String(localized: "\(chapter.wordCount.formatted()) 字") : String(localized: "\(chapter.wordCount.formatted())+ 字")
         let summary = current ? String(localized: "当前章节，\(count)") : count
         let accessibilitySummary = chapter.level == 0 || !showsCoverage ? summary : String(localized: "\(summary)，\(chapter.coverageLabel)")
         Button(action: select) {
@@ -86,7 +88,9 @@ struct ReaderChapterFrame: ViewModifier {
         content
             .onGeometryChange(for: CGRect?.self) { geometry in
                 tracked ? geometry.frame(in: .named("chapterListViewport")) : nil
-            } action: { changed($0) }
+            } action: {
+                changed($0)
+            }
             .onDisappear { if tracked { changed(nil) } }
     }
 }

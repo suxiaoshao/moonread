@@ -1,6 +1,6 @@
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import Foundation
+import MoonreadCoreBindings
+import MoonreadDataTypes
 
 /// Device-only evidence of an actual local write, never a competing sync fact.
 public struct LocalReadingResumeState: Codable {

@@ -1,24 +1,26 @@
-import MoonreadDataTypes
-import MoonreadLibrary
-import MoonreadDesign
-import MoonreadData
-import MoonreadCoreBindings
-import Combine
 import BackgroundTasks
-import os
+import Combine
+import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDataTypes
+import MoonreadDesign
+import MoonreadLibrary
 import SwiftUI
+import os
 
 extension Notification.Name { static let libraryIdentityChanged = Notification.Name("Moonread.libraryIdentityChanged") }
 
-extension AppDataService {
+extension ShelfSourceCoordinator {
     func identityInventory(_ shelfID: String, scannedOnly: Bool = false) async throws -> IdentityInventory {
-        try await refreshIndexedSourceDecodings(shelfID)
-        let core = try indexStore()
+        let admission = try await reads.admission(requiresUsers: false)
+        try await reads.facade.requireService().importer.refreshIndexedSourceDecodings(shelfID)
+        try scope.validate(admission)
+        let core = admission.index
         let value = try core.libraryIdentityInventory(shelfId: shelfID)
-        return try IdentityInventory(shelf: libraryShelf(shelfID), total: Int(clamping: value.total), pending: value.pending,
-                                     eligiblePaths: scannedOnly ? (indexScanIsCurrent(shelfID) ? (indexScanFiles[shelfID] ?? []) : []) : nil)
+        return try IdentityInventory(
+            shelf: core.libraryShelf(shelfID), total: Int(clamping: value.total), pending: value.pending,
+            eligiblePaths: scannedOnly ? (indexScanIsCurrent(shelfID, index: core) ? (indexScanFiles[shelfID] ?? []) : []) : nil)
     }
-    func identityCore() throws -> ReaderIndex { try indexStore() }
 }
 
 /// Coordinated hash and decode surround the single synced policy resolution.
@@ -26,23 +28,31 @@ private final class IdentityFileWork: @unchecked Sendable {
     let read = SourceDecodingRead()
     private let cancellation = OSAllocatedUnfairLock(initialState: false)
     var isCancelled: Bool { cancellation.withLock { $0 } }
-    func cancel() { cancellation.withLock { $0 = true }; read.cancel() }
-    func run(file: SourceFileSnapshot, shelf: LibraryShelf, core: ReaderIndex, includeCloud: Bool, service: AppDataService) async throws -> Bool {
-        try await withTaskCancellationHandler {
-            try await Task.detached(priority: .utility) { [self] in
+    func cancel() {
+        cancellation.withLock { $0 = true }
+        read.cancel()
+    }
+    func run(
+        file: SourceFileSnapshot, shelf: LibraryShelf, core: ReaderIndex, includeCloud: Bool,
+        publish: @escaping @Sendable (String) -> Void,
+        prepareDecoding: @escaping @Sendable (RawSourceIdentity) async throws -> String
+    ) async throws -> Bool {
+        let lane = BlockingWork.serial("moonread.full-index", qos: .utility)
+        return try await withTaskCancellationHandler {
+            try await Task.detached(executorPreference: lane, priority: .utility) { [self] in
                 try Task.checkCancellation()
                 let source = try ProtectedFileAccess.Source(bookmark: Data(shelf.bookmark), relativePath: file.relativePath)
                 defer { withExtendedLifetime(source) {} }
                 try source.requireContained()
                 let url = source.url
-                let keys = SourceCopyAvailability.keys.union([.fileSizeKey,.contentModificationDateKey,.ubiquitousItemIsUploadedKey])
+                let keys = SourceCopyAvailability.keys.union([.fileSizeKey, .contentModificationDateKey, .ubiquitousItemIsUploadedKey])
                 let initial = try url.resourceValues(forKeys: keys)
                 let availability = SourceCopyAvailability(initial)
                 let bookmark = Data(shelf.bookmark)
                 var expected = file
                 if availability == .stale, try core.markSourceCopyStale(file: file, bookmark: bookmark) {
                     expected.needsDownload = true
-                    await service.publishLibraryIndexChange(shelfID: shelf.id)
+                    publish(shelf.id)
                 }
                 guard availability == .current || includeCloud else { return false }
                 let missing = availability == .missing
@@ -53,30 +63,37 @@ private final class IdentityFileWork: @unchecked Sendable {
                     var freshURL = url
                     freshURL.removeAllCachedResourceValues()
                     if missing, let now = try? freshURL.resourceValues(forKeys: keys), now.ubiquitousItemIsUploaded == true,
-                       now.fileSize == initial.fileSize, now.contentModificationDate == initial.contentModificationDate {
-                        do { try FileManager.default.evictUbiquitousItem(at: url) }
-                        catch where written { NotificationCenter.default.post(name: .libraryIdentityChanged, object: String(localized: "索引已保存，但未能移除下载。", table: "FullIndex")) }
-                        catch {}
+                        now.fileSize == initial.fileSize, now.contentModificationDate == initial.contentModificationDate
+                    {
+                        do { try FileManager.default.evictUbiquitousItem(at: url) } catch  where written {
+                            NotificationCenter.default.post(
+                                name: .libraryIdentityChanged, object: String(localized: "索引已保存，但未能移除下载。", table: "FullIndex"))
+                        } catch {}
                     }
                 }
                 do {
                     let raw = try await read.hash(at: url, currentCopyOnly: true)
                     guard raw.size == file.size, raw.modifiedMilliseconds == file.modified else { throw ReaderError.SourceChanged }
-                    let decoding = try await service.prepareSourceDecoding(raw: raw)
+                    let decoding = try await prepareDecoding(raw)
                     let identity = try await read.identify(at: url, raw: raw, decoding: decoding, currentCopyOnly: true)
                     try read.checkCancellation()
-                    guard try core.publishSourceIdentity(file: expected, identity: identity, decoding: decoding,
-                                                         bookmark: bookmark) else { throw ReaderError.SourceChanged }
+                    guard
+                        try core.publishSourceIdentity(
+                            file: expected, identity: identity, decoding: decoding,
+                            bookmark: bookmark)
+                    else { throw ReaderError.SourceChanged }
                     written = true
                     return true
                 } catch let unavailable as SourceCopyAvailability {
                     if unavailable == .stale, try core.markSourceCopyStale(file: expected, bookmark: bookmark) {
-                        await service.publishLibraryIndexChange(shelfID: shelf.id)
+                        publish(shelf.id)
                     }
                     return false
                 }
             }.value
-        } onCancel: { self.cancel() }
+        } onCancel: {
+            self.cancel()
+        }
     }
 }
 
@@ -84,11 +101,11 @@ private final class IdentityFileWork: @unchecked Sendable {
 final class FullIndexController {
     static let shared: FullIndexController = {
         #if DEBUG
-        let args = ProcessInfo.processInfo.arguments
-        if args.contains("--ui-testing"), let i = args.firstIndex(of: "--ui-test-session"), args.indices.contains(i + 1),
-           let id = UUID(uuidString: args[i + 1]), let defaults = UserDefaults(suiteName: "Moonread.FullIndex.UI." + id.uuidString) {
-            return FullIndexController(defaults: defaults)
-        }
+            if let id = AppDataService.shared.launchEnvironment.uiTestSession,
+                let defaults = UserDefaults(suiteName: "Moonread.FullIndex.UI." + id.uuidString)
+            {
+                return FullIndexController(defaults: defaults)
+            }
         #endif
         return FullIndexController()
     }()
@@ -145,10 +162,13 @@ final class FullIndexController {
             }
         }
         func updatingProgress(_ change: (inout IndexProgress) -> Void) -> Self {
-            var next = progress; change(&next)
+            var next = progress
+            change(&next)
             switch self {
             case .idle: return .idle(next)
-            case .active(var run): run.progress = next; return .active(run)
+            case .active(var run):
+                run.progress = next
+                return .active(run)
             case .suspended(let reason, _): return .suspended(reason, next)
             case .completed: return .completed(next)
             case .failed(let error, _): return .failed(error, next)
@@ -185,7 +205,9 @@ final class FullIndexController {
         if canContinue(inventory, includeCloud: includeCloud) { return .start }
         if inventory.admittedPending.contains(where: { file in
             (includeCloud || !file.needsDownload) && failures.contains { $0.matches(file) }
-        }) { return .retry }
+        }) {
+            return .retry
+        }
         return .none
     }
     func sheetIncludeCloud(_ shelf: String, selection: Bool) -> Bool {
@@ -215,26 +237,36 @@ final class FullIndexController {
     }
     // Called synchronously from didFinishLaunchingWithOptions, before scene connection.
     static func registerProcessingTask() {
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: processingID, using: nil,
+        BGTaskScheduler.shared.register(
+            forTaskWithIdentifier: processingID, using: nil,
             launchHandler: FullIndexSystemCallback.launch { FullIndexController.shared.attach($0) })
     }
 
     init(defaults: UserDefaults = .standard, service: AppDataService = .shared, observePowerAndThermalChanges: Bool = true) {
-        self.defaults = defaults; self.service = service
+        self.defaults = defaults
+        self.service = service
         automatic = defaults.bool(forKey: "Moonread.fullIndex.automatic")
         guard observePowerAndThermalChanges else { return }
         for name in [Notification.Name.NSProcessInfoPowerStateDidChange, ProcessInfo.thermalStateDidChangeNotification] {
-            observers.append(MainActorNotifications.observe(name) { Task { @MainActor in
-                if self.constrained { self.pause() } else if self.foreground { self.resume() }
-            } })
+            observers.append(
+                MainActorNotifications.observe(name) {
+                    Task { @MainActor in
+                        if self.constrained { self.pause() } else if self.foreground { self.resume() }
+                    }
+                })
         }
     }
-    private var constrained: Bool { ProcessInfo.processInfo.isLowPowerModeEnabled || [.serious,.critical].contains(ProcessInfo.processInfo.thermalState) }
+    private var constrained: Bool {
+        ProcessInfo.processInfo.isLowPowerModeEnabled || [.serious, .critical].contains(ProcessInfo.processInfo.thermalState)
+    }
     func restoreTasks(_ store: DataSession) throws {
         guard taskStore == nil else { return }
         let saved = try store.fullIndexRequest()
         taskStore = store
-        if let saved { request = saved; state = .idle(.init(shelf: saved.shelf)) }
+        if let saved {
+            request = saved
+            state = .idle(.init(shelf: saved.shelf))
+        }
     }
 
     private func save() {
@@ -246,10 +278,14 @@ final class FullIndexController {
         }
     }
 
-    func start(_ shelf: String, includeCloud requestedCloud: Bool, userInitiated: Bool, scannedOnly: Bool = false, files: [SourceFileSnapshot]? = nil) {
+    func start(
+        _ shelf: String, includeCloud requestedCloud: Bool, userInitiated: Bool, scannedOnly: Bool = false,
+        files: [SourceFileSnapshot]? = nil
+    ) {
         let includeCloud = !scannedOnly && requestedCloud
         if let files {
-            let inputs = Dictionary(uniqueKeysWithValues: files.filter { includeCloud || !$0.needsDownload }.map { ($0.id, IndexSourceStamp($0)) })
+            let inputs = Dictionary(
+                uniqueKeysWithValues: files.filter { includeCloud || !$0.needsDownload }.map { ($0.id, IndexSourceStamp($0)) })
             if !userInitiated && !inputs.isEmpty && inputs.allSatisfy({ admissions[shelf]?[$0.key] == $0.value }) { return }
             admissions[shelf] = inputs
         }
@@ -260,16 +296,30 @@ final class FullIndexController {
             if let index = queued.firstIndex(where: { $0.shelf == shelf }) {
                 queued[index].includeCloud = queued[index].includeCloud || includeCloud
                 queued[index].scannedOnly = queued[index].scannedOnly == true && scannedOnly ? true : nil
-            } else { queued.append(QueuedRequest(shelf: shelf, includeCloud: includeCloud, scannedOnly: scannedOnly ? true : nil)) }
-            request?.queued = queued; save(); resume(); return
+            } else {
+                queued.append(QueuedRequest(shelf: shelf, includeCloud: includeCloud, scannedOnly: scannedOnly ? true : nil))
+            }
+            request?.queued = queued
+            save()
+            resume()
+            return
         }
-        request = Request(shelf: shelf, includeCloud: includeCloud, resume: true, scannedOnly: scannedOnly ? true : nil); state = .idle(state.progress.moving(to: shelf)); save()
+        request = Request(shelf: shelf, includeCloud: includeCloud, resume: true, scannedOnly: scannedOnly ? true : nil)
+        state = .idle(state.progress.moving(to: shelf))
+        save()
         if #available(iOS 26.0, *), userInitiated {
             let identifier = Self.continuedPrefix + UUID().uuidString
-            if BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: nil, launchHandler: FullIndexSystemCallback.launch { self.attach($0) }) {
-                let submission = BGContinuedProcessingTaskRequest(identifier: identifier, title: String(localized: "建立索引", table: "FullIndex"), subtitle: String(localized: "正在识别书架中的小说", table: "FullIndex"))
+            if BGTaskScheduler.shared.register(
+                forTaskWithIdentifier: identifier, using: nil, launchHandler: FullIndexSystemCallback.launch { self.attach($0) })
+            {
+                let submission = BGContinuedProcessingTaskRequest(
+                    identifier: identifier, title: String(localized: "建立索引", table: "FullIndex"),
+                    subtitle: String(localized: "正在识别书架中的小说", table: "FullIndex"))
                 submission.strategy = .fail
-                do { try BGTaskScheduler.shared.submit(submission); continuedID = identifier } catch { continuedID = nil }
+                do {
+                    try BGTaskScheduler.shared.submit(submission)
+                    continuedID = identifier
+                } catch { continuedID = nil }
             }
         }
         resume()
@@ -282,66 +332,91 @@ final class FullIndexController {
                     attachPrepared(task)
                 } catch { task.setTaskCompleted(success: false) }
             }
-        } else { attachPrepared(task) }
+        } else {
+            attachPrepared(task)
+        }
     }
 
     private func attachPrepared(_ task: BGTask) {
-        guard request?.resume == true, background == nil else { task.setTaskCompleted(success: false); return }
+        guard request?.resume == true, background == nil else {
+            task.setTaskCompleted(success: false)
+            return
+        }
         background = task
         task.expirationHandler = FullIndexSystemCallback.expiration {
             if #available(iOS 26.0, *), task is BGContinuedProcessingTask { self.cancel() } else { self.pause() }
         }
         resume()
-        if runner == nil { task.setTaskCompleted(success: false); background = nil }
+        if runner == nil {
+            task.setTaskCompleted(success: false)
+            background = nil
+        }
     }
     func scene(active: Bool) {
         foreground = active
-        if active { resume() }
-        else if background == nil { pause() }
+        if active { resume() } else if background == nil { pause() }
     }
     func cancel() {
-        request?.resume = false; save(); pause()
+        request?.resume = false
+        save()
+        pause()
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.processingID)
     }
     func waitForCompletion() async { while let task = runner { await task.value } }
     private func pause() {
-        var progress = state.progress; progress.lastFile = nil
+        var progress = state.progress
+        progress.lastFile = nil
         let reason: PauseReason = constrained ? .constrained : request?.resume == true ? .background : .requested
         state = .suspended(reason, progress)
-        work?.cancel(); runner?.cancel()
-        if runner == nil { finishBackground(success: false); schedule() }
+        work?.cancel()
+        runner?.cancel()
+        if runner == nil {
+            finishBackground(success: false)
+            schedule()
+        }
     }
     private func schedule() {
         guard let request, request.resume else { return }
         let task = BGProcessingTaskRequest(identifier: Self.processingID)
-        task.requiresExternalPower = true; task.requiresNetworkConnectivity = request.includeCloud
-        do { try BGTaskScheduler.shared.submit(task) } catch { /* Foreground resume remains available. */ }
+        task.requiresExternalPower = true
+        task.requiresNetworkConnectivity = request.includeCloud
+        do { try BGTaskScheduler.shared.submit(task) } catch { /* Foreground resume remains available. */  }
     }
     private func finishBackground(success: Bool) {
-        background?.setTaskCompleted(success: success); background = nil
-        if let continuedID { BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: continuedID); self.continuedID = nil }
+        background?.setTaskCompleted(success: success)
+        background = nil
+        if let continuedID {
+            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: continuedID)
+            self.continuedID = nil
+        }
     }
     private func resume() {
         guard runner == nil, request?.resume == true, !constrained, foreground || background != nil, let request else { return }
-        var progress = state.progress; progress.lastFile = nil
+        var progress = state.progress
+        progress.lastFile = nil
         state = .active(IndexRun(progress: progress))
         runner = Task {
-            let catalogueBatch = await service.beginSystemReadingBatch()
+            let catalogueBatch = await service.publication.beginSystemReadingBatch()
             var completed = false
             var finishedShelf = false
             var committed = false
             defer {
                 let changed = committed
-                Task { await service.endSystemReadingBatch(catalogueBatch, committed: changed) }
-                work = nil; runner = nil
+                Task { await service.publication.endSystemReadingBatch(catalogueBatch, committed: changed) }
+                work = nil
+                runner = nil
                 if case .active = state {
-                    var progress = state.progress; progress.lastFile = nil
+                    var progress = state.progress
+                    progress.lastFile = nil
                     state = finishedShelf ? .completed(progress) : .idle(progress)
                 }
                 if finishedShelf, var queued = self.request?.queued, !queued.isEmpty {
                     let next = queued.removeFirst()
-                    self.request = Request(shelf: next.shelf, includeCloud: next.includeCloud, resume: true, queued: queued, scannedOnly: next.scannedOnly)
-                    state = .idle(state.progress.moving(to: next.shelf)); save(); resume()
+                    self.request = Request(
+                        shelf: next.shelf, includeCloud: next.includeCloud, resume: true, queued: queued, scannedOnly: next.scannedOnly)
+                    state = .idle(state.progress.moving(to: next.shelf))
+                    save()
+                    resume()
                 } else {
                     finishBackground(success: completed)
                     if !completed {
@@ -354,7 +429,7 @@ final class FullIndexController {
                 while !Task.isCancelled {
                     if constrained { break }
                     updateStep(.inventory)
-                    let inventory = try await service.identityInventory(request.shelf, scannedOnly: request.scannedOnly == true)
+                    let inventory = try await service.shelf.identityInventory(request.shelf, scannedOnly: request.scannedOnly == true)
                     try Task.checkCancellation()
                     updateProgress { progress in
                         progress.failures.removeAll { failure in
@@ -363,14 +438,20 @@ final class FullIndexController {
                         progress.counts = .known(indexed: inventory.total - inventory.pending.count, total: inventory.total)
                     }
                     if #available(iOS 26.0, *), let task = background as? BGContinuedProcessingTask {
-                        task.progress.totalUnitCount = Int64(max(total,1)); task.progress.completedUnitCount = Int64(indexed)
+                        task.progress.totalUnitCount = Int64(max(total, 1))
+                        task.progress.completedUnitCount = Int64(indexed)
                     }
-                    guard let next = inventory.admittedPending.first(where: { file in
-                        (request.includeCloud || !file.needsDownload) && !attempted.contains(IndexSourceStamp(file)) && !failures.contains { $0.matches(file) }
-                    }) else {
+                    guard
+                        let next = inventory.admittedPending.first(where: { file in
+                            (request.includeCloud || !file.needsDownload) && !attempted.contains(IndexSourceStamp(file))
+                                && !failures.contains { $0.matches(file) }
+                        })
+                    else {
                         finishedShelf = true
                         completed = inventory.admittedPending.allSatisfy { !request.includeCloud && $0.needsDownload }
-                        self.request?.resume = false; save(); break
+                        self.request?.resume = false
+                        save()
+                        break
                     }
                     // Nothing eligible means the shelf is finished, even while
                     // foreground opening/editing/reading holds the shared gate.
@@ -384,17 +465,22 @@ final class FullIndexController {
                         continue  // Foreground work may have changed this source.
                     }
                     attempted.insert(IndexSourceStamp(next))
-                    let nextWork = IdentityFileWork(); work = nextWork
+                    let nextWork = IdentityFileWork()
+                    work = nextWork
                     do {
-                        let core = try await service.identityCore()
-                        let written = try await service.withReadingIdleWork(cancel: { nextWork.cancel() }) {
+                        let core = try await service.scopedReads.admission(requiresUsers: false).index
+                        let written = try await service.withReadingIdleWork(cancel: { nextWork.cancel() }) { [service] in
                             await MainActor.run { self.updateStep(.processing(next)) }
-                            return try await nextWork.run(file: next, shelf: inventory.shelf, core: core, includeCloud: request.includeCloud, service: service)
+                            return try await nextWork.run(
+                                file: next, shelf: inventory.shelf, core: core, includeCloud: request.includeCloud,
+                                publish: { service.publishLibraryIndexChange(shelfID: $0) },
+                                prepareDecoding: { try await service.importer.prepareSourceDecoding(raw: $0) })
                         }
                         if written {
                             committed = true
                             updateProgress { $0.failures.removeAll { $0.id == next.id } }
-                            NotificationCenter.default.post(name: .libraryIdentityChanged, object: nil, userInfo: ["shelfID": request.shelf])
+                            NotificationCenter.default.post(
+                                name: .libraryIdentityChanged, object: nil, userInfo: ["shelfID": request.shelf])
                         }
                     } catch {
                         if Task.isCancelled { break }
@@ -427,23 +513,26 @@ struct HostedFullIndexView: View {
     var body: some View {
         FullIndexView(
             shelfID: shelfID,
-            status: .init(shelfID: controller.shelfID, running: controller.running,
-                          waitingForReader: controller.waitingForReader, paused: controller.paused,
-                          failures: controller.failures, currentFile: controller.currentFile, message: controller.message),
+            status: .init(
+                shelfID: controller.shelfID, running: controller.running,
+                waitingForReader: controller.waitingForReader, paused: controller.paused,
+                failures: controller.failures, currentFile: controller.currentFile, message: controller.message),
             inventoryRevision: inventoryRevision,
             progress: { controller.sheetProgress(shelfID, inventory: $0) },
             action: { controller.sheetAction(shelfID, inventory: $0, includeCloud: $1) },
             includeCloud: { controller.sheetIncludeCloud(shelfID, selection: $0) },
             stop: { controller.cancel() },
             start: { controller.start(shelfID, includeCloud: $0, userInitiated: true, files: $1) },
-            prepare: { try await AppDataService.shared.prepareIndexScan(shelfID) },
-            load: { try await AppDataService.shared.identityInventory(shelfID, scannedOnly: true) },
+            prepare: { try await AppDataService.shared.shelf.prepareIndexScan(shelfID) },
+            load: { try await AppDataService.shared.shelf.identityInventory(shelfID, scannedOnly: true) },
             describeError: { ReaderMessages.error($0) },
             openFailure: openFailure
         )
-        .onReceive(NotificationCenter.default.publisher(for: .libraryIndexChanged, object: AppDataService.shared)
-            .merge(with: NotificationCenter.default.publisher(for: .libraryIdentityChanged))
-            .receive(on: DispatchQueue.main)) { notification in
+        .onReceive(
+            NotificationCenter.default.publisher(for: .libraryIndexChanged, object: AppDataService.shared)
+                .merge(with: NotificationCenter.default.publisher(for: .libraryIdentityChanged))
+                .receive(on: DispatchQueue.main)
+        ) { notification in
             if let changedShelf = notification.userInfo?["shelfID"] as? String, changedShelf != shelfID { return }
             inventoryRevision += 1
         }

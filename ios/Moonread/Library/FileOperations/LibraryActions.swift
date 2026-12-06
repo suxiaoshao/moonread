@@ -1,9 +1,9 @@
-import MoonreadData
 import MoonreadAI
-import MoonreadLibrary
-import MoonreadDesign
-import MoonreadDataTypes
 import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDataTypes
+import MoonreadDesign
+import MoonreadLibrary
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -37,11 +37,13 @@ struct LibraryPresentations: ViewModifier {
     func body(content: Content) -> some View {
         @Bindable var shell = model.shell
         content
-            .fileImporter(isPresented: $model.filePickerPresented,
-                          allowedContentTypes: model.filePicker?.types ?? [.plainText],
-                          allowsMultipleSelection: model.filePicker?.multiple ?? false,
-                          onCompletion: model.completeFilePicker,
-                          onCancellation: model.cancelFilePicker)
+            .fileImporter(
+                isPresented: $model.filePickerPresented,
+                allowedContentTypes: model.filePicker?.types ?? [.plainText],
+                allowsMultipleSelection: model.filePicker?.multiple ?? false,
+                onCompletion: model.completeFilePicker,
+                onCancellation: model.cancelFilePicker
+            )
             .sheet(item: $shell.aiRequest) { request in
                 AIEntry { AIQuickTaskSheet(request: request).themeScope(theme) }
             }
@@ -53,26 +55,43 @@ struct LibraryPresentations: ViewModifier {
                 case .move(let entries): NavigationStack { moveDestination(entries) }.themeScope(theme)
                 case .export(let files): LibraryExportPicker(files: files)
                 case .share(let files): ShareSheet(files: files)
-                case .fullIndex(let shelf): HostedFullIndexView(shelfID: shelf) { id in
-                    model.runAfterSheetDismiss { model.openIndexFailure(id) }
-                }.themeScope(theme)
+                case .fullIndex(let shelf):
+                    HostedFullIndexView(shelfID: shelf) { id in
+                        model.runAfterSheetDismiss { model.openIndexFailure(id) }
+                    }.themeScope(theme)
                 case .importResults:
-                    LibraryImportResultsView(failures: model.importFailures, result: model.sharedImportResult,
-                                             retry: { failure in model.runAfterSheetDismiss { model.retryImport(failure) } },
-                                             close: { model.sheet = nil }).themeScope(theme)
+                    LibraryImportResultsView(
+                        failures: model.importFailures, result: model.sharedImportResult,
+                        retry: { failure in model.runAfterSheetDismiss { model.retryImport(failure) } },
+                        close: { model.sheet = nil }
+                    ).themeScope(theme)
                 }
             }
             .onChange(of: model.shell.path) { _, _ in model.showDeferredIndexPrompt() }
             .alert("暂时无法完成", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
                 Button("知道了", role: .cancel) { model.error = nil }
-            } message: { Text(model.error ?? "") }
-            .background(LibraryDecisionAlert(decision: model.pendingDecision, indexPrompt: model.indexPrompt, theme: theme,
-                                              resolveDecision: { await model.resolveDecision($0, accepting: $1) },
-                                              resolveIndex: { model.resolveIndexPrompt(start: $0) }).frame(width: 0, height: 0))
-            .alert("移除书架？", isPresented: Binding(get: { model.removingShelf != nil }, set: { if !$0 { model.removingShelf = nil } }), presenting: model.removingShelf) { shelf in
-                Button("移除书架", role: .destructive) { model.removingShelf = nil; model.removeShelf(shelf) }
+            } message: {
+                Text(model.error ?? "")
+            }
+            .background(
+                LibraryDecisionAlert(
+                    decision: model.pendingDecision, indexPrompt: model.indexPrompt, theme: theme,
+                    resolveDecision: { await model.resolveDecision($0, accepting: $1) },
+                    resolveIndex: { model.resolveIndexPrompt(start: $0) }
+                ).frame(width: 0, height: 0)
+            )
+            .alert(
+                "移除书架？", isPresented: Binding(get: { model.removingShelf != nil }, set: { if !$0 { model.removingShelf = nil } }),
+                presenting: model.removingShelf
+            ) { shelf in
+                Button("移除书架", role: .destructive) {
+                    model.removingShelf = nil
+                    model.removeShelf(shelf)
+                }
                 Button("取消", role: .cancel) { model.removingShelf = nil }
-            } message: { shelf in Text("移除“\(shelf.name)”的入口，目录中的文件仍然保留。") }
+            } message: { shelf in
+                Text("移除“\(shelf.name)”的入口，目录中的文件仍然保留。")
+            }
     }
 
     private func nameEditor(entry: LibraryEntry?, location: LibraryLocation) -> some View {
@@ -82,12 +101,15 @@ struct LibraryPresentations: ViewModifier {
     }
 
     private func moveDestination(_ entries: [LibraryEntry]) -> some View {
-        LibraryMoveDestination(shelves: model.shelves, entries: entries, canWrite: model.canAcceptFileWork,
-                               actions: .init(title: model.shelfTitle, load: { location in
-                                   try await AppDataService.libraryTestLatency()
-                                   return try await AppDataService.shared.fixedFolderDestinations(location)
-                               }, cancel: { model.sheet = nil }, fail: { model.error = ReaderMessages.error($0) },
-                               move: { commands in model.runAfterSheetDismiss { model.runBatch(commands) } }))
+        LibraryMoveDestination(
+            shelves: model.shelves, entries: entries, canWrite: model.canAcceptFileWork,
+            actions: .init(
+                title: model.shelfTitle,
+                load: { location in
+                    try await AppDataService.shared.libraryTestLatency()
+                    return try await AppDataService.shared.scopedReads.fixedFolderDestinations(location)
+                }, cancel: { model.sheet = nil }, fail: { model.error = ReaderMessages.error($0) },
+                move: { commands in model.runAfterSheetDismiss { model.runBatch(commands) } }))
     }
 }
 

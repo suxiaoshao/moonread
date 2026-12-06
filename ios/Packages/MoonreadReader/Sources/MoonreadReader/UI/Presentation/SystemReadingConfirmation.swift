@@ -22,13 +22,28 @@ public struct SystemReadingConfirmation: ViewModifier {
     @Environment(\.systemReadingRouter) private var router
     public func body(content: Content) -> some View {
         let requestID = router?.requestID
-        return content.alert(Text(router?.confirmationTitle.map { String(format: String(localized: "放弃未保存的修改并打开《%@》？"), $0) } ?? String(localized: "暂时无法完成")), isPresented: Binding(get: {
-            router?.presentsConfirmation(active: active, editor: editor) == true
-        }, set: { if !$0, router?.requestID == requestID { router?.answerConfirmation(discard: false, expectedID: requestID); router?.requestError = nil } })) {
+        return content.alert(
+            Text(
+                router?.confirmationTitle.map { String(format: String(localized: "放弃未保存的修改并打开《%@》？"), $0) } ?? String(localized: "暂时无法完成")),
+            isPresented: Binding(
+                get: {
+                    router?.presentsConfirmation(active: active, editor: editor) == true
+                },
+                set: {
+                    if !$0, router?.requestID == requestID {
+                        router?.answerConfirmation(discard: false, expectedID: requestID)
+                        router?.requestError = nil
+                    }
+                })
+        ) {
             if router?.confirmationTitle != nil {
                 Button("取消", role: .cancel) { router?.answerConfirmation(discard: false, expectedID: requestID) }
                 Button("放弃修改并打开", role: .destructive) { router?.answerConfirmation(discard: true, expectedID: requestID) }
-            } else { Button("知道了") { router?.requestError = nil } }
-        } message: { if let error = router?.requestError { Text(error) } }
+            } else {
+                Button("知道了") { router?.requestError = nil }
+            }
+        } message: {
+            if let error = router?.requestError { Text(error) }
+        }
     }
 }

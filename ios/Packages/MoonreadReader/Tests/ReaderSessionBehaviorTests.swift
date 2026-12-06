@@ -1,0 +1,227 @@
+import MoonreadCoreBindings
+import MoonreadDataTypes
+import MoonreadDesign
+import Observation
+import SQLite3
+import SwiftData
+import SwiftUI
+import UIKit
+import XCTest
+
+@testable import MoonreadData
+@testable import MoonreadReader
+
+final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
+    func testPreparationActionsDistinguishEncodingAndChangedSources() {
+        func actions(_ failure: any Error, hasReading: Bool = true, sourceAvailable: Bool = true) -> ReaderPreparationActions {
+            ReaderPreparationActions(failure: failure, hasReading: hasReading, sourceAvailable: sourceAvailable)
+        }
+        XCTAssertEqual(actions(DataError.sourceChanged).retry, .reopen)
+        XCTAssertFalse(actions(DataError.sourceChanged).offersEncoding)
+        XCTAssertEqual(actions(ReaderError.SourceChanged, hasReading: false).retry, .open)
+        XCTAssertTrue(actions(ReaderError.Decode(message: "fixture")).offersEncoding)
+        XCTAssertTrue(actions(ReaderError.BinaryContent).offersEncoding)
+        XCTAssertFalse(actions(ReaderError.BinaryContent, sourceAvailable: false).offersEncoding)
+        XCTAssertFalse(actions(ReaderError.Paused).offersEncoding)
+        XCTAssertFalse(actions(ReaderError.EmptyBook).offersEncoding)
+    }
+
+    func testHistoryExcerptsDistinguishNearbyOffsetsAndSkipHeading() {
+        let heading = "第一章 合成\n"
+        let first = "雨水打在窗上。\n"
+        let second = "灯火落在纸上。"
+        let start = UInt64(heading.utf8.count)
+        let next = start + UInt64(first.utf8.count)
+        let end = next + UInt64(second.utf8.count)
+        let chunks = [TextChunk(index: 0, startUtf8: 0, endUtf8: end, text: heading + first + second)]
+        let paragraphs: [ReadingParagraph] = [
+            .init(startUtf8: 0, endUtf8: start, kind: .heading, continuation: false, indented: false),
+            .init(startUtf8: start, endUtf8: next, kind: .body, continuation: false, indented: false),
+            .init(startUtf8: next, endUtf8: end, kind: .body, continuation: false, indented: false),
+        ]
+        XCTAssertEqual(ReadingHistoryExcerpt.text(from: 0, chunks: chunks, paragraphs: paragraphs), first.trimmingCharacters(in: .newlines))
+        XCTAssertEqual(ReadingHistoryExcerpt.text(from: next, chunks: chunks, paragraphs: paragraphs), second)
+        XCTAssertNil(ReadingHistoryExcerpt.text(from: end, chunks: chunks, paragraphs: paragraphs))
+    }
+
+    // S350: 旧/非活动开书尝试不得覆盖当前 loading/error/ready 呈现，一次当前成功与旧失败顺序。
+    @MainActor func testOpeningOldAttemptInactiveAndImmediateFailure() {
+        var now = 0.0
+        let state = ReaderOpeningState(now: { now }, schedules: false)
+        let old = OpeningRequest(target: .book("old"), now: now)
+        state.visibility(true, active: true)
+        state.begin(old)
+        let next = OpeningRequest(target: .book("new"), now: now)
+        state.begin(next)
+        state.settled(old.id, reason: "test")
+        state.placeholderDisplayed(old.id)
+        XCTAssertFalse(state.navigationSettled)
+        XCTAssertFalse(state.placeholderShown)
+        state.visibility(false, active: false)
+        now = 2
+        state.evaluate()
+        XCTAssertEqual(state.phase, .blank)
+        state.visibility(true, active: true)
+        state.update(ready: false, terminal: true)
+        XCTAssertEqual(state.phase, .titlePage)
+        XCTAssertFalse(state.showsProgress)
+        state.begin(OpeningRequest(target: .book("retry"), now: now), navigationSettled: true)
+        XCTAssertEqual(state.phase, .blank)
+        state.update(ready: true, terminal: false)
+        XCTAssertEqual(state.phase, .reading)
+    }
+
+    // S409: 取消导航等 dismissal 完成后只恢复一次，晚到关闭事件不重新打开旧面板。
+    @MainActor
+    func testNavigationCancellationWaitsForSheetDismissalInEitherOrder() {
+        for dismissFirst in [true, false] {
+            let state = NavigationPresentationState()
+            state.prepareInteractivePop()
+            XCTAssertTrue(state.revealsNavigation)
+            state.begin(hasPresentation: true)
+            state.endUnstartedInteractivePop()
+            XCTAssertTrue(state.revealsNavigation, "The outgoing bar stays visible until the native transition completes")
+            if dismissFirst { XCTAssertTrue(state.presentationDismissed()) }
+            state.finish(cancelled: true)
+            XCTAssertFalse(state.revealsNavigation, "Cancellation clears the temporary reader bar")
+            XCTAssertEqual(state.isSuspended, !dismissFirst)
+            if !dismissFirst { XCTAssertTrue(state.presentationDismissed()) }
+            XCTAssertFalse(state.isSuspended)
+            XCTAssertFalse(state.presentationDismissed(), "Only the navigation dismissal is consumed")
+        }
+        let state = NavigationPresentationState()
+        state.prepareInteractivePop()
+        state.endUnstartedInteractivePop()
+        XCTAssertFalse(state.revealsNavigation, "An unstarted gesture clears the temporary reader bar")
+        state.begin(hasPresentation: false)
+        state.finish(cancelled: true)
+        XCTAssertFalse(state.isSuspended)
+
+        let completed = NavigationPresentationState()
+        completed.prepareInteractivePop()
+        completed.begin(hasPresentation: true)
+        completed.finish(cancelled: false)
+        XCTAssertFalse(completed.revealsNavigation)
+        XCTAssertTrue(completed.presentationDismissed())
+        XCTAssertTrue(completed.isSuspended)
+        completed.appear()
+        XCTAssertFalse(
+            completed.isSuspended, "Returning from a child settings page can restore its preview")
+
+    }
+
+    // S413: 离开/后台发送释放常亮和旋转约束意图；假 device sink，不读系统实际状态。
+    @MainActor func testReaderDeviceControlsReleaseAwakeAndOrientationOnBackgroundAndExit() {
+        var awake = [Bool]()
+        var orientation = [ReadingOrientation?]()
+        let controls = ReaderDeviceControls(
+            effects: .init(awake: { awake.append($0) }, orientation: { orientation.append($0) }))
+        var settings = defaultReaderSettings()
+        settings.keepAwake = true
+        settings.orientation = .portrait
+        controls.update(settings)
+        XCTAssertTrue(awake.isEmpty)
+        controls.sceneActive(true)
+        XCTAssertEqual(awake, [true])
+        XCTAssertEqual(orientation.last!, .portrait)
+        controls.sceneActive(false)
+        XCTAssertEqual(awake, [true, false])
+        XCTAssertNil(orientation.last!)
+        controls.sceneActive(true)
+        controls.stop()
+        XCTAssertEqual(awake, [true, false, true, false])
+        XCTAssertNil(orientation.last!)
+        settings.keepAwake = false
+        controls.update(settings)
+        controls.sceneActive(true)
+        controls.setAutomaticReading(true)
+        XCTAssertEqual(awake.last, true)
+        controls.setAutomaticReading(false)
+        XCTAssertEqual(awake.last, false)
+        settings.keepAwake = true
+        controls.update(settings)
+        controls.setAutomaticReading(true)
+        controls.setAutomaticReading(false)
+        XCTAssertEqual(awake.last, true, "Automatic pause preserves the saved keep-awake preference")
+        controls.stop()
+    }
+
+    // S415: 远距临时导航返回精确原文锚点；以假 viewport/page span 断言，不要求像素或真实排版页边界。
+    @MainActor func testNavigationPlacesContextKeepsVisibleHitsAndRestoresExactScrollViewport() throws {
+        let settings = defaultReaderSettings()
+        let size = CGSize(width: 390, height: 650)
+        let saved = ReadingViewport(
+            offset: 30, lineY: -4, size: size, settings: settings, typeSize: .large, pages: [])
+        let restore = ReadingNavigation(restoring: saved)
+        XCTAssertEqual(
+            restore.restoration(size: size, settings: settings, typeSize: .large)?.offset, 30)
+        XCTAssertNil(restore.restoration(size: .zero, settings: settings, typeSize: .large))
+        XCTAssertEqual(
+            restore.scrollTarget(
+                lineY: 100, textInset: 16, target: .zero, visible: .zero, keepVisible: false), 120)
+        let context = ReadingNavigation(placement: .context, bottomObstruction: 124)
+        let visible = CGRect(x: 0, y: 100, width: 390, height: 300)
+        XCTAssertNil(
+            context.scrollTarget(
+                lineY: 120, textInset: 16, target: CGRect(x: 0, y: 120, width: 20, height: 20),
+                visible: visible, keepVisible: true))
+        XCTAssertEqual(
+            context.scrollTarget(
+                lineY: 500, textInset: 16, target: CGRect(x: 0, y: 500, width: 20, height: 20),
+                visible: visible, keepVisible: true), 384)
+        XCTAssertEqual(
+            ReadingNavigation().scrollTarget(
+                lineY: 500, textInset: 16, target: .zero, visible: .zero, keepVisible: false), 500)
+        let chunks = readingChunks()
+        let window = ReadingWindow.preview(chunks: Array(chunks.prefix(3)))
+        let pages = syntheticPages(window)
+        let savedPage = pages[1]
+        let pageRestore = ReadingViewport(
+            offset: savedPage.start, lineY: 0, size: .zero, settings: settings, typeSize: .large,
+            pages: pages
+        )
+        let again = syntheticPages(window, preserving: pageRestore.pages, keeping: pageRestore.offset)
+        XCTAssertEqual(
+            ReadingNavigation().pageIndex(in: again, anchor: pageRestore.offset), 1,
+            "temporary distant navigation must restore the source page")
+
+        // Reuse only the whole saved spread, not its first page in the right slot.
+        // Synthetic spans exercise the native adapter without a window or UI flow.
+        let controller = ReadingController()
+        controller.loadViewIfNeeded()
+        let leafSize = CGSize(width: 320, height: 600)
+        controller.contentGeometry = ReadingContentGeometry(size: size)
+        controller.readingSurface.bounds.size = size
+        controller.renderedSize = size
+        controller.leafFrames = [CGRect(origin: .zero, size: leafSize), CGRect(x: 344, y: 0, width: 320, height: 600)]
+        controller.settings = settings
+        controller.window = window
+        controller.pages = pages
+        let pager = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal)
+        controller.pageController = pager
+        let savedGroup = ReadingViewport(
+            offset: pages[2].firstVisibleOffset, lineY: 0, size: size, settings: settings,
+            typeSize: .large, pages: pages, pageSize: leafSize, leafCount: 2, groupStart: pages[1].start)
+        pager.setViewControllers([controller.makePage(at: .body(PageIndex(0)))], direction: .forward, animated: false)
+        controller.pendingNavigation = (ReadingNavigation(restoring: savedGroup), false)
+        controller.applyNavigation()
+        XCTAssertEqual(controller.currentLeaves.map { $0.page.start }, [pages[1].start, pages[2].start])
+        XCTAssertEqual(controller.anchorLeaf?.page.start, pages[2].start, "restore the saved active right leaf")
+        let restoredGroup = pager.viewControllers?.first
+        controller.pendingNavigation = (ReadingNavigation(restoring: savedGroup), false)
+        controller.applyNavigation()
+        XCTAssertTrue(pager.viewControllers?.first === restoredGroup, "an exact spread can be reused")
+
+        // A nearby .start jump retains the spread while a new bounded window moves
+        // both leaves to earlier array indices. The next group must not skip a page.
+        controller.pages = Array(pages.dropFirst())
+        controller.anchor = pages[2].firstVisibleOffset
+        controller.pendingNavigation = (ReadingNavigation(), true)
+        controller.applyNavigation()
+        XCTAssertTrue(pager.viewControllers?.first === restoredGroup)
+        XCTAssertEqual(controller.currentLeaves.map(\.index), [0, 1])
+        let nextGroup = try XCTUnwrap(controller.pageViewController(pager, viewControllerAfter: try XCTUnwrap(restoredGroup)))
+        XCTAssertEqual(controller.renderedPage(nextGroup), .body(PageIndex(2)))
+        XCTAssertEqual((nextGroup as? ReadingPageGroupController)?.leaves.first?.page.start, pages[3].start)
+    }
+}

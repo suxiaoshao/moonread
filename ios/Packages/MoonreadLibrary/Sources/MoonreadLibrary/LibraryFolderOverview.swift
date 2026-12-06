@@ -10,9 +10,11 @@ public struct LibraryFolderOverview<Guidance: View>: View {
     let showAll: () -> Void
     let guidance: () -> Guidance
 
-    public init(isRoot: Bool, bookCount: UInt64, error: String?, accent: Color, secondary: Color,
-                reconnect: @escaping () -> Void, showAll: @escaping () -> Void,
-                @ViewBuilder guidance: @escaping () -> Guidance) {
+    public init(
+        isRoot: Bool, bookCount: UInt64, error: String?, accent: Color, secondary: Color,
+        reconnect: @escaping () -> Void, showAll: @escaping () -> Void,
+        @ViewBuilder guidance: @escaping () -> Guidance
+    ) {
         self.isRoot = isRoot
         self.bookCount = bookCount
         self.error = error

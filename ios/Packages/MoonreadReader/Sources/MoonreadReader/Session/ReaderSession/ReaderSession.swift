@@ -1,6 +1,5 @@
-import MoonreadData
-import MoonreadDataTypes
 import MoonreadCoreBindings
+import MoonreadDataTypes
 import SwiftUI
 import UIKit
 
@@ -21,6 +20,7 @@ public final class ReaderSession {
     }
     private struct OpenFailure {
         let request: OpeningRequest
+        let cause: any Error
         var reading: ReadingContext?
     }
     private enum OpeningState {
@@ -53,8 +53,9 @@ public final class ReaderSession {
     }
     private func updateSourceProgress(_ progress: Double?, attempt: UUID, workID: UUID) {
         guard let work = openingWork, work.id == workID, !work.task.isCancelled,
-              case .preparing(let request, _) = openingState,
-              request.id == attempt, opening.request?.id == attempt else { return }
+            case .preparing(let request, _) = openingState,
+            request.id == attempt, opening.request?.id == attempt
+        else { return }
         openingState = .preparing(request, sourceProgress: progress)
     }
     private func updateReadingContext(_ change: (inout ReadingContext) -> Void) {
@@ -75,10 +76,19 @@ public final class ReaderSession {
     }
     func failOpening(_ error: any Error) {
         guard !isLeaving, let request = opening.request else { return }
-        if window == nil { openingState = .failed(.init(request: request, reading: openingState.reading)) }
-        self.error = ReaderMessages.error(error)
+        if window == nil { openingState = .failed(.init(request: request, cause: error, reading: openingState.reading)) }
+        self.error = ReaderMessages.openingError(error)
         isLoading = false
         updateOpening()
+    }
+    var preparationFailure: (any Error)? {
+        if case .failed(let failure) = openingState { return failure.cause }
+        return snapshot?.preparation.failure
+    }
+    func resumeOpeningAfterFailure() {
+        if case .failed(let failure) = openingState, let reading = failure.reading {
+            openingState = .active(reading)
+        }
     }
     var snapshot: ReadingSnapshot? {
         get { openingState.reading?.snapshot }
@@ -97,8 +107,7 @@ public final class ReaderSession {
     var showingCover: Bool { surface == .cover }
 
     func coverVisibilityChanged(_ visible: Bool) {
-        if visible { surface = .cover }
-        else if showingCover { surface = .body(SourceAnchor(anchor)) }
+        if visible { surface = .cover } else if showingCover { surface = .body(SourceAnchor(anchor)) }
     }
     private var openedTask: Task<Void, Never>?
     private var openedAttempt: UUID?
@@ -120,7 +129,10 @@ public final class ReaderSession {
     private var sessionError: String?
     var error: String? {
         get { sessionError ?? settingsStore.error }
-        set { sessionError = newValue; if newValue == nil { settingsStore.error = nil } }
+        set {
+            sessionError = newValue
+            if newValue == nil { settingsStore.error = nil }
+        }
     }
     private var hasPresentedCompatibilityNotice = false
     var isLoading = true
@@ -236,6 +248,7 @@ public final class ReaderSession {
     public var expectedContentSHA: String? { opening.request?.expectedContentSHA }
     var bodyDisplayed: ((ReaderSession) -> Void)?
     let service: any ReaderDataAccess
+    let launchEnvironment: LaunchEnvironment
     private var activityStartTask: Task<Void, Never>?
     var monitorTask: Task<Void, Never>?
     var saveTask: Task<Void, Never>?
@@ -254,14 +267,20 @@ public final class ReaderSession {
     let openSource: @Sendable (SourceFile, ReaderOpenTrace?, @escaping @Sendable (Double?) -> Void) async throws -> ReadingLease
     let readContinuation: @Sendable (String, UInt64?) async throws -> ReadingResumeContext
 
-    init(service: any ReaderDataAccess, activity: ReadingActivityRecorder? = nil,
-         settingsStore: ReaderSettingsStore,
-         openSource: (@Sendable (SourceFile, ReaderOpenTrace?, @escaping @Sendable (Double?) -> Void) async throws -> ReadingLease)? = nil,
-         restartReading: (@Sendable (String, String?) async throws -> ReadingLease)? = nil,
-         readContinuation: (@Sendable (String, UInt64?) async throws -> ReadingResumeContext)? = nil,
-         makeListening: ((ReaderSession) -> ListeningSession)? = nil) {
+    init(
+        service: any ReaderDataAccess, activity: ReadingActivityRecorder? = nil,
+        settingsStore: ReaderSettingsStore, launchEnvironment: LaunchEnvironment = .production,
+        openSource: (@Sendable (SourceFile, ReaderOpenTrace?, @escaping @Sendable (Double?) -> Void) async throws -> ReadingLease)? = nil,
+        restartReading: (@Sendable (String, String?) async throws -> ReadingLease)? = nil,
+        readContinuation: (@Sendable (String, UInt64?) async throws -> ReadingResumeContext)? = nil,
+        makeListening: ((ReaderSession) -> ListeningSession)? = nil
+    ) {
         self.listeningFactory = makeListening
-        self.service = service; self.activity = activity ?? ReadingActivityRecorder(preferences: { await service.statisticsPreferences() })
+        self.service = service
+        self.launchEnvironment = launchEnvironment
+        self.activity =
+            activity
+            ?? ReadingActivityRecorder(launchEnvironment: launchEnvironment, preferences: { await service.statisticsPreferences() })
         self.settingsStore = settingsStore
         self.openSource = openSource ?? { try await service.openSourceFile($0, diagnostic: $1, progress: $2) }
         self.restartReading = restartReading ?? { try await service.restartImport($0, encoding: $1) }
@@ -279,7 +298,7 @@ public final class ReaderSession {
     var incomplete: Bool { snapshot.map { !$0.preparation.isComplete } ?? true }
     var atPreparedEdge: Bool { nearEdge && incomplete && window?.isPreparedTail == true }
 
-    func open(_ route: ReaderRoute, request: OpeningRequest? = nil) async {
+    func open(_ route: ReaderRoute, request: OpeningRequest? = nil, preparedSource: ReadingLease? = nil) async {
         guard !isLeaving else { return }
         if opening.request == nil { opening.begin(request ?? OpeningRequest(target: route)) }
         guard let openingRequest = opening.request else { return }
@@ -304,6 +323,7 @@ public final class ReaderSession {
                 let diagnostic = ReaderOpenDiagnostics.trace(attempt)
                 diagnostic?.mark("lease.queued")
                 let work = Task { [service, openSource, weak self] in
+                    if let preparedSource { return preparedSource }
                     switch openingRequest.target {
                     case let .book(id): return try await service.openReading(id.value, diagnostic: diagnostic)
                     case let .source(file):
@@ -315,7 +335,9 @@ public final class ReaderSession {
                 openingWork = OpeningWork(id: workID, task: work)
                 let lease = try await withTaskCancellationHandler {
                     try await work.value
-                } onCancel: { work.cancel() }
+                } onCancel: {
+                    work.cancel()
+                }
                 diagnostic?.mark("lease.mainResumed")
                 guard !isLeaving, !Task.isCancelled, opening.request?.id == attempt, openingWork?.id == workID else { return }
                 activateOpening(openingRequest, lease: lease)
@@ -324,7 +346,10 @@ public final class ReaderSession {
                 decodingPolicy = policy
             } catch {
                 if !isLeaving, !Task.isCancelled, opening.request?.id == attempt,
-                   openingWork == nil || openingWork?.id == workID { failOpening(error) }
+                    openingWork == nil || openingWork?.id == workID
+                {
+                    failOpening(error)
+                }
                 return
             }
         } else if var reading = openingState.reading, reading.request.id != attempt {
@@ -335,16 +360,10 @@ public final class ReaderSession {
         if let readingLease {
             ReaderOpenDiagnostics.bind(readingLease.id, to: attempt)
             ReaderOpenDiagnostics.mark(opening.request?.id, "leaseCreated")
-            if ReaderOpenDiagnostics.serialStatistics {
-                activity.prepareStart(attempt)
-                ReaderOpenDiagnostics.mark(attempt, "activityStart")
-                await activity.start(lease: readingLease, viewport: viewportAccess, attempt: attempt)
-                ReaderOpenDiagnostics.mark(attempt, "activityStarted")
-            }
         }
         guard !isLeaving, !Task.isCancelled, opening.request?.id == attempt else { return }
         startMonitoring()
-        if !ReaderOpenDiagnostics.serialStatistics { startActivity(attempt: attempt) }
+        startActivity(attempt: attempt)
     }
 
     func startActivity(attempt: UUID?) {
@@ -361,14 +380,19 @@ public final class ReaderSession {
     }
 
     func updateOpening() {
-        opening.update(ready: settings != nil && window.map { $0.status != .awaiting && $0.projectionAnchor != nil } == true,
-                       terminal: error != nil || snapshot.map { $0.preparation.isPaused || $0.preparation.isFailed } == true)
+        opening.update(
+            ready: settings != nil && window.map { $0.status != .awaiting && $0.projectionAnchor != nil } == true,
+            terminal: error != nil || preparationFailure != nil
+                || snapshot.map { $0.preparation.isPaused || $0.preparation.isFailed } == true)
     }
     func retry(_ route: ReaderRoute) async {
         guard !isLeaving, openingWork == nil else { return }
-        opening.begin(OpeningRequest(target: route, expectedContentSHA: opening.request?.expectedContentSHA,
-                                     metadataHint: opening.request?.metadataHint, coverHint: opening.request?.coverHint), navigationSettled: true)
-        error = nil; await open(route)
+        opening.begin(
+            OpeningRequest(
+                target: route, expectedContentSHA: opening.request?.expectedContentSHA,
+                metadataHint: opening.request?.metadataHint, coverHint: opening.request?.coverHint), navigationSettled: true)
+        error = nil
+        await open(route)
     }
     func current(_ id: String, attempt: UUID?, monitor: UUID? = nil) -> Bool {
         !isLeaving && !Task.isCancelled && readingID == id && opening.request?.id == attempt
@@ -376,18 +400,20 @@ public final class ReaderSession {
     }
     func systemReadingBecameReadable() {
         guard !isLeaving, browseOrigin == nil, let openingID = opening.request?.id,
-              systemDonationOpening != openingID, let id = readingID,
-              case .formal? = book?.readingKey else { return }
+            systemDonationOpening != openingID, let id = readingID,
+            case .formal? = book?.readingKey
+        else { return }
         systemDonationOpening = openingID
         Task { await service.systemReadingBegan(id) }
     }
 
     func bodyDidDisplay() {
         guard !isLeaving, let attempt = opening.request?.id, openedAttempt != attempt,
-              let id = readingID, book != nil else { return }
+            let id = readingID, book != nil
+        else { return }
         openedAttempt = attempt
         #if DEBUG
-        bodyDisplayed?(self)
+            bodyDisplayed?(self)
         #endif
         let at = Int64(Date().timeIntervalSince1970 * 1000)
         let admission = readingLease?.writeAdmission
@@ -401,8 +427,10 @@ public final class ReaderSession {
 
     /// The user has selected a formal position. Stop creating audio writes,
     /// let accepted writes finish, then relinquish the old anchor and save.
-    func adoptReadingPosition(_ position: UInt64?, bookID: String, request: ReaderNavigationRequest,
-                              expectedConfiguration: UUID? = nil, whileCurrent: () -> Bool = { true }) async throws -> Bool {
+    func adoptReadingPosition(
+        _ position: UInt64?, bookID: String, request: ReaderNavigationRequest,
+        expectedConfiguration: UUID? = nil, whileCurrent: () -> Bool = { true }
+    ) async throws -> Bool {
         guard currentNavigation(request), readingID == bookID, whileCurrent() else { return false }
         let admission = readingLease?.writeAdmission
         autoReading?.end()
@@ -417,7 +445,8 @@ public final class ReaderSession {
             // Leaving waits for this already accepted write. Cancelling the
             // regular save waiter does not cancel the explicit commit.
             let commit = Task { [service] in
-                try await service.writePosition(bookID, offset: position, expectedConfiguration: expectedConfiguration, admission: admission)
+                try await service.writePosition(
+                    bookID, offset: position, expectedConfiguration: expectedConfiguration, admission: admission)
             }
             saveTask = Task { _ = await commit.result }
             try await commit.value
@@ -433,24 +462,28 @@ public final class ReaderSession {
         let adopting = if case .positionAdoption = navigationWork?.intent { true } else { false }
         if !adopting { saveTask?.cancel() }
         let audioOwnedPosition = listeningOwnsPosition
-        let currentAnchor = listeningPosition ?? ((autoReading?.phase ?? .idle) == .idle ? anchor : (viewportAccess.capture()?.offset ?? anchor))
+        let currentAnchor =
+            listeningPosition ?? ((autoReading?.phase ?? .idle) == .idle ? anchor : (viewportAccess.capture()?.offset ?? anchor))
         let admission = readingLease?.writeAdmission
         // Capture before any suspension. Exit clears preview state, and settings
         // writes may finish after the reader's UI has started disappearing.
-        let progress = isLeaving ? leavingProgress : readingID.flatMap { id in
-            window == nil || !hasEnteredBody || !hasLocalReadingInteraction ? nil : (bookID: id, offset: listeningPosition ?? browseOrigin ?? currentAnchor)
-        }
+        let progress =
+            isLeaving
+            ? leavingProgress
+            : readingID.flatMap { id in
+                window == nil || !hasEnteredBody || !hasLocalReadingInteraction
+                    ? nil : (bookID: id, offset: listeningPosition ?? browseOrigin ?? currentAnchor)
+            }
         await settingsStore.flush()
         await saveTask?.value
         // A flush can outlive either kind of explicit position adoption. Its
         // captured position must not overwrite the selected point.
         guard !adopting, adoption == positionAdoptionGeneration,
-              !audioOwnedPosition || listeningOwnsPosition else { return }
+            !audioOwnedPosition || listeningOwnsPosition
+        else { return }
         guard let progress else { return }
-        do { try await service.savePosition(bookID: progress.bookID, offset: progress.offset, admission: admission) }
-        catch {
-            if isLeaving { self.error = ReaderMessages.error(error) }
-            else { reportAutomaticReadingError(error) }
+        do { try await service.savePosition(bookID: progress.bookID, offset: progress.offset, admission: admission) } catch {
+            if isLeaving { self.error = ReaderMessages.error(error) } else { reportAutomaticReadingError(error) }
         }
     }
 
@@ -461,29 +494,41 @@ public final class ReaderSession {
         toolsSession.invalidateOpening()
         stopListening(returnToText: false)
         restartTask?.cancel()
-        openingWork?.task.cancel(); openingWork = nil
-        activityStartTask?.cancel(); activityStartTask = nil
+        openingWork?.task.cancel()
+        openingWork = nil
+        activityStartTask?.cancel()
+        activityStartTask = nil
         if let autoReading, autoReading.phase != .idle, let visible = viewportAccess.capture()?.offset {
             moved(to: visible, settled: true, userInitiated: false)
         }
         autoReading?.end()
         activity.stop()
-        let progress: (bookID: String, offset: UInt64)? = committingPosition ? nil : readingID.flatMap { id in
-            window == nil || !hasEnteredBody || !hasLocalReadingInteraction ? nil : (bookID: id, offset: listeningPosition ?? browseOrigin ?? anchor)
-        }
+        let progress: (bookID: String, offset: UInt64)? =
+            committingPosition
+            ? nil
+            : readingID.flatMap { id in
+                window == nil || !hasEnteredBody || !hasLocalReadingInteraction
+                    ? nil : (bookID: id, offset: listeningPosition ?? browseOrigin ?? anchor)
+            }
         clearContinuation()
         openingState = .closing(.init(reading: openingState.reading, progress: progress))
-        opening.leave(); monitorToken = UUID()
+        opening.leave()
+        monitorToken = UUID()
         saveTask?.cancel()
         monitorTask?.cancel()
         windowTask?.cancel()
         chapterTask?.cancel()
         annotationTask?.cancel()
-        selectionTask?.cancel(); selectionTask = nil
+        selectionTask?.cancel()
+        selectionTask = nil
         cancelNavigation()
         pendingChapterAnchor = nil
         error = nil
-        let task = Task { await openedTask?.value; await flush(); await StatisticsWriter.shared.drain() }
+        let task = Task {
+            await openedTask?.value
+            await flush()
+            await StatisticsWriter.shared.drain()
+        }
         leaveTask = task
         return task
     }
@@ -492,7 +537,9 @@ public final class ReaderSession {
         // Keep the presented panel's content stable until its dismissal ends.
         // The exit flag hides reader overlays immediately and blocks late work.
         resetBrowse()
-        selectionStart = nil; editor = nil; navigation = nil
+        selectionStart = nil
+        editor = nil
+        navigation = nil
         chapterDraft = nil
     }
 
@@ -512,8 +559,11 @@ public final class ReaderSession {
     }
 
     func reportAutomaticReadingError(_ error: Error) {
-        if error is UserSyncCompatibilityError { presentCompatibilityNotice(ReaderMessages.error(error)) }
-        else { self.error = ReaderMessages.error(error) }
+        if error is UserSyncCompatibilityError {
+            presentCompatibilityNotice(ReaderMessages.error(error))
+        } else {
+            self.error = ReaderMessages.error(error)
+        }
     }
 
     @discardableResult

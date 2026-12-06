@@ -53,16 +53,18 @@ public struct AIChatComposer<ModelPicker: View>: View {
                 .lineLimit(1...6).textFieldStyle(.plain).focused(inputFocused).accessibilityIdentifier("aiInput")
                 .padding(.horizontal, 4).padding(.top, attachments.isEmpty ? 6 : 0)
             HStack(alignment: .center, spacing: 4) {
-                if let pickingKind { Menu {
-                    Button("书籍", systemImage: "book") { pickingKind.wrappedValue = .book }
-                    Button("书签", systemImage: "bookmark") { pickingKind.wrappedValue = .bookmark }
-                    Button("批注", systemImage: "highlighter") { pickingKind.wrappedValue = .annotation }
-                } label: {
-                    Image(systemName: "plus").font(.body.weight(.medium))
-                        .foregroundStyle(Color(uiColor: theme.ink))
-                        .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit)
+                if let pickingKind {
+                    Menu {
+                        Button("书籍", systemImage: "book") { pickingKind.wrappedValue = .book }
+                        Button("书签", systemImage: "bookmark") { pickingKind.wrappedValue = .bookmark }
+                        Button("批注", systemImage: "highlighter") { pickingKind.wrappedValue = .annotation }
+                    } label: {
+                        Image(systemName: "plus").font(.body.weight(.medium))
+                            .foregroundStyle(Color(uiColor: theme.ink))
+                            .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit)
+                    }
+                    .accessibilityLabel("添加阅读对象").accessibilityIdentifier("addReadingAttachment")
                 }
-                .accessibilityLabel("添加阅读对象").accessibilityIdentifier("addReadingAttachment") }
                 Spacer(minLength: 0)
                 modelPicker()
                 if running && !hasText {
@@ -98,7 +100,9 @@ public struct AIChatComposer<ModelPicker: View>: View {
     @ViewBuilder private var attachmentChips: some View {
         ForEach(attachments) { attachment in
             HStack(spacing: 0) {
-                Button { attachmentPreview = attachment } label: {
+                Button {
+                    attachmentPreview = attachment
+                } label: {
                     Label(attachment.summary, systemImage: attachment.symbol)
                         .labelStyle(AICompactLabelStyle())
                         .lineLimit(1).truncationMode(.middle)
@@ -106,7 +110,9 @@ public struct AIChatComposer<ModelPicker: View>: View {
                         .padding(.leading, LayoutTokens.compact)
                         .frame(minHeight: LayoutTokens.hit).contentShape(Rectangle())
                 }.buttonStyle(.plain)
-                Button { removeAttachment(attachment.id) } label: {
+                Button {
+                    removeAttachment(attachment.id)
+                } label: {
                     Image(systemName: "xmark").font(.caption2.weight(.semibold))
                         .foregroundStyle(Color(uiColor: theme.secondary))
                         .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit).contentShape(Rectangle())

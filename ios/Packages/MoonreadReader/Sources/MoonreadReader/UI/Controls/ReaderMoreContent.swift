@@ -19,9 +19,12 @@ struct ReaderMoreContent: View {
                 VStack(spacing: 0) {
                     ForEach(moreActions) { action in
                         moreButton(action) { label in
-                            HStack { label; Spacer(minLength: 0) }
-                                // The whole row is the target; the sheet draws slightly scaled.
-                                .frame(minHeight: 52)
+                            HStack {
+                                label
+                                Spacer(minLength: 0)
+                            }
+                            // The whole row is the target; the sheet draws slightly scaled.
+                            .frame(minHeight: 52)
                         }
                     }
                     if session.encodingLabel != nil {
@@ -29,7 +32,10 @@ struct ReaderMoreContent: View {
                     }
                     if session.history.entries.count > 1 {
                         moreButton(.history) { label in
-                            HStack { label; Spacer(minLength: 0) }.frame(minHeight: 52)
+                            HStack {
+                                label
+                                Spacer(minLength: 0)
+                            }.frame(minHeight: 52)
                         }
                     }
                 }
@@ -43,10 +49,11 @@ struct ReaderMoreContent: View {
                         if session.encodingLabel != nil {
                             moreEncodingMenu.labelStyle(ReaderToolLabelStyle())
                                 .frame(maxWidth: .infinity, minHeight: 56)
-                        } else { emptyCell }
+                        } else {
+                            emptyCell
+                        }
                         actionCell(.listening)
-                        if session.history.entries.count > 1 { actionCell(.history) }
-                        else { emptyCell }
+                        if session.history.entries.count > 1 { actionCell(.history) } else { emptyCell }
                     }
                 }
             }
@@ -82,24 +89,26 @@ struct ReaderMoreContent: View {
     /// One 更多 action: the visible names stay short; VoiceOver and Voice Control get the full ones.
     private func moreButton(_ action: MoreAction, @ViewBuilder layout: (MoreLabel) -> some View) -> some View {
         let marked = action == .bookmark && session.bookmarked
-        let symbol = switch action {
-        case .bookmark: marked ? "bookmark.fill" : "bookmark"
-        case .bookmarks: "list.bullet.rectangle"
-        case .notes: "highlighter"
-        case .details: "info.circle"
-        case .automatic: "play.circle"
-        case .listening: "headphones"
-        case .history: "clock"
-        }
-        let title: LocalizedStringKey = switch action {
-        case .bookmark: "书签"
-        case .bookmarks: "书签列表"
-        case .notes: "笔记"
-        case .details: "详情"
-        case .automatic: "自动阅读"
-        case .listening: "听书"
-        case .history: "跳转历史"
-        }
+        let symbol =
+            switch action {
+            case .bookmark: marked ? "bookmark.fill" : "bookmark"
+            case .bookmarks: "list.bullet.rectangle"
+            case .notes: "highlighter"
+            case .details: "info.circle"
+            case .automatic: "play.circle"
+            case .listening: "headphones"
+            case .history: "clock"
+            }
+        let title: LocalizedStringKey =
+            switch action {
+            case .bookmark: "书签"
+            case .bookmarks: "书签列表"
+            case .notes: "笔记"
+            case .details: "详情"
+            case .automatic: "自动阅读"
+            case .listening: "听书"
+            case .history: "跳转历史"
+            }
         let label = MoreLabel(title: title, symbol: symbol, bookmarked: session.bookmarked, reduceMotion: reduceMotion)
         return Button {
             switch action {

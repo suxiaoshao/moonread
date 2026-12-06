@@ -1,8 +1,8 @@
-import MoonreadDesign
-import MoonreadDataTypes
-import MoonreadSearchText
-import MoonreadData
 import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDataTypes
+import MoonreadDesign
+import MoonreadSearchText
 import SwiftUI
 
 @MainActor public struct ReadingDataActions {
@@ -135,21 +135,26 @@ import SwiftUI
     private(set) var duplicateNames: [String: (index: Int, count: Int)] = [:]
     private var nameOrder: [String] = []
     private var recentOrder: [String] = []
-    public init(actions: ReadingDataActions, backupImport: BackupImportTask,
-                exportExecution: DataExchangeExecution?, deletionExecution: DataExchangeExecution?) {
+    public init(
+        actions: ReadingDataActions, backupImport: BackupImportTask,
+        exportExecution: DataExchangeExecution?, deletionExecution: DataExchangeExecution?
+    ) {
         self.actions = actions
         self.backupImport = backupImport
         self.deletionExecution = deletionExecution
-        backupExport = DataExchangeTask(describeError: { ReaderMessages.error($0) }, execution: exportExecution,
-                                  kind: "reading-backup", title: String(localized: "导出备份", table: "MetadataExchange"),
-                                  subtitle: String(localized: "正在生成备份…", table: "DataManagement")) { _, _ in
+        backupExport = DataExchangeTask(
+            describeError: { ReaderMessages.error($0) }, execution: exportExecution,
+            kind: "reading-backup", title: String(localized: "导出备份", table: "MetadataExchange"),
+            subtitle: String(localized: "正在生成备份…", table: "DataManagement")
+        ) { _, _ in
             try await actions.exportBackup()
         }
     }
     var visible: [ReadingDataItem] {
         let items = Dictionary(uniqueKeysWithValues: inventory.items.map { ($0.id, $0) })
         return (recent ? recentOrder : nameOrder).compactMap { items[$0] }.filter {
-            (!unlinkedOnly || !$0.linked) && (query.isEmpty || ([$0.title, $0.author] + $0.tags).contains { LibraryQueryRules.selectionMatches($0, query: query) })
+            (!unlinkedOnly || !$0.linked)
+                && (query.isEmpty || ([$0.title, $0.author] + $0.tags).contains { LibraryQueryRules.selectionMatches($0, query: query) })
         }
     }
     public func load() async {
@@ -186,15 +191,15 @@ import SwiftUI
     func invalidateIssueCount() { issueCount = nil }
     private func updateOrder(_ value: ReadingDataInventory) {
         let entries = value.items.map { ReadingDataSortEntry(key: $0.id, title: $0.title, lastRead: $0.lastRead) }
-            nameOrder = readingDataOrder(entries: entries, recent: false)
-            recentOrder = readingDataOrder(entries: entries, recent: true)
-            duplicateNames = [:]
-            let byID = Dictionary(uniqueKeysWithValues: value.items.map { ($0.id, $0) })
-            let groups = Dictionary(grouping: recentOrder.compactMap { byID[$0] }.filter { !$0.title.isEmpty }, by: \.title)
-            for group in groups.values where group.count > 1 {
-                for (index, item) in group.enumerated() { duplicateNames[item.id] = (index + 1, group.count) }
-            }
-            selected.formIntersection(visible.map(\.id))
+        nameOrder = readingDataOrder(entries: entries, recent: false)
+        recentOrder = readingDataOrder(entries: entries, recent: true)
+        duplicateNames = [:]
+        let byID = Dictionary(uniqueKeysWithValues: value.items.map { ($0.id, $0) })
+        let groups = Dictionary(grouping: recentOrder.compactMap { byID[$0] }.filter { !$0.title.isEmpty }, by: \.title)
+        for group in groups.values where group.count > 1 {
+            for (index, item) in group.enumerated() { duplicateNames[item.id] = (index + 1, group.count) }
+        }
+        selected.formIntersection(visible.map(\.id))
     }
     var allVisibleSelected: Bool { !visible.isEmpty && Set(visible.map(\.id)).isSubset(of: selected) }
     func toggleVisibleSelection() {
@@ -207,8 +212,10 @@ import SwiftUI
         defer { dataOperation = .idle }
         // One attempt per completed task when this page is entered.
         for item in inventory.pendingItems where item.readable && item.phase == .complete {
-            do { try await actions.promote(item.bookID); issueErrors[item.id] = nil }
-            catch { issueErrors[item.id] = ReaderMessages.error(error) }
+            do {
+                try await actions.promote(item.bookID)
+                issueErrors[item.id] = nil
+            } catch { issueErrors[item.id] = ReaderMessages.error(error) }
         }
         await load()
     }
@@ -216,8 +223,10 @@ import SwiftUI
         guard !busy else { return }
         dataOperation = .preparingPending
         defer { dataOperation = .idle }
-        do { try await actions.continuePending(item.id); issueErrors[item.id] = nil }
-        catch { issueErrors[item.id] = ReaderMessages.error(error) }
+        do {
+            try await actions.continuePending(item.id)
+            issueErrors[item.id] = nil
+        } catch { issueErrors[item.id] = ReaderMessages.error(error) }
         await load()
     }
     func shareBackup() async throws -> ShareFiles {
@@ -236,13 +245,18 @@ import SwiftUI
     }
     public func requestDelete(_ keys: Set<String>) {
         guard !busy, !keys.isEmpty else { return }
-        guard let configuration = inventory.configuration else { showError(ReadingDataError.changed.localizedDescription); return }
+        guard let configuration = inventory.configuration else {
+            showError(ReadingDataError.changed.localizedDescription)
+            return
+        }
         deleting = .init(keys: keys, configuration: configuration)
     }
     private func makeReadingDeletionTask() -> DataExchangeTask<DeletionRequest, Bool> {
-        DataExchangeTask(describeError: { ReaderMessages.error($0) }, execution: deletionExecution,
-                         kind: "reading-delete", title: String(localized: "清除阅读数据", table: "DataManagement"),
-                         subtitle: String(localized: "正在清除…", table: "DataManagement"), commitsChanges: true) { [weak self, actions] request, _ in
+        DataExchangeTask(
+            describeError: { ReaderMessages.error($0) }, execution: deletionExecution,
+            kind: "reading-delete", title: String(localized: "清除阅读数据", table: "DataManagement"),
+            subtitle: String(localized: "正在清除…", table: "DataManagement"), commitsChanges: true
+        ) { [weak self, actions] request, _ in
             let cleaned = try await actions.delete(request.keys, request.configuration)
             await self?.load()
             return cleaned
@@ -269,7 +283,6 @@ import SwiftUI
         } catch { dataOperation = .failed(ReaderMessages.error(error)) }
     }
 }
-
 
 @MainActor @Observable public final class BackupImportTask {
     enum Operation { case checking, importing }
@@ -387,17 +400,20 @@ import SwiftUI
                     phase = .failed(operation, ReaderMessages.error(error))
                 } else if let interruption {
                     retryStep = retry
-                    phase = .failed(operation, interruption == .expired
-                        ? String(localized: "系统后台执行时间已结束。返回后可以重试导入。", table: "MetadataExchange")
-                        : String(localized: "系统未提供后台执行资格。返回后可以重试导入。", table: "MetadataExchange"))
+                    phase = .failed(
+                        operation,
+                        interruption == .expired
+                            ? String(localized: "系统后台执行时间已结束。返回后可以重试导入。", table: "MetadataExchange")
+                            : String(localized: "系统未提供后台执行资格。返回后可以重试导入。", table: "MetadataExchange"))
                 } else if stopping {
                     phase = .stopped(operation)
                 } else {
                     if case .pendingHistoryDeletion? = error as? ReadingDataError {
                         // Check the same file again against the post-delete state before asking for confirmation.
-                        if case .restore(let preview) = retry { retryStep = .compare(preview.staging) }
-                        else { retryStep = retry }
-                    } else if operation == .importing { retryStep = retry }
+                        if case .restore(let preview) = retry { retryStep = .compare(preview.staging) } else { retryStep = retry }
+                    } else if operation == .importing {
+                        retryStep = retry
+                    }
                     phase = .failed(operation, ReaderMessages.error(error))
                 }
             }

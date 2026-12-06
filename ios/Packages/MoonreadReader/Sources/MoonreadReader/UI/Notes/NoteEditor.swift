@@ -1,7 +1,6 @@
+import MoonreadCoreBindings
 import MoonreadDataTypes
 import MoonreadDesign
-import MoonreadData
-import MoonreadCoreBindings
 import SwiftUI
 import UIKit
 
@@ -10,7 +9,9 @@ final class NoteEditorModel {
     private let baseline: AnnotationEdit
     var saving = false
     var hasUnsavedChanges: Bool {
-        !saving && !committed && (initiallyChanged || conflictChoice || deleteChoice || text != baseline.note || edit.startUtf8 != baseline.startUtf8 || edit.endUtf8 != baseline.endUtf8 || edit.excerpt != baseline.excerpt)
+        !saving && !committed
+            && (initiallyChanged || conflictChoice || deleteChoice || text != baseline.note || edit.startUtf8 != baseline.startUtf8
+                || edit.endUtf8 != baseline.endUtf8 || edit.excerpt != baseline.excerpt)
     }
     private var initiallyChanged: Bool {
         guard baseline.marks.count == 1, let mark = baseline.marks.first else { return true }
@@ -29,16 +30,24 @@ final class NoteEditorModel {
     @ObservationIgnored private let aiCommit: AIAnnotationCommitHooks?
     @ObservationIgnored private let onCommitted: (() -> Void)?
     init(edit: AnnotationEdit, service: any ReaderDataAccess, onCommitted: (() -> Void)? = nil, aiCommit: AIAnnotationCommitHooks? = nil) {
-        self.edit = edit; baseline = edit; self.service = service; text = edit.note; self.onCommitted = onCommitted; self.aiCommit = aiCommit
+        self.edit = edit
+        baseline = edit
+        self.service = service
+        text = edit.note
+        self.onCommitted = onCommitted
+        self.aiCommit = aiCommit
     }
     func loadConflicts() async {
         defer { loadingConflicts = false }
         do {
             let bundle = try await service.annotationEditingBundle(edit)
-            let next = (bundle.values.contains(where: AnnotationReduction.conflicts) || edit.baselines.values.contains(where: AnnotationReduction.conflicts))
+            let next =
+                (bundle.values.contains(where: AnnotationReduction.conflicts)
+                    || edit.baselines.values.contains(where: AnnotationReduction.conflicts))
                 ? bundle.values.flatMap { $0 }.filter { $0.mergedInto == nil }.sorted { ($0.created, $0.id) < ($1.created, $1.id) } : []
             if bundle.mapValues({ Set($0.map(\.id)) }) != conflictBaselines.mapValues({ Set($0.map(\.id)) }) {
-                conflictChoice = false; deleteChoice = false
+                conflictChoice = false
+                deleteChoice = false
             }
             conflictBaselines = bundle
             conflicts = next
@@ -49,24 +58,34 @@ final class NoteEditorModel {
         error = nil
         deleteChoice = value.content == nil
         if let content = value.content {
-            edit.startUtf8 = content.start; edit.endUtf8 = content.end; edit.excerpt = content.excerpt; text = content.note
-        } else { text = "" }
+            edit.startUtf8 = content.start
+            edit.endUtf8 = content.end
+            edit.excerpt = content.excerpt
+            text = content.note
+        } else {
+            text = ""
+        }
         conflictChoice = true
     }
     func keepBoth() async {
         let contents = conflicts.compactMap(\.content).sorted { ($0.start, $0.end) < ($1.start, $1.end) }
         guard let first = contents.first, let last = contents.map(\.end).max() else { return }
         do {
-            edit.startUtf8 = contents.map(\.start).min() ?? first.start; edit.endUtf8 = last
+            edit.startUtf8 = contents.map(\.start).min() ?? first.start
+            edit.endUtf8 = last
             edit.excerpt = String(try await service.textRange(edit.bookId, start: edit.startUtf8, end: last).text.prefix(160))
             text = contents.map(\.note).filter { !$0.isEmpty }.joined(separator: "\n\n")
-            deleteChoice = false; conflictChoice = true
+            deleteChoice = false
+            conflictChoice = true
         } catch { self.error = ReaderMessages.error(error) }
     }
     func beginCommit() -> Task<Bool, Never>? {
         guard !saving else { return nil }
         saving = true
-        return Task { defer { saving = false }; return await commitContents() }
+        return Task {
+            defer { saving = false }
+            return await commitContents()
+        }
     }
     func commit() async -> Bool {
         guard let write = beginCommit() else { return false }
@@ -81,31 +100,42 @@ final class NoteEditorModel {
             if !conflicts.isEmpty && !conflictChoice { return false }
             ticket = try aiCommit?.begin()
             if !conflicts.isEmpty {
-                let content = deleteChoice ? nil : AnnotationContent(start: edit.startUtf8, end: edit.endUtf8, excerpt: edit.excerpt, note: text)
+                let content =
+                    deleteChoice ? nil : AnnotationContent(start: edit.startUtf8, end: edit.endUtf8, excerpt: edit.excerpt, note: text)
                 try await service.resolveAnnotation(edit, expected: conflictBaselines, content: content)
             } else {
                 _ = try await service.saveNote(edit, text: text)
                 await loadConflicts()
                 if !conflicts.isEmpty { return false }
             }
-            committed = true; aiCommit?.saved(); onCommitted?(); return true
+            committed = true
+            aiCommit?.saved()
+            onCommitted?()
+            return true
         } catch {
-            await loadConflicts(); self.error = ReaderMessages.error(error); return false
+            await loadConflicts()
+            self.error = ReaderMessages.error(error)
+            return false
         }
     }
 }
-
 
 public struct NoteEditor: View {
     @Environment(\.theme) private var theme
     @State private var model: NoteEditorModel
     private var saving: Bool { model.saving }
     let close: () -> Void
-    public init(edit: AnnotationEdit, service: any ReaderDataAccess, onCommitted: (() -> Void)? = nil, aiCommit: AIAnnotationCommitHooks? = nil, close: @escaping () -> Void) {
+    public init(
+        edit: AnnotationEdit, service: any ReaderDataAccess, onCommitted: (() -> Void)? = nil, aiCommit: AIAnnotationCommitHooks? = nil,
+        close: @escaping () -> Void
+    ) {
         _model = State(initialValue: NoteEditorModel(edit: edit, service: service, onCommitted: onCommitted, aiCommit: aiCommit))
         self.close = close
     }
-    init(model: NoteEditorModel, close: @escaping () -> Void) { _model = State(initialValue: model); self.close = close }
+    init(model: NoteEditorModel, close: @escaping () -> Void) {
+        _model = State(initialValue: model)
+        self.close = close
+    }
     public var body: some View {
         NavigationStack { NoteEditorContent(model: model, close: close) }
     }
@@ -117,66 +147,82 @@ struct NoteEditorContent: View {
     let close: () -> Void
     private var saving: Bool { model.saving }
     private var fields: some View {
-            VStack(spacing: 0) {
-                if !model.conflicts.isEmpty && model.conflictChoice {
-                    HStack {
-                        Text(model.deleteChoice ? "已选择删除，完成后移除批注" : "已选定结果，可继续编辑").font(.callout)
-                        Spacer()
-                        Button("重新选择") { model.conflictChoice = false; model.deleteChoice = false }
+        VStack(spacing: 0) {
+            if !model.conflicts.isEmpty && model.conflictChoice {
+                HStack {
+                    Text(model.deleteChoice ? "已选择删除，完成后移除批注" : "已选定结果，可继续编辑").font(.callout)
+                    Spacer()
+                    Button("重新选择") {
+                        model.conflictChoice = false
+                        model.deleteChoice = false
+                    }
+                }.padding()
+            } else if !model.conflicts.isEmpty {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: LayoutTokens.control) {
+                        Text("批注存在并发修改").font(.headline)
+                        // Each version carries its own choice; nothing depends on card order.
+                        ForEach(model.conflicts) { candidate in
+                            VStack(alignment: .leading, spacing: LayoutTokens.compact) {
+                                if let content = candidate.content {
+                                    Text(verbatim: content.excerpt).font(.callout).foregroundStyle(Color(uiColor: theme.secondary))
+                                    Text(verbatim: content.note.isEmpty ? String(localized: "仅高亮") : content.note)
+                                } else {
+                                    Text("删除这条批注")
+                                }
+                                Button("使用这一版") { model.choose(candidate) }
+                                    .buttonStyle(.bordered).tint(Color(uiColor: theme.accent))
+                                    // The scope's ink foreground would otherwise override the tinted label.
+                                    .foregroundStyle(Color(uiColor: theme.accent))
+                                    .frame(maxWidth: .infinity, alignment: .trailing)
+                                    .accessibilityIdentifier(
+                                        candidate.content == nil ? "chooseAnnotationDeletion" : "chooseAnnotation-\(candidate.id)")
+                            }.padding(LayoutTokens.control).frame(maxWidth: .infinity, alignment: .leading)
+                                .background(Color(uiColor: theme.raised), in: .rect(cornerRadius: 8))
+                                .accessibilityElement(children: .contain)
+                        }
+                        Button {
+                            Task { await model.keepBoth() }
+                        } label: {
+                            Text("保留两者").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered).tint(Color(uiColor: theme.ink))
+                        Text("选择范围后，可在下方手动编辑最终评论。").font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
                     }.padding()
-                } else if !model.conflicts.isEmpty {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: LayoutTokens.control) {
-                            Text("批注存在并发修改").font(.headline)
-                            // Each version carries its own choice; nothing depends on card order.
-                            ForEach(model.conflicts) { candidate in
-                                VStack(alignment: .leading, spacing: LayoutTokens.compact) {
-                                    if let content = candidate.content {
-                                        Text(verbatim: content.excerpt).font(.callout).foregroundStyle(Color(uiColor: theme.secondary))
-                                        Text(verbatim: content.note.isEmpty ? String(localized: "仅高亮") : content.note)
-                                    } else { Text("删除这条批注") }
-                                    Button("使用这一版") { model.choose(candidate) }
-                                        .buttonStyle(.bordered).tint(Color(uiColor: theme.accent))
-                                        // The scope's ink foreground would otherwise override the tinted label.
-                                        .foregroundStyle(Color(uiColor: theme.accent))
-                                        .frame(maxWidth: .infinity, alignment: .trailing)
-                                        .accessibilityIdentifier(candidate.content == nil ? "chooseAnnotationDeletion" : "chooseAnnotation-\(candidate.id)")
-                                }.padding(LayoutTokens.control).frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(Color(uiColor: theme.raised), in: .rect(cornerRadius: 8))
-                                    .accessibilityElement(children: .contain)
-                            }
-                            Button { Task { await model.keepBoth() } } label: { Text("保留两者").frame(maxWidth: .infinity) }
-                                .buttonStyle(.bordered).tint(Color(uiColor: theme.ink))
-                            Text("选择范围后，可在下方手动编辑最终评论。").font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
-                        }.padding()
-                    }.frame(maxHeight: 300)
-                }
-                if model.deleteChoice && model.conflictChoice {
-                    Text("已选择删除，完成后移除批注").foregroundStyle(Color(uiColor: theme.secondary))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityIdentifier("noteDeletionState")
-                } else {
-                    NoteEditorForm(model: model, enabled: !saving, text: model.text, excerpt: model.edit.excerpt, focus: !model.loadingConflicts && (model.conflicts.isEmpty || model.conflictChoice))
-                }
+                }.frame(maxHeight: 300)
             }
-                // UIKit owns keyboard avoidance for this form. There must not
-                // be a second SwiftUI resize while the sheet is closing.
-                .ignoresSafeArea(.keyboard)
+            if model.deleteChoice && model.conflictChoice {
+                Text("已选择删除，完成后移除批注").foregroundStyle(Color(uiColor: theme.secondary))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityIdentifier("noteDeletionState")
+            } else {
+                NoteEditorForm(
+                    model: model, enabled: !saving, text: model.text, excerpt: model.edit.excerpt,
+                    focus: !model.loadingConflicts && (model.conflicts.isEmpty || model.conflictChoice))
+            }
+        }
+        // UIKit owns keyboard avoidance for this form. There must not
+        // be a second SwiftUI resize while the sheet is closing.
+        .ignoresSafeArea(.keyboard)
     }
     var body: some View {
         fields.navigationPageBackground(Color(uiColor: theme.surface))
             .navigationTitle("批注").navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { cancelButton }
-                    ToolbarItem(placement: .confirmationAction) { saveButton }
-                }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { cancelButton }
+                ToolbarItem(placement: .confirmationAction) { saveButton }
+            }
             .task { await model.loadConflicts() }
-            .onReceive(NotificationCenter.default.publisher(for: .cloudDataReceived).receive(on: DispatchQueue.main)) { _ in Task { await model.loadConflicts() } }
+            .onReceive(NotificationCenter.default.publisher(for: .cloudDataReceived).receive(on: DispatchQueue.main)) { _ in
+                Task { await model.loadConflicts() }
+            }
             .onChange(of: model.text) { _, _ in model.error = nil }
             .modifier(SystemReadingConfirmation(editor: true))
             .interactiveDismissDisabled(saving)
             .alert("暂时无法保存", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
                 Button("知道了", role: .cancel) { model.error = nil }
-            } message: { Text(model.error ?? "") }
+            } message: {
+                Text(model.error ?? "")
+            }
     }
     private var cancelButton: some View {
         SystemToolbarButton("取消", role: .cancel) { close() }
@@ -196,7 +242,6 @@ struct NoteEditorContent: View {
         }
     }
 }
-
 
 private struct NoteEditorForm: UIViewControllerRepresentable {
     @Environment(\.theme) private var theme
@@ -218,7 +263,6 @@ private struct NoteEditorForm: UIViewControllerRepresentable {
     }
 }
 
-
 /// One native scroll view owns the keyboard and a content-sized input. Empty
 /// space below a short note belongs to the form, not an invisible tall editor.
 @MainActor
@@ -233,8 +277,12 @@ private final class NoteEditorFormController: UIViewController, UITextViewDelega
     private var appeared = false
     var shouldFocus = false {
         didSet {
-            if !shouldFocus && isViewLoaded { input.resignFirstResponder(); initiallyFocused = false }
-            else if appeared { focusInitially() }
+            if !shouldFocus && isViewLoaded {
+                input.resignFirstResponder()
+                initiallyFocused = false
+            } else if appeared {
+                focusInitially()
+            }
         }
     }
     var editingEnabled = true
@@ -299,7 +347,7 @@ private final class NoteEditorFormController: UIViewController, UITextViewDelega
             excerpt.leadingAnchor.constraint(equalTo: quote.layoutMarginsGuide.leadingAnchor),
             excerpt.trailingAnchor.constraint(equalTo: quote.layoutMarginsGuide.trailingAnchor),
             excerpt.bottomAnchor.constraint(equalTo: quote.layoutMarginsGuide.bottomAnchor),
-            input.heightAnchor.constraint(greaterThanOrEqualToConstant: 104)
+            input.heightAnchor.constraint(greaterThanOrEqualToConstant: 104),
         ])
 
         applyTheme(theme)
@@ -320,9 +368,14 @@ private final class NoteEditorFormController: UIViewController, UITextViewDelega
         // SwiftUI can forward a child's appearance before its sheet transition
         // finishes. Focus after that transition's own responder restoration.
         if let coordinator = transitionCoordinator,
-           coordinator.animate(alongsideTransition: nil, completion: { [weak self] context in
-               if !context.isCancelled { self?.focusInitially() }
-           }) { return }
+            coordinator.animate(
+                alongsideTransition: nil,
+                completion: { [weak self] context in
+                    if !context.isCancelled { self?.focusInitially() }
+                })
+        {
+            return
+        }
         focusInitially()
     }
 

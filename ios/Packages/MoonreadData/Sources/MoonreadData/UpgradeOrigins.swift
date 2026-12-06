@@ -1,8 +1,8 @@
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import CryptoKit
 import Foundation
 import GRDB
+import MoonreadCoreBindings
+import MoonreadDataTypes
 
 /// Records content provenance only while the one-time upgrade is unresolved.
 /// This is neither a business store nor an outbox. Callers tag the winning
@@ -30,10 +30,13 @@ public enum UpgradeOrigins {
 
         var relations: [(table: String, parent: String, order: String)] {
             switch self {
-            case .annotation: [("annotation_ancestor","candidate_id","ancestor_id"),
-                               ("annotation_related_mark","candidate_id","related_mark_id")]
-            case .clear: [("statistics_clear_id","clear_id","fact_id"), ("statistics_clear_segment","clear_id","segment_id")]
-            case .palette: [("palette_color","candidate_id","contrast_kind,color_role")]
+            case .annotation:
+                [
+                    ("annotation_ancestor", "candidate_id", "ancestor_id"),
+                    ("annotation_related_mark", "candidate_id", "related_mark_id"),
+                ]
+            case .clear: [("statistics_clear_id", "clear_id", "fact_id"), ("statistics_clear_segment", "clear_id", "segment_id")]
+            case .palette: [("palette_color", "candidate_id", "contrast_kind,color_role")]
             default: []
             }
         }
@@ -84,16 +87,21 @@ public enum UpgradeOrigins {
     private static let phaseKey = "upgrade-origin-phase"
 
     public static func phase(_ db: Database, in store: Store = .users) throws -> Phase? {
-        guard let value = try String.fetchOne(db, sql: """
-            SELECT value FROM \(store.rawValue).local_data_state WHERE state_key=?
-            """, arguments: [phaseKey]) else { return nil }
+        guard
+            let value = try String.fetchOne(
+                db,
+                sql: """
+                    SELECT value FROM \(store.rawValue).local_data_state WHERE state_key=?
+                    """, arguments: [phaseKey])
+        else { return nil }
         guard let phase = Phase(rawValue: value) else { throw DataV2Error.migrationNotVerified }
         return phase
     }
 
     public static func begin(_ db: Database) throws {
-        try db.execute(sql: "INSERT OR IGNORE INTO usr.local_data_state VALUES (?,?)",
-                       arguments: [phaseKey, Phase.unresolved.rawValue])
+        try db.execute(
+            sql: "INSERT OR IGNORE INTO usr.local_data_state VALUES (?,?)",
+            arguments: [phaseKey, Phase.unresolved.rawValue])
     }
 
     /// A replacement winner may be another installation. The known formal
@@ -105,9 +113,11 @@ public enum UpgradeOrigins {
         try begin(db)
         let batch = "zone-recovery-" + UUID().uuidString
         for domain in Domain.allCases {
-            let ids = try String.fetchCursor(db, sql: """
-                SELECT CAST(\(domain.idColumn) AS TEXT) FROM usr.\(domain.rawValue) WHERE partition=0
-                """)
+            let ids = try String.fetchCursor(
+                db,
+                sql: """
+                    SELECT CAST(\(domain.idColumn) AS TEXT) FROM usr.\(domain.rawValue) WHERE partition=0
+                    """)
             while let id = try ids.next() {
                 try record(db, .init(partition: 0, domain: domain, id: id), as: .seed(batch: batch))
             }
@@ -115,13 +125,14 @@ public enum UpgradeOrigins {
     }
 
     public static func finish(_ db: Database) throws {
-        try db.execute(sql: """
-            DELETE FROM usr.upgrade_local_version;
-            DELETE FROM usr.upgrade_seed;
-            DELETE FROM usr.upgrade_book_deletion;
-            DELETE FROM usr.upgrade_pending_book;
-            DELETE FROM usr.local_data_state WHERE state_key=?;
-            """, arguments: [phaseKey])
+        try db.execute(
+            sql: """
+                DELETE FROM usr.upgrade_local_version;
+                DELETE FROM usr.upgrade_seed;
+                DELETE FROM usr.upgrade_book_deletion;
+                DELETE FROM usr.upgrade_pending_book;
+                DELETE FROM usr.local_data_state WHERE state_key=?;
+                """, arguments: [phaseKey])
     }
 
     static func copyFromFrozenLocal(_ db: Database) throws {
@@ -129,15 +140,20 @@ public enum UpgradeOrigins {
         try begin(db)
         // The seed anchor may no longer have a raw row, but a surviving
         // edit can still depend on it. Copy anchors before any live version.
-        guard try Bool.fetchOne(db, sql: """
-            SELECT NOT EXISTS(SELECT 1 FROM move_source.upgrade_seed s JOIN usr.upgrade_seed d
-              ON (d.batch_id,d.partition,d.domain,d.record_id)=(s.batch_id,s.partition,s.domain,s.record_id)
-              WHERE d.digest IS NOT s.digest OR d.book_key IS NOT s.book_key OR d.mark_id IS NOT s.mark_id)
-            """) == true else { throw DataV2Error.conflictingLocalData("upgrade seed evidence") }
-        try db.execute(sql: """
-            INSERT OR IGNORE INTO usr.upgrade_seed SELECT * FROM move_source.upgrade_seed;
-            INSERT OR IGNORE INTO usr.upgrade_book_deletion SELECT * FROM move_source.upgrade_book_deletion;
-            """)
+        guard
+            try Bool.fetchOne(
+                db,
+                sql: """
+                    SELECT NOT EXISTS(SELECT 1 FROM move_source.upgrade_seed s JOIN usr.upgrade_seed d
+                      ON (d.batch_id,d.partition,d.domain,d.record_id)=(s.batch_id,s.partition,s.domain,s.record_id)
+                      WHERE d.digest IS NOT s.digest OR d.book_key IS NOT s.book_key OR d.mark_id IS NOT s.mark_id)
+                    """) == true
+        else { throw DataV2Error.conflictingLocalData("upgrade seed evidence") }
+        try db.execute(
+            sql: """
+                INSERT OR IGNORE INTO usr.upgrade_seed SELECT * FROM move_source.upgrade_seed;
+                INSERT OR IGNORE INTO usr.upgrade_book_deletion SELECT * FROM move_source.upgrade_book_deletion;
+                """)
         let aliases = try Row.fetchCursor(db, sql: "SELECT pending_key,formal_key FROM move_source.upgrade_pending_book")
         while let row = try aliases.next() {
             try notePromotion(db, from: row["pending_key"], to: row["formal_key"])
@@ -146,23 +162,26 @@ public enum UpgradeOrigins {
 
     static func clearFrozenLocal(_ db: Database) throws {
         guard try phase(db, in: .frozenLocal) != nil else { return }
-        try db.execute(sql: """
-            DELETE FROM move_source.upgrade_local_version;
-            DELETE FROM move_source.upgrade_seed;
-            DELETE FROM move_source.upgrade_book_deletion;
-            DELETE FROM move_source.upgrade_pending_book;
-            UPDATE move_source.local_data_state SET value=? WHERE state_key=?;
-            """, arguments: [Phase.unresolved.rawValue,phaseKey])
+        try db.execute(
+            sql: """
+                DELETE FROM move_source.upgrade_local_version;
+                DELETE FROM move_source.upgrade_seed;
+                DELETE FROM move_source.upgrade_book_deletion;
+                DELETE FROM move_source.upgrade_pending_book;
+                UPDATE move_source.local_data_state SET value=? WHERE state_key=?;
+                """, arguments: [Phase.unresolved.rawValue, phaseKey])
     }
 
     static func notePromotion(_ db: Database, from pending: String, to formal: String) throws {
         guard try phase(db) != nil else { return }
-        if let previous = try String.fetchOne(db, sql: "SELECT formal_key FROM usr.upgrade_pending_book WHERE pending_key=?",
-                                              arguments: [pending]) {
+        if let previous = try String.fetchOne(
+            db, sql: "SELECT formal_key FROM usr.upgrade_pending_book WHERE pending_key=?",
+            arguments: [pending])
+        {
             guard previous == formal else { throw DataV2Error.conflictingLocalData("upgrade alias evidence") }
             return
         }
-        try db.execute(sql: "INSERT INTO usr.upgrade_pending_book VALUES (?,?)", arguments: [pending,formal])
+        try db.execute(sql: "INSERT INTO usr.upgrade_pending_book VALUES (?,?)", arguments: [pending, formal])
     }
 
     static func sameVersion(_ db: Database, frozen: Key, destination: Key) throws -> Bool {
@@ -230,7 +249,8 @@ public enum UpgradeOrigins {
         case .local(var lineage):
             if equivalent, try isLocal(db, target, digest: evidence.digest) {
                 let existing = try localLineage(db, target)
-                lineage.bases.formUnion(existing.bases); lineage.groups.formUnion(existing.groups)
+                lineage.bases.formUnion(existing.bases)
+                lineage.groups.formUnion(existing.groups)
             }
             try putLocal(db, target, evidence: evidence, lineage: lineage)
         case .unknown:
@@ -245,17 +265,24 @@ public enum UpgradeOrigins {
         var result = Lineage()
         for id in ancestors {
             let key = Key(partition: partition, domain: .annotation, id: DataIdentity.canonical(id))
-            let seeds = try String.fetchAll(db, sql: """
-                SELECT batch_id FROM usr.upgrade_seed
-                WHERE partition=? AND domain=? AND record_id=? AND book_key=?
-                """, arguments: key.arguments + [book])
+            let seeds = try String.fetchAll(
+                db,
+                sql: """
+                    SELECT batch_id FROM usr.upgrade_seed
+                    WHERE partition=? AND domain=? AND record_id=? AND book_key=?
+                    """, arguments: key.arguments + [book])
             result.bases.formUnion(seeds.map { Seed(batch: $0, key: key) })
-            guard try Bool.fetchOne(db, sql: """
-                SELECT EXISTS(SELECT 1 FROM usr.upgrade_local_version
-                  WHERE partition=? AND domain=? AND record_id=? AND book_key=?)
-                """, arguments: key.arguments + [book]) == true else { continue }
+            guard
+                try Bool.fetchOne(
+                    db,
+                    sql: """
+                        SELECT EXISTS(SELECT 1 FROM usr.upgrade_local_version
+                          WHERE partition=? AND domain=? AND record_id=? AND book_key=?)
+                        """, arguments: key.arguments + [book]) == true
+            else { continue }
             let inherited = try localLineage(db, key)
-            result.bases.formUnion(inherited.bases); result.groups.formUnion(inherited.groups)
+            result.bases.formUnion(inherited.bases)
+            result.groups.formUnion(inherited.groups)
         }
         return result
     }
@@ -275,60 +302,76 @@ public enum UpgradeOrigins {
     }
 
     private static func seeds(_ db: Database, _ key: Key, digest: String, in store: Store = .users) throws -> Set<Seed> {
-        let batches = try String.fetchAll(db, sql: """
-            SELECT batch_id FROM \(store.rawValue).upgrade_seed
-            WHERE partition=? AND domain=? AND record_id=? AND digest=?
-            """, arguments: key.arguments + [digest])
+        let batches = try String.fetchAll(
+            db,
+            sql: """
+                SELECT batch_id FROM \(store.rawValue).upgrade_seed
+                WHERE partition=? AND domain=? AND record_id=? AND digest=?
+                """, arguments: key.arguments + [digest])
         return Set(batches.map { Seed(batch: $0, key: key) })
     }
 
     private static func isLocal(_ db: Database, _ key: Key, digest: String, in store: Store = .users) throws -> Bool {
-        try Bool.fetchOne(db, sql: """
-            SELECT EXISTS(SELECT 1 FROM \(store.rawValue).upgrade_local_version
-                WHERE partition=? AND domain=? AND record_id=? AND digest=?)
-            """, arguments: key.arguments + [digest]) == true
+        try Bool.fetchOne(
+            db,
+            sql: """
+                SELECT EXISTS(SELECT 1 FROM \(store.rawValue).upgrade_local_version
+                    WHERE partition=? AND domain=? AND record_id=? AND digest=?)
+                """, arguments: key.arguments + [digest]) == true
     }
 
     private static func localLineage(_ db: Database, _ key: Key, in store: Store = .users) throws -> Lineage {
-        let rows = try Row.fetchAll(db, sql: """
-            SELECT seed_batch,seed_partition,seed_domain,seed_record FROM \(store.rawValue).upgrade_local_seed
-            WHERE partition=? AND domain=? AND record_id=?
-            """, arguments: key.arguments)
-        let bases = try Set(rows.map { row in
-            guard let domain = Domain(rawValue: row["seed_domain"]) else { throw DataV2Error.migrationNotVerified }
-            return Seed(batch: row["seed_batch"],
-                        key: .init(partition: row["seed_partition"], domain: domain, id: row["seed_record"]))
-        })
-        let groups = try Set(String.fetchAll(db, sql: """
-            SELECT group_id FROM \(store.rawValue).upgrade_local_group WHERE partition=? AND domain=? AND record_id=?
-            """, arguments: key.arguments))
+        let rows = try Row.fetchAll(
+            db,
+            sql: """
+                SELECT seed_batch,seed_partition,seed_domain,seed_record FROM \(store.rawValue).upgrade_local_seed
+                WHERE partition=? AND domain=? AND record_id=?
+                """, arguments: key.arguments)
+        let bases = try Set(
+            rows.map { row in
+                guard let domain = Domain(rawValue: row["seed_domain"]) else { throw DataV2Error.migrationNotVerified }
+                return Seed(
+                    batch: row["seed_batch"],
+                    key: .init(partition: row["seed_partition"], domain: domain, id: row["seed_record"]))
+            })
+        let groups = try Set(
+            String.fetchAll(
+                db,
+                sql: """
+                    SELECT group_id FROM \(store.rawValue).upgrade_local_group WHERE partition=? AND domain=? AND record_id=?
+                    """, arguments: key.arguments))
         return .init(bases: bases, groups: groups)
     }
 
     private static func putSeed(_ db: Database, _ key: Key, batch: String, evidence: Version) throws {
-        try db.execute(sql: """
-            INSERT INTO usr.upgrade_seed(batch_id,partition,domain,record_id,digest,book_key,mark_id)
-            VALUES(?,?,?,?,?,?,?) ON CONFLICT(batch_id,partition,domain,record_id) DO UPDATE SET
-                digest=excluded.digest,book_key=excluded.book_key,mark_id=excluded.mark_id
-            """, arguments: [batch] + key.arguments + [evidence.digest,evidence.book,evidence.mark])
+        try db.execute(
+            sql: """
+                INSERT INTO usr.upgrade_seed(batch_id,partition,domain,record_id,digest,book_key,mark_id)
+                VALUES(?,?,?,?,?,?,?) ON CONFLICT(batch_id,partition,domain,record_id) DO UPDATE SET
+                    digest=excluded.digest,book_key=excluded.book_key,mark_id=excluded.mark_id
+                """, arguments: [batch] + key.arguments + [evidence.digest, evidence.book, evidence.mark])
     }
 
     private static func putLocal(_ db: Database, _ key: Key, evidence: Version, lineage: Lineage) throws {
-        try db.execute(sql: """
-            INSERT INTO usr.upgrade_local_version(partition,domain,record_id,digest,book_key,mark_id)
-            VALUES(?,?,?,?,?,?) ON CONFLICT(partition,domain,record_id) DO UPDATE SET
-                digest=excluded.digest,book_key=excluded.book_key,mark_id=excluded.mark_id
-            """, arguments: key.arguments + [evidence.digest,evidence.book,evidence.mark])
-        try db.execute(sql: """
-            DELETE FROM usr.upgrade_local_seed WHERE partition=? AND domain=? AND record_id=?
-            """, arguments: key.arguments)
+        try db.execute(
+            sql: """
+                INSERT INTO usr.upgrade_local_version(partition,domain,record_id,digest,book_key,mark_id)
+                VALUES(?,?,?,?,?,?) ON CONFLICT(partition,domain,record_id) DO UPDATE SET
+                    digest=excluded.digest,book_key=excluded.book_key,mark_id=excluded.mark_id
+                """, arguments: key.arguments + [evidence.digest, evidence.book, evidence.mark])
+        try db.execute(
+            sql: """
+                DELETE FROM usr.upgrade_local_seed WHERE partition=? AND domain=? AND record_id=?
+                """, arguments: key.arguments)
         for seed in lineage.bases {
-            try db.execute(sql: "INSERT INTO usr.upgrade_local_seed VALUES (?,?,?,?,?,?,?)",
-                           arguments: key.arguments + [seed.batch] + seed.key.arguments)
+            try db.execute(
+                sql: "INSERT INTO usr.upgrade_local_seed VALUES (?,?,?,?,?,?,?)",
+                arguments: key.arguments + [seed.batch] + seed.key.arguments)
         }
-        try db.execute(sql: """
-            DELETE FROM usr.upgrade_local_group WHERE partition=? AND domain=? AND record_id=?
-            """, arguments: key.arguments)
+        try db.execute(
+            sql: """
+                DELETE FROM usr.upgrade_local_group WHERE partition=? AND domain=? AND record_id=?
+                """, arguments: key.arguments)
         for group in lineage.groups {
             try db.execute(sql: "INSERT INTO usr.upgrade_local_group VALUES (?,?,?,?)", arguments: key.arguments + [group])
         }
@@ -346,17 +389,23 @@ public enum UpgradeOrigins {
 
     public static func version(_ db: Database, _ key: Key, in store: Store = .users) throws -> Version {
         let domain = key.domain
-        guard let row = try Row.fetchOne(db, sql: """
-            SELECT * FROM \(store.rawValue).\(domain.rawValue) WHERE partition=? AND \(domain.idColumn)=?
-            """, arguments: [key.partition,key.id]) else { throw DataV2Error.migrationNotVerified }
+        guard
+            let row = try Row.fetchOne(
+                db,
+                sql: """
+                    SELECT * FROM \(store.rawValue).\(domain.rawValue) WHERE partition=? AND \(domain.idColumn)=?
+                    """, arguments: [key.partition, key.id])
+        else { throw DataV2Error.migrationNotVerified }
         var digest = Digest()
         digest.add("upgrade-version-v1")
         digest.add(domain.rawValue)
-        digest.add(row, ignoring: ["local_unsealed_owner","quarantine_id","completeness"])
+        digest.add(row, ignoring: ["local_unsealed_owner", "quarantine_id", "completeness"])
         for relation in domain.relations {
-            let rows = try Row.fetchCursor(db, sql: """
-                SELECT * FROM \(store.rawValue).\(relation.table) WHERE partition=? AND \(relation.parent)=? ORDER BY \(relation.order)
-                """, arguments: [key.partition,key.id])
+            let rows = try Row.fetchCursor(
+                db,
+                sql: """
+                    SELECT * FROM \(store.rawValue).\(relation.table) WHERE partition=? AND \(relation.parent)=? ORDER BY \(relation.order)
+                    """, arguments: [key.partition, key.id])
             digest.add(relation.table)
             while let row = try rows.next() { digest.add(row) }
             digest.add("end-relation")
@@ -369,11 +418,14 @@ public enum UpgradeOrigins {
     }
 
     static func seedVersion(_ db: Database, _ seed: Seed) throws -> Version? {
-        try Row.fetchOne(db, sql: """
-            SELECT digest,book_key,mark_id FROM usr.upgrade_seed
-            WHERE batch_id=? AND partition=? AND domain=? AND record_id=?
-            """, arguments: [seed.batch] + seed.key.arguments)
-            .map { .init(digest: $0["digest"], book: $0["book_key"], mark: $0["mark_id"]) }
+        try Row.fetchOne(
+            db,
+            sql: """
+                SELECT digest,book_key,mark_id FROM usr.upgrade_seed
+                WHERE batch_id=? AND partition=? AND domain=? AND record_id=?
+                """, arguments: [seed.batch] + seed.key.arguments
+        )
+        .map { .init(digest: $0["digest"], book: $0["book_key"], mark: $0["mark_id"]) }
     }
 
     private struct Digest {
@@ -385,10 +437,18 @@ public enum UpgradeOrigins {
                 add(name)
                 switch value.storage {
                 case .null: add("null")
-                case .int64(let value): add("integer"); add(String(value))
-                case .double(let value): add("real"); add(String(value.bitPattern))
-                case .string(let value): add("text"); add(value)
-                case .blob(let value): add("blob"); add(value)
+                case .int64(let value):
+                    add("integer")
+                    add(String(value))
+                case .double(let value):
+                    add("real")
+                    add(String(value.bitPattern))
+                case .string(let value):
+                    add("text")
+                    add(value)
+                case .blob(let value):
+                    add("blob")
+                    add(value)
                 }
             }
             add("end-row")

@@ -6,7 +6,7 @@ extension ReaderIndex {
     public func libraryEntry(fileID: String) throws -> LibraryEntry {
         let scope = lease.scope
         let page = try session.readUsers(lease) { try FolderRead.hitCards($0, scope: scope, ids: [fileID]) }
-        guard let item = try FolderRead.entries(page).first else { throw ReaderError.NotFound }
+        guard let item = try FolderRead.entries(page).first else { throw DataError.notFound }
         return item
     }
 
@@ -36,8 +36,9 @@ extension ReaderIndex {
     public func publishShelfReference(id: String, value: ShelfReferenceValue, device: String, now: () -> Int64) throws -> Bool {
         try session.writeUsers(lease) { db in
             guard try UserValueRows.shelfReferences(db, id: id).first?.value != value else { return false }
-            try UserValueRows.put(db, key: .init("shelf-reference/" + id), value: UserSyncJSON.encode(value),
-                                  device: device, now: now(), scope: lease.scope)
+            try UserValueRows.put(
+                db, key: .init("shelf-reference/" + id), value: UserSyncJSON.encode(value),
+                device: device, now: now(), scope: lease.scope)
             return true
         }
     }
@@ -58,8 +59,10 @@ extension ReaderIndex {
         try write { try $0.execute(sql: "UPDATE main.library_device_state SET legacy_cleanup_done=1 WHERE id=1") }
     }
 
-    public func recoverCloudZone(presence: CloudAccountZoneRecovery.Presence?, scope: DataScope, preparedToClear: Bool,
-                                 validate: () throws -> Void) throws -> CloudAccountZoneRecovery.Outcome {
+    public func recoverCloudZone(
+        presence: CloudAccountZoneRecovery.Presence?, scope: DataScope, preparedToClear: Bool,
+        validate: () throws -> Void
+    ) throws -> CloudAccountZoneRecovery.Outcome {
         try session.writeCloudRecovery(lease) { db in
             try validate()
             let stage = try CloudTransportRows.zoneStage(db, zone: ReadingHistoryTransport.zone)

@@ -35,20 +35,30 @@ struct SystemReadingSnapshot: Codable, Equatable, Sendable {
         let allowsAutomaticExposure: Bool
         var coverThumbnail: CoverThumbnail? = nil
         func withAutomaticExposure(_ allowed: Bool) -> Self {
-            .init(id: id, title: title, author: author, tags: tags, availability: availability, sourceCount: sourceCount,
+            .init(
+                id: id, title: title, author: author, tags: tags, availability: availability, sourceCount: sourceCount,
                 naturalOrdinal: naturalOrdinal, progress: progress, chapterLabel: chapterLabel, recentRank: recentRank,
                 allowsAutomaticExposure: allowed, coverThumbnail: coverThumbnail)
         }
     }
     func restrictingAutomaticExposure(to policy: ExposurePolicy) -> Self {
-        .init(storeScope: storeScope, books: books.map { $0.withAutomaticExposure(false) }, recentIDs: recentIDs,
-              exposurePolicy: policy, appearance: appearance, statistics: statistics)
+        .init(
+            storeScope: storeScope, books: books.map { $0.withAutomaticExposure(false) }, recentIDs: recentIDs,
+            exposurePolicy: policy, appearance: appearance, statistics: statistics)
     }
-    init(generation: UUID = UUID(), storeScope: String, generatedAt: Date = Date(), books: [Book] = [],
-         recentIDs: [String] = [], exposurePolicy: ExposurePolicy = .initial, appearance: Appearance? = nil, statistics: Statistics? = nil) {
-        schemaVersion = Self.currentVersion; self.generation = generation; self.storeScope = storeScope
-        self.generatedAt = generatedAt; self.books = books; self.recentIDs = recentIDs; self.exposurePolicy = exposurePolicy
-        self.appearance = appearance; self.statistics = statistics
+    init(
+        generation: UUID = UUID(), storeScope: String, generatedAt: Date = Date(), books: [Book] = [],
+        recentIDs: [String] = [], exposurePolicy: ExposurePolicy = .initial, appearance: Appearance? = nil, statistics: Statistics? = nil
+    ) {
+        schemaVersion = Self.currentVersion
+        self.generation = generation
+        self.storeScope = storeScope
+        self.generatedAt = generatedAt
+        self.books = books
+        self.recentIDs = recentIDs
+        self.exposurePolicy = exposurePolicy
+        self.appearance = appearance
+        self.statistics = statistics
     }
 }
 
@@ -63,10 +73,10 @@ struct SystemReadingSnapshotFile: Sendable {
             throw CocoaError(.fileNoSuchFile)
         }
         #if DEBUG && targetEnvironment(simulator)
-        // Only synthetic simulator photography may override the widget reader.
-        // Never overwrite the ordinary catalog or touch a real device's data.
-        let fixture = Self(directory: root.appendingPathComponent("StoreScreenshots", isDirectory: true))
-        if FileManager.default.fileExists(atPath: fixture.url.path) { return fixture }
+            // Only synthetic simulator photography may override the widget reader.
+            // Never overwrite the ordinary catalog or touch a real device's data.
+            let fixture = Self(directory: root.appendingPathComponent("StoreScreenshots", isDirectory: true))
+            if FileManager.default.fileExists(atPath: fixture.url.path) { return fixture }
         #endif
         return Self(directory: root.appendingPathComponent("SystemReading/v1", isDirectory: true))
     }
@@ -82,43 +92,47 @@ struct SystemReadingSnapshotFile: Sendable {
         return snapshot
     }
     #if !MOONREAD_WIDGET
-    func publish(_ snapshot: SystemReadingSnapshot) throws { try publishEncoded(Self.encode(snapshot)) }
-    static func encode(_ snapshot: SystemReadingSnapshot) throws -> Data {
-        for book in snapshot.books {
-            guard book.title.utf8.count <= 1024, (book.author?.utf8.count ?? 0) <= 1024,
-                  book.tags.reduce(0, { $0 + $1.utf8.count }) <= 4096 else { throw CocoaError(.fileWriteFileExists) }
+        func publish(_ snapshot: SystemReadingSnapshot) throws { try publishEncoded(Self.encode(snapshot)) }
+        static func encode(_ snapshot: SystemReadingSnapshot) throws -> Data {
+            for book in snapshot.books {
+                guard book.title.utf8.count <= 1024, (book.author?.utf8.count ?? 0) <= 1024,
+                    book.tags.reduce(0, { $0 + $1.utf8.count }) <= 4096
+                else { throw CocoaError(.fileWriteFileExists) }
+            }
+            let data = try JSONEncoder().encode(snapshot)
+            guard data.count <= Self.maximumBytes else { throw CocoaError(.fileWriteOutOfSpace) }
+            return data
         }
-        let data = try JSONEncoder().encode(snapshot)
-        guard data.count <= Self.maximumBytes else { throw CocoaError(.fileWriteOutOfSpace) }
-        return data
-    }
-    func publishEncoded(_ data: Data) throws {
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
-            attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
-        // Foundation writes a sibling temporary file and renames atomically; the
-        // same protection applies to the newly published inode, not only its parent.
-        try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-    }
-    /// All large work is done before a scope-authorized atomic publication.
-    func stage(_ snapshot: SystemReadingSnapshot) throws -> URL {
-        let data = try Self.encode(snapshot)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
-            attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
-        let staging = directory.appendingPathComponent(".catalog-" + UUID().uuidString)
-        do {
-            try data.write(to: staging, options: [.atomic,.completeFileProtectionUntilFirstUserAuthentication])
-            return staging
-        } catch {
-            try? FileManager.default.removeItem(at: staging)
-            throw error
+        func publishEncoded(_ data: Data) throws {
+            try FileManager.default.createDirectory(
+                at: directory, withIntermediateDirectories: true,
+                attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+            // Foundation writes a sibling temporary file and renames atomically; the
+            // same protection applies to the newly published inode, not only its parent.
+            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         }
-    }
+        /// All large work is done before a scope-authorized atomic publication.
+        func stage(_ snapshot: SystemReadingSnapshot) throws -> URL {
+            let data = try Self.encode(snapshot)
+            try FileManager.default.createDirectory(
+                at: directory, withIntermediateDirectories: true,
+                attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+            let staging = directory.appendingPathComponent(".catalog-" + UUID().uuidString)
+            do {
+                try data.write(to: staging, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                return staging
+            } catch {
+                try? FileManager.default.removeItem(at: staging)
+                throw error
+            }
+        }
 
-    func publishStaged(_ staging: URL) throws {
-        guard staging.deletingLastPathComponent().standardizedFileURL.path == directory.standardizedFileURL.path,
-              staging.lastPathComponent.hasPrefix(".catalog-") else { throw CocoaError(.fileWriteInvalidFileName) }
-        guard rename(staging.path, url.path) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-    }
+        func publishStaged(_ staging: URL) throws {
+            guard staging.deletingLastPathComponent().standardizedFileURL.path == directory.standardizedFileURL.path,
+                staging.lastPathComponent.hasPrefix(".catalog-")
+            else { throw CocoaError(.fileWriteInvalidFileName) }
+            guard rename(staging.path, url.path) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        }
     #endif
 }
 
@@ -130,10 +144,14 @@ struct SystemReadingStatisticsSnapshot: Codable, Equatable, Sendable {
     let appearance: SystemReadingSnapshot.Appearance?
     let statistics: SystemReadingSnapshot.Statistics?
 
-    init(storeScope: String, appearance: SystemReadingSnapshot.Appearance? = nil,
-         statistics: SystemReadingSnapshot.Statistics? = nil) {
+    init(
+        storeScope: String, appearance: SystemReadingSnapshot.Appearance? = nil,
+        statistics: SystemReadingSnapshot.Statistics? = nil
+    ) {
         schemaVersion = 1
-        self.storeScope = storeScope; self.appearance = appearance; self.statistics = statistics
+        self.storeScope = storeScope
+        self.appearance = appearance
+        self.statistics = statistics
     }
 }
 
@@ -152,12 +170,13 @@ extension SystemReadingSnapshotFile {
     }
 
     #if !MOONREAD_WIDGET
-    func publishStatistics(_ value: SystemReadingStatisticsSnapshot) throws {
-        let bytes = try JSONEncoder().encode(value)
-        guard bytes.count <= Self.maximumStatisticsBytes else { throw CocoaError(.fileWriteOutOfSpace) }
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
-            attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
-        try bytes.write(to: statisticsURL, options: [.atomic,.completeFileProtectionUntilFirstUserAuthentication])
-    }
+        func publishStatistics(_ value: SystemReadingStatisticsSnapshot) throws {
+            let bytes = try JSONEncoder().encode(value)
+            guard bytes.count <= Self.maximumStatisticsBytes else { throw CocoaError(.fileWriteOutOfSpace) }
+            try FileManager.default.createDirectory(
+                at: directory, withIntermediateDirectories: true,
+                attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+            try bytes.write(to: statisticsURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        }
     #endif
 }

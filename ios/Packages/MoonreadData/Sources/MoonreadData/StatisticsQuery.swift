@@ -1,35 +1,66 @@
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import Foundation
 import GRDB
+import MoonreadCoreBindings
+import MoonreadDataTypes
 import Synchronization
-import struct MoonreadQueries.StatisticsActivitiesQuery
-import struct MoonreadQueries.StatisticsOverviewQuery
-import struct MoonreadQueries.StatisticsWidgetQuery
 
 enum HistoryCompatibility {
     static func incomplete(_ db: Database, encodedKeys: String?) throws -> Bool {
         // Quarantine has trusted book/session routing but no trusted day.
         // A missing book dimension intersects every scope.
         let relevant = "?1 IS NULL OR book_key IS NULL OR book_key IN (SELECT value FROM json_each(?1))"
-        if try Bool.fetchOne(db, sql: "SELECT EXISTS(" + ReadingFactRows.unknownClearRows(matching: relevant) + ")",
-                             arguments: [encodedKeys]) == true {
+        if try Bool.fetchOne(
+            db, sql: "SELECT EXISTS(" + ReadingFactRows.unknownClearRows(matching: relevant) + ")",
+            arguments: [encodedKeys]) == true
+        {
             throw UserSyncCompatibilityError(statistics: true)
         }
-        return try Bool.fetchOne(db, sql: """
-            SELECT EXISTS(SELECT 1 FROM usr.quarantined_record
-                WHERE source_type IN (\(ReadingFactRows.quarantineFactTypes),\(ReadingSegmentRows.quarantineTypes))
-                  AND (\(relevant)))
-            """, arguments: [encodedKeys]) == true
+        return try Bool.fetchOne(
+            db,
+            sql: """
+                SELECT EXISTS(SELECT 1 FROM usr.quarantined_record
+                    WHERE source_type IN (\(ReadingFactRows.quarantineFactTypes),\(ReadingSegmentRows.quarantineTypes))
+                      AND (\(relevant)))
+                """, arguments: [encodedKeys]) == true
     }
 }
 
 /// Fixed, read-only statistics input. Selection and clear/ID adjudication
 /// have already happened in the transaction that settled current and day.
 public enum StatisticsHistoryRead {
-    public typealias Overview = MoonreadQueries.StatisticsOverviewQuery.Data.StatisticsOverview
-    public typealias Activity = MoonreadQueries.StatisticsActivitiesQuery.Data.StatisticsActivity
-    public typealias Widget = MoonreadQueries.StatisticsWidgetQuery.Data.StatisticsWidget
+    public struct Overview: Equatable, Sendable {
+        public struct Book: Equatable, Sendable {
+            public let readingKey: String
+            public let bodyID: String?
+            public let title: String
+            public let author: String?
+            public let durationMs: UInt64
+            public let firstReadMs, lastReadMs, lastFormalMs: Int64
+            public let readingDays: UInt64
+            public let cover: LibraryQueryCover?
+        }
+
+        public let totalDurationMs: UInt64
+        public let books: [Book]
+        public let days: [StatisticsDay]
+    }
+
+    public struct Activity: Equatable, Sendable {
+        public let kind, recordID, readingKey: String
+        public let bodyID: String?
+        public let sessionID, title: String
+        public let localDay: Int64
+        public let utcOffsetSeconds: Int
+        public let preview: Bool
+        public let startedMs, endedMs: Int64
+        public let durationMs, firstExposureStart: UInt64
+    }
+
+    public struct Widget: Equatable, Sendable {
+        public let hasReadingHistory: Bool
+        public let todayDurationMs, weekDurationMs, streakDays: UInt64
+        public let days: [StatisticsDay]
+    }
 
     public enum Result<Value: Sendable>: Sendable {
         case identityPending(String)
@@ -40,8 +71,9 @@ public enum StatisticsHistoryRead {
         public let first: Int64
         public let last: Int64
         public init(_ first: Int64, _ last: Int64) throws {
-            guard first <= last else { throw ReaderError.InvalidRange }
-            self.first = first; self.last = last
+            guard first <= last else { throw DataError.invalidRange }
+            self.first = first
+            self.last = last
         }
     }
 
@@ -59,7 +91,7 @@ public enum StatisticsHistoryRead {
         public let title: String
         public let body: String?
         public let author: String?
-        public let cover: Overview.Book.Cover?
+        public let cover: LibraryQueryCover?
     }
 
     public struct OverviewInput: Sendable {
@@ -93,8 +125,10 @@ public enum StatisticsHistoryRead {
         }
     }
 
-    private static func selected<Value: Sendable>(_ db: Database, scope: DataScope, target: StatisticsTarget,
-        perform: (Selection) throws -> Value) throws -> Result<Value> {
+    private static func selected<Value: Sendable>(
+        _ db: Database, scope: DataScope, target: StatisticsTarget,
+        perform: (Selection) throws -> Value
+    ) throws -> Result<Value> {
         let record: ResolvedBookRecord?
         switch target {
         case .all: record = nil
@@ -103,16 +137,18 @@ public enum StatisticsHistoryRead {
                 return try .value(perform(Selection(scope: scope, keys: [])), key: nil, incomplete: false)
             }
             let requested = keys.sorted()
-            let aliases = try String.fetchAll(db, sql: """
-                SELECT alias FROM (\(ReadingIdentitySQL.verifiedReadingAliasPairs(scopeParameter: "?1")))
-                WHERE book_key IN (SELECT value FROM json_each(?2))
-                """, arguments: [scope.key, try UserSyncJSON.encode(requested)])
+            let aliases = try String.fetchAll(
+                db,
+                sql: """
+                    SELECT alias FROM (\(ReadingIdentitySQL.verifiedReadingAliasPairs(scopeParameter: "?1")))
+                    WHERE book_key IN (SELECT value FROM json_each(?2))
+                    """, arguments: [scope.key, try UserSyncJSON.encode(requested)])
             let selection = try Selection(scope: scope, keys: requested + aliases)
             let incomplete = try selection.completeness(db)
             return try .value(perform(selection), key: nil, incomplete: incomplete)
         case .book(let target):
             switch try BookInformationRead.resolveIdentity(db, scope: scope, target: target) {
-            case .missing: throw ReaderError.NotFound
+            case .missing: throw DataError.notFound
             case .unidentified(let file): return .identityPending(file)
             case .resolved(let value): record = value
             }
@@ -133,13 +169,15 @@ public enum StatisticsHistoryRead {
 
     private static func buckets(_ db: Database, window: Window, selection: Selection) throws -> [Bucket] {
         try Row.fetchAll(db, sql: selection.aliases + " " + bucketSQL(selection), arguments: selection.rows(window)).map {
-            guard let duration = UInt64($0["duration_ms"] as String) else { throw ReaderError.InvalidRange }
-            return Bucket(key: $0["book_key"], day: $0["local_day"], duration: duration, first: $0["first_started_ms"],
-                          last: $0["last_ended_ms"], normal: $0["last_normal_ended_ms"])
+            guard let duration = UInt64($0["duration_ms"] as String) else { throw DataError.invalidRange }
+            return Bucket(
+                key: $0["book_key"], day: $0["local_day"], duration: duration, first: $0["first_started_ms"],
+                last: $0["last_ended_ms"], normal: $0["last_normal_ended_ms"])
         }
     }
 
-    public static func overview(_ db: Database, scope: DataScope, window: Window, target: StatisticsTarget) throws -> Result<OverviewInput> {
+    public static func overview(_ db: Database, scope: DataScope, window: Window, target: StatisticsTarget) throws -> Result<OverviewInput>
+    {
         try selected(db, scope: scope, target: target) { try overviewInput(db, window: window, selection: $0) }
     }
 
@@ -148,40 +186,47 @@ public enum StatisticsHistoryRead {
         // Only the representative end bucket of each displayed book needs
         // a historical title. Look up that day's winning head; no exposure
         // or full-history fact head list is read to build a card.
-        let cards = try Row.fetchAll(db, sql: selection.aliases + """
-            , dated AS (\(bucketSQL(selection))), representatives AS (
-                SELECT book_key,stored_key,local_day,last_normal_ended_ms,last_ended_ms,
-                    row_number() OVER (PARTITION BY book_key
-                        ORDER BY last_normal_ended_ms DESC,last_ended_ms DESC,local_day DESC,stored_key) AS ordinal
-                FROM dated
-            )
-            SELECT d.book_key,b.id AS body_id,author.value_text AS author,
-                asset.legacy_cover_id,cover.sha256,cover.format,cover.width,cover.height,
-                (SELECT CASE WHEN h.kind='fact' THEN fact.title_at_reading ELSE segment.title_at_reading END
-                   FROM usr.reading_contribution_head h
-                   LEFT JOIN usr.reading_fact fact ON h.kind='fact' AND fact.partition=h.source_partition AND fact.fact_id=h.id
-                   LEFT JOIN usr.reading_segment segment ON h.kind='segment' AND segment.partition=h.source_partition AND segment.segment_id=h.id
-                   WHERE h.book_key=d.stored_key AND h.local_day=d.local_day
-                     AND h.ended_ms=coalesce(d.last_normal_ended_ms,d.last_ended_ms)
-                     AND (d.last_normal_ended_ms IS NULL OR h.preview=0)
-                   ORDER BY h.id,h.kind LIMIT 1) AS title
-            FROM representatives d LEFT JOIN main.books b ON b.content_sha256=d.book_key
-            LEFT JOIN usr.metadata_current m ON m.book_key=d.book_key
-            LEFT JOIN usr.metadata_text_candidate author ON author.partition=m.source_partition AND author.record_id=m.author_id
-            LEFT JOIN usr.cover_candidate cover ON cover.partition=m.source_partition AND cover.record_id=m.cover_id
-            LEFT JOIN usr.cover_asset asset ON asset.asset_id=cover.asset_id
-            WHERE d.ordinal=1
-            """, arguments: selection.rows(window)).map { row in
-                let cover: Overview.Book.Cover?
-                if let id: String = row["legacy_cover_id"], let sha: String = row["sha256"],
-                   let format: String = row["format"], let width: Int = row["width"], let height: Int = row["height"] {
-                    cover = .init(id: id, sha256: sha, fileExtension: format, width: width, height: height)
-                } else { cover = nil }
-                guard let title: String = row["title"] else { throw DataV2Error.incompatibleSource("missing statistics title") }
-                let author: String? = row["author"]
-                return Card(key: row["book_key"], title: title, body: row["body_id"],
-                            author: author.flatMap { $0.isEmpty ? nil : $0 }, cover: cover)
+        let cards = try Row.fetchAll(
+            db,
+            sql: selection.aliases + """
+                , dated AS (\(bucketSQL(selection))), representatives AS (
+                    SELECT book_key,stored_key,local_day,last_normal_ended_ms,last_ended_ms,
+                        row_number() OVER (PARTITION BY book_key
+                            ORDER BY last_normal_ended_ms DESC,last_ended_ms DESC,local_day DESC,stored_key) AS ordinal
+                    FROM dated
+                )
+                SELECT d.book_key,b.id AS body_id,author.value_text AS author,
+                    asset.legacy_cover_id,cover.sha256,cover.format,cover.width,cover.height,
+                    (SELECT CASE WHEN h.kind='fact' THEN fact.title_at_reading ELSE segment.title_at_reading END
+                       FROM usr.reading_contribution_head h
+                       LEFT JOIN usr.reading_fact fact ON h.kind='fact' AND fact.partition=h.source_partition AND fact.fact_id=h.id
+                       LEFT JOIN usr.reading_segment segment ON h.kind='segment' AND segment.partition=h.source_partition AND segment.segment_id=h.id
+                       WHERE h.book_key=d.stored_key AND h.local_day=d.local_day
+                         AND h.ended_ms=coalesce(d.last_normal_ended_ms,d.last_ended_ms)
+                         AND (d.last_normal_ended_ms IS NULL OR h.preview=0)
+                       ORDER BY h.id,h.kind LIMIT 1) AS title
+                FROM representatives d LEFT JOIN main.books b ON b.content_sha256=d.book_key
+                LEFT JOIN usr.metadata_current m ON m.book_key=d.book_key
+                LEFT JOIN usr.metadata_text_candidate author ON author.partition=m.source_partition AND author.record_id=m.author_id
+                LEFT JOIN usr.cover_candidate cover ON cover.partition=m.source_partition AND cover.record_id=m.cover_id
+                LEFT JOIN usr.cover_asset asset ON asset.asset_id=cover.asset_id
+                WHERE d.ordinal=1
+                """, arguments: selection.rows(window)
+        ).map { row in
+            let cover: LibraryQueryCover?
+            if let id: String = row["legacy_cover_id"], let sha: String = row["sha256"],
+                let format: String = row["format"], let width: Int = row["width"], let height: Int = row["height"]
+            {
+                cover = .init(id: id, sha256: sha, fileExtension: format, width: width, height: height)
+            } else {
+                cover = nil
             }
+            guard let title: String = row["title"] else { throw DataV2Error.incompatibleSource("missing statistics title") }
+            let author: String? = row["author"]
+            return Card(
+                key: row["book_key"], title: title, body: row["body_id"],
+                author: author.flatMap { $0.isEmpty ? nil : $0 }, cover: cover)
+        }
         return .init(buckets: inputs, cards: cards)
     }
 
@@ -199,7 +244,7 @@ public enum StatisticsHistoryRead {
     }
 
     private static func add(_ a: UInt64, _ b: UInt64) throws -> UInt64 {
-        try ReadingDayRows.sumMilliseconds([a,b])
+        try ReadingDayRows.sumMilliseconds([a, b])
     }
 
     private static func dayTotals(_ inputs: [Bucket]) throws -> [Int64: DayTotal] {
@@ -214,34 +259,38 @@ public enum StatisticsHistoryRead {
     /// Work on value snapshots after releasing the database transaction.
     public static func summarize(_ input: OverviewInput) throws -> Overview {
         let days = try dayTotals(input.buckets).sorted { $0.key < $1.key }.map { day, row in
-            Overview.Day(day: String(day), durationMs: String(row.duration), bookCount: String(row.books.count))
+            StatisticsDay(day: day, durationMs: row.duration, bookCount: UInt64(row.books.count))
         }
         var totals: [String: BookTotal] = [:]
         for item in input.buckets {
             if var old = totals[item.key] {
-                old.duration = try add(old.duration,item.duration)
-                old.first = min(old.first,item.first); old.last = max(old.last,item.last)
+                old.duration = try add(old.duration, item.duration)
+                old.first = min(old.first, item.first)
+                old.last = max(old.last, item.last)
                 if let at = item.normal { old.normal = max(old.normal ?? at, at) }
                 old.days.insert(item.day)
                 totals[item.key] = old
             } else {
-                totals[item.key] = .init(duration: item.duration, first: item.first, last: item.last,
-                                         normal: item.normal, days: [item.day])
+                totals[item.key] = .init(
+                    duration: item.duration, first: item.first, last: item.last,
+                    normal: item.normal, days: [item.day])
             }
         }
         let books = try input.cards.map { card -> (BookTotal, Overview.Book) in
-            guard let row = totals[card.key] else { throw ReaderError.InvalidRange }
-            let book = Overview.Book(readingKey: card.key, bodyID: card.body, title: card.title, author: card.author,
-                durationMs: String(row.duration), firstReadMs: String(row.first), lastReadMs: String(row.last),
-                lastFormalMs: String(row.normal ?? 0), readingDays: String(row.days.count), cover: card.cover)
-            return (row,book)
-        }.sorted { a,b in
+            guard let row = totals[card.key] else { throw DataError.invalidRange }
+            let book = Overview.Book(
+                readingKey: card.key, bodyID: card.body, title: card.title, author: card.author,
+                durationMs: row.duration, firstReadMs: row.first, lastReadMs: row.last,
+                lastFormalMs: row.normal ?? 0, readingDays: UInt64(row.days.count), cover: card.cover)
+            return (row, book)
+        }.sorted { a, b in
             if (a.0.normal ?? 0) != (b.0.normal ?? 0) { return (a.0.normal ?? 0) > (b.0.normal ?? 0) }
             if !a.1.title.utf8.elementsEqual(b.1.title.utf8) { return a.1.title.utf8.lexicographicallyPrecedes(b.1.title.utf8) }
             return a.1.readingKey.utf8.lexicographicallyPrecedes(b.1.readingKey.utf8)
         }.map(\.1)
-        return .init(totalDurationMs: String(try ReadingDayRows.sumMilliseconds(totals.values.map(\.duration))),
-                     books: books, days: days)
+        return .init(
+            totalDurationMs: try ReadingDayRows.sumMilliseconds(totals.values.map(\.duration)),
+            books: books, days: days)
     }
 
     public static func activities(_ db: Database, scope: DataScope, window: Window, target: StatisticsTarget) throws -> Result<[Activity]> {
@@ -249,27 +298,31 @@ public enum StatisticsHistoryRead {
     }
 
     private static func activityInput(_ db: Database, window: Window, selection: Selection) throws -> [Activity] {
-        try Row.fetchAll(db, sql: selection.aliases + """
-            SELECT h.kind,h.id,coalesce(a.book_key,h.book_key) AS book_key,b.id AS body_id,h.session_id,
-                CASE WHEN h.kind='fact' THEN f.title_at_reading ELSE s.title_at_reading END AS title,
-                h.local_day,h.utc_offset_seconds,h.preview,h.started_ms,h.ended_ms,h.duration_ms,h.first_exposure_start
-            FROM usr.reading_contribution_head h
-            LEFT JOIN aliases a ON a.alias=h.book_key
-            LEFT JOIN main.books b ON b.content_sha256=coalesce(a.book_key,h.book_key)
-            LEFT JOIN usr.reading_fact f ON h.kind='fact' AND f.partition=h.source_partition AND f.fact_id=h.id
-            LEFT JOIN usr.reading_segment s ON h.kind='segment' AND s.partition=h.source_partition AND s.segment_id=h.id
-            WHERE \(selection.range("h"))
-            ORDER BY h.started_ms,h.id,h.kind
-            """, arguments: selection.rows(window)).map { row in
-                guard let title: String = row["title"],
-                      let first = UInt64((row["first_exposure_start"] as String?) ?? "0")
-                else { throw ReaderError.InvalidRange }
-                return Activity(kind: row["kind"], recordID: row["id"], readingKey: row["book_key"], bodyID: row["body_id"],
-                    sessionID: row["session_id"], title: title, localDay: String(row["local_day"] as Int64),
-                    utcOffsetSeconds: row["utc_offset_seconds"], preview: row["preview"],
-                    startedMs: String(row["started_ms"] as Int64), endedMs: String(row["ended_ms"] as Int64),
-                    durationMs: String(row["duration_ms"] as UInt64), firstExposureStart: String(first))
-            }
+        try Row.fetchAll(
+            db,
+            sql: selection.aliases + """
+                SELECT h.kind,h.id,coalesce(a.book_key,h.book_key) AS book_key,b.id AS body_id,h.session_id,
+                    CASE WHEN h.kind='fact' THEN f.title_at_reading ELSE s.title_at_reading END AS title,
+                    h.local_day,h.utc_offset_seconds,h.preview,h.started_ms,h.ended_ms,h.duration_ms,h.first_exposure_start
+                FROM usr.reading_contribution_head h
+                LEFT JOIN aliases a ON a.alias=h.book_key
+                LEFT JOIN main.books b ON b.content_sha256=coalesce(a.book_key,h.book_key)
+                LEFT JOIN usr.reading_fact f ON h.kind='fact' AND f.partition=h.source_partition AND f.fact_id=h.id
+                LEFT JOIN usr.reading_segment s ON h.kind='segment' AND s.partition=h.source_partition AND s.segment_id=h.id
+                WHERE \(selection.range("h"))
+                ORDER BY h.started_ms,h.id,h.kind
+                """, arguments: selection.rows(window)
+        ).map { row in
+            guard let title: String = row["title"],
+                let first = UInt64((row["first_exposure_start"] as String?) ?? "0")
+            else { throw DataError.invalidRange }
+            return Activity(
+                kind: row["kind"], recordID: row["id"], readingKey: row["book_key"], bodyID: row["body_id"],
+                sessionID: row["session_id"], title: title, localDay: row["local_day"],
+                utcOffsetSeconds: row["utc_offset_seconds"], preview: row["preview"],
+                startedMs: row["started_ms"], endedMs: row["ended_ms"],
+                durationMs: row["duration_ms"], firstExposureStart: first)
+        }
     }
 
     public struct DetailsInput: Sendable {
@@ -278,14 +331,17 @@ public enum StatisticsHistoryRead {
         public let activities: [Activity]
     }
 
-    public static func details(_ db: Database, scope: DataScope, window: Window,
-                        cumulative: Window, target: StatisticsTarget) throws -> Result<DetailsInput> {
+    public static func details(
+        _ db: Database, scope: DataScope, window: Window,
+        cumulative: Window, target: StatisticsTarget
+    ) throws -> Result<DetailsInput> {
         try selected(db, scope: scope, target: target) { selection in
             let period = try overviewInput(db, window: window, selection: selection)
             let lastDays = Set(period.buckets.map(\.day)).sorted().suffix(7)
-            let history = if let first = lastDays.first, let last = lastDays.last {
-                try activityInput(db, window: .init(first,last), selection: selection)
-            } else { [] as [Activity] }
+            let history =
+                if let first = lastDays.first, let last = lastDays.last {
+                    try activityInput(db, window: .init(first, last), selection: selection)
+                } else { [] as [Activity] }
             // When displaying All, reuse its exact period result.
             let sameWindow = window.first == cumulative.first && window.last == cumulative.last
             let total = sameWindow ? nil : try overviewInput(db, window: cumulative, selection: selection)
@@ -304,26 +360,13 @@ public enum StatisticsHistoryRead {
     }
 
     public static func mapOverview(_ result: Overview, preferences: StatisticsPreferences) throws -> StatisticsOverview {
-        guard let total = UInt64(result.totalDurationMs) else { throw ReaderError.InvalidRange }
         let books = try result.books.map { book -> StatisticsBook in
-            guard let duration = UInt64(book.durationMs), let days = UInt64(book.readingDays),
-                  let first = Int64(book.firstReadMs), let last = Int64(book.lastReadMs),
-                  let formal = Int64(book.lastFormalMs) else { throw ReaderError.InvalidRange }
-            let cover = try book.cover.map { cover -> BookCoverAsset in
-                guard let width = UInt32(exactly: cover.width), let height = UInt32(exactly: cover.height)
-                else { throw ReaderError.InvalidRange }
-                return .init(id: cover.id, sha256: cover.sha256, extension: cover.fileExtension, width: width, height: height)
-            }
-            return .init(contentKey: try parseReadingKey(value: book.readingKey), bookId: book.bodyID, title: book.title,
-                         author: book.author, cover: cover, durationMs: duration, firstReadMs: first,
-                         lastReadMs: last, lastFormalMs: formal, readingDays: days)
+            try .init(
+                contentKey: parseReadingKey(value: book.readingKey), bookId: book.bodyID, title: book.title,
+                author: book.author, cover: book.cover?.asset(), durationMs: book.durationMs, firstReadMs: book.firstReadMs,
+                lastReadMs: book.lastReadMs, lastFormalMs: book.lastFormalMs, readingDays: book.readingDays)
         }
-        let days = try result.days.map { value -> StatisticsDay in
-            guard let day = Int64(value.day), let duration = UInt64(value.durationMs), let count = UInt64(value.bookCount)
-            else { throw ReaderError.InvalidRange }
-            return .init(day: day, durationMs: duration, bookCount: count)
-        }
-        return .init(totalDurationMs: total, books: books, days: days, preferences: preferences)
+        return .init(totalDurationMs: result.totalDurationMs, books: books, days: result.days, preferences: preferences)
     }
 
     public struct WidgetInput: Sendable {
@@ -333,38 +376,45 @@ public enum StatisticsHistoryRead {
     }
 
     public static func widget(_ db: Database, scope: DataScope, today: Int64, weekStart: Int64) throws -> WidgetInput? {
-        guard today >= Int64.min + 7, weekStart <= today else { throw ReaderError.InvalidRange }
+        guard today >= Int64.min + 7, weekStart <= today else { throw DataError.invalidRange }
         let selection = try Selection(scope: scope, keys: nil)
         guard try !selection.completeness(db) else { return nil }
-        let window = try Window(min(weekStart,today-6),today)
+        let window = try Window(min(weekStart, today - 6), today)
         let rows = try buckets(db, window: window, selection: selection)
         // Padded decimal UInt64 is ordered by bytes. Each step probes exactly
         // the previous indexed day; it stops at the first non-positive day.
         let positive = "duration_ms>'00000000000000000000'"
-        let streak = try UInt64.fetchOne(db, sql: """
-            WITH RECURSIVE streak(day) AS (
-                SELECT MAX(local_day) FROM usr.reading_day
-                  WHERE local_day IN (?1,?1-1) AND \(positive) HAVING count(*)>0
-                UNION ALL
-                SELECT day-1 FROM streak WHERE day > -9223372036854775808
-                  AND EXISTS(SELECT 1 FROM usr.reading_day WHERE local_day=day-1 AND \(positive))
-            )
-            SELECT count(*) FROM streak
-            """, arguments: [today]) ?? 0
-        let history = if streak > 0 { true } else {
-            try Bool.fetchOne(db, sql: "SELECT EXISTS(SELECT 1 FROM usr.reading_day WHERE local_day<=? AND \(positive))",
-                              arguments: [today]) == true
-        }
+        let streak =
+            try UInt64.fetchOne(
+                db,
+                sql: """
+                    WITH RECURSIVE streak(day) AS (
+                        SELECT MAX(local_day) FROM usr.reading_day
+                          WHERE local_day IN (?1,?1-1) AND \(positive) HAVING count(*)>0
+                        UNION ALL
+                        SELECT day-1 FROM streak WHERE day > -9223372036854775808
+                          AND EXISTS(SELECT 1 FROM usr.reading_day WHERE local_day=day-1 AND \(positive))
+                    )
+                    SELECT count(*) FROM streak
+                    """, arguments: [today]) ?? 0
+        let history =
+            if streak > 0 { true } else {
+                try Bool.fetchOne(
+                    db, sql: "SELECT EXISTS(SELECT 1 FROM usr.reading_day WHERE local_day<=? AND \(positive))",
+                    arguments: [today]) == true
+            }
         return .init(buckets: rows, history: history, streak: streak)
     }
 
     public static func summarizeWidget(_ input: WidgetInput, today: Int64, weekStart: Int64) throws -> Widget {
         let days = try dayTotals(input.buckets)
         let week = try ReadingDayRows.sumMilliseconds(days.lazy.filter { $0.key >= weekStart }.map { $0.value.duration })
-        return .init(hasReadingHistory: input.history, todayDurationMs: String(days[today]?.duration ?? 0),
-                     weekDurationMs: String(week), streakDays: String(input.streak), days: (today-6...today).map {
-                        .init(day: String($0), durationMs: String(days[$0]?.duration ?? 0), bookCount: String(days[$0]?.books.count ?? 0))
-                     })
+        return .init(
+            hasReadingHistory: input.history, todayDurationMs: days[today]?.duration ?? 0,
+            weekDurationMs: week, streakDays: input.streak,
+            days: (today - 6...today).map {
+                .init(day: $0, durationMs: days[$0]?.duration ?? 0, bookCount: UInt64(days[$0]?.books.count ?? 0))
+            })
     }
 }
 
@@ -388,25 +438,32 @@ public struct StatisticsTimelineRow: Identifiable, Equatable, Sendable {
     public let durationMs, startUtf8: UInt64
 
     public init(_ row: StatisticsHistoryRead.Activity) throws {
-        guard let kind = ID.Kind(rawValue: row.kind),
-              let day = Int64(row.localDay), let offset = Int32(exactly: row.utcOffsetSeconds),
-              let start = Int64(row.startedMs), let end = Int64(row.endedMs),
-              let duration = UInt64(row.durationMs), let first = UInt64(row.firstExposureStart)
-        else { throw ReaderError.InvalidRange }
+        guard let kind = ID.Kind(rawValue: row.kind), let offset = Int32(exactly: row.utcOffsetSeconds)
+        else { throw DataError.invalidRange }
         id = .init(kind: kind, recordID: row.recordID)
         contentKey = try parseReadingKey(value: row.readingKey)
-        sessionId = row.sessionID; title = row.title
-        localDay = day; utcOffsetSeconds = offset; preview = row.preview
-        startedMs = start; endedMs = end; durationMs = duration; startUtf8 = first
+        sessionId = row.sessionID
+        title = row.title
+        localDay = row.localDay
+        utcOffsetSeconds = offset
+        preview = row.preview
+        startedMs = row.startedMs
+        endedMs = row.endedMs
+        durationMs = row.durationMs
+        startUtf8 = row.firstExposureStart
     }
 }
-
 
 public struct StatisticsChanges: Sendable {
     public let events: AsyncThrowingStream<UInt64, Error>
     fileprivate final class Stamp: Sendable {
         private let value = Mutex<UInt64>(0)
-        func advance() -> UInt64 { value.withLock { $0 &+= 1; return $0 } }
+        func advance() -> UInt64 {
+            value.withLock {
+                $0 &+= 1
+                return $0
+            }
+        }
         func matches(_ change: UInt64) -> Bool { value.withLock { $0 == change } }
     }
     fileprivate let stamp: Stamp
@@ -416,7 +473,7 @@ public struct StatisticsChanges: Sendable {
 extension ReaderIndex {
     public func statisticsChanges(overview: Bool) throws -> StatisticsChanges {
         try Task.checkCancellation()
-        let (events,sink) = AsyncThrowingStream.makeStream(of: UInt64.self, bufferingPolicy: .bufferingNewest(1))
+        let (events, sink) = AsyncThrowingStream.makeStream(of: UInt64.self, bufferingPolicy: .bufferingNewest(1))
         let stamp = StatisticsChanges.Stamp()
         var regions = [
             "SELECT kind,id,source_partition,book_key,session_id,local_day,utc_offset_seconds,preview,started_ms,ended_ms,duration_ms,first_exposure_start FROM usr.reading_contribution_head",
@@ -458,22 +515,27 @@ extension ReaderIndex {
 
 extension ReaderIndex {
     public func statisticsOverview(window: StatisticsHistoryRead.Window, target: StatisticsTarget) throws
-        -> StatisticsHistoryRead.Result<StatisticsHistoryRead.OverviewInput> {
+        -> StatisticsHistoryRead.Result<StatisticsHistoryRead.OverviewInput>
+    {
         try session.readUsers(lease) { try StatisticsHistoryRead.overview($0, scope: self.lease.scope, window: window, target: target) }
     }
 
     public func statisticsActivities(window: StatisticsHistoryRead.Window, target: StatisticsTarget) throws
-        -> StatisticsHistoryRead.Result<[StatisticsHistoryRead.Activity]> {
+        -> StatisticsHistoryRead.Result<[StatisticsHistoryRead.Activity]>
+    {
         try session.readUsers(lease) { try StatisticsHistoryRead.activities($0, scope: self.lease.scope, window: window, target: target) }
     }
 
     public func statisticsDayRows(window: StatisticsHistoryRead.Window) throws
-        -> StatisticsHistoryRead.Result<[StatisticsHistoryRead.Bucket]> {
+        -> StatisticsHistoryRead.Result<[StatisticsHistoryRead.Bucket]>
+    {
         try session.readUsers(lease) { try StatisticsHistoryRead.dayRows($0, scope: self.lease.scope, window: window) }
     }
 
-    public func statisticsDetails(window: StatisticsHistoryRead.Window, cumulative: StatisticsHistoryRead.Window,
-                                  target: StatisticsTarget) throws -> StatisticsHistoryRead.Result<StatisticsHistoryRead.DetailsInput> {
+    public func statisticsDetails(
+        window: StatisticsHistoryRead.Window, cumulative: StatisticsHistoryRead.Window,
+        target: StatisticsTarget
+    ) throws -> StatisticsHistoryRead.Result<StatisticsHistoryRead.DetailsInput> {
         try session.readUsers(lease) {
             try StatisticsHistoryRead.details($0, scope: self.lease.scope, window: window, cumulative: cumulative, target: target)
         }

@@ -34,6 +34,9 @@ public struct SettingsUsageGuide: View {
             Text(text).font(.body).foregroundStyle(Color(uiColor: theme.ink)).fixedSize(horizontal: false, vertical: true)
         }.frame(maxWidth: .infinity, alignment: .leading).padding(LayoutTokens.content)
             .background(Color(uiColor: theme.surface), in: .rect(cornerRadius: LayoutTokens.inputRadius))
-            .overlay { RoundedRectangle(cornerRadius: LayoutTokens.inputRadius).stroke(Color(uiColor: theme.border), lineWidth: LayoutTokens.border) }
+            .overlay {
+                RoundedRectangle(cornerRadius: LayoutTokens.inputRadius).stroke(
+                    Color(uiColor: theme.border), lineWidth: LayoutTokens.border)
+            }
     }
 }

@@ -1,15 +1,18 @@
-import MoonreadDataTypes
 import MoonreadCoreBindings
+import MoonreadDataTypes
 import SwiftUI
 import UIKit
 
 extension ReaderSession {
     func retryPreparation() {
-        guard !isLeaving, snapshot?.preparation.isFailed == true, let id = readingID else { return }
+        guard !isLeaving, let id = readingID else { return }
+        resumeOpeningAfterFailure()
         error = nil
         Task {
-            do { try await service.resumeImport(id); startMonitoring() }
-            catch { if !isLeaving { self.error = ReaderMessages.error(error) } }
+            do {
+                try await service.resumeImport(id)
+                startMonitoring()
+            } catch is CancellationError {} catch { if !isLeaving { failOpening(error) } }
         }
     }
 
@@ -34,30 +37,50 @@ extension ReaderSession {
                 let attempt = request.id
                 toolsSession.beginOpening(attempt)
                 monitorToken = UUID()
-                monitorTask?.cancel(); windowTask?.cancel(); saveTask?.cancel(); chapterTask?.cancel()
-                cancelNavigation(); navigationTask = nil
-                windowTask = nil; chapterTask = nil; pendingChapterAnchor = nil
-                resetBrowse(); navigation = nil; chapterDraft = nil
-                selectionStart = nil; annotationWindow = nil; bookmarkPositions = []
+                monitorTask?.cancel()
+                windowTask?.cancel()
+                saveTask?.cancel()
+                chapterTask?.cancel()
+                cancelNavigation()
+                navigationTask = nil
+                windowTask = nil
+                chapterTask = nil
+                pendingChapterAnchor = nil
+                resetBrowse()
+                navigation = nil
+                chapterDraft = nil
+                selectionStart = nil
+                annotationWindow = nil
+                bookmarkPositions = []
                 // Transfer ownership and clear old projection before any more await.
-                activateOpening(request, lease: next); decodingPolicy = nil
-                chapter = nil; displayAnchor = nil
-                surface = .cover; hasEnteredBody = false; hasLocalReadingInteraction = false
-                error = nil; isLoading = true; nearEdge = false; navigationRevision += 1
-                startMonitoring(); startActivity(attempt: attempt)
+                activateOpening(request, lease: next)
+                decodingPolicy = nil
+                chapter = nil
+                displayAnchor = nil
+                surface = .cover
+                hasEnteredBody = false
+                hasLocalReadingInteraction = false
+                error = nil
+                isLoading = true
+                nearEdge = false
+                navigationRevision += 1
+                startMonitoring()
+                startActivity(attempt: attempt)
                 let policy = await service.readingDecoding(next.id)
                 guard !isLeaving, !Task.isCancelled, readingID == next.id,
-                      opening.request?.id == attempt else { return }
+                    opening.request?.id == attempt
+                else { return }
                 decodingPolicy = policy
                 try await service.waitForImportFinish(next.id)
-            } catch is CancellationError { }
-            catch { if !isLeaving, !Task.isCancelled { self.error = ReaderMessages.error(error) } }
+            } catch is CancellationError {} catch { if !isLeaving, !Task.isCancelled { failOpening(error) } }
         }
     }
 
     func update(mode: ReadingMode? = nil, fontSize: Double? = nil, lineSpacing: Double? = nil) {
         guard var value = settings else { return }
-        if let mode { value.mode = mode }; if let fontSize { value.fontSize = fontSize }; if let lineSpacing { value.lineSpacing = lineSpacing }
+        if let mode { value.mode = mode }
+        if let fontSize { value.fontSize = fontSize }
+        if let lineSpacing { value.lineSpacing = lineSpacing }
         updateSettings(value)
     }
 

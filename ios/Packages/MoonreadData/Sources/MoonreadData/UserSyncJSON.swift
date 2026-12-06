@@ -1,12 +1,15 @@
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import Foundation
+import MoonreadCoreBindings
+import MoonreadDataTypes
 import OSLog
 
 /// Wire validation belongs here, never in the UniFFI records. No floating-point JSON
 /// intermediate: JSONDecoder reads every integer directly into its declared width.
 public enum UserSyncJSON {
-    public struct CoverReference: Decodable { let id: String; let sha256: String }
+    public struct CoverReference: Decodable {
+        let id: String
+        let sha256: String
+    }
     public struct Key: CodingKey {
         public let stringValue: String
         public var intValue: Int? { nil }
@@ -46,20 +49,36 @@ public enum UserSyncJSON {
 
     public static let sourceDecoding: Shape = .object(["decoding": .string])
     public static let stored: Shape = .object(["updated": .int, "token": .string, "value": .string])
-    public static let sourceHint: Shape = .object(["source_kind": .choice(["managed_icloud", "managed_local", "external"]),
-        "relative_path": .string, "file_name": .string, "byte_size": .nullable(.uint), "decoding": .string])
-    public static let position: Shape = .object(["content_key": .string, "offset": .uint, "source_hint": .nullable(sourceHint)], optional: ["source_hint"])
-    public static let chapter: Shape = .object(["content_key": .string, "offset": .uint, "title": .string, "level": .uint32, "excluded": .bool])
+    public static let sourceHint: Shape = .object([
+        "source_kind": .choice(["managed_icloud", "managed_local", "external"]),
+        "relative_path": .string, "file_name": .string, "byte_size": .nullable(.uint), "decoding": .string,
+    ])
+    public static let position: Shape = .object(
+        ["content_key": .string, "offset": .uint, "source_hint": .nullable(sourceHint)], optional: ["source_hint"])
+    public static let chapter: Shape = .object([
+        "content_key": .string, "offset": .uint, "title": .string, "level": .uint32, "excluded": .bool,
+    ])
     public static let content: Shape = .object(["start": .uint, "end": .uint, "excerpt": .string, "note": .string])
-    public static let candidate: Shape = .object(["id": .string, "ancestors": .array(.string), "content": .nullable(content), "created": .uint,
-                                          "bookmark": .bool, "relatedMarks": .array(.string), "mergedInto": .nullable(.string)])
-    public static let clear: Shape = .object(["book": .nullable(.string), "session": .nullable(.string), "through": .int, "ids": .array(.string)])
+    public static let candidate: Shape = .object([
+        "id": .string, "ancestors": .array(.string), "content": .nullable(content), "created": .uint,
+        "bookmark": .bool, "relatedMarks": .array(.string), "mergedInto": .nullable(.string),
+    ])
+    public static let clear: Shape = .object([
+        "book": .nullable(.string), "session": .nullable(.string), "through": .int, "ids": .array(.string),
+    ])
     public static let cover: Shape = .object(["id": .string, "sha256": .string, "extension": .string, "width": .uint32, "height": .uint32])
-    private static let colorNames = "canvas surface raised input paper ink secondary disabled accent accent_surface on_accent border separator focus pressed selected annotation search search_current selection destructive on_destructive warning success moon maria".split(separator: " ").map(String.init)
-    public static let palette: Shape = .object(["id": .string, "name": .string, "appearance": .choice(["Light", "Dark"]), "custom": .bool,
-                                        "colors": .object(Dictionary(uniqueKeysWithValues: colorNames.map { ($0, .uint32) })),
-                                        "high_contrast": .object(Dictionary(uniqueKeysWithValues: colorNames.map { ($0, .uint32) }))])
-    private struct Configuration { let shape: Shape; let envelope: Bool }
+    private static let colorNames =
+        "canvas surface raised input paper ink secondary disabled accent accent_surface on_accent border separator focus pressed selected annotation search search_current selection destructive on_destructive warning success moon maria"
+        .split(separator: " ").map(String.init)
+    public static let palette: Shape = .object([
+        "id": .string, "name": .string, "appearance": .choice(["Light", "Dark"]), "custom": .bool,
+        "colors": .object(Dictionary(uniqueKeysWithValues: colorNames.map { ($0, .uint32) })),
+        "high_contrast": .object(Dictionary(uniqueKeysWithValues: colorNames.map { ($0, .uint32) })),
+    ])
+    private struct Configuration {
+        let shape: Shape
+        let envelope: Bool
+    }
     private static let schemaKey = CodingUserInfoKey(rawValue: "Moonread.sync.schema")!
     private struct Validation: Decodable {
         init(from decoder: Decoder) throws {
@@ -72,15 +91,16 @@ public enum UserSyncJSON {
             let decoder = JSONDecoder()
             decoder.userInfo[schemaKey] = Configuration(shape: shape, envelope: envelope)
             _ = try decoder.decode(Validation.self, from: Data(text.utf8))
-        } catch let error as UserSyncCompatibilityError { throw error }
-        catch { throw UserSyncCompatibilityError() }
+        } catch let error as UserSyncCompatibilityError { throw error } catch { throw UserSyncCompatibilityError() }
     }
     private static func validate(_ decoder: Decoder, shape: Shape, envelope: Bool = false) throws {
         switch shape {
         case .object(let fields, let optional):
             let container = try decoder.container(keyedBy: Key.self)
             let actual = Set(container.allKeys.map(\.stringValue)), required = Set(fields.keys)
-            guard actual.isSubset(of: envelope ? required.union(["v"]) : required) else { throw UserSyncCompatibilityError(reason: .newerFormat) }
+            guard actual.isSubset(of: envelope ? required.union(["v"]) : required) else {
+                throw UserSyncCompatibilityError(reason: .newerFormat)
+            }
             if envelope, container.contains(Key("v")) {
                 let version = try container.decode(Int.self, forKey: Key("v"))
                 guard version == 1 else { throw UserSyncCompatibilityError(reason: version > 1 ? .newerFormat : .unreadable) }
@@ -93,7 +113,9 @@ public enum UserSyncJSON {
         case .nullable(let element):
             if !(try decoder.singleValueContainer().decodeNil()) { try validate(decoder, shape: element) }
         case .choice(let allowed):
-            guard try allowed.contains(decoder.singleValueContainer().decode(String.self)) else { throw UserSyncCompatibilityError(reason: .newerFormat) }
+            guard try allowed.contains(decoder.singleValueContainer().decode(String.self)) else {
+                throw UserSyncCompatibilityError(reason: .newerFormat)
+            }
         case .string: _ = try decoder.singleValueContainer().decode(String.self)
         case .bool: _ = try decoder.singleValueContainer().decode(Bool.self)
         case .uint: _ = try decoder.singleValueContainer().decode(UInt64.self)
@@ -129,7 +151,10 @@ public enum UserSyncJSON {
     public static func validateValue(_ text: String, key: String) throws {
         guard let kind = kind(key) else {
             let parts = key.split(separator: "/", omittingEmptySubsequences: false)
-            let knownPrefix = parts.first.map { ["position", "opened", "chapter", "metadata", "palette", "shelf-reference", "source-decoding"].contains(String($0)) } ?? false
+            let knownPrefix =
+                parts.first.map {
+                    ["position", "opened", "chapter", "metadata", "palette", "shelf-reference", "source-decoding"].contains(String($0))
+                } ?? false
             let unknownField = parts.count == 3 && parts.first == "metadata" && !parts[2].isEmpty
             throw UserSyncCompatibilityError(reason: !knownPrefix || unknownField ? .newerFormat : .unreadable)
         }
@@ -145,11 +170,17 @@ public enum UserSyncJSON {
             let value = try decode(ChapterValue.self, text, as: chapter)
             guard "chapter/\(value.content_key)/\(value.offset)" == key else { throw UserSyncCompatibilityError() }
         case .sourceDecoding:
-            guard let raw = key.split(separator: "/").last, (try? parseSha256(value: String(raw))) != nil else { throw UserSyncCompatibilityError() }
+            guard let raw = key.split(separator: "/").last, (try? parseSha256(value: String(raw))) != nil else {
+                throw UserSyncCompatibilityError()
+            }
             let value = try decode(SourceDecodingValue.self, text, as: sourceDecoding)
-            guard (try? normalizeSourceDecoding(decoding: value.decoding)) != nil else { throw UserSyncCompatibilityError(reason: .newerFormat) }
+            guard (try? normalizeSourceDecoding(decoding: value.decoding)) != nil else {
+                throw UserSyncCompatibilityError(reason: .newerFormat)
+            }
         case .shelfReference:
-            let value = try decode(ShelfReferenceValue.self, text, as: .object(["schemaVersion": .uint, "name": .string, "locationDescription": .choice(["icloud-drive", "file-provider"])]))
+            let value = try decode(
+                ShelfReferenceValue.self, text,
+                as: .object(["schemaVersion": .uint, "name": .string, "locationDescription": .choice(["icloud-drive", "file-provider"])]))
             guard value.schemaVersion == 1 else { throw UserSyncCompatibilityError() }
         case .cover: try validate(text, as: .nullable(cover))
         case .tag: try validate(text, as: .nullable(.string))
@@ -157,8 +188,7 @@ public enum UserSyncJSON {
         case .palette:
             try validate(text, as: .nullable(palette))
             if text != "null" {
-                do { _ = try decodeThemePalette(json: text) }
-                catch { throw UserSyncCompatibilityError() }
+                do { _ = try decodeThemePalette(json: text) } catch { throw UserSyncCompatibilityError() }
             }
         }
     }
@@ -179,7 +209,10 @@ public enum UserSyncJSON {
         let hasVersion: Bool
         let payloadContentKey: String?
         fileprivate init(id: String, payload: String, hasVersion: Bool, payloadContentKey: String?) {
-            self.id = id; self.payload = payload; self.hasVersion = hasVersion; self.payloadContentKey = payloadContentKey
+            self.id = id
+            self.payload = payload
+            self.hasVersion = hasVersion
+            self.payloadContentKey = payloadContentKey
         }
         public func versioned() throws -> String { hasVersion ? payload : try UserSyncJSON.envelope(payload) }
     }
@@ -198,7 +231,8 @@ public enum UserSyncJSON {
         return ValidatedFact(id: id, payload: payload, hasVersion: fact.hasVersion, payloadContentKey: key)
     }
     public static func quarantined(_ type: String) {
-        Logger(subsystem: "dev.moonread.Moonread", category: "SyncCompatibility").error("Quarantined unsupported \(type, privacy: .public) record")
+        Logger(subsystem: "dev.moonread.Moonread", category: "SyncCompatibility").error(
+            "Quarantined unsupported \(type, privacy: .public) record")
     }
 }
 
@@ -209,7 +243,9 @@ public struct UserSyncClearScope: Decodable, Sendable {
     public let session: String?
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: UserSyncJSON.Key.self)
-        guard container.contains(.init("book")), container.contains(.init("session")) else { throw UserSyncCompatibilityError(statistics: true) }
+        guard container.contains(.init("book")), container.contains(.init("session")) else {
+            throw UserSyncCompatibilityError(statistics: true)
+        }
         book = try container.decode(String?.self, forKey: .init("book"))
         session = try container.decode(String?.self, forKey: .init("session"))
         guard book != "", session != "" else { throw UserSyncCompatibilityError(statistics: true) }

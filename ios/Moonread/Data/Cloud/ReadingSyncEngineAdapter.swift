@@ -1,9 +1,9 @@
-import MoonreadReader
-import MoonreadData
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import CloudKit
 import Foundation
+import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDataTypes
+import MoonreadReader
 import Synchronization
 
 /// A direct lookup is outside CKSyncEngine.cancelOperations(). Cancel its
@@ -43,7 +43,7 @@ enum ReadingCloudLookup {
 @MainActor
 final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTransport {
     #if DEBUG || os(macOS)
-    static let testContainer = "iCloud.dev.moonread.SyncProbe"
+        static let testContainer = "iCloud.dev.moonread.SyncProbe"
     #endif
     static let ownZone = CKRecordZone.ID(zoneName: ReadingHistoryTransport.zone, ownerName: CKCurrentUserDefaultName)
     nonisolated static let attachmentLimit = CloudAttachmentLimits.bytes
@@ -82,11 +82,18 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
     private var ownZoneFetchSucceeded = false
     private var offered: [CKRecord.ID: Offered] = [:]
 
-    private init(journal: CloudCallbackJournal, database: CKDatabase, account: CKRecord.ID, staging: URL,
-                 zone: CKRecordZone.ID, installation: UUID, subscriptionID: String, initialSignInAllowed: Bool,
-                 receivedChanges: @escaping @Sendable () -> Void) {
-        self.journal = journal; self.database = database; self.account = account; self.staging = staging
-        self.zone = zone; self.installation = installation; self.subscriptionID = subscriptionID
+    private init(
+        journal: CloudCallbackJournal, database: CKDatabase, account: CKRecord.ID, staging: URL,
+        zone: CKRecordZone.ID, installation: UUID, subscriptionID: String, initialSignInAllowed: Bool,
+        receivedChanges: @escaping @Sendable () -> Void
+    ) {
+        self.journal = journal
+        self.database = database
+        self.account = account
+        self.staging = staging
+        self.zone = zone
+        self.installation = installation
+        self.subscriptionID = subscriptionID
         self.initialSignInAllowed = initialSignInAllowed
         self.receivedChanges = receivedChanges
     }
@@ -94,47 +101,63 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
     /// Bind to a library prepared by the test host. The scope key includes
     /// this literal container and Development; a production lease cannot pass.
     #if DEBUG || os(macOS)
-    static func openTestContainer(session: DataSession, lease: DataSessionLease) async throws -> ReadingSyncEngineAdapter {
-        let (container, account) = try await verifiedTestContainer(session: session, lease: lease)
-        return try await open(session: session, lease: lease, container: container, account: account,
-                              subscriptionID: "Moonread-SyncProbe-v2")
-    }
+        static func openTestContainer(session: DataSession, lease: DataSessionLease) async throws -> ReadingSyncEngineAdapter {
+            let (container, account) = try await verifiedTestContainer(session: session, lease: lease)
+            return try await open(
+                session: session, lease: lease, container: container, account: account,
+                subscriptionID: "Moonread-SyncProbe-v2")
+        }
     #endif
 
     #if os(iOS)
-    static func openAppContainer(session: DataSession, lease: DataSessionLease, account: CloudSyncCoordinator.Account,
-                                 environment: DataScope.Environment) async throws -> ReadingSyncEngineAdapter {
-        let (container, current) = try await verifiedAppContainer(lease: lease, account: account, environment: environment)
-        return try await open(session: session, lease: lease, container: container, account: current,
-                              subscriptionID: "Moonread-Reading-v2", receivedChanges: {
-            NotificationCenter.default.post(name: .cloudDataReceived, object: nil)
-        })
-    }
+        static func openAppContainer(
+            session: DataSession, lease: DataSessionLease, account: CloudSyncCoordinator.Account,
+            environment: DataScope.Environment, launchEnvironment: LaunchEnvironment
+        ) async throws -> ReadingSyncEngineAdapter {
+            let (container, current) = try await verifiedAppContainer(
+                lease: lease, account: account, environment: environment, launchEnvironment: launchEnvironment)
+            return try await open(
+                session: session, lease: lease, container: container, account: current,
+                subscriptionID: "Moonread-Reading-v2",
+                receivedChanges: {
+                    NotificationCenter.default.post(name: .cloudDataReceived, object: nil)
+                })
+        }
 
-    static func probeAppZone(lease: DataSessionLease, account: CloudSyncCoordinator.Account,
-                             environment: DataScope.Environment) async throws -> CloudAccountZoneRecovery.Presence {
-        let (container, _) = try await verifiedAppContainer(lease: lease, account: account, environment: environment)
-        return try await probeZone(in: container.privateCloudDatabase)
-    }
+        static func probeAppZone(
+            lease: DataSessionLease, account: CloudSyncCoordinator.Account,
+            environment: DataScope.Environment, launchEnvironment: LaunchEnvironment
+        ) async throws -> CloudAccountZoneRecovery.Presence {
+            let (container, _) = try await verifiedAppContainer(
+                lease: lease, account: account, environment: environment, launchEnvironment: launchEnvironment)
+            return try await probeZone(in: container.privateCloudDatabase)
+        }
 
-    private static func verifiedAppContainer(lease: DataSessionLease, account: CloudSyncCoordinator.Account,
-                                             environment: DataScope.Environment) async throws -> (CKContainer, CKRecord.ID) {
-        try Task.checkCancellation()
-        guard CloudConfiguration.availableInBuild, CloudConfiguration.readingEnvironment == environment,
-              lease.scope == account.scope else { throw Failure.wrongIdentity }
-        let container = CKContainer(identifier: CloudConfiguration.containerID)
-        let current = try await container.userRecordID()
-        try Task.checkCancellation()
-        guard current.recordName == account.identity.recordName,
-              try DataScope.confirmed(container: CloudConfiguration.containerID, environment: environment,
-                                      recordName: current.recordName) == lease.scope else { throw Failure.accountChanged }
-        return (container, current)
-    }
+        private static func verifiedAppContainer(
+            lease: DataSessionLease, account: CloudSyncCoordinator.Account,
+            environment: DataScope.Environment, launchEnvironment: LaunchEnvironment
+        ) async throws -> (CKContainer, CKRecord.ID) {
+            try Task.checkCancellation()
+            guard CloudConfiguration.available(launchEnvironment: launchEnvironment), CloudConfiguration.readingEnvironment == environment,
+                lease.scope == account.scope
+            else { throw Failure.wrongIdentity }
+            let container = CKContainer(identifier: CloudConfiguration.containerID)
+            let current = try await container.userRecordID()
+            try Task.checkCancellation()
+            guard current.recordName == account.identity.recordName,
+                try DataScope.confirmed(
+                    container: CloudConfiguration.containerID, environment: environment,
+                    recordName: current.recordName) == lease.scope
+            else { throw Failure.accountChanged }
+            return (container, current)
+        }
     #endif
 
-    private static func open(session: DataSession, lease: DataSessionLease, container: CKContainer,
-                             account: CKRecord.ID, subscriptionID: String,
-                             receivedChanges: @escaping @Sendable () -> Void = {}) async throws -> ReadingSyncEngineAdapter {
+    private static func open(
+        session: DataSession, lease: DataSessionLease, container: CKContainer,
+        account: CKRecord.ID, subscriptionID: String,
+        receivedChanges: @escaping @Sendable () -> Void = {}
+    ) async throws -> ReadingSyncEngineAdapter {
         let database = container.privateCloudDatabase
         let root = try session.layout.staging(lease.scope).appending(path: "ck-sandbox-" + UUID().uuidString, directoryHint: .isDirectory)
         let journal = try CloudCallbackJournal(session: session, lease: lease)
@@ -144,9 +167,10 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
             let state = try bytes.map { try JSONDecoder().decode(CKSyncEngine.State.Serialization.self, from: $0) }
             guard let installation = UUID(uuidString: try session.readingInstallationID()) else { throw Failure.wrongIdentity }
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-            let adapter = ReadingSyncEngineAdapter(journal: journal, database: database, account: account, staging: root,
-                                                   zone: ownZone, installation: installation, subscriptionID: subscriptionID,
-                                                   initialSignInAllowed: bytes == nil, receivedChanges: receivedChanges)
+            let adapter = ReadingSyncEngineAdapter(
+                journal: journal, database: database, account: account, staging: root,
+                zone: ownZone, installation: installation, subscriptionID: subscriptionID,
+                initialSignInAllowed: bytes == nil, receivedChanges: receivedChanges)
             adapter.engine = adapter.makeEngine(state)
             return adapter
         } catch {
@@ -164,10 +188,10 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
     }
 
     #if DEBUG || os(macOS)
-    static func probeTestZone(session: DataSession, lease: DataSessionLease) async throws -> CloudAccountZoneRecovery.Presence {
-        let (container, _) = try await verifiedTestContainer(session: session, lease: lease)
-        return try await probeZone(in: container.privateCloudDatabase)
-    }
+        static func probeTestZone(session: DataSession, lease: DataSessionLease) async throws -> CloudAccountZoneRecovery.Presence {
+            let (container, _) = try await verifiedTestContainer(session: session, lease: lease)
+            return try await probeZone(in: container.privateCloudDatabase)
+        }
     #endif
 
     private static func probeZone(in database: CKDatabase) async throws -> CloudAccountZoneRecovery.Presence {
@@ -194,24 +218,28 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
     }
 
     #if DEBUG || os(macOS)
-    private static func verifiedTestContainer(session: DataSession, lease: DataSessionLease) async throws -> (CKContainer, CKRecord.ID) {
-        let temporary = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().path
-        let synthetic = session.layout.root.resolvingSymlinksInPath().path
-        guard synthetic.hasPrefix(temporary + "/Moonread-CKProbe-") else { throw Failure.wrongIdentity }
-        try Task.checkCancellation()
-        let container = CKContainer(identifier: testContainer)
-        let account = try await container.userRecordID()
-        try Task.checkCancellation()
-        let expected = try DataScope.confirmed(container: testContainer, environment: .development, recordName: account.recordName)
-        guard lease.scope == expected else { throw Failure.wrongIdentity }
-        return (container, account)
-    }
+        private static func verifiedTestContainer(session: DataSession, lease: DataSessionLease) async throws -> (CKContainer, CKRecord.ID)
+        {
+            let temporary = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().path
+            let synthetic = session.layout.root.resolvingSymlinksInPath().path
+            guard synthetic.hasPrefix(temporary + "/Moonread-CKProbe-") else { throw Failure.wrongIdentity }
+            try Task.checkCancellation()
+            let container = CKContainer(identifier: testContainer)
+            let account = try await container.userRecordID()
+            try Task.checkCancellation()
+            let expected = try DataScope.confirmed(container: testContainer, environment: .development, recordName: account.recordName)
+            guard lease.scope == expected else { throw Failure.wrongIdentity }
+            return (container, account)
+        }
     #endif
 
     nonisolated func retire() { journal.retire() }
 
     func close() async {
-        if let shutdown { await shutdown.value; return }
+        if let shutdown {
+            await shutdown.value
+            return
+        }
         active = false
         retire()
         let work = turn
@@ -311,8 +339,7 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
         reportingFirstUpload = false
         await reportPhase?(.finishing)
         try checkActive(engine)
-        let ready = if control.phase == .ready { control }
-            else { try await publishFirstReady(control, engine: engine) }
+        let ready = if control.phase == .ready { control } else { try await publishFirstReady(control, engine: engine) }
         try checkActive(engine)
         try await journal.finishFirstUpload(ready)
     }
@@ -391,20 +418,24 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
         interruptedBaseline = true
         joiningControl = ready
         defer {
-            joiningControl = nil; joiningCheckpoint = nil
-            joiningZoneFinished = false; ownZoneMissingDuringFetch = false
+            joiningControl = nil
+            joiningCheckpoint = nil
+            joiningZoneFinished = false
+            ownZoneMissingDuringFetch = false
         }
         do {
             await reportPhase?(.firstDownload(received: 0))
             try checkActive(engine)
             repeat {
                 let previous = joiningCheckpoint
-                joiningZoneFinished = false; ownZoneMissingDuringFetch = false
+                joiningZoneFinished = false
+                ownZoneMissingDuringFetch = false
                 try await engine.fetchChanges(.init(scope: .zoneIDs([zone])))
                 try checkActive(engine)
                 if ownZoneMissingDuringFetch { throw CloudZoneRecoverySignal.verificationRequired }
                 guard joiningZoneFinished, joiningCheckpoint != nil,
-                      !engine.state.zoneIDsWithUnfetchedServerChanges.contains(zone) || joiningCheckpoint != previous else {
+                    !engine.state.zoneIDsWithUnfetchedServerChanges.contains(zone) || joiningCheckpoint != previous
+                else {
                     throw ReadingCloudInitialization.Failure.awaitingExistingBaseline
                 }
             } while engine.state.zoneIDsWithUnfetchedServerChanges.contains(zone)
@@ -412,7 +443,8 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
             let record = try await fetchRecord(id)
             try checkActive(engine)
             guard try ReadingCloudInitialization.Control.decode(record, in: zone) == ready,
-                  let joiningCheckpoint else { throw ReadingCloudInitialization.Failure.inconsistentDecision }
+                let joiningCheckpoint
+            else { throw ReadingCloudInitialization.Failure.inconsistentDecision }
             try await journal.finishJoiningBaseline(ready, checkpoint: joiningCheckpoint)
             try checkActive(engine)
             interruptedBaseline = false
@@ -430,10 +462,11 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
             try checkActive(engine)
             let durable = try await journal.pendingInOwnZone()
             try checkActive(engine)
-            let desired = Set(durable.map { item -> CKSyncEngine.PendingRecordZoneChange in
-                let id = CKRecord.ID(recordName: item.key.name, zoneID: zone)
-                return item.isSave ? .saveRecord(id) : .deleteRecord(id)
-            })
+            let desired = Set(
+                durable.map { item -> CKSyncEngine.PendingRecordZoneChange in
+                    let id = CKRecord.ID(recordName: item.key.name, zoneID: zone)
+                    return item.isSave ? .saveRecord(id) : .deleteRecord(id)
+                })
             let scheduled = Set(engine.state.pendingRecordZoneChanges.filter { id(of: $0)?.zoneID == zone })
             engine.state.remove(pendingRecordZoneChanges: Array(scheduled.subtracting(desired)))
             engine.state.add(pendingRecordZoneChanges: Array(desired.subtracting(scheduled)))
@@ -456,8 +489,7 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
             try checkActive(engine)
             let id = CKRecord.ID(recordName: ticket.attempt.key.name, zoneID: zone)
             let record: CKRecord
-            do { record = try await fetchRecord(id) }
-            catch let error as CKError {
+            do { record = try await fetchRecord(id) } catch let error as CKError {
                 try checkActive(engine)
                 if error.code == .zoneNotFound { throw CloudZoneRecoverySignal.verificationRequired }
                 if error.code == .unknownItem { _ = try await journal.resolve(ticket, record: nil) }
@@ -473,18 +505,20 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
 
     private static func fetchZone(database: CKDatabase, id: CKRecordZone.ID) async throws -> CKRecordZone {
         let operation = CKFetchRecordZonesOperation(recordZoneIDs: [id])
-        return try await ReadingCloudLookup.run(operation, bind: { complete in
-            operation.perRecordZoneResultBlock = { @Sendable found, result in
-                if found == id { complete(result) }
-            }
-            operation.fetchRecordZonesResultBlock = { @Sendable result in
-                // An item-specific result (including absence) is more precise
-                // than the operation's aggregate partialFailure.
-                if case .failure(let error) = result, (error as? CKError)?.code != .partialFailure {
-                    complete(.failure(error))
+        return try await ReadingCloudLookup.run(
+            operation,
+            bind: { complete in
+                operation.perRecordZoneResultBlock = { @Sendable found, result in
+                    if found == id { complete(result) }
                 }
-            }
-        }, submit: { database.add(operation) })
+                operation.fetchRecordZonesResultBlock = { @Sendable result in
+                    // An item-specific result (including absence) is more precise
+                    // than the operation's aggregate partialFailure.
+                    if case .failure(let error) = result, (error as? CKError)?.code != .partialFailure {
+                        complete(.failure(error))
+                    }
+                }
+            }, submit: { database.add(operation) })
     }
 
     private func fetchRecord(_ id: CKRecord.ID) async throws -> CKRecord {
@@ -493,41 +527,47 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
 
     private static func fetchRecord(database: CKDatabase, id: CKRecord.ID) async throws -> CKRecord {
         let operation = CKFetchRecordsOperation(recordIDs: [id])
-        return try await ReadingCloudLookup.run(operation, bind: { complete in
-            operation.perRecordResultBlock = { @Sendable found, result in
-                if found == id { complete(result) }
-            }
-            operation.fetchRecordsResultBlock = { @Sendable result in
-                if case .failure(let error) = result, (error as? CKError)?.code != .partialFailure {
-                    complete(.failure(error))
+        return try await ReadingCloudLookup.run(
+            operation,
+            bind: { complete in
+                operation.perRecordResultBlock = { @Sendable found, result in
+                    if found == id { complete(result) }
                 }
-            }
-        }, submit: { database.add(operation) })
+                operation.fetchRecordsResultBlock = { @Sendable result in
+                    if case .failure(let error) = result, (error as? CKError)?.code != .partialFailure {
+                        complete(.failure(error))
+                    }
+                }
+            }, submit: { database.add(operation) })
     }
 
     private func decideInitialization(_ engine: CKSyncEngine) async throws -> ReadingCloudInitialization.Decision {
         let id = CKRecord.ID(recordName: ReadingCloudInitialization.recordName, zoneID: zone)
-        return try await ReadingCloudInitialization.decide(journal: journal, installation: installation, lookup: {
-            try self.checkActive(engine)
-            do {
-                let record = try await self.fetchRecord(id)
+        return try await ReadingCloudInitialization.decide(
+            journal: journal, installation: installation,
+            lookup: {
                 try self.checkActive(engine)
-                return try ReadingCloudInitialization.Control.decode(record, in: self.zone)
-            } catch let error as CKError where error.code == .unknownItem {
+                do {
+                    let record = try await self.fetchRecord(id)
+                    try self.checkActive(engine)
+                    return try ReadingCloudInitialization.Control.decode(record, in: self.zone)
+                } catch let error as CKError where error.code == .unknownItem {
+                    try self.checkActive(engine)
+                    return nil
+                }
+            },
+            emptyZone: {
                 try self.checkActive(engine)
-                return nil
-            }
-        }, emptyZone: {
-            try self.checkActive(engine)
-            let result = try await self.confirmEmptyInitializationZone()
-            try self.checkActive(engine)
-            return result
-        }, create: { proposal in
-            try self.checkActive(engine)
-            let result = try await self.conditionallyCreateInitialization(proposal)
-            try self.checkActive(engine)
-            return result
-        })
+                let result = try await self.confirmEmptyInitializationZone()
+                try self.checkActive(engine)
+                return result
+            },
+            create: { proposal in
+                try self.checkActive(engine)
+                let result = try await self.conditionallyCreateInitialization(proposal)
+                try self.checkActive(engine)
+                return result
+            })
     }
 
     /// Any record (including an unknown type), deletion, or unfinished page
@@ -537,27 +577,31 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
         let configuration = CKFetchRecordZoneChangesOperation.ZoneConfiguration()
         configuration.resultsLimit = 1
         configuration.desiredKeys = []
-        let operation = CKFetchRecordZoneChangesOperation(recordZoneIDs: [expectedZone],
-                                                         configurationsByRecordZoneID: [expectedZone: configuration])
+        let operation = CKFetchRecordZoneChangesOperation(
+            recordZoneIDs: [expectedZone],
+            configurationsByRecordZoneID: [expectedZone: configuration])
         operation.fetchAllChanges = false
         let occupied = Mutex(false)
-        return try await ReadingCloudLookup.run(operation, bind: { complete in
-            operation.recordWasChangedBlock = { @Sendable _, _ in occupied.withLock { $0 = true } }
-            operation.recordWithIDWasDeletedBlock = { @Sendable _, _ in occupied.withLock { $0 = true } }
-            operation.recordZoneFetchResultBlock = { @Sendable found, result in
-                guard found == expectedZone else { return }
-                complete(result.map { !occupied.withLock { $0 } && !$0.moreComing })
-            }
-            operation.fetchRecordZoneChangesResultBlock = { @Sendable result in
-                if case .failure(let error) = result, (error as? CKError)?.code != .partialFailure {
-                    complete(.failure(error))
+        return try await ReadingCloudLookup.run(
+            operation,
+            bind: { complete in
+                operation.recordWasChangedBlock = { @Sendable _, _ in occupied.withLock { $0 = true } }
+                operation.recordWithIDWasDeletedBlock = { @Sendable _, _ in occupied.withLock { $0 = true } }
+                operation.recordZoneFetchResultBlock = { @Sendable found, result in
+                    guard found == expectedZone else { return }
+                    complete(result.map { !occupied.withLock { $0 } && !$0.moreComing })
                 }
-            }
-        }, submit: { database.add(operation) })
+                operation.fetchRecordZoneChangesResultBlock = { @Sendable result in
+                    if case .failure(let error) = result, (error as? CKError)?.code != .partialFailure {
+                        complete(.failure(error))
+                    }
+                }
+            }, submit: { database.add(operation) })
     }
 
     private func conditionallyCreateInitialization(_ proposal: ReadingCloudInitialization.Control) async throws
-        -> ReadingCloudInitialization.Creation {
+        -> ReadingCloudInitialization.Creation
+    {
         let record = proposal.ckRecord(in: zone)
         do {
             let saved = try await conditionallySaveInitialization(record)
@@ -568,7 +612,8 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
     }
 
     private func publishFirstReady(_ expected: ReadingCloudInitialization.Control, engine: CKSyncEngine) async throws
-        -> ReadingCloudInitialization.Control {
+        -> ReadingCloudInitialization.Control
+    {
         let id = CKRecord.ID(recordName: ReadingCloudInitialization.recordName, zoneID: zone)
         try checkActive(engine)
         let original = try await fetchRecord(id)
@@ -578,8 +623,7 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
         if current.phase == .ready { return current }
         let update = try ReadingCloudInitialization.readyUpdate(original, expected: expected, zone: zone)
         let saved: CKRecord
-        do { saved = try await conditionallySaveInitialization(update) }
-        catch {
+        do { saved = try await conditionallySaveInitialization(update) } catch {
             // A collision or lost reply can never authorize overwriting a
             // different owner. At most one point read, no unconditional retry.
             try checkActive(engine)
@@ -598,24 +642,30 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
         let operation = CKModifyRecordsOperation(recordsToSave: [record], recordIDsToDelete: nil)
         operation.savePolicy = .ifServerRecordUnchanged
         operation.isAtomic = true
-        return try await ReadingCloudLookup.run(operation, bind: { complete in
-            operation.perRecordSaveBlock = { @Sendable found, result in
-                if found == id { complete(result) }
-            }
-            operation.modifyRecordsResultBlock = { @Sendable result in
-                if case .failure(let error) = result, (error as? CKError)?.code != .partialFailure {
-                    complete(.failure(error))
+        return try await ReadingCloudLookup.run(
+            operation,
+            bind: { complete in
+                operation.perRecordSaveBlock = { @Sendable found, result in
+                    if found == id { complete(result) }
                 }
-            }
-        }, submit: { database.add(operation) })
+                operation.modifyRecordsResultBlock = { @Sendable result in
+                    if case .failure(let error) = result, (error as? CKError)?.code != .partialFailure {
+                        complete(.failure(error))
+                    }
+                }
+            }, submit: { database.add(operation) })
     }
 
-    func nextFetchChangesOptions(_ context: CKSyncEngine.FetchChangesContext, syncEngine: CKSyncEngine) async -> CKSyncEngine.FetchChangesOptions {
+    func nextFetchChangesOptions(_ context: CKSyncEngine.FetchChangesContext, syncEngine: CKSyncEngine) async
+        -> CKSyncEngine.FetchChangesOptions
+    {
         Self.scopeFetch(context.options, zone: zone, allowed: applies(syncEngine))
     }
 
-    static func scopeFetch(_ options: CKSyncEngine.FetchChangesOptions, zone: CKRecordZone.ID,
-                           allowed: Bool) -> CKSyncEngine.FetchChangesOptions {
+    static func scopeFetch(
+        _ options: CKSyncEngine.FetchChangesOptions, zone: CKRecordZone.ID,
+        allowed: Bool
+    ) -> CKSyncEngine.FetchChangesOptions {
         var value = options
         let wanted = allowed && options.scope.contains(zone)
         value.scope = .zoneIDs(wanted ? [zone] : [])
@@ -645,8 +695,7 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
                     journal.retire()
                 }
             case .didFetchRecordZoneChanges(let event) where event.zoneID == zone:
-                if joiningControl != nil { joiningZoneFinished = event.error == nil }
-                else { ownZoneFetchSucceeded = event.error == nil }
+                if joiningControl != nil { joiningZoneFinished = event.error == nil } else { ownZoneFetchSucceeded = event.error == nil }
                 if event.error?.code == .zoneNotFound { ownZoneMissingDuringFetch = true }
             case .didFetchChanges:
                 initialSignInAllowed = false
@@ -654,8 +703,7 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
                 initialSignInAllowed = false
             case .stateUpdate(let update):
                 let bytes = try JSONEncoder().encode(update.stateSerialization)
-                if joiningControl != nil { joiningCheckpoint = bytes }
-                else { try await journal.persistCheckpoint(bytes) }
+                if joiningControl != nil { joiningCheckpoint = bytes } else { try await journal.persistCheckpoint(bytes) }
             case .fetchedRecordZoneChanges(let event):
                 let ownRecords = event.modifications.map(\.record).filter { $0.recordID.zoneID == zone }
                 let ownDeletions = event.deletions.filter { $0.recordID.zoneID == zone }
@@ -670,7 +718,8 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
                     }
                     return false
                 }
-                let ownDeletes = ownDeletions
+                let ownDeletes =
+                    ownDeletions
                     .map { CloudInboxRows.Deletion(type: $0.recordType, name: $0.recordID.recordName) }
                 if !businessRecords.isEmpty || !ownDeletes.isEmpty {
                     if joiningControl != nil { joiningCheckpoint = nil }
@@ -709,8 +758,10 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
         try await applyCapturedPage(captured, deletions: deletions, engine: engine)
     }
 
-    private func applyCapturedPage(_ records: [CloudInboxRows.Record], deletions: [CloudInboxRows.Deletion],
-                                   engine: CKSyncEngine) async throws {
+    private func applyCapturedPage(
+        _ records: [CloudInboxRows.Record], deletions: [CloudInboxRows.Deletion],
+        engine: CKSyncEngine
+    ) async throws {
         try checkActive(engine)
         if let joiningControl {
             try await journal.stageJoiningPage(joiningControl, records: records, deletions: deletions)
@@ -726,7 +777,9 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
         }
     }
 
-    func nextRecordZoneChangeBatch(_ context: CKSyncEngine.SendChangesContext, syncEngine: CKSyncEngine) async -> CKSyncEngine.RecordZoneChangeBatch? {
+    func nextRecordZoneChangeBatch(_ context: CKSyncEngine.SendChangesContext, syncEngine: CKSyncEngine) async -> CKSyncEngine
+        .RecordZoneChangeBatch?
+    {
         guard applies(syncEngine) else { return nil }
         do {
             let durable = try await journal.pendingInOwnZone()
@@ -754,20 +807,41 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
     }
 
     private func prepare(_ item: CloudCallbackJournal.Pending, id: CKRecord.ID) async throws -> Offered? {
-        let attempt: CloudTransportRows.Attempt, payload: String?, fields: Data?, logical: String?, device: String?, mark: String?, attachment: Data?
+        let attempt: CloudTransportRows.Attempt, payload: String?, fields: Data?, logical: String?, device: String?, mark: String?,
+            attachment: Data?
         if let family = FixedValueCloudRows.Family(rawValue: item.key.type),
-           let value = try await journal.prepareFixedValueChange(family, id: item.businessID) {
-            attempt = value.attempt; payload = value.payload; fields = value.systemFields
-            logical = value.logical; device = value.device; mark = nil; attachment = value.attachment
+            let value = try await journal.prepareFixedValueChange(family, id: item.businessID)
+        {
+            attempt = value.attempt
+            payload = value.payload
+            fields = value.systemFields
+            logical = value.logical
+            device = value.device
+            mark = nil
+            attachment = value.attachment
         } else if let type = ReadingHistoryTransport.RecordType(rawValue: item.key.type),
-                  let value = try await journal.prepareHistoryChange(type: type, id: item.businessID) {
-            attempt = value.attempt; payload = value.payload; fields = value.systemFields
-            logical = value.logical; device = nil; mark = nil; attachment = nil
+            let value = try await journal.prepareHistoryChange(type: type, id: item.businessID)
+        {
+            attempt = value.attempt
+            payload = value.payload
+            fields = value.systemFields
+            logical = value.logical
+            device = nil
+            mark = nil
+            attachment = nil
         } else if let family = CausalCloudRows.Family(rawValue: item.key.type),
-                  let value = try await journal.prepareCausalChange(family, id: item.businessID) {
-            attempt = value.attempt; payload = value.material?.payload; fields = value.systemFields
-            logical = value.material?.book; device = value.material?.device; mark = value.material?.mark; attachment = nil
-        } else { return nil }
+            let value = try await journal.prepareCausalChange(family, id: item.businessID)
+        {
+            attempt = value.attempt
+            payload = value.material?.payload
+            fields = value.systemFields
+            logical = value.material?.book
+            device = value.material?.device
+            mark = value.material?.mark
+            attachment = nil
+        } else {
+            return nil
+        }
         guard attempt.key == item.key, item.isSave == (payload != nil) else { return nil }
         if let previous = offered[id] {
             // Never replace an in-flight offer with a different generation.
@@ -775,8 +849,7 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
         }
         guard let payload else { return .init(attempt: attempt, record: nil, asset: nil) }
         let record: CKRecord
-        do { record = try Self.restoreRecord(id: id, type: item.key.type, fields: fields) }
-        catch {
+        do { record = try Self.restoreRecord(id: id, type: item.key.type, fields: fields) } catch {
             try await journal.requireMissingSaveVerification(attempt)
             return nil
         }
@@ -789,11 +862,12 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
         if let attachment {
             guard attachment.count <= Self.attachmentLimit else { return nil }
             let url = staging.appending(path: UUID().uuidString)
-            do { try attachment.write(to: url, options: .atomic) }
-            catch { return nil }
+            do { try attachment.write(to: url, options: .atomic) } catch { return nil }
             record["attachment"] = CKAsset(fileURL: url)
             file = url
-        } else { record["attachment"] = nil }
+        } else {
+            record["attachment"] = nil
+        }
         return .init(attempt: attempt, record: record, asset: file)
     }
 
@@ -802,13 +876,14 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
         var completed = Set<CKRecord.ID>()
         for record in event.savedRecords where record.recordID.zoneID == zone {
             guard let entry = offered[record.recordID], entry.attempt.key.type == record.recordType,
-                  let original = entry.record,
-                  case .save(let digest) = entry.attempt.intent,
-                  let payload = record["payload"] as? String, DataIdentity.sha(Data(payload.utf8)) == digest,
-                  record["businessID"] as? String == entry.attempt.businessID,
-                  record["logical"] as? String == original["logical"] as? String,
-                  record["mark"] as? String == original["mark"] as? String,
-                  record["device"] as? String == original["device"] as? String else { continue }
+                let original = entry.record,
+                case .save(let digest) = entry.attempt.intent,
+                let payload = record["payload"] as? String, DataIdentity.sha(Data(payload.utf8)) == digest,
+                record["businessID"] as? String == entry.attempt.businessID,
+                record["logical"] as? String == original["logical"] as? String,
+                record["mark"] as? String == original["mark"] as? String,
+                record["device"] as? String == original["device"] as? String
+            else { continue }
             results.append(.init(attempt: entry.attempt, systemFields: Self.systemFields(record)))
             completed.insert(record.recordID)
         }
@@ -828,8 +903,9 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
         for failure in event.failedRecordSaves where failure.record.recordID.zoneID == zone {
             let id = failure.record.recordID
             guard let entry = offered[id], entry.attempt.key.type == failure.record.recordType,
-                  case .save(let digest) = entry.attempt.intent, let payload = failure.record["payload"] as? String,
-                  DataIdentity.sha(Data(payload.utf8)) == digest else { continue }
+                case .save(let digest) = entry.attempt.intent, let payload = failure.record["payload"] as? String,
+                DataIdentity.sha(Data(payload.utf8)) == digest
+            else { continue }
             switch failure.error.code {
             case .unknownItem:
                 try await journal.requireMissingSaveVerification(entry.attempt)
@@ -901,20 +977,20 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
     }
 
     nonisolated static func captureOffMain(_ records: [CKRecord]) async throws -> [CloudInboxRows.Record] {
-        try await Task.detached {
+        try await Task.detached(executorPreference: BlockingWork.background, priority: .utility) {
             var pageRemaining = attachmentLimit * 2
             return try records.map { record in
                 // CKAsset URLs are temporary. Capture bytes before returning
                 // from the delegate, outside the writer, with a record cap.
                 var remaining = attachmentLimit
-                let assets = record.allKeys().sorted().flatMap { field -> [(String,CKAsset)] in
-                    if let asset = record[field] as? CKAsset { return [(field,asset)] }
+                let assets = record.allKeys().sorted().flatMap { field -> [(String, CKAsset)] in
+                    if let asset = record[field] as? CKAsset { return [(field, asset)] }
                     if let list = record[field] as? [CKAsset] {
-                        return list.enumerated().map { ("\(field)[\($0.offset)]",$0.element) }
+                        return list.enumerated().map { ("\(field)[\($0.offset)]", $0.element) }
                     }
                     return []
                 }.map { field, asset -> CloudInboxRows.Asset in
-                    let limit = min(remaining,pageRemaining)
+                    let limit = min(remaining, pageRemaining)
                     guard limit > 0, let url = asset.fileURL, let handle = try? FileHandle(forReadingFrom: url) else {
                         return .init(field: field, bytes: nil)
                     }
@@ -927,9 +1003,14 @@ final class ReadingSyncEngineAdapter: CKSyncEngineDelegate, ReadingCloudTranspor
                     return .init(field: field, bytes: bytes)
                 }
                 let archived = try? NSKeyedArchiver.archivedData(withRootObject: record, requiringSecureCoding: true)
-                let raw = try archived ?? JSONEncoder().encode(["type": record.recordType, "name": record.recordID.recordName,
-                    "payloadPrefix": String((record["payload"] as? String ?? "").prefix(4096))])
-                return CloudInboxRows.Record(type: record.recordType, name: record.recordID.recordName,
+                let raw =
+                    try archived
+                    ?? JSONEncoder().encode([
+                        "type": record.recordType, "name": record.recordID.recordName,
+                        "payloadPrefix": String((record["payload"] as? String ?? "").prefix(4096)),
+                    ])
+                return CloudInboxRows.Record(
+                    type: record.recordType, name: record.recordID.recordName,
                     id: record["businessID"] as? String, logical: record["logical"] as? String,
                     device: record["device"] as? String, mark: record["mark"] as? String, payload: record["payload"] as? String,
                     systemFields: systemFields(record), archive: raw, archiveComplete: archived != nil, assets: assets)

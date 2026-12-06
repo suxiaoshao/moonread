@@ -1,6 +1,6 @@
-import MoonreadDesign
-import MoonreadDataTypes
 import MoonreadCoreBindings
+import MoonreadDataTypes
+import MoonreadDesign
 import SwiftUI
 import UIKit
 
@@ -24,11 +24,14 @@ struct ReaderTaskContent: View {
     @ViewBuilder private var taskContent: some View {
         switch visit?.route {
         case .ai(let context) where host.aiAvailable:
-            host.aiPage(.init(context: context, selected: $aiConversationID, close: closeTask,
-                              openingIsActive: openingIsActive, isOpenBook: { entry in
-                if let sha = session.book?.readingKey.formalSHA256 { return entry.readingKey == sha }
-                return session.readingID.map { entry.bookId == $0 } ?? false
-            }))
+            host.aiPage(
+                .init(
+                    context: context, selected: $aiConversationID, close: closeTask,
+                    openingIsActive: openingIsActive,
+                    isOpenBook: { entry in
+                        if let sha = session.book?.readingKey.formalSHA256 { return entry.readingKey == sha }
+                        return session.readingID.map { entry.bookId == $0 } ?? false
+                    }))
         case .note(let model), .library(.note(_, let model)):
             NoteEditor(model: model, close: closeTask)
         case .annotations(_, .some(let model)):
@@ -40,17 +43,24 @@ struct ReaderTaskContent: View {
         case .chapter(let editor):
             if case let .chapter(draft) = editor.payload, let id = session.readingID {
                 NavigationStack {
-                    ChapterEditor(bookID: id, draft: draft, service: session.service) { await session.refreshOutline(); closeTask() }
-                        .toolbar { ToolbarItem(placement: .topBarLeading) {
+                    ChapterEditor(bookID: id, draft: draft, service: session.service) {
+                        await session.refreshOutline()
+                        closeTask()
+                    }
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
                             SystemToolbarButton("取消", role: .cancel, action: closeTask)
-                        } }
+                        }
+                    }
                 }
             }
         case .library:
-            ReaderLibrarySheet(model: tools, session: session, navigate: { navigate($0, $1, $2, nil) },
+            ReaderLibrarySheet(
+                model: tools, session: session, navigate: { navigate($0, $1, $2, nil) },
                 edit: edit, close: closeTask, editing: toolSession.libraryEditing,
-                locatingInChapters: locatingInChapters, editorClosed: editorClosed)
-                .disabled(session.navigating)
+                locatingInChapters: locatingInChapters, editorClosed: editorClosed
+            )
+            .disabled(session.navigating)
         default:
             EmptyView()
         }

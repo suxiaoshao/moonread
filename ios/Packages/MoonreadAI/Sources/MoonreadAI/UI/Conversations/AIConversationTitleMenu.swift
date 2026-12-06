@@ -24,7 +24,9 @@ struct AIConversationTitleMenu: ViewModifier {
             if !ai.conversations.isEmpty {
                 Divider()
                 ForEach(ai.conversations) { value in
-                    Button { select(value.id) } label: {
+                    Button {
+                        select(value.id)
+                    } label: {
                         if value.id == currentID { Label(value.title, systemImage: "checkmark") } else { Text(value.title) }
                     }
                 }

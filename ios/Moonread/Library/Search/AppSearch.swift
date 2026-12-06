@@ -1,12 +1,12 @@
+import Combine
 import MoonreadAI
+import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDataTypes
+import MoonreadDesign
 import MoonreadLibrary
 import MoonreadSearchText
-import MoonreadData
-import MoonreadDesign
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import SwiftUI
-import Combine
 
 enum AppTab: Hashable { case library, conversations, statistics, settings, search }
 
@@ -22,7 +22,9 @@ struct AppSearchActivation: ViewModifier {
 /// a contextual search attaches it to its own page and is left with Back.
 struct AppSearchField: ViewModifier {
     @Environment(AIHost.self) private var ai
-    private var searchPrompt: Text { search.configuration.booksOnly ? Text("搜索小说：书名或作者") : ai.availability.isAvailable ? Text("书名、作者、文件夹或对话") : Text("书名、作者或文件夹") }
+    private var searchPrompt: Text {
+        search.configuration.booksOnly ? Text("搜索小说：书名或作者") : ai.availability.isAvailable ? Text("书名、作者、文件夹或对话") : Text("书名、作者或文件夹")
+    }
     let model: LibraryModel
     let search: AppSearch
     var quickEntry = false
@@ -31,13 +33,15 @@ struct AppSearchField: ViewModifier {
         let text = Binding(get: { search.query }, set: { search.query = $0 })
         return Group {
             if quickEntry {
-                content.searchable(text: text,
-                                   isPresented: Binding(get: { model.shell.searchPresented }, set: { model.shell.setSearchPresented($0) }),
-                                   prompt: searchPrompt)
+                content.searchable(
+                    text: text,
+                    isPresented: Binding(get: { model.shell.searchPresented }, set: { model.shell.setSearchPresented($0) }),
+                    prompt: searchPrompt)
             } else {
                 // A contextual search retains its condition tree while editing text.
-                content.searchable(text: text, placement: .navigationBarDrawer(displayMode: .always),
-                                   prompt: searchPrompt)
+                content.searchable(
+                    text: text, placement: .navigationBarDrawer(displayMode: .always),
+                    prompt: searchPrompt)
             }
         }
         .onChange(of: search.keyboardDismissals) { _, _ in focused = false }
@@ -48,8 +52,7 @@ struct AppSearchField: ViewModifier {
 
 private struct AppSearchToolbarVisibility: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) { content.searchPresentationToolbarBehavior(.avoidHidingContent) }
-        else { content }
+        if #available(iOS 26.0, *) { content.searchPresentationToolbarBehavior(.avoidHidingContent) } else { content }
     }
 }
 
@@ -66,12 +69,14 @@ struct AppSearchPage: View {
     private let allowsSaving: Bool
     @State private var search: AppSearch
     init(model: LibraryModel, scope: AppSearchScope, host: LibraryBrowsingHost = .main) {
-        self.model = model; self.host = host
+        self.model = model
+        self.host = host
         allowsSaving = false
         _search = State(initialValue: AppSearch(seeds: scope.seeds))
     }
     init(model: LibraryModel, configuration: BookSearchConfiguration, host: LibraryBrowsingHost) {
-        self.model = model; self.host = host
+        self.model = model
+        self.host = host
         allowsSaving = true
         _search = State(initialValue: AppSearch(configuration: configuration))
     }
@@ -116,20 +121,25 @@ struct AppSearchView: View {
             openAuthor: { host.navigate(.author($0), in: model) },
             openConversation: { host.navigate(.conversation($0.id, anchor: $0.anchor), in: model) },
             openSavedFilter: { id in
-                if host.push != nil { host.navigate(.savedFilter(id), in: model) }
-                else { model.shell.openNewSavedFilter(id, replacing: savedFilter?.id) }
+                if host.push != nil {
+                    host.navigate(.savedFilter(id), in: model)
+                } else {
+                    model.shell.openNewSavedFilter(id, replacing: savedFilter?.id)
+                }
             }
         ) { sections, matches, beforeOpen in
-            HostedLibraryCollection(model: model, host: host, sections: sections, matches: matches,
-                                    accessibilityID: "appSearchResults", isSearch: true, hasSearchDrawer: savedFilter == nil,
-                                    beforeOpen: beforeOpen)
+            HostedLibraryCollection(
+                model: model, host: host, sections: sections, matches: matches,
+                accessibilityID: "appSearchResults", isSearch: true, hasSearchDrawer: savedFilter == nil,
+                beforeOpen: beforeOpen)
         } filterEditor: { draft in
             BookSearchEditor(search: search, model: model, draft: draft, savedConfiguration: savedFilter?.configuration)
         }
     }
 
     private func observe(_ results: AppSearchResults, key: SearchKey, hasCriteria: Bool) async {
-        let spec = LibraryQueryRules.SearchSpec(profile: .library, query: key.term, configuration: key.configuration, virtualShelf: key.virtualShelf)
+        let spec = LibraryQueryRules.SearchSpec(
+            profile: .library, query: key.term, configuration: key.configuration, virtualShelf: key.virtualShelf)
         await results.observeLibrary(key, service: model.service, hasCriteria: hasCriteria) {
             guard !spec.booksOnly, key.aiAvailable, !key.term.isEmpty, let runtime = ai.activate() else { return [] }
             return try await runtime.searchConversations(key.term)
@@ -139,20 +149,24 @@ struct AppSearchView: View {
 
 extension AppSearchResults {
     convenience init(service: AppDataService = .shared) {
-        self.init(observeAccount: { MainActorNotifications.observe(.readingContinuationInvalidated, object: service, using: $0) },
-                  describeError: { ReaderMessages.error($0) })
+        self.init(
+            observeAccount: { MainActorNotifications.observe(.readingContinuationInvalidated, object: service, using: $0) },
+            describeError: { ReaderMessages.error($0) })
     }
 
-    func observeLibrary(_ key: SearchKey, service: AppDataService, hasCriteria: Bool = true,
-                        conversations: () async throws -> [AIConversationSearchHit] = { [] }) async {
-        let spec = LibraryQueryRules.SearchSpec(profile: .library, query: key.term,
-                                                configuration: key.configuration, virtualShelf: key.virtualShelf)
+    func observeLibrary(
+        _ key: SearchKey, service: AppDataService, hasCriteria: Bool = true,
+        conversations: () async throws -> [AIConversationSearchHit] = { [] }
+    ) async {
+        let spec = LibraryQueryRules.SearchSpec(
+            profile: .library, query: key.term,
+            configuration: key.configuration, virtualShelf: key.virtualShelf)
         await observe(key, hasCriteria: hasCriteria) {
             try await Task.sleep(for: .milliseconds(120))
-            try await AppDataService.libraryTestLatency()
-            return try await service.searchInvalidations(spec)
+            try await service.libraryTestLatency()
+            return try await service.scopedReads.searchInvalidations(spec)
         } search: {
-            try await service.searchLibrary(query: key.term, configuration: key.configuration, virtualShelf: key.virtualShelf)
+            try await service.scopedReads.searchLibrary(query: key.term, configuration: key.configuration, virtualShelf: key.virtualShelf)
         } conversations: {
             try await conversations()
         }

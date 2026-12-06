@@ -1,12 +1,13 @@
-import MoonreadDesign
+import MoonreadCoreBindings
 import MoonreadData
 import MoonreadDataTypes
-import MoonreadCoreBindings
+import MoonreadDesign
 import SwiftUI
 
-public typealias AIProposalNoteEditor = @MainActor (
-    AnnotationEdit, AIAnnotationCommitHooks, @escaping @MainActor () -> Void
-) -> AnyView
+public typealias AIProposalNoteEditor =
+    @MainActor (
+        AnnotationEdit, AIAnnotationCommitHooks, @escaping @MainActor () -> Void
+    ) -> AnyView
 
 /// Canonical history is always visible. Editable reviews are fresh, view-lifetime values.
 struct AIResultCard: View {
@@ -28,17 +29,28 @@ struct AIResultCard: View {
             Group {
                 switch result.body {
                 case .metadata:
-                    Button { metadataSheet = true } label: { metadataSummary }
-                        .buttonStyle(AIResultButtonStyle()).disabled(saving)
+                    Button {
+                        metadataSheet = true
+                    } label: {
+                        metadataSummary
+                    }
+                    .buttonStyle(AIResultButtonStyle()).disabled(saving)
                 case .cover, .findCover:
-                    Button { coverSheet = true } label: { coverSummary }
-                        .buttonStyle(AIResultButtonStyle()).disabled(saving)
+                    Button {
+                        coverSheet = true
+                    } label: {
+                        coverSummary
+                    }
+                    .buttonStyle(AIResultButtonStyle()).disabled(saving)
                 default:
                     VStack(alignment: .leading, spacing: LayoutTokens.control) {
                         switch result.body {
                         case .organization:
-                            if let review, case .organization(let organization) = review.body { organizationContent(organization) }
-                            else { Text("整理方案").font(.headline) }
+                            if let review, case .organization(let organization) = review.body {
+                                organizationContent(organization)
+                            } else {
+                                Text("整理方案").font(.headline)
+                            }
                         default: EmptyView()
                         }
                         AIResultFeedback(resultID: resultID)
@@ -49,7 +61,9 @@ struct AIResultCard: View {
             .accessibilityIdentifier("aiResult-\(resultID)")
             .task(id: resultID) {
                 await ai.proposals.openResult(result)
-                if let shelves = try? await ai.readingAccess.shelves() { shelfNames = Dictionary(uniqueKeysWithValues: shelves.map { ($0.id, $0.name) }) }
+                if let shelves = try? await ai.readingAccess.shelves() {
+                    shelfNames = Dictionary(uniqueKeysWithValues: shelves.map { ($0.id, $0.name) })
+                }
             }
             .onDisappear { if !metadataSheet && !coverSheet { ai.proposals.closeResult(resultID) } }
             .sheet(isPresented: $metadataSheet) { AIMetadataResultReview(result: result).themeScope(theme) }
@@ -57,14 +71,22 @@ struct AIResultCard: View {
                 NavigationStack {
                     ScrollView {
                         VStack(alignment: .leading, spacing: LayoutTokens.control) {
-                            if let review, case .cover(let cover) = review.body { coverContent(cover) }
-                            else if ai.proposals.lastErrors[resultID] == nil { ProgressView().frame(maxWidth: .infinity) }
+                            if let review, case .cover(let cover) = review.body {
+                                coverContent(cover)
+                            } else if ai.proposals.lastErrors[resultID] == nil {
+                                ProgressView().frame(maxWidth: .infinity)
+                            }
                             AIResultFeedback(resultID: resultID)
                         }.padding([.horizontal, .top], LayoutTokens.content).padding(.bottom)
                     }.themedPage().navigationTitle("选择封面").navigationBarTitleDisplayMode(.inline)
                         // Like the metadata review, the sheet owns its review: the card's copy can be closed while it is up.
                         .task { if review == nil { await ai.proposals.openResult(result) } }
-                        .toolbar { ToolbarItem(placement: .topBarTrailing) { SystemToolbarButton("关闭", role: .close) { coverSheet = false }.accessibilityIdentifier("closeAICoverSelection") } }
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                SystemToolbarButton("关闭", role: .close) { coverSheet = false }.accessibilityIdentifier(
+                                    "closeAICoverSelection")
+                            }
+                        }
                         .sheet(item: $imagePreview) { candidate in coverPreview(candidate) }
                 }.themeScope(theme)
             }
@@ -75,16 +97,21 @@ struct AIResultCard: View {
         return value
     }
     private func coverPreview(_ candidate: AICoverCandidate) -> some View {
-        AICoverPreview(item: coverItem(candidate), bookTitle: coverBook?.title ?? String(localized: "封面"), currentCover: ai.proposals.liveMetadata[resultID]?.cover,
+        AICoverPreview(
+            item: coverItem(candidate), bookTitle: coverBook?.title ?? String(localized: "封面"),
+            currentCover: ai.proposals.liveMetadata[resultID]?.cover,
             contentSHA256: coverBook?.contentSHA256, author: ai.proposals.liveMetadata[resultID]?.author,
             useAsReference: { Task { try? await ai.proposals.useImage(result, attachmentRef: candidate.id) } },
-            setCover: { await ai.proposals.setCover(resultID, attachmentRef: candidate.id) }).themeScope(theme)
+            setCover: { await ai.proposals.setCover(resultID, attachmentRef: candidate.id) }
+        ).themeScope(theme)
     }
     private var metadataSummary: some View {
         VStack(alignment: .leading, spacing: LayoutTokens.control) {
             HStack {
                 Label("资料建议", systemImage: "sparkles").font(.headline)
-                if let review, case .metadata(let metadata) = review.body { Text("\(ai.proposals.metadataChangeCount(resultID, metadata)) 项更改").font(.caption) }
+                if let review, case .metadata(let metadata) = review.body {
+                    Text("\(ai.proposals.metadataChangeCount(resultID, metadata)) 项更改").font(.caption)
+                }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.caption)
             }
@@ -96,7 +123,9 @@ struct AIResultCard: View {
                     if field.kind == .tags {
                         let current = Set(ai.proposals.metadataCurrent(resultID, field: field).split(separator: "\n").map(String.init))
                         let offered = Set(field.draft.split(separator: "\n").map(String.init))
-                        let delta = offered.subtracting(current).sorted().map { "+" + $0 } + (field.tagsMode == .replace ? current.subtracting(offered).sorted().map { "−" + $0 } : [])
+                        let delta =
+                            offered.subtracting(current).sorted().map { "+" + $0 }
+                            + (field.tagsMode == .replace ? current.subtracting(offered).sorted().map { "−" + $0 } : [])
                         (Text("标签  ") + Text(verbatim: delta.joined(separator: "  "))).font(.subheadline)
                     } else {
                         (Text(field.kind.label) + Text(verbatim: "  " + field.draft)).font(.subheadline).lineLimit(3)
@@ -105,7 +134,11 @@ struct AIResultCard: View {
             }
             AIResultFeedback(resultID: resultID)
             ThemedDivider()
-            HStack { Text("查看并应用"); Spacer(); Image(systemName: "chevron.right") }.font(.subheadline.weight(.semibold)).foregroundStyle(Color(uiColor: theme.accent))
+            HStack {
+                Text("查看并应用")
+                Spacer()
+                Image(systemName: "chevron.right")
+            }.font(.subheadline.weight(.semibold)).foregroundStyle(Color(uiColor: theme.accent))
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
     private var coverSummary: some View {
@@ -121,7 +154,11 @@ struct AIResultCard: View {
             }
             AIResultFeedback(resultID: resultID)
             ThemedDivider()
-            HStack { Text("选择封面"); Spacer(); Image(systemName: "chevron.right") }.font(.subheadline.weight(.semibold)).foregroundStyle(Color(uiColor: theme.accent))
+            HStack {
+                Text("选择封面")
+                Spacer()
+                Image(systemName: "chevron.right")
+            }.font(.subheadline.weight(.semibold)).foregroundStyle(Color(uiColor: theme.accent))
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
     private func coverContent(_ cover: AICoverReviewValue) -> some View {
@@ -136,8 +173,10 @@ struct AIResultCard: View {
     }
     private func coverItem(_ candidate: AICoverCandidate) -> AICoverCandidateItem {
         let owner = result.sessionID
-        return .init(id: candidate.id, size: CGSize(width: candidate.width, height: candidate.height), source: candidate.origin.caption,
-                     sourceURL: candidate.source.flatMap { URL(string: $0.url) }) { pixels in
+        return .init(
+            id: candidate.id, size: CGSize(width: candidate.width, height: candidate.height), source: candidate.origin.caption,
+            sourceURL: candidate.source.flatMap { URL(string: $0.url) }
+        ) { pixels in
             guard let data = try? await AIImageStore.shared.read(owner: owner, ref: candidate.id) else { return nil }
             return AIImageThumbnail.make(data, pixels: pixels)
         }
@@ -150,31 +189,52 @@ struct AIResultCard: View {
         VStack(alignment: .leading, spacing: LayoutTokens.control) {
             Text("整理方案").font(.headline)
             Text(verbatim: locationLabel(organization.scopeLocation))
-            Picker("显示", selection: $fullTree) { Text("变更").tag(false); Text("全部").tag(true) }
-                .pickerStyle(.segmented).accessibilityIdentifier("aiOrganizationMode")
+            Picker("显示", selection: $fullTree) {
+                Text("变更").tag(false)
+                Text("全部").tag(true)
+            }
+            .pickerStyle(.segmented).accessibilityIdentifier("aiOrganizationMode")
             if fullTree {
                 ForEach(organization.targetTree) { item in
-                    HStack { Image(systemName: item.directory ? "folder" : "doc.text"); Text(verbatim: locationLabel(organization.displayLocation(item.parentRef)) + "/" + item.name) }.font(.subheadline)
+                    HStack {
+                        Image(systemName: item.directory ? "folder" : "doc.text")
+                        Text(verbatim: locationLabel(organization.displayLocation(item.parentRef)) + "/" + item.name)
+                    }.font(.subheadline)
                 }
             }
             ForEach(organization.nodes) { node in
                 VStack(alignment: .leading, spacing: LayoutTokens.compact) {
                     Text(verbatim: locationLabel(node.originalLocation)).font(.caption)
                     Text(verbatim: locationLabel(organization.displayLocation(node.parentRef)) + "/" + node.name).font(.caption)
-                    TextField("名称", text: Binding(get: { node.name }, set: { ai.proposals.editOrganization(resultID, node: node.id, name: $0) }))
-                    Toggle("包含", isOn: Binding(get: { node.included }, set: { ai.proposals.editOrganization(resultID, node: node.id, included: $0) }))
+                    TextField(
+                        "名称", text: Binding(get: { node.name }, set: { ai.proposals.editOrganization(resultID, node: node.id, name: $0) }))
+                    Toggle(
+                        "包含",
+                        isOn: Binding(get: { node.included }, set: { ai.proposals.editOrganization(resultID, node: node.id, included: $0) })
+                    )
                     if let stage = node.result?.stage { Text(stage.label).font(.caption) }
-                    if let conflict = node.conflict { Text(conflict.label).font(.caption).foregroundStyle(Color(uiColor: theme.destructive)) }
+                    if let conflict = node.conflict {
+                        Text(conflict.label).font(.caption).foregroundStyle(Color(uiColor: theme.destructive))
+                    }
                 }.accessibilityIdentifier("aiOrganization-\(resultID)-\(node.id)")
                     .disabled(saving || node.result?.stage != nil && node.result?.stage != .notMoved)
             }
-            let eligible = Set(organization.nodes.filter { $0.included && $0.conflict == nil && ($0.result?.stage == nil || $0.result?.stage == .notMoved) }.map(\.id))
-            Button("执行剩余 \(eligible.count) 项") { confirmedNodes = eligible; confirmOrganization = true }
-                .disabled(eligible.isEmpty || saving).accessibilityIdentifier("executeOrganization-\(resultID)")
-                .alert(String(localized: "执行剩余 \(confirmedNodes.count) 项"), isPresented: $confirmOrganization) {
-                    Button("执行") { let ids = confirmedNodes; Task { await ai.proposals.executeOrganization(resultID, confirmedIDs: ids) } }
-                    Button("取消", role: .cancel) {}
+            let eligible = Set(
+                organization.nodes.filter {
+                    $0.included && $0.conflict == nil && ($0.result?.stage == nil || $0.result?.stage == .notMoved)
+                }.map(\.id))
+            Button("执行剩余 \(eligible.count) 项") {
+                confirmedNodes = eligible
+                confirmOrganization = true
+            }
+            .disabled(eligible.isEmpty || saving).accessibilityIdentifier("executeOrganization-\(resultID)")
+            .alert(String(localized: "执行剩余 \(confirmedNodes.count) 项"), isPresented: $confirmOrganization) {
+                Button("执行") {
+                    let ids = confirmedNodes
+                    Task { await ai.proposals.executeOrganization(resultID, confirmedIDs: ids) }
                 }
+                Button("取消", role: .cancel) {}
+            }
         }
     }
 }
@@ -184,15 +244,19 @@ struct AIResultButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.padding(LayoutTokens.content)
             .foregroundStyle(Color(uiColor: theme.ink))
-            .background(Color(uiColor: configuration.isPressed ? theme.selected : theme.raised), in: .rect(cornerRadius: LayoutTokens.inputRadius))
+            .background(
+                Color(uiColor: configuration.isPressed ? theme.selected : theme.raised), in: .rect(cornerRadius: LayoutTokens.inputRadius)
+            )
             .overlay { RoundedRectangle(cornerRadius: LayoutTokens.inputRadius).strokeBorder(Color(uiColor: theme.border), lineWidth: 1) }
             .contentShape(.rect(cornerRadius: LayoutTokens.inputRadius))
     }
 }
 
 struct AIBookFilterCard: View {
-    init(suggestion: AIBookFilterSuggestion, configuration: BookSearchConfiguration,
-                shelves: @escaping @MainActor () -> [LibraryShelf], open: @escaping () -> Void) {
+    init(
+        suggestion: AIBookFilterSuggestion, configuration: BookSearchConfiguration,
+        shelves: @escaping @MainActor () -> [LibraryShelf], open: @escaping () -> Void
+    ) {
         self.suggestion = suggestion
         self.configuration = configuration
         self.shelves = shelves
@@ -215,8 +279,7 @@ struct AIBookFilterCard: View {
                     if root.supportsQuickEditing(includingExcluded: false), !root.children.isEmpty {
                         ForEach(root.children) { node in
                             let condition = node.expression(shelfTitle: { $0 })
-                            if node.field == .status { Text("阅读状态 · \(condition)") }
-                            else { Text(verbatim: condition) }
+                            if node.field == .status { Text("阅读状态 · \(condition)") } else { Text(verbatim: condition) }
                         }
                     } else {
                         Text(verbatim: root.expression(shelfTitle: { $0 }))
@@ -225,8 +288,7 @@ struct AIBookFilterCard: View {
                 }.font(.subheadline)
                 if resolution.unavailable.isEmpty {
                     HStack {
-                        if resolution.choices.isEmpty { Text("查看搜索结果") }
-                        else { Text("选择书架") }
+                        if resolution.choices.isEmpty { Text("查看搜索结果") } else { Text("选择书架") }
                         Spacer()
                         Image(systemName: "chevron.forward").accessibilityHidden(true)
                     }.font(.subheadline.weight(.semibold)).foregroundStyle(Color(uiColor: theme.accent))
@@ -241,9 +303,11 @@ struct AIBookFilterCard: View {
 }
 
 public struct AIFilterShelfChoiceSheet: View {
-    public init(suggestion: AIBookFilterSuggestion, shelves: @escaping @MainActor () -> [LibraryShelf],
-                shelfLabel: @escaping @MainActor (LibraryShelf) -> AnyView,
-                open: @escaping (BookSearchConfiguration) -> Void) {
+    public init(
+        suggestion: AIBookFilterSuggestion, shelves: @escaping @MainActor () -> [LibraryShelf],
+        shelfLabel: @escaping @MainActor (LibraryShelf) -> AnyView,
+        open: @escaping (BookSearchConfiguration) -> Void
+    ) {
         self.suggestion = suggestion
         self.shelves = shelves
         self.shelfLabel = shelfLabel
@@ -267,7 +331,9 @@ public struct AIFilterShelfChoiceSheet: View {
                     Section(choice.name) {
                         ForEach(choice.candidates, id: \.id) { shelf in
                             let checked = selected[choice.id] == shelf.id
-                            Button { selected[choice.id] = shelf.id } label: {
+                            Button {
+                                selected[choice.id] = shelf.id
+                            } label: {
                                 HStack {
                                     shelfLabel(shelf)
                                     Spacer()

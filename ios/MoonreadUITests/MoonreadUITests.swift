@@ -2,858 +2,903 @@ import XCTest
 
 /// Small, isolated user paths. Rules and state-machine permutations live below UI.
 @MainActor final class MoonreadUITests: XCTestCase {
-  private let app = XCUIApplication()
-  private let sample = "月读 · 排版示例.txt"
-  override func setUp() {
-    continueAfterFailure = false
-    XCUIDevice.shared.orientation = .portrait
-  }
-  override func tearDown() {
-    if (testRun?.failureCount ?? 0) > 0 {
-      let hierarchy = XCTAttachment(string: app.debugDescription)
-      hierarchy.name = "Failure UI hierarchy"
-      hierarchy.lifetime = .keepAlways
-      add(hierarchy)
-      let attachment = XCTAttachment(screenshot: app.screenshot())
-      attachment.lifetime = .keepAlways
-      add(attachment)
+    private let app = XCUIApplication()
+    private let sample = "月读 · 排版示例.txt"
+    override func setUp() {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
     }
-    app.terminate()
-  }
-  private func launch(_ extra: [String] = []) {
-    app.launchArguments =
-      [
-        "--ui-testing", "--ui-test-session", UUID().uuidString,
-        "--ui-test-smoke", "--ui-test-library-trash", "--disable-tips",
-        "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
-      ] + extra
-    app.launchEnvironment["MOONREAD_TEST_CREDENTIALS"] = "memory"
-    app.launch()
-  }
-  @discardableResult private func ready(_ element: XCUIElement, timeout: TimeInterval = 8, message: String = "")
-    -> XCUIElement
-  {
-    if !element.exists { XCTAssertTrue(element.waitForExistence(timeout: timeout), message) }
-    return element
-  }
-  private func element(_ id: String) -> XCUIElement {
-    app.descendants(matching: .any).matching(identifier: id).firstMatch
-  }
-  private func file(_ name: String) -> XCUIElement { app.buttons["library-file-" + name] }
-  private func shelf() {
-    ready(app.buttons["shelf-builtin"]).tap()
-    ready(file(sample))
-  }
-  private func menu(_ name: String) { ready(app.buttons[name + "的操作"]).tap() }
-  private func body() -> XCUIElement {
-    let query = app.textViews.matching(
-      NSPredicate(format: "identifier IN %@", ["scrollText", "pageText"]))
-    return ready(query.firstMatch)
-  }
-  private func readableBody() {
-    let text = body()
-    if text.label.hasPrefix("封面") {
-      text.swipeUp()
-      waitUntil { !self.body().label.hasPrefix("封面") }
+    override func tearDown() {
+        if (testRun?.failureCount ?? 0) > 0 {
+            let hierarchy = XCTAttachment(string: app.debugDescription)
+            hierarchy.name = "Failure UI hierarchy"
+            hierarchy.lifetime = .keepAlways
+            add(hierarchy)
+            let attachment = XCTAttachment(screenshot: app.screenshot())
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        app.terminate()
     }
-    XCTAssertFalse(body().label.isEmpty)
-  }
-  private func open(_ name: String? = nil) {
-    ready(file(name ?? sample)).tap()
-    readableBody()
-  }
-  private func controls() {
-    if !app.buttons["readingSettings"].exists { body().tap() }
-    ready(app.buttons["readingSettings"])
-  }
-  private func backFromReader() {
-    controls()
-    app.navigationBars.buttons.firstMatch.tap()
-  }
-  private func selectTab(_ title: String) {
-    let tab = ready(app.tabBars.buttons[title])
-    waitUntil { tab.isHittable }
-    // XCTest can choose a rounded tab's noninteractive corner after a reader pop.
-    // Tap its relative center once, then verify the actual selection.
-    tab.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-    waitUntil { tab.isSelected }
-  }
-  private func anchor() -> UInt64 { UInt64(body().value as? String ?? "") ?? UInt64.max }
-  private func waitUntil(_ predicate: @escaping () -> Bool) {
-    if predicate() { return }
-    let condition = XCTNSPredicateExpectation(
-      predicate: NSPredicate { _, _ in predicate() }, object: nil)
-    XCTAssertEqual(XCTWaiter.wait(for: [condition], timeout: 8), .completed)
-  }
-  private func snapshot(_ name: String) {
-    let image = XCTAttachment(screenshot: app.screenshot())
-    image.name = name; image.lifetime = .keepAlways; add(image)
-  }
-  private func list(_ name: String) {
-    controls()
-    app.buttons["readerMore"].tap()
-    ready(app.buttons[name == "书签" ? "openBookmarks" : "openNotes"]).tap()
-  }
-  private func closeList() { ready(app.buttons["closeReaderLibrary"]).tap() }
-  private func replace(_ field: XCUIElement, with value: String) {
-    ready(field).tap()
-    field.typeText(
-      String(
-        repeating: XCUIKeyboardKey.delete.rawValue, count: (field.value as? String ?? "").count)
-        + value)
-  }
-
-  func testU01OpenAndRead() {
-    launch()
-    shelf()
-    open()
-    let initial = anchor()
-    body().swipeUp()
-    waitUntil { self.anchor() != initial }
-    XCTAssertNotEqual(anchor(), UInt64.max)
-  }
-  func testU02MoveBookIntoFolder() {
-    launch()
-    shelf()
-    menu(sample)
-    app.buttons["移动"].tap()
-    ready(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "我的书架、")).firstMatch)
-      .tap()
-    let destinations = app.buttons.matching(identifier: "目标")
-    waitUntil { destinations.allElementsBoundByIndex.contains { $0.isHittable } }
-    guard let destination = destinations.allElementsBoundByIndex.first(where: { $0.isHittable })
-    else { return XCTFail("Missing presented destination folder") }
-    destination.tap()
-    ready(app.buttons["移到这里"]).tap()
-    XCTAssertTrue(file(sample).waitForNonExistence(timeout: 8))
-    ready(file("目标")).tap()
-    open()
-  }
-  func testU03EditBookInformation() {
-    launch()
-    shelf()
-    menu(sample)
-    app.buttons["小说详情"].tap()
-    ready(app.buttons["小说选项"]).tap()
-    app.buttons["编辑小说信息"].tap()
-    replace(app.textFields["bookAuthorField"], with: "合成作者")
-    app.buttons["saveBookMetadata"].tap()
-    ready(app.buttons["合成作者"])
-    app.navigationBars.buttons.firstMatch.tap()
-    menu(sample)
-    app.buttons["小说详情"].tap()
-    ready(app.buttons["合成作者"])
-  }
-  func testU04ReadingPositionSurvivesRestart() {
-    launch()
-    shelf()
-    open()
-    controls()
-    app.buttons["showChapters"].tap()
-    ready(app.buttons["第二話 归途"]).tap()
-    ready(app.buttons["continueFromHere"]).tap()
-    let saved = anchor()
-    XCTAssertGreaterThan(saved, 0)
-    backFromReader()
-    ready(file(sample))
-    app.terminate()
-    app.launch()
-    let card = ready(file(sample))
-    XCTAssertTrue(card.label.hasPrefix("继续阅读"))
-    XCTAssertTrue((card.value as? String)?.contains("%") == true)
-    card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
-    readableBody()
-    waitUntil { self.anchor() == saved }
-  }
-  func testU05DeleteOnlySelectedBook() {
-    launch()
-    shelf()
-    XCTAssertTrue(app.tabBars.buttons["书架"].isHittable)
-    app.buttons["folderActions"].tap()
-    app.buttons["选择项目"].tap()
-    waitUntil { !self.app.tabBars.buttons["书架"].isHittable }
-    file(sample).tap()
-    app.buttons["删除"].tap()
-    XCTAssertTrue(file(sample).waitForNonExistence(timeout: 8))
-    XCTAssertTrue(file("同名.txt").exists)
-    app.buttons["librarySelectionDone"].tap()
-    waitUntil { self.app.tabBars.buttons["书架"].isHittable }
-    open("同名.txt")
-    XCTAssertFalse(app.tabBars.buttons["书架"].isHittable)
-  }
-  func testU06CopyAndSkipConflict() {
-    launch()
-    let source = app.buttons.matching(
-      NSPredicate(
-        format: "identifier BEGINSWITH 'shelf-' AND label CONTAINS 'Moonread-Smoke-External'")
-    ).firstMatch
-    ready(source).tap()
-    app.buttons["folderActions"].tap()
-    app.buttons["选择项目"].tap()
-    app.buttons["librarySelectAll"].tap()
-    app.buttons["libraryCopySelection"].tap()
-    ready(app.alerts["替换同名文件？"])
-    app.alerts.buttons["取消"].tap()
-    ready(file("复制.txt"))
-    XCTAssertTrue(file("同名.txt").exists)
-    app.buttons["librarySelectionDone"].tap()
-    open("同名.txt")
-    XCTAssertTrue(body().label.contains("不要替换已有目标"), "The source must retain its own bytes")
-    backFromReader()
-    app.navigationBars.buttons.firstMatch.tap()
-    shelf()
-    ready(file("复制.txt"))
-    open("同名.txt")
-    XCTAssertTrue(
-      body().label.contains("保留原来的目标内容"),
-      "Declining replacement must preserve the destination bytes")
-  }
-  func testU07SearchShelfAndReturnToResults() {
-    launch()
-    shelf()
-    app.buttons["folderActions"].tap()
-    app.buttons["在此书架中搜索"].tap()
-    let query = ready(app.searchFields.firstMatch)
-    query.tap()
-    query.typeText("排版")
-    open()
-    backFromReader()
-    ready(file(sample))
-    XCTAssertTrue((query.value as? String)?.hasSuffix("排版") == true)
-    ready(app.buttons["searchFilters"]).tap()
-    ready(app.buttons.matching(identifier: "quickSearch-shelf").matching(
-      NSPredicate(format: "label CONTAINS %@", "我的书架")).firstMatch)
-    // Closing a just-opened book can publish its first reading position here.
-    // Exercise multi-select without assuming whether that async projection has arrived.
-    ready(app.buttons["quickSearchStatusMenu"]).tap()
-    ready(element("quickSearchStatus-reading")).tap()
-    ready(element("quickSearchStatus-unread")).tap()
-    app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.89)).tap()
-    ready(app.buttons["applySearchFilters"]).tap()
-    ready(file(sample))
-    XCTAssertTrue((query.value as? String)?.hasSuffix("排版") == true, "Applying filters keeps search text")
-    ready(app.buttons["searchFilters"]).tap()
-    let status = ready(app.buttons["quickSearchStatusMenu"])
-    XCTAssertTrue((status.value as? String)?.contains("未读") == true)
-  }
-  func testU08BrowseTagAndUnindexedGroup() {
-    launch()
-    shelf()
-    app.buttons["library-all-books"].tap()
-    app.buttons["folderActions"].tap()
-    app.buttons["分组方式"].tap()
-    app.buttons["标签"].tap()
-    ready(app.buttons["library-tag-星灯"])
-    XCTAssertTrue(app.buttons["library-tag-unindexed"].exists || app.staticTexts["未建立索引"].exists)
-    app.buttons["library-tag-星灯"].tap()
-    open()
-  }
-  func testU09CreateAndRenameFolder() {
-    launch()
-    shelf()
-    app.buttons["folderActions"].tap()
-    app.buttons["新建文件夹"].tap()
-    ready(app.textFields["libraryItemName"]).typeText("待读")
-    app.buttons["saveLibraryName"].tap()
-    ready(file("待读"))
-    menu("待读")
-    app.buttons["重命名"].tap()
-    replace(app.textFields["libraryItemName"], with: "书单")
-    app.buttons["saveLibraryName"].tap()
-    ready(file("书单"))
-    XCTAssertFalse(file("待读").exists)
-  }
-  func testU10LocalOnboardingReachesReadableShelf() {
-    launch(["--ui-test-introduction"])
-    for _ in 0..<3 { ready(app.buttons["introductionContinue"]).tap() }
-    ready(app.buttons["introductionSample"]).tap()
-    ready(file(sample))
-    open()
-  }
-  func testU11IndexedUnopenedBookShowsRestoredData() {
-    launch(["--ui-test-smoke-restored"])
-    let recent = ready(file(sample))
-    let status = recent.label + (recent.value as? String ?? "")
-    XCTAssertTrue(status.contains("%"), "Restored progress is visible before opening")
-    shelf()
-    menu(sample)
-    app.buttons["小说详情"].tap()
-    ready(app.buttons["星灯"])
-    XCTAssertFalse(app.textViews["scrollText"].exists)
-  }
-  func testU12ChinaHasNoAIAndKeepsSettingsAndReading() {
-    launch(["--ui-test-storefront", "CHN", "--ui-test-ai-model-picker", "--ui-test-ai-tasks"])
-    ready(app.buttons["shelf-builtin"])
-    XCTAssertFalse(app.tabBars.buttons["对话"].exists)
-    XCTAssertFalse(app.buttons["appSettings"].exists)
-    ready(app.tabBars.buttons["设置"]).tap()
-    ready(app.buttons["readerThemeSettings"])
-    snapshot("settings-home")
-    ready(app.buttons["readerThemeSettings"]).tap()
-    app.segmentedControls["readerThemeTabs"].buttons["排版"].tap()
-    ready(app.buttons["readingFont"]).tap()
-    let systemFont = app.cells["readerFont-system"]
-    ready(systemFont).tap()
-    waitUntil { systemFont.isSelected }
-    XCTAssertTrue(systemFont.exists) // Immediate save leaves the list open.
-    app.navigationBars.buttons.firstMatch.tap()
-    app.navigationBars.buttons.firstMatch.tap()
-    XCTAssertFalse(app.buttons["aiSettings"].exists)
-    XCTAssertFalse(element("automaticFullIndex").exists)
-    ready(app.buttons["statisticsSettings"]).tap()
-    let statisticsEnabled = app.switches["statisticsEnabled"].switches.firstMatch
-    ready(statisticsEnabled)
-    statisticsEnabled.tap()
-    waitUntil { statisticsEnabled.value as? String == "0" }
-    app.navigationBars.buttons.firstMatch.tap()
-    app.tabBars.buttons["统计"].tap()
-    ready(app.staticTexts["阅读统计已暂停"])
-    ready(app.staticTexts["暂无阅读记录"])
-    XCTAssertTrue(element("statisticsPeriod").exists)
-    ready(app.buttons["统计设置"]).tap()
-    ready(statisticsEnabled).tap()
-    waitUntil { statisticsEnabled.value as? String == "1" }
-    app.navigationBars.buttons.firstMatch.tap()
-    app.tabBars.buttons["设置"].tap()
-    ready(app.buttons["libraryManagementSettings"]).tap()
-    ready(element("automaticFullIndex"))
-    app.navigationBars.buttons.firstMatch.tap()
-    app.tabBars.buttons["书架"].tap()
-    shelf()
-    open()
-    controls()
-    XCTAssertFalse(app.buttons["readerAIMoon"].exists)
-    body().swipeUp()
-    let saved = anchor()
-    backFromReader()
-    waitUntil { self.file(self.sample).isHittable }
-    selectTab("设置")
-    ready(app.buttons["readerThemeSettings"]).tap()
-    app.segmentedControls["readerThemeTabs"].buttons["配色与纹理"].tap()
-    app.segmentedControls["readerPaletteSlots"].buttons["浅色时"].tap()
-    element("paletteOptions").swipeUp()
-    ready(app.buttons["palette-apricot-light"]).tap()
-    element("readerAppearanceMode").tap(); app.buttons["浅色"].tap()
-    element("paletteOptions").swipeDown(); element("paletteOptions").swipeDown()
-    let texture = app.switches["readerPaletteTexture"].switches.firstMatch
-    ready(texture)
-    if texture.value as? String == "1" { texture.tap() }
-    XCTAssertEqual(texture.value as? String, "0")
-    element("paletteOptions").swipeUp()
-    ready(app.buttons["palette-mint-light"]).tap()
-    element("paletteOptions").swipeDown(); element("paletteOptions").swipeDown()
-    XCTAssertEqual(ready(texture).value as? String, "1")
-    element("paletteOptions").swipeUp()
-    ready(app.buttons["palette-white-light"]).tap()
-    element("paletteOptions").swipeDown(); element("paletteOptions").swipeDown()
-    XCTAssertFalse(texture.exists)
-    ready(app.buttons["系统配色"]).tap()
-    XCTAssertFalse(texture.exists)
-    element("paletteOptions").swipeUp()
-    ready(app.buttons["palette-apricot-light"]).tap()
-    element("paletteOptions").swipeDown(); element("paletteOptions").swipeDown()
-    XCTAssertEqual(ready(texture).value as? String, "0")
-    app.navigationBars.buttons.firstMatch.tap()
-    app.tabBars.buttons["书架"].tap(); open()
-    waitUntil { self.anchor() == saved }
-    backFromReader()
-    waitUntil { self.file(self.sample).isHittable }
-    selectTab("设置")
-    ready(app.buttons["readerThemeSettings"]).tap()
-    app.segmentedControls["readerThemeTabs"].buttons["配色与纹理"].tap()
-    element("paletteOptions").swipeDown(); element("paletteOptions").swipeDown()
-    ready(app.switches["readerPaletteTexture"].switches.firstMatch).tap()
-    XCTAssertEqual(app.switches["readerPaletteTexture"].switches.firstMatch.value as? String, "1")
-  }
-  func testV2MigrationFailureBlocksNormalAppAndRetryReleasesIt() {
-    launch(["--ui-test-migration-read-failure"])
-    ready(app.staticTexts["暂时无法准备阅读数据"])
-    XCTAssertTrue(app.staticTexts["原有数据已保留。"].exists)
-    XCTAssertTrue(app.staticTexts["暂时无法读取旧阅读数据。请确认本机数据可访问后重试。"].exists)
-    XCTAssertFalse(app.tabBars.buttons["书架"].exists)
-    XCTAssertFalse(app.buttons["shelf-builtin"].exists)
-    ready(app.buttons["retryUserMigration"]).tap()
-    ready(app.buttons["shelf-builtin"], timeout: 20)
-    XCTAssertFalse(app.buttons["retryUserMigration"].exists)
-  }
-
-  func testV2StatisticsReadsRecordedHistoryAndBookDetails() {
-    app.launchArguments = [
-      "--ui-testing", "--ui-test-session", UUID().uuidString, "--disable-tips",
-      "--ui-test-reader-fixture", "--ui-test-statistics-fixture",
-      "-Moonread.statisticsEnabled", "YES",
-      "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
-    ]
-    app.launchEnvironment["MOONREAD_TEST_CREDENTIALS"] = "memory"
-    app.launch()
-    ready(app.tabBars.buttons["统计"]).tap()
-    let book = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'statistics-book-'")).firstMatch
-    ready(book, timeout: 20)
-    XCTAssertFalse(element("statisticsEmpty").exists)
-    ready(element("statisticsPeriod")).buttons["全部"].tap()
-    ready(book).tap()
-    ready(element("statisticsSummary"))
-    ready(app.staticTexts["阅读时段"])
-    XCTAssertFalse(app.staticTexts["暂时无法读取统计"].exists)
-  }
-
-  func testU13ManualEncodingRecovery() {
-    launch(["--ui-test-encoding"])
-    shelf()
-    file("编码恢复样本.txt").tap()
-    ready(app.buttons["更换编码重新打开"]).tap()
-    app.buttons["其他编码"].tap()
-    app.buttons["UTF-16LE"].tap()
-    ready(app.alerts["更换文字编码？"])
-    app.alerts.buttons["重新读取"].tap()
-    _ = body()
-    XCTAssertFalse(app.buttons["更换编码重新打开"].exists)
-  }
-  func testU14CorrectChapterAndNavigate() {
-    launch()
-    shelf()
-    open()
-    // Real touches on the default List button, including its blank row area.
-    // Accessibility activation alone bypasses the ancestor-gesture regression.
-    for x in [0.25, 0.9] {
-      controls()
-      ready(app.buttons["showChapters"]).tap()
-      let cover = ready(app.buttons["showBookCover"])
-      cover.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)).tap()
-      ready(app.buttons["returnFromBrowse"]).tap()
-      readableBody()
+    private func launch(_ extra: [String] = []) {
+        app.launchArguments =
+            [
+                "--ui-testing", "--ui-test-session", UUID().uuidString,
+                "--ui-test-smoke", "--ui-test-library-trash", "--disable-tips",
+                "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
+            ] + extra
+        app.launchEnvironment["MOONREAD_TEST_CREDENTIALS"] = "memory"
+        app.launch()
     }
-    controls()
-    app.buttons["showChapters"].tap()
-    app.buttons["chapterActions"].tap()
-    app.buttons["整理目录"].tap()
-    ready(app.buttons["chapter-1249"]).tap()
-    replace(element("chapterEditTitle"), with: "修正后的章节")
-    app.buttons["saveChapterEdit"].tap()
-    app.buttons["chapterActions"].tap()
-    app.buttons["结束整理"].tap()
-    ready(app.buttons["chapter-1249"]).tap()
-    readableBody()
-    ready(app.buttons["continueFromHere"]).tap()
-    waitUntil { self.anchor() == 1249 }
-    backFromReader()
-    open()
-    waitUntil { self.anchor() == 1249 }
-  }
-  func testU15ImportSelectedTXTAndRead() {
-    launch()
-    ready(app.buttons["shelf-builtin"])
-    app.buttons["smokeReceive"].tap()
-    app.buttons["smokeImportTXT"].tap()
-    ready(app.alerts["建立索引"].buttons["以后再说"]).tap()
-    readableBody()
-    backFromReader()
-    ready(file("导入样本.txt"))
-  }
-  func testU16SaveBookmarkAndNote() {
-    launch()
-    shelf()
-    open()
-    app.buttons["smokeAddNote"].tap()
-    let editor = ready(app.textViews["noteEditorText"])
-    editor.tap()
-    editor.typeText("合成批注")
-    waitUntil { (editor.value as? String)?.contains("合成批注") == true }
-    app.buttons["saveNote"].tap()
-    XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
-    list("笔记")
-    let saved = ready(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'noteRow-'")).firstMatch)
-    XCTAssertTrue(saved.label.contains("合成批注"))
-    ready(app.buttons["选择标注与笔记"]).tap()
-    let row = ready(app.cells.containing(NSPredicate(format: "identifier BEGINSWITH 'noteRow-'")).firstMatch)
-    XCTAssertFalse(app.buttons["分享"].isEnabled)
-    XCTAssertFalse(app.buttons["删除"].isEnabled)
-    row.tap()
-    ready(app.staticTexts["已选 1 项"])
-    XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'editNote-'")).firstMatch.exists)
-    app.buttons["删除"].tap()
-    let undo = ready(app.buttons["撤销"])
-    XCTAssertFalse(app.alerts.firstMatch.exists)
-    undo.tap()
-    ready(app.cells.containing(NSPredicate(format: "identifier BEGINSWITH 'noteRow-'")).firstMatch)
-    app.buttons["结束选择"].tap()
-    ready(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'editNote-'")).firstMatch)
-    closeList()
-    ready(app.buttons["toggleBookmark"]).tap()
-    ready(app.buttons["openBookmarks"]).tap()
-    ready(app.buttons["选择书签"]).tap()
-    ready(app.cells.containing(NSPredicate(format: "identifier BEGINSWITH 'noteRow-'")).firstMatch).tap()
-    ready(app.staticTexts["已选 1 项"])
-    app.buttons["结束选择"].tap()
-    closeList()
-    ready(app.buttons["openNotes"])
-  }
-  func testU17SearchPreviewCommitsOnlyOnContinue() {
-    launch()
-    shelf()
-    open()
-    let original = anchor()
-    controls()
-    app.buttons["showSearch"].tap()
-    let query = ready(app.searchFields.firstMatch)
-    query.tap()
-    query.typeText("星灯")
-    ready(element("searchStatus"))
-    let hit = ready(
-      app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'searchHit-'")).element(
-        boundBy: 1))
-    hit.tap()
-    ready(app.buttons["returnFromBrowse"]).tap()
-    waitUntil { self.anchor() == original }
-    backFromReader()
-    open()
-    waitUntil { self.anchor() == original }
-    controls()
-    app.buttons["showSearch"].tap()
-    let again = ready(app.searchFields.firstMatch)
-    if (again.value as? String) != "星灯" {
-      again.tap()
-      again.typeText("星灯")
+    @discardableResult private func ready(_ element: XCUIElement, timeout: TimeInterval = 8, message: String = "")
+        -> XCUIElement
+    {
+        if !element.exists { XCTAssertTrue(element.waitForExistence(timeout: timeout), message) }
+        return element
     }
-    ready(
-      app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'searchHit-'")).element(
-        boundBy: 1)
-    ).tap()
-    let preview = anchor()
-    XCTAssertNotEqual(preview, original)
-    ready(app.buttons["continueFromHere"]).tap()
-    waitUntil { self.anchor() == preview }
-    backFromReader()
-    open()
-    waitUntil { self.anchor() == preview }
-  }
-  func testU18CancelAnnotationWithoutSaving() {
-    launch()
-    shelf()
-    open()
-    app.buttons["smokeAddNote"].tap()
-    let editor = ready(app.textViews["noteEditorText"])
-    editor.typeText("不要保存")
-    app.buttons["closeNote"].tap()
-    XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
-    list("笔记")
-    ready(app.staticTexts["暂无笔记"])
-  }
-
-  func testU23ReturnToSpeechKeepsFooterInteractive() {
-    app.launchEnvironment["MOONREAD_READER_EVENTS"] = "1"
-    launch(["--ui-test-smoke-restored"])
-    shelf()
-    open()
-    controls()
-    app.buttons["readerMore"].tap()
-    ready(app.buttons["openListening"]).tap()
-    ready(app.buttons["startListening"]).tap()
-    let playback = ready(app.buttons["compactListeningPlayback"])
-    waitUntil { playback.label == "暂停" }
-    let text = body()
-    let more = app.buttons["readerMore"]
-    let settings = app.buttons["readingSettings"]
-    let chapters = app.buttons["showChapters"]
-    let search = app.buttons["showSearch"]
-    let back = app.buttons["returnToSpeech"]
-    let center = CGVector(dx: 0.5, dy: 0.5)
-
-    func tapFooter(_ button: XCUIElement) {
-      ready(button)
-      waitUntil { button.isHittable }
-      button.coordinate(withNormalizedOffset: center).tap()
+    private func element(_ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+    private func file(_ name: String) -> XCUIElement { app.buttons["library-file-" + name] }
+    private func shelf() {
+        ready(app.buttons["shelf-builtin"]).tap()
+        ready(file(sample))
+    }
+    private func menu(_ name: String) { ready(app.buttons[name + "的操作"]).tap() }
+    private func body() -> XCUIElement {
+        let query = app.textViews.matching(
+            NSPredicate(format: "identifier IN %@", ["scrollText", "pageText"]))
+        return ready(query.firstMatch)
+    }
+    private func readableBody() {
+        let text = body()
+        if text.label.hasPrefix("封面") {
+            text.swipeUp()
+            waitUntil { !self.body().label.hasPrefix("封面") }
+        }
+        XCTAssertFalse(body().label.isEmpty)
+    }
+    private func open(_ name: String? = nil) {
+        ready(file(name ?? sample)).tap()
+        readableBody()
+    }
+    private func controls() {
+        if !app.buttons["readingSettings"].exists { body().tap() }
+        ready(app.buttons["readingSettings"])
+    }
+    private func backFromReader() {
+        controls()
+        app.navigationBars.buttons.firstMatch.tap()
+    }
+    private func selectTab(_ title: String) {
+        let tab = ready(app.tabBars.buttons[title])
+        waitUntil { tab.isHittable }
+        // XCTest can choose a rounded tab's noninteractive corner after a reader pop.
+        // Tap its relative center once, then verify the actual selection.
+        tab.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        waitUntil { tab.isSelected }
+    }
+    private func anchor() -> UInt64 { UInt64(body().value as? String ?? "") ?? UInt64.max }
+    private func waitUntil(_ predicate: @escaping () -> Bool) {
+        if predicate() { return }
+        let condition = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in predicate() }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [condition], timeout: 8), .completed)
+    }
+    private func snapshot(_ name: String) {
+        let image = XCTAttachment(screenshot: app.screenshot())
+        image.name = name
+        image.lifetime = .keepAlways
+        add(image)
+    }
+    private func list(_ name: String) {
+        controls()
+        app.buttons["readerMore"].tap()
+        ready(app.buttons[name == "书签" ? "openBookmarks" : "openNotes"]).tap()
+    }
+    private func closeList() { ready(app.buttons["closeReaderLibrary"]).tap() }
+    private func replace(_ field: XCUIElement, with value: String) {
+        ready(field).tap()
+        field.typeText(
+            String(
+                repeating: XCUIKeyboardKey.delete.rawValue, count: (field.value as? String ?? "").count)
+                + value)
     }
 
-    for label in ["暂停", "继续"] {
-      if label == "继续" { playback.tap() }
-      waitUntil { playback.label == label }
-      text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
-        .press(forDuration: 0.08, thenDragTo: text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22)))
-      ready(back).tap()
-      XCTAssertTrue(back.waitForNonExistence(timeout: 8))
-      XCTAssertEqual(playback.label, label)
-      text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap()
-
-      tapFooter(more)
-      ready(app.buttons["openBookmarks"])
-      tapFooter(more)
-      XCTAssertEqual(ready(playback).label, label)
-      tapFooter(settings)
-      ready(app.buttons["moreReadingSettings"])
-      tapFooter(settings)
-      XCTAssertEqual(ready(playback).label, label)
-      tapFooter(chapters)
-      closeList()
-      XCTAssertEqual(ready(playback).label, label)
-      controls()
-      tapFooter(search)
-      ready(app.searchFields.firstMatch)
-      let endSearch = app.buttons["closeSearch"]
-      let closeInput = app.navigationBars["搜索"].buttons["关闭"]
-      waitUntil { endSearch.exists || closeInput.exists }
-      if !endSearch.exists { closeInput.tap() }
-      ready(endSearch).tap()
-      XCTAssertEqual(ready(playback).label, label)
+    func testU01OpenAndRead() {
+        launch()
+        shelf()
+        open()
+        let initial = anchor()
+        body().swipeUp()
+        waitUntil { self.anchor() != initial }
+        XCTAssertNotEqual(anchor(), UInt64.max)
     }
-  }
-
-  func testU22ListeningKeepsReadingToolsAccessible() {
-    launch(["--ui-test-smoke-restored"])
-    shelf()
-    open()
-
-    func showListening() {
-      controls()
-      app.buttons["readerMore"].tap()
-      ready(app.buttons["openListening"]).tap()
+    func testU02MoveBookIntoFolder() {
+        launch()
+        shelf()
+        menu(sample)
+        app.buttons["移动"].tap()
+        ready(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "我的书架、")).firstMatch)
+            .tap()
+        let destinations = app.buttons.matching(identifier: "目标")
+        waitUntil { destinations.allElementsBoundByIndex.contains { $0.isHittable } }
+        guard let destination = destinations.allElementsBoundByIndex.first(where: { $0.isHittable })
+        else { return XCTFail("Missing presented destination folder") }
+        destination.tap()
+        ready(app.buttons["移到这里"]).tap()
+        XCTAssertTrue(file(sample).waitForNonExistence(timeout: 8))
+        ready(file("目标")).tap()
+        open()
     }
-    let playback = app.buttons["compactListeningPlayback"]
-    let chapters = app.buttons["showChapters"]
-    let search = app.buttons["showSearch"]
-    let more = app.buttons["readerMore"]
-    let settings = app.buttons["readingSettings"]
+    func testU03EditBookInformation() {
+        launch()
+        shelf()
+        menu(sample)
+        app.buttons["小说详情"].tap()
+        ready(app.buttons["小说选项"]).tap()
+        app.buttons["编辑小说信息"].tap()
+        replace(app.textFields["bookAuthorField"], with: "合成作者")
+        app.buttons["saveBookMetadata"].tap()
+        ready(app.buttons["合成作者"])
+        app.navigationBars.buttons.firstMatch.tap()
+        menu(sample)
+        app.buttons["小说详情"].tap()
+        ready(app.buttons["合成作者"])
+    }
+    func testU04ReadingPositionSurvivesRestart() {
+        launch()
+        shelf()
+        open()
+        controls()
+        app.buttons["showChapters"].tap()
+        ready(app.buttons["第二話 归途"]).tap()
+        ready(app.buttons["continueFromHere"]).tap()
+        let saved = anchor()
+        XCTAssertGreaterThan(saved, 0)
+        backFromReader()
+        ready(file(sample))
+        app.terminate()
+        app.launch()
+        let card = ready(file(sample))
+        XCTAssertTrue(card.label.hasPrefix("继续阅读"))
+        XCTAssertTrue((card.value as? String)?.contains("%") == true)
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+        readableBody()
+        waitUntil { self.anchor() == saved }
+    }
+    func testColdLaunchResumesReaderAndDefersToExplicitDestination() {
+        func background() {
+            XCUIDevice.shared.press(.home)
+            waitUntil { self.app.state == .runningBackground || self.app.state == .runningBackgroundSuspended }
+        }
 
-    func expectPlayback(_ label: String) {
-      ready(playback)
-      waitUntil { playback.label == label }
+        launch()
+        shelf()
+        open()
+        controls()
+        app.buttons["showChapters"].tap()
+        ready(app.buttons["第二話 归途"]).tap()
+        ready(app.buttons["continueFromHere"]).tap()
+        let saved = anchor()
+
+        background()
+        app.activate()
+        XCTAssertEqual(anchor(), saved)
+        background()
+        app.terminate()
+        app.launch()
+        readableBody()
+        waitUntil { self.anchor() == saved }
+
+        background()
+        app.terminate()
+        app.open(URL(string: "moonread://reading/statistics")!)
+        let statistics = ready(app.tabBars.buttons["统计"])
+        waitUntil { statistics.isSelected }
+        XCTAssertFalse(app.textViews["scrollText"].exists)
+        XCTAssertFalse(app.textViews["pageText"].exists)
+    }
+    func testU05DeleteOnlySelectedBook() {
+        launch()
+        shelf()
+        XCTAssertTrue(app.tabBars.buttons["书架"].isHittable)
+        app.buttons["folderActions"].tap()
+        app.buttons["选择项目"].tap()
+        waitUntil { !self.app.tabBars.buttons["书架"].isHittable }
+        file(sample).tap()
+        app.buttons["删除"].tap()
+        XCTAssertTrue(file(sample).waitForNonExistence(timeout: 8))
+        XCTAssertTrue(file("同名.txt").exists)
+        app.buttons["librarySelectionDone"].tap()
+        waitUntil { self.app.tabBars.buttons["书架"].isHittable }
+        open("同名.txt")
+        XCTAssertFalse(app.tabBars.buttons["书架"].isHittable)
+    }
+    func testU06CopyAndSkipConflict() {
+        launch()
+        let source = app.buttons.matching(
+            NSPredicate(
+                format: "identifier BEGINSWITH 'shelf-' AND label CONTAINS 'Moonread-Smoke-External'")
+        ).firstMatch
+        ready(source).tap()
+        app.buttons["folderActions"].tap()
+        app.buttons["选择项目"].tap()
+        app.buttons["librarySelectAll"].tap()
+        app.buttons["libraryCopySelection"].tap()
+        ready(app.alerts["替换同名文件？"])
+        app.alerts.buttons["取消"].tap()
+        ready(file("复制.txt"))
+        XCTAssertTrue(file("同名.txt").exists)
+        app.buttons["librarySelectionDone"].tap()
+        open("同名.txt")
+        XCTAssertTrue(body().label.contains("不要替换已有目标"), "The source must retain its own bytes")
+        backFromReader()
+        app.navigationBars.buttons.firstMatch.tap()
+        shelf()
+        ready(file("复制.txt"))
+        open("同名.txt")
+        XCTAssertTrue(
+            body().label.contains("保留原来的目标内容"),
+            "Declining replacement must preserve the destination bytes")
+    }
+    func testU07SearchShelfAndReturnToResults() {
+        launch()
+        shelf()
+        app.buttons["folderActions"].tap()
+        app.buttons["在此书架中搜索"].tap()
+        let query = ready(app.searchFields.firstMatch)
+        query.tap()
+        query.typeText("排版")
+        open()
+        backFromReader()
+        ready(file(sample))
+        XCTAssertTrue((query.value as? String)?.hasSuffix("排版") == true)
+        ready(app.buttons["searchFilters"]).tap()
+        ready(
+            app.buttons.matching(identifier: "quickSearch-shelf").matching(
+                NSPredicate(format: "label CONTAINS %@", "我的书架")
+            ).firstMatch)
+        // Closing a just-opened book can publish its first reading position here.
+        // Exercise multi-select without assuming whether that async projection has arrived.
+        ready(app.buttons["quickSearchStatusMenu"]).tap()
+        ready(element("quickSearchStatus-reading")).tap()
+        ready(element("quickSearchStatus-unread")).tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.89)).tap()
+        ready(app.buttons["applySearchFilters"]).tap()
+        ready(file(sample))
+        XCTAssertTrue((query.value as? String)?.hasSuffix("排版") == true, "Applying filters keeps search text")
+        ready(app.buttons["searchFilters"]).tap()
+        let status = ready(app.buttons["quickSearchStatusMenu"])
+        XCTAssertTrue((status.value as? String)?.contains("未读") == true)
+    }
+    func testU08BrowseTagAndUnindexedGroup() {
+        launch()
+        shelf()
+        app.buttons["library-all-books"].tap()
+        app.buttons["folderActions"].tap()
+        app.buttons["分组方式"].tap()
+        app.buttons["标签"].tap()
+        ready(app.buttons["library-tag-星灯"])
+        XCTAssertTrue(app.buttons["library-tag-unindexed"].exists || app.staticTexts["未建立索引"].exists)
+        app.buttons["library-tag-星灯"].tap()
+        open()
+    }
+    func testU09CreateAndRenameFolder() {
+        launch()
+        shelf()
+        app.buttons["folderActions"].tap()
+        app.buttons["新建文件夹"].tap()
+        ready(app.textFields["libraryItemName"]).typeText("待读")
+        app.buttons["saveLibraryName"].tap()
+        ready(file("待读"))
+        menu("待读")
+        app.buttons["重命名"].tap()
+        replace(app.textFields["libraryItemName"], with: "书单")
+        app.buttons["saveLibraryName"].tap()
+        ready(file("书单"))
+        XCTAssertFalse(file("待读").exists)
+    }
+    func testU10LocalOnboardingReachesReadableShelf() {
+        launch(["--ui-test-introduction"])
+        for _ in 0..<3 { ready(app.buttons["introductionContinue"]).tap() }
+        ready(app.buttons["introductionSample"]).tap()
+        ready(file(sample))
+        open()
+    }
+    func testU11IndexedUnopenedBookShowsRestoredData() {
+        launch(["--ui-test-smoke-restored"])
+        let recent = ready(file(sample))
+        let status = recent.label + (recent.value as? String ?? "")
+        XCTAssertTrue(status.contains("%"), "Restored progress is visible before opening")
+        shelf()
+        menu(sample)
+        app.buttons["小说详情"].tap()
+        ready(app.buttons["星灯"])
+        XCTAssertFalse(app.textViews["scrollText"].exists)
+    }
+    func testU12ChinaHasNoAIAndKeepsSettingsAndReading() {
+        launch(["--ui-test-storefront", "CHN", "--ui-test-ai-model-picker", "--ui-test-ai-tasks"])
+        ready(app.buttons["shelf-builtin"])
+        XCTAssertFalse(app.tabBars.buttons["对话"].exists)
+        XCTAssertFalse(app.buttons["appSettings"].exists)
+        ready(app.tabBars.buttons["设置"]).tap()
+        ready(app.buttons["readerThemeSettings"])
+        snapshot("settings-home")
+        ready(app.buttons["readerThemeSettings"]).tap()
+        app.segmentedControls["readerThemeTabs"].buttons["排版"].tap()
+        ready(app.buttons["readingFont"]).tap()
+        let systemFont = app.cells["readerFont-system"]
+        ready(systemFont).tap()
+        waitUntil { systemFont.isSelected }
+        XCTAssertTrue(systemFont.exists)  // Immediate save leaves the list open.
+        app.navigationBars.buttons.firstMatch.tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertFalse(app.buttons["aiSettings"].exists)
+        XCTAssertFalse(element("automaticFullIndex").exists)
+        ready(app.buttons["statisticsSettings"]).tap()
+        let statisticsEnabled = app.switches["statisticsEnabled"].switches.firstMatch
+        ready(statisticsEnabled)
+        statisticsEnabled.tap()
+        waitUntil { statisticsEnabled.value as? String == "0" }
+        app.navigationBars.buttons.firstMatch.tap()
+        app.tabBars.buttons["统计"].tap()
+        ready(app.staticTexts["阅读统计已暂停"])
+        ready(app.staticTexts["暂无阅读记录"])
+        XCTAssertTrue(element("statisticsPeriod").exists)
+        ready(app.buttons["统计设置"]).tap()
+        ready(statisticsEnabled).tap()
+        waitUntil { statisticsEnabled.value as? String == "1" }
+        app.navigationBars.buttons.firstMatch.tap()
+        app.tabBars.buttons["设置"].tap()
+        ready(app.buttons["libraryManagementSettings"]).tap()
+        ready(element("automaticFullIndex"))
+        app.navigationBars.buttons.firstMatch.tap()
+        app.tabBars.buttons["书架"].tap()
+        shelf()
+        open()
+        controls()
+        XCTAssertFalse(app.buttons["readerAIMoon"].exists)
+        body().swipeUp()
+        let saved = anchor()
+        backFromReader()
+        waitUntil { self.file(self.sample).isHittable }
+        selectTab("设置")
+        ready(app.buttons["readerThemeSettings"]).tap()
+        app.segmentedControls["readerThemeTabs"].buttons["配色与纹理"].tap()
+        app.segmentedControls["readerPaletteSlots"].buttons["浅色时"].tap()
+        element("paletteOptions").swipeUp()
+        ready(app.buttons["palette-apricot-light"]).tap()
+        element("readerAppearanceMode").tap()
+        app.buttons["浅色"].tap()
+        element("paletteOptions").swipeDown()
+        element("paletteOptions").swipeDown()
+        let texture = app.switches["readerPaletteTexture"].switches.firstMatch
+        ready(texture)
+        if texture.value as? String == "1" { texture.tap() }
+        XCTAssertEqual(texture.value as? String, "0")
+        element("paletteOptions").swipeUp()
+        ready(app.buttons["palette-mint-light"]).tap()
+        element("paletteOptions").swipeDown()
+        element("paletteOptions").swipeDown()
+        XCTAssertEqual(ready(texture).value as? String, "1")
+        element("paletteOptions").swipeUp()
+        ready(app.buttons["palette-white-light"]).tap()
+        element("paletteOptions").swipeDown()
+        element("paletteOptions").swipeDown()
+        XCTAssertFalse(texture.exists)
+        ready(app.buttons["系统配色"]).tap()
+        XCTAssertFalse(texture.exists)
+        element("paletteOptions").swipeUp()
+        ready(app.buttons["palette-apricot-light"]).tap()
+        element("paletteOptions").swipeDown()
+        element("paletteOptions").swipeDown()
+        XCTAssertEqual(ready(texture).value as? String, "0")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.tabBars.buttons["书架"].tap()
+        open()
+        waitUntil { self.anchor() == saved }
+        backFromReader()
+        waitUntil { self.file(self.sample).isHittable }
+        selectTab("设置")
+        ready(app.buttons["readerThemeSettings"]).tap()
+        app.segmentedControls["readerThemeTabs"].buttons["配色与纹理"].tap()
+        element("paletteOptions").swipeDown()
+        element("paletteOptions").swipeDown()
+        ready(app.switches["readerPaletteTexture"].switches.firstMatch).tap()
+        XCTAssertEqual(app.switches["readerPaletteTexture"].switches.firstMatch.value as? String, "1")
+    }
+    func testV2MigrationFailureBlocksNormalAppAndRetryReleasesIt() {
+        launch(["--ui-test-migration-read-failure"])
+        ready(app.staticTexts["暂时无法准备阅读数据"])
+        XCTAssertTrue(app.staticTexts["原有数据已保留。"].exists)
+        XCTAssertTrue(app.staticTexts["暂时无法读取旧阅读数据。请确认本机数据可访问后重试。"].exists)
+        XCTAssertFalse(app.tabBars.buttons["书架"].exists)
+        XCTAssertFalse(app.buttons["shelf-builtin"].exists)
+        ready(app.buttons["retryUserMigration"]).tap()
+        ready(app.buttons["shelf-builtin"], timeout: 20)
+        XCTAssertFalse(app.buttons["retryUserMigration"].exists)
     }
 
-    showListening()
-    ready(app.buttons["startListening"]).tap()
-    expectPlayback("暂停")
-    XCTAssertFalse(chapters.exists)
-
-    body().tap()
-    ready(chapters)
-    XCTAssertLessThan(playback.frame.maxY, chapters.frame.minY)
-    more.tap()
-    ready(app.buttons["openBookmarks"])
-    XCTAssertTrue(playback.waitForNonExistence(timeout: 5))
-    more.tap()
-    expectPlayback("暂停")
-
-    settings.tap()
-    ready(app.buttons["moreReadingSettings"])
-    settings.tap()
-    expectPlayback("暂停")
-    settings.tap()
-    ready(app.buttons["moreReadingSettings"]).tap()
-    let fullSettings = ready(app.navigationBars["阅读设置"])
-    ready(app.buttons["toggleReadingPreview"])
-    ready(fullSettings.buttons.firstMatch).tap()
-    expectPlayback("暂停")
-
-    controls()
-    more.tap()
-    ready(app.buttons["openBookmarks"]).tap()
-    closeList()
-    expectPlayback("暂停")
-
-    controls()
-    more.tap()
-    ready(app.buttons["moreBookDetails"]).tap()
-    let details = ready(app.navigationBars["小说详情"])
-    ready(details.buttons.firstMatch).tap()
-    expectPlayback("暂停")
-
-    controls()
-    ready(search).tap()
-    let query = ready(app.searchFields.firstMatch)
-    query.tap()
-    query.typeText("星灯")
-    let hits = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'searchHit-'"))
-    ready(hits.firstMatch).tap()
-    ready(app.buttons["returnToSpeech"])
-    ready(app.buttons["continueFromHere"])
-    controls()
-    more.tap()
-    ready(app.buttons["openBookmarks"])
-    more.tap()
-    expectPlayback("继续")
-    ready(search).tap()
-    XCTAssertEqual(ready(query).value as? String, "星灯")
-    ready(hits.firstMatch).tap()
-    ready(app.buttons["closeCollapsedSearch"]).tap()
-    expectPlayback("继续")
-    ready(app.buttons["returnToSpeech"]).tap()
-    XCTAssertTrue(app.buttons["returnToSpeech"].waitForNonExistence(timeout: 5))
-    expectPlayback("继续")
-
-    playback.tap()
-    expectPlayback("暂停")
-    controls()
-    ready(chapters).tap()
-    ready(app.buttons["chapter-1249"]).tap()
-    expectPlayback("继续")
-    ready(app.buttons["continueFromHere"]).tap()
-    XCTAssertTrue(playback.waitForNonExistence(timeout: 5))
-
-    controls()
-    more.tap()
-    ready(app.buttons["openBookmarks"]).tap()
-    closeList()
-    ready(app.buttons["openBookmarks"])
-    XCTAssertFalse(playback.exists)
-    more.tap()
-    showListening()
-    XCTAssertEqual(ready(app.buttons["startListening"]).label, "开始")
-  }
-  func testU19ShareInboxImportAndRead() {
-    launch()
-    ready(app.buttons["shelf-builtin"])
-    app.buttons["smokeReceive"].tap()
-    app.buttons["smokeShareTXT"].tap()
-    ready(app.alerts["建立索引"].buttons.matching(identifier: "fullIndexPromptStart").firstMatch).tap()
-    readableBody()
-    backFromReader()
-    ready(file("分享样本.txt"))
-  }
-  func testU20ReauthorizeAndRestoreWholeShelf() {
-    launch(["--ui-test-shelf-recovery"])
-    let sessionIndex = app.launchArguments.firstIndex(of: "--ui-test-session")!
-    let referenceID = app.launchArguments[sessionIndex + 1]
-    ready(app.buttons["manageShelfRecovery"]).tap()
-    ready(app.buttons["reauthorizeShelf-" + referenceID]).tap()
-    let indexButtons = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "recoverWholeShelf-"))
-    waitUntil { indexButtons.allElementsBoundByIndex.contains(where: \.isHittable) }
-    XCTAssertTrue(app.staticTexts["建立索引以恢复进度与标签"].exists)
-    snapshot("shelf-recovery")
-    XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "已知下载量：")).firstMatch.exists)
-    indexButtons.allElementsBoundByIndex.first(where: \.isHittable)!.tap()
-    ready(app.buttons["fullIndexStart"])
-    XCTAssertTrue(ready(element("fullIndexRemaining")).label.contains("还有 1 本"))
-    snapshot("index-ready")
-    app.buttons["fullIndexStart"].tap()
-    let progress = app.staticTexts["fullIndexProgress"]
-    waitUntil { progress.exists && progress.label.contains("1 / 1") }
-    app.buttons["closeFullIndex"].tap()
-    ready(file("复原样本.txt"))
-    let restoredCard = app.cells.containing(.button, identifier: "library-file-复原样本.txt").firstMatch
-    ready(restoredCard.staticTexts["50.0%"])
-    menu("复原样本.txt")
-    app.buttons["小说详情"].tap()
-    ready(app.buttons["复原标签"])
-    ready(app.buttons["bookReadingStatus"].staticTexts["阅读中"])
-    XCTAssertFalse(app.textViews["scrollText"].exists, "Whole-shelf indexing must not open a book")
-    let screenshot = XCTAttachment(screenshot: app.screenshot())
-    screenshot.name = "U20-recovered-whole-shelf"
-    screenshot.lifetime = .keepAlways
-    add(screenshot)
-  }
-
-  func testStorageNavigationOpensCategoryAndCleanupPages() {
-    launch(["--ui-test-storefront", "CHN"])
-    shelf()
-    open()
-    backFromReader()
-    ready(file(sample))
-    selectTab("设置")
-    ready(element("storageSettings")).tap()
-    ready(app.staticTexts["月读总占用"])
-    XCTAssertTrue(element("storageInventoryProgress").waitForNonExistence(timeout: 90))
-
-    for (id, title) in [
-      ("books", "正文与封面"), ("database", "阅读数据库"), ("work", "导入与临时文件"),
-      ("old", "旧版数据"), ("other", "其他"),
-    ] {
-      ready(element("storageCategory-\(id)")).tap()
-      ready(app.navigationBars[title])
-      app.navigationBars[title].buttons.firstMatch.tap()
-      ready(app.navigationBars["存储空间"])
+    func testV2StatisticsReadsRecordedHistoryAndBookDetails() {
+        app.launchArguments = [
+            "--ui-testing", "--ui-test-session", UUID().uuidString, "--disable-tips",
+            "--ui-test-reader-fixture", "--ui-test-statistics-fixture",
+            "-Moonread.statisticsEnabled", "YES",
+            "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
+        ]
+        app.launchEnvironment["MOONREAD_TEST_CREDENTIALS"] = "memory"
+        app.launch()
+        ready(app.tabBars.buttons["统计"]).tap()
+        let book = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'statistics-book-'")).firstMatch
+        ready(book, timeout: 20)
+        XCTAssertFalse(element("statisticsEmpty").exists)
+        ready(element("statisticsPeriod")).buttons["全部"].tap()
+        ready(book).tap()
+        ready(element("statisticsSummary"))
+        ready(app.staticTexts["阅读时段"])
+        XCTAssertFalse(app.staticTexts["暂时无法读取统计"].exists)
     }
 
-    ready(app.navigationBars["存储空间"].buttons["storageCleanup"], timeout: 30).tap()
-    ready(app.navigationBars["选择清理项目"])
-    ready(app.staticTexts["阅读与封面缓存"])
-  }
+    func testU13ManualEncodingRecovery() {
+        launch(["--ui-test-encoding"])
+        shelf()
+        file("编码恢复样本.txt").tap()
+        ready(app.buttons["更换编码重新打开"]).tap()
+        app.buttons["其他编码"].tap()
+        app.buttons["UTF-16LE"].tap()
+        ready(app.alerts["更换文字编码？"])
+        app.alerts.buttons["重新读取"].tap()
+        _ = body()
+        XCTAssertFalse(app.buttons["更换编码重新打开"].exists)
+    }
+    func testU14CorrectChapterAndNavigate() {
+        launch()
+        shelf()
+        open()
+        // Real touches on the default List button, including its blank row area.
+        // Accessibility activation alone bypasses the ancestor-gesture regression.
+        for x in [0.25, 0.9] {
+            controls()
+            ready(app.buttons["showChapters"]).tap()
+            let cover = ready(app.buttons["showBookCover"])
+            cover.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)).tap()
+            ready(app.buttons["returnFromBrowse"]).tap()
+            readableBody()
+        }
+        controls()
+        app.buttons["showChapters"].tap()
+        app.buttons["chapterActions"].tap()
+        app.buttons["整理目录"].tap()
+        ready(app.buttons["chapter-1249"]).tap()
+        replace(element("chapterEditTitle"), with: "修正后的章节")
+        app.buttons["saveChapterEdit"].tap()
+        app.buttons["chapterActions"].tap()
+        app.buttons["结束整理"].tap()
+        ready(app.buttons["chapter-1249"]).tap()
+        readableBody()
+        ready(app.buttons["continueFromHere"]).tap()
+        waitUntil { self.anchor() == 1249 }
+        backFromReader()
+        open()
+        waitUntil { self.anchor() == 1249 }
+    }
+    func testU15ImportSelectedTXTAndRead() {
+        launch()
+        ready(app.buttons["shelf-builtin"])
+        app.buttons["smokeReceive"].tap()
+        app.buttons["smokeImportTXT"].tap()
+        ready(app.alerts["建立索引"].buttons["以后再说"]).tap()
+        readableBody()
+        backFromReader()
+        ready(file("导入样本.txt"))
+    }
+    func testU16SaveBookmarkAndNote() {
+        launch()
+        shelf()
+        open()
+        app.buttons["smokeAddNote"].tap()
+        let editor = ready(app.textViews["noteEditorText"])
+        editor.tap()
+        editor.typeText("合成批注")
+        waitUntil { (editor.value as? String)?.contains("合成批注") == true }
+        app.buttons["saveNote"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        list("笔记")
+        let saved = ready(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'noteRow-'")).firstMatch)
+        XCTAssertTrue(saved.label.contains("合成批注"))
+        ready(app.buttons["选择标注与笔记"]).tap()
+        let row = ready(app.cells.containing(NSPredicate(format: "identifier BEGINSWITH 'noteRow-'")).firstMatch)
+        XCTAssertFalse(app.buttons["分享"].isEnabled)
+        XCTAssertFalse(app.buttons["删除"].isEnabled)
+        row.tap()
+        ready(app.staticTexts["已选 1 项"])
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'editNote-'")).firstMatch.exists)
+        app.buttons["删除"].tap()
+        let undo = ready(app.buttons["撤销"])
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        undo.tap()
+        ready(app.cells.containing(NSPredicate(format: "identifier BEGINSWITH 'noteRow-'")).firstMatch)
+        app.buttons["结束选择"].tap()
+        ready(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'editNote-'")).firstMatch)
+        closeList()
+        ready(app.buttons["toggleBookmark"]).tap()
+        ready(app.buttons["openBookmarks"]).tap()
+        ready(app.buttons["选择书签"]).tap()
+        ready(app.cells.containing(NSPredicate(format: "identifier BEGINSWITH 'noteRow-'")).firstMatch).tap()
+        ready(app.staticTexts["已选 1 项"])
+        app.buttons["结束选择"].tap()
+        closeList()
+        ready(app.buttons["openNotes"])
+    }
+    func testU17SearchPreviewCommitsOnlyOnContinue() {
+        launch()
+        shelf()
+        open()
+        let original = anchor()
+        controls()
+        app.buttons["showSearch"].tap()
+        let query = ready(app.searchFields.firstMatch)
+        query.tap()
+        query.typeText("星灯")
+        ready(element("searchStatus"))
+        let hit = ready(
+            app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'searchHit-'")).element(
+                boundBy: 1))
+        hit.tap()
+        ready(app.buttons["returnFromBrowse"]).tap()
+        waitUntil { self.anchor() == original }
+        backFromReader()
+        open()
+        waitUntil { self.anchor() == original }
+        controls()
+        app.buttons["showSearch"].tap()
+        let again = ready(app.searchFields.firstMatch)
+        if (again.value as? String) != "星灯" {
+            again.tap()
+            again.typeText("星灯")
+        }
+        ready(
+            app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'searchHit-'")).element(
+                boundBy: 1)
+        ).tap()
+        let preview = anchor()
+        XCTAssertNotEqual(preview, original)
+        ready(app.buttons["continueFromHere"]).tap()
+        waitUntil { self.anchor() == preview }
+        backFromReader()
+        open()
+        waitUntil { self.anchor() == preview }
+    }
+    func testU18CancelAnnotationWithoutSaving() {
+        launch()
+        shelf()
+        open()
+        app.buttons["smokeAddNote"].tap()
+        let editor = ready(app.textViews["noteEditorText"])
+        editor.typeText("不要保存")
+        app.buttons["closeNote"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        list("笔记")
+        ready(app.staticTexts["暂无笔记"])
+    }
 
-  func testU21ExportAllDeleteAndRestoreReadingData() {
-    launch(["--ui-test-data-management", "--ui-test-storefront", "CHN"])
-    ready(app.buttons["设置"]).tap()
-    ready(element("dataManagementSettings")).tap()
-    snapshot("data-overview")
-    ready(app.buttons["exportAllReadingData"]).tap()
-    // Export/restore our bytes; do not drive the system share UI in this test.
-    ready(app.buttons["shareReadingBackup"])
-    ready(app.buttons["closeExportTask"]).tap()
-    let readingData = ready(app.buttons["readingDataList"])
-    waitUntil { readingData.isHittable }
-    readingData.tap()
-    let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "reading-data-"))
-    ready(rows.firstMatch)
-    XCTAssertEqual(rows.count, 1)
-    XCTAssertTrue(rows.firstMatch.label.contains("上次来源："))
-    XCTAssertTrue(rows.firstMatch.label.contains("读到 50%"))
-    let search = app.searchFields.firstMatch
-    if !search.isHittable { app.collectionViews.firstMatch.swipeDown() }
-    ready(search).tap()
-    search.typeText("星灯\n")
-    ready(rows.firstMatch)
-    ready(app.buttons["selectReadingData"]).tap()
-    XCTAssertEqual(app.buttons["selectReadingData"].label, "结束选择")
-    XCTAssertTrue(app.buttons["readingDataSort"].exists)
-    let selectAll = ready(app.buttons["selectAllReadingData"])
-    XCTAssertTrue(app.navigationBars.buttons["BackButton"].exists)
-    XCTAssertFalse(app.tabBars.buttons["书架"].isHittable)
-    XCTAssertFalse(app.buttons["readingDataSelectionMenu"].exists)
-    selectAll.tap()
-    XCTAssertEqual(app.buttons["selectAllReadingData"].label, "取消全选")
-    app.buttons["readingDataFilterUnlinked"].tap()
-    XCTAssertFalse(app.buttons["deleteSelectedReadingData"].isEnabled)
-    ready(element("readingDataNoMatches"))
-    XCTAssertFalse(element("readingDataEmpty").exists)
-    snapshot("reading-data-unlinked-selection")
-    app.buttons["readingDataFilterAll"].tap()
-    // Native List selection exposes row content as text, not a Button.
-    ready(app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "reading-data-")).firstMatch).tap()
-    ready(app.buttons["deleteSelectedReadingData"]).tap()
-    ready(app.alerts.buttons["取消"]).tap()
-    ready(app.buttons["deleteSelectedReadingData"]).tap()
-    ready(app.buttons["confirmDeleteReadingData"].firstMatch).tap()
-    ready(app.buttons["closeReadingDeletionTask"]).tap()
-    ready(element("readingDataEmpty"))
-    XCTAssertFalse(element("readingDataError").exists)
-    app.navigationBars.buttons["BackButton"].tap()
-    let deletionSummary = app.otherElements.matching(identifier: "readingDeletionSummary")
-      .containing(.button, identifier: "查看结果").firstMatch
-    ready(deletionSummary.buttons["查看结果"]).tap()
-    ready(element("readingDataResult"))
-    ready(app.buttons["finishReadingDeletionTask"]).tap()
-    app.buttons["书架"].tap()
-    ready(app.buttons["shelf-builtin"]).tap()
-    ready(file(sample), message: "Clearing reading data must leave the original novel")
-    app.buttons["设置"].tap()
-    ready(app.buttons["importReadingBackup"]).tap()
-    ready(app.staticTexts["将更新 1 本"], timeout: 30)
-    ready(app.buttons["confirmImportReadingBackup"].firstMatch, timeout: 30)
-    snapshot("data-import-preview")
-    app.buttons["confirmImportReadingBackup"].firstMatch.tap()
-    ready(app.buttons["closeImportTask"], timeout: 30).tap()
-    waitUntil { self.app.buttons["importReadingBackup"].isHittable }
-    app.navigationBars.buttons.firstMatch.tap()
-    ready(element("dataManagementSettings")).tap()
-    ready(app.buttons["importReadingBackup"]).tap()
-    ready(app.staticTexts["阅读数据已导入"].firstMatch, timeout: 30)
-    ready(app.buttons["finishBackupImport"]).tap()
-    ready(app.buttons["importReadingBackup"]).tap()
-    ready(app.staticTexts["没有需要导入的数据"], timeout: 30)
-    XCTAssertFalse(app.buttons["confirmImportReadingBackup"].exists)
-    ready(app.buttons["finishBackupImport"]).tap()
-    ready(app.buttons["readingDataList"]).tap()
-    waitUntil { rows.count == 1 }
-    app.buttons["书架"].tap()
-    menu(sample)
-    app.buttons["小说详情"].tap()
-    ready(app.buttons["星灯"])
-    XCTAssertEqual(ready(app.progressIndicators["全书位置"].firstMatch).value as? String, "50%")
-    ready(app.buttons["继续阅读"]).tap()
-    readableBody()
-    controls()
-    app.buttons["showChapters"].tap()
-    XCTAssertTrue(ready(app.buttons["chapter-0"]).label.contains("备份目录"))
-    let shot = XCTAttachment(screenshot: app.screenshot())
-    shot.name = "U21-backup-delete-restore"; shot.lifetime = .keepAlways; add(shot)
-  }
+    func testU23ReturnToSpeechKeepsFooterInteractive() {
+        app.launchEnvironment["MOONREAD_READER_EVENTS"] = "1"
+        launch(["--ui-test-smoke-restored"])
+        shelf()
+        open()
+        controls()
+        app.buttons["readerMore"].tap()
+        ready(app.buttons["openListening"]).tap()
+        ready(app.buttons["startListening"]).tap()
+        let playback = ready(app.buttons["compactListeningPlayback"])
+        waitUntil { playback.label == "暂停" }
+        let text = body()
+        let more = app.buttons["readerMore"]
+        let settings = app.buttons["readingSettings"]
+        let chapters = app.buttons["showChapters"]
+        let search = app.buttons["showSearch"]
+        let back = app.buttons["returnToSpeech"]
+        let center = CGVector(dx: 0.5, dy: 0.5)
+
+        func tapFooter(_ button: XCUIElement) {
+            ready(button)
+            waitUntil { button.isHittable }
+            button.coordinate(withNormalizedOffset: center).tap()
+        }
+
+        for label in ["暂停", "继续"] {
+            if label == "继续" { playback.tap() }
+            waitUntil { playback.label == label }
+            text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+                .press(forDuration: 0.08, thenDragTo: text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22)))
+            ready(back).tap()
+            XCTAssertTrue(back.waitForNonExistence(timeout: 8))
+            XCTAssertEqual(playback.label, label)
+            text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap()
+
+            tapFooter(more)
+            ready(app.buttons["openBookmarks"])
+            tapFooter(more)
+            XCTAssertEqual(ready(playback).label, label)
+            tapFooter(settings)
+            ready(app.buttons["moreReadingSettings"])
+            tapFooter(settings)
+            XCTAssertEqual(ready(playback).label, label)
+            tapFooter(chapters)
+            closeList()
+            XCTAssertEqual(ready(playback).label, label)
+            controls()
+            tapFooter(search)
+            ready(app.searchFields.firstMatch)
+            let endSearch = app.buttons["closeSearch"]
+            let closeInput = app.navigationBars["搜索"].buttons["关闭"]
+            waitUntil { endSearch.exists || closeInput.exists }
+            if !endSearch.exists { closeInput.tap() }
+            ready(endSearch).tap()
+            XCTAssertEqual(ready(playback).label, label)
+        }
+    }
+
+    func testU22ListeningKeepsReadingToolsAccessible() {
+        launch(["--ui-test-smoke-restored"])
+        shelf()
+        open()
+
+        func showListening() {
+            controls()
+            app.buttons["readerMore"].tap()
+            ready(app.buttons["openListening"]).tap()
+        }
+        let playback = app.buttons["compactListeningPlayback"]
+        let chapters = app.buttons["showChapters"]
+        let search = app.buttons["showSearch"]
+        let more = app.buttons["readerMore"]
+        let settings = app.buttons["readingSettings"]
+
+        func expectPlayback(_ label: String) {
+            ready(playback)
+            waitUntil { playback.label == label }
+        }
+
+        showListening()
+        ready(app.buttons["startListening"]).tap()
+        expectPlayback("暂停")
+        XCTAssertFalse(chapters.exists)
+
+        body().tap()
+        ready(chapters)
+        XCTAssertLessThan(playback.frame.maxY, chapters.frame.minY)
+        more.tap()
+        ready(app.buttons["openBookmarks"])
+        XCTAssertTrue(playback.waitForNonExistence(timeout: 5))
+        more.tap()
+        expectPlayback("暂停")
+
+        settings.tap()
+        ready(app.buttons["moreReadingSettings"])
+        settings.tap()
+        expectPlayback("暂停")
+        settings.tap()
+        ready(app.buttons["moreReadingSettings"]).tap()
+        let fullSettings = ready(app.navigationBars["阅读设置"])
+        ready(app.buttons["toggleReadingPreview"])
+        ready(fullSettings.buttons.firstMatch).tap()
+        expectPlayback("暂停")
+
+        controls()
+        more.tap()
+        ready(app.buttons["openBookmarks"]).tap()
+        closeList()
+        expectPlayback("暂停")
+
+        controls()
+        more.tap()
+        ready(app.buttons["moreBookDetails"]).tap()
+        let details = ready(app.navigationBars["小说详情"])
+        ready(details.buttons.firstMatch).tap()
+        expectPlayback("暂停")
+
+        controls()
+        ready(search).tap()
+        let query = ready(app.searchFields.firstMatch)
+        query.tap()
+        query.typeText("星灯")
+        let hits = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'searchHit-'"))
+        ready(hits.firstMatch).tap()
+        ready(app.buttons["returnToSpeech"])
+        ready(app.buttons["continueFromHere"])
+        controls()
+        more.tap()
+        ready(app.buttons["openBookmarks"])
+        more.tap()
+        expectPlayback("继续")
+        ready(search).tap()
+        XCTAssertEqual(ready(query).value as? String, "星灯")
+        ready(hits.firstMatch).tap()
+        ready(app.buttons["closeCollapsedSearch"]).tap()
+        expectPlayback("继续")
+        ready(app.buttons["returnToSpeech"]).tap()
+        XCTAssertTrue(app.buttons["returnToSpeech"].waitForNonExistence(timeout: 5))
+        expectPlayback("继续")
+
+        playback.tap()
+        expectPlayback("暂停")
+        controls()
+        ready(chapters).tap()
+        ready(app.buttons["chapter-1249"]).tap()
+        expectPlayback("继续")
+        ready(app.buttons["continueFromHere"]).tap()
+        XCTAssertTrue(playback.waitForNonExistence(timeout: 5))
+
+        controls()
+        more.tap()
+        ready(app.buttons["openBookmarks"]).tap()
+        closeList()
+        ready(app.buttons["openBookmarks"])
+        XCTAssertFalse(playback.exists)
+        more.tap()
+        showListening()
+        XCTAssertEqual(ready(app.buttons["startListening"]).label, "开始")
+    }
+    func testU19ShareInboxImportAndRead() {
+        launch()
+        ready(app.buttons["shelf-builtin"])
+        app.buttons["smokeReceive"].tap()
+        app.buttons["smokeShareTXT"].tap()
+        ready(app.alerts["建立索引"].buttons.matching(identifier: "fullIndexPromptStart").firstMatch).tap()
+        readableBody()
+        backFromReader()
+        ready(file("分享样本.txt"))
+    }
+    func testU20ReauthorizeAndRestoreWholeShelf() {
+        launch(["--ui-test-shelf-recovery"])
+        let sessionIndex = app.launchArguments.firstIndex(of: "--ui-test-session")!
+        let referenceID = app.launchArguments[sessionIndex + 1]
+        ready(app.buttons["manageShelfRecovery"]).tap()
+        ready(app.buttons["reauthorizeShelf-" + referenceID]).tap()
+        let indexButtons = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "recoverWholeShelf-"))
+        waitUntil { indexButtons.allElementsBoundByIndex.contains(where: \.isHittable) }
+        XCTAssertTrue(app.staticTexts["建立索引以恢复进度与标签"].exists)
+        snapshot("shelf-recovery")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "已知下载量：")).firstMatch.exists)
+        indexButtons.allElementsBoundByIndex.first(where: \.isHittable)!.tap()
+        ready(app.buttons["fullIndexStart"])
+        XCTAssertTrue(ready(element("fullIndexRemaining")).label.contains("还有 1 本"))
+        snapshot("index-ready")
+        app.buttons["fullIndexStart"].tap()
+        let progress = app.staticTexts["fullIndexProgress"]
+        waitUntil { progress.exists && progress.label.contains("1 / 1") }
+        app.buttons["closeFullIndex"].tap()
+        ready(file("复原样本.txt"))
+        let restoredCard = app.cells.containing(.button, identifier: "library-file-复原样本.txt").firstMatch
+        ready(restoredCard.staticTexts["50.0%"])
+        menu("复原样本.txt")
+        app.buttons["小说详情"].tap()
+        ready(app.buttons["复原标签"])
+        ready(app.buttons["bookReadingStatus"].staticTexts["阅读中"])
+        XCTAssertFalse(app.textViews["scrollText"].exists, "Whole-shelf indexing must not open a book")
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "U20-recovered-whole-shelf"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
+    func testStorageNavigationOpensCategoryAndCleanupPages() {
+        launch(["--ui-test-storefront", "CHN"])
+        shelf()
+        open()
+        backFromReader()
+        ready(file(sample))
+        selectTab("设置")
+        ready(element("storageSettings")).tap()
+        ready(app.staticTexts["月读总占用"])
+        XCTAssertTrue(element("storageInventoryProgress").waitForNonExistence(timeout: 90))
+
+        for (id, title) in [
+            ("books", "正文与封面"), ("database", "阅读数据库"), ("work", "导入与临时文件"),
+            ("old", "旧版数据"), ("other", "其他"),
+        ] {
+            ready(element("storageCategory-\(id)")).tap()
+            ready(app.navigationBars[title])
+            app.navigationBars[title].buttons.firstMatch.tap()
+            ready(app.navigationBars["存储空间"])
+        }
+
+        ready(app.navigationBars["存储空间"].buttons["storageCleanup"], timeout: 30).tap()
+        ready(app.navigationBars["选择清理项目"])
+        ready(app.staticTexts["阅读与封面缓存"])
+    }
+
+    func testU21ExportAllDeleteAndRestoreReadingData() {
+        launch(["--ui-test-data-management", "--ui-test-storefront", "CHN"])
+        ready(app.buttons["设置"]).tap()
+        ready(element("dataManagementSettings")).tap()
+        snapshot("data-overview")
+        ready(app.buttons["exportAllReadingData"]).tap()
+        // Export/restore our bytes; do not drive the system share UI in this test.
+        ready(app.buttons["shareReadingBackup"])
+        ready(app.buttons["closeExportTask"]).tap()
+        let readingData = ready(app.buttons["readingDataList"])
+        waitUntil { readingData.isHittable }
+        readingData.tap()
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "reading-data-"))
+        ready(rows.firstMatch)
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertTrue(rows.firstMatch.label.contains("上次来源："))
+        XCTAssertTrue(rows.firstMatch.label.contains("读到 50%"))
+        let search = app.searchFields.firstMatch
+        if !search.isHittable { app.collectionViews.firstMatch.swipeDown() }
+        ready(search).tap()
+        search.typeText("星灯\n")
+        ready(rows.firstMatch)
+        ready(app.buttons["selectReadingData"]).tap()
+        XCTAssertEqual(app.buttons["selectReadingData"].label, "结束选择")
+        XCTAssertTrue(app.buttons["readingDataSort"].exists)
+        let selectAll = ready(app.buttons["selectAllReadingData"])
+        XCTAssertTrue(app.navigationBars.buttons["BackButton"].exists)
+        XCTAssertFalse(app.tabBars.buttons["书架"].isHittable)
+        XCTAssertFalse(app.buttons["readingDataSelectionMenu"].exists)
+        selectAll.tap()
+        XCTAssertEqual(app.buttons["selectAllReadingData"].label, "取消全选")
+        app.buttons["readingDataFilterUnlinked"].tap()
+        XCTAssertFalse(app.buttons["deleteSelectedReadingData"].isEnabled)
+        ready(element("readingDataNoMatches"))
+        XCTAssertFalse(element("readingDataEmpty").exists)
+        snapshot("reading-data-unlinked-selection")
+        app.buttons["readingDataFilterAll"].tap()
+        // Native List selection exposes row content as text, not a Button.
+        ready(app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "reading-data-")).firstMatch).tap()
+        ready(app.buttons["deleteSelectedReadingData"]).tap()
+        ready(app.alerts.buttons["取消"]).tap()
+        ready(app.buttons["deleteSelectedReadingData"]).tap()
+        ready(app.buttons["confirmDeleteReadingData"].firstMatch).tap()
+        ready(app.buttons["closeReadingDeletionTask"]).tap()
+        ready(element("readingDataEmpty"))
+        XCTAssertFalse(element("readingDataError").exists)
+        app.navigationBars.buttons["BackButton"].tap()
+        let deletionSummary = app.otherElements.matching(identifier: "readingDeletionSummary")
+            .containing(.button, identifier: "查看结果").firstMatch
+        ready(deletionSummary.buttons["查看结果"]).tap()
+        ready(element("readingDataResult"))
+        ready(app.buttons["finishReadingDeletionTask"]).tap()
+        app.buttons["书架"].tap()
+        ready(app.buttons["shelf-builtin"]).tap()
+        ready(file(sample), message: "Clearing reading data must leave the original novel")
+        app.buttons["设置"].tap()
+        ready(app.buttons["importReadingBackup"]).tap()
+        ready(app.staticTexts["将更新 1 本"], timeout: 30)
+        ready(app.buttons["confirmImportReadingBackup"].firstMatch, timeout: 30)
+        snapshot("data-import-preview")
+        app.buttons["confirmImportReadingBackup"].firstMatch.tap()
+        ready(app.buttons["closeImportTask"], timeout: 30).tap()
+        waitUntil { self.app.buttons["importReadingBackup"].isHittable }
+        app.navigationBars.buttons.firstMatch.tap()
+        ready(element("dataManagementSettings")).tap()
+        ready(app.buttons["importReadingBackup"]).tap()
+        ready(app.staticTexts["阅读数据已导入"].firstMatch, timeout: 30)
+        ready(app.buttons["finishBackupImport"]).tap()
+        ready(app.buttons["importReadingBackup"]).tap()
+        ready(app.staticTexts["没有需要导入的数据"], timeout: 30)
+        XCTAssertFalse(app.buttons["confirmImportReadingBackup"].exists)
+        ready(app.buttons["finishBackupImport"]).tap()
+        ready(app.buttons["readingDataList"]).tap()
+        waitUntil { rows.count == 1 }
+        app.buttons["书架"].tap()
+        menu(sample)
+        app.buttons["小说详情"].tap()
+        ready(app.buttons["星灯"])
+        XCTAssertEqual(ready(app.progressIndicators["全书位置"].firstMatch).value as? String, "50%")
+        ready(app.buttons["继续阅读"]).tap()
+        readableBody()
+        controls()
+        app.buttons["showChapters"].tap()
+        XCTAssertTrue(ready(app.buttons["chapter-0"]).label.contains("备份目录"))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "U21-backup-delete-restore"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
 
 }

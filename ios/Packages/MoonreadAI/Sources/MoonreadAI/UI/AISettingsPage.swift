@@ -34,20 +34,25 @@ public struct AISettingsPage<Defaults: View>: View {
         List {
             Section {
                 defaults()
-            } header: { Text("默认使用") } footer: {
+            } header: {
+                Text("默认使用")
+            } footer: {
                 Text("按用途选择默认模型，具体对话仍可单独更换。")
                     .foregroundStyle(Color(uiColor: theme.secondary))
             }.listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))
             Section {
                 ForEach(connections) { connection in
-                    AISettingsConnectionRow(connection: connection, state: state(connection),
+                    AISettingsConnectionRow(
+                        connection: connection, state: state(connection),
                         loginInProgress: loginInProgress, enabledCount: enabledCount(connection),
                         manage: { manage(connection.id, false) }, login: { manage(connection.id, true) },
                         retry: { await refreshModels(connection.id) })
                 }
                 Button("添加连接", systemImage: "plus", action: add)
                     .foregroundStyle(Color(uiColor: theme.accent)).accessibilityIdentifier("addAIConnection")
-            } header: { Text("连接") } footer: {
+            } header: {
+                Text("连接")
+            } footer: {
                 VStack(alignment: .leading, spacing: 8) {
                     if connections.isEmpty { Text("添加一个 AI 连接后，选择用于对话和工具的模型。") }
                     if let error {
@@ -89,7 +94,8 @@ private struct AISettingsConnectionRow: View {
                     }
                     Spacer(minLength: 0)
                     if !needsLogin && !catalogFailed {
-                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color(uiColor: theme.secondary))
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(
+                            Color(uiColor: theme.secondary))
                     }
                 }.frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
             }.buttonStyle(.plain).accessibilityIdentifier("manageAIConnection-" + connection.id)
@@ -111,15 +117,29 @@ private struct AISettingsConnectionRow: View {
                 Text("·")
                 if connection.modelsChecked != nil || !connection.models.isEmpty {
                     Text("\(enabledCount) 个模型")
-                } else { Text("模型目录尚未加载") }
+                } else {
+                    Text("模型目录尚未加载")
+                }
             }
         case .signedOut: Label("未登录", systemImage: "exclamationmark.triangle").foregroundStyle(Color(uiColor: theme.warning))
         case .expired: Label("授权已过期", systemImage: "exclamationmark.triangle").foregroundStyle(Color(uiColor: theme.warning))
         case .needsLogin: Label("请重新登录并完成授权。", systemImage: "exclamationmark.triangle").foregroundStyle(Color(uiColor: theme.warning))
-        case .planPermissionRequired: Label("你没有允许月读使用 ChatGPT 套餐", systemImage: "exclamationmark.triangle").foregroundStyle(Color(uiColor: theme.warning))
-        case .loginFailed(let message), .modelsFailed(let message): Label(message, systemImage: "exclamationmark.circle").foregroundStyle(Color(uiColor: theme.warning))
-        case .authorizing, .browser: Label { Text("等待授权") } icon: { ProgressView() }
-        case .loadingModels: Label { Text("正在加载模型") } icon: { ProgressView() }
+        case .planPermissionRequired:
+            Label("你没有允许月读使用 ChatGPT 套餐", systemImage: "exclamationmark.triangle").foregroundStyle(Color(uiColor: theme.warning))
+        case .loginFailed(let message), .modelsFailed(let message):
+            Label(message, systemImage: "exclamationmark.circle").foregroundStyle(Color(uiColor: theme.warning))
+        case .authorizing, .browser:
+            Label {
+                Text("等待授权")
+            } icon: {
+                ProgressView()
+            }
+        case .loadingModels:
+            Label {
+                Text("正在加载模型")
+            } icon: {
+                ProgressView()
+            }
         }
     }
 }

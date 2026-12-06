@@ -1,5 +1,5 @@
-import MoonreadDesign
 import MoonreadData
+import MoonreadDesign
 import SwiftUI
 
 /// The latest Shortcuts backup import. Shortcuts apply backups without a preview,
@@ -11,7 +11,11 @@ public struct ShortcutBackupImportRecord: Codable, Equatable, Sendable {
         public let linked: Bool
         /// `BackupDataKind` raw values, in display order.
         public let restored: [String]
-        public init(title: String?, linked: Bool, restored: [String]) { self.title = title; self.linked = linked; self.restored = restored }
+        public init(title: String?, linked: Bool, restored: [String]) {
+            self.title = title
+            self.linked = linked
+            self.restored = restored
+        }
     }
     public let date: Date
     public let fileName: String?
@@ -20,8 +24,11 @@ public struct ShortcutBackupImportRecord: Codable, Equatable, Sendable {
     public let globalUpdated: Bool
 
     public init(date: Date = Date(), fileName: String?, books: [Book], kept: Int, globalUpdated: Bool) {
-        self.date = date; self.fileName = fileName; self.books = books
-        self.kept = kept; self.globalUpdated = globalUpdated
+        self.date = date
+        self.fileName = fileName
+        self.books = books
+        self.kept = kept
+        self.globalUpdated = globalUpdated
     }
 
     static let key = "Moonread.shortcutBackupImport.v1"
@@ -59,8 +66,10 @@ struct ShortcutBackupImportSummary: View {
     var body: some View {
         Group {
             if let record {
-                DataExchangeTaskSummary(symbol: "square.2.layers.3d", iconColor: theme.secondary,
-                                        link: Text("查看", tableName: "MetadataExchange"), open: { showing = true }) {
+                DataExchangeTaskSummary(
+                    symbol: "square.2.layers.3d", iconColor: theme.secondary,
+                    link: Text("查看", tableName: "MetadataExchange"), open: { showing = true }
+                ) {
                     Text("快捷指令导入", tableName: "DataManagement")
                 } detail: {
                     Text(verbatim: "\(record.date.formatted(date: .abbreviated, time: .shortened)) · \(record.summary)")
@@ -81,17 +90,25 @@ private struct ShortcutBackupImportRecordView: View {
     @Environment(\.dismiss) private var dismiss
     let record: ShortcutBackupImportRecord
 
-    private struct Row: Identifiable { let id: Int; let book: ShortcutBackupImportRecord.Book }
+    private struct Row: Identifiable {
+        let id: Int
+        let book: ShortcutBackupImportRecord.Book
+    }
 
     var body: some View {
-        DataExchangeTaskSheet(title: Text("快捷指令导入", tableName: "DataManagement"), sharing: .constant(nil), onShared: {},
-                              closeIdentifier: "closeShortcutImportRecord") {
+        DataExchangeTaskSheet(
+            title: Text("快捷指令导入", tableName: "DataManagement"), sharing: .constant(nil), onShared: {},
+            closeIdentifier: "closeShortcutImportRecord"
+        ) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(verbatim: record.summary).font(.title.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                        Text(verbatim: [record.date.formatted(date: .long, time: .shortened), record.fileName].compactMap { $0 }.joined(separator: " · "))
-                            .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
+                        Text(
+                            verbatim: [record.date.formatted(date: .long, time: .shortened), record.fileName].compactMap { $0 }.joined(
+                                separator: " · ")
+                        )
+                        .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
                     }.padding(.vertical, 8)
                     if !record.books.isEmpty {
                         Text("更新的书", tableName: "DataManagement").font(.headline).accessibilityAddTraits(.isHeader)
@@ -99,8 +116,11 @@ private struct ShortcutBackupImportRecordView: View {
                         MetadataReviewRows(rows: record.books.enumerated().map { Row(id: $0.offset, book: $0.element) }) { row in
                             VStack(alignment: .leading, spacing: 4) {
                                 Group {
-                                    if let title = row.book.title { Text(verbatim: title) }
-                                    else { Text("未知小说", tableName: "DataManagement") }
+                                    if let title = row.book.title {
+                                        Text(verbatim: title)
+                                    } else {
+                                        Text("未知小说", tableName: "DataManagement")
+                                    }
                                 }.font(.body.weight(.medium)).foregroundStyle(Color(uiColor: theme.ink))
                                 VStack(alignment: .leading, spacing: 2) {
                                     let kinds = row.book.restored.compactMap(BackupDataKind.init(rawValue:)).map(\.localizedName)
@@ -114,8 +134,12 @@ private struct ShortcutBackupImportRecordView: View {
             }
         } footer: {
             MetadataTaskActions {
-                Button { dismiss() } label: { Text("完成", tableName: "MetadataExchange").frame(maxWidth: .infinity) }
-                    .buttonStyle(MetadataActionButtonStyle(prominent: true))
+                Button {
+                    dismiss()
+                } label: {
+                    Text("完成", tableName: "MetadataExchange").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(MetadataActionButtonStyle(prominent: true))
             }
         }
     }

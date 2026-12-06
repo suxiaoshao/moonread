@@ -1,19 +1,23 @@
-import MoonreadDesign
-import MoonreadLibrary
+import MoonreadCoreBindings
 import MoonreadData
 import MoonreadDataTypes
-import MoonreadCoreBindings
+import MoonreadDesign
+import MoonreadLibrary
 import SwiftUI
 
 struct RecentLibraryView: View {
     @Bindable var model: LibraryModel
 
     var body: some View {
-        RecentLibraryPage(store: model.recentReading, layout: $model.layout,
-                          refresh: { await model.refresh(showIndicator: false, userInitiated: true) }) { sections, hasTopAccessory, onRefresh in
-            HostedLibraryCollection(model: model, host: .main, sections: sections,
-                                    hasTopAccessory: hasTopAccessory, onRefresh: onRefresh)
+        RecentLibraryPage(
+            store: model.recentReading, layout: $model.layout,
+            refresh: { await model.pullToRefresh() }
+        ) { sections, hasTopAccessory, onRefresh in
+            HostedLibraryCollection(
+                model: model, host: .main, sections: sections,
+                hasTopAccessory: hasTopAccessory, onRefresh: onRefresh)
         }
+        .modifier(PageLoadingOverlay(request: model.recentOpening.request, hasContent: true, label: "正在准备正文"))
     }
 }
 
@@ -30,7 +34,6 @@ struct RecentBookActions: View {
         }
     }
 }
-
 
 private struct RecentBookRow: View {
     let model: LibraryModel
@@ -57,7 +60,7 @@ private struct RecentBookRow: View {
         .accessibilityHidden(true)
         .background {
             LibraryCoverButton(entry: entry, size: Self.coverSize, detail: Text("\(chapter), \(progress)")) {
-                model.open(entry)
+                model.openRecent(entry)
             } cover: {
                 label.cover(compact: true)
                     .frame(width: Self.coverSize.width, height: Self.coverSize.height)
@@ -100,7 +103,7 @@ struct RecentBookItem: View {
             .accessibilityHidden(true)
             .background {
                 LibraryCoverButton(entry: entry, detail: Self.progress(entry)) {
-                    model.open(entry)
+                    model.openRecent(entry)
                 } cover: {
                     LibraryItemLabel(entry: entry, theme: theme).cover(compact: false)
                         .aspectRatio(0.7, contentMode: .fit)

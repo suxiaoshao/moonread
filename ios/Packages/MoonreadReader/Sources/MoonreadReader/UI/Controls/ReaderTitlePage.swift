@@ -29,11 +29,17 @@ struct ReaderTitlePage: View {
                 VStack(spacing: 8) {
                     if let author = information?.author, !author.isEmpty { Text(verbatim: author).lineLimit(1) }
                     if let information = information?.details {
-                        if let body = information.body, body.wordCount > 0 { Text("\(body.wordCount) 字 · \(body.chapterCount) 章").lineLimit(1) }
-                        if !information.metadata.tags.isEmpty { Text(verbatim: information.metadata.tags.prefix(3).joined(separator: " · ")).lineLimit(1) }
+                        if let body = information.body, body.wordCount > 0 {
+                            Text("\(body.wordCount) 字 · \(body.chapterCount) 章").lineLimit(1)
+                        }
+                        if !information.metadata.tags.isEmpty {
+                            Text(verbatim: information.metadata.tags.prefix(3).joined(separator: " · ")).lineLimit(1)
+                        }
                         if !information.metadata.synopsis.isEmpty { Text(verbatim: information.metadata.synopsis).lineLimit(2) }
                     }
-                    if let showDetails { Button("小说详情", action: showDetails).frame(minHeight: 44).accessibilityIdentifier("coverBookDetails") }
+                    if let showDetails {
+                        Button("小说详情", action: showDetails).frame(minHeight: 44).accessibilityIdentifier("coverBookDetails")
+                    }
                 }.font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary))
                     .multilineTextAlignment(.center).padding(.horizontal, 32).frame(height: 148, alignment: .top).padding(.top, 20)
                 Spacer(minLength: 32)

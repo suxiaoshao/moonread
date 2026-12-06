@@ -29,8 +29,9 @@ private struct CoverCacheScope: Sendable {
                 try database.read { db in
                     // An empty user store has no attachments or legacy import.
                     if try db.tableExists("cover_asset") {
-                        copies.formUnion(try Row.fetchAll(db, sql: "SELECT legacy_cover_id,expected_sha FROM cover_asset")
-                            .compactMap(UserValueRows.CoverCopy.init))
+                        copies.formUnion(
+                            try Row.fetchAll(db, sql: "SELECT legacy_cover_id,expected_sha FROM cover_asset")
+                                .compactMap(UserValueRows.CoverCopy.init))
                     }
                     if try db.tableExists("legacy_import_state") {
                         migrated.formUnion(try Self.migratedLegacyPartitions(db, schema: "main"))
@@ -45,12 +46,15 @@ private struct CoverCacheScope: Sendable {
     }
 
     static func migratedLegacyPartitions(_ db: Database, schema: String = "usr") throws -> Set<Int> {
-        Set(try Int.fetchAll(db, sql: """
-            SELECT partition FROM \(schema).legacy_import_state
-            WHERE source_model IN ('UserCover','UserValue')
-            GROUP BY partition,source_id
-            HAVING count(*)=2 AND min(completeness)='complete' AND max(completeness)='complete'
-            """))
+        Set(
+            try Int.fetchAll(
+                db,
+                sql: """
+                    SELECT partition FROM \(schema).legacy_import_state
+                    WHERE source_model IN ('UserCover','UserValue')
+                    GROUP BY partition,source_id
+                    HAVING count(*)=2 AND min(completeness)='complete' AND max(completeness)='complete'
+                    """))
     }
 }
 
@@ -60,15 +64,19 @@ extension ReaderIndex {
     }
 
     public func bodyCacheSnapshot(protectedBookIDs: [String], directory: URL, thumbnails: URL) async throws
-        -> ([CachedBody], [StorageFile]) {
+        -> ([CachedBody], [StorageFile])
+    {
         let scope = try coverCacheScope()
         // Scan with a pooled reader without holding the session lifecycle lock.
         let (bodies, copies, legacy) = try await session.readUsersForPublication(lease) { db in
-            (try Self.cacheInventory(db, protectedBookIds: protectedBookIDs), try UserValueRows.verifiedCoverCopies(db),
-             try CoverCacheScope.migratedLegacyPartitions(db))
+            (
+                try Self.cacheInventory(db, protectedBookIds: protectedBookIDs), try UserValueRows.verifiedCoverCopies(db),
+                try CoverCacheScope.migratedLegacyPartitions(db)
+            )
         }
-        let files = try Self.clearableCoverCacheFiles(copies: copies, scope: scope, legacy: legacy,
-                                                     directory: directory, thumbnails: thumbnails)
+        let files = try Self.clearableCoverCacheFiles(
+            copies: copies, scope: scope, legacy: legacy,
+            directory: directory, thumbnails: thumbnails)
         return (bodies, files)
     }
 
@@ -77,18 +85,23 @@ extension ReaderIndex {
         let (copies, legacy) = try await session.readUsersForPublication(lease) {
             (try UserValueRows.verifiedCoverCopies($0), try CoverCacheScope.migratedLegacyPartitions($0))
         }
-        return try Self.clearableCoverCacheFiles(copies: copies, scope: scope, legacy: legacy,
-                                                 directory: directory, thumbnails: thumbnails)
+        return try Self.clearableCoverCacheFiles(
+            copies: copies, scope: scope, legacy: legacy,
+            directory: directory, thumbnails: thumbnails)
     }
 
     public func reclaimedCoverFiles(_ reclaimed: Set<UserValueRows.CoverCopy>, directory: URL) async -> [StorageFile] {
         guard let scope = try? coverCacheScope() else { return [] }
         let snapshot = try? await session.readUsersForPublication(lease) { db in
-            (Set(try Row.fetchAll(db, sql: "SELECT legacy_cover_id,expected_sha FROM usr.cover_asset")
-                .compactMap(UserValueRows.CoverCopy.init)), try CoverCacheScope.migratedLegacyPartitions(db))
+            (
+                Set(
+                    try Row.fetchAll(db, sql: "SELECT legacy_cover_id,expected_sha FROM usr.cover_asset")
+                        .compactMap(UserValueRows.CoverCopy.init)), try CoverCacheScope.migratedLegacyPartitions(db)
+            )
         }
         guard let (known, legacy) = snapshot, let other = try? scope.otherCopies(legacyPartitions: legacy),
-              let files = try? StorageFile.files(in: directory) else { return [] }
+            let files = try? StorageFile.files(in: directory)
+        else { return [] }
         let orphans = reclaimed.subtracting(known).subtracting(other)
         return files.filter { file in
             UserValueRows.CoverCopy(file: file.url).map(orphans.contains) == true
@@ -99,9 +112,11 @@ extension ReaderIndex {
         .init(layout: session.layout, current: try session.layout.user(lease.scope).standardizedFileURL)
     }
 
-    private nonisolated static func clearableCoverCacheFiles(copies: [UserValueRows.CoverCopy: Bool],
-                                                             scope: CoverCacheScope, legacy: Set<Int>, directory: URL,
-                                                             thumbnails: URL) throws -> [StorageFile] {
+    private nonisolated static func clearableCoverCacheFiles(
+        copies: [UserValueRows.CoverCopy: Bool],
+        scope: CoverCacheScope, legacy: Set<Int>, directory: URL,
+        thumbnails: URL
+    ) throws -> [StorageFile] {
         let other = try? scope.otherCopies(legacyPartitions: legacy)
         let covers = try StorageFile.files(in: directory).filter { file in
             guard let copy = UserValueRows.CoverCopy(file: file.url) else { return false }

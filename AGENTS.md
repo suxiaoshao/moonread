@@ -1,14 +1,20 @@
 # Moonread 开发约定
 
-- 产品方向见 `docs/dev/product.md`，开发依据见 `docs/dev/README.md`；实现任务先阅读相关开发文档。当前请求决定工作阶段，待讨论提案、规划和 skill 不构成开始实现的授权。
-- 优先满足个人 iOS 阅读需求。所有书架统一为真实文件夹树；内置“我的书架”的本地目录和自身 iCloud 容器目录均由应用固定管理，未启用 iCloud 时照常本地导入，启用后由应用接入固定云目录，不允许用户自选根位置、移动根或移除入口，内部文件正常管理。小说文件与按正文 SHA 保存的阅读数据分离。云端小说文件使用 iCloud Documents，阅读数据与配色方案使用 CloudKit，排版、当前配色选择等设备偏好留在本机；代码已接入，真实云容器与跨设备验收状态见 docs/dev/data/sync.md。
-- 发布后的持久化变更必须保持旧数据可读。兼容只对照已发布给用户的版本（main，或已提审且会先上架的构建）；release 分支开发中的中间结构不做兼容和迁移，可直接修改；未发布的新结构（如小组件标识、共享快照字段）直接按最终形状写。对照该兼容基线：持久化枚举只增不删不改名，新增字段可选或有默认值，结构变更带版本、迁移和迁移测试；CloudKit 生产 schema 只增不删。正文身份 `content_sha256`（normalization-v1）与已支持文件的解码结果保持稳定，必须变更时保留旧键映射。细节见 `docs/dev/engineering/architecture.md` 的持久化演进规则。阅读不改写原文；用户明确的重命名、移动、建目录和删除作用于真实文件系统。开发重置须有当轮授权，不得触碰外部或 iCloud 小说原件；最低 iOS 与 API 可用性遵守既定策略。
-- 项目开发环境使用 Nix，由 `flake.nix` / `flake.lock` 管理工具链与 Rust targets；不新增独立安装或构建脚本。Xcode 使用 Nix 环境编译 Rust，平台 SDK、签名与运行由本机 Xcode 管理。本机环境约定见 `docs/dev/engineering/development.md`：不使用 git worktree；只复用已有模拟器、不新建，同一时间只开一台；运行 nix gc 前保留开发环境 GC root。
-- 我们交付的是能舒服、连续阅读的小说阅读器。计划用于组织工作，不能代替产品判断；以真实阅读场景和实际画面验收，不能仅凭功能清单或测试通过宣告完成。正文空间、章节与时间电量提示、按需出现的操作、翻页选字及位置恢复都应符合阅读习惯。
-- 测试不是指标：测试只用来保护重要规则，数量、通过率和新增断言都不代表完成。非必要不新增测试，界面状态、交互细节和一次性修复交给实际画面与试用；修复只验证受影响路径，不为单个断言重复跑长 UI 流程。测试原则见 `docs/dev/engineering/verification.md`。
-- 业务规则只实现一次：每条规则只有一个明确归属方，按 docs/dev/engineering/architecture.md 的「规则归属表」实现和调用。根据规则语义、数据权威与平台依赖选择 Rust 或 Swift，不以迁往某种语言为目标；已经单源且适合留在原处的规则不迁移。发现重复时选择合适 owner，删除其余副本；测试跟随生产规则，调用层只测边界及自身状态。当前账户的 GRDB 用户库是阅读事实权威，候选裁决只在一处完成。独立分享扩展等平台安全边界可保留防御性校验，以共同样例保证共享契约、明确更严格的入站条件。归属或契约变化须同步更新归属表，不静默改变用户行为。
-- 编写、审阅或修改 SwiftUI 代码时，使用 `.agents/skills/swiftui-expert-skill/SKILL.md`，按任务读取相关参考资料。
-- 设计、原型和实现界面时遵守 `docs/dev/design/principles.md`（系统组件优先、原型按系统外观、不用列表偷懒、不为单个页面改共享界面）。
-- 不过度设计：用户自己能恢复的少见情况、丢了也无妨的数据，不加回执、重试队列、租约之类的恢复机制。
-- skill 提供技术参考，不替项目决定最低系统版本、架构、功能范围或额外依赖。
-- 小说原文、API key、token 和个人签名配置不提交到仓库。书名和小说文件路径不写进报告和仓库；含小说正文的截图和录屏只留在本地；排查编码问题只记录编码，不摘录正文。
+- 查看默认只读。当前请求决定工作阶段和授权范围，计划与 skill 不构成实施或外部操作的授权。
+- 阅读不改写小说原文。用户明确发起的改名、移动、建目录和删除作用于真实文件系统。开发重置须当轮授权，不得触碰外部或 iCloud 小说原件。书名和小说路径不写进报告或仓库，含正文的截图和录屏只留本地。小说原文、密钥、令牌和个人签名配置不提交。排查编码只记录编码。
+- 使用项目 Nix 工具链，不新增独立安装或构建脚本。不建 git worktree，只复用已有模拟器，同一时间只开一台。Nix GC 前保留开发环境 GC root。
+- 保持已发布或已提审且会先上架的构建数据可读。生产 CloudKit schema 只增不删，正文 `content_sha256`（normalization-v1）和已支持的解码结果保持稳定，必须变更时保留旧键映射。详见[持久化演进](docs/dev/engineering/architecture.md#持久化演进与发布兼容)。
+- 每条业务规则只在其[归属方](docs/dev/engineering/architecture.md#规则归属表)实现，当前账户的 GRDB 用户库是阅读事实权威。独立扩展的更严格入站校验用共同样例核对共享契约。归属或契约变化须更新归属表。最低系统与 API 可用性遵守[iOS 支持策略](docs/dev/engineering/ios-support.md)。
+
+产品以舒服、连续的个人阅读为目标。保留真实文件夹书架、固定的内置本机与 iCloud 根，以及原件与按正文身份保存的阅读数据分离。实施前按[开发文档](docs/dev/README.md)阅读[产品方向](docs/dev/product.md)和相关专题。以真实受影响场景及画面验收，测试保护重要规则。少见且可由用户自行恢复的问题优先采用简单处理。
+
+## 按任务查阅
+
+| 任务 | 入口 |
+| --- | --- |
+| Issue、分支、PR 或评审 | [协作](.agents/skills/moonread-collaboration/SKILL.md) |
+| Nix、构建、设备或设计预览 | [开发环境](.agents/skills/moonread-dev-env/SKILL.md) |
+| 测试、回归、性能或设备验收 | [验证](.agents/skills/moonread-verification/SKILL.md) |
+| 界面方案、交互原型或宽屏评审 | [界面设计](.agents/skills/moonread-ui-design/SKILL.md) |
+| 版本材料、截图、分发或生产 schema | [发布](.agents/skills/moonread-release/SKILL.md) |
+| 编写、修改或审阅 SwiftUI | [SwiftUI Expert](.agents/skills/swiftui-expert-skill/SKILL.md) |

@@ -1,9 +1,9 @@
-import MoonreadDesign
-import MoonreadSearchText
-import MoonreadData
-import MoonreadLibrary
-import MoonreadDataTypes
 import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDataTypes
+import MoonreadDesign
+import MoonreadLibrary
+import MoonreadSearchText
 import SwiftUI
 
 extension LibraryEntry {
@@ -15,7 +15,6 @@ extension LibraryEntry {
     }
     var libraryProgress: String { ReadingProgressLabel.text(needsDownload: needsDownload, fraction: libraryProgressFraction) }
 }
-
 
 /// A shelf of miniature covers, derived only from files inside this directory.
 /// The fixed canvas keeps the same composition in both rows and grid tiles.
@@ -48,8 +47,11 @@ struct LibraryFolderCover: View {
     private func previewRow(_ items: [LibraryCoverPreview]) -> some View {
         HStack(spacing: 5) {
             ForEach(items, id: \.fileId) { preview in
-                BookCoverView(title: URL(fileURLWithPath: preview.name).deletingPathExtension().lastPathComponent, compact: true, cover: preview.cover, contentSHA256: preview.readingKey?.formalSHA256, author: preview.author)
-                    .frame(width: 39.5, height: 59)
+                BookCoverView(
+                    title: URL(fileURLWithPath: preview.name).deletingPathExtension().lastPathComponent, compact: true,
+                    cover: preview.cover, contentSHA256: preview.readingKey?.formalSHA256, author: preview.author
+                )
+                .frame(width: 39.5, height: 59)
             }
             if items.count < 2 { Color.clear.frame(width: 39.5, height: 59) }
         }.frame(width: 84, height: 59, alignment: .leading)

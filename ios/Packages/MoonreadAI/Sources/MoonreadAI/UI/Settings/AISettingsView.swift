@@ -1,5 +1,5 @@
-import MoonreadDesign
 import MoonreadCoreBindings
+import MoonreadDesign
 import SwiftUI
 
 private struct AIConnectionRoute: Hashable {
@@ -26,15 +26,27 @@ public struct AISettingsView: View {
                 AIModelPickerButton(purpose: purpose, title: LocalizedStringKey(purpose.title))
             }
         }
-            .aiAddConnectionFlow(isPresented: $adding)
-            .navigationDestination(item: $connectionRoute) { value in
-                AIConnectionView(connectionID: value.id, startsLogin: value.startsLogin)
+        .aiAddConnectionFlow(isPresented: $adding)
+        .navigationDestination(item: $connectionRoute) { value in
+            AIConnectionView(connectionID: value.id, startsLogin: value.startsLogin)
+        }
+        .onChange(of: ai.availability.isAvailable) { _, available in
+            if !available {
+                adding = false
+                connectionRoute = nil
+                dismiss()
             }
-            .onChange(of: ai.availability.isAvailable) { _, available in
-                if !available { adding = false; connectionRoute = nil; dismiss() }
+        }
+        .task { await ai.providers.refreshCatalogsIfNeeded() }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink {
+                    AIUsageHelpView()
+                } label: {
+                    Image(systemName: "questionmark.circle")
+                }.toolbarGlyph().accessibilityLabel("AI 使用帮助")
             }
-            .task { await ai.providers.refreshCatalogsIfNeeded() }
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { NavigationLink { AIUsageHelpView() } label: { Image(systemName: "questionmark.circle") }.toolbarGlyph().accessibilityLabel("AI 使用帮助") } }
+        }
     }
 }
 
@@ -47,12 +59,20 @@ private struct AIAddConnectionFlow: ViewModifier {
     @State private var destinationConnectionID: String?
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: $isPresented, onDismiss: {
-                destinationConnectionID = createdConnectionID; createdConnectionID = nil
-            }) { AIAddConnectionView(createdConnectionID: $createdConnectionID) }
+            .sheet(
+                isPresented: $isPresented,
+                onDismiss: {
+                    destinationConnectionID = createdConnectionID
+                    createdConnectionID = nil
+                }
+            ) { AIAddConnectionView(createdConnectionID: $createdConnectionID) }
             .navigationDestination(item: $destinationConnectionID) { AIConnectionView(connectionID: $0) }
             .onChange(of: ai.availability.isAvailable) { _, available in
-                if !available { isPresented = false; createdConnectionID = nil; destinationConnectionID = nil }
+                if !available {
+                    isPresented = false
+                    createdConnectionID = nil
+                    destinationConnectionID = nil
+                }
             }
     }
 }
@@ -90,30 +110,48 @@ private struct AIAddConnectionView: View {
                     }.pickerStyle(.segmented).accessibilityIdentifier("aiAuthenticationMethod")
                 }.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 8, trailing: 0))
                 Section {
-                    ForEach(AIProviderPreset.all.filter { ($0.auth == .apiKey) == usesAPIKey && (query.isEmpty || $0.name.localizedCaseInsensitiveContains(query)) }, id: \.identity) { preset in
-                        Button { createdConnectionID = ai.providers.addConnection(preset.connection()); dismiss() } label: {
-                            HStack { AIProviderIcon(providerID: preset.id, accent: theme.accent); Text(verbatim: preset.name).foregroundStyle(Color(uiColor: theme.ink)); Spacer() }
+                    ForEach(
+                        AIProviderPreset.all.filter {
+                            ($0.auth == .apiKey) == usesAPIKey && (query.isEmpty || $0.name.localizedCaseInsensitiveContains(query))
+                        }, id: \.identity
+                    ) { preset in
+                        Button {
+                            createdConnectionID = ai.providers.addConnection(preset.connection())
+                            dismiss()
+                        } label: {
+                            HStack {
+                                AIProviderIcon(providerID: preset.id, accent: theme.accent)
+                                Text(verbatim: preset.name).foregroundStyle(Color(uiColor: theme.ink))
+                                Spacer()
+                            }
                         }
                     }
                 }.listRowBackground(Color(uiColor: theme.surface))
-                if usesAPIKey { Section("自定义连接") {
-                    TextField("名称", text: $customName)
-                    TextField("https://…", text: $endpoint).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
-                    Picker("协议", selection: $wire) {
-                        Text("OpenAI Responses").tag(AIWireProtocol.responses)
-                        Text("OpenAI Chat Completions").tag(AIWireProtocol.chat)
-                        Text("Anthropic Messages").tag(AIWireProtocol.anthropic)
-                        Text("Google Gemini").tag(AIWireProtocol.gemini)
-                    }
-                    Button {
-                        let value = AIConnection(name: customName, billing: .usage,
-                            baseURL: endpoint.trimmingCharacters(in: CharacterSet(charactersIn: "/ ")),
-                            providerID: "custom", providerName: customName, wireProtocol: wire, authMethod: .apiKey)
-                        createdConnectionID = ai.providers.addConnection(value); dismiss()
-                    } label: { Text("添加连接").frame(maxWidth: .infinity).padding(.vertical, 6) }
+                if usesAPIKey {
+                    Section("自定义连接") {
+                        TextField("名称", text: $customName)
+                        TextField("https://…", text: $endpoint).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(
+                            .URL)
+                        Picker("协议", selection: $wire) {
+                            Text("OpenAI Responses").tag(AIWireProtocol.responses)
+                            Text("OpenAI Chat Completions").tag(AIWireProtocol.chat)
+                            Text("Anthropic Messages").tag(AIWireProtocol.anthropic)
+                            Text("Google Gemini").tag(AIWireProtocol.gemini)
+                        }
+                        Button {
+                            let value = AIConnection(
+                                name: customName, billing: .usage,
+                                baseURL: endpoint.trimmingCharacters(in: CharacterSet(charactersIn: "/ ")),
+                                providerID: "custom", providerName: customName, wireProtocol: wire, authMethod: .apiKey)
+                            createdConnectionID = ai.providers.addConnection(value)
+                            dismiss()
+                        } label: {
+                            Text("添加连接").frame(maxWidth: .infinity).padding(.vertical, 6)
+                        }
                         .buttonStyle(ThemedProminentButtonStyle()).accessibilityIdentifier("addCustomAIConnection")
                         .disabled(customName.isEmpty || URL(string: endpoint)?.scheme != "https" || URL(string: endpoint)?.host == nil)
-                }.listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator)) }
+                    }.listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))
+                }
             }.themedPage().searchable(text: $query).navigationTitle("添加连接")
                 .toolbar { ToolbarItem(placement: .cancellationAction) { SystemToolbarButton("取消", role: .cancel) { dismiss() } } }
         }

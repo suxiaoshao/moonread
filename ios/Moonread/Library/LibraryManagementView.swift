@@ -1,9 +1,9 @@
-import MoonreadLibrary
-import MoonreadDesign
-import MoonreadDataTypes
 import MoonreadCoreBindings
-import TipKit
+import MoonreadDataTypes
+import MoonreadDesign
+import MoonreadLibrary
 import SwiftUI
+import TipKit
 import UniformTypeIdentifiers
 
 struct LibraryManagementView: View {
@@ -14,7 +14,7 @@ struct LibraryManagementView: View {
             automaticIndex: Binding(get: { model.fullIndex.automatic }, set: { model.fullIndex.automatic = $0 }),
             shelves: model.shelves, references: model.shelfRecovery.references,
             loading: loadingRequest, immediate: model.explicitRefresh, processingFiles: model.processingFiles,
-            refresh: { await model.refresh(showIndicator: false, userInitiated: true) },
+            refresh: { await model.pullToRefresh() },
             add: { model.chooseFiles(.folder(nil)) }, remove: { model.removingShelf = $0 },
             open: { model.shell.path.append(.folder(LibraryLocation(shelfID: $0.id))) }
         ) { reference in
@@ -44,7 +44,11 @@ struct ShelfMenu: View {
     let shelf: LibraryShelf
     var body: some View {
         Group {
-            Button { Task { await model.openShelfIndex(shelf.id) } } label: { Text("建立索引", tableName: "FullIndex") }
+            Button {
+                Task { await model.openShelfIndex(shelf.id) }
+            } label: {
+                Text("建立索引", tableName: "FullIndex")
+            }
             Button("刷新", systemImage: "arrow.clockwise") { Task { await model.refresh(userInitiated: true) } }
             if !shelf.builtin {
                 Button("重新连接", systemImage: "folder.badge.questionmark") { model.chooseFiles(.folder(shelf.id)) }

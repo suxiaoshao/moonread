@@ -1,24 +1,26 @@
-import MoonreadSettings
-import MoonreadReader
-import MoonreadDesign
-import MoonreadData
-import MoonreadLibrary
-import MoonreadDataTypes
-import MoonreadCoreBindings
-import MoonreadAI
-import SwiftUI
-import CoreSpotlight
-import UIKit
 import CloudKit
+import CoreSpotlight
+import MoonreadAI
+import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDataTypes
+import MoonreadDesign
+import MoonreadLibrary
+import MoonreadReader
+import MoonreadSettings
+import SwiftUI
+import UIKit
 
 @main
 struct MoonreadApp: App {
+    nonisolated static let launchEnvironment = LaunchEnvironment.load()
+
     @UIApplicationDelegateAdaptor(MoonreadDelegate.self) private var appDelegate
-    @State private var library = LibraryModel()
-    @State private var themes = ThemeStore()
+    @State private var library = LibraryModel(dataManagementExecution: { DataExchangeSystemExecution().execution })
+    @State private var themes = ThemeStore(launchEnvironment: Self.launchEnvironment)
     @State private var readerSettings = ReaderSettingsStore.shared
     @State private var cloud = CloudStore()
-    @State private var ai = AIHost { defaults, availability in
+    @State private var ai = AIHost(launchEnvironment: Self.launchEnvironment) { defaults, availability in
         makeAppAIService(defaults: defaults, availability: availability)
     }
     @State private var tipJar = TipJar()
@@ -30,11 +32,15 @@ struct MoonreadApp: App {
     @State private var startupAttempt = 0
     @State private var startupFiles: [LibraryImportFile] = []
     @State private var startupSystemRequest: SystemReadingRequest?
+    @State private var startupRoutesReady = false
     private static let upgradeNoticeKey = "Moonread.readingDataUpgradeNotice.v1"
     @State private var showsUpgradeNotice = false
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        #if READER_OPEN_DIAGNOSTICS
+            ReaderOpenDiagnostics.configure(mode: Self.launchEnvironment.readerOpen.mode)
+        #endif
         let onboarding = Onboarding.shared
         let defaults = UserDefaults.standard
         guard !defaults.bool(forKey: Self.upgradeNoticeKey) else { return }
@@ -54,6 +60,7 @@ struct MoonreadApp: App {
     var body: some Scene {
         WindowGroup {
             ZStack { configuredAppContent }
+                .environment(\.launchEnvironment, Self.launchEnvironment)
                 .alert("阅读数据已更新", isPresented: $showsUpgradeNotice) {
                     Button("onboarding.continue") {
                         UserDefaults.standard.set(true, forKey: Self.upgradeNoticeKey)
@@ -65,10 +72,13 @@ struct MoonreadApp: App {
     }
     @ViewBuilder private var configuredAppContent: some View {
         #if READER_OPEN_DIAGNOSTICS
-        if ReaderOpenDiagnostics.benchmark { ReaderOpenBenchmarkView().environment(ai).environment(themes) }
-        else { startupContent }
+            if Self.launchEnvironment.readerOpen.benchmark {
+                ReaderOpenBenchmarkView().environment(ai).environment(themes)
+            } else {
+                startupContent
+            }
         #else
-        startupContent
+            startupContent
         #endif
     }
     private var startupContent: some View {
@@ -89,8 +99,12 @@ struct MoonreadApp: App {
                             Text("原有数据已保留。")
                         }
                     } actions: {
-                        Button("重试") { importProgress = nil; startup = .preparing; startupAttempt += 1 }
-                            .accessibilityIdentifier("retryUserMigration")
+                        Button("重试") {
+                            importProgress = nil
+                            startup = .preparing
+                            startupAttempt += 1
+                        }
+                        .accessibilityIdentifier("retryUserMigration")
                     }
                 }
                 .ignoresSafeArea(.container)
@@ -114,12 +128,14 @@ struct MoonreadApp: App {
                 let taskStore = try await service.indexStore().session
                 try library.fullIndex.restoreTasks(taskStore)
                 try MetadataExchangeModel.shared.restoreTask(taskStore)
-                await library.service.installUserScopePresentation(prepare: { [weak library] in
-                    try await library?.prepareUserScopeChange()
-                }, finish: { [weak library, weak themes] rebound in
-                    library?.finishUserScopeChange(rebound: rebound)
-                    if rebound { Task { await themes?.load() } }
-                })
+                await library.service.installUserScopePresentation(
+                    prepare: { [weak library] in
+                        try await library?.prepareUserScopeChange()
+                    },
+                    finish: { [weak library, weak themes] rebound in
+                        library?.finishUserScopeChange(rebound: rebound)
+                        if rebound { Task { await themes?.load() } }
+                    })
                 try Task.checkCancellation()
                 await service.removeAdoptedReleasedStoreAfterStartup()
                 try Task.checkCancellation()
@@ -128,31 +144,38 @@ struct MoonreadApp: App {
                     startupSystemRequest = nil
                     library.systemReading.submit(request)
                 }
-                let files = startupFiles; startupFiles = []
+                let files = startupFiles
+                startupFiles = []
                 for file in files { openURL(file) }
-            } catch is CancellationError { }
-            catch { startup = .failed(ReaderMessages.error(error)) }
+            } catch is CancellationError {} catch { startup = .failed(ReaderMessages.error(error)) }
         }
         .onOpenURL { url in
+            library.cancelRecentOpening()
+            library.coldLaunchReading.cancel(in: library)
             if url.scheme == "moonread" {
-                do { deliverSystemRequest(try SystemReadingRequest(url: url)) }
-                catch { library.error = ReaderMessages.error(error) }
+                do { deliverSystemRequest(try SystemReadingRequest(url: url)) } catch { library.error = ReaderMessages.error(error) }
             } else {
                 let file = LibraryImportFile(url: url)
-                if case .ready = startup { openURL(file) }
-                else { startupFiles.append(file) }
+                if case .ready = startup { openURL(file) } else { startupFiles.append(file) }
             }
         }
         .onContinueUserActivity(CSSearchableItemActionType) { activity in
+            library.coldLaunchReading.cancel(in: library)
             guard let id = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return }
-            do { deliverSystemRequest(.openSearchBook(try SystemReadingBookID(rawValue: id))) }
-            catch { library.error = ReaderMessages.error(error) }
+            do { deliverSystemRequest(.openSearchBook(try SystemReadingBookID(rawValue: id))) } catch {
+                library.error = ReaderMessages.error(error)
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                library.cancelRecentOpening()
+                library.coldLaunchReading.cancel(in: library)
+            }
         }
     }
 
     private func deliverSystemRequest(_ request: SystemReadingRequest) {
-        if case .ready = startup { library.systemReading.submit(request) }
-        else { startupSystemRequest = request }
+        if case .ready = startup { library.systemReading.submit(request) } else { startupSystemRequest = request }
     }
     private var indexedAppContent: some View {
         MoonreadRoot(library: library, themes: themes, defersIntroduction: showsUpgradeNotice)
@@ -162,18 +185,29 @@ struct MoonreadApp: App {
             .task {
                 library.startCloudDiscovery()
                 if await library.load() {
-                    await library.service.startSystemReadingCatalog()
-                    library.systemReading.receiveIntent(); library.systemReading.resume()
+                    await library.service.publication.startSystemReadingCatalog()
+                    library.systemReading.receiveIntent()
+                    library.systemReading.resume()
                     #if DEBUG
-                    if ProcessInfo.processInfo.arguments.contains("--ui-test-store-screenshots") {
-                        await themes.load()
-                        await openPageShot()
-                        return
-                    }
+                        if Self.launchEnvironment.has(.storeScreenshots) {
+                            await themes.load()
+                            await openPageShot()
+                            return
+                        }
                     #endif
                     library.fullIndex.scene(active: scenePhase == .active)
                     if Onboarding.shared.completed { await library.receiveSharedInbox() }
                     await cloud.refresh()
+                    startupRoutesReady = true
+                }
+            }
+            .task(id: startupRoutesReady && scenePhase == .active) {
+                guard startupRoutesReady, scenePhase == .active else { return }
+                library.systemReading.receiveIntent()
+                if Onboarding.shared.completed && !showsUpgradeNotice {
+                    library.coldLaunchReading.start(in: library)
+                } else {
+                    library.coldLaunchReading.cancel(in: library)
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: .libraryIndexScanCommitted).receive(on: DispatchQueue.main)) { note in
@@ -182,8 +216,9 @@ struct MoonreadApp: App {
             .onChange(of: library.initialized, initial: true) { _, ready in
                 if ready {
                     Task {
-                        await library.service.startSystemReadingCatalog()
-                        library.systemReading.receiveIntent(); library.systemReading.resume()
+                        await library.service.publication.startSystemReadingCatalog()
+                        library.systemReading.receiveIntent()
+                        library.systemReading.resume()
                         await library.coordinatePendingIndexes(all: true)
                     }
                 }
@@ -210,7 +245,9 @@ struct MoonreadApp: App {
     }
     private var appContent: some View {
         indexedAppContent
-            .onReceive(NotificationCenter.default.publisher(for: .libraryIndexChanged, object: library.service).receive(on: DispatchQueue.main)) { _ in
+            .onReceive(
+                NotificationCenter.default.publisher(for: .libraryIndexChanged, object: library.service).receive(on: DispatchQueue.main)
+            ) { _ in
                 Task { await library.reloadBooks() }
             }
             .onReceive(NotificationCenter.default.publisher(for: .libraryIdentityChanged).receive(on: DispatchQueue.main)) { note in
@@ -220,21 +257,27 @@ struct MoonreadApp: App {
                     if let message = note.object as? String { library.error = message }
                 }
             }
-            .onReceive(NotificationCenter.default.publisher(for: SystemReadingIntentDelivery.notification).receive(on: DispatchQueue.main)) { _ in
-                library.systemReading.receiveIntent()
-            }
+            .onReceive(NotificationCenter.default.publisher(for: SystemReadingIntentDelivery.notification).receive(on: DispatchQueue.main))
+        { _ in
+            library.systemReading.receiveIntent()
+        }
             .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
-                Task { await library.service.scheduleSystemWidgetStatistics(immediate: true) }
+                Task { await library.service.publication.scheduleSystemWidgetStatistics(immediate: true) }
             }
-            .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name.NSSystemTimeZoneDidChange).receive(on: DispatchQueue.main)) { _ in
-                Task { await library.service.scheduleSystemWidgetStatistics(immediate: true) }
+            .onReceive(
+                NotificationCenter.default.publisher(for: NSNotification.Name.NSSystemTimeZoneDidChange).receive(on: DispatchQueue.main)
+            ) { _ in
+                Task { await library.service.publication.scheduleSystemWidgetStatistics(immediate: true) }
             }
             .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: DispatchQueue.main)) { _ in
                 // Calendar/region settings can change while the App stays active.
-                Task { await library.service.refreshSystemWidgetCalendarIfNeeded() }
+                Task { await library.service.publication.refreshSystemWidgetCalendarIfNeeded() }
             }
             .onReceive(NotificationCenter.default.publisher(for: .cloudStatusChanged).receive(on: DispatchQueue.main)) { _ in
-                Task { await cloud.updateStatus(); await library.refreshShelfRecovery() }
+                Task {
+                    await cloud.updateStatus()
+                    await library.refreshShelfRecovery()
+                }
             }
             .onReceive(NotificationCenter.default.publisher(for: .readingCloudStatusChanged).receive(on: DispatchQueue.main)) { _ in
                 Task { await cloud.updateReadingStatus() }
@@ -249,10 +292,17 @@ struct MoonreadApp: App {
                 Task { try? await library.reload() }
             }
             .onReceive(NotificationCenter.default.publisher(for: .cloudDataReceived).receive(on: DispatchQueue.main)) { _ in
-                Task { await themes.load(); try? await library.reload() }
+                Task {
+                    await themes.load()
+                    try? await library.reload()
+                }
             }
             .onReceive(NotificationCenter.default.publisher(for: .NSUbiquityIdentityDidChange).receive(on: DispatchQueue.main)) { _ in
-                Task { library.startCloudDiscovery(reset: true); await library.refresh(); await cloud.updateStatus() }
+                Task {
+                    library.startCloudDiscovery(reset: true)
+                    await library.refresh()
+                    await cloud.updateStatus()
+                }
             }
             .onReceive(NotificationCenter.default.publisher(for: ReaderBuiltinFonts.changed).receive(on: DispatchQueue.main)) { _ in
                 readerSettings.refreshBuiltinFonts()
@@ -264,20 +314,24 @@ struct MoonreadApp: App {
                     Task { await cloud.scene(active: false) }
                     MetadataExchangeModel.shared.sceneDidEnterBackground()
                     library.shell.dataManagement.sceneDidEnterBackground()
-                    BackgroundSave.perform(name: "保存显示偏好") { await themes.flushPreferences(); await readerSettings.flush() }
+                    BackgroundSave.perform(name: "保存显示偏好") {
+                        await themes.flushPreferences()
+                        await readerSettings.flush()
+                    }
                     Task { await AppDataService.shared.pauseImports() }
                 }
                 if phase == .active {
                     Task { await cloud.scene(active: true) }
                     readerSettings.refreshBuiltinFonts()
-                    Task { await library.service.refreshSystemWidgetConfigurations() }
+                    Task { await library.service.publication.refreshSystemWidgetConfigurations() }
                     if let providers = ai.runtime?.providers, providers.catalogActivated {
                         Task { await providers.refreshCatalogsIfNeeded() }
                     }
                     Task {
-                        await library.service.resumeSystemReadingPublication()
-                        await AppDataService.shared.resumePausedImports(); await library.refresh()
-                        if Onboarding.shared.completed { await library.receiveSharedInbox() }
+                        await library.service.publication.resumeSystemReadingPublication()
+                        await AppDataService.shared.resumePausedImports()
+                        await library.refresh()
+                        if library.initialized && Onboarding.shared.completed { await library.receiveSharedInbox() }
                         await cloud.refresh()
                     }
                 }
@@ -286,72 +340,81 @@ struct MoonreadApp: App {
     }
 
     #if DEBUG
-    private func openPageShot() async {
-        if let scene = StoreShotScene.requested {
-            do {
-                switch scene {
-                case .shelf: library.shell.libraryPath = [.folder(LibraryLocation(shelfID: "builtin"))]
-                case .backup: library.shell.openSettings(target: .data)
-                case .resumeHome:
-                    let fixture = try StoreShotFixture.localized(StoreShotCapture.requested!.language)
-                    await library.savedFilters.load()
-                    guard await library.savedFilters.change(.create(fixture.storeShotSavedShelf)) else {
-                        throw ReadingDataError.changed
+        private func openPageShot() async {
+            guard let capture = library.service.storeShotCapture else { return }
+            if let scene = capture.selectedScene {
+                do {
+                    switch scene {
+                    case .shelf: library.shell.libraryPath = [.folder(LibraryLocation(shelfID: "builtin"))]
+                    case .backup: library.shell.openSettings(target: .data)
+                    case .resumeHome:
+                        let fixture = try StoreShotFixture.localized(capture.language)
+                        await library.savedFilters.load()
+                        guard await library.savedFilters.change(.create(fixture.storeShotSavedShelf)) else {
+                            throw ReadingDataError.changed
+                        }
+                    case .librarySearch:
+                        let fixture = try StoreShotFixture.localized(capture.language)
+                        library.layout = .list
+                        library.shell.search.configuration = fixture.storeShotSearch
+                        library.shell.selectedTab = .search
+                    case .homeEditor:
+                        library.homeSections = .init(hidden: [LibraryHomeSection.saved.rawValue])
+                    case .storageOverview:
+                        _ = try await library.service.backup.exportReadingData()
+                        await library.shell.settingsNavigation.storage.loadOverview()
+                        library.shell.openSettings(target: .storage)
+                    case .author:
+                        let fixture = try StoreShotFixture.localized(capture.language)
+                        guard
+                            let entry = try await library.service.scopedReads.libraryEntries(LibraryLocation(shelfID: "builtin"))
+                                .first(where: { $0.title == fixture.books[0].title })
+                        else { throw ReaderError.NotFound }
+                        library.shell.libraryPath = [.statistics(StatisticsRoute(target: .file(fileId: entry.id), title: entry.title))]
+                    case .backupReview:
+                        let fixture = try StoreShotFixture.localized(capture.language)
+                        library.shell.openSettings(target: .data)
+                        let url = try await library.service.makeStoreShotBackupReview(fixture)
+                        library.shell.dataManagement.receiveBackup(url)
+                    case .statistics: library.shell.selectedTab = .statistics
+                    case .recap:
+                        let fixture = try StoreShotFixture.localized(capture.language)
+                        guard let runtime = ai.activate() else { return }
+                        await runtime.load()
+                        try await runtime.seedStoreShotRecap(fixture, reader: library.service)
+                        library.shell.selectedTab = .conversations
+                    case .widget, .txtImport: break
+                    default:
+                        let fixture = try StoreShotFixture.localized(capture.language)
+                        guard
+                            let entry = try await library.service.scopedReads.libraryEntries(LibraryLocation(shelfID: "builtin"))
+                                .first(where: { $0.title == fixture.books[0].title })
+                        else { throw ReaderError.NotFound }
+                        library.open(entry)
                     }
-                case .librarySearch:
-                    let fixture = try StoreShotFixture.localized(StoreShotCapture.requested!.language)
-                    library.layout = .list
-                    library.shell.search.configuration = fixture.storeShotSearch
-                    library.shell.selectedTab = .search
-                case .homeEditor:
-                    library.homeSections = .init(hidden: [LibraryHomeSection.saved.rawValue])
-                case .storageOverview:
-                    _ = try await library.service.exportReadingData()
-                    await library.shell.settingsNavigation.storage.loadOverview()
-                    library.shell.openSettings(target: .storage)
-                case .author:
-                    let fixture = try StoreShotFixture.localized(StoreShotCapture.requested!.language)
-                    guard let entry = try await library.service.libraryEntries(LibraryLocation(shelfID: "builtin"))
-                        .first(where: { $0.title == fixture.books[0].title }) else { throw ReaderError.NotFound }
-                    library.shell.libraryPath = [.statistics(StatisticsRoute(target: .file(fileId: entry.id), title: entry.title))]
-                case .backupReview:
-                    let fixture = try StoreShotFixture.localized(StoreShotCapture.requested!.language)
-                    library.shell.openSettings(target: .data)
-                    let url = try await library.service.makeStoreShotBackupReview(fixture)
-                    library.shell.dataManagement.receiveBackup(url)
-                case .statistics: library.shell.selectedTab = .statistics
-                case .recap:
-                    let fixture = try StoreShotFixture.localized(StoreShotCapture.requested!.language)
-                    guard let runtime = ai.activate() else { return }
-                    await runtime.load()
-                    try await runtime.seedStoreShotRecap(fixture)
-                    library.shell.selectedTab = .conversations
-                case .widget, .txtImport: break
-                default:
-                    let fixture = try StoreShotFixture.localized(StoreShotCapture.requested!.language)
-                    guard let entry = try await library.service.libraryEntries(LibraryLocation(shelfID: "builtin"))
-                        .first(where: { $0.title == fixture.books[0].title }) else { throw ReaderError.NotFound }
-                    library.open(entry)
+                } catch { library.error = ReaderMessages.error(error) }
+                return
+            }
+            guard let page = capture.selectedPage else { return }
+            library.shell.selectedTab = page == .settings ? .settings : .library
+            do {
+                switch page {
+                case .settings, .libraryHome: break
+                case .readerSettings: library.shell.libraryPath = [.screenshotReaderSettings]
+                case .bookDetails, .reader:
+                    let fixture = try StoreShotFixture.localized(capture.language)
+                    guard
+                        let entry = try await library.service.scopedReads.libraryEntries(LibraryLocation(shelfID: "builtin"))
+                            .first(where: { $0.title == fixture.books[0].title })
+                    else { throw ReaderError.NotFound }
+                    if page == .bookDetails {
+                        library.shell.libraryPath = [.statistics(StatisticsRoute(target: .file(fileId: entry.id), title: entry.title))]
+                    } else {
+                        library.open(entry)
+                    }
                 }
             } catch { library.error = ReaderMessages.error(error) }
-            return
         }
-        guard let page = StoreShotPage.requested else { return }
-        library.shell.selectedTab = page == .settings ? .settings : .library
-        do {
-            switch page {
-            case .settings, .libraryHome: break
-            case .readerSettings: library.shell.libraryPath = [.screenshotReaderSettings]
-            case .bookDetails, .reader:
-                let fixture = try StoreShotFixture.localized(StoreShotCapture.requested!.language)
-                guard let entry = try await library.service.libraryEntries(LibraryLocation(shelfID: "builtin"))
-                    .first(where: { $0.title == fixture.books[0].title }) else { throw ReaderError.NotFound }
-                if page == .bookDetails {
-                    library.shell.libraryPath = [.statistics(StatisticsRoute(target: .file(fileId: entry.id), title: entry.title))]
-                } else { library.open(entry) }
-            }
-        } catch { library.error = ReaderMessages.error(error) }
-    }
     #endif
 
     private func openURL(_ access: LibraryImportFile) {
@@ -363,7 +426,9 @@ struct MoonreadApp: App {
             if url.pathExtension.lowercased() == "moonread-backup" {
                 library.shell.openSettings(target: .data)
                 library.shell.dataManagement.receiveBackup(url)
-            } else { library.receiveSystemURLs([url]) }
+            } else {
+                library.receiveSystemURLs([url])
+            }
         }
     }
 
@@ -376,8 +441,9 @@ private struct StartupThemeHost<Content: View>: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        let plans = try! resolveThemes(value: themes.snapshot, system: systemScheme == .dark ? .dark : .light,
-                                       highContrast: contrast == .increased)
+        let plans = try! resolveThemes(
+            value: themes.snapshot, system: systemScheme == .dark ? .dark : .light,
+            highContrast: contrast == .increased)
         let theme = ThemeSurface(plan: plans.app)
         NativeThemeHost(theme: theme) {
             ZStack {
@@ -435,8 +501,9 @@ private struct MoonreadRoot: View {
     private var plans: ResolvedThemes {
         // Resolve the very first frame from the parent's real system traits;
         // onChange synchronizes the store for subsequent settings previews.
-        try! resolveThemes(value: themes.snapshot, system: systemScheme == .dark ? .dark : .light,
-                           highContrast: contrast == .increased)
+        try! resolveThemes(
+            value: themes.snapshot, system: systemScheme == .dark ? .dark : .light,
+            highContrast: contrast == .increased)
     }
     private var appTheme: ThemeSurface { ThemeSurface(plan: plans.app) }
     private var readerTheme: ThemeSurface {
@@ -450,38 +517,67 @@ private struct MoonreadRoot: View {
         let introductionCompleted = Onboarding.shared.completed
         NativeThemeHost(theme: library.shell.path.last?.isReader == true ? readerTheme : appTheme) {
             tabs
-            .disabled(library.changingUserScope)
-            .modifier(ReadingReviewAfterReading(library: library))
-            .fullScreenCover(isPresented: Binding(get: { !introductionCompleted && !defersIntroduction }, set: { _ in }), onDismiss: finishIntroduction) {
-                FirstRunOnboarding().interactiveDismissDisabled()
-            }
-            // Library sheets read the app theme, so they are presented inside its scope.
-            .modifier(LibraryPresentations(model: library))
-            .themeScope(appTheme).environment(themes).environment(library)
-            .environment(\.systemReadingRouter, library.systemReading)
-            .environment(\.moonreadReduceMotion, reduceMotion)
-            .environment(\.readerTheme, readerTheme)
-            .task(id: library.savedFilters.revision) { await library.savedFilters.load() }
-            .onChange(of: library.shell.libraryPath) { _, _ in library.returnedToLibrary() }
-            .onReceive(NotificationCenter.default.publisher(for: .libraryFilesChanged).receive(on: DispatchQueue.main)) { _ in library.retryPendingCloudDiscovery(); library.scheduleRefresh() }
-            .alert("暂时无法完成", isPresented: Binding(get: { themes.error != nil }, set: { if !$0 { themes.error = nil } })) {
-                Button("知道了", role: .cancel) { themes.error = nil }
-                if !themes.loaded { Button("重试") { Task { await themes.load() } } }
-            } message: { Text(themes.error ?? "") }
-            .alert("虚拟书架暂时不可用", isPresented: Binding(get: {
-                library.savedFilters.error != nil
-            }, set: { if !$0 { library.savedFilters.error = nil } })) {
-                Button("知道了", role: .cancel) { library.savedFilters.error = nil }
-                if library.savedFilters.snapshot == nil {
-                    Button("重试") { Task { await library.savedFilters.load() } }
+                .disabled(library.changingUserScope)
+                .modifier(ReadingReviewAfterReading(library: library))
+                .fullScreenCover(
+                    isPresented: Binding(get: { !introductionCompleted && !defersIntroduction }, set: { _ in }),
+                    onDismiss: finishIntroduction
+                ) {
+                    FirstRunOnboarding().interactiveDismissDisabled()
                 }
-            } message: { Text(library.savedFilters.error ?? "") }
-            .alert("字体需要下载", isPresented: Binding(get: { readerSettings.fontNotice != nil }, set: { if !$0 { readerSettings.fontNotice = nil } })) {
-                Button("知道了", role: .cancel) { readerSettings.fontNotice = nil }
-            } message: { Text(readerSettings.fontNotice ?? "") }
-            .alert("阅读遇到问题", isPresented: Binding(get: { library.shell.readerExitError != nil }, set: { if !$0 { library.shell.readerExitError = nil } })) {
-                Button("知道了", role: .cancel) { library.shell.readerExitError = nil }
-            } message: { Text(library.shell.readerExitError ?? "") }
+                // Library sheets read the app theme, so they are presented inside its scope.
+                .modifier(LibraryPresentations(model: library))
+                .themeScope(appTheme).environment(themes).environment(library)
+                .environment(\.systemReadingRouter, library.systemReading)
+                .environment(\.moonreadReduceMotion, reduceMotion)
+                .environment(\.readerTheme, readerTheme)
+                .task(id: library.savedFilters.revision) { await library.savedFilters.load() }
+                .onChange(of: library.shell.libraryPath) { _, _ in
+                    library.cancelRecentOpening()
+                    library.returnedToLibrary()
+                }
+                .onChange(of: library.shell.selectedTab) { _, _ in library.cancelRecentOpening() }
+                .onReceive(NotificationCenter.default.publisher(for: .libraryFilesChanged).receive(on: DispatchQueue.main)) { _ in
+                    library.retryPendingCloudDiscovery()
+                    library.scheduleRefresh()
+                }
+                .alert("暂时无法完成", isPresented: Binding(get: { themes.error != nil }, set: { if !$0 { themes.error = nil } })) {
+                    Button("知道了", role: .cancel) { themes.error = nil }
+                    if !themes.loaded { Button("重试") { Task { await themes.load() } } }
+                } message: {
+                    Text(themes.error ?? "")
+                }
+                .alert(
+                    "虚拟书架暂时不可用",
+                    isPresented: Binding(
+                        get: {
+                            library.savedFilters.error != nil
+                        }, set: { if !$0 { library.savedFilters.error = nil } })
+                ) {
+                    Button("知道了", role: .cancel) { library.savedFilters.error = nil }
+                    if library.savedFilters.snapshot == nil {
+                        Button("重试") { Task { await library.savedFilters.load() } }
+                    }
+                } message: {
+                    Text(library.savedFilters.error ?? "")
+                }
+                .alert(
+                    "字体需要下载",
+                    isPresented: Binding(get: { readerSettings.fontNotice != nil }, set: { if !$0 { readerSettings.fontNotice = nil } })
+                ) {
+                    Button("知道了", role: .cancel) { readerSettings.fontNotice = nil }
+                } message: {
+                    Text(readerSettings.fontNotice ?? "")
+                }
+                .alert(
+                    "阅读遇到问题",
+                    isPresented: Binding(
+                        get: { library.shell.readerExitError != nil }, set: { if !$0 { library.shell.readerExitError = nil } })
+                ) {
+                    Button("知道了", role: .cancel) { library.shell.readerExitError = nil }
+                } message: {
+                    Text(library.shell.readerExitError ?? "")
+                }
         }
         .ignoresSafeArea()
         .overlay {
@@ -489,14 +585,17 @@ private struct MoonreadRoot: View {
                 canvas: Color(uiColor: appTheme.canvas),
                 ready: localDeadlineReached || ((themes.loaded || themes.error != nil) && (library.homeReady || library.error != nil))
             )
-                .environment(\.moonreadReduceMotion, reduceMotion)
-                .ignoresSafeArea()
+            .environment(\.moonreadReduceMotion, reduceMotion)
+            .ignoresSafeArea()
         }
         .onChange(of: systemScheme, initial: true) { _, value in themes.system = value == .dark ? .dark : .light }
         .onChange(of: contrast, initial: true) { _, value in themes.highContrast = value == .increased }
         .task { await themes.load() }
         .task {
-            do { try await Task.sleep(for: .seconds(1)); localDeadlineReached = true } catch { }
+            do {
+                try await Task.sleep(for: .seconds(1))
+                localDeadlineReached = true
+            } catch {}
         }
     }
 
@@ -546,14 +645,15 @@ private struct MoonreadRoot: View {
     private var searchStack: some View {
         @Bindable var shell = library.shell
         return NavigationStack(path: $shell.searchPath) {
-            AppSearchView(model: library, search: library.shell.search).navigationDestination(for: LibraryRoute.self) { LibraryDestination(route: $0) }
+            AppSearchView(model: library, search: library.shell.search).navigationDestination(for: LibraryRoute.self) {
+                LibraryDestination(route: $0)
+            }
         }.modifier(LibrarySourceTabVisibility(path: library.shell.searchPath))
-        .modifier(AppSearchField(model: library, search: library.shell.search, quickEntry: true))
+            .modifier(AppSearchField(model: library, search: library.shell.search, quickEntry: true))
     }
     private var settingsStack: some View {
         SettingsView(library: library, navigation: library.shell.settingsNavigation)
     }
-
 
 }
 
@@ -588,7 +688,7 @@ struct LibraryDestination: View {
         // Contextual routes delegate to the same task content.
         case .settingsPalette(let appearance): PalettePicker(reader: false, appearance: appearance)
         #if DEBUG
-        case .screenshotReaderSettings: PageShotReaderSettings()
+            case .screenshotReaderSettings: PageShotReaderSettings()
         #endif
         case .search(let scope): AppSearchPage(model: library, scope: scope, host: host)
         case .author(let credit): AuthorLibraryView(model: library, credit: credit, host: host)
@@ -652,9 +752,7 @@ private struct MoonLaunchCover: View {
     }
 }
 
-
 /// Acquire synchronously on the background transition; release after saving or system expiration.
-
 
 /// One owner per source stack: selection replaces tabs; reading keeps them hidden.
 private struct LibrarySourceTabVisibility: ViewModifier {

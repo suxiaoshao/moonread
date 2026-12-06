@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import MoonreadDataTypes
 
 public enum StorageCategory: String, CaseIterable, Identifiable, Sendable {
     case books, database, work, old, app, other
@@ -107,9 +108,12 @@ public struct StorageDatabaseFiles: Sendable {
         }
         if isInside(oldDatabaseDirectory) { return .old }
         if isInside(support), let child = url.pathComponents.dropFirst(support.pathComponents.count).first,
-           legacyFiles.contains(where: {
-               StorageDatabaseFiles.matches(child, base: $0) || child == "." + $0 + "_SUPPORT"
-           }) { return .old }
+            legacyFiles.contains(where: {
+                StorageDatabaseFiles.matches(child, base: $0) || child == "." + $0 + "_SUPPORT"
+            })
+        {
+            return .old
+        }
         return nil
     }
 
@@ -117,8 +121,11 @@ public struct StorageDatabaseFiles: Sendable {
     public static func matches(_ name: String, base: String) -> Bool { suffixes.contains { name == base + $0 } }
     public static func group(_ base: URL) throws -> [StorageFile] {
         try suffixes.compactMap { suffix in
-            try StorageFile.file(at: suffix.isEmpty ? base : base.deletingLastPathComponent()
-                .appending(path: base.lastPathComponent + suffix))
+            try StorageFile.file(
+                at: suffix.isEmpty
+                    ? base
+                    : base.deletingLastPathComponent()
+                        .appending(path: base.lastPathComponent + suffix))
         }
     }
     public static func bytes(_ base: URL) throws -> UInt64 { try group(base).reduce(0) { $0 + $1.bytes } }

@@ -10,7 +10,8 @@ public struct MetadataExchangeSource {
     let metadataImportScope: () async -> String?
     let previewMetadata: (URL, String?, @escaping Preparation) async throws -> MetadataImportPreview
     let confirmMetadata: (MetadataImportPreview) async throws -> MetadataConfirmedImport
-    let applyMetadata: (MetadataConfirmedImport, @escaping Apply) async -> (checkpoint: MetadataConfirmedImport, result: MetadataBatchResult)
+    let applyMetadata:
+        (MetadataConfirmedImport, @escaping Apply) async -> (checkpoint: MetadataConfirmedImport, result: MetadataBatchResult)
     let exportMetadata: (String?, MetadataFormat, @escaping Export) async throws -> MetadataExportResult
     let describeError: (Error) -> String
 
@@ -18,7 +19,8 @@ public struct MetadataExchangeSource {
         metadataImportScope: @escaping () async -> String?,
         previewMetadata: @escaping (URL, String?, @escaping Preparation) async throws -> MetadataImportPreview,
         confirmMetadata: @escaping (MetadataImportPreview) async throws -> MetadataConfirmedImport,
-        applyMetadata: @escaping (MetadataConfirmedImport, @escaping Apply) async -> (checkpoint: MetadataConfirmedImport, result: MetadataBatchResult),
+        applyMetadata:
+            @escaping (MetadataConfirmedImport, @escaping Apply) async -> (checkpoint: MetadataConfirmedImport, result: MetadataBatchResult),
         exportMetadata: @escaping (String?, MetadataFormat, @escaping Export) async throws -> MetadataExportResult,
         describeError: @escaping (Error) -> String
     ) {

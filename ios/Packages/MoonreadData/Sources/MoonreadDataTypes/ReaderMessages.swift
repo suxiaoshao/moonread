@@ -1,9 +1,16 @@
-import MoonreadCoreBindings
 import Foundation
+import MoonreadCoreBindings
 
 public enum ReaderMessages {
+    public static func openingError(_ error: any Error) -> String {
+        if ReaderError(bridging: error) == .SourceChanged {
+            return String(localized: "读取时文件发生了变化，请重新打开。")
+        }
+        return self.error(error)
+    }
+
     public static func error(_ error: Error, bundle: Bundle = .main) -> String {
-        guard let error = error as? ReaderError else { return error.localizedDescription }
+        guard let error = ReaderError(bridging: error) else { return error.localizedDescription }
         switch error {
         case .MetadataExchange(let message): return String(localized: String.LocalizationValue(message), table: "MetadataExchange")
         case .Backup(let message): return String(localized: String.LocalizationValue(message), table: "DataManagement")

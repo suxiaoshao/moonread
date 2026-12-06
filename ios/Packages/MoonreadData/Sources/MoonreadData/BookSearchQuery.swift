@@ -1,6 +1,6 @@
-import MoonreadSearchText
-import MoonreadCoreBindings
 import Foundation
+import MoonreadCoreBindings
+import MoonreadSearchText
 
 /// Shared by a search draft and a saved virtual bookshelf. Search text lives separately.
 public struct BookSearchConfiguration: Hashable, Sendable, Codable {
@@ -38,7 +38,12 @@ public enum BookSearchField: String, CaseIterable, Identifiable, Sendable {
     case status, tag, author, shelf
     public var id: Self { self }
     public var title: String {
-        switch self { case .status: String(localized: "阅读状态"); case .tag: String(localized: "标签"); case .author: String(localized: "作者"); case .shelf: String(localized: "书架") }
+        switch self {
+        case .status: String(localized: "阅读状态")
+        case .tag: String(localized: "标签")
+        case .author: String(localized: "作者")
+        case .shelf: String(localized: "书架")
+        }
     }
 }
 public enum BookSearchValue: Hashable, Sendable, Codable {
@@ -46,7 +51,13 @@ public enum BookSearchValue: Hashable, Sendable, Codable {
 }
 public enum BookSearchMatch: String, CaseIterable, Sendable, Codable {
     case all, any, none
-    public var title: String { switch self { case .all: String(localized: "含全部"); case .any: String(localized: "含任一"); case .none: String(localized: "均不含") } }
+    public var title: String {
+        switch self {
+        case .all: String(localized: "含全部")
+        case .any: String(localized: "含任一")
+        case .none: String(localized: "均不含")
+        }
+    }
 }
 public enum BookSearchGroup: String, CaseIterable, Sendable, Codable {
     case all, any
@@ -74,7 +85,12 @@ public struct BookSearchNode: Hashable, Identifiable, Sendable, Codable {
         case shelf([String])
 
         public var field: BookSearchField {
-            switch self { case .status: .status; case .tag: .tag; case .author: .author; case .shelf: .shelf }
+            switch self {
+            case .status: .status
+            case .tag: .tag
+            case .author: .author
+            case .shelf: .shelf
+            }
         }
         public var choices: [BookSearchValue] {
             switch self {
@@ -104,15 +120,18 @@ public struct BookSearchNode: Hashable, Identifiable, Sendable, Codable {
     public var kind: Kind
 
     public init(id: UUID = UUID(), excluded: Bool = false, kind: Kind = .group(.all, [])) {
-        self.id = id; self.excluded = excluded; self.kind = kind
+        self.id = id
+        self.excluded = excluded
+        self.kind = kind
     }
     public init(field: BookSearchField) {
-        let predicate: Predicate = switch field {
-        case .status: .status([])
-        case .tag: .tag(.any, [])
-        case .author: .author([])
-        case .shelf: .shelf([])
-        }
+        let predicate: Predicate =
+            switch field {
+            case .status: .status([])
+            case .tag: .tag(.any, [])
+            case .author: .author([])
+            case .shelf: .shelf([])
+            }
         self.init(kind: .rule(predicate))
     }
     public var field: BookSearchField? {
@@ -182,13 +201,16 @@ public struct BookSearchNode: Hashable, Identifiable, Sendable, Codable {
         switch kind {
         case .group(let relation, let children):
             let separator = relation == .all ? String(localized: " 且 ") : String(localized: " 或 ")
-            text = children.isEmpty ? String(localized: "全部小说") : children.map { child in
-                let part = child.expression(shelfTitle: shelfTitle)
-                if child.field == nil && child.children.count > 1 && child.group != relation && !child.excluded {
-                    return String(localized: "（\(part)）")
-                }
-                return part
-            }.joined(separator: separator)
+            text =
+                children.isEmpty
+                ? String(localized: "全部小说")
+                : children.map { child in
+                    let part = child.expression(shelfTitle: shelfTitle)
+                    if child.field == nil && child.children.count > 1 && child.group != relation && !child.excluded {
+                        return String(localized: "（\(part)）")
+                    }
+                    return part
+                }.joined(separator: separator)
         case .rule(let predicate):
             let titles = values.map { valueTitle($0, shelfTitle: shelfTitle) }
             let alternatives = titles.joined(separator: String(localized: " 或 "))
@@ -217,7 +239,12 @@ public enum BookSearchSortField: String, CaseIterable, Identifiable, Sendable, C
     public var id: Self { self }
     public var requiresSearchText: Bool { self == .rank }
     public var title: String {
-        switch self { case .recent: String(localized: "最近阅读"); case .name: String(localized: "书名"); case .author: String(localized: "作者"); case .rank: String(localized: "匹配程度") }
+        switch self {
+        case .recent: String(localized: "最近阅读")
+        case .name: String(localized: "书名")
+        case .author: String(localized: "作者")
+        case .rank: String(localized: "匹配程度")
+        }
     }
 }
 public struct BookSearchSort: Hashable, Identifiable, Sendable, Codable {
@@ -232,8 +259,15 @@ public struct BookSearchSort: Hashable, Identifiable, Sendable, Codable {
 }
 
 extension LibraryQueryRules {
-    public enum Truth: Equatable { case yes, no, unknown
-        var negated: Self { switch self { case .yes: .no; case .no: .yes; case .unknown: .unknown } }
+    public enum Truth: Equatable {
+        case yes, no, unknown
+        var negated: Self {
+            switch self {
+            case .yes: .no
+            case .no: .yes
+            case .unknown: .unknown
+            }
+        }
     }
     /// Kleene three-valued logic: unknown never becomes a known absence under NOT.
     public static func evaluate(_ node: BookSearchNode, candidate: LibrarySearchCandidate) -> Truth {
@@ -252,15 +286,21 @@ extension LibraryQueryRules {
             case .tag(let match, let values):
                 guard let metadata else { return .unknown }
                 let hits = values.map { value in
-                    switch value { case .untagged: metadata.tags.isEmpty; case .text(let tag): metadata.tags.contains { $0.utf8.elementsEqual(tag.utf8) } }
+                    switch value {
+                    case .untagged: metadata.tags.isEmpty
+                    case .text(let tag): metadata.tags.contains { $0.utf8.elementsEqual(tag.utf8) }
+                    }
                 }
                 let matched = match == .all ? hits.allSatisfy { $0 } : hits.contains(true)
                 result = (match == .none ? !matched : matched) ? .yes : .no
             }
         case .group(let relation, let children):
             let values = children.map { evaluate($0, candidate: candidate) }
-            if relation == .all { result = values.contains(.no) ? .no : values.contains(.unknown) ? .unknown : .yes }
-            else { result = values.contains(.yes) ? .yes : values.contains(.unknown) ? .unknown : .no }
+            if relation == .all {
+                result = values.contains(.no) ? .no : values.contains(.unknown) ? .unknown : .yes
+            } else {
+                result = values.contains(.yes) ? .yes : values.contains(.unknown) ? .unknown : .no
+            }
         }
         return node.excluded ? result.negated : result
     }

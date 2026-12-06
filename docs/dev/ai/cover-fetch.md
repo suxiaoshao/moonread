@@ -1,6 +1,6 @@
 # 封面来源页面图片提取
 
-`search_cover` 在本地提取一层搜索来源页面显式声明的图片，不向模型回传页面正文。工具输入/结果见[工具契约](tools.md)，产品展示见[AI 设计](../design/ai.md#封面)，验证证据见[验证记录](../engineering/verification.md)。
+`search_cover` 在本地提取一层搜索来源页面显式声明的图片，不向模型回传页面正文。工具输入/结果见[工具契约](tools.md)，产品展示见[AI 设计](../design/ai/tasks.md#封面)，验证证据见[验证记录](../engineering/verification.md)。
 
 ## 获取契约
 

@@ -32,7 +32,8 @@ public extension LibraryEntry {
     var directory: Bool { folderRow != nil }
     var bookId: String? {
         guard case .resolved(let record) = bookRow?.resolution,
-              case .associated(let bookID) = record.body else { return nil }
+            case .associated(let bookID) = record.body
+        else { return nil }
         return bookID
     }
     var readingIdentity: ReadingKey? {
@@ -54,7 +55,8 @@ public extension LibraryEntry {
         guard var book = bookRow else { return self }
         book.metadata = metadata
         book.cardMetadata = nil
-        var entry = self; entry.item = .book(row: book)
+        var entry = self
+        entry.item = .book(row: book)
         return entry
     }
 

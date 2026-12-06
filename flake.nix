@@ -62,6 +62,7 @@
               pkgs.nixfmt
               pkgs.actionlint
               pkgs.gitleaks
+              pkgs.swift-format
               pkgs.zola
             ];
           };

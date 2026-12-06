@@ -1,8 +1,8 @@
-import MoonreadDataTypes
-import MoonreadCoreBindings
-import Foundation
-import SwiftData
 import CoreData
+import Foundation
+import MoonreadCoreBindings
+import MoonreadDataTypes
+import SwiftData
 
 public struct UserProjectionDomain: OptionSet, Sendable {
     public let rawValue: Int
@@ -17,7 +17,9 @@ public struct UserProjectionDomain: OptionSet, Sendable {
     public static let tags = Self(rawValue: 128)
     public static let status = Self(rawValue: 256)
     public static let synopsis = Self(rawValue: 512)
-    public static let fixedMetadata: [(String, Self)] = [("author", .author), ("cover", .cover), ("status", .status), ("synopsis", .synopsis)]
+    public static let fixedMetadata: [(String, Self)] = [
+        ("author", .author), ("cover", .cover), ("status", .status), ("synopsis", .synopsis),
+    ]
     public static func metadataField(_ name: String) -> Self {
         if name.hasPrefix("tag-") { return .tags }
         return fixedMetadata.first { $0.0 == name }?.1 ?? []
@@ -26,7 +28,8 @@ public struct UserProjectionDomain: OptionSet, Sendable {
     public static let card: Self = [.author, .cover]
     public static let reading: Self = [.position, .metadata, .chapter, .opened]
     public static let all: Self = [.reading, .statistics, .metadataFields]
-    public static let revisionBits = [position, metadata, chapter, statistics, opened, author, cover, tags, status, synopsis].map(\.rawValue)
+    public static let revisionBits = [position, metadata, chapter, statistics, opened, author, cover, tags, status, synopsis].map(
+        \.rawValue)
 }
 
 public struct UserProjectionFilter: Sendable, Equatable {

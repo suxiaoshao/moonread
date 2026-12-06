@@ -32,16 +32,18 @@ public struct StatisticsPage<Route: Hashable>: View {
     @State private var deleteBook = false
     @State private var positionedAtReading = false
 
-    public init(target: StatisticsTarget?, initialWindow: StatisticsWindow, theme: StatisticsAppearance,
-                source: StatisticsDataSource, now: @escaping () -> Date,
-                jumpToReading: Bool, writerError: String?, openSettings: @escaping () -> Void,
-                refreshBook: @escaping () async -> Void,
-                routeForBook: @escaping (StatisticsBook, StatisticsWindow) -> Route,
-                cover: @escaping (StatisticsBook) -> AnyView,
-                titleMatches: @escaping (String, String) -> Bool,
-                loading: @escaping (CGFloat, Bool) -> AnyView,
-                bookContext: @escaping () -> AnyView, bookFooter: @escaping () -> AnyView,
-                optionsMenu: @escaping (StatisticsWindow, @escaping () -> Void) -> AnyView) {
+    public init(
+        target: StatisticsTarget?, initialWindow: StatisticsWindow, theme: StatisticsAppearance,
+        source: StatisticsDataSource, now: @escaping () -> Date,
+        jumpToReading: Bool, writerError: String?, openSettings: @escaping () -> Void,
+        refreshBook: @escaping () async -> Void,
+        routeForBook: @escaping (StatisticsBook, StatisticsWindow) -> Route,
+        cover: @escaping (StatisticsBook) -> AnyView,
+        titleMatches: @escaping (String, String) -> Bool,
+        loading: @escaping (CGFloat, Bool) -> AnyView,
+        bookContext: @escaping () -> AnyView, bookFooter: @escaping () -> AnyView,
+        optionsMenu: @escaping (StatisticsWindow, @escaping () -> Void) -> AnyView
+    ) {
         self.target = target
         self.theme = theme
         self.source = source
@@ -63,23 +65,27 @@ public struct StatisticsPage<Route: Hashable>: View {
     }
 
     private var periodSelection: Binding<StatisticsPeriod> {
-        Binding(get: { window.period }, set: { period in
-            if window.period.browsable { lastCalendarDate = window.date }
-            window = StatisticsWindow(period: period, date: lastCalendarDate)
-        })
+        Binding(
+            get: { window.period },
+            set: { period in
+                if window.period.browsable { lastCalendarDate = window.date }
+                window = StatisticsWindow(period: period, date: lastCalendarDate)
+            })
     }
 
     private var requestedRange: DisplayRange {
         let calendar = Calendar.current
         let today = StatisticsDates.day(now(), calendar: calendar)
-        return .init(window: window, today: today, label: window.label(today: today),
-                     scope: model.scope(window, target: target, today: today, calendar: calendar))
+        return .init(
+            window: window, today: today, label: window.label(today: today),
+            scope: model.scope(window, target: target, today: today, calendar: calendar))
     }
     private var displayedRange: DisplayRange {
         let request = requestedRange
         if model.state(request.scope).content == nil,
-           let publishedRange, publishedRange.scope.target == request.scope.target,
-           model.state(publishedRange.scope).overview != nil {
+            let publishedRange, publishedRange.scope.target == request.scope.target,
+            model.state(publishedRange.scope).overview != nil
+        {
             return publishedRange
         }
         return request
@@ -89,56 +95,67 @@ public struct StatisticsPage<Route: Hashable>: View {
     private var showingPreviousRange: Bool { displayedRange.scope != requestedRange.scope }
     private var orderedBooks: [StatisticsBook] {
         let books = statisticsState.overview?.books ?? []
-        return sortByDuration ? books.sorted {
-            if $0.durationMs != $1.durationMs { return $0.durationMs > $1.durationMs }
-            if $0.lastFormalMs != $1.lastFormalMs { return $0.lastFormalMs > $1.lastFormalMs }
-            return serializeReadingKey(key: $0.contentKey) < serializeReadingKey(key: $1.contentKey)
-        } : books
+        return sortByDuration
+            ? books.sorted {
+                if $0.durationMs != $1.durationMs { return $0.durationMs > $1.durationMs }
+                if $0.lastFormalMs != $1.lastFormalMs { return $0.lastFormalMs > $1.lastFormalMs }
+                return serializeReadingKey(key: $0.contentKey) < serializeReadingKey(key: $1.contentKey)
+            } : books
     }
     private var total: UInt64 { statisticsState.overview?.totalDurationMs ?? 0 }
 
     public var body: some View {
         let request = requestedRange
         ScrollViewReader { proxy in
-        contentList
-        .task(id: LoadRequest(range: request, dataRevision: model.dataRevision)) {
-            await model.observe(request.scope, retaining: publishedRange?.scope) {
-                if publishedRange != request { publishedRange = request }
-            }
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { model.restartObservation() }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
-            model.restartObservation()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange).receive(on: DispatchQueue.main)) { _ in
-            model.restartObservation()
-        }
-        .onChange(of: readingSectionReady, initial: true) { _, ready in
-            if ready, !positionedAtReading {
-                positionedAtReading = true
-                var transaction = Transaction(); transaction.disablesAnimations = true
-                withTransaction(transaction) { proxy.scrollTo("myReading", anchor: .top) }
-            }
-        }
-        .onDisappear { model.cancel() }
-        .refreshable {
-            if target != nil { await refreshBook() }
-            model.restartObservation()
-        }
-        .alert("清除本书的阅读统计？", isPresented: $deleteBook) {
-            Button("清除统计", role: .destructive) {
-                guard let key = readingState.key else { return }
-                Task { do { try await source.delete(key, nil) } catch { model.report(error, scope: requestedRange.scope) } }
-            }
-            Button("取消", role: .cancel) {}
-        } message: { Text("正文、续读位置、书签和笔记会保留。") }
-        .alert("暂时无法完成", isPresented: Binding(get: { readingState.error != nil && statisticsState.overview != nil && !showingPreviousRange }, set: { if !$0 { model.clearError(requestedRange.scope) } })) {
-            Button("重试") { model.restartObservation() }
-            Button("知道了", role: .cancel) { model.clearError(requestedRange.scope) }
-        } message: { Text(readingState.error ?? "") }
-        .accessibilityIdentifier(target == nil ? "statisticsOverview" : "statisticsBook")
+            contentList
+                .task(id: LoadRequest(range: request, dataRevision: model.dataRevision)) {
+                    await model.observe(request.scope, retaining: publishedRange?.scope) {
+                        if publishedRange != request { publishedRange = request }
+                    }
+                }
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active { model.restartObservation() }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
+                    model.restartObservation()
+                }
+                .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange).receive(on: DispatchQueue.main)) { _ in
+                    model.restartObservation()
+                }
+                .onChange(of: readingSectionReady, initial: true) { _, ready in
+                    if ready, !positionedAtReading {
+                        positionedAtReading = true
+                        var transaction = Transaction()
+                        transaction.disablesAnimations = true
+                        withTransaction(transaction) { proxy.scrollTo("myReading", anchor: .top) }
+                    }
+                }
+                .onDisappear { model.cancel() }
+                .refreshable {
+                    if target != nil { await refreshBook() }
+                    model.restartObservation()
+                }
+                .alert("清除本书的阅读统计？", isPresented: $deleteBook) {
+                    Button("清除统计", role: .destructive) {
+                        guard let key = readingState.key else { return }
+                        Task { do { try await source.delete(key, nil) } catch { model.report(error, scope: requestedRange.scope) } }
+                    }
+                    Button("取消", role: .cancel) {}
+                } message: {
+                    Text("正文、续读位置、书签和笔记会保留。")
+                }
+                .alert(
+                    "暂时无法完成",
+                    isPresented: Binding(
+                        get: { readingState.error != nil && statisticsState.overview != nil && !showingPreviousRange },
+                        set: { if !$0 { model.clearError(requestedRange.scope) } })
+                ) {
+                    Button("重试") { model.restartObservation() }
+                    Button("知道了", role: .cancel) { model.clearError(requestedRange.scope) }
+                } message: {
+                    Text(readingState.error ?? "")
+                }
+                .accessibilityIdentifier(target == nil ? "statisticsOverview" : "statisticsBook")
         }
     }
 
@@ -146,7 +163,8 @@ public struct StatisticsPage<Route: Hashable>: View {
         GeometryReader { geometry in
             let wide = geometry.size.width >= 760
             ScrollView {
-                let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 28)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 28))
+                let layout =
+                    wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 28)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 28))
                 layout {
                     contextSections
                         .frame(width: wide ? min(380, (geometry.size.width - 60) * 0.43) : nil)
@@ -169,8 +187,9 @@ public struct StatisticsPage<Route: Hashable>: View {
         }
         .navigationDestination(item: $openedDay) { StatisticsDayView(route: $0, theme: theme, source: source, loading: loading) }
         .navigationDestination(isPresented: $showAllBooks) {
-            StatisticsBookList(books: orderedBooks, maximum: orderedBooks.map(\.durationMs).max() ?? 1, window: displayedRange.window,
-                               theme: theme, routeForBook: routeForBook, cover: cover, titleMatches: titleMatches)
+            StatisticsBookList(
+                books: orderedBooks, maximum: orderedBooks.map(\.durationMs).max() ?? 1, window: displayedRange.window,
+                theme: theme, routeForBook: routeForBook, cover: cover, titleMatches: titleMatches)
         }
     }
 
@@ -192,7 +211,8 @@ public struct StatisticsPage<Route: Hashable>: View {
                         Text("\(overview.activeDayCount) 个阅读日 · \(overview.books.count) 本书")
                             .font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary))
                     } else if statisticsState.loading {
-                        ProgressView("正在读取统计").font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary)).frame(maxWidth: .infinity)
+                        ProgressView("正在读取统计").font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary)).frame(
+                            maxWidth: .infinity)
                     } else if statisticsState.error != nil {
                         Text("—").font(.title.weight(.semibold))
                         Text("暂不可用").font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary))
@@ -230,7 +250,9 @@ public struct StatisticsPage<Route: Hashable>: View {
                     ContentUnavailableView {
                         Label("暂无阅读记录", systemImage: "book.closed")
                     } description: {
-                        Text(overview.preferences.enabled ? String(localized: "开始阅读后，这里会显示书籍、阅读时段和时长。") : String(localized: "开启阅读统计后记录新的阅读活动。"))
+                        Text(
+                            overview.preferences.enabled
+                                ? String(localized: "开始阅读后，这里会显示书籍、阅读时段和时长。") : String(localized: "开启阅读统计后记录新的阅读活动。"))
                     }.frame(maxWidth: .infinity, minHeight: 230)
                         .background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 18))
                         .accessibilityIdentifier("statisticsEmpty")
@@ -244,7 +266,9 @@ public struct StatisticsPage<Route: Hashable>: View {
             } else if let error = statisticsState.error {
                 ContentUnavailableView {
                     Label("暂时无法读取统计", systemImage: "exclamationmark.circle")
-                } description: { Text(error) } actions: {
+                } description: {
+                    Text(error)
+                } actions: {
                     Button("重试") { model.restartObservation() }
                 }.frame(maxWidth: .infinity, minHeight: 230)
                     .background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 18))
@@ -260,7 +284,8 @@ public struct StatisticsPage<Route: Hashable>: View {
 
     @ViewBuilder private var statisticsStatus: some View {
         if let overview = statisticsState.overview,
-           !overview.preferences.enabled || statisticsState.compatibilityNotice != nil || writerError != nil {
+            !overview.preferences.enabled || statisticsState.compatibilityNotice != nil || writerError != nil
+        {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     if !overview.preferences.enabled { Label("阅读统计已暂停", systemImage: "pause.circle") }
@@ -272,11 +297,14 @@ public struct StatisticsPage<Route: Hashable>: View {
                         if let notice = statisticsState.compatibilityNotice { Text(verbatim: notice) }
                         if let error = writerError { Text(verbatim: error).foregroundStyle(Color(uiColor: theme.destructive)) }
                     } label: {
-                        Label(writerError != nil ? String(localized: "部分阅读记录未能保存") : String(localized: "部分统计暂不可用"), systemImage: "exclamationmark.circle")
+                        Label(
+                            writerError != nil ? String(localized: "部分阅读记录未能保存") : String(localized: "部分统计暂不可用"),
+                            systemImage: "exclamationmark.circle")
                     }
                 }
             }.font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
-                .padding(12).background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 12)).accessibilityIdentifier("statisticsStatus")
+                .padding(12).background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 12)).accessibilityIdentifier(
+                    "statisticsStatus")
         }
     }
 
@@ -330,8 +358,10 @@ public struct StatisticsPage<Route: Hashable>: View {
     }
     private func periodSummary(_ overview: StatisticsOverview) -> some View {
         let range = displayedRange
-        let rhythm = StatisticsRhythm(period: range.window.period, bounds: range.scope.bounds, days: overview.days,
-                                      today: range.today, book: target == nil ? nil : statisticsState.key, theme: theme) { openedDay = $0 }
+        let rhythm = StatisticsRhythm(
+            period: range.window.period, bounds: range.scope.bounds, days: overview.days,
+            today: range.today, book: target == nil ? nil : statisticsState.key, theme: theme
+        ) { openedDay = $0 }
         return VStack(alignment: .leading, spacing: 18) {
             if target != nil {
                 durationSummary(total, days: UInt64(overview.activeDayCount))
@@ -347,8 +377,14 @@ public struct StatisticsPage<Route: Hashable>: View {
         let days = Text("\(days) 个阅读日").font(.subheadline)
             .foregroundStyle(Color(uiColor: theme.secondary))
         return ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline) { time; days }
-            VStack(alignment: .leading) { time; days }
+            HStack(alignment: .firstTextBaseline) {
+                time
+                days
+            }
+            VStack(alignment: .leading) {
+                time
+                days
+            }
         }
     }
     private var periodMenu: some View {
@@ -359,8 +395,11 @@ public struct StatisticsPage<Route: Hashable>: View {
     private var summaryRangeHeader: some View {
         HStack(spacing: 0) {
             if window.period.browsable {
-                Button { window.shift(-1) } label: {
-                    Image(systemName: "chevron.left").frame(minWidth: ControlMetrics.hitSize, minHeight: ControlMetrics.hitSize).contentShape(.rect)
+                Button {
+                    window.shift(-1)
+                } label: {
+                    Image(systemName: "chevron.left").frame(minWidth: ControlMetrics.hitSize, minHeight: ControlMetrics.hitSize)
+                        .contentShape(.rect)
                 }
                 .accessibilityLabel(window.period == .month ? Text("上一月") : Text("上一年"))
                 .accessibilityIdentifier("statisticsPreviousPeriod")
@@ -371,8 +410,11 @@ public struct StatisticsPage<Route: Hashable>: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("statisticsRange")
             if window.period.browsable {
-                Button { window.shift(1) } label: {
-                    Image(systemName: "chevron.right").frame(minWidth: ControlMetrics.hitSize, minHeight: ControlMetrics.hitSize).contentShape(.rect)
+                Button {
+                    window.shift(1)
+                } label: {
+                    Image(systemName: "chevron.right").frame(minWidth: ControlMetrics.hitSize, minHeight: ControlMetrics.hitSize)
+                        .contentShape(.rect)
                 }
                 .disabled(!window.canAdvance(today: requestedRange.today))
                 .accessibilityLabel(window.period == .month ? Text("下一月") : Text("下一年"))
@@ -383,14 +425,22 @@ public struct StatisticsPage<Route: Hashable>: View {
     private var periodNavigation: some View {
         HStack {
             if window.period.browsable {
-                Button { window.shift(-1) } label: { Image(systemName: "chevron.left").frame(minWidth: ControlMetrics.hitSize, minHeight: ControlMetrics.hitSize) }
-                    .accessibilityLabel("上一时段")
+                Button {
+                    window.shift(-1)
+                } label: {
+                    Image(systemName: "chevron.left").frame(minWidth: ControlMetrics.hitSize, minHeight: ControlMetrics.hitSize)
+                }
+                .accessibilityLabel("上一时段")
             }
             Text(requestedRange.label).font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary))
                 .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("statisticsRange")
             if window.period.browsable {
-                Button { window.shift(1) } label: { Image(systemName: "chevron.right").frame(minWidth: ControlMetrics.hitSize, minHeight: ControlMetrics.hitSize) }
-                    .disabled(!window.canAdvance(today: requestedRange.today)).accessibilityLabel("下一时段")
+                Button {
+                    window.shift(1)
+                } label: {
+                    Image(systemName: "chevron.right").frame(minWidth: ControlMetrics.hitSize, minHeight: ControlMetrics.hitSize)
+                }
+                .disabled(!window.canAdvance(today: requestedRange.today)).accessibilityLabel("下一时段")
             }
         }.buttonStyle(.plain)
     }
@@ -401,14 +451,21 @@ public struct StatisticsPage<Route: Hashable>: View {
                 Spacer()
                 Menu {
                     Picker("排序", selection: $sortByDuration) {
-                        Text("最近阅读").tag(false); Text("阅读时长").tag(true)
+                        Text("最近阅读").tag(false)
+                        Text("阅读时长").tag(true)
                     }
-                } label: { Label(sortByDuration ? String(localized: "阅读时长") : String(localized: "最近阅读"), systemImage: "arrow.up.arrow.down").font(.subheadline) }
+                } label: {
+                    Label(sortByDuration ? String(localized: "阅读时长") : String(localized: "最近阅读"), systemImage: "arrow.up.arrow.down").font(
+                        .subheadline)
+                }
             }
             VStack(spacing: 0) {
                 ForEach(Array(orderedBooks.prefix(5)), id: \.contentKey) { book in
-                    StatisticsBookRow(book: book, maximum: orderedBooks.map(\.durationMs).max() ?? 1, route: routeForBook(book, displayedRange.window), theme: theme, cover: cover)
-                        .buttonStyle(.plain).padding(16)
+                    StatisticsBookRow(
+                        book: book, maximum: orderedBooks.map(\.durationMs).max() ?? 1, route: routeForBook(book, displayedRange.window),
+                        theme: theme, cover: cover
+                    )
+                    .buttonStyle(.plain).padding(16)
                     if book.contentKey != orderedBooks.prefix(5).last?.contentKey { theme.divider }
                 }
                 if orderedBooks.count > 5 {
@@ -426,20 +483,22 @@ public struct StatisticsPage<Route: Hashable>: View {
             }
             VStack(spacing: 0) {
                 if statisticsState.content?.detailsLoaded == false {
-                    if statisticsState.loading { loading(24, false).padding(16) }
-                    else { Text("—").padding(16) }
+                    if statisticsState.loading { loading(24, false).padding(16) } else { Text("—").padding(16) }
                 } else {
                     let spans = statisticsState.spans
                     let dayCount = Set(spans.map(\.day)).count
                     ForEach(Array(spans.reversed().prefix(3))) { span in
-                        ReadingSessionRow(span: span, showBook: false, compact: true, theme: theme,
-                                          delete: source.delete, errorMessage: { source.describeError($0).message }).padding(16)
+                        ReadingSessionRow(
+                            span: span, showBook: false, compact: true, theme: theme,
+                            delete: source.delete, errorMessage: { source.describeError($0).message }
+                        ).padding(16)
                         theme.divider
                     }
                     if dayCount > 0 {
                         NavigationLink {
-                            StatisticsSessionsView(spans: spans, theme: theme, delete: source.delete,
-                                                   errorMessage: { source.describeError($0).message })
+                            StatisticsSessionsView(
+                                spans: spans, theme: theme, delete: source.delete,
+                                errorMessage: { source.describeError($0).message })
                         } label: {
                             HStack {
                                 Text("查看最近 \(dayCount) 个阅读日的时段")

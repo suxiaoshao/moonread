@@ -1,10 +1,10 @@
-import MoonreadReader
-import MoonreadLibrary
-import MoonreadDesign
+import MoonreadAI
+import MoonreadCoreBindings
 import MoonreadData
 import MoonreadDataTypes
-import MoonreadCoreBindings
-import MoonreadAI
+import MoonreadDesign
+import MoonreadLibrary
+import MoonreadReader
 import SwiftUI
 
 struct AIReadingSearchContext {
@@ -29,22 +29,26 @@ struct AIChatView: View {
     @State private var visible = false
 
     var body: some View {
-        AIConversationView(conversationID: conversationID, placement: placement, taskObject: taskObject,
-                           anchor: anchor, host: presentationHost)
-            .navigationDestination(item: $bookDetails) { route in
-                AIChatSearchPage(model: library, destination: .book(route), reading: readingSearch)
-            }
-            .navigationDestination(item: $filterSearch) { configuration in
-                AIChatSearchPage(model: library, destination: .suggestion(configuration), reading: readingSearch)
-            }
-            .sheet(item: $shelfChoice, onDismiss: showResolvedShelfSearch) { request in
-                AIFilterShelfChoiceSheet(suggestion: request.suggestion, shelves: { library.shelves },
-                                         shelfLabel: { shelf in AnyView(BookSearchShelfOptionLabel(shelf: shelf, service: library.service, showsLocation: true)) }) {
-                    resolvedShelfSearch = $0
-                }.themeScope(theme)
-            }
-            .onAppear { visible = true }
-            .onDisappear { visible = false }
+        AIConversationView(
+            conversationID: conversationID, placement: placement, taskObject: taskObject,
+            anchor: anchor, host: presentationHost
+        )
+        .navigationDestination(item: $bookDetails) { route in
+            AIChatSearchPage(model: library, destination: .book(route), reading: readingSearch)
+        }
+        .navigationDestination(item: $filterSearch) { configuration in
+            AIChatSearchPage(model: library, destination: .suggestion(configuration), reading: readingSearch)
+        }
+        .sheet(item: $shelfChoice, onDismiss: showResolvedShelfSearch) { request in
+            AIFilterShelfChoiceSheet(
+                suggestion: request.suggestion, shelves: { library.shelves },
+                shelfLabel: { shelf in AnyView(BookSearchShelfOptionLabel(shelf: shelf, service: library.service, showsLocation: true)) }
+            ) {
+                resolvedShelfSearch = $0
+            }.themeScope(theme)
+        }
+        .onAppear { visible = true }
+        .onDisappear { visible = false }
     }
 
     private var presentationHost: AIConversationHost {
@@ -53,7 +57,7 @@ struct AIChatView: View {
             shelves: { library.shelves },
             readingInputRevision: { library.readingInputRevision },
             noteEditor: { edit, hooks, dismiss in
-                AnyView(NoteEditor(edit: edit, service: AppDataService.shared, aiCommit: hooks, close: dismiss))
+                AnyView(NoteEditor(edit: edit, service: AppDataService.shared.reader, aiCommit: hooks, close: dismiss))
             },
             replyFeedbackRecipient: AppLinks.supportEmail,
             searchSummary: renderSearchSummary,
@@ -64,12 +68,17 @@ struct AIChatView: View {
     private func renderSearchSummary(_ summary: AIConversationSearchSummary) -> AnyView {
         switch summary {
         case .filter(let root, let title, let sorts):
-            return AnyView(Group {
-                if let root {
-                    BookSearchRuleCard(root: root, title: title, shelfTitle: { $0 }) { EmptyView() } footer: { EmptyView() }
-                }
-                BookSearchSortCard(sorts: sorts)
-            })
+            return AnyView(
+                Group {
+                    if let root {
+                        BookSearchRuleCard(root: root, title: title, shelfTitle: { $0 }) {
+                            EmptyView()
+                        } footer: {
+                            EmptyView()
+                        }
+                    }
+                    BookSearchSortCard(sorts: sorts)
+                })
         case .books(let content):
             return AnyView(BookSearchSummaryCard { content })
         }
@@ -81,8 +90,11 @@ struct AIChatView: View {
         case .openBook(let reference, let title, let entry):
             guard bookDetails == nil else { return false }
             let target: BookTarget
-            if reference.hasPrefix("b:"), let key = entry.readingIdentity { target = .record(key: key) }
-            else { target = .file(fileId: entry.id) }
+            if reference.hasPrefix("b:"), let key = entry.readingIdentity {
+                target = .record(key: key)
+            } else {
+                target = .file(fileId: entry.id)
+            }
             bookDetails = .init(target: target, title: title)
             return true
         case .openFilter(let suggestion):
@@ -119,8 +131,9 @@ private struct AIChatSearchPage: View {
     @State private var visible = false
 
     var body: some View {
-        let host = LibraryBrowsingHost(push: { pushed = $0 }, isCurrent: { visible }, allowsFileBrowsing: reading == nil,
-                                       isOpenBook: { reading?.isOpenBook($0) ?? false }, returnToOpenBook: { reading?.returnToBook() })
+        let host = LibraryBrowsingHost(
+            push: { pushed = $0 }, isCurrent: { visible }, allowsFileBrowsing: reading == nil,
+            isOpenBook: { reading?.isOpenBook($0) ?? false }, returnToOpenBook: { reading?.returnToBook() })
         Group {
             switch destination {
             case .suggestion(let configuration): AppSearchPage(model: model, configuration: configuration, host: host)

@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import MoonreadCoreBindings
+import MoonreadDataTypes
 
 public struct HandoffAssociation: Codable, Sendable {
     public let fileID: String
@@ -22,7 +23,9 @@ public struct CloudHandoffReceipt: Codable, Sendable {
     public var published: Bool { stage == .published }
 
     public init(bytesHash: String, association: HandoffAssociation? = nil) {
-        stage = .intent; self.bytesHash = bytesHash; self.association = association
+        stage = .intent
+        self.bytesHash = bytesHash
+        self.association = association
     }
     public mutating func recordCopy() throws {
         switch stage {
@@ -34,7 +37,7 @@ public struct CloudHandoffReceipt: Codable, Sendable {
         switch stage {
         case .copied: stage = .published
         case .published: break
-        case .intent: throw ReaderError.SourceChanged
+        case .intent: throw DataError.sourceChanged
         }
     }
 
@@ -43,9 +46,13 @@ public struct CloudHandoffReceipt: Codable, Sendable {
 extension ReaderIndex {
     public func cloudHandoffReceipts(owner: String) throws -> [String: CloudHandoffReceipt] {
         try read { db in
-            Dictionary(uniqueKeysWithValues: try Row.fetchAll(db, sql: """
-                SELECT relative_path,receipt FROM main.cloud_file_handoff WHERE owner=?
-                """, arguments: [owner]).map {
+            Dictionary(
+                uniqueKeysWithValues: try Row.fetchAll(
+                    db,
+                    sql: """
+                        SELECT relative_path,receipt FROM main.cloud_file_handoff WHERE owner=?
+                        """, arguments: [owner]
+                ).map {
                     ($0["relative_path"], try JSONDecoder().decode(CloudHandoffReceipt.self, from: $0["receipt"]))
                 })
         }
@@ -55,8 +62,9 @@ extension ReaderIndex {
         try write { db in
             try db.execute(sql: "DELETE FROM main.cloud_file_handoff WHERE owner=?", arguments: [owner])
             for (path, receipt) in receipts {
-                try db.execute(sql: "INSERT INTO main.cloud_file_handoff VALUES(?,?,?)",
-                               arguments: [owner,path,try JSONEncoder().encode(receipt)])
+                try db.execute(
+                    sql: "INSERT INTO main.cloud_file_handoff VALUES(?,?,?)",
+                    arguments: [owner, path, try JSONEncoder().encode(receipt)])
             }
         }
     }

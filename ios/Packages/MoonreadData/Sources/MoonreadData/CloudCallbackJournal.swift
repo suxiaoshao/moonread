@@ -1,6 +1,7 @@
-import MoonreadCoreBindings
 import Foundation
 import GRDB
+import MoonreadCoreBindings
+import MoonreadDataTypes
 
 /// One journal per engine lifetime. CKSyncEngine delivers events in order;
 /// callers must await each event's commit before accepting its state update.
@@ -91,18 +92,22 @@ public actor CloudCallbackJournal {
         return try session.readCloudChanges(binding) { db in
             let traffic = try ReadingCloudInitialization.traffic(db)
             guard traffic != .blocked, try CloudTransportRows.zoneStage(db, zone: zone) == .ready else { return [] }
-            return try Row.fetchAll(db, sql: """
-                SELECT o.record_type,o.record_name,o.business_id,o.intent FROM usr.cloud_outbox o
-                WHERE o.zone=? AND o.after_name IS NULL
-                  AND (NOT ? OR EXISTS(SELECT 1 FROM usr.cloud_initial_member m
-                    WHERE (m.record_type,m.record_name)=(o.record_type,o.record_name)))
-                ORDER BY o.intent='save',o.generation
-                """, arguments: [zone,traffic == .initial]).compactMap { row in
+            return try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT o.record_type,o.record_name,o.business_id,o.intent FROM usr.cloud_outbox o
+                    WHERE o.zone=? AND o.after_name IS NULL
+                      AND (NOT ? OR EXISTS(SELECT 1 FROM usr.cloud_initial_member m
+                        WHERE (m.record_type,m.record_name)=(o.record_type,o.record_name)))
+                    ORDER BY o.intent='save',o.generation
+                    """, arguments: [zone, traffic == .initial]
+            ).compactMap { row in
                 let type: String = row["record_type"]
                 guard CloudTransportRows.supportedTypes.contains(type)
                 else { return nil }
-                return Pending(key: .init(zone: zone, type: type, name: row["record_name"]),
-                               businessID: row["business_id"], isSave: row["intent"] == "save")
+                return Pending(
+                    key: .init(zone: zone, type: type, name: row["record_name"]),
+                    businessID: row["business_id"], isSave: row["intent"] == "save")
             }
         }
     }
@@ -126,8 +131,10 @@ public actor CloudCallbackJournal {
         try commit { try CloudBootstrapRows.begin($0, for: ready) }
     }
 
-    public func stageJoiningPage(_ ready: ReadingCloudInitialization.Control, records: [CloudInboxRows.Record],
-                          deletions: [CloudInboxRows.Deletion]) throws {
+    public func stageJoiningPage(
+        _ ready: ReadingCloudInitialization.Control, records: [CloudInboxRows.Record],
+        deletions: [CloudInboxRows.Deletion]
+    ) throws {
         try commit {
             try CloudBootstrapRows.stage($0, for: ready, records: records, deletions: deletions)
             try Task.checkCancellation()
@@ -194,8 +201,10 @@ public actor CloudCallbackJournal {
         }
     }
 
-    func observeInitialization(_ control: ReadingCloudInitialization.Control,
-                               installation: UUID) throws -> ReadingCloudInitialization.Decision {
+    func observeInitialization(
+        _ control: ReadingCloudInitialization.Control,
+        installation: UUID
+    ) throws -> ReadingCloudInitialization.Decision {
         try commit { db in
             guard try CloudTransportRows.zoneStage(db, zone: ReadingHistoryTransport.zone) == .ready else {
                 throw Failure.restartRequired
@@ -215,10 +224,14 @@ public actor CloudCallbackJournal {
 
     public func firstUploadProgress() throws -> CloudInitialUploadProgress? {
         try session.readCloudChanges(binding) { db in
-            guard let row = try Row.fetchOne(db, sql: """
-                SELECT count(*) AS total, count(CASE WHEN confirmed=1 THEN 1 END) AS processed
-                FROM usr.cloud_initial_member
-                """), (row["total"] as Int) > 0 else { return nil }
+            guard
+                let row = try Row.fetchOne(
+                    db,
+                    sql: """
+                        SELECT count(*) AS total, count(CASE WHEN confirmed=1 THEN 1 END) AS processed
+                        FROM usr.cloud_initial_member
+                        """), (row["total"] as Int) > 0
+            else { return nil }
             return .init(processed: row["processed"], total: row["total"])
         }
     }
@@ -249,15 +262,18 @@ public actor CloudCallbackJournal {
         let key = ReadingHistoryTransport.key(type, id: id)
         return try recordCallback(whileCreating: { nil }) { db in
             guard try ReadingCloudInitialization.traffic(db).allows(db, key: key), let attempt = try CloudTransportRows.pending(db, key),
-                  attempt.businessID == id else { return nil }
+                attempt.businessID == id
+            else { return nil }
             let prepared: PreparedHistoryChange
             switch attempt.intent {
             case .save(let digest):
                 guard try !CloudTransportRows.awaitingVerification(db, key),
-                      let payload = try ReadingHistoryTransport.payload(db, type: type, id: id, digest: digest) else { return nil }
-                prepared = .init(attempt: attempt, payload: payload,
-                                 logical: try ReadingHistoryTransport.outboundLogical(db, type: type, id: id),
-                                 systemFields: try CloudTransportRows.systemFields(db, key))
+                    let payload = try ReadingHistoryTransport.payload(db, type: type, id: id, digest: digest)
+                else { return nil }
+                prepared = .init(
+                    attempt: attempt, payload: payload,
+                    logical: try ReadingHistoryTransport.outboundLogical(db, type: type, id: id),
+                    systemFields: try CloudTransportRows.systemFields(db, key))
             case .delete:
                 prepared = .init(attempt: attempt, payload: nil, logical: nil, systemFields: nil)
             }
@@ -272,7 +288,10 @@ public actor CloudCallbackJournal {
             let traffic = try ReadingCloudInitialization.traffic(db)
             for sent in results where sent.attempt.key.zone == ReadingHistoryTransport.zone {
                 if try traffic.allows(db, key: sent.attempt.key),
-                   try CloudTransportRows.acknowledge(db, sent.attempt, systemFields: sent.systemFields) { accepted += 1 }
+                    try CloudTransportRows.acknowledge(db, sent.attempt, systemFields: sent.systemFields)
+                {
+                    accepted += 1
+                }
             }
             return accepted
         }
@@ -305,7 +324,10 @@ public actor CloudCallbackJournal {
 
     private func commit<T: Sendable>(_ body: (Database) throws -> T) throws -> T {
         guard !failed else { throw Failure.restartRequired }
-        do { return try session.writeCloudChanges(binding, body) }
-        catch { failed = true; retire(); throw error }
+        do { return try session.writeCloudChanges(binding, body) } catch {
+            failed = true
+            retire()
+            throw error
+        }
     }
 }

@@ -1,16 +1,16 @@
-import MoonreadData
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import CloudKit
 import Foundation
+import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDataTypes
 import Synchronization
 
 enum CloudConfiguration {
     struct VerifiedAccount: Equatable, Sendable { let recordName: String }
     static let containerID = "iCloud.dev.moonread.Moonread"
-    static var availableInBuild: Bool {
+    static func available(launchEnvironment: LaunchEnvironment) -> Bool {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--ui-testing") { return false }
+            if launchEnvironment.uiTesting { return false }
         #endif
         return Bundle.main.object(forInfoDictionaryKey: "MoonreadCloudEnabled") as? String == "YES"
     }
@@ -53,7 +53,10 @@ enum CloudActivation: Sendable {
 extension CloudSyncIssue {
     static func connection(_ error: any Error) -> Self {
         if (error as? CKError)?.code == .networkUnavailable
-            || (error as? URLError)?.code == .notConnectedToInternet { return .offline }
+            || (error as? URLError)?.code == .notConnectedToInternet
+        {
+            return .offline
+        }
         if (error as? CKError)?.code == .quotaExceeded { return .quota }
         return .unavailable
     }
@@ -86,7 +89,8 @@ final class CloudSyncIntent: @unchecked Sendable {
     static let releasedDevelopmentApprovalKey = "Moonread.readingCloudApprovedScope.v1.development"
     init(defaults: UserDefaults, environment: DataScope.Environment) {
         self.defaults = defaults
-        scopeKey = environment == .development ? "Moonread.readingCloudApprovedScope.v3.development" : "Moonread.readingCloudApprovedScope.v1"
+        scopeKey =
+            environment == .development ? "Moonread.readingCloudApprovedScope.v3.development" : "Moonread.readingCloudApprovedScope.v1"
     }
     var requested: Bool { defaults.bool(forKey: "Moonread.userCloudEnabled") }
     func set(_ enabled: Bool) { defaults.set(enabled, forKey: "Moonread.userCloudEnabled") }
@@ -114,26 +118,31 @@ protocol ReadingCloudTransport: Sendable {
     func close() async
 }
 
-
 /// The coordinator is the only App owner of a running reading-data transport.
 /// The cutover binding is supplied separately from iCloud Drive discovery.
 actor CloudSyncCoordinator {
     static let shared: CloudSyncCoordinator = {
         let service = AppDataService.shared
-        guard CloudConfiguration.availableInBuild, let environment = CloudConfiguration.readingEnvironment else {
+        guard CloudConfiguration.available(launchEnvironment: service.launchEnvironment),
+            let environment = CloudConfiguration.readingEnvironment
+        else {
             return CloudSyncCoordinator(service: service)
         }
-        return CloudSyncCoordinator(service: service, runtime: .relational(
+        return CloudSyncCoordinator(
             service: service,
-            lookup: { await CloudConfiguration.readingAccount(environment: environment) },
-            probeZone: { account, index in
-                try await ReadingSyncEngineAdapter.probeAppZone(lease: index.lease, account: account, environment: environment)
-            },
-            open: { account, index in
-                try await ReadingSyncEngineAdapter.openAppContainer(session: index.session, lease: index.lease,
-                                                                    account: account, environment: environment)
-            }
-        ))
+            runtime: .relational(
+                service: service,
+                lookup: { await CloudConfiguration.readingAccount(environment: environment) },
+                probeZone: { account, index in
+                    try await ReadingSyncEngineAdapter.probeAppZone(
+                        lease: index.lease, account: account, environment: environment, launchEnvironment: service.launchEnvironment)
+                },
+                open: { account, index in
+                    try await ReadingSyncEngineAdapter.openAppContainer(
+                        session: index.session, lease: index.lease,
+                        account: account, environment: environment, launchEnvironment: service.launchEnvironment)
+                }
+            ))
     }()
 
     struct Account: Equatable, Sendable {
@@ -156,13 +165,18 @@ actor CloudSyncCoordinator {
         let open: @Sendable (Account) async throws -> any ReadingCloudTransport
         let zoneRecovery: ZoneRecovery?
 
-        init(lookup: @escaping @Sendable () async -> Identity,
-             isApproved: @escaping @Sendable (Account) async -> Bool,
-             select: @escaping @Sendable (DataIdentityStatus, Account?) async throws -> DataScopeSelection,
-             open: @escaping @Sendable (Account) async throws -> any ReadingCloudTransport,
-             zoneRecovery: ZoneRecovery? = nil) {
-            self.lookup = lookup; self.isApproved = isApproved; self.select = select
-            self.open = open; self.zoneRecovery = zoneRecovery
+        init(
+            lookup: @escaping @Sendable () async -> Identity,
+            isApproved: @escaping @Sendable (Account) async -> Bool,
+            select: @escaping @Sendable (DataIdentityStatus, Account?) async throws -> DataScopeSelection,
+            open: @escaping @Sendable (Account) async throws -> any ReadingCloudTransport,
+            zoneRecovery: ZoneRecovery? = nil
+        ) {
+            self.lookup = lookup
+            self.isApproved = isApproved
+            self.select = select
+            self.open = open
+            self.zoneRecovery = zoneRecovery
         }
 
         static func relational(
@@ -174,25 +188,31 @@ actor CloudSyncCoordinator {
             open: @escaping @Sendable (Account, ReaderIndex) async throws -> any ReadingCloudTransport
         ) -> Self {
             let recovery = probeZone.map { probe in
-                ZoneRecovery(probe: { account in
+                ZoneRecovery(
+                    probe: { account in
+                        let bound = try await service.relationalUserIndex()
+                        guard bound.lease.scope == account.scope else { throw DataV2Error.leaseExpired }
+                        return try await probe(account, bound)
+                    },
+                    apply: { account, presence in
+                        try await service.recoverReadingCloudZone(
+                            account, presence: presence, lookup: lookup,
+                            beforeClear: beforeRebind, afterClear: afterRebind)
+                    })
+            }
+            return .init(
+                lookup: lookup, isApproved: { await service.isReadingCloudApproved($0) },
+                select: { status, approved in
+                    try await service.selectReadingCloudScope(
+                        status, approval: approved, lookup: lookup,
+                        beforeRebind: beforeRebind, afterRebind: afterRebind)
+                },
+                open: { account in
                     let bound = try await service.relationalUserIndex()
                     guard bound.lease.scope == account.scope else { throw DataV2Error.leaseExpired }
-                    return try await probe(account, bound)
-                }, apply: { account, presence in
-                    try await service.recoverReadingCloudZone(account, presence: presence, lookup: lookup,
-                                                               beforeClear: beforeRebind, afterClear: afterRebind)
-                })
-            }
-            return .init(lookup: lookup, isApproved: { await service.isReadingCloudApproved($0) },
-                  select: { status, approved in
-                      try await service.selectReadingCloudScope(status, approval: approved, lookup: lookup,
-                                                               beforeRebind: beforeRebind, afterRebind: afterRebind)
-                  }, open: { account in
-                      let bound = try await service.relationalUserIndex()
-                      guard bound.lease.scope == account.scope else { throw DataV2Error.leaseExpired }
-                      try bound.requireOpenCloudZone()
-                      return try await open(account, bound)
-                  }, zoneRecovery: recovery)
+                    try bound.requireOpenCloudZone()
+                    return try await open(account, bound)
+                }, zoneRecovery: recovery)
         }
     }
 
@@ -216,7 +236,8 @@ actor CloudSyncCoordinator {
 
     // No runtime for no-cloud builds or fixtures that don't inject one.
     init(service: AppDataService = .shared, runtime: Runtime? = nil) {
-        self.service = service; self.runtime = runtime
+        self.service = service
+        self.runtime = runtime
     }
     func currentStatus() -> CloudSyncStatus { status }
 
@@ -255,8 +276,9 @@ actor CloudSyncCoordinator {
 
     func confirmAccount(_ target: String, revision displayed: UUID) async {
         guard foreground, service.cloudSyncIntent.requested,
-              case .awaitingAccountConfirmation(let pending, let revision) = status.activation,
-              revision == displayed, pending.recordName == target, let candidate = confirmationCandidate else { return }
+            case .awaitingAccountConfirmation(let pending, let revision) = status.activation,
+            revision == displayed, pending.recordName == target, let candidate = confirmationCandidate
+        else { return }
         await enqueue(restart: true, approval: candidate)
     }
 
@@ -271,7 +293,10 @@ actor CloudSyncCoordinator {
             // Cancel already-running I/O immediately, even when the previous
             // account lookup or other transition hasn't returned yet.
             stop()
-            if runtime != nil { status.activation = .checking(revision: token); publish() }
+            if runtime != nil {
+                status.activation = .checking(revision: token)
+                publish()
+            }
         }
         let work = Task {
             await previous?.value
@@ -290,7 +315,7 @@ actor CloudSyncCoordinator {
         guard let runtime else {
             restartPending = false
             status.activation = status.requested ? .unavailable(.unsupportedBuild) : .local
-            await service.refreshOfflineSystemReadingPolicy()
+            await service.publication.refreshOfflineSystemReadingPolicy()
             if current(token) { publish() }
             return
         }
@@ -311,16 +336,20 @@ actor CloudSyncCoordinator {
                 stop()
                 guard current(token) else { return }
                 let input: DataIdentityStatus
-                if !foreground && !identityNeedsVerification { input = .paused }
-                else if case .signedOut = identity { input = .signedOut }
-                else { input = .unknown }
+                if !foreground && !identityNeedsVerification {
+                    input = .paused
+                } else if case .signedOut = identity {
+                    input = .signedOut
+                } else {
+                    input = .unknown
+                }
                 _ = try await runtime.select(input, nil)
                 guard current(token) else { return }
                 if case .signedOut = input { identityNeedsVerification = false }
-                status.activation = if !status.requested { .local }
-                    else if case .signedOut = identity { .signedOut }
-                    else if case .unavailable(let issue) = identity { .unavailable(issue) }
-                    else { .unavailable(.unavailable) }
+                status.activation =
+                    if !status.requested { .local } else if case .signedOut = identity {
+                        .signedOut
+                    } else if case .unavailable(let issue) = identity { .unavailable(issue) } else { .unavailable(.unavailable) }
             case .confirmed(let account):
                 let explicitlyApproved = approval == account
                 let approvedBefore = await runtime.isApproved(account)
@@ -329,12 +358,18 @@ actor CloudSyncCoordinator {
                 let enabled = requested && (explicitlyApproved || approvedBefore)
                 if !enabled || transport?.account != account { stop() }
                 guard current(token) else { return }
-                let selected = try await runtime.select(.confirmed(account.scope, syncRequested: enabled,
-                                                                  verifiedRecordName: account.identity.recordName),
-                                                        requested && explicitlyApproved ? account : nil)
+                let selected = try await runtime.select(
+                    .confirmed(
+                        account.scope, syncRequested: enabled,
+                        verifiedRecordName: account.identity.recordName),
+                    requested && explicitlyApproved ? account : nil)
                 guard current(token) else { return }
                 identityNeedsVerification = false
-                guard requested else { status.activation = .local; publish(); return }
+                guard requested else {
+                    status.activation = .local
+                    publish()
+                    return
+                }
                 guard enabled, selected.maySync, selected.scope == account.scope else {
                     confirmationCandidate = account
                     status.activation = .awaitingAccountConfirmation(account.identity, revision: token)
@@ -344,12 +379,19 @@ actor CloudSyncCoordinator {
                 let repair = recovery.flatMap { $0.account == account ? $0 : nil }
                 if let repair {
                     guard repair.mayAttempt, repair.signal != .resetComplete,
-                          let zoneRecovery = runtime.zoneRecovery else { pauseForZone(); return }
+                        let zoneRecovery = runtime.zoneRecovery
+                    else {
+                        pauseForZone()
+                        return
+                    }
                     let presence = repair.signal == .verificationRequired ? try await zoneRecovery.probe(account) : nil
                     guard current(token) else { return }
                     let outcome = try await zoneRecovery.apply(account, presence)
                     guard current(token) else { return }
-                    guard outcome == .resume || outcome == .rebuild else { pauseForZone(); return }
+                    guard outcome == .resume || outcome == .rebuild else {
+                        pauseForZone()
+                        return
+                    }
                 }
                 if transport == nil {
                     let handle = try await runtime.open(account)
@@ -386,9 +428,15 @@ actor CloudSyncCoordinator {
         guard let transport, foreground, !restartPending, status.enabled, service.cloudSyncIntent.requested else { return }
         dirty = true
         guard turn == nil else { return }
-        status.syncing = true; status.phase = nil; status.transportIssue = nil; publish()
-        turn = Task { await drive(transport.handle, account: transport.account, binding: transport.binding,
-                                  allowRecovery: allowRecovery) }
+        status.syncing = true
+        status.phase = nil
+        status.transportIssue = nil
+        publish()
+        turn = Task {
+            await drive(
+                transport.handle, account: transport.account, binding: transport.binding,
+                allowRecovery: allowRecovery)
+        }
     }
 
     private func recordPhase(_ phase: CloudSyncPhase?, binding: UUID) {
@@ -435,7 +483,9 @@ actor CloudSyncCoordinator {
             }
         }
         if !Task.isCancelled {
-            turn = nil; status.syncing = false; publish()
+            turn = nil
+            status.syncing = false
+            publish()
         }
     }
 
@@ -448,15 +498,19 @@ actor CloudSyncCoordinator {
         let old = transport
         old?.handle.retire()
         turn?.cancel()
-        transport = nil; turn = nil; dirty = false
-        status.syncing = false; status.lastSync = nil; status.phase = nil; status.transportIssue = nil
+        transport = nil
+        turn = nil
+        dirty = false
+        status.syncing = false
+        status.lastSync = nil
+        status.phase = nil
+        status.transportIssue = nil
         if let old { Task { await old.handle.close() } }
     }
 
     private func publish() { NotificationCenter.default.post(name: .readingCloudStatusChanged, object: nil) }
 }
 extension AppDataService {
-    func cloudSyncRequested() -> Bool { cloudSyncIntent.requested }
     func setCloudSyncRequested(_ requested: Bool) { cloudSyncIntent.set(requested) }
     func approveReadingCloudDuringLegacyCleanup() throws {
         // The mislabelled store may still carry its released Development key.
@@ -494,7 +548,8 @@ extension AppDataService {
 
     private func inheritsReleasedApproval(_ change: ReadingDataLayoutUpgrade.AccountChange) -> Bool {
         guard cloudSyncIntent.approvedScopeKey == nil,
-              case .mislabelledProduction(let approval) = releasedReadingLayout else { return false }
+            case .mislabelledProduction(let approval) = releasedReadingLayout
+        else { return false }
         if let approval { return approval == change.old.key }
         return (try? publishedUserSource()) == change.old
     }
@@ -517,8 +572,5 @@ extension AppDataService {
         // The previous owner proves consent for the released source as
         // attributed to this installation's environment.
         return (try? publishedUserSource()) == scope
-    }
-    func dataChanged() {
-        NotificationCenter.default.post(name: .readingDataChanged, object: nil)
     }
 }

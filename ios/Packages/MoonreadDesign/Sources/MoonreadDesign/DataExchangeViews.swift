@@ -2,7 +2,8 @@ import SwiftUI
 
 public struct MetadataActionButtonStyle: PrimitiveButtonStyle {
     public init(prominent: Bool = false, destructive: Bool = false) {
-        self.prominent = prominent; self.destructive = destructive
+        self.prominent = prominent
+        self.destructive = destructive
     }
 
     var prominent = false
@@ -10,8 +11,7 @@ public struct MetadataActionButtonStyle: PrimitiveButtonStyle {
     @Environment(\.theme) private var theme
     public func makeBody(configuration: Configuration) -> some View {
         Group {
-            if prominent { Button(configuration).buttonStyle(.borderedProminent) }
-            else { Button(configuration).buttonStyle(.bordered) }
+            if prominent { Button(configuration).buttonStyle(.borderedProminent) } else { Button(configuration).buttonStyle(.bordered) }
         }
         .buttonBorderShape(.roundedRectangle(radius: 13)).controlSize(.large)
         .tint(Color(uiColor: destructive ? theme.destructive : theme.accent))
@@ -19,9 +19,14 @@ public struct MetadataActionButtonStyle: PrimitiveButtonStyle {
     }
 }
 public struct DataExchangeExportSummary<Request: Sendable, Output: Sendable, ResultTitle: View>: View {
-    public init(task: DataExchangeTask<Request, Output>, runningDetail: Text? = nil, open: @escaping () -> Void,
-                @ViewBuilder resultTitle: @escaping (Output) -> ResultTitle) {
-        self.task = task; self.runningDetail = runningDetail; self.open = open; self.resultTitle = resultTitle
+    public init(
+        task: DataExchangeTask<Request, Output>, runningDetail: Text? = nil, open: @escaping () -> Void,
+        @ViewBuilder resultTitle: @escaping (Output) -> ResultTitle
+    ) {
+        self.task = task
+        self.runningDetail = runningDetail
+        self.open = open
+        self.resultTitle = resultTitle
     }
 
     @Environment(\.theme) private var theme
@@ -32,12 +37,13 @@ public struct DataExchangeExportSummary<Request: Sendable, Output: Sendable, Res
 
     public var body: some View {
         if task.phase != .idle {
-            DataExchangeTaskSummary(symbol: task.phase.symbol,
-                                    iconColor: task.phase == .completed ? theme.success : task.phase == .failed ? theme.warning : theme.secondary,
-                                    link: Text(task.phase == .running ? "查看" : "查看结果", tableName: "MetadataExchange"),
-                                    open: open) {
-                if let output = task.output { resultTitle(output) }
-                else { Text(task.phase.title, tableName: "MetadataExchange") }
+            DataExchangeTaskSummary(
+                symbol: task.phase.symbol,
+                iconColor: task.phase == .completed ? theme.success : task.phase == .failed ? theme.warning : theme.secondary,
+                link: Text(task.phase == .running ? "查看" : "查看结果", tableName: "MetadataExchange"),
+                open: open
+            ) {
+                if let output = task.output { resultTitle(output) } else { Text(task.phase.title, tableName: "MetadataExchange") }
             } detail: {
                 if task.phase == .running {
                     if let total = task.total, task.completed < total {
@@ -53,10 +59,16 @@ public struct DataExchangeExportSummary<Request: Sendable, Output: Sendable, Res
 }
 
 public struct DataExchangeTaskSummary<Title: View, Detail: View>: View {
-    public init(symbol: String, iconColor: UIColor, link: Text, open: @escaping () -> Void,
-                @ViewBuilder title: () -> Title, @ViewBuilder detail: () -> Detail) {
-        self.symbol = symbol; self.iconColor = iconColor; self.link = link; self.open = open
-        self.title = title(); self.detail = detail()
+    public init(
+        symbol: String, iconColor: UIColor, link: Text, open: @escaping () -> Void,
+        @ViewBuilder title: () -> Title, @ViewBuilder detail: () -> Detail
+    ) {
+        self.symbol = symbol
+        self.iconColor = iconColor
+        self.link = link
+        self.open = open
+        self.title = title()
+        self.detail = detail()
     }
 
     @Environment(\.theme) private var theme
@@ -71,8 +83,12 @@ public struct DataExchangeTaskSummary<Title: View, Detail: View>: View {
         ThemedDivider()
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Label { title } icon: { Image(systemName: symbol).foregroundStyle(Color(uiColor: iconColor)) }
-                    .font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading)
+                Label {
+                    title
+                } icon: {
+                    Image(systemName: symbol).foregroundStyle(Color(uiColor: iconColor))
+                }
+                .font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading)
                 Button(action: open) { link.font(.subheadline) }
                     .buttonStyle(.plain).foregroundStyle(Color(uiColor: theme.accent))
             }
@@ -82,10 +98,16 @@ public struct DataExchangeTaskSummary<Title: View, Detail: View>: View {
 }
 
 public struct DataExchangeTaskSheet<Content: View, Footer: View>: View {
-    public init(title: Text, sharing: Binding<ShareFiles?>, onShared: @escaping @MainActor @Sendable () -> Void,
-                closeIdentifier: String = "closeExportTask", @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
-        self.title = title; self._sharing = sharing; self.onShared = onShared; self.closeIdentifier = closeIdentifier
-        self.content = content(); self.footer = footer()
+    public init(
+        title: Text, sharing: Binding<ShareFiles?>, onShared: @escaping @MainActor @Sendable () -> Void,
+        closeIdentifier: String = "closeExportTask", @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer
+    ) {
+        self.title = title
+        self._sharing = sharing
+        self.onShared = onShared
+        self.closeIdentifier = closeIdentifier
+        self.content = content()
+        self.footer = footer()
     }
 
     @Environment(\.dismiss) private var dismiss
@@ -116,7 +138,10 @@ public struct DataExchangeTaskSheet<Content: View, Footer: View>: View {
 
 public struct DataExchangeRunningView<Progress: View>: View {
     public init(title: Text, stopping: Bool, symbol: String = "square.and.arrow.up", @ViewBuilder progress: () -> Progress) {
-        self.title = title; self.stopping = stopping; self.symbol = symbol; self.progress = progress()
+        self.title = title
+        self.stopping = stopping
+        self.symbol = symbol
+        self.progress = progress()
     }
 
     @Environment(\.theme) private var theme
@@ -176,7 +201,9 @@ public struct MetadataTaskBar<Bar: View>: ViewModifier {
 
 public struct MetadataStatusView: View {
     public init(symbol: String, title: String, message: String? = nil) {
-        self.symbol = symbol; self.title = title; self.message = message
+        self.symbol = symbol
+        self.title = title
+        self.message = message
     }
 
     let symbol: String
@@ -184,7 +211,13 @@ public struct MetadataStatusView: View {
     var message: String? = nil
     public var body: some View {
         ContentUnavailableView {
-            Label { Text(verbatim: title) } icon: { Image(systemName: symbol) }
-        } description: { if let message { Text(verbatim: message) } }
+            Label {
+                Text(verbatim: title)
+            } icon: {
+                Image(systemName: symbol)
+            }
+        } description: {
+            if let message { Text(verbatim: message) }
+        }
     }
 }

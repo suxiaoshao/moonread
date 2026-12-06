@@ -55,7 +55,7 @@ enum BookTagCategory: String, CaseIterable, Decodable, Identifiable {
     }
 
     private static let prefixes: [(String, Self)] = [
-        ("Fandom: ", .origin), ("Character: ", .character), ("Relationship: ", .relationship)
+        ("Fandom: ", .origin), ("Character: ", .character), ("Relationship: ", .relationship),
     ]
 
     private struct TagMap: Decodable {
@@ -66,10 +66,10 @@ enum BookTagCategory: String, CaseIterable, Decodable, Identifiable {
 
     private static let map: (order: [Self], terms: [Data: Self])? = {
         guard let url = Bundle.module.url(forResource: "tag-map", withExtension: "json"),
-              let data = try? Data(contentsOf: url),
-              let map = try? JSONDecoder().decode(TagMap.self, from: data),
-              map.version == 1, map.groupOrder.count == allCases.count,
-              Set(map.groupOrder) == Set(allCases)
+            let data = try? Data(contentsOf: url),
+            let map = try? JSONDecoder().decode(TagMap.self, from: data),
+            map.version == 1, map.groupOrder.count == allCases.count,
+            Set(map.groupOrder) == Set(allCases)
         else { return nil }
         // Swift String equality is canonical-equivalent; candidate tags match exact UTF-8.
         return (map.groupOrder, Dictionary(uniqueKeysWithValues: map.termToGroup.map { (Data($0.key.utf8), $0.value) }))

@@ -19,12 +19,12 @@ public struct DataOwnerState: Codable, Equatable, Sendable {
 
     public static func load(at url: URL) throws -> Self {
         let data: Data
-        do { data = try Data(contentsOf: url) }
-        catch let error as CocoaError where error.code == .fileReadNoSuchFile { return .init() }
+        do { data = try Data(contentsOf: url) } catch let error as CocoaError where error.code == .fileReadNoSuchFile { return .init() }
         let state = try JSONDecoder().decode(Self.self, from: data)
         guard state.version == 1, state.current.valid,
-              state.lastConfirmed.map({ $0.valid && $0 != .local }) ?? true,
-              state.move.map({ $0.target.valid && $0.target != .local }) ?? true else {
+            state.lastConfirmed.map({ $0.valid && $0 != .local }) ?? true,
+            state.move.map({ $0.target.valid && $0.target != .local }) ?? true
+        else {
             throw DataV2Error.invalidOwnerState
         }
         return state

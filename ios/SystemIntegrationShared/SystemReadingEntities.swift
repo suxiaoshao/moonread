@@ -1,20 +1,27 @@
-#if !MOONREAD_WIDGET
-import MoonreadDataTypes
-#endif
-import MoonreadSearchText
 import AppIntents
 import Foundation
+import MoonreadSearchText
 import NaturalLanguage
+
+#if !MOONREAD_WIDGET
+    import MoonreadDataTypes
+#endif
 
 extension LibraryQueryRules {
     static func systemMetadataBooks(_ books: [SystemReadingSnapshot.Book], matching query: String) -> [SystemReadingSnapshot.Book] {
         let value = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return books.filter { book in
-            if value.isEmpty || ([book.title, book.author ?? ""] + book.tags).contains(where: { $0.localizedCaseInsensitiveContains(value) }) { return true }
+            if value.isEmpty
+                || ([book.title, book.author ?? ""] + book.tags).contains(where: { $0.localizedCaseInsensitiveContains(value) })
+            {
+                return true
+            }
             // Ordinary title/author substrings need no tokenization. Only a
             // Roman-letter query needs the shared transliterated vocabulary.
             guard value.unicodeScalars.allSatisfy(\.isASCII) else { return false }
-            return systemMetadataTerms(title: book.title, author: book.author, tags: book.tags).contains { $0.localizedCaseInsensitiveContains(value) }
+            return systemMetadataTerms(title: book.title, author: book.author, tags: book.tags).contains {
+                $0.localizedCaseInsensitiveContains(value)
+            }
         }.sorted { $0.naturalOrdinal < $1.naturalOrdinal }
     }
 }
@@ -26,18 +33,20 @@ struct SystemBookEntity: AppEntity {
     let title: String
     let author: String?
     var displayRepresentation: DisplayRepresentation {
-        if let author { DisplayRepresentation(title: "\(title)", subtitle: "\(author)") }
-        else { DisplayRepresentation(title: "\(title)") }
+        if let author { DisplayRepresentation(title: "\(title)", subtitle: "\(author)") } else { DisplayRepresentation(title: "\(title)") }
     }
-    init(book: SystemReadingSnapshot.Book) { id = book.id; title = book.title; author = book.author }
+    init(book: SystemReadingSnapshot.Book) {
+        id = book.id
+        title = book.title
+        author = book.author
+    }
 }
 struct SystemBookQuery: EntityStringQuery {
     private let readSnapshot: @Sendable () throws -> SystemReadingSnapshot
     init() { readSnapshot = { try SystemReadingSnapshotFile.shared().read() } }
     init(readSnapshot: @escaping @Sendable () throws -> SystemReadingSnapshot) { self.readSnapshot = readSnapshot }
     private func snapshot() throws -> SystemReadingSnapshot {
-        do { return try readSnapshot() }
-        catch { throw SystemBookQueryUnavailable() }
+        do { return try readSnapshot() } catch { throw SystemBookQueryUnavailable() }
     }
     func entities(for identifiers: [String]) async throws -> [SystemBookEntity] {
         let books = try snapshot().books
@@ -64,14 +73,17 @@ struct SystemBookQuery: EntityStringQuery {
         pending = request
         NotificationCenter.default.post(name: notification, object: nil)
     }
-    static func take() -> Request? { defer { pending = nil }; return pending }
+    static func take() -> Request? {
+        defer { pending = nil }
+        return pending
+    }
 }
 
 enum SystemReadingDestination: String, AppEnum {
     case resume, statistics
     static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "月读页面")
     static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [
-        .resume: "继续阅读", .statistics: "阅读统计"
+        .resume: "继续阅读", .statistics: "阅读统计",
     ]
 }
 struct OpenReadingDestinationIntent: OpenIntent {
@@ -90,18 +102,18 @@ struct OpenSystemBookIntent: OpenIntent {
     @available(iOS 27.0, *) static var allowedExecutionTargets: IntentExecutionTargets { .main }
     @Parameter(title: "书籍") var target: SystemBookEntity
     static var parameterSummary: some ParameterSummary { Summary("打开 \(\.$target)") }
-    init() { }
+    init() {}
     init(target: SystemBookEntity) { self.target = target }
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
         var title = target.title
         #if !MOONREAD_WIDGET
-        do {
-            let id = try SystemReadingBookID(rawValue: target.id)
-            title = try await AppDataService.shared.resolveSystemReadingBook(id).title
-        } catch {
-            try SystemReadingIntentDelivery.submit(.book(target.id))
-            return .result(dialog: "\(ReaderMessages.error(error))")
-        }
+            do {
+                let id = try SystemReadingBookID(rawValue: target.id)
+                title = try await AppDataService.shared.publication.resolveSystemReadingBook(id).title
+            } catch {
+                try SystemReadingIntentDelivery.submit(.book(target.id))
+                return .result(dialog: "\(ReaderMessages.error(error))")
+            }
         #endif
         try SystemReadingIntentDelivery.submit(.book(target.id))
         return .result(dialog: "正在打开《\(title)》。")

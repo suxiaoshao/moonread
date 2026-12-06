@@ -32,6 +32,7 @@ jobs:
       rust: ${{ steps.scope.outputs.rust }}
       cache-writer: ${{ steps.scope.outputs.cache-writer }}
       ios: ${{ steps.scope.outputs.ios }}
+      swift: ${{ steps.scope.outputs.swift }}
       site: ${{ steps.scope.outputs.site }}
       workflows: ${{ steps.scope.outputs.workflows }}
     steps:
@@ -71,6 +72,9 @@ jobs:
           checks = {
               'rust': all_checks or github_ci or rust,
               'ios': all_checks or github_ci or rust or any(path.startswith((b'ios/', b'assets/icon/')) for path in paths),
+              'swift': all_checks or github_ci or any(
+                  path in (b'.swift-format', b'flake.nix', b'flake.lock') or
+                  (path.startswith(b'ios/') and path.endswith(b'.swift')) for path in paths),
               'site': all_checks or github_ci or any(
                   path.startswith((b'docs/site/', b'ios/Moonread/Assets.xcassets/ReaderBackdrop', b'crates/moonread-core/src/user/themes/')) or
                   path in site_inputs or
@@ -134,11 +138,25 @@ jobs:
         working-directory: docs/site
         run: nix develop --no-update-lock-file -c zola build
 
+  swift:
+    name: Swift format
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.swift == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - name: Check Swift formatting
+        run: nix develop --no-update-lock-file -c bash .github/scripts/swift-format.sh lint --strict
+
   macos:
     name: Rust and iOS tests
-    needs: [changes, secrets, workflows]
+    needs: [changes, secrets, workflows, swift]
     # Fail closed on scope/gate failures; unrelated documentation can skip the Mac.
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.secrets.result != 'success' || needs.workflows.result == 'failure' || needs.changes.outputs.ios == 'true') }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.secrets.result != 'success' || needs.workflows.result == 'failure' || needs.swift.result == 'failure' || needs.changes.outputs.ios == 'true') }}
     runs-on: xcode-27
     timeout-minutes: 60
     env:
@@ -149,10 +167,10 @@ jobs:
     outputs:
       cache-key: ${{ steps.cache-ready.outputs.key }}
     steps:
-      - name: Require secret and workflow checks to pass
-        if: ${{ needs.secrets.result != 'success' || (needs.workflows.result != 'success' && needs.workflows.result != 'skipped') }}
+      - name: Require secret, workflow and Swift format checks to pass
+        if: ${{ needs.secrets.result != 'success' || (needs.workflows.result != 'success' && needs.workflows.result != 'skipped') || (needs.swift.result != 'success' && needs.swift.result != 'skipped') }}
         run: |
-          echo 'Secret scanning or workflow validation did not pass.' >&2
+          echo 'Secret scanning, workflow validation or Swift formatting did not pass.' >&2
           exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -275,7 +293,7 @@ jobs:
             2>&1 | tee build/CI/SwiftPMResolve.log
           git diff --exit-code HEAD -- "$SWIFTPM_LOCK"
           printf 'swiftpm_resolve\t%s\n' "$((SECONDS - start))" >> build/CI/timings.tsv
-      - name: Compile current MoonreadTests (never skip a restored build)
+      - name: Compile current iOS unit tests (never skip a restored build)
         id: ios-build
         env:
           MOONREAD_CI_SKIP_UNIFFI_CHECK: ${{ github.event_name == 'pull_request' && needs.changes.result == 'success' && needs.changes.outputs.rust == 'false' && steps.cargo-cache.outputs.uniffi-verified == 'true' && 'YES' || 'NO' }}
@@ -297,7 +315,9 @@ jobs:
             ARCHS=arm64 \
             COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES \
             "COMPILATION_CACHE_CAS_PATH=$GITHUB_WORKSPACE/build/DerivedData/CompilationCache.noindex" \
-            -only-testing:MoonreadTests -parallel-testing-enabled NO \
+            -only-testing:MoonreadTests -only-testing:MoonreadDataTests -only-testing:MoonreadAITests \
+            -only-testing:MoonreadReaderTests -only-testing:MoonreadLibraryTests -only-testing:MoonreadSettingsTests \
+            -parallel-testing-enabled NO \
             -testLanguage zh-Hans -testRegion CN \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
             -maximum-test-execution-time-allowance 300 \
@@ -374,7 +394,7 @@ jobs:
         env:
           SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
         run: xcrun simctl bootstatus "$SIMULATOR_UDID" -b 2>&1 | tee build/CI/simulator-boot.log
-      - name: Run all current MoonreadTests
+      - name: Run all current iOS unit tests
         env:
           SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
           CURRENT_XCTESTRUN: ${{ steps.ios-build.outputs.xctestrun }}
@@ -385,7 +405,9 @@ jobs:
             -xctestrun "$CURRENT_XCTESTRUN" \
             -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             -resultBundlePath build/CI/MoonreadTests.xcresult \
-            -only-testing:MoonreadTests -parallel-testing-enabled NO \
+            -only-testing:MoonreadTests -only-testing:MoonreadDataTests -only-testing:MoonreadAITests \
+            -only-testing:MoonreadReaderTests -only-testing:MoonreadLibraryTests -only-testing:MoonreadSettingsTests \
+            -parallel-testing-enabled NO \
             -testLanguage zh-Hans -testRegion CN \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
             -maximum-test-execution-time-allowance 300 \

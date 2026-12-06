@@ -1,14 +1,19 @@
-import MoonreadData
-import MoonreadDesign
-import MoonreadDataTypes
 import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDataTypes
+import MoonreadDesign
 import SwiftUI
 
 public struct AIBookListCard: View {
-    public init(owner: String, books: [AIBookListPresentation], readingAccess: AIReadingAccess,
-                readingInputRevision: @escaping @MainActor () -> UInt64, openBook: @escaping (String, String, LibraryEntry) -> Void) {
-        self.owner = owner; self.books = books; self.readingAccess = readingAccess
-        self.readingInputRevision = readingInputRevision; self.openBook = openBook
+    public init(
+        owner: String, books: [AIBookListPresentation], readingAccess: AIReadingAccess,
+        readingInputRevision: @escaping @MainActor () -> UInt64, openBook: @escaping (String, String, LibraryEntry) -> Void
+    ) {
+        self.owner = owner
+        self.books = books
+        self.readingAccess = readingAccess
+        self.readingInputRevision = readingInputRevision
+        self.openBook = openBook
     }
     public let owner: String
     public let books: [AIBookListPresentation]
@@ -60,14 +65,19 @@ public struct AIBookListCard: View {
     }
 
     private func row(_ item: AIBookListPresentation, missing: Bool) -> some View {
-        BookFileRowContent(title: Text(verbatim: item.book.title),
-                               author: item.book.author.map { Text(verbatim: $0) }, unavailable: missing) {
+        BookFileRowContent(
+            title: Text(verbatim: item.book.title),
+            author: item.book.author.map { Text(verbatim: $0) }, unavailable: missing
+        ) {
             AIBookListCover(owner: owner, item: item)
                 .saturation(missing ? 0 : 1)
         } status: {
             Group {
-                if missing { Text("书库中已没有这本书") }
-                else { Text(verbatim: ReadingProgressLabel.text(needsDownload: item.needsDownload, fraction: item.progress)).lineLimit(1) }
+                if missing {
+                    Text("书库中已没有这本书")
+                } else {
+                    Text(verbatim: ReadingProgressLabel.text(needsDownload: item.needsDownload, fraction: item.progress)).lineLimit(1)
+                }
             }
         }
         .contentShape(.rect)
@@ -100,14 +110,17 @@ private struct AIBookListCover: View {
     @State private var image: UIImage?
 
     var body: some View {
-        MetadataCoverPreview(title: item.book.title, image: image, contentSHA256: item.coverSeed,
-                             author: item.book.author, compact: true)
-            .task(id: item.thumbnail) {
-                image = nil
-                guard let ref = item.thumbnail,
-                      let bytes = try? await AIImageStore.shared.read(owner: owner, ref: ref),
-                      !Task.isCancelled else { return }
-                image = UIImage(data: bytes)
-            }
+        MetadataCoverPreview(
+            title: item.book.title, image: image, contentSHA256: item.coverSeed,
+            author: item.book.author, compact: true
+        )
+        .task(id: item.thumbnail) {
+            image = nil
+            guard let ref = item.thumbnail,
+                let bytes = try? await AIImageStore.shared.read(owner: owner, ref: ref),
+                !Task.isCancelled
+            else { return }
+            image = UIImage(data: bytes)
+        }
     }
 }

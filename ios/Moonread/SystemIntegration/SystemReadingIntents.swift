@@ -1,8 +1,8 @@
-import MoonreadDataTypes
-import MoonreadData
-import MoonreadCoreBindings
 import AppIntents
 import Foundation
+import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDataTypes
 
 struct ContinueReadingIntent: AppIntent {
     static let title: LocalizedStringResource = "继续阅读"
@@ -10,13 +10,16 @@ struct ContinueReadingIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
         let message: String
         do {
-            guard let recent = try await AppDataService.shared.recentLibrary(1).first else {
+            guard let recent = try await AppDataService.shared.scopedReads.recentLibrary(1).first else {
                 try SystemReadingIntentDelivery.submit(.resume)
                 return .result(dialog: "\(SystemReadingRouteError.noRecent.errorDescription!)")
             }
             let title: String
-            if let id = try recent.systemReadingIdentity { title = try await AppDataService.shared.resolveSystemReadingBook(id).title }
-            else { title = recent.title }
+            if let id = try recent.systemReadingIdentity {
+                title = try await AppDataService.shared.publication.resolveSystemReadingBook(id).title
+            } else {
+                title = recent.title
+            }
             message = String(localized: "正在打开《\(title)》。")
         } catch { message = ReaderMessages.error(error) }
         try SystemReadingIntentDelivery.submit(.resume)
@@ -67,24 +70,36 @@ struct ReadingStatisticsIntent: AppIntent {
         let service = AppDataService.shared
         // A partially understood projection must never be reported as zero reading.
         let bounds = period.bounds()
-        let read = try await service.statisticsDayRead(first: bounds.lowerBound, last: bounds.upperBound)
+        let read = try await service.scopedReads.statisticsDayRead(first: bounds.lowerBound, last: bounds.upperBound)
         if let message = read.compatibilityNotice { throw SystemStatisticsError(message: message) }
         let duration = StatisticsDates.duration(try ReadingDayRows.sumMilliseconds(read.value.lazy.map(\.durationMs)))
-        let answer = period == .today
+        let answer =
+            period == .today
             ? String(localized: "今天读了 \(duration)。", table: "SystemReading")
             : String(localized: "本周读了 \(duration)。", table: "SystemReading")
         return .result(value: answer, dialog: "\(answer)")
     }
 }
-private struct SystemStatisticsError: LocalizedError { let message: String; var errorDescription: String? { message } }
+private struct SystemStatisticsError: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+}
 
 struct MoonreadShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        AppShortcut(intent: ContinueReadingIntent(), phrases: ["用\(.applicationName)继续阅读"], shortTitle: "继续阅读", systemImageName: "book.fill")
-        AppShortcut(intent: OpenMyBookshelfIntent(), phrases: ["打开\(.applicationName)我的书架"], shortTitle: "我的书架", systemImageName: "books.vertical")
-        AppShortcut(intent: SearchSystemBooksIntent(), phrases: ["用\(.applicationName)搜索书籍"], shortTitle: "搜索书籍", systemImageName: "magnifyingglass")
-        AppShortcut(intent: OpenReadingStatisticsIntent(), phrases: ["查看\(.applicationName)阅读统计"], shortTitle: "阅读统计", systemImageName: "chart.bar.xaxis")
-        AppShortcut(intent: OpenSystemBookIntent(), phrases: ["用\(.applicationName)打开\(\.$target)"], shortTitle: "打开书籍", systemImageName: "book.closed")
+        AppShortcut(
+            intent: ContinueReadingIntent(), phrases: ["用\(.applicationName)继续阅读"], shortTitle: "继续阅读", systemImageName: "book.fill")
+        AppShortcut(
+            intent: OpenMyBookshelfIntent(), phrases: ["打开\(.applicationName)我的书架"], shortTitle: "我的书架", systemImageName: "books.vertical")
+        AppShortcut(
+            intent: SearchSystemBooksIntent(), phrases: ["用\(.applicationName)搜索书籍"], shortTitle: "搜索书籍", systemImageName: "magnifyingglass"
+        )
+        AppShortcut(
+            intent: OpenReadingStatisticsIntent(), phrases: ["查看\(.applicationName)阅读统计"], shortTitle: "阅读统计",
+            systemImageName: "chart.bar.xaxis")
+        AppShortcut(
+            intent: OpenSystemBookIntent(), phrases: ["用\(.applicationName)打开\(\.$target)"], shortTitle: "打开书籍",
+            systemImageName: "book.closed")
     }
 }
 
@@ -99,6 +114,6 @@ extension SystemReadingRouter {
             case .search(let query): submit(.searchBooks(query))
             case .book(let id): submit(.openBook(try SystemReadingBookID(rawValue: id)))
             }
-        } catch { /* Malformed entity IDs never become paths or file imports. */ }
+        } catch { /* Malformed entity IDs never become paths or file imports. */  }
     }
 }

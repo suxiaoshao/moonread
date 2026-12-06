@@ -92,7 +92,9 @@ struct ReaderToolVisit {
     var route: ReaderToolRoute
     var resume: ReaderReturnContext
     init(route: ReaderToolRoute, resume: ReaderReturnContext = .init()) {
-        self.id = UUID(); self.route = route; self.resume = resume
+        self.id = UUID()
+        self.route = route
+        self.resume = resume
     }
 }
 
@@ -244,8 +246,10 @@ enum ReaderInputAdmission: Equatable {
             return
         }
         guard !dismissing, current?.snapshot.context != snapshot.context || current?.snapshot.hasUndo != snapshot.hasUndo else { return }
-        let next = ReaderInstalledPresentation(token: .init(id: current?.token.id ?? UUID(),
-            opening: snapshot.context.opening, generation: snapshot.context.revision), snapshot: snapshot)
+        let next = ReaderInstalledPresentation(
+            token: .init(
+                id: current?.token.id ?? UUID(),
+                opening: snapshot.context.opening, generation: snapshot.context.revision), snapshot: snapshot)
         installation = phase == .confirmed ? .confirmed(next) : .requested(next)
     }
 
@@ -321,9 +325,11 @@ enum ReaderNativeListeningFacts: Equatable { case clear, mountingTool, selection
             controller.navigationItem.searchController === search || controller.children.contains { ownsSearch($0) }
         }
         let owners = registered.keyEnumerator().allObjects.compactMap { $0 as? UIViewController }
-        guard owners.contains(where: {
-            self.origin(for: $0) == origin && $0.presentingViewController?.presentedViewController === $0 && ownsSearch($0)
-        }) else { return false }
+        guard
+            owners.contains(where: {
+                self.origin(for: $0) == origin && $0.presentingViewController?.presentedViewController === $0 && ownsSearch($0)
+            })
+        else { return false }
         register(search, origin: origin)
         return true
     }
@@ -341,23 +347,26 @@ enum ReaderNativeListeningFacts: Equatable { case clear, mountingTool, selection
 /// Opt-in DEBUG evidence only. One ordered stream shared by native and rendering.
 @MainActor enum ReaderSceneDiagnostics {
     #if DEBUG
-    private static var sequence: UInt64 = 0
+        private static var sequence: UInt64 = 0
     #endif
-    static func record(_ event: String, opening: UUID?, fields: [String: Any] = [:]) {
+    static func record(_ event: String, enabled: Bool, opening: UUID?, fields: [String: Any] = [:]) {
         #if DEBUG
-        guard ProcessInfo.processInfo.environment["MOONREAD_READER_EVENTS"] == "1" else { return }
-        sequence &+= 1
-        var value = fields
-        value["event"] = event; value["sequence"] = sequence
-        value["time"] = Date().timeIntervalSince1970
-        value["opening"] = opening?.uuidString ?? "none"
-        guard var data = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]) else { return }
-        data.append(10)
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("reader-events.jsonl")
-        if !FileManager.default.fileExists(atPath: url.path) { FileManager.default.createFile(atPath: url.path, contents: nil) }
-        if let file = try? FileHandle(forWritingTo: url) {
-            defer { try? file.close() }; _ = try? file.seekToEnd(); try? file.write(contentsOf: data)
-        }
+            guard enabled else { return }
+            sequence &+= 1
+            var value = fields
+            value["event"] = event
+            value["sequence"] = sequence
+            value["time"] = Date().timeIntervalSince1970
+            value["opening"] = opening?.uuidString ?? "none"
+            guard var data = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]) else { return }
+            data.append(10)
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("reader-events.jsonl")
+            if !FileManager.default.fileExists(atPath: url.path) { FileManager.default.createFile(atPath: url.path, contents: nil) }
+            if let file = try? FileHandle(forWritingTo: url) {
+                defer { try? file.close() }
+                _ = try? file.seekToEnd()
+                try? file.write(contentsOf: data)
+            }
         #endif
     }
 }

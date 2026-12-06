@@ -8,7 +8,10 @@ public struct IdentityInventory: Sendable {
     public let pending: [SourceFileSnapshot]
     public var eligiblePaths: Set<String>? = nil
     public init(shelf: LibraryShelf, total: Int, pending: [SourceFileSnapshot], eligiblePaths: Set<String>? = nil) {
-        self.shelf = shelf; self.total = total; self.pending = pending; self.eligiblePaths = eligiblePaths
+        self.shelf = shelf
+        self.total = total
+        self.pending = pending
+        self.eligiblePaths = eligiblePaths
     }
 
     public var admittedPending: [SourceFileSnapshot] { pending.filter { eligiblePaths?.contains($0.relativePath) ?? true } }
@@ -22,7 +25,12 @@ public struct IndexSourceStamp: Hashable {
     let size: UInt64
     let modified: Int64
     let decoding: String
-    public init(_ file: SourceFileSnapshot) { id = file.id; size = file.size; modified = file.modified; decoding = file.decoding }
+    public init(_ file: SourceFileSnapshot) {
+        id = file.id
+        size = file.size
+        modified = file.modified
+        decoding = file.decoding
+    }
 }
 
 public struct IndexFailure: Identifiable {
@@ -50,10 +58,17 @@ public struct FullIndexView: View {
         public let currentFile: SourceFileSnapshot?
         public let message: String?
 
-        public init(shelfID: String?, running: Bool, waitingForReader: Bool, paused: Bool, failures: [IndexFailure],
-                    currentFile: SourceFileSnapshot?, message: String?) {
-            self.shelfID = shelfID; self.running = running; self.waitingForReader = waitingForReader
-            self.paused = paused; self.failures = failures; self.currentFile = currentFile; self.message = message
+        public init(
+            shelfID: String?, running: Bool, waitingForReader: Bool, paused: Bool, failures: [IndexFailure],
+            currentFile: SourceFileSnapshot?, message: String?
+        ) {
+            self.shelfID = shelfID
+            self.running = running
+            self.waitingForReader = waitingForReader
+            self.paused = paused
+            self.failures = failures
+            self.currentFile = currentFile
+            self.message = message
         }
     }
     let indexStatus: Status
@@ -67,17 +82,27 @@ public struct FullIndexView: View {
     let load: () async throws -> IdentityInventory
     let describeError: (Error) -> String
 
-    public init(shelfID: String, status: Status, inventoryRevision: Int,
-                progress: @escaping (IdentityInventory?) -> (indexed: Int, total: Int)?,
-                action: @escaping (IdentityInventory?, Bool) -> FullIndexSheetAction, includeCloud: @escaping (Bool) -> Bool,
-                stop: @escaping () -> Void, start: @escaping (Bool, [SourceFileSnapshot]?) -> Void,
-                prepare: @escaping () async throws -> Void,
-                load: @escaping () async throws -> IdentityInventory, describeError: @escaping (Error) -> String,
-                openFailure: @escaping (String) -> Void) {
-        self.shelfID = shelfID; self.indexStatus = status; self.inventoryRevision = inventoryRevision
+    public init(
+        shelfID: String, status: Status, inventoryRevision: Int,
+        progress: @escaping (IdentityInventory?) -> (indexed: Int, total: Int)?,
+        action: @escaping (IdentityInventory?, Bool) -> FullIndexSheetAction, includeCloud: @escaping (Bool) -> Bool,
+        stop: @escaping () -> Void, start: @escaping (Bool, [SourceFileSnapshot]?) -> Void,
+        prepare: @escaping () async throws -> Void,
+        load: @escaping () async throws -> IdentityInventory, describeError: @escaping (Error) -> String,
+        openFailure: @escaping (String) -> Void
+    ) {
+        self.shelfID = shelfID
+        self.indexStatus = status
+        self.inventoryRevision = inventoryRevision
         self.progress = progress
-        self.action = action; self.effectiveCloud = includeCloud; self.stop = stop; self.startIndex = start
-        self.prepare = prepare; self.load = load; self.describeError = describeError; self.openFailure = openFailure
+        self.action = action
+        self.effectiveCloud = includeCloud
+        self.stop = stop
+        self.startIndex = start
+        self.prepare = prepare
+        self.load = load
+        self.describeError = describeError
+        self.openFailure = openFailure
     }
     let shelfID: String
     let openFailure: (String) -> Void
@@ -115,28 +140,42 @@ public struct FullIndexView: View {
                         if let inventory, inventory.pending.contains(where: \.needsDownload) {
                             let cloud = inventory.pending.filter(\.needsDownload)
                             VStack(alignment: .leading, spacing: 8) {
-                                Toggle(isOn: Binding(get: { effectiveCloud(includeCloud) },
-                                                     set: { if !active { includeCloud = $0 } })) {
+                                Toggle(
+                                    isOn: Binding(
+                                        get: { effectiveCloud(includeCloud) },
+                                        set: { if !active { includeCloud = $0 } })
+                                ) {
                                     Text("包含需要下载或更新的 iCloud 文件", tableName: "FullIndex")
                                 }.disabled(active)
                                     .accessibilityIdentifier("fullIndexIncludeCloud")
-                                Text("\(cloud.count) 本，已知下载量 \(ByteCountFormatter.string(fromByteCount: Int64(clamping: inventory.cloudBytes), countStyle: .file))", tableName: "FullIndex").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
-                                if cloud.contains(where: { $0.size == 0 }) { Text("部分文件大小未知", tableName: "ShelfRecovery").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary)) }
+                                Text(
+                                    "\(cloud.count) 本，已知下载量 \(ByteCountFormatter.string(fromByteCount: Int64(clamping: inventory.cloudBytes), countStyle: .file))",
+                                    tableName: "FullIndex"
+                                ).font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
+                                if cloud.contains(where: { $0.size == 0 }) {
+                                    Text("部分文件大小未知", tableName: "ShelfRecovery").font(.footnote).foregroundStyle(
+                                        Color(uiColor: theme.secondary))
+                                }
                             }.padding().background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 16))
                         }
 
                         if !failures.isEmpty {
                             VStack(alignment: .leading, spacing: 12) {
                                 Text("未能建立索引", tableName: "FullIndex").font(.headline)
-                                Text("点开文件可以处理编码或查看原因。", tableName: "FullIndex").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
+                                Text("点开文件可以处理编码或查看原因。", tableName: "FullIndex").font(.footnote).foregroundStyle(
+                                    Color(uiColor: theme.secondary))
                                 ForEach(failures) { failure in
-                                    Button { openFailure(failure.id) } label: {
+                                    Button {
+                                        openFailure(failure.id)
+                                    } label: {
                                         HStack {
                                             VStack(alignment: .leading, spacing: 4) {
                                                 Text(verbatim: failure.file.relativePath)
-                                                Text(verbatim: failure.message).font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
+                                                Text(verbatim: failure.message).font(.caption).foregroundStyle(
+                                                    Color(uiColor: theme.secondary))
                                             }
-                                            Spacer(); Image(systemName: "chevron.right").font(.footnote)
+                                            Spacer()
+                                            Image(systemName: "chevron.right").font(.footnote)
                                         }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
                                     }.accessibilityIdentifier("fullIndexFailure-" + failure.id)
                                 }
@@ -147,22 +186,26 @@ public struct FullIndexView: View {
                         .frame(maxWidth: .infinity, minHeight: geometry.size.height)
                 }
             }.themedPage().navigationTitle(Text("建立索引", tableName: "FullIndex"))
-            .navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                ZStack {
-                    // Reserve the largest native action at the current language
-                    // and Dynamic Type size, without exposing an inactive button.
+                .navigationBarTitleDisplayMode(.inline)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
                     ZStack {
-                        actionButton(.start)
-                        actionButton(.stop)
-                        actionButton(.retry)
-                    }.hidden().allowsHitTesting(false).accessibilityHidden(true)
-                    actionButton(action(loadError == nil ? inventory : nil, includeCloud))
-                }.frame(maxWidth: 400).frame(maxWidth: .infinity)
-                    .padding(.horizontal, 20).padding(.vertical).background(Color(uiColor: theme.canvas))
-            }
-            .toolbar { ToolbarItem(placement: .confirmationAction) { SystemToolbarButton("关闭", role: .close) { dismiss() }.accessibilityIdentifier("closeFullIndex") } }
-            .task(id: inventoryRequest) { await loadInventory() }
+                        // Reserve the largest native action at the current language
+                        // and Dynamic Type size, without exposing an inactive button.
+                        ZStack {
+                            actionButton(.start)
+                            actionButton(.stop)
+                            actionButton(.retry)
+                        }.hidden().allowsHitTesting(false).accessibilityHidden(true)
+                        actionButton(action(loadError == nil ? inventory : nil, includeCloud))
+                    }.frame(maxWidth: 400).frame(maxWidth: .infinity)
+                        .padding(.horizontal, 20).padding(.vertical).background(Color(uiColor: theme.canvas))
+                }
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        SystemToolbarButton("关闭", role: .close) { dismiss() }.accessibilityIdentifier("closeFullIndex")
+                    }
+                }
+                .task(id: inventoryRequest) { await loadInventory() }
         }.presentationSizing(.form)
     }
     private var ownsTask: Bool { indexStatus.shelfID == shelfID }
@@ -186,8 +229,12 @@ public struct FullIndexView: View {
                 .foregroundStyle(Color(uiColor: theme.accent)).accessibilityHidden(true)
             if let loadError {
                 Label(loadError, systemImage: "exclamationmark.circle").foregroundStyle(Color(uiColor: theme.destructive))
-                Button { retryCount += 1 } label: { Text("重试", tableName: "FullIndex") }
-                    .buttonStyle(.bordered).accessibilityIdentifier("fullIndexLoadError")
+                Button {
+                    retryCount += 1
+                } label: {
+                    Text("重试", tableName: "FullIndex")
+                }
+                .buttonStyle(.bordered).accessibilityIdentifier("fullIndexLoadError")
             } else if let counts {
                 Text(statusTitle, tableName: "FullIndex").font(.title3.weight(.semibold))
                 if counts.total > 0 {
@@ -234,11 +281,24 @@ public struct FullIndexView: View {
     @ViewBuilder private func actionButton(_ action: FullIndexSheetAction) -> some View {
         switch action {
         case .stop:
-            Button { stop() } label: { Text("停止", tableName: "FullIndex").font(.body.weight(.medium)).frame(maxWidth: .infinity) }.buttonStyle(.bordered).foregroundStyle(Color(uiColor: theme.accent)).controlSize(.large).accessibilityIdentifier("fullIndexStop")
+            Button {
+                stop()
+            } label: {
+                Text("停止", tableName: "FullIndex").font(.body.weight(.medium)).frame(maxWidth: .infinity)
+            }.buttonStyle(.bordered).foregroundStyle(Color(uiColor: theme.accent)).controlSize(.large).accessibilityIdentifier(
+                "fullIndexStop")
         case .start:
-            Button { start() } label: { Text("开始建立索引", tableName: "FullIndex").frame(maxWidth: .infinity) }.buttonStyle(ThemedProminentButtonStyle()).controlSize(.large).accessibilityIdentifier("fullIndexStart")
+            Button {
+                start()
+            } label: {
+                Text("开始建立索引", tableName: "FullIndex").frame(maxWidth: .infinity)
+            }.buttonStyle(ThemedProminentButtonStyle()).controlSize(.large).accessibilityIdentifier("fullIndexStart")
         case .retry:
-            Button { start() } label: { Text("重试失败项", tableName: "FullIndex").frame(maxWidth: .infinity) }.buttonStyle(ThemedProminentButtonStyle()).controlSize(.large).accessibilityIdentifier("fullIndexRetry")
+            Button {
+                start()
+            } label: {
+                Text("重试失败项", tableName: "FullIndex").frame(maxWidth: .infinity)
+            }.buttonStyle(ThemedProminentButtonStyle()).controlSize(.large).accessibilityIdentifier("fullIndexRetry")
         case .none: EmptyView()
         }
     }

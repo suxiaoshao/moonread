@@ -1,14 +1,15 @@
-import MoonreadLibrary
-import MoonreadDesign
-import MoonreadSearchText
+import MoonreadCoreBindings
 import MoonreadData
 import MoonreadDataTypes
-import MoonreadCoreBindings
-import TipKit
+import MoonreadDesign
+import MoonreadLibrary
+import MoonreadSearchText
 import SwiftUI
+import TipKit
 import UniformTypeIdentifiers
 
 struct LibraryEmptyFolder: View {
+    @Environment(\.launchEnvironment) private var launchEnvironment
     @Environment(\.theme) private var theme
     let model: LibraryModel
     let location: LibraryLocation
@@ -21,10 +22,17 @@ struct LibraryEmptyFolder: View {
                     MoonView(size: 64).accessibilityHidden(true)
                     ProgressView("正在发现云端小说").accessibilityIdentifier("builtinDiscoveryLoading")
                     #if DEBUG
-                    if ProcessInfo.processInfo.arguments.contains("--ui-testing"), ProcessInfo.processInfo.arguments.contains("--ui-test-onboarding-cloud") {
-                        Button { model.receiveCloudDiscovery(.init(generation: model.discoveryGeneration, revision: 1, gathered: true, items: [])) } label: { Text(verbatim: "Deliver injected discovery snapshot") }
+                        if launchEnvironment.uiTesting,
+                            launchEnvironment.has(.onboardingCloud)
+                        {
+                            Button {
+                                model.receiveCloudDiscovery(
+                                    .init(generation: model.discoveryGeneration, revision: 1, gathered: true, items: []))
+                            } label: {
+                                Text(verbatim: "Deliver injected discovery snapshot")
+                            }
                             .accessibilityIdentifier("onboardingDeliverSnapshot")
-                    }
+                        }
                     #endif
                     emptyActions
                 }.padding()
@@ -32,8 +40,12 @@ struct LibraryEmptyFolder: View {
                 ContentUnavailableView {
                     Label {
                         Text(builtinRoot && model.builtinDiscovery == .unavailable ? "暂未完成发现" : builtinRoot ? "还没有小说" : "空文件夹")
-                            .accessibilityIdentifier(builtinRoot && model.builtinDiscovery == .unavailable ? "builtinDiscoveryUnavailable" : builtinRoot ? "builtinEmptyLibrary" : "emptyFolder")
-                    } icon: { MoonView(size: 64).accessibilityHidden(true) }
+                            .accessibilityIdentifier(
+                                builtinRoot && model.builtinDiscovery == .unavailable
+                                    ? "builtinDiscoveryUnavailable" : builtinRoot ? "builtinEmptyLibrary" : "emptyFolder")
+                    } icon: {
+                        MoonView(size: 64).accessibilityHidden(true)
+                    }
                 } description: {
                     if builtinRoot && model.builtinDiscovery != .unavailable { Text("导入 TXT，或从“文件”App 拖进来") }
                 } actions: {
@@ -42,9 +54,11 @@ struct LibraryEmptyFolder: View {
                 }
             }
         }.sheet(isPresented: $guide) {
-            NavigationStack { UsageGuideView().toolbar {
-                ToolbarItem(placement: .confirmationAction) { SystemToolbarButton("关闭", role: .close) { guide = false } }
-            } }
+            NavigationStack {
+                UsageGuideView().toolbar {
+                    ToolbarItem(placement: .confirmationAction) { SystemToolbarButton("关闭", role: .close) { guide = false } }
+                }
+            }
         }.allowsHitTesting(location.shelfID == "builtin")
     }
     @ViewBuilder private var emptyActions: some View {
@@ -105,7 +119,8 @@ enum LibraryItemInteraction {
             return Text(libraryMatchHighlight(author, range: range, theme: theme))
         }
         guard let author = entry.displayMetadata?.author.trimmingCharacters(in: .whitespacesAndNewlines),
-              !author.isEmpty else { return nil }
+            !author.isEmpty
+        else { return nil }
         return Text(verbatim: author)
     }
 
@@ -126,8 +141,9 @@ enum LibraryItemInteraction {
         if case .folder(let folder) = entry.item {
             LibraryFolderCover(previews: folder.coverPreviews)
         } else {
-            BookCoverView(title: entry.title, compact: compact, cover: entry.displayMetadata?.cover,
-                          contentSHA256: entry.readingIdentity?.formalSHA256, author: entry.displayMetadata?.author)
+            BookCoverView(
+                title: entry.title, compact: compact, cover: entry.displayMetadata?.cover,
+                contentSHA256: entry.readingIdentity?.formalSHA256, author: entry.displayMetadata?.author)
         }
     }
 
@@ -140,7 +156,9 @@ struct LibraryItemMore<Actions: View>: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        Menu { actions } label: {
+        Menu {
+            actions
+        } label: {
             Color.clear
                 .frame(width: LayoutTokens.hit, height: LayoutTokens.hit)
                 .overlay(alignment: .bottom) {
@@ -160,9 +178,10 @@ struct LibraryCoverPreviewShape: Shape {
     var isFolder = false
 
     func path(in rect: CGRect) -> Path {
-        let cover = size.map {
-            CGRect(x: rect.minX, y: rect.midY - $0.height / 2, width: $0.width, height: $0.height)
-        } ?? CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.width / 0.7)
+        let cover =
+            size.map {
+                CGRect(x: rect.minX, y: rect.midY - $0.height / 2, width: $0.width, height: $0.height)
+            } ?? CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.width / 0.7)
         return RoundedRectangle(cornerRadius: isFolder ? 7 : size == nil ? 6 : 3).path(in: cover)
     }
 }
@@ -231,8 +250,7 @@ struct LibraryFileRow: View {
         .accessibilityHidden(true)
         .background {
             LibraryCoverButton(entry: entry, size: BookFileRowLayout.coverSize, detail: accessibilityDetail) {
-                if recent { model.open(entry) }
-                else { interaction.activate(entry, in: model) }
+                if recent { model.openRecent(entry) } else { interaction.activate(entry, in: model) }
             } cover: {
                 cover
             } actions: {
@@ -245,7 +263,8 @@ struct LibraryFileRow: View {
     }
 
     private var accessibilityDetail: Text {
-        var detail = recent
+        var detail =
+            recent
             ? Text("\(RecentBookItem.chapter(entry)), \(RecentBookItem.progress(entry))")
             : label.status
         if let author = label.author() { detail = Text("\(author), \(detail)") }

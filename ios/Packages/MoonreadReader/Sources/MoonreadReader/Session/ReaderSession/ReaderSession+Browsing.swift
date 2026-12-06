@@ -1,6 +1,5 @@
-import MoonreadDataTypes
-import MoonreadData
 import MoonreadCoreBindings
+import MoonreadDataTypes
 import SwiftUI
 import UIKit
 
@@ -81,9 +80,12 @@ extension ReaderSession {
         return .init(offsetUtf8: anchor, title: chapter?.title ?? book?.title ?? "")
     }
 
-    func browse(to start: UInt64, end: UInt64? = nil, placement: ReadingTargetPlacement = .context,
-                bottomObstruction: CGFloat = 0, restoring: ReadingViewport? = nil, historyID: String? = nil) {
-        let target = ReaderReadingTarget(start: start, end: end, placement: placement,
+    func browse(
+        to start: UInt64, end: UInt64? = nil, placement: ReadingTargetPlacement = .context,
+        bottomObstruction: CGFloat = 0, restoring: ReadingViewport? = nil, historyID: String? = nil
+    ) {
+        let target = ReaderReadingTarget(
+            start: start, end: end, placement: placement,
             bottomObstruction: bottomObstruction, restoring: restoring, historyID: historyID)
         toolsSession.send(.navigate(.userJump(target)))
     }
@@ -98,11 +100,14 @@ extension ReaderSession {
         let leaving = anchor
         let departure = visibleHistoryPosition
         let originalViewport = browseOrigin == nil ? viewportAccess.capture() : browseViewport
-        let visibleWindow = placement == .context && restoring == nil
+        let visibleWindow =
+            placement == .context && restoring == nil
             ? viewportAccess.controller?.visibleWindow(containing: start, end: end, bottomObstruction: bottomObstruction) : nil
         if firstPreview {
-            browseState = .preview(.init(origin: origin, viewport: originalViewport, target: leaving,
-                                         focus: nil, history: history))
+            browseState = .preview(
+                .init(
+                    origin: origin, viewport: originalViewport, target: leaving,
+                    focus: nil, history: history))
             // The already-accepted formal saveTask keeps its captured point.
             // Do not cancel its debounce or create another origin timestamp.
             // Preview moves cannot replace it; Continue/exit await it in order.
@@ -122,22 +127,27 @@ extension ReaderSession {
                 } else if placement == .cover {
                     history = updateReadingHistory(history: history, event: .showCover)
                 } else if restoring == nil {
-                    history = updateReadingHistory(history: history, event: .jump(departure: departure,
-                        target: .init(offsetUtf8: target, title: heading?.title ?? book?.title ?? "")))
+                    history = updateReadingHistory(
+                        history: history,
+                        event: .jump(
+                            departure: departure,
+                            target: .init(offsetUtf8: target, title: heading?.title ?? book?.title ?? "")))
                 }
                 snapshot = frame.snapshot
-                windowTask?.cancel(); windowTask = nil
+                windowTask?.cancel()
+                windowTask = nil
                 window = visibleWindow.flatMap { $0.sharesProjection(with: frame) ? $0 : nil } ?? ReadingWindow(frame: frame)
                 displayAnchor = frame.projectionAnchor
                 surface = placement == .cover || restoring?.isCover == true ? .cover : .body(SourceAnchor(target))
-                browseState = .preview(.init(origin: origin, viewport: originalViewport, target: target,
-                    focus: end.map { TextRange(startUtf8: start, endUtf8: $0, text: "") }, history: history))
+                browseState = .preview(
+                    .init(
+                        origin: origin, viewport: originalViewport, target: target,
+                        focus: end.map { TextRange(startUtf8: start, endUtf8: $0, text: "") }, history: history))
                 navigation = ReadingNavigation(placement: placement, bottomObstruction: bottomObstruction, restoring: restoring)
                 navigationRevision += 1
                 chapter = heading
                 refreshAnnotations()
-            } catch is CancellationError { }
-            catch { if currentNavigation(request) { self.error = ReaderMessages.error(error) } }
+            } catch is CancellationError {} catch { if currentNavigation(request) { self.error = ReaderMessages.error(error) } }
         }
     }
 
@@ -158,7 +168,8 @@ extension ReaderSession {
         do {
             guard try await adoptReadingPosition(position, bookID: id, request: request) else { return }
             if let position { expireSyncedContinuation(at: position) }
-            finishBrowse(); navigation = nil
+            finishBrowse()
+            navigation = nil
         } catch { if currentNavigation(request) { self.error = ReaderMessages.error(error) } }
     }
 

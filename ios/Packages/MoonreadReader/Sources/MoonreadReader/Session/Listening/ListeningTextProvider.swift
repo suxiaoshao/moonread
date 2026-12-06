@@ -1,6 +1,6 @@
-import MoonreadData
-import MoonreadCoreBindings
 import Foundation
+import MoonreadCoreBindings
+import MoonreadDataTypes
 
 /// A bounded speech unit carries the reader's existing display/source map. No
 /// normalization, indentation rule or persisted position format lives here.
@@ -15,8 +15,9 @@ struct SpeechSegment: Sendable {
     var end: UInt64 { text.sourceEnd }
     func sourceRange(_ range: NSRange) -> SourceSpan? {
         guard range.location != NSNotFound, range.location >= 0, range.length > 0,
-              range.location <= text.coordinates.length, range.length <= text.coordinates.length - range.location,
-              let source = text.coordinates.sourceRange(range), !source.isEmpty else { return nil }
+            range.location <= text.coordinates.length, range.length <= text.coordinates.length - range.location,
+            let source = text.coordinates.sourceRange(range), !source.isEmpty
+        else { return nil }
         return SourceSpan(startUtf8: text.sourceStart + UInt64(source.lowerBound), endUtf8: text.sourceStart + UInt64(source.upperBound))
     }
     func sourcePoint(_ range: NSRange) -> UInt64? { sourceRange(range)?.startUtf8 }
@@ -62,15 +63,18 @@ actor ListeningTextProvider {
             if self.bookID != bookID || paragraphStart || window.map({ offset < $0.start || offset >= $0.end }) != false {
                 let frame = try await service.frame(bookID, offset: offset)
                 try Task.checkCancellation()
-                window = ReadingWindow(frame: frame); self.bookID = bookID; identity = frame.snapshot.book.readingKey
+                window = ReadingWindow(frame: frame)
+                self.bookID = bookID
+                identity = frame.snapshot.book.readingKey
                 projection = nil
             }
             guard let window, window.status == .ready || window.status == .end else {
                 return ListeningRead(segment: nil, atEnd: window?.isEndOfBook == true)
             }
             let text: ReadingText
-            if let projection, projection.indent == indent { text = projection.text }
-            else {
+            if let projection, projection.indent == indent {
+                text = projection.text
+            } else {
                 text = ReadingText(window, indent: indent)
                 projection = (indent, text)
             }
@@ -85,8 +89,10 @@ actor ListeningTextProvider {
         }
     }
 
-    func adjacent(_ direction: ReadingDirection, to current: SpeechSegment, bookID: String,
-                  indent: ReadingIndent) async throws -> ListeningRead {
+    func adjacent(
+        _ direction: ReadingDirection, to current: SpeechSegment, bookID: String,
+        indent: ReadingIndent
+    ) async throws -> ListeningRead {
         if direction == .forward {
             if current.atBookEnd { return ListeningRead(segment: nil, atEnd: true) }
             return try await next(bookID: bookID, offset: current.end, start: .exact, indent: indent)
@@ -128,9 +134,11 @@ actor ListeningTextProvider {
                 var cursor = paragraph.startUtf8
                 var candidate: SpeechSegment?
                 while cursor < min(limit, paragraph.endUtf8),
-                      let segment = Self.segment(in: projection, window: window, at: cursor,
-                                                 paragraphStart: false, identity: frame.snapshot.book.readingKey),
-                      segment.end > cursor, segment.end <= limit, segment.start < paragraph.endUtf8 {
+                    let segment = Self.segment(
+                        in: projection, window: window, at: cursor,
+                        paragraphStart: false, identity: frame.snapshot.book.readingKey),
+                    segment.end > cursor, segment.end <= limit, segment.start < paragraph.endUtf8
+                {
                     candidate = segment
                     cursor = segment.end
                 }
@@ -143,8 +151,10 @@ actor ListeningTextProvider {
         return ListeningRead(segment: nil, atEnd: true)
     }
 
-    private func replay(bookID: String, from start: UInt64, before end: UInt64,
-                        indent: ReadingIndent) async throws -> SpeechSegment? {
+    private func replay(
+        bookID: String, from start: UInt64, before end: UInt64,
+        indent: ReadingIndent
+    ) async throws -> SpeechSegment? {
         var cursor = start
         var candidate: SpeechSegment?
         while cursor < end {
@@ -162,10 +172,13 @@ actor ListeningTextProvider {
         return ListeningRead(segment: segment, atEnd: false)
     }
 
-    static func segment(in window: ReadingWindow, at offset: UInt64, paragraphStart: Bool,
-                        indent: ReadingIndent, identity: ReadingKey?) -> SpeechSegment? {
-        segment(in: ReadingText(window, indent: indent), window: window, at: offset,
-                paragraphStart: paragraphStart, identity: identity)
+    static func segment(
+        in window: ReadingWindow, at offset: UInt64, paragraphStart: Bool,
+        indent: ReadingIndent, identity: ReadingKey?
+    ) -> SpeechSegment? {
+        segment(
+            in: ReadingText(window, indent: indent), window: window, at: offset,
+            paragraphStart: paragraphStart, identity: identity)
     }
 
     private static func sentenceStart(in paragraph: TextRange, at offset: UInt64) -> UInt64 {
@@ -176,8 +189,10 @@ actor ListeningTextProvider {
         return paragraph.startUtf8 + UInt64(text.utf8.distance(from: text.utf8.startIndex, to: sentence.lowerBound))
     }
 
-    private static func sentence(in text: String, range: Range<String.Index>,
-                                 containing point: String.Index? = nil) -> Range<String.Index>? {
+    private static func sentence(
+        in text: String, range: Range<String.Index>,
+        containing point: String.Index? = nil
+    ) -> Range<String.Index>? {
         var result: Range<String.Index>?
         text.enumerateSubstrings(in: range, options: [.bySentences, .substringNotRequired]) { _, _, enclosing, stop in
             guard point.map(enclosing.contains) != false else { return }
@@ -187,11 +202,16 @@ actor ListeningTextProvider {
         return result
     }
 
-    private static func segment(in projection: ReadingText, window: ReadingWindow, at offset: UInt64,
-                                paragraphStart: Bool, identity: ReadingKey?) -> SpeechSegment? {
+    private static func segment(
+        in projection: ReadingText, window: ReadingWindow, at offset: UInt64,
+        paragraphStart: Bool, identity: ReadingKey?
+    ) -> SpeechSegment? {
         var source = max(offset, window.start)
         if paragraphStart, let paragraph = window.paragraphs.last(where: { $0.startUtf8 <= source && source < $0.endUtf8 }),
-           !paragraph.continuation { source = paragraph.startUtf8 }
+            !paragraph.continuation
+        {
+            source = paragraph.startUtf8
+        }
         guard source <= window.end, let display = projection.coordinates.displayPoint(Int(source - window.start)) else { return nil }
         let text = projection.text as NSString
         var cursor = display
@@ -202,7 +222,11 @@ actor ListeningTextProvider {
             guard let swiftRange = Range(requested, in: projection.text) else { return nil }
             let candidate = sentence(in: projection.text, range: swiftRange).map { NSRange($0, in: projection.text) } ?? requested
             if let value = Range(candidate, in: projection.text),
-               !projection.text[value].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { range = candidate; break }
+                !projection.text[value].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            {
+                range = candidate
+                break
+            }
             guard NSMaxRange(candidate) > cursor else { return nil }
             cursor = NSMaxRange(candidate)
         }
@@ -214,17 +238,26 @@ actor ListeningTextProvider {
         for character in projection.text[candidate] {
             let length = character.utf16.count
             if count > 0 && count + length > 500 { break }
-            count += length; end = projection.text.index(after: end)
+            count += length
+            end = projection.text.index(after: end)
         }
         range.length = NSRange(candidate.lowerBound..<end, in: projection.text).length
         let slice = projection.slice(range)
         guard slice.firstVisibleOffset != nil, slice.sourceEnd > offset || paragraphStart else { return nil }
         let nonWhitespace = CharacterSet.whitespacesAndNewlines.inverted
-        let startsBook = window.isStartOfBook && text.rangeOfCharacter(from: nonWhitespace,
-            range: NSRange(location: 0, length: range.location)).location == NSNotFound
+        let startsBook =
+            window.isStartOfBook
+            && text.rangeOfCharacter(
+                from: nonWhitespace,
+                range: NSRange(location: 0, length: range.location)
+            ).location == NSNotFound
         let tail = NSMaxRange(range)
-        let endsBook = window.isEndOfBook && text.rangeOfCharacter(from: nonWhitespace,
-            range: NSRange(location: tail, length: text.length - tail)).location == NSNotFound
+        let endsBook =
+            window.isEndOfBook
+            && text.rangeOfCharacter(
+                from: nonWhitespace,
+                range: NSRange(location: tail, length: text.length - tail)
+            ).location == NSNotFound
         return SpeechSegment(text: slice, readingKey: identity, atBookStart: startsBook, atBookEnd: endsBook)
     }
 }

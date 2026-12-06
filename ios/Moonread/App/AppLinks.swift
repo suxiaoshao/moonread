@@ -1,5 +1,5 @@
-import MoonreadCoreBindings
 import Foundation
+import MoonreadCoreBindings
 
 /// Published policy/support URLs, reviewed before publication.
 enum AppLinks {

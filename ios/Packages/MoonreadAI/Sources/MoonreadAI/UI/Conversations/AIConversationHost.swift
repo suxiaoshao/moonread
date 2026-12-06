@@ -24,9 +24,13 @@ public enum AIConversationHostAction {
         searchSummary: @escaping @MainActor (AIConversationSearchSummary) -> AnyView,
         onAction: @escaping @MainActor (AIConversationHostAction) -> Bool
     ) {
-        self.readingAccess = readingAccess; self.shelves = shelves; self.readingInputRevision = readingInputRevision
+        self.readingAccess = readingAccess
+        self.shelves = shelves
+        self.readingInputRevision = readingInputRevision
         self.noteEditor = noteEditor
-        self.replyFeedbackRecipient = replyFeedbackRecipient; self.searchSummary = searchSummary; self.onAction = onAction
+        self.replyFeedbackRecipient = replyFeedbackRecipient
+        self.searchSummary = searchSummary
+        self.onAction = onAction
     }
 
     public let readingAccess: AIReadingAccess

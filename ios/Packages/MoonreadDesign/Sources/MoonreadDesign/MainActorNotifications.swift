@@ -21,8 +21,7 @@ public enum MainActorNotifications {
             let value = transform(notification)
             // Safe here because this closure is created nonisolated, not inside
             // a MainActor client's init. Preserve immediate main-thread delivery.
-            if Thread.isMainThread { MainActor.assumeIsolated { action(value) } }
-            else { Task { @MainActor in action(value) } }
+            if Thread.isMainThread { MainActor.assumeIsolated { action(value) } } else { Task { @MainActor in action(value) } }
         }
         return AnyCancellable { center.removeObserver(token) }
     }

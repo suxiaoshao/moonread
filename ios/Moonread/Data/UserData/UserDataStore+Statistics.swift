@@ -1,9 +1,9 @@
+import CoreData
+import Foundation
+import MoonreadCoreBindings
 import MoonreadData
 import MoonreadDataTypes
-import MoonreadCoreBindings
-import Foundation
 import SwiftData
-import CoreData
 import Synchronization
 
 extension UserDataStore {
@@ -20,8 +20,7 @@ extension UserDataStore {
     }
     private nonisolated static func readableClears(_ payloads: [String], keys: [String]?, session: String? = nil) throws -> [ClearValue] {
         try payloads.compactMap { payload in
-            do { return try UserSyncJSON.decode(ClearValue.self, payload, as: UserSyncJSON.clear, envelope: true) }
-            catch {
+            do { return try UserSyncJSON.decode(ClearValue.self, payload, as: UserSyncJSON.clear, envelope: true) } catch {
                 let scope = try? JSONDecoder().decode(UserSyncClearScope.self, from: Data(payload.utf8))
                 if scope == nil || keys.map({ keys in keys.contains { scope!.intersects(book: $0, session: session) } }) ?? true {
                     UserSyncJSON.quarantined("StatisticsClear")
@@ -34,7 +33,8 @@ extension UserDataStore {
         }
     }
     func requireStatisticsReadable(book: String? = nil, session: String? = nil) throws {
-        _ = try Self.readableClears(modelContext.fetch(FetchDescriptor<StatisticsClear>()).map(\.payload), keys: book.map { [$0] }, session: session)
+        _ = try Self.readableClears(
+            modelContext.fetch(FetchDescriptor<StatisticsClear>()).map(\.payload), keys: book.map { [$0] }, session: session)
     }
     func statisticsIncomplete(book: String? = nil) async throws -> Bool {
         while true {
@@ -42,7 +42,11 @@ extension UserDataStore {
             if let facts = try await preparedFacts(keys: book.map({ [$0] })) { return facts.incomplete }
         }
     }
-    struct FactInput: Sendable { let id: String; let contentKey: String; let payload: String }
+    struct FactInput: Sendable {
+        let id: String
+        let contentKey: String
+        let payload: String
+    }
     struct PreparedFact: Sendable {
         let id: String
         let day: Int64
@@ -70,7 +74,9 @@ extension UserDataStore {
         }
         private enum Group { case candidate(Candidate), blocked }
 
-        nonisolated mutating func prepare(session: String? = nil, requireReadable: Bool = false, cancellable: Bool = false) throws -> PreparedFacts {
+        nonisolated mutating func prepare(session: String? = nil, requireReadable: Bool = false, cancellable: Bool = false) throws
+            -> PreparedFacts
+        {
             let clears = try UserDataStore.readableClears(clearPayloads, keys: keys, session: session)
             var groups: [String: Group] = [:]
             var base: UInt64 = 0
@@ -92,8 +98,10 @@ extension UserDataStore {
                         let fact = try UserSyncJSON.bindFact(cue, id: row.id)
                         if groups[row.id] == nil {
                             let pick = FactBatchPick(batchId: cue.batchId, ordinal: cue.ordinal, contentKey: row.contentKey)
-                            groups[row.id] = .candidate(.init(batch: batch, pick: pick, cue: fact, id: row.id,
-                                estimatedBytes: row.payload.utf8.count + 256))
+                            groups[row.id] = .candidate(
+                                .init(
+                                    batch: batch, pick: pick, cue: fact, id: row.id,
+                                    estimatedBytes: row.payload.utf8.count + 256))
                         }
                     } catch {
                         if requireReadable { throw error }
@@ -114,8 +122,12 @@ extension UserDataStore {
                 }
                 let cue = candidate.cue, key = candidate.pick.contentKey
                 if let session, cue.sessionId != session { continue }
-                if clears.contains(where: { ($0.book == nil || $0.book == key) && ($0.session == nil || $0.session == cue.sessionId)
-                    && ($0.ids.contains(candidate.id) || cue.startedMs <= $0.through) }) { continue }
+                if clears.contains(where: {
+                    ($0.book == nil || $0.book == key) && ($0.session == nil || $0.session == cue.sessionId)
+                        && ($0.ids.contains(candidate.id) || cue.startedMs <= $0.through)
+                }) {
+                    continue
+                }
                 // Keep store-local winner order while grouping adjacent picks from one batch.
                 if batchID == candidate.pick.batchId {
                     selections[selections.count - 1].picks.append(candidate.pick)
@@ -148,13 +160,16 @@ extension UserDataStore {
 
     func factRows(keys: [String]?) throws -> [ReadingFact] {
         if let keys {
-            return try keys.flatMap { key in try modelContext.fetch(FetchDescriptor<ReadingFact>(predicate: #Predicate { $0.contentKey == key })) }
+            return try keys.flatMap { key in
+                try modelContext.fetch(FetchDescriptor<ReadingFact>(predicate: #Predicate { $0.contentKey == key }))
+            }
         }
         return try modelContext.fetch(FetchDescriptor<ReadingFact>())
     }
     func factsInput(rows: [ReadingFact], keys: [String]?) throws -> FactsInput {
         let clears = try modelContext.fetch(FetchDescriptor<StatisticsClear>()).map(\.payload)
-        return FactsInput(rows: rows.map { FactInput(id: $0.id, contentKey: $0.contentKey, payload: $0.payload) },
+        return FactsInput(
+            rows: rows.map { FactInput(id: $0.id, contentKey: $0.contentKey, payload: $0.payload) },
             clearPayloads: clears, keys: keys)
     }
 
@@ -182,15 +197,20 @@ extension UserDataStore {
             pending.task.cancel()
         }
         let input = FactInputBox(try factsInput(rows: factRows(keys: keys), keys: keys))
-        let task = Task.detached(priority: Task.currentPriority) {
+        let priority = Task.currentPriority
+        let task = Task.detached(executorPreference: BlockingWork.lane(for: priority), priority: priority) {
             var snapshot = input.take()
             return try snapshot.prepare(cancellable: true)
         }
-        let id = UUID(); preparedFactsWork[key] = (version, id, task)
+        let id = UUID()
+        preparedFactsWork[key] = (version, id, task)
         defer { if preparedFactsWork[key]?.id == id { preparedFactsWork[key] = nil } }
         let result = await task.result
         // A cancelled caller does not cancel or prevent caching the shared result.
-        guard factVersion(keys: keys) == version else { try Task.checkCancellation(); return nil }
+        guard factVersion(keys: keys) == version else {
+            try Task.checkCancellation()
+            return nil
+        }
         if case .success(let facts) = result {
             let budget = 32 * 1024 * 1024
             if facts.estimatedBytes <= budget {
@@ -210,8 +230,12 @@ extension UserDataStore {
         try transaction {
             let facts = try visibleFacts(key: book, session: session)
             let ids = Set(facts.facts.map(\.id))
-            modelContext.insert(StatisticsClear(payload: try encode(ClearValue(book: book, session: session,
-                through: Int64(Date().timeIntervalSince1970 * 1000), ids: ids))))
+            modelContext.insert(
+                StatisticsClear(
+                    payload: try encode(
+                        ClearValue(
+                            book: book, session: session,
+                            through: Int64(Date().timeIntervalSince1970 * 1000), ids: ids))))
         }
         if let newGeneration { recordingGeneration = newGeneration }
     }

@@ -13,8 +13,10 @@ import SwiftUI
     public let finish: (Bool) -> Void
     public let progress: (Int64, Int64, String?) -> Void
 
-    public init(begin: @escaping Begin, enterBackground: @escaping () -> Void,
-                finish: @escaping (Bool) -> Void, progress: @escaping (Int64, Int64, String?) -> Void) {
+    public init(
+        begin: @escaping Begin, enterBackground: @escaping () -> Void,
+        finish: @escaping (Bool) -> Void, progress: @escaping (Int64, Int64, String?) -> Void
+    ) {
         self.begin = begin
         self.enterBackground = enterBackground
         self.finish = finish
@@ -67,9 +69,11 @@ import SwiftUI
         return "正在准备导出…"
     }
 
-    public init(describeError: @escaping (Error) -> String, execution: DataExchangeExecution?, kind: String, title: String, subtitle: String,
-         commitsChanges: Bool = false,
-         operation: @escaping (Request, @escaping @Sendable (Int, Int) async -> Void) async throws -> Output) {
+    public init(
+        describeError: @escaping (Error) -> String, execution: DataExchangeExecution?, kind: String, title: String, subtitle: String,
+        commitsChanges: Bool = false,
+        operation: @escaping (Request, @escaping @Sendable (Int, Int) async -> Void) async throws -> Output
+    ) {
         self.describeError = describeError
         self.systemExecution = execution
         self.kind = kind
@@ -101,8 +105,13 @@ import SwiftUI
     }
 
     private func reset() {
-        output = nil; error = nil; request = nil; stopReason = nil
-        completed = 0; total = nil; phase = .idle
+        output = nil
+        error = nil
+        request = nil
+        stopReason = nil
+        completed = 0
+        total = nil
+        phase = .idle
     }
 
     public func sceneDidEnterBackground() {
@@ -113,8 +122,12 @@ import SwiftUI
 
     private func launch(_ request: Request) {
         self.request = request
-        phase = .running; output = nil; error = nil
-        completed = 0; total = nil; stopReason = nil
+        phase = .running
+        output = nil
+        error = nil
+        completed = 0
+        total = nil
+        stopReason = nil
         if let systemExecution {
             systemExecution.begin(
                 kind, title, subtitle,
@@ -143,13 +156,14 @@ import SwiftUI
                 phase = .completed
             } catch {
                 if commitsChanges {
-                    self.error = if error is CancellationError {
-                        switch stopReason {
-                        case .unavailable: String(localized: "系统未提供后台执行资格。", table: "DataManagement")
-                        case .expired: String(localized: "系统后台执行时间已结束。", table: "MetadataExchange")
-                        case nil: describeError(error)
-                        }
-                    } else { describeError(error) }
+                    self.error =
+                        if error is CancellationError {
+                            switch stopReason {
+                            case .unavailable: String(localized: "系统未提供后台执行资格。", table: "DataManagement")
+                            case .expired: String(localized: "系统后台执行时间已结束。", table: "MetadataExchange")
+                            case nil: describeError(error)
+                            }
+                        } else { describeError(error) }
                     phase = .failed
                     return
                 }
@@ -177,13 +191,14 @@ import SwiftUI
     private func publishSystemProgress() {
         if let systemExecution {
             // Keep one final unit for writing and publishing the output file.
-            let subtitle = if let total, completed < total {
-                String(localized: "正在导出 \(completed) / \(total) 本", table: "MetadataExchange")
-            } else if total != nil {
-                String(localized: "正在生成导出文件。", table: "MetadataExchange")
-            } else {
-                self.subtitle
-            }
+            let subtitle =
+                if let total, completed < total {
+                    String(localized: "正在导出 \(completed) / \(total) 本", table: "MetadataExchange")
+                } else if total != nil {
+                    String(localized: "正在生成导出文件。", table: "MetadataExchange")
+                } else {
+                    self.subtitle
+                }
             systemExecution.progress(Int64(completed), Int64((total ?? 0) + 1), subtitle)
         }
     }

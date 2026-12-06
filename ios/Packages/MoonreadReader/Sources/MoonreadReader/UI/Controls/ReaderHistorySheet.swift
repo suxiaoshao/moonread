@@ -1,7 +1,6 @@
+import MoonreadCoreBindings
 import MoonreadDataTypes
 import MoonreadDesign
-import MoonreadData
-import MoonreadCoreBindings
 import SwiftUI
 
 struct ReaderHistorySheet: View {
@@ -39,10 +38,12 @@ struct ReaderHistorySheet: View {
                     .onDisappear { visibleVisits.remove(visit.id) }
             }.themedPage().navigationTitle("跳转历史").navigationBarTitleDisplayMode(.inline)
                 .task(id: load) { await loadExcerpts(load.requests) }
-                .toolbar { ToolbarItem(placement: .topBarTrailing) {
-                    SystemToolbarButton("关闭", role: .close, action: close).labelStyle(.iconOnly)
-                        .accessibilityIdentifier("closeReadingHistory")
-                } }
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        SystemToolbarButton("关闭", role: .close, action: close).labelStyle(.iconOnly)
+                            .accessibilityIdentifier("closeReadingHistory")
+                    }
+                }
         }
     }
 
@@ -53,7 +54,8 @@ struct ReaderHistorySheet: View {
         let chapter = title.isEmpty || title == session.book?.title ? nil : title
         let primary = chapter ?? excerpt ?? String(localized: "阅读位置 \(ordinal)")
         let secondary = chapter == nil ? nil : excerpt
-        let percentage = session.snapshot?.preparation.isComplete == true && (session.book?.byteCount ?? 0) > 0
+        let percentage =
+            session.snapshot?.preparation.isComplete == true && (session.book?.byteCount ?? 0) > 0
             ? (ReadingProgress.percentage(visit.offsetUtf8, of: session.book?.byteCount ?? 0) / 100)
                 .formatted(.percent.precision(.fractionLength(1)))
             : nil
@@ -111,8 +113,9 @@ struct ReaderHistorySheet: View {
                 text = ReadingHistoryExcerpt.text(from: item.offset, chunks: window.chunks, paragraphs: window.paragraphs)
             }
             if text == nil, let lastFrame,
-               lastFrame.request.opening == item.opening, lastFrame.request.readingID == item.readingID,
-               lastFrame.frame.sourceStart <= item.offset, item.offset < lastFrame.frame.sourceEnd {
+                lastFrame.request.opening == item.opening, lastFrame.request.readingID == item.readingID,
+                lastFrame.frame.sourceStart <= item.offset, item.offset < lastFrame.frame.sourceEnd
+            {
                 text = ReadingHistoryExcerpt.text(from: item.offset, chunks: lastFrame.frame.chunks, paragraphs: lastFrame.frame.paragraphs)
             }
             if text == nil, let frame = try? await session.service.frame(item.readingID, offset: item.offset) {

@@ -1,9 +1,9 @@
-import MoonreadDataTypes
-import MoonreadCoreBindings
-import Foundation
-import Observation
 import AISDKProvider
 import AISDKProviderUtils
+import Foundation
+import MoonreadCoreBindings
+import MoonreadDataTypes
+import Observation
 
 struct AIProcessExpansionState: Equatable {
     var group = false
@@ -36,7 +36,8 @@ struct AIMessageRow: Identifiable, Equatable {
             case (.processToggle(let a, let c), .processToggle(let b, let d)): a == b && c == d
             case (.waiting(let a), .waiting(let b)): a == b
             case (.confirmation(let a), .confirmation(let b)): a == b
-            case (.image(let a), .image(let b)): a.attachmentRef == b.attachmentRef && a.width == b.width && a.height == b.height && a.mimeType == b.mimeType
+            case (.image(let a), .image(let b)):
+                a.attachmentRef == b.attachmentRef && a.width == b.width && a.height == b.height && a.mimeType == b.mimeType
             case (.result(let a, let x), .result(let b, let y)): a.id == b.id && x == y
             case (.noteSuggestions(let a), .noteSuggestions(let b)): a == b
             case (.error(let a), .error(let b)): a == b
@@ -50,7 +51,10 @@ struct AIMessageRow: Identifiable, Equatable {
     var version = 0
     let content: Content
 
-    static func project(_ turn: AIConversationTurn, active: Bool, confirmations: [AIAgentConfirmation], expanded: Bool, itemExpansion: Set<AIProcessExpansionID> = []) -> [Self] {
+    static func project(
+        _ turn: AIConversationTurn, active: Bool, confirmations: [AIAgentConfirmation], expanded: Bool,
+        itemExpansion: Set<AIProcessExpansionID> = []
+    ) -> [Self] {
         var rows: [Self] = []
         func add(_ id: String, _ content: Content) { rows.append(.init(id: id, turnID: turn.id, content: content)) }
         var resultCalls = Set(turn.results.map(\.callID))
@@ -59,7 +63,8 @@ struct AIMessageRow: Identifiable, Equatable {
         for item in turn.process where item.name == "generate_image" && item.resultID != nil {
             for value in item.output?.object["data"]?.object["attachments"]?.array ?? [] {
                 if let data = try? JSONEncoder().encode(value), let image = try? JSONDecoder().decode(AIImageAttachment.self, from: data),
-                   images.insert(image.id).inserted {
+                    images.insert(image.id).inserted
+                {
                     imageRows.append((turn.id + "/image/" + image.id, image))
                     resultCalls.insert(item.id)
                 }
@@ -73,21 +78,27 @@ struct AIMessageRow: Identifiable, Equatable {
         var insertedProcessToggle = false
         for block in AIProcessBlock.project(turn.process) {
             if collapsible && !insertedProcessToggle && block.items[0].entry == nil {
-                add(turn.id + "/process", .processToggle(expanded: expanded, completed: completed)); insertedProcessToggle = true
+                add(turn.id + "/process", .processToggle(expanded: expanded, completed: completed))
+                insertedProcessToggle = true
             }
             guard !collapsible || expanded || block.id == finalTextID || block.items[0].entry != nil else { continue }
-            if let entry = block.items[0].entry { add(block.id, .user(entry)) }
-            else {
-                let state = AIProcessExpansionState(group: itemExpansion.contains(.group(block.id)),
+            if let entry = block.items[0].entry {
+                add(block.id, .user(entry))
+            } else {
+                let state = AIProcessExpansionState(
+                    group: itemExpansion.contains(.group(block.id)),
                     reasoning: Set(block.items.filter { itemExpansion.contains(.reasoning($0.id)) }.map(\.id)),
                     replyResultCalls: resultCalls.intersection(block.items.map(\.id)),
-                    requestNames: Dictionary(uniqueKeysWithValues: block.items.compactMap { item in
-                        requestNames[item.id].map { (item.id, $0) }
-                    }))
+                    requestNames: Dictionary(
+                        uniqueKeysWithValues: block.items.compactMap { item in
+                            requestNames[item.id].map { (item.id, $0) }
+                        }))
                 add(block.id, .block(block, turn.outcome, state))
             }
         }
-        if active && turn.process.contains(where: { $0.entry != nil }) && turn.answer.isEmpty && !turn.process.contains(where: \.isRunning) && confirmations.isEmpty {
+        if active && turn.process.contains(where: { $0.entry != nil }) && turn.answer.isEmpty && !turn.process.contains(where: \.isRunning)
+            && confirmations.isEmpty
+        {
             add(turn.id + "/waiting", .waiting(turn.outcome))
         }
         for confirmation in confirmations { add(turn.id + "/confirm/" + confirmation.id, .confirmation(confirmation)) }
@@ -148,10 +159,16 @@ extension AIConversation {
             let expanded = isProcessExpanded(turn)
             let confirmations = active ? self.confirmations : []
             if let cached = messageTurnCache[turn.id], cached.turn == turn, cached.active == active,
-               cached.confirmations == confirmations, cached.expanded == expanded, cached.itemExpansion == processItemExpansion { rows += cached.rows }
-            else {
-                let projected = AIMessageRow.project(turn, active: active, confirmations: confirmations, expanded: expanded, itemExpansion: processItemExpansion).map(versioned)
-                messageTurnCache[turn.id] = .init(turn: turn, active: active, confirmations: confirmations, expanded: expanded, itemExpansion: processItemExpansion, rows: projected)
+                cached.confirmations == confirmations, cached.expanded == expanded, cached.itemExpansion == processItemExpansion
+            {
+                rows += cached.rows
+            } else {
+                let projected = AIMessageRow.project(
+                    turn, active: active, confirmations: confirmations, expanded: expanded, itemExpansion: processItemExpansion
+                ).map(versioned)
+                messageTurnCache[turn.id] = .init(
+                    turn: turn, active: active, confirmations: confirmations, expanded: expanded, itemExpansion: processItemExpansion,
+                    rows: projected)
                 rows += projected
             }
         }
@@ -161,7 +178,9 @@ extension AIConversation {
     }
     private func versioned(_ row: AIMessageRow) -> AIMessageRow {
         if let previous = messageVersions[row.id], previous.content == row.content { return previous }
-        var row = row; messageRevision += 1; row.version = messageRevision
+        var row = row
+        messageRevision += 1
+        row.version = messageRevision
         messageVersions[row.id] = row
         return row
     }
@@ -172,7 +191,8 @@ extension AIConversation {
         if let entry = entries.first(where: { $0.sequence == anchor.sequence }) {
             if entry.message.object["role"]?.string == "user" { return entry.id }
             let parts = entry.message.object["content"]?.object["parts"]?.array ?? []
-            let textIndex = parts.filter { ["text", "reasoning"].contains($0.object["type"]?.string ?? "") }
+            let textIndex =
+                parts.filter { ["text", "reasoning"].contains($0.object["type"]?.string ?? "") }
                 .firstIndex { $0.object["type"]?.string == "text" } ?? 0
             let id = AIConversationTurn.partID(turn: entry.turn, step: entry.step, part: textIndex)
             if messageRows.contains(where: { $0.id == id }) { return id }
@@ -186,8 +206,9 @@ extension AIMessageRow {
         let kind: AIMessageViewportRow.Kind
         switch content {
         case .block(let block, _, let expansion):
-            kind = .block(message: block.isMessage ? block.items[0].text : nil,
-                          toolGroupExpanded: block.items.count > 1 ? expansion.group : nil)
+            kind = .block(
+                message: block.isMessage ? block.items[0].text : nil,
+                toolGroupExpanded: block.items.count > 1 ? expansion.group : nil)
         case .user(let entry): kind = .input(text: entry.userText ?? "")
         case .queued(let input): kind = .input(text: input.text)
         case .image(let image): kind = .image(width: Double(image.width), height: Double(image.height))
@@ -197,15 +218,17 @@ extension AIMessageRow {
         case .processToggle(let expanded, let completed): kind = .processToggle(expanded: expanded, completed: completed)
         default: kind = .other
         }
-        return .init(id: id, turnID: turnID, version: version, kind: kind,
-                     nativeText: nativeText.map { .init(text: $0.text, streaming: $0.streaming) })
+        return .init(
+            id: id, turnID: turnID, version: version, kind: kind,
+            nativeText: nativeText.map { .init(text: $0.text, streaming: $0.streaming) })
     }
 }
 
 extension AIMessageRow {
     var nativeText: (text: String, streaming: Bool)? {
         guard case .block(let block, let status, _) = content, block.isMessage,
-              let item = block.items.first, item.kind == .text else { return nil }
+            let item = block.items.first, item.kind == .text
+        else { return nil }
         return (item.text, [.running, .compacting, .waitingConfirmation].contains(status))
     }
 }

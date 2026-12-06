@@ -1,6 +1,6 @@
+import MoonreadCoreBindings
 import MoonreadDataTypes
 import MoonreadDesign
-import MoonreadCoreBindings
 import SwiftUI
 
 /// First-run configuration only. File discovery and both cloud transports remain
@@ -17,6 +17,7 @@ public struct SettingsIntroduction: View {
         host = actions
     }
 
+    @Environment(\.launchEnvironment) private var launchEnvironment
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var page = 0
     @State private var scrollPosition = ScrollPosition(edge: .top)
@@ -44,7 +45,11 @@ public struct SettingsIntroduction: View {
         }
     }
     private var symbol: String {
-        switch page { case 1: hasCloudAccount ? "icloud" : "iphone"; case 2: "sparkles"; default: "book.closed" }
+        switch page {
+        case 1: hasCloudAccount ? "icloud" : "iphone"
+        case 2: "sparkles"
+        default: "book.closed"
+        }
     }
     private var waitingForDiscovery: Bool { page == 3 && !canFinishWithLibrary && directory.discovery != .unavailable && error == nil }
     public var body: some View {
@@ -55,7 +60,8 @@ public struct SettingsIntroduction: View {
                         if page == 0 {
                             Image("LaunchSeal").resizable().scaledToFit().frame(width: 100, height: 100).accessibilityHidden(true)
                         } else {
-                            Image(systemName: symbol).resizable().scaledToFit().frame(width: 100, height: 100, alignment: .topLeading).foregroundStyle(Color(uiColor: theme.accent)).accessibilityHidden(true)
+                            Image(systemName: symbol).resizable().scaledToFit().frame(width: 100, height: 100, alignment: .topLeading)
+                                .foregroundStyle(Color(uiColor: theme.accent)).accessibilityHidden(true)
                         }
                         Text(title).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader).accessibilityIdentifier("introductionTitle")
                         pageContent
@@ -78,7 +84,9 @@ public struct SettingsIntroduction: View {
             .toolbar {
                 if page > 0 {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("返回", systemImage: "chevron.left") { page = page == 3 && !aiAllowed ? 1 : page - 1 }.accessibilityIdentifier("introductionBack").disabled(working)
+                        Button("返回", systemImage: "chevron.left") { page = page == 3 && !aiAllowed ? 1 : page - 1 }.accessibilityIdentifier(
+                            "introductionBack"
+                        ).disabled(working)
                     }
                 }
             }
@@ -91,11 +99,13 @@ public struct SettingsIntroduction: View {
                     try await Task.sleep(for: .seconds(1))
                     try Task.checkCancellation()
                     showDiscoveryWait = true
-                } catch { }
+                } catch {}
             }
             .alert("暂时无法完成", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("知道了", role: .cancel) { error = nil }
-            } message: { Text(error ?? "") }
+            } message: {
+                Text(error ?? "")
+            }
         }
         .themeScope(theme)
         .preferredColorScheme(theme.scheme)
@@ -125,11 +135,12 @@ public struct SettingsIntroduction: View {
                     Button("重试") { host.retryDiscovery() }
                 }
                 #if DEBUG
-                if ProcessInfo.processInfo.arguments.contains("--ui-test-onboarding-cloud"),
-                   !ProcessInfo.processInfo.arguments.contains("--ui-test-introduction-screenshots") {
-                    Button("交付云端测试快照") { host.deliverTestDiscovery() }
-                        .accessibilityIdentifier("introductionDeliverCloud")
-                }
+                    if launchEnvironment.has(.onboardingCloud),
+                        !launchEnvironment.has(.introductionScreenshots)
+                    {
+                        Button("交付云端测试快照") { host.deliverTestDiscovery() }
+                            .accessibilityIdentifier("introductionDeliverCloud")
+                    }
                 #endif
             }
         }
@@ -161,15 +172,22 @@ public struct SettingsIntroduction: View {
         VStack(spacing: 16) {
             if !scrollsProgress { progress }
             if page < 3 {
-                Button(action: next) { Text(page == 0 ? "开始" : "onboarding.continue").frame(maxWidth: .infinity).fixedSize(horizontal: false, vertical: true) }
-                    .buttonStyle(ThemedProminentButtonStyle()).controlSize(.large).frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("introductionContinue")
+                Button(action: next) {
+                    Text(page == 0 ? "开始" : "onboarding.continue").frame(maxWidth: .infinity).fixedSize(horizontal: false, vertical: true)
+                }
+                .buttonStyle(ThemedProminentButtonStyle()).controlSize(.large).frame(maxWidth: .infinity)
+                .accessibilityIdentifier("introductionContinue")
             } else {
-                Button { Task { await finishImport() } } label: {
+                Button {
+                    Task { await finishImport() }
+                } label: {
                     Text("导入第一本书").frame(maxWidth: .infinity).fixedSize(horizontal: false, vertical: true)
                 }.buttonStyle(ThemedProminentButtonStyle()).controlSize(.large).accessibilityIdentifier("introductionImport")
-                Button { Task { await finishSample() } } label: {
-                    Text(hasBooks || directoryFailed ? "打开书架" : "先读示例故事").frame(maxWidth: .infinity).fixedSize(horizontal: false, vertical: true)
+                Button {
+                    Task { await finishSample() }
+                } label: {
+                    Text(hasBooks || directoryFailed ? "打开书架" : "先读示例故事").frame(maxWidth: .infinity).fixedSize(
+                        horizontal: false, vertical: true)
                 }.buttonStyle(ThemedSecondaryButtonStyle()).controlSize(.large).disabled(!canFinishWithLibrary)
                     .accessibilityIdentifier("introductionSample")
             }
@@ -183,13 +201,15 @@ public struct SettingsIntroduction: View {
     }
     private func finishImport() async {
         guard !working else { return }
-        working = true; defer { working = false }
+        working = true
+        defer { working = false }
         complete(destination: .importBook)
         host.selectLibrary()
     }
     private func finishSample() async {
         guard canFinishWithLibrary, !working else { return }
-        working = true; defer { working = false }
+        working = true
+        defer { working = false }
         do {
             let entry = hasBooks || directoryFailed ? nil : try await host.welcomeStory()
             host.selectLibrary()
@@ -207,15 +227,19 @@ public struct SettingsIntroduction: View {
                 let entries = try await host.readDirectory()
                 try Task.checkCancellation()
                 guard key == directoryKey else { continue }
-                contents = entries; contentsKey = key; directoryFailed = false
+                contents = entries
+                contentsKey = key
+                directoryFailed = false
                 host.acknowledgeDirectory(snapshot.generation, snapshot.snapshotRevision)
                 return
-            } catch is CancellationError { return }
-            catch { directoryFailed = true; self.error = host.errorMessage(error); return }
+            } catch is CancellationError { return } catch {
+                directoryFailed = true
+                self.error = host.errorMessage(error)
+                return
+            }
         }
     }
 }
-
 
 public enum IntroductionDestination {
     case importBook, story(LibraryEntry), library
@@ -232,8 +256,10 @@ public struct IntroductionDirectory {
     let hasImportedBooks: Bool
     var key: String { "\(homeReady)-\(libraryRevision)-\(generation)-\(snapshotRevision)" }
 
-    public init(homeReady: Bool, libraryRevision: Int, generation: UUID, snapshotRevision: Int,
-                discovery: Discovery, hasImportedBooks: Bool) {
+    public init(
+        homeReady: Bool, libraryRevision: Int, generation: UUID, snapshotRevision: Int,
+        discovery: Discovery, hasImportedBooks: Bool
+    ) {
         self.homeReady = homeReady
         self.libraryRevision = libraryRevision
         self.generation = generation
