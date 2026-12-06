@@ -7,6 +7,11 @@ import MoonreadDesign
 import SwiftUI
 
 public struct AIConversationView: View {
+    private struct Opening: Equatable {
+        let conversationID: String
+        let anchor: AIConversationAnchor?
+    }
+
     public init(
         conversationID: String, placement: AIChatPlacement = .page, taskObject: AITaskObject? = nil,
         anchor: AIConversationAnchor? = nil, host: AIConversationHost
@@ -26,7 +31,7 @@ public struct AIConversationView: View {
     public var taskObject: AITaskObject?
     public var anchor: AIConversationAnchor? = nil
     private let host: AIConversationHost
-    @State private var anchored = false
+    @State private var positionedFor: Opening?
     @State private var highlightedTurn: String?
     @State private var attachmentPreview: AIReadingAttachment?
     @State private var pickingKind: AIReadingAttachment.Kind?
@@ -59,6 +64,7 @@ public struct AIConversationView: View {
         }
         .onDisappear {
             visible = false
+            ai.cancelHistoryRequest(conversationID)
             notice = nil
             restoreInputFocus = false
             ai.proposals.closeSession(conversationID)
@@ -66,16 +72,16 @@ public struct AIConversationView: View {
     }
 
     @ViewBuilder private func content(_ conversation: AIConversation) -> some View {
+        let opening = Opening(conversationID: conversation.id, anchor: anchor)
         let rows = (taskObject == nil ? [] : [AIMessageRow(id: "task/header", turnID: nil, content: .header)]) + conversation.messageRows
         let indexed = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
+        let canPage = visible && positionedFor == opening && conversation.loadingHistoryEdge == nil && notice == nil
         AIChatLayout(
             isEmpty: rows.isEmpty, atBottom: atBottom, queue: conversation.head.queue,
-            showLatest: {
-                await ai.showLatest(conversation.id)
-                listRequest = .init(target: .bottom)
-            }, cancelQueued: { ai.cancelQueued(conversation.id, inputID: $0) }
+            showLatest: { await returnToLatest(conversation.id) },
+            cancelQueued: { ai.cancelQueued(conversation.id, inputID: $0) }
         ) { bottomInset in
-            AIMessageList(
+            var list = AIMessageList(
                 rows: rows.map(\.viewportRow), presentation: conversation.messagePresentation, background: background,
                 bottomInset: bottomInset, request: listRequest, highlightedTurn: highlightedTurn,
                 atBottom: $atBottom, dismissKeyboard: { inputFocused = false },
@@ -98,10 +104,7 @@ public struct AIConversationView: View {
                             AIMessageRowView(
                                 row: row, conversationID: conversationID, taskObject: taskObject,
                                 preview: { attachmentPreview = $0 },
-                                loadEarlier: {
-                                    listRequest = .init(target: .preserve)
-                                    ai.loadEarlier(conversationID)
-                                }, host: host, onHostAction: performHostAction, toggleProcessItem: toggle
+                                host: host, onHostAction: performHostAction, toggleProcessItem: toggle
                             )
                             .background(row.turnID == highlightedTurn && highlightedTurn != nil ? Color(uiColor: theme.search) : .clear)
                             .environment(ai).environment(\.theme, theme).environment(\.dynamicTypeSize, typeSize)
@@ -109,34 +112,55 @@ public struct AIConversationView: View {
                             .environment(\.metadataCoverRenderer, renderCover)
                         }
                     })
-            }.id(conversationID)
+            }
+            list.history = AIMessageListHistory(
+                earlierRow: canPage && conversation.hasEarlier ? rows.first(where: \.isHistoryMessage)?.id : nil,
+                laterRow: canPage && conversation.hasLater ? rows.last(where: \.isHistoryMessage)?.id : nil,
+                hasLater: conversation.hasLater,
+                load: { edge in
+                    Task {
+                        guard visible, positionedFor == opening, notice == nil else { return }
+                        await ai.loadHistory(conversation.id, toward: edge)
+                    }
+                })
+            return list.id(conversationID)
                 .underNavigationBar()
+                .overlay(alignment: conversation.loadingHistoryEdge == .earlier ? .top : .bottom) {
+                    if let edge = conversation.loadingHistoryEdge {
+                        ProgressView().controlSize(.small)
+                            .accessibilityLabel("正在读取对话")
+                            .padding(.top, LayoutTokens.compact)
+                            .padding(.bottom, edge == .later ? bottomInset + LayoutTokens.content : 0)
+                            .allowsHitTesting(false)
+                    }
+                }
         } composer: {
             AIComposer(
                 conversation: conversation, placement: placement, modelTarget: .conversation(conversation.id),
                 pickingKind: $pickingKind, attachmentPreview: $attachmentPreview, inputFocused: $inputFocused,
                 onSend: {
                     restoreInputFocus = inputFocused
-                    Task {
-                        await ai.showLatest(conversation.id)
-                        if visible { listRequest = .init(target: .bottom) }
-                    }
+                    Task { await returnToLatest(conversation.id) }
                 })
         }
-        .task(id: anchor) {
-            guard !anchored else { return }
-            anchored = true
+        .task(id: opening) {
+            guard positionedFor != opening else { return }
+            highlightedTurn = nil
             guard let anchor else {
-                await ai.showLatest(conversationID)
+                await returnToLatest(conversationID)
+                if !Task.isCancelled { positionedFor = opening }
                 return
             }
             listRequest = .init(target: .preserve)
-            await ai.showMessage(conversationID, around: anchor)
+            let opened = await ai.showMessage(conversationID, around: anchor)
+            guard !Task.isCancelled else { return }
+            positionedFor = opening
+            guard opened else { return }
             conversation.processExpansion[anchor.turn] = true
             if let row = conversation.messageRowID(for: anchor) { listRequest = .init(target: .row(row)) }
             highlightedTurn = anchor.turn
             try? await Task.sleep(for: .seconds(1.5))
-            highlightedTurn = nil
+            if !Task.isCancelled { highlightedTurn = nil }
         }
         .navigationTitle(conversation.title).navigationBarTitleDisplayMode(.inline)
         .onChange(of: conversation.submitting) { _, submitting in
@@ -155,6 +179,10 @@ public struct AIConversationView: View {
             Text(notice?.message ?? "")
         }
         .task { await ai.providers.refreshCatalogsIfNeeded() }
+    }
+
+    private func returnToLatest(_ id: String) async {
+        if await ai.showLatest(id), visible, !Task.isCancelled { listRequest = .init(target: .bottom) }
     }
 
     private func performHostAction(_ action: AIConversationHostAction) {

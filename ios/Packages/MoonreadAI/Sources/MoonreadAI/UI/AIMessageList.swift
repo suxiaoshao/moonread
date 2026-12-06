@@ -14,6 +14,13 @@ public struct AIMessageListRequest: Equatable {
     public init(target: Target = .bottom) { self.target = target }
 }
 
+struct AIMessageListHistory {
+    let earlierRow: String?
+    let laterRow: String?
+    let hasLater: Bool
+    let load: (AIHistoryEdge) -> Void
+}
+
 /// UIKit owns recycling, sizing and scroll timing. SwiftUI owns only each cell's contents.
 public struct AIMessageList: UIViewControllerRepresentable {
     let rows: [AIMessageViewportRow]
@@ -27,6 +34,7 @@ public struct AIMessageList: UIViewControllerRepresentable {
     @Binding var atBottom: Bool
     let dismissKeyboard: () -> Void
     let content: AIMessageRowRenderer
+    var history: AIMessageListHistory?
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.moonreadReduceMotion) private var reduceMotion
@@ -59,6 +67,7 @@ public struct AIMessageList: UIViewControllerRepresentable {
         controller.replyFeedback = replyFeedback
         controller.reportBottom = { atBottom = $0 }
         controller.dismissKeyboard = dismissKeyboard
+        controller.history = history
         controller.update(
             rows: rows, render: content, background: background, bottomInset: bottomInset,
             request: request,
@@ -180,6 +189,7 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
     var replyFeedback: ((String) -> (text: String, present: (UIViewController, ThemeSurface) -> Void)?)?
     var reportBottom: ((Bool) -> Void)?
     var dismissKeyboard: (() -> Void)?
+    var history: AIMessageListHistory?
     private(set) var following = true
     private var rows: [String: AIMessageViewportRow] = [:]
     private var source: UITableViewDiffableDataSource<Int, String>!
@@ -197,6 +207,8 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
     private var expansionHeights: [String: CGFloat] = [:]
     private var pendingResizes = DeferredRowMeasurements()
     private var adjusting = false
+    private var userScrollOffset: CGFloat?
+    private var requestedHistoryDuringScroll = false
     private var pendingUpdate: (() -> Void)?
     private var reportedBottom: Bool?
     private var sizingEnvironment: String?
@@ -217,6 +229,7 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
     }
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        userScrollOffset = nil
         finishStreamPresentation()
     }
     private func finishStreamPresentation() {
@@ -573,6 +586,7 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
         if appliedRequest != request.id {
             appliedRequest = request.id
             expansionAnchor = nil
+            userScrollOffset = nil
             switch request.target {
             case .bottom:
                 following = true
@@ -890,7 +904,7 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
         publishBottom()
     }
     private func publishBottom() {
-        let value = following || bottomGap <= 24
+        let value = history?.hasLater != true && (following || bottomGap <= 24)
         guard value != reportedBottom else { return }
         reportedBottom = value
         Task { @MainActor [weak self] in
@@ -904,18 +918,44 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
         scrollVelocity = 0
         searchTarget = nil
         stableAnchor = captureAnchor()
+        userScrollOffset = scrollView.contentOffset.y
+        requestedHistoryDuringScroll = false
     }
     override func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        let previousOffset = userScrollOffset
+        if previousOffset != nil { userScrollOffset = scrollView.contentOffset.y }
         guard !adjusting, !applying, !anchoredTable.performingLayout else { return }
-        if scrollView.isDragging || scrollView.isDecelerating { stableAnchor = captureAnchor() }
+        if scrollView.isDragging || scrollView.isDecelerating {
+            stableAnchor = captureAnchor()
+            if let previousOffset { loadHistoryIfAtBoundary(delta: scrollView.contentOffset.y - previousOffset) }
+        }
         publishBottom()
+    }
+    private func loadHistoryIfAtBoundary(delta: CGFloat) {
+        guard !requestedHistoryDuringScroll, abs(delta) > 0.25, let history else { return }
+        let edge: AIHistoryEdge = delta < 0 ? .earlier : .later
+        guard let row = edge == .earlier ? history.earlierRow : history.laterRow,
+            let path = source.indexPath(for: row)
+        else { return }
+        let top = tableView.contentOffset.y + tableView.adjustedContentInset.top
+        let bottom = tableView.contentOffset.y + tableView.bounds.height - tableView.adjustedContentInset.bottom
+        let frame = tableView.rectForRow(at: path)
+        guard frame.maxY > top, frame.minY < bottom else { return }
+        if frame.height > bottom - top {
+            // A partially visible long reply can span several screens.
+            let remaining = edge == .earlier ? top - frame.minY : frame.maxY - bottom
+            guard remaining <= 24 else { return }
+        }
+        requestedHistoryDuringScroll = true
+        history.load(edge)
     }
     override func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
         if !decelerate { finishUserScroll() }
     }
     override func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { finishUserScroll() }
     private func finishUserScroll() {
-        following = bottomGap <= 24
+        userScrollOffset = nil
+        following = history?.hasLater != true && bottomGap <= 24
         stableAnchor = captureAnchor()
         if following { settle(anchor: nil) }
         publishBottom()

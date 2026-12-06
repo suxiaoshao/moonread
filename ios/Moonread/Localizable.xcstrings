@@ -943,6 +943,7 @@
     "最大输出不能超过上下文容量。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Maximum output must not exceed the context capacity."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"最大輸出不能超過上下文容量。"}}}},
     "账户目录未提供容量，请按服务说明填写。这是你配置的上下文预算，不代表服务端确认的模型上限。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"The account catalog does not provide a capacity. Enter a budget based on the service documentation; this does not confirm the server’s model limit."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"帳戶目錄未提供容量，請按服務說明填寫。這是你設定的上下文預算，不代表伺服器確認的模型上限。"}}}},
     "暂时无法读取对话": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Couldn’t Load Conversations"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"暫時無法讀取對話"}}}},
+    "消息未能载入。继续朝同一方向滚动可重试。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Couldn’t load messages. Scroll in the same direction to try again."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"未能載入訊息。繼續朝同一方向捲動即可重試。"}}}},
     "正在读取对话": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Loading conversations"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"正在讀取對話"}}}},
     "搜索暂时失败": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Search Failed"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"搜尋暫時失敗"}}}},
     "识别完成": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Recognition Complete"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"識別完成"}}}},
@@ -3602,7 +3603,6 @@
   "comment": "Accessibility announcement. Argument is the assistant’s current state, not a person’s name."
 },
     "在此书架中搜索": {"localizations": {"en": {"stringUnit": {"state": "translated","value": "Search This Shelf"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "在此書架中搜索"}}}},
-    "加载较新消息": {"localizations": {"en": {"stringUnit": {"state": "translated","value": "Load Newer Messages"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "載入較新訊息"}}}},
     "月读：": {"localizations": {"en": {"stringUnit": {"state": "translated","value": "Moonread: "}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "月讀："}}}},
     "你：": {"localizations": {"en": {"stringUnit": {"state": "translated","value": "You: "}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "你："}}}},
     "书名、作者、文件夹或对话": {"localizations": {"en": {"stringUnit": {"state": "translated","value": "Title, author, folder, or conversation"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "書名、作者、資料夾或對話"}}}},
@@ -4183,7 +4183,6 @@
     "AI 助手": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"AI Assistant"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "AI 助手"}}}},
     "AI 连接": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"AI Connection"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "AI 連線"}}}},
     "对话不可用": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Conversation Unavailable"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "對話不可用"}}}},
-    "加载较早消息": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Load Earlier Messages"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "載入較早訊息"}}}},
     "回到底部": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Back to Bottom"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "回到底部"}}}},
     "向月读提问": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Ask Moonread"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "向月讀提問"}}}},
     "对话模型": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Conversation Model"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "對話模型"}}}},

@@ -6,6 +6,13 @@ import MoonreadCoreBindings
 import MoonreadDataTypes
 import Observation
 
+enum AIHistoryEdge: Equatable { case earlier, later }
+
+private enum AIHistoryRequest: Equatable {
+    case page(AIHistoryEdge, UUID)
+    case window(UUID)
+}
+
 @MainActor @Observable public final class AIConversation {
     nonisolated public let id: String
     public var title: String
@@ -25,6 +32,11 @@ import Observation
     public var hasEarlier = false
     /// The loaded entries are a window that ends before the newest message.
     public var hasLater = false
+    fileprivate var historyRequest: AIHistoryRequest?
+    var loadingHistoryEdge: AIHistoryEdge? {
+        if case .page(let edge, _) = historyRequest { return edge }
+        return nil
+    }
     public var historyLoaded = false
     @ObservationIgnored private var entryResults: [String: [AIResultValue]] = [:]
     // Live output belongs after the newest message, so a window above it omits it.
@@ -163,9 +175,12 @@ public struct AISessionSummary: Identifiable {
     public var selectedID: String?
     public var error: String?
     public func notify(_ error: Error, sessionID: String? = nil) {
+        notify(error, sessionID: sessionID, message: nil)
+    }
+    private func notify(_ error: Error, sessionID: String?, message: String?) {
         guard availability.isAvailable, !(error is CancellationError) else { return }
         NotificationCenter.default.post(
-            name: .aiActionFailed, object: AIActionNotice(sessionID: sessionID, message: AIRequestError.message(error)))
+            name: .aiActionFailed, object: AIActionNotice(sessionID: sessionID, message: message ?? AIRequestError.message(error)))
     }
     public var loaded = false
     @ObservationIgnored private var repository: AIRepository?
@@ -520,50 +535,78 @@ public struct AISessionSummary: Identifiable {
             value.hasEarlier = (value.entries.first?.sequence ?? 0) > 0
         }
     }
-    public func loadEarlier(_ id: String) {
-        Task {
-            guard let value = conversation(id), let coordinator else { return }
-            do {
-                let runtime = try await coordinator.session(id)
-                let entries = try await runtime.history(before: value.entries.first?.sequence ?? Int.max)
-                guard conversation(id) === value else { return }
-                value.mergeEntries(entries, updatingExisting: false)
-                value.hasEarlier = (value.entries.first?.sequence ?? 0) > 0
-            } catch { notify(error, sessionID: value.id) }
+    func cancelHistoryRequest(_ id: String) {
+        conversation(id)?.historyRequest = nil
+    }
+
+    func loadHistory(_ id: String, toward edge: AIHistoryEdge) async {
+        guard !Task.isCancelled, let value = conversation(id), value.historyRequest == nil, let coordinator else { return }
+        let cursor =
+            switch edge {
+            case .earlier: value.hasEarlier ? value.entries.first?.sequence : nil
+            case .later: value.hasLater ? value.entries.last?.sequence : nil
+            }
+        guard let cursor else { return }
+        let request = AIHistoryRequest.page(edge, UUID())
+        value.historyRequest = request
+        defer { if value.historyRequest == request { value.historyRequest = nil } }
+        do {
+            let runtime = try await coordinator.session(id)
+            let page =
+                switch edge {
+                case .earlier: try await runtime.history(before: cursor)
+                case .later: try await runtime.history(after: cursor)
+                }
+            guard !Task.isCancelled, conversation(id) === value, value.historyRequest == request else { return }
+            value.mergeEntries(page, updatingExisting: false)
+            switch edge {
+            case .earlier:
+                let first = value.entries.first?.sequence ?? cursor
+                value.hasEarlier = first > 0 && first < cursor
+            case .later:
+                value.hasLater = (value.entries.last?.sequence ?? cursor) < runtime.head.nextSequence - 1
+            }
+        } catch {
+            if !Task.isCancelled, conversation(id) === value, value.historyRequest == request {
+                notify(error, sessionID: id, message: String(localized: "消息未能载入。继续朝同一方向滚动可重试。"))
+            }
         }
     }
     /// Opens history around a search match: the page that ends at it and the page after it.
-    public func showMessage(_ id: String, around anchor: AIConversationAnchor) async {
-        guard let value = conversation(id), let coordinator else { return }
-        do {
-            let runtime = try await coordinator.session(id)
+    @discardableResult public func showMessage(_ id: String, around anchor: AIConversationAnchor) async -> Bool {
+        await replaceHistoryWindow(id) { runtime in
             let before = try await runtime.history(before: anchor.sequence + 1)
             let after = try await runtime.history(after: anchor.sequence)
-            guard conversation(id) === value else { return }
-            value.showWindow(before + after, newestSequence: runtime.head.nextSequence - 1)
-        } catch { notify(error, sessionID: id) }
-    }
-    public func loadLater(_ id: String) {
-        Task {
-            guard let value = conversation(id), let last = value.entries.last?.sequence, let coordinator else { return }
-            do {
-                let runtime = try await coordinator.session(id)
-                let entries = try await runtime.history(after: last)
-                guard conversation(id) === value else { return }
-                value.mergeEntries(entries, updatingExisting: false)
-                value.hasLater = (value.entries.last?.sequence ?? -1) < runtime.head.nextSequence - 1
-            } catch { notify(error, sessionID: id) }
+            return before + after
         }
     }
     /// Returns a window to the newest page, where live output continues.
-    public func showLatest(_ id: String) async {
-        guard let value = conversation(id), value.hasLater, let coordinator else { return }
+    @discardableResult public func showLatest(_ id: String) async -> Bool {
+        guard !Task.isCancelled, let value = conversation(id) else { return false }
+        if !value.hasLater {
+            value.historyRequest = nil
+            return true
+        }
+        return await replaceHistoryWindow(id) { try await $0.history(before: Int.max) }
+    }
+
+    private func replaceHistoryWindow(
+        _ id: String, read: (AIAgentRuntime) async throws -> [AIAgentEntry]
+    ) async -> Bool {
+        guard !Task.isCancelled, let value = conversation(id), let coordinator else { return false }
+        let request = AIHistoryRequest.window(UUID())
+        value.historyRequest = request
+        defer { if value.historyRequest == request { value.historyRequest = nil } }
         do {
             let runtime = try await coordinator.session(id)
-            let page = try await runtime.history(before: Int.max)
-            guard conversation(id) === value else { return }
+            let page = try await read(runtime)
+            guard !Task.isCancelled, conversation(id) === value, value.historyRequest == request else { return false }
             value.showWindow(page, newestSequence: runtime.head.nextSequence - 1)
-        } catch { notify(error, sessionID: id) }
+            return true
+        } catch {
+            if !Task.isCancelled, conversation(id) === value, value.historyRequest == request { notify(error, sessionID: id) }
+            return false
+        }
     }
     /// Listed conversations whose title or visible messages contain the text, newest first;
     /// each carries its newest matching message. Drafts and unlisted tasks are not searched.
