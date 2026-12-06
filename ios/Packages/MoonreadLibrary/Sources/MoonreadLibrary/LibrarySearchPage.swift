@@ -291,9 +291,9 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
             if booksOnly {
                 heading = countHeader
             } else if groupCount > 1 {
-                heading = sectionHeading("书籍", count: books.count)
+                heading = sectionHeading("小说", count: books.count)
             } else {
-                heading = authors.isEmpty ? nil : .title(String(localized: "书籍"))
+                heading = authors.isEmpty ? nil : .title(String(localized: "小说"))
             }
             sections.append(.init(id: .searchBooks, content: .files(books, .results), header: heading))
         }

@@ -81,13 +81,13 @@ extension SystemReadingSnapshotFile {
 enum ReadingWidgetContent: String, AppEnum {
     case recent, book
     static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "小组件内容")
-    static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [.recent: "最近阅读", .book: "指定书籍"]
+    static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [.recent: "最近阅读", .book: "指定小说"]
 }
 struct ReadingWidgetConfiguration: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "继续阅读"
     static let description = IntentDescription("选择最近阅读，或指定一本已识别的书。")
     @Parameter(title: "显示内容", default: .recent) var content: ReadingWidgetContent
-    @Parameter(title: "书籍") var book: SystemBookEntity?
+    @Parameter(title: "小说") var book: SystemBookEntity?
     static var parameterSummary: some ParameterSummary {
         When(\.$content, .equalTo, .book) {
             Summary("显示 \(\.$book)")

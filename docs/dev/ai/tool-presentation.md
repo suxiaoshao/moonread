@@ -13,14 +13,14 @@
 | 分类 | 工具 | 用户动作名称 | 建议 SF Symbol | 摘要对象 |
 | --- | --- | --- | --- | --- |
 | 书库与资料 | list_shelf | 浏览书架 | folder | 书架/文件夹名 |
-| 搜索 | find_books | 查找书籍 | magnifyingglass | 查询词、筛选条件、总命中数与资料不足数 |
-| 书库与资料 | get_book_info | 查看书籍资料 | book.closed | 书名 |
+| 搜索 | find_books | 查找小说 | magnifyingglass | 查询词、筛选条件、总命中数与资料不足数 |
+| 书库与资料 | get_book_info | 查看小说信息 | book.closed | 书名 |
 | 搜索 | list_filter_values | 查找标签、作者或书架名 | magnifyingglass | 候选字段与查询词 |
 | 书库与资料 | show_books | 展示书单 | books.vertical | 书名或实际本数与首项 |
 | 正文与目录 | list_chapters | 查看目录 | list.bullet | 书名 |
 | 正文与目录 | read_text | 阅读正文 | book | 书名与章节 |
-| 搜索 | search_text | 搜索正文 | doc.text.magnifyingglass | 查询词；书籍数量 |
-| 书签与批注 | list_marks | 查看书签与批注 | bookmark / highlighter / list.bullet.rectangle | kind=bookmark / annotation / all；带 markRef 时显示单条标注 |
+| 搜索 | search_text | 搜索正文 | doc.text.magnifyingglass | 查询词；小说数量 |
+| 书签、标注与批注 | list_marks | 查看书签、标注与批注 | bookmark / highlighter / list.bullet.rectangle | kind=bookmark / annotation / all；带 markRef 时显示单条记录 |
 | 阅读统计 | get_reading_statistics | 查看阅读统计 | chart.bar | 时间范围；可选书名 |
 | 环境信息 | get_current_time | 查看当前时间 | clock | 不显示为过程行（读者不关心） |
 

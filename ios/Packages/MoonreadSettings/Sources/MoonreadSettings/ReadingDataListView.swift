@@ -112,7 +112,7 @@ struct ReadingDataListView: View {
             NavigationStack {
                 VStack(alignment: .leading, spacing: 20) {
                     DataManagementRow(item: item, duplicate: model.duplicateNames[item.id])
-                    Text("书签 \(item.bookmarks) · 批注 \(item.annotations)", tableName: "DataManagement").font(.footnote)
+                    Text("书签 \(item.bookmarks) · 标注与批注 \(item.annotations)", tableName: "DataManagement").font(.footnote)
                     Spacer()
                 }.padding().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).themedPage()
                     .navigationTitle(Text("阅读数据", tableName: "DataManagement"))

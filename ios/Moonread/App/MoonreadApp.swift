@@ -66,7 +66,7 @@ struct MoonreadApp: App {
                         UserDefaults.standard.set(true, forKey: Self.upgradeNoticeKey)
                     }
                 } message: {
-                    Text("月读改进了阅读数据的保存和同步方式。请把其他设备上的月读也更新到这个版本，旧版本上新记的进度、批注和统计不会同步过来。")
+                    Text("月读改进了阅读数据的保存和同步方式。请把其他设备上的月读也更新到这个版本，旧版本上新记的进度、标注与批注、统计不会同步过来。")
                 }
         }
     }

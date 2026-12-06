@@ -52,7 +52,7 @@ struct SystemIntegrationSettingsView: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     if let spotlightProgress { Text(verbatim: spotlightProgress).accessibilityIdentifier("systemSpotlightProgress") }
-                    Text("使用已识别书籍的书名、作者、标签、封面及章节和进度，不索引正文。读过的书可出现在系统续读建议中。排除书架不会影响在快捷指令或小组件中主动选书。")
+                    Text("使用已识别小说的书名、作者、标签、封面及章节和进度，不索引正文。读过的书可出现在系统续读建议中。排除书架不会影响在快捷指令或小组件中主动选书。")
                 }
             }.listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))
             Section {
@@ -60,7 +60,7 @@ struct SystemIntegrationSettingsView: View {
             } header: {
                 Text("Siri 与快捷指令")
             } footer: {
-                Text("可用“继续阅读”“我的书架”“搜索书籍”“阅读统计”和“打开书籍”。搜索可带关键词，统计可回答今天或本周的阅读时长。也可以在支持的控制中心、锁屏或操作按钮中添加“继续阅读”。")
+                Text("可用“继续阅读”“我的书架”“搜索小说”“阅读统计”和“打开小说”。搜索可带关键词，统计可回答今天或本周的阅读时长。也可以在支持的控制中心、锁屏或操作按钮中添加“继续阅读”。")
             }.listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))
             Section {
                 SystemReadingCard(book: SystemReadingWidgetModel.sample, appearance: widgetAppearance)
@@ -73,14 +73,14 @@ struct SystemIntegrationSettingsView: View {
             } header: {
                 Text("小组件")
             } footer: {
-                Text("长按主屏幕或锁屏，添加月读小组件。可选继续阅读、最近阅读和阅读统计；继续阅读可显示最近一本或指定书籍。锁屏与待机沿用系统支持的布局。")
+                Text("长按主屏幕或锁屏，添加月读小组件。可选继续阅读、最近阅读和阅读统计；继续阅读可显示最近一本或指定小说。锁屏与待机沿用系统支持的布局。")
             }.listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))
         }
     }
 
     private var searchSettings: some View {
         Group {
-            Toggle("在系统搜索中显示书籍", isOn: Binding(get: { enabled }, set: { save(enabled: $0, excluded: excluded) }))
+            Toggle("在系统搜索中显示小说", isOn: Binding(get: { enabled }, set: { save(enabled: $0, excluded: excluded) }))
                 .tint(Color(uiColor: theme.accent)).accessibilityIdentifier("systemSearchEnabled")
             NavigationLink {
                 Form {
@@ -121,18 +121,18 @@ struct SystemIntegrationSettingsView: View {
                     if let spotlightProgress {
                         Text(verbatim: spotlightProgress).font(.footnote).accessibilityIdentifier("systemSpotlightProgress")
                     }
-                    Text("使用已识别书籍的书名、作者、标签、封面及章节和进度，不索引正文。读过的书可出现在系统续读建议中。排除书架不会影响在快捷指令或小组件中主动选书。")
+                    Text("使用已识别小说的书名、作者、标签、封面及章节和进度，不索引正文。读过的书可出现在系统续读建议中。排除书架不会影响在快捷指令或小组件中主动选书。")
                         .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
                 }
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Siri 与快捷指令").font(.headline)
-                    Text("可用“继续阅读”“我的书架”“搜索书籍”“阅读统计”和“打开书籍”。搜索可带关键词，统计可回答今天或本周的阅读时长。也可以在支持的控制中心、锁屏或操作按钮中添加“继续阅读”。")
+                    Text("可用“继续阅读”“我的书架”“搜索小说”“阅读统计”和“打开小说”。搜索可带关键词，统计可回答今天或本周的阅读时长。也可以在支持的控制中心、锁屏或操作按钮中添加“继续阅读”。")
                         .font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary))
                     ShortcutsLink()
                 }
                 VStack(alignment: .leading, spacing: 12) {
                     Text("小组件").font(.headline)
-                    Text("长按主屏幕或锁屏，添加月读小组件。可选继续阅读、最近阅读和阅读统计；继续阅读可显示最近一本或指定书籍。锁屏与待机沿用系统支持的布局。")
+                    Text("长按主屏幕或锁屏，添加月读小组件。可选继续阅读、最近阅读和阅读统计；继续阅读可显示最近一本或指定小说。锁屏与待机沿用系统支持的布局。")
                         .font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary))
                     SystemReadingCard(book: SystemReadingWidgetModel.sample, appearance: widgetAppearance)
                         .padding(18).frame(width: 220, height: 220)

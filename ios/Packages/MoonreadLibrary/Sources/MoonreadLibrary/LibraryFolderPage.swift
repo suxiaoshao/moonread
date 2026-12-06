@@ -186,7 +186,7 @@ public struct LibraryFolderPage<Collection: View, Overview: View, EmptyFolder: V
                                 metadataExporting = true
                             } label: {
                                 Label {
-                                    Text("导出本书架信息", tableName: "MetadataExchange")
+                                    Text("导出此书架的小说信息", tableName: "MetadataExchange")
                                 } icon: {
                                     Image(systemName: "doc.text")
                                 }
@@ -223,7 +223,7 @@ public struct LibraryFolderPage<Collection: View, Overview: View, EmptyFolder: V
                             .disabled(selection.isEmpty || fileActionsDisabled)
                         if status.aiAvailable {
                             Menu {
-                                Button("完善资料", systemImage: "sparkles") { actions.selection(.metadata, selectedEntries) }
+                                Button("完善小说信息", systemImage: "sparkles") { actions.selection(.metadata, selectedEntries) }
                                     .disabled(!selectedEntries.contains { !$0.directory })
                                 Button("整理所选", systemImage: "folder.badge.gearshape") { actions.selection(.organize, selectedEntries) }
                                     .disabled(!selectedEntries.contains { !$0.directory })

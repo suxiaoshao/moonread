@@ -99,7 +99,7 @@ public struct AuthorLibraryPage<Collection: View>: View {
                             Button("重试") { retry += 1 }.buttonStyle(ThemedProminentButtonStyle())
                         }
                     } else if results.completedKey != nil {
-                        ContentUnavailableView("书库中暂无作品", systemImage: "books.vertical")
+                        ContentUnavailableView("书架中暂无作品", systemImage: "books.vertical")
                     }
                 }
             }

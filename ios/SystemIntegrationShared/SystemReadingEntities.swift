@@ -27,7 +27,7 @@ extension LibraryQueryRules {
 }
 
 struct SystemBookEntity: AppEntity {
-    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "书籍")
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "小说")
     static let defaultQuery = SystemBookQuery()
     let id: String
     let title: String
@@ -98,9 +98,9 @@ struct OpenReadingDestinationIntent: OpenIntent {
     }
 }
 struct OpenSystemBookIntent: OpenIntent {
-    static let title: LocalizedStringResource = "打开书籍"
+    static let title: LocalizedStringResource = "打开小说"
     @available(iOS 27.0, *) static var allowedExecutionTargets: IntentExecutionTargets { .main }
-    @Parameter(title: "书籍") var target: SystemBookEntity
+    @Parameter(title: "小说") var target: SystemBookEntity
     static var parameterSummary: some ParameterSummary { Summary("打开 \(\.$target)") }
     init() {}
     init(target: SystemBookEntity) { self.target = target }
@@ -121,5 +121,5 @@ struct OpenSystemBookIntent: OpenIntent {
 }
 
 private struct SystemBookQueryUnavailable: LocalizedError {
-    var errorDescription: String? { String(localized: "请先打开月读，刷新可用书籍。") }
+    var errorDescription: String? { String(localized: "请先打开月读，刷新可用小说。") }
 }

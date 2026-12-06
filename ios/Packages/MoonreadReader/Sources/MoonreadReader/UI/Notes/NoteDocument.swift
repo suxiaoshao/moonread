@@ -58,7 +58,7 @@ public struct NoteDocument: Sendable {
                 lines += ["", (md ? "## " : "") + chapter]
             }
             previousChapter = r.chapterStart
-            let kind = r.mark.kind == .bookmark ? String(localized: "书签 · 定位摘录") : String(localized: "标注与笔记")
+            let kind = r.mark.kind == .bookmark ? String(localized: "书签 · 定位摘录") : String(localized: "标注与批注")
             lines += [
                 "",
                 (md ? "### " : "")
@@ -121,11 +121,11 @@ struct NoteExportView: View {
                 } else if let document {
                     Text(verbatim: document.title).font(.title2.bold())
                     Text(
-                        "\(Set(document.records.filter { $0.mark.kind == .annotation }.map { $0.mark.id }).count) 条标注与笔记 · \(Set(document.records.filter { $0.mark.kind == .bookmark }.map { $0.mark.id }).count) 个书签"
+                        "\(Set(document.records.filter { $0.mark.kind == .annotation }.map { $0.mark.id }).count) 条标注与批注 · \(Set(document.records.filter { $0.mark.kind == .bookmark }.map { $0.mark.id }).count) 个书签"
                     ).foregroundStyle(Color(uiColor: theme.secondary))
-                    Text("包含这本书的全部书签、标注和笔记").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
+                    Text("包含这本书的全部书签、标注与批注").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
                     if document.records.isEmpty {
-                        ContentUnavailableView("这本书还没有笔记或书签", systemImage: "note.text")
+                        ContentUnavailableView("这本书还没有标注、批注或书签", systemImage: "note.text")
                     } else {
                         Picker("格式", selection: $format) {
                             ForEach(NoteDocument.Format.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue)).tag($0) }

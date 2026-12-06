@@ -58,7 +58,7 @@ public struct CloudSettingsPage<Route: Hashable>: View {
                 }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 22))
                 HStack(spacing: 8) {
-                    Text("同步阅读进度、批注、统计等数据，不包括小说文件。")
+                    Text("同步阅读进度、标注与批注、统计等数据，不包括小说文件。")
                     Button {
                         showingSyncInfo = true
                     } label: {
@@ -104,7 +104,7 @@ public struct CloudSettingsPage<Route: Hashable>: View {
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("阅读进度、书签、批注、小说信息、配色方案、手选编码和阅读统计会通过 iCloud 同步。")
+                        Text("阅读进度、书签、标注与批注、小说信息、配色方案、手选编码和阅读统计会通过 iCloud 同步。")
                         Text("显示与阅读偏好留在本机。")
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
                 }

@@ -166,34 +166,36 @@ public struct AIMetadataResultReview: View {
                 } else {
                     ProgressView().padding()
                 }
-            }.accessibilityIdentifier("aiMetadataReviewScroll").themedPage().navigationTitle("资料建议").navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) { SystemToolbarButton("关闭", role: .close) { dismiss() }.disabled(saving) }
+            }.accessibilityIdentifier("aiMetadataReviewScroll").themedPage().navigationTitle("小说信息建议").navigationBarTitleDisplayMode(
+                .inline
+            )
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { SystemToolbarButton("关闭", role: .close) { dismiss() }.disabled(saving) }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let review, case .metadata(let metadata) = review.body {
+                    let count = ai.proposals.metadataChangeCount(resultID, metadata)
+                    Button {
+                        Task { await ai.proposals.applyMetadata([resultID]) }
+                    } label: {
+                        Text("应用 \(count) 项更改").frame(maxWidth: .infinity)
+                    }.buttonStyle(ThemedProminentButtonStyle()).disabled(count == 0 || saving)
+                        .accessibilityIdentifier("applyMetadata-\(resultID)")
+                        .padding(LayoutTokens.content).background(Color(uiColor: theme.canvas))
                 }
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    if let review, case .metadata(let metadata) = review.body {
-                        let count = ai.proposals.metadataChangeCount(resultID, metadata)
-                        Button {
-                            Task { await ai.proposals.applyMetadata([resultID]) }
-                        } label: {
-                            Text("应用 \(count) 项更改").frame(maxWidth: .infinity)
-                        }.buttonStyle(ThemedProminentButtonStyle()).disabled(count == 0 || saving)
-                            .accessibilityIdentifier("applyMetadata-\(resultID)")
-                            .padding(LayoutTokens.content).background(Color(uiColor: theme.canvas))
+            }
+            .interactiveDismissDisabled(saving)
+            .task { await ai.proposals.openResult(result) }
+            .sheet(isPresented: $showSources) { AIProposalSourcesSheet(items: sources).themeScope(theme) }
+            .sheet(item: $editor) { edit in
+                AIMetadataTextEditor(edit: edit) { text in
+                    if let kind = edit.kind {
+                        ai.proposals.editMetadata(resultID, kind: kind, text: text)
+                    } else {
+                        ai.proposals.editRename(resultID, text: text)
                     }
-                }
-                .interactiveDismissDisabled(saving)
-                .task { await ai.proposals.openResult(result) }
-                .sheet(isPresented: $showSources) { AIProposalSourcesSheet(items: sources).themeScope(theme) }
-                .sheet(item: $editor) { edit in
-                    AIMetadataTextEditor(edit: edit) { text in
-                        if let kind = edit.kind {
-                            ai.proposals.editMetadata(resultID, kind: kind, text: text)
-                        } else {
-                            ai.proposals.editRename(resultID, text: text)
-                        }
-                    }.themeScope(theme)
-                }
+                }.themeScope(theme)
+            }
         }
 
     }

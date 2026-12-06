@@ -17,7 +17,7 @@ struct AINoteSuggestionsCard: View {
             } label: {
                 VStack(alignment: .leading, spacing: LayoutTokens.compact) {
                     HStack {
-                        Label("笔记建议", systemImage: "note.text").font(.headline)
+                        Label("批注建议", systemImage: "note.text").font(.headline)
                         Text("\(notes.count) 条").font(.caption)
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.right").font(.caption).accessibilityHidden(true)
@@ -112,7 +112,7 @@ private struct AINoteSuggestionsReview: View {
                 }
             }
             .themedPage()
-            .navigationTitle("笔记建议").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("批注建议").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     SystemToolbarButton("关闭", role: .close) { dismiss() }

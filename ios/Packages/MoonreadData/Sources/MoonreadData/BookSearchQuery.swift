@@ -42,7 +42,7 @@ public enum BookSearchField: String, CaseIterable, Identifiable, Sendable {
         case .status: String(localized: "阅读状态")
         case .tag: String(localized: "标签")
         case .author: String(localized: "作者")
-        case .shelf: String(localized: "书架")
+        case .shelf: String(localized: "shelf.label")
         }
     }
 }

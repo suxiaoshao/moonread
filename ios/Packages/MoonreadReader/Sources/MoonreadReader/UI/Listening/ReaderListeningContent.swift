@@ -77,7 +77,7 @@ struct ReaderListeningContent: View {
             if let notice = session.notice { Text(notice).font(.footnote).foregroundStyle(Color(uiColor: theme.secondary)) }
             if session.phase == .preparing && !retainsStartControls { ProgressView("正在准备听书") }
             if session.phase == .idle || retainsStartControls {
-                Text("从当前段开始，听看共用阅读位置").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
+                Text("从当前段开始，听书与阅读共用进度").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
                 playButton(title: "开始").disabled(!canStart)
             } else {
                 let layout =

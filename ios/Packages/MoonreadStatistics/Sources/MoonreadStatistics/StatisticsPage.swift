@@ -142,7 +142,7 @@ public struct StatisticsPage<Route: Hashable>: View {
                     }
                     Button("取消", role: .cancel) {}
                 } message: {
-                    Text("正文、续读位置、书签和笔记会保留。")
+                    Text("正文、续读位置、书签、标注与批注会保留。")
                 }
                 .alert(
                     "暂时无法完成",
@@ -252,7 +252,7 @@ public struct StatisticsPage<Route: Hashable>: View {
                     } description: {
                         Text(
                             overview.preferences.enabled
-                                ? String(localized: "开始阅读后，这里会显示书籍、阅读时段和时长。") : String(localized: "开启阅读统计后记录新的阅读活动。"))
+                                ? String(localized: "开始阅读后，这里会显示小说、阅读时段和时长。") : String(localized: "开启阅读统计后记录新的阅读活动。"))
                     }.frame(maxWidth: .infinity, minHeight: 230)
                         .background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 18))
                         .accessibilityIdentifier("statisticsEmpty")
@@ -470,7 +470,7 @@ public struct StatisticsPage<Route: Hashable>: View {
                 }
                 if orderedBooks.count > 5 {
                     theme.divider
-                    Button("查看全部书籍") { showAllBooks = true }.frame(maxWidth: .infinity, minHeight: ControlMetrics.hitSize)
+                    Button("查看全部小说") { showAllBooks = true }.frame(maxWidth: .infinity, minHeight: ControlMetrics.hitSize)
                 }
             }.background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 18))
         }

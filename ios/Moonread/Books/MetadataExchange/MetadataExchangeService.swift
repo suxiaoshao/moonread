@@ -12,7 +12,7 @@ import MoonreadLibrary
         case busy
 
         var errorDescription: String? {
-            String(localized: "小说资料任务尚未结束，请结束任务后再清理。", table: "DeveloperTools")
+            String(localized: "小说信息任务尚未结束，请结束任务后再清理。", table: "DeveloperTools")
         }
     }
 
@@ -298,7 +298,7 @@ extension BookMetadataCoordinator {
             let source = MetadataPreviewBook.Source(matched)
             let title = (matched.firstSourceName as NSString).deletingPathExtension
             if inputs.formalBlockedMetadata.contains(sha) {
-                let message = String(localized: "这本书的资料无法读取，未导入", table: "MetadataExchange")
+                let message = String(localized: "这本书的小说信息无法读取，未导入", table: "MetadataExchange")
                 books.append(.init(id: sha, title: title, match: .skipped(reason: message, source), messages: [message]))
                 diagnostics.append(
                     .init(sourceLine: nil, recordIndex: nil, code: "metadata_unreadable", field: nil, contentSha256: sha, message: message))
@@ -349,7 +349,7 @@ extension BookMetadataCoordinator {
                                     throw CancellationError()
                                 } catch {
                                     item.coverUnavailable = true
-                                    let message = String(localized: "封面无法读取；其他资料仍可导入", table: "MetadataExchange")
+                                    let message = String(localized: "封面无法读取；其他小说信息仍可导入", table: "MetadataExchange")
                                     item.messages.append(message)
                                     diagnostics.append(
                                         .init(
@@ -373,7 +373,7 @@ extension BookMetadataCoordinator {
                         if field == .description { validation.synopsis = text ?? "" }
                         if field == .tags { validation.tags = tags }
                         do { _ = try BookMetadataEditPlan.make(base: base, edited: validation) } catch {
-                            let message = String(localized: "资料超出当前编辑限制，未采用该字段", table: "MetadataExchange")
+                            let message = String(localized: "小说信息超出当前编辑限制，未采用该字段", table: "MetadataExchange")
                             item.messages.append(message)
                             diagnostics.append(
                                 .init(
@@ -636,10 +636,10 @@ extension BookMetadataCoordinator {
                     case .movedButIndexFailed:
                         outcome.renamed = true
                         outcome.message = String(
-                            localized: outcome.saved ? "资料已保存，文件已改名，但索引未更新；请刷新书架" : "文件已改名，但索引未更新；请刷新书架", table: "MetadataExchange")
+                            localized: outcome.saved ? "小说信息已保存，文件已改名，但索引未更新；请刷新书架" : "文件已改名，但索引未更新；请刷新书架", table: "MetadataExchange")
                     case .uncertain, .copiedSourceRemains:
                         outcome.message = String(
-                            localized: outcome.saved ? "资料已保存，文件操作未完成；请检查书架中的文件" : "文件操作未完成；请检查书架中的文件", table: "MetadataExchange")
+                            localized: outcome.saved ? "小说信息已保存，文件操作未完成；请检查书架中的文件" : "文件操作未完成；请检查书架中的文件", table: "MetadataExchange")
                     default: outcome.message = Self.metadataRenameFailure(error.underlying, saved: outcome.saved)
                     }
                 } catch { outcome.message = Self.metadataRenameFailure(error, saved: outcome.saved) }
@@ -693,10 +693,10 @@ extension BookMetadataCoordinator {
 
     private nonisolated static func metadataRenameFailure(_ error: Error, saved: Bool) -> String {
         if let error = error as? AIToolError, error.code == "needs_preparation" {
-            return String(localized: saved ? "资料已保存，文件未改名：原文件尚未下载；本次不会下载" : "文件未改名：原文件尚未下载；本次不会下载", table: "MetadataExchange")
+            return String(localized: saved ? "小说信息已保存，文件未改名：原文件尚未下载；本次不会下载" : "文件未改名：原文件尚未下载；本次不会下载", table: "MetadataExchange")
         }
         if case LibraryFileError.conflict = error {
-            return String(localized: saved ? "资料已保存，文件未改名：目标名称已存在" : "文件未改名：目标名称已存在", table: "MetadataExchange")
+            return String(localized: saved ? "小说信息已保存，文件未改名：目标名称已存在" : "文件未改名：目标名称已存在", table: "MetadataExchange")
         }
         let changed: Bool
         if ReaderError(bridging: error) == .SourceChanged {
@@ -704,7 +704,7 @@ extension BookMetadataCoordinator {
         } else {
             changed = (error as? AIToolError)?.code == "stale_reference"
         }
-        if changed { return String(localized: saved ? "资料已保存，文件未改名：原文件已变化" : "文件未改名：原文件已变化", table: "MetadataExchange") }
-        return String(localized: saved ? "资料已保存，文件未改名：原文件不可用、无权限或名称无效" : "文件未改名：原文件不可用、无权限或名称无效", table: "MetadataExchange")
+        if changed { return String(localized: saved ? "小说信息已保存，文件未改名：原文件已变化" : "文件未改名：原文件已变化", table: "MetadataExchange") }
+        return String(localized: saved ? "小说信息已保存，文件未改名：原文件不可用、无权限或名称无效" : "文件未改名：原文件不可用、无权限或名称无效", table: "MetadataExchange")
     }
 }

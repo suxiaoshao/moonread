@@ -62,7 +62,7 @@ extension ReadingController {
             return
         }
         guard annotationChooser == nil, presentedViewController == nil, viewIfLoaded?.window != nil else { return }
-        let menu = UIAlertController(title: String(localized: "选择标注"), message: nil, preferredStyle: .actionSheet)
+        let menu = UIAlertController(title: String(localized: "选择标注或批注"), message: nil, preferredStyle: .actionSheet)
         for id in ids {
             guard let mark = annotations.first(where: { $0.id == id }) else { continue }
             let summary = (mark.note.isEmpty ? mark.excerpt : mark.note)
@@ -215,7 +215,7 @@ extension ReadingController {
         }
         if !annotations.isEmpty {
             text.accessibilityCustomActions?.append(
-                UIAccessibilityCustomAction(name: String(localized: "查看屏幕内标注")) { [weak self, weak text] _ in
+                UIAccessibilityCustomAction(name: String(localized: "查看屏幕内标注与批注")) { [weak self, weak text] _ in
                     guard let self, let text else { return false }
                     let visible = text.bounds.offsetBy(dx: -text.textContainerInset.left, dy: -text.textContainerInset.top)
                     let glyphs = text.layoutManager.glyphRange(forBoundingRect: visible, in: text.textContainer)

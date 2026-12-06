@@ -48,7 +48,7 @@
         }
       }
     },
-    "正在识别书架中的小说": {
+    "正在识别书架中的小说" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
@@ -66,7 +66,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Identifying books in your bookshelf"
+            "value": "Identifying books on your shelf"
           }
         }
       }
@@ -437,7 +437,7 @@
         }
       }
     },
-    "书架中还没有小说": {
+    "书架中还没有小说" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
@@ -449,7 +449,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No books on this bookshelf"
+            "value": "No books on this shelf"
           }
         },
         "zh-Hant": {
@@ -483,7 +483,7 @@
         }
       }
     },
-    "正在检查书架…": {
+    "正在检查书架…" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
@@ -495,7 +495,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checking bookshelf…"
+            "value": "Checking the shelf…"
           }
         },
         "zh-Hant": {

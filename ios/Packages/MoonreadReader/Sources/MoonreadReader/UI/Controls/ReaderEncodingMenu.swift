@@ -99,7 +99,7 @@ public struct ReaderEncodingMenu: View {
         .accessibilityIdentifier("readerEncodingMenu")
         .readerToolConfirmation(
             "更换文字编码？", isPresented: Binding(get: { pendingEncoding != nil }, set: { if !$0 { pendingEncoding = nil } }),
-            message: "正文会按新编码重新读取。当前编码下的阅读位置、书签和批注不会带到不同的新正文，原数据会保留。原文件未变时，换回原编码可找回。",
+            message: "正文会按新编码重新读取。当前编码下的阅读位置、书签、标注与批注不会带到不同的新正文，原数据会保留。原文件未变时，换回原编码可找回。",
             confirm: "重新读取"
         ) {
             guard let encoding = pendingEncoding else { return }

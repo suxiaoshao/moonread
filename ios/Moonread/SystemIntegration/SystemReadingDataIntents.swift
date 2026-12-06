@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 /// WebDAV) is the shortcut's choice; the format and merge rules are the Settings backup.
 struct ExportReadingDataIntent: AppIntent {
     static let title: LocalizedStringResource = "导出阅读数据"
-    static let description = IntentDescription("导出月读全部阅读数据的备份文件，包括进度、书签、批注、阅读统计和配色，与设置里的「导出备份」相同。")
+    static let description = IntentDescription("导出月读全部阅读数据的备份文件，包括进度、书签、标注与批注、阅读统计和配色，与设置里的「导出备份」相同。")
 
     @MainActor func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
         let data: Data

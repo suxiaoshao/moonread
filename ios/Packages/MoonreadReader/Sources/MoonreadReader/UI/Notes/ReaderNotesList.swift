@@ -16,7 +16,7 @@ struct ReaderNotesList: View {
         VStack(spacing: 0) {
             if model.deletedIDs != nil {
                 HStack {
-                    Text("已删除")
+                    Text(model.removedBookmarks ? "已移除" : "已删除")
                     Spacer()
                     Button("撤销") {
                         Task {
@@ -72,7 +72,8 @@ struct ReaderNotesList: View {
                         .listRowSeparatorTint(Color(uiColor: theme.separator))
                         .swipeActions {
                             if !model.selectingNotes {
-                                Button("删除", systemImage: "trash", role: .destructive) {
+                                let action: LocalizedStringKey = mark.kind == .bookmark ? "移除" : "删除"
+                                Button(action, systemImage: "trash", role: .destructive) {
                                     Task {
                                         await model.delete(mark)
                                         session.notesChanged()
@@ -94,7 +95,7 @@ struct ReaderNotesList: View {
                         LoadingActivity(fullPage: true, waitingLabel: "正在加载")
                     } else if model.notes.isEmpty && !model.loadingNotes && model.notesLoadError == nil {
                         ThemedEmptyState(
-                            title: model.noteKind == .bookmark ? String(localized: "暂无书签") : String(localized: "暂无笔记"),
+                            title: model.noteKind == .bookmark ? String(localized: "暂无书签") : String(localized: "暂无标注与批注"),
                             symbol: model.noteKind == .bookmark ? "bookmark" : "square.and.pencil")
                     }
                 }
@@ -110,7 +111,7 @@ struct ReaderNotesList: View {
                             } label: {
                                 Image(systemName: "checklist")
                             }
-                            .accessibilityLabel(model.noteKind == .bookmark ? String(localized: "选择书签") : String(localized: "选择标注与笔记"))
+                            .accessibilityLabel(model.noteKind == .bookmark ? String(localized: "选择书签") : String(localized: "选择标注与批注"))
                         }
                     }.disabled(busy || (model.notes.isEmpty && !model.selectingNotes))
                 }
@@ -132,7 +133,8 @@ struct ReaderNotesList: View {
                     selectionStatusItem
                     ToolbarItem(placement: .bottomBar) { Spacer() }
                     ToolbarItem(placement: .bottomBar) {
-                        Button("删除", systemImage: "trash", role: .destructive) {
+                        let action: LocalizedStringKey = model.noteKind == .bookmark ? "移除" : "删除"
+                        Button(action, systemImage: "trash", role: .destructive) {
                             busy = true
                             Task {
                                 await model.deleteSelectedNotes()

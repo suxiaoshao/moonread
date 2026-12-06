@@ -47,7 +47,7 @@ struct ReaderMoreContent: View {
                     HStack(spacing: 0) {
                         actionCell(.automatic)
                         if session.encodingLabel != nil {
-                            moreEncodingMenu.labelStyle(ReaderToolLabelStyle())
+                            moreEncodingMenu.labelStyle(ReaderToolLabelStyle(titleLineLimit: 2))
                                 .frame(maxWidth: .infinity, minHeight: 56)
                         } else {
                             emptyCell
@@ -65,7 +65,8 @@ struct ReaderMoreContent: View {
 
     private func actionCell(_ action: MoreAction) -> some View {
         moreButton(action) { label in
-            label.labelStyle(ReaderToolLabelStyle()).frame(maxWidth: .infinity, minHeight: 56)
+            label.labelStyle(ReaderToolLabelStyle(titleLineLimit: 2))
+                .frame(maxWidth: .infinity, minHeight: 56)
         }
     }
     private var emptyCell: some View {
@@ -103,7 +104,7 @@ struct ReaderMoreContent: View {
             switch action {
             case .bookmark: "书签"
             case .bookmarks: "书签列表"
-            case .notes: "笔记"
+            case .notes: "标注与批注"
             case .details: "详情"
             case .automatic: "自动阅读"
             case .listening: "听书"
@@ -160,8 +161,7 @@ struct ReaderMoreContent: View {
                 content.accessibilityLabel("书签列表").accessibilityHint("查看全部书签")
                     .accessibilityIdentifier("openBookmarks")
             case .notes:
-                content.accessibilityLabel("标注与笔记")
-                    .accessibilityInputLabels([Text("笔记"), Text("标注与笔记")])
+                content.accessibilityLabel("标注与批注")
                     .accessibilityIdentifier("openNotes")
             case .automatic:
                 content.accessibilityLabel("自动阅读").accessibilityIdentifier("openAutoReading")

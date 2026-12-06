@@ -128,7 +128,7 @@ struct LibraryItemMenu: View {
                     host.navigate(.statistics(StatisticsRoute(target: .file(fileId: entry.id), title: entry.title)), in: model)
                 }
                 if ai.availability.isAvailable {
-                    Button("完善资料", systemImage: "sparkles") { model.shell.aiRequest = .library([entry], family: .metadata) }
+                    Button("完善小说信息", systemImage: "sparkles") { model.shell.aiRequest = .library([entry], family: .metadata) }
                 }
                 if entry.shelfId != "builtin" { Button("复制到我的书架", systemImage: "doc.on.doc") { model.runBatch([.copy(entry)]) } }
                 Button("导出", systemImage: "square.and.arrow.up") { model.export([entry], sharing: false) }

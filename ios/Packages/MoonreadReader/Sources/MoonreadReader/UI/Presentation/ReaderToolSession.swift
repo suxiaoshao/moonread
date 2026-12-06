@@ -629,7 +629,7 @@ struct ReaderUndoAction: View {
         HStack(spacing: 12) {
             HStack(spacing: 6) {
                 Image(systemName: "trash").accessibilityHidden(true)
-                Text("已删除")
+                Text(tools.removedBookmarks ? "已移除" : "已删除")
             }.foregroundStyle(Color(uiColor: theme.secondary))
             Spacer(minLength: 12)
             Button {
