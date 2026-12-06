@@ -4,6 +4,13 @@
 
 Starting with 1.0.1, entries use the finalized App Store “What’s New” notes.
 
+## 1.12
+
+- When you open Moonread again after leaving in the middle of a book, it takes you straight back to where you were reading. Opening Moonread from a widget, Spotlight, Shortcuts, or the share sheet still takes you to what you chose.
+- If a book’s file has been edited, tapping it in Continue Reading or Recently Read keeps you on the same screen and explains that the contents changed. You can open the current version from your library. Moonread no longer suggests changing the encoding in this case.
+- On iPad, tapping an item in the Settings sidebar now switches the pane on the right.
+- Pulling down while your library is refreshing now restarts the refresh right away. When you import book information, books whose reading data you cleared after the preview are skipped instead of being updated or renamed. With the optional AI assistant, deleting a conversation frees up storage right away.
+
 ## 1.11
 
 - Tap Previous sentence in the player to hear a line of dialogue again, or Next sentence to skip ahead. Tap a few times to move several sentences.

@@ -1,6 +1,5 @@
-import MoonreadDataTypes
-import MoonreadData
 import MoonreadCoreBindings
+import MoonreadDataTypes
 import SwiftUI
 import UIKit
 
@@ -37,7 +36,7 @@ extension ReaderSession {
                 try Task.checkCancellation()
                 guard self?.isLeaving == false else { return }
                 try await self?.service.savePosition(bookID: id, offset: position, admission: admission)
-            } catch is CancellationError { } catch { self?.reportAutomaticReadingError(error) }
+            } catch is CancellationError {} catch { self?.reportAutomaticReadingError(error) }
         }
         // Window requests are independent of reported/saved reading positions.
     }
@@ -46,19 +45,27 @@ extension ReaderSession {
         guard !isLeaving, !navigating, windowTask == nil, let window, let id = readingID else { return false }
         let cursor = direction == .forward ? window.nextCursor : window.previousCursor
         guard let cursor else { return false }
-        let keep = retaining ?? viewportAccess.controller?.protectedSourceRange() ?? SourceSpan(startUtf8:displayAnchor ?? anchor,endUtf8:(displayAnchor ?? anchor)+1)
+        let keep =
+            retaining ?? viewportAccess.controller?.protectedSourceRange()
+            ?? SourceSpan(startUtf8: displayAnchor ?? anchor, endUtf8: (displayAnchor ?? anchor) + 1)
         let attempt = opening.request?.id
         windowTask = Task { [weak self] in
             guard let self else { return }
-            defer { windowTask = nil; viewportAccess.controller?.reevaluateWindowRequests() }
+            defer {
+                windowTask = nil
+                viewportAccess.controller?.reevaluateWindowRequests()
+            }
             do {
-                let frame = try await service.extensionFrame(id,cursor:cursor,direction:direction,retaining:keep)
+                let frame = try await service.extensionFrame(id, cursor: cursor, direction: direction, retaining: keep)
                 guard current(id, attempt: attempt) else { return }
-                acceptExtension(frame,direction:direction)
+                acceptExtension(frame, direction: direction)
             } catch {
                 if current(id, attempt: attempt) {
-                    if autoReading?.phase == .preparing { autoReading?.failed(ReaderMessages.error(error)) }
-                    else { self.error = ReaderMessages.error(error) }
+                    if autoReading?.phase == .preparing {
+                        autoReading?.failed(ReaderMessages.error(error))
+                    } else {
+                        self.error = ReaderMessages.error(error)
+                    }
                 }
             }
         }
@@ -75,10 +82,14 @@ extension ReaderSession {
         }
         let visible = viewportAccess.capture()?.offset ?? displayAnchor ?? anchor
         let protected = viewportAccess.controller?.protectedSourceRange()
-        guard frame.chunks.contains(where:{visible >= $0.startUtf8 && visible < $0.endUtf8}),
-              protected.map({frame.sourceStart <= $0.startUtf8 && frame.sourceEnd >= $0.endUtf8}) ?? true else { return }
-        let value = ReadingWindow(frame:frame)
-        if value != previous { window = value; refreshAnnotations() }
+        guard frame.chunks.contains(where: { visible >= $0.startUtf8 && visible < $0.endUtf8 }),
+            protected.map({ frame.sourceStart <= $0.startUtf8 && frame.sourceEnd >= $0.endUtf8 }) ?? true
+        else { return }
+        let value = ReadingWindow(frame: frame)
+        if value != previous {
+            window = value
+            refreshAnnotations()
+        }
     }
 
     func refreshChapter(at offset: UInt64, bookID: String) {

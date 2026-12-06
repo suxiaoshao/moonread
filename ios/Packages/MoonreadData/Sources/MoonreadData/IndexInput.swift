@@ -1,5 +1,6 @@
-import MoonreadCoreBindings
 import Foundation
+import MoonreadCoreBindings
+import MoonreadDataTypes
 
 /// Coordinated access and task cancellation stay with the caller. EOF means a
 /// zero-byte read, not a short read from a file provider.
@@ -21,7 +22,7 @@ enum IndexInput {
             let bytes = try read(1024 * 1024)
             let step = try advanceRawHash(previous: state, bytes: bytes, eof: bytes.isEmpty)
             if let hash = step.sha256 { return hash }
-            guard let next = step.next else { throw ReaderError.InvalidSettings }
+            guard let next = step.next else { throw DataError.invalidValue }
             state = next
         }
     }
@@ -43,9 +44,9 @@ public final class SourceIdentityProbe: @unchecked Sendable {
     public func cancel() { lock.withLock { cancelled = true } }
 
     private func checkedRead(_ file: FileHandle, maximum: Int) throws -> Data {
-        if lock.withLock({ cancelled }) { throw ReaderError.Paused }
+        if lock.withLock({ cancelled }) { throw DataError.paused }
         let bytes = try file.read(upToCount: maximum) ?? Data()
-        if lock.withLock({ cancelled }) { throw ReaderError.Paused }
+        if lock.withLock({ cancelled }) { throw DataError.paused }
         return bytes
     }
 
@@ -62,14 +63,16 @@ public final class SourceIdentityProbe: @unchecked Sendable {
             if policy == "auto" {
                 encoding = try IndexInput.encoding { try checkedRead(file, maximum: $0) }
                 try file.seek(toOffset: 0)
-            } else { encoding = policy }
+            } else {
+                encoding = policy
+            }
             var state = try beginTextImport(encoding: encoding, mode: .identity, publishedChunkCount: 0)
             while true {
                 let bytes = try checkedRead(file, maximum: 8192)
                 let output = try advanceTextImport(previous: state, bytes: bytes, eof: bytes.isEmpty, replay: [])
-                if lock.withLock({ cancelled }) { throw ReaderError.Paused }
+                if lock.withLock({ cancelled }) { throw DataError.paused }
                 if let result = output.identity { return result }
-                guard let next = output.next else { throw ReaderError.InvalidSettings }
+                guard let next = output.next else { throw DataError.invalidValue }
                 state = next
             }
         }

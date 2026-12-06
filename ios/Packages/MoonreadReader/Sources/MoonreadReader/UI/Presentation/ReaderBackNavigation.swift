@@ -1,6 +1,7 @@
 import MoonreadCoreBindings
-import UIKit
+import MoonreadDataTypes
 import SwiftUI
+import UIKit
 
 /// A navigation cancellation and a sheet dismissal can finish in either order.
 /// Keep the session intact, and only re-present after both have completed.
@@ -62,14 +63,18 @@ struct NavigationTransitionObserver: UIViewControllerRepresentable {
         controller.removed()
     }
     func updateUIViewController(_ controller: Controller, context: Context) {
-        controller.willLeave = willLeave; controller.completed = completed
+        controller.readerEvents = context.environment.launchEnvironment.readerEvents
+        controller.willLeave = willLeave
+        controller.completed = completed
         controller.visibilityChanged = visibilityChanged
-        controller.removed = removed; controller.becameCurrent = becameCurrent
+        controller.removed = removed
+        controller.becameCurrent = becameCurrent
         controller.expectedDepth = expectedDepth
         controller.setOpening(openingID, appeared: appeared)
     }
 
     final class Controller: UIViewController {
+        var readerEvents = false
         var willLeave: (Bool) -> Void = { _ in }
         var completed: (Bool, Bool) -> Void = { _, _ in }
         var removed: () -> Void = {}
@@ -99,64 +104,82 @@ struct NavigationTransitionObserver: UIViewControllerRepresentable {
                 let popped = index == nil && owner.isMovingFromParent && navigation.viewControllers.count == expectedDepth - 1
                 guard index == expectedDepth - 1 || popped else { return nil }
             }
-            observedNavigation = navigation; observedDestination = owner
+            observedNavigation = navigation
+            observedDestination = owner
             return owner
         }
         private func finishAppearance(_ id: UUID?, reason: String) {
             guard !initialAppearanceCompleted, let owner = destination,
-                  navigationController?.topViewController === owner else { return }
+                navigationController?.topViewController === owner
+            else { return }
             initialAppearanceCompleted = true
             if let id, openingID == id { appeared(id, reason) }
         }
         override func viewWillAppear(_ animated: Bool) {
             super.viewWillAppear(animated)
             guard !initialAppearanceCompleted, let transition = transitionCoordinator,
-                  let owner = destination, transition.viewController(forKey: .to) === owner else { return }
+                let owner = destination, transition.viewController(forKey: .to) === owner
+            else { return }
             let id = openingID
             ReaderOpenDiagnostics.mark(id, "pushStarted")
             transition.animate(alongsideTransition: nil) { [weak self, weak owner] context in
                 guard let self, !context.isCancelled, self.openingID == id, let owner,
-                      self.navigationController?.viewControllers.contains(where: { $0 === owner }) == true else { return }
+                    self.navigationController?.viewControllers.contains(where: { $0 === owner }) == true
+                else { return }
                 self.finishAppearance(id, reason: "coordinator")
             }
         }
         override func viewDidAppear(_ animated: Bool) {
-            super.viewDidAppear(animated); visible = true; visibilityChanged(true)
+            super.viewDidAppear(animated)
+            visible = true
+            visibilityChanged(true)
             finishAppearance(openingID, reason: "didAppear")
             if let owner = destination, let navigation = navigationController, navigation.topViewController === owner {
-                ReaderSceneDiagnostics.record("native.sourceAppeared", opening: openingID, fields: [
-                    "expectedDepth": expectedDepth ?? -1, "stackDepth": navigation.viewControllers.count])
+                ReaderSceneDiagnostics.record(
+                    "native.sourceAppeared", enabled: readerEvents, opening: openingID,
+                    fields: [
+                        "expectedDepth": expectedDepth ?? -1, "stackDepth": navigation.viewControllers.count,
+                    ])
                 becameCurrent()
             }
         }
         override func viewDidDisappear(_ animated: Bool) {
-            super.viewDidDisappear(animated); visible = false; visibilityChanged(false)
+            super.viewDidDisappear(animated)
+            visible = false
+            visibilityChanged(false)
             // Unanimated source suffix removal has no transition coordinator.
             // A covered page still belongs to its stack and must not release.
             if !tracking, let navigation = observedNavigation, let owner = observedDestination,
-               !navigation.viewControllers.contains(where: { $0 === owner }) {
+                !navigation.viewControllers.contains(where: { $0 === owner })
+            {
                 completed(true, false)
             }
         }
         private var tracking = false
         override func loadView() {
-            view = UIView(); view.isUserInteractionEnabled = false
+            view = UIView()
+            view.isUserInteractionEnabled = false
         }
         override func viewWillDisappear(_ animated: Bool) {
             super.viewWillDisappear(animated)
             guard !tracking, let navigation = navigationController,
-                  let transition = transitionCoordinator,
-                  let source = transition.viewController(forKey: .from) else { return }
+                let transition = transitionCoordinator,
+                let source = transition.viewController(forKey: .from)
+            else { return }
             var ancestor: UIViewController? = self
             while let value = ancestor, value !== source { ancestor = value.parent }
             // During interactive pop SwiftUI has already removed the owner from
             // viewControllers, while isMovingFromParent may still be false.
             // Match the destination we observed on appearance, not a new depth lookup.
             guard ancestor === source, source.parent === navigation,
-                  observedDestination === source else { return }
+                observedDestination === source
+            else { return }
             let popping = source.isMovingFromParent || !navigation.viewControllers.contains(source)
-            ReaderSceneDiagnostics.record("native.navigationWillDisappear", opening: openingID, fields: [
-                "popping": popping, "expectedDepth": expectedDepth ?? -1, "stackDepth": navigation.viewControllers.count])
+            ReaderSceneDiagnostics.record(
+                "native.navigationWillDisappear", enabled: readerEvents, opening: openingID,
+                fields: [
+                    "popping": popping, "expectedDepth": expectedDepth ?? -1, "stackDepth": navigation.viewControllers.count,
+                ])
             tracking = true
             willLeave(popping)
             let finished = completed
@@ -224,12 +247,16 @@ final class ReaderBackNavigation: NSObject, UIGestureRecognizerDelegate {
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard canBegin(), let owner, let navigation = owner.navigationController,
-              navigation.viewControllers.count > 1, navigation.transitionCoordinator == nil else { return false }
+            navigation.viewControllers.count > 1, navigation.transitionCoordinator == nil
+        else { return false }
         var destination = owner
         while let parent = destination.parent, parent !== navigation { destination = parent }
         guard destination === navigation.topViewController else { return false }
         if #available(iOS 26, *), gestureRecognizer === navigation.interactiveContentPopGestureRecognizer,
-           !allowsContentGesture() { return false }
+            !allowsContentGesture()
+        {
+            return false
+        }
         // Show this reader's own bar before UIKit captures the shared-bar transition.
         // Flush public layout only; SwiftUI still owns bar visibility and styling.
         prepareInteractivePop()
@@ -249,8 +276,10 @@ final class ReaderBackNavigation: NSObject, UIGestureRecognizerDelegate {
         return true
     }
 
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
-                           shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
         // Reject vertical movement before allowing the text view to scroll, and
         // keep a horizontal back gesture from also moving the reading position.
         otherGestureRecognizer === readingPan?()
@@ -258,9 +287,10 @@ final class ReaderBackNavigation: NSObject, UIGestureRecognizerDelegate {
 
 }
 
-
 /// Observe source transitions without exposing the UIKit observer controller.
-@MainActor public func readerNavigationObserver(willLeave: @escaping (Bool) -> Void,
-                                     completed: @escaping (Bool, Bool) -> Void) -> some View {
+@MainActor public func readerNavigationObserver(
+    willLeave: @escaping (Bool) -> Void,
+    completed: @escaping (Bool, Bool) -> Void
+) -> some View {
     NavigationTransitionObserver(willLeave: willLeave, completed: completed)
 }

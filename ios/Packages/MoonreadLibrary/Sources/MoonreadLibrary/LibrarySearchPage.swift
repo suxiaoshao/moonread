@@ -1,6 +1,6 @@
-import MoonreadDataTypes
 import MoonreadCoreBindings
 import MoonreadData
+import MoonreadDataTypes
 import MoonreadDesign
 import MoonreadSearchText
 import SwiftUI
@@ -86,7 +86,8 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
         filterCount: @escaping (BookSearchConfiguration) async throws -> Int,
         openAuthor: @escaping (AuthorCredit) -> Void, openConversation: @escaping (AIConversationSearchHit) -> Void,
         openSavedFilter: @escaping (UUID) -> Void,
-        @ViewBuilder collection: @escaping ([LibraryCollectionSection], [String: LibraryQueryRules.SearchMatch], @escaping () -> Void) -> Collection,
+        @ViewBuilder collection:
+            @escaping ([LibraryCollectionSection], [String: LibraryQueryRules.SearchMatch], @escaping () -> Void) -> Collection,
         @ViewBuilder filterEditor: @escaping (BookSearchDraft) -> FilterEditor
     ) {
         self.search = search
@@ -130,7 +131,8 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
 
     private var matchedAuthors: [AuthorCredit] {
         guard let completedKey, !completedKey.term.isEmpty,
-              !completedKey.virtualShelf, !completedKey.configuration.booksOnly else { return [] }
+            !completedKey.virtualShelf, !completedKey.configuration.booksOnly
+        else { return [] }
         return AuthorCredit.matches(in: entries, sources: results.matches)
     }
 
@@ -150,8 +152,9 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
         .accessibilityIdentifier("searchAuthor")
     }
     private var key: SearchKey {
-        SearchKey(term: search.term, configuration: search.configuration, virtualShelf: virtualShelf, revision: results.authorityRevision,
-                  retry: retry, aiAvailable: aiAvailable)
+        SearchKey(
+            term: search.term, configuration: search.configuration, virtualShelf: virtualShelf, revision: results.authorityRevision,
+            retry: retry, aiAvailable: aiAvailable)
     }
     private var showsSaveActions: Bool {
         search.configuration.booksOnly && (virtualShelf || allowsSaving)
@@ -161,53 +164,57 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
     private var resultNotices: [LibraryCollectionSection.Row] {
         var rows: [LibraryCollectionSection.Row] = []
         if let completedKey, completedKey != key, !entries.isEmpty || !conversations.isEmpty {
-            rows.append(.init("previous") {
-                VStack(alignment: .leading, spacing: LayoutTokens.compact) {
-                    Text("以下仍是上次条件的结果").font(.subheadline.weight(.semibold))
-                    if !completedKey.term.isEmpty { Text(completedKey.term).font(.subheadline) }
-                    if completedKey.configuration.booksOnly {
-                        Text(completedKey.configuration.root.expression(shelfTitle: shelfTitle))
-                            .fixedSize(horizontal: false, vertical: true)
-                        if !completedKey.configuration.sorts.isEmpty {
-                            let order = completedKey.configuration.sortDescription(hasTerm: !completedKey.term.isEmpty)
-                            Text("排序 · \(order)").font(.footnote)
+            rows.append(
+                .init("previous") {
+                    VStack(alignment: .leading, spacing: LayoutTokens.compact) {
+                        Text("以下仍是上次条件的结果").font(.subheadline.weight(.semibold))
+                        if !completedKey.term.isEmpty { Text(completedKey.term).font(.subheadline) }
+                        if completedKey.configuration.booksOnly {
+                            Text(completedKey.configuration.root.expression(shelfTitle: shelfTitle))
+                                .fixedSize(horizontal: false, vertical: true)
+                            if !completedKey.configuration.sorts.isEmpty {
+                                let order = completedKey.configuration.sortDescription(hasTerm: !completedKey.term.isEmpty)
+                                Text("排序 · \(order)").font(.footnote)
+                            }
                         }
                     }
-                }
-            })
+                })
         }
         if results.unknownCount > 0 && completedKey == key {
-            rows.append(.init("unknown") {
-                Text("有 \(results.unknownCount) 本因身份或相关数据尚未确定，未参与当前条件的结果。")
-                    .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
-            })
+            rows.append(
+                .init("unknown") {
+                    Text("有 \(results.unknownCount) 本因身份或相关数据尚未确定，未参与当前条件的结果。")
+                        .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
+                })
         }
         if !books.isEmpty || !folders.isEmpty || (aiAvailable && !conversations.isEmpty), let error {
-            rows.append(.init("retry") {
-                VStack(alignment: .leading, spacing: LayoutTokens.compact) {
-                    Label(error, systemImage: "exclamationmark.circle").foregroundStyle(Color(uiColor: theme.destructive))
-                    Button("重试") { retry += 1 }.accessibilityIdentifier("searchRetry")
-                }.font(.subheadline)
-            })
+            rows.append(
+                .init("retry") {
+                    VStack(alignment: .leading, spacing: LayoutTokens.compact) {
+                        Label(error, systemImage: "exclamationmark.circle").foregroundStyle(Color(uiColor: theme.destructive))
+                        Button("重试") { retry += 1 }.accessibilityIdentifier("searchRetry")
+                    }.font(.subheadline)
+                })
         }
         if booksOnly, books.isEmpty, folders.isEmpty, conversations.isEmpty, error != nil || completedKey == key {
-            rows.append(.init("empty") {
-                VStack(alignment: .leading, spacing: LayoutTokens.control) {
-                    if let error {
-                        Label("搜索暂时失败", systemImage: "exclamationmark.magnifyingglass").font(.headline)
-                        Text(error).foregroundStyle(Color(uiColor: theme.destructive))
-                        Button("重试") { retry += 1 }.accessibilityIdentifier("searchRetry")
-                    } else {
-                        Label("没有匹配的小说或项目", systemImage: "magnifyingglass").font(.headline)
-                        (virtualShelf ? Text("试试编辑筛选条件。") : Text("试试其他文字，或编辑筛选条件。"))
-                            .foregroundStyle(Color(uiColor: theme.secondary))
-                        Button("编辑筛选") { openEditor() }
-                        if search.configuration.booksOnly {
-                            Button("清除筛选与排序（保留文字）") { search.configuration = BookSearchConfiguration() }
+            rows.append(
+                .init("empty") {
+                    VStack(alignment: .leading, spacing: LayoutTokens.control) {
+                        if let error {
+                            Label("搜索暂时失败", systemImage: "exclamationmark.magnifyingglass").font(.headline)
+                            Text(error).foregroundStyle(Color(uiColor: theme.destructive))
+                            Button("重试") { retry += 1 }.accessibilityIdentifier("searchRetry")
+                        } else {
+                            Label("没有匹配的小说或项目", systemImage: "magnifyingglass").font(.headline)
+                            (virtualShelf ? Text("试试编辑筛选条件。") : Text("试试其他文字，或编辑筛选条件。"))
+                                .foregroundStyle(Color(uiColor: theme.secondary))
+                            Button("编辑筛选") { openEditor() }
+                            if search.configuration.booksOnly {
+                                Button("清除筛选与排序（保留文字）") { search.configuration = BookSearchConfiguration() }
+                            }
                         }
-                    }
-                }.buttonStyle(.borderless).padding(.vertical, LayoutTokens.compact)
-            })
+                    }.buttonStyle(.borderless).padding(.vertical, LayoutTokens.compact)
+                })
         }
         return rows
     }
@@ -244,42 +251,57 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
         guard hasCriteria else { return [] }
         var sections: [LibraryCollectionSection] = []
         let notices = resultNotices
-        let countHeader = showsSaveActions ? nil : matchingBookCount.map {
-            LibraryCollectionSection.Header.title($0, accessibilityID: "structuredSearchCount")
-        }
+        let countHeader =
+            showsSaveActions
+            ? nil
+            : matchingBookCount.map {
+                LibraryCollectionSection.Header.title($0, accessibilityID: "structuredSearchCount")
+            }
         let emptyCount = books.isEmpty ? countHeader : nil
         if !notices.isEmpty || emptyCount != nil {
             sections.append(.init(id: .searchSummary, content: .rows(notices), header: emptyCount))
         }
         if showsSaveActions {
-            sections.insert(.init(id: .searchResultHeader, content: .rows([.init("header") { resultHeader }])),
-                            at: books.isEmpty ? 0 : sections.count)
+            sections.insert(
+                .init(id: .searchResultHeader, content: .rows([.init("header") { resultHeader }])),
+                at: books.isEmpty ? 0 : sections.count)
         }
 
         let authors = matchedAuthors
         if let first = authors.first {
-            sections.append(.init(id: .searchAuthors, content: .rows([.init("authors") {
-                if authors.count == 1 {
-                    authorLink(first)
-                } else {
-                    DisclosureGroup(isExpanded: $authorsExpanded) {
-                        ForEach(authors) { authorLink($0) }
-                    } label: {
-                        Text("匹配的作者 · \(authors.count)")
-                    }.accessibilityIdentifier("searchAuthorMatches")
-                }
-            }]), header: authors.count == 1 ? .title(String(localized: "作者")) : nil))
+            sections.append(
+                .init(
+                    id: .searchAuthors,
+                    content: .rows([
+                        .init("authors") {
+                            if authors.count == 1 {
+                                authorLink(first)
+                            } else {
+                                DisclosureGroup(isExpanded: $authorsExpanded) {
+                                    ForEach(authors) { authorLink($0) }
+                                } label: {
+                                    Text("匹配的作者 · \(authors.count)")
+                                }.accessibilityIdentifier("searchAuthorMatches")
+                            }
+                        }
+                    ]), header: authors.count == 1 ? .title(String(localized: "作者")) : nil))
         }
         if !books.isEmpty {
             let heading: LibraryCollectionSection.Header?
-            if booksOnly { heading = countHeader }
-            else if groupCount > 1 { heading = sectionHeading("书籍", count: books.count) }
-            else { heading = authors.isEmpty ? nil : .title(String(localized: "书籍")) }
+            if booksOnly {
+                heading = countHeader
+            } else if groupCount > 1 {
+                heading = sectionHeading("书籍", count: books.count)
+            } else {
+                heading = authors.isEmpty ? nil : .title(String(localized: "书籍"))
+            }
             sections.append(.init(id: .searchBooks, content: .files(books, .results), header: heading))
         }
         if !folders.isEmpty {
-            sections.append(.init(id: .searchFolders, content: .files(folders, .folderHits),
-                                  header: sectionHeading("文件夹", count: folders.count)))
+            sections.append(
+                .init(
+                    id: .searchFolders, content: .files(folders, .folderHits),
+                    header: sectionHeading("文件夹", count: folders.count)))
         }
         if aiAvailable, !conversations.isEmpty {
             let term = completedKey?.term ?? ""
@@ -298,60 +320,71 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
                         .accessibilityIdentifier("searchConversation-\(hit.id)")
                 }
             }
-            sections.append(.init(id: .searchConversations, content: .rows(rows),
-                                  header: sectionHeading("对话", count: conversations.count)))
+            sections.append(
+                .init(
+                    id: .searchConversations, content: .rows(rows),
+                    header: sectionHeading("对话", count: conversations.count)))
         }
         return sections
     }
 
     public var body: some View {
         collection(resultSections, results.matches, dismissKeyboard)
-        .themedPage()
-        .navigationTitle(savedFilter.map { Text($0.name) } ?? Text("搜索")).navigationBarTitleDisplayMode(.inline)
-        .modifier(LibraryFileActivity(active: processingFiles))
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                LibraryDisplayMenu(selection: $layout)
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("筛选与排序", systemImage: "line.3.horizontal.decrease") { openEditor() }
-                    .accessibilityIdentifier("searchFilters")
-            }
-        }
-        .sheet(item: $sheet, onDismiss: openCreatedFilter) { item in
-            switch item {
-            case .filters(let draft):
-                filterEditor(draft)
-            case .name(let request):
-                SavedFilterNameSheet(request: request, filters: savedFilters, shelfTitle: shelfTitle, count: filterCount) { createdFilter = $0 }
-            }
-        }
-        .onChange(of: savedFilters.revision) { _, _ in
-            if case .name = sheet { sheet = nil }
-            createdFilter = nil
-        }
-        .overlay {
-            if !hasCriteria {
-                ContentUnavailableView("找一本想读的书", systemImage: "magnifyingglass", description: Text("输入书名，或设置筛选条件"))
-            }
-            if hasCriteria && !booksOnly && books.isEmpty && folders.isEmpty && (!aiAvailable || conversations.isEmpty) {
-                if let error {
-                    ContentUnavailableView {
-                        Label("搜索暂时失败", systemImage: "exclamationmark.magnifyingglass")
-                    } description: { Text(error).foregroundStyle(Color(uiColor: theme.secondary)) } actions: {
-                        Button("重试") { retry += 1 }.buttonStyle(ThemedProminentButtonStyle()).accessibilityIdentifier("searchRetry")
-                    }
-                } else if completedKey == key {
-                    ContentUnavailableView {
-                        Label("没有匹配的小说或项目", systemImage: "magnifyingglass")
-                    } description: { Text("试试其他文字，或编辑筛选条件。") }
+            .themedPage()
+            .navigationTitle(savedFilter.map { Text($0.name) } ?? Text("搜索")).navigationBarTitleDisplayMode(.inline)
+            .modifier(LibraryFileActivity(active: processingFiles))
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    LibraryDisplayMenu(selection: $layout)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("筛选与排序", systemImage: "line.3.horizontal.decrease") { openEditor() }
+                        .accessibilityIdentifier("searchFilters")
                 }
             }
-        }
-        .modifier(PageLoadingOverlay(request: hasCriteria ? loading.request : nil,
-                                     hasContent: booksOnly || !entries.isEmpty || !conversations.isEmpty, label: "正在搜索"))
-        .task(id: key) { await run(key) }
-        .simultaneousGesture(TapGesture().onEnded { dismissKeyboard() })
+            .sheet(item: $sheet, onDismiss: openCreatedFilter) { item in
+                switch item {
+                case .filters(let draft):
+                    filterEditor(draft)
+                case .name(let request):
+                    SavedFilterNameSheet(request: request, filters: savedFilters, shelfTitle: shelfTitle, count: filterCount) {
+                        createdFilter = $0
+                    }
+                }
+            }
+            .onChange(of: savedFilters.revision) { _, _ in
+                if case .name = sheet { sheet = nil }
+                createdFilter = nil
+            }
+            .overlay {
+                if !hasCriteria {
+                    ContentUnavailableView("找一本想读的书", systemImage: "magnifyingglass", description: Text("输入书名，或设置筛选条件"))
+                }
+                if hasCriteria && !booksOnly && books.isEmpty && folders.isEmpty && (!aiAvailable || conversations.isEmpty) {
+                    if let error {
+                        ContentUnavailableView {
+                            Label("搜索暂时失败", systemImage: "exclamationmark.magnifyingglass")
+                        } description: {
+                            Text(error).foregroundStyle(Color(uiColor: theme.secondary))
+                        } actions: {
+                            Button("重试") { retry += 1 }.buttonStyle(ThemedProminentButtonStyle()).accessibilityIdentifier("searchRetry")
+                        }
+                    } else if completedKey == key {
+                        ContentUnavailableView {
+                            Label("没有匹配的小说或项目", systemImage: "magnifyingglass")
+                        } description: {
+                            Text("试试其他文字，或编辑筛选条件。")
+                        }
+                    }
+                }
+            }
+            .modifier(
+                PageLoadingOverlay(
+                    request: hasCriteria ? loading.request : nil,
+                    hasContent: booksOnly || !entries.isEmpty || !conversations.isEmpty, label: "正在搜索")
+            )
+            .task(id: key) { await run(key) }
+            .simultaneousGesture(TapGesture().onEnded { dismissKeyboard() })
     }
     private var saveActions: some View {
         Group {
@@ -446,7 +479,8 @@ private struct AIConversationSearchRow: View {
 public func libraryMatchHighlight(_ value: String, range: Range<String.Index>?, theme: ThemeSurface) -> AttributedString {
     var text = AttributedString(value)
     if let range, let lower = AttributedString.Index(range.lowerBound, within: text),
-       let upper = AttributedString.Index(range.upperBound, within: text), lower < upper {
+        let upper = AttributedString.Index(range.upperBound, within: text), lower < upper
+    {
         text[lower..<upper].backgroundColor = Color(uiColor: theme.search)
         text[lower..<upper].foregroundColor = Color(uiColor: theme.accent)
     }

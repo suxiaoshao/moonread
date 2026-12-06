@@ -1,8 +1,8 @@
-import MoonreadReader
+import Foundation
+import MoonreadCoreBindings
 import MoonreadData
 import MoonreadDataTypes
-import MoonreadCoreBindings
-import Foundation
+import MoonreadReader
 import Observation
 import SwiftUI
 
@@ -16,21 +16,28 @@ enum SystemReadingRequest: Hashable, Sendable {
 
     init(url: URL) throws {
         guard url.absoluteString.utf8.count <= 8192,
-              let c = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              c.scheme == SystemReadingLink.scheme, c.host == SystemReadingLink.host, c.user == nil, c.password == nil,
-              c.port == nil, c.fragment == nil else { throw ReaderError.InvalidSettings }
+            let c = URLComponents(url: url, resolvingAgainstBaseURL: false),
+            c.scheme == SystemReadingLink.scheme, c.host == SystemReadingLink.host, c.user == nil, c.password == nil,
+            c.port == nil, c.fragment == nil
+        else { throw ReaderError.InvalidSettings }
         if c.percentEncodedPath == "/search" {
             let items = c.queryItems ?? []
             guard items.count <= 1, items.allSatisfy({ $0.name == "query" && $0.value != nil }),
-                  (items.first?.value?.utf8.count ?? 0) <= 1024 else { throw ReaderError.InvalidSettings }
-            self = .searchBooks(items.first?.value ?? ""); return
+                (items.first?.value?.utf8.count ?? 0) <= 1024
+            else { throw ReaderError.InvalidSettings }
+            self = .searchBooks(items.first?.value ?? "")
+            return
         }
         guard c.query == nil, url.absoluteString.utf8.count <= 256 else { throw ReaderError.InvalidSettings }
-        if c.percentEncodedPath == "/library" { self = .showLibrary }
-        else if c.percentEncodedPath == "/recent" { self = .showRecent }
-        else if c.percentEncodedPath == "/continue" { self = .continueReading }
-        else if c.percentEncodedPath == "/statistics" { self = .showStatistics }
-        else {
+        if c.percentEncodedPath == "/library" {
+            self = .showLibrary
+        } else if c.percentEncodedPath == "/recent" {
+            self = .showRecent
+        } else if c.percentEncodedPath == "/continue" {
+            self = .continueReading
+        } else if c.percentEncodedPath == "/statistics" {
+            self = .showStatistics
+        } else {
             let prefix = SystemReadingLink.bookPathPrefix
             guard c.percentEncodedPath.hasPrefix(prefix) else { throw ReaderError.InvalidSettings }
             self = .openBook(try SystemReadingBookID(sha: String(c.percentEncodedPath.dropFirst(prefix.count))))
@@ -106,25 +113,43 @@ final class SystemReadingRouter: ReaderSystemConfirmation {
             if let context = handoff.context { handoff = .awaitingConfirmation(context, title: title) }
             return false
         }
-        library.sheet = nil; library.filePickerPresented = false; library.indexPrompt = nil
+        library.sheet = nil
+        library.filePickerPresented = false
+        library.indexPrompt = nil
         return true
     }
     func answerConfirmation(discard: Bool, expectedID: UUID? = nil) {
         guard case .awaitingConfirmation(let context, _) = handoff,
-              expectedID == nil || expectedID == context.token else { return }
+            expectedID == nil || expectedID == context.token
+        else { return }
         if discard {
             handoff = .resolving(context)
             discardEdits?()
             resume()
         } else {
             handoff = .idle(UUID())
-            task?.cancel(); task = nil; resumeAfterCurrent = false
+            task?.cancel()
+            task = nil
+            resumeAfterCurrent = false
         }
     }
-    init(library: LibraryModel, service: AppDataService) { self.library = library; self.service = service }
-    func register(_ session: ReaderSession, navigationID: UUID?) { reader = session; readerNavigationID = navigationID }
+    init(library: LibraryModel, service: AppDataService) {
+        self.library = library
+        self.service = service
+    }
+    func register(_ session: ReaderSession, navigationID: UUID?) {
+        reader = session
+        readerNavigationID = navigationID
+    }
     func unregister(_ session: ReaderSession) {
-        if reader === session { reader = nil; readerNavigationID = nil; savingEdits = nil; hasUnsavedEdits = nil; hasEditor = nil; discardEdits = nil }
+        if reader === session {
+            reader = nil
+            readerNavigationID = nil
+            savingEdits = nil
+            hasUnsavedEdits = nil
+            hasEditor = nil
+            discardEdits = nil
+        }
     }
     private func finishReader(in library: LibraryModel) async {
         guard let session = reader else { return }
@@ -137,7 +162,10 @@ final class SystemReadingRouter: ReaderSystemConfirmation {
     func prepareForUserScopeChange() async throws {
         changingUserScope = true
         let oldTask = task
-        handoff = .idle(UUID()); task = nil; resumeAfterCurrent = false; requestError = nil
+        handoff = .idle(UUID())
+        task = nil
+        resumeAfterCurrent = false
+        requestError = nil
         oldTask?.cancel()
         await oldTask?.value
         try Task.checkCancellation()
@@ -150,39 +178,70 @@ final class SystemReadingRouter: ReaderSystemConfirmation {
         handoff = .opening(context)
         return true
     }
-    private func publishEntry(_ entry: LibraryEntry, expectedSHA: String?, in library: LibraryModel) {
-        library.shell.selectedTab = .library
-        library.shell.libraryPath = Array(library.shell.libraryPath.prefix { !$0.isReader })
-        library.open(entry, expectedContentSHA: expectedSHA)
-    }
-    private func openEntry(_ entry: LibraryEntry, expectedSHA: String?,
-                           in library: LibraryModel, context: RequestContext) async -> Bool {
+    private func openEntry(
+        _ entry: LibraryEntry, expectedSHA: String?,
+        in library: LibraryModel, context: RequestContext
+    ) async throws -> Bool {
         guard sceneActive, requestID == context.token, !Task.isCancelled else { return false }
         if expectedSHA == nil, let id = entry.bookId, reader?.isLeaving == false, reader?.readingID == id { return true }
         guard beginOpening(entry, in: library, context: context) else { return false }
+        let originTab = library.shell.selectedTab, originPath = library.shell.path
+        let prepared: Result<ReadingLease?, any Error>
+        if let expectedSHA {
+            do {
+                prepared = .success(try await service.reader.prepareContinuation(entry.source, expectedSHA: expectedSHA))
+            } catch {
+                prepared = .failure(error)
+            }
+        } else {
+            prepared = .success(nil)
+        }
+        guard sceneActive, requestID == context.token, !Task.isCancelled else { return false }
+        guard library.shell.selectedTab == originTab, library.shell.path == originPath else {
+            handoff = .idle(context.token)
+            return false
+        }
+        let lease = try prepared.get()
+        // The current reader can acquire a draft while the other book is being prepared.
+        guard expectedSHA == nil || admit(title: entry.title, library: library) else { return false }
         await finishReader(in: library)
         guard sceneActive, requestID == context.token, !Task.isCancelled else { return false }
-        publishEntry(entry, expectedSHA: expectedSHA, in: library)
+        library.shell.selectedTab = .library
+        library.shell.libraryPath = Array(library.shell.libraryPath.prefix { !$0.isReader })
+        library.publishReader(entry, expectedSHA: expectedSHA, lease: lease)
         return true
     }
     func submit(_ request: SystemReadingRequest) {
+        if let library {
+            library.cancelRecentOpening()
+            library.coldLaunchReading.cancel(in: library)
+        }
         guard !changingUserScope, pending != request else { return }
         requestError = nil
         handoff = .resolving(.init(request: request))
-        task?.cancel(); task = nil; resumeAfterCurrent = false
+        task?.cancel()
+        task = nil
+        resumeAfterCurrent = false
         resume()
     }
     func cancelForLibraryOpen() -> Bool {
         guard !changingUserScope else { return false }
-        handoff = .idle(UUID()); task?.cancel(); task = nil
-        resumeAfterCurrent = false; requestError = nil
+        handoff = .idle(UUID())
+        task?.cancel()
+        task = nil
+        resumeAfterCurrent = false
+        requestError = nil
         return true
     }
     func resume() {
         guard !changingUserScope else { return }
-        guard task == nil else { resumeAfterCurrent = true; return }
+        guard task == nil else {
+            resumeAfterCurrent = true
+            return
+        }
         guard confirmationTitle == nil, let context = handoff.context, let library, library.initialized,
-              sceneActive, Onboarding.shared.completed else { return }
+            sceneActive, Onboarding.shared.completed
+        else { return }
         let current = context.token
         handoff = .resolving(context)
         task = Task { [weak self] in
@@ -190,7 +249,10 @@ final class SystemReadingRouter: ReaderSystemConfirmation {
             defer {
                 if requestID == current {
                     task = nil
-                    if resumeAfterCurrent { resumeAfterCurrent = false; resume() }
+                    if resumeAfterCurrent {
+                        resumeAfterCurrent = false
+                        resume()
+                    }
                 }
             }
             do {
@@ -205,42 +267,61 @@ final class SystemReadingRouter: ReaderSystemConfirmation {
                     await finishReader(in: library)
                     guard sceneActive, requestID == current, !Task.isCancelled else { return }
                     switch request {
-                    case .showStatistics: library.shell.selectedTab = .statistics; library.shell.statisticsPath = []
-                    case .showRecent: library.shell.selectedTab = .library; library.shell.libraryPath = [.recent]
+                    case .showStatistics:
+                        library.shell.selectedTab = .statistics
+                        library.shell.statisticsPath = []
+                    case .showRecent:
+                        library.shell.selectedTab = .library
+                        library.shell.libraryPath = [.recent]
                     case .showLibrary:
-                        library.shell.selectedTab = .library; library.shell.libraryPath = [.folder(LibraryLocation(shelfID: "builtin"))]
+                        library.shell.selectedTab = .library
+                        library.shell.libraryPath = [.folder(LibraryLocation(shelfID: "builtin"))]
                     case .searchBooks(let query):
-                        library.shell.search.query = query; library.shell.search.configuration = BookSearchConfiguration(); library.shell.searchPath = []
-                        library.shell.selectedTab = .search; library.shell.setSearchPresented(true)
+                        library.shell.search.query = query
+                        library.shell.search.configuration = BookSearchConfiguration()
+                        library.shell.searchPath = []
+                        library.shell.selectedTab = .search
+                        library.shell.setSearchPresented(true)
                     default: break
                     }
                     handoff = .idle(current)
                     return
                 case .continueReading:
-                    guard let entry = try await service.recentLibrary(1).first else { throw SystemReadingRouteError.noRecent }
+                    guard let entry = try await service.scopedReads.recentLibrary(1).first else { throw SystemReadingRouteError.noRecent }
                     guard sceneActive, requestID == current, !Task.isCancelled else { return }
                     guard let formal = try entry.systemReadingIdentity else {
-                        if await openEntry(entry, expectedSHA: nil, in: library, context: context) { handoff = .idle(current) }
+                        if try await openEntry(entry, expectedSHA: nil, in: library, context: context) { handoff = .idle(current) }
                         return
                     }
-                    id = formal; automatic = false
-                case .openBook(let value): id = value; automatic = false
-                case .openSearchBook(let value): id = value; automatic = true
+                    id = formal
+                    automatic = false
+                case .openBook(let value):
+                    id = value
+                    automatic = false
+                case .openSearchBook(let value):
+                    id = value
+                    automatic = true
                 }
-                if !automatic, reader?.isLeaving == false, reader?.book?.readingKey.formalSHA256 == id.sha { handoff = .idle(current); return }
-                let entry = try await service.resolveSystemReadingBook(id, automatic: automatic)
+                if !automatic, reader?.isLeaving == false, reader?.book?.readingKey.formalSHA256 == id.sha {
+                    handoff = .idle(current)
+                    return
+                }
+                let entry = try await service.publication.resolveSystemReadingBook(id, automatic: automatic)
                 guard sceneActive, requestID == current, !Task.isCancelled else { return }
                 if reader?.isLeaving == false, reader?.book?.readingKey.formalSHA256 == id.sha || reader?.expectedContentSHA == id.sha {
-                    handoff = .idle(current); return // Never reset an already displayed session to an older saved position.
+                    handoff = .idle(current)
+                    return  // Never reset an already displayed session to an older saved position.
                 }
-                if await openEntry(entry, expectedSHA: id.sha, in: library, context: context) { handoff = .idle(current) }
-            } catch is CancellationError { }
-            catch {
+                if try await openEntry(entry, expectedSHA: id.sha, in: library, context: context) { handoff = .idle(current) }
+            } catch is CancellationError {} catch {
                 guard sceneActive, requestID == current, !Task.isCancelled else { return }
                 // Resolution errors must never leave the current reader/editor.
                 handoff = .idle(current)
-                if reader == nil { library.error = ReaderMessages.error(error) }
-                else { requestError = ReaderMessages.error(error) }
+                if reader == nil {
+                    library.error = ReaderMessages.openingError(error)
+                } else {
+                    requestError = ReaderMessages.openingError(error)
+                }
             }
         }
     }

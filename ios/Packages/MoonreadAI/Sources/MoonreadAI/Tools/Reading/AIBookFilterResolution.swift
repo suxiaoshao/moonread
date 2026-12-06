@@ -20,8 +20,9 @@ public extension AIBookFilterInput {
             case .status:
                 let statuses = values.compactMap(BookSearchStatus.init(rawValue:))
                 guard statuses.count == values.count else {
-                    throw AIToolError("invalid_argument", field: "nodes[\(index)].values",
-                                      message: "Use unread, reading, finished or paused for status.")
+                    throw AIToolError(
+                        "invalid_argument", field: "nodes[\(index)].values",
+                        message: "Use unread, reading, finished or paused for status.")
                 }
                 kind = .rule(.status(statuses))
             case .tag:
@@ -36,7 +37,12 @@ public extension AIBookFilterInput {
             return .init(excluded: node.excluded ?? false, kind: kind)
         }
         let order = sorts.map { sort in
-            let field: BookSearchSortField = switch sort.field { case .recent: .recent; case .name: .name; case .author: .author }
+            let field: BookSearchSortField =
+                switch sort.field {
+                case .recent: .recent
+                case .name: .name
+                case .author: .author
+                }
             return BookSearchSort(field: field, descending: sort.descending)
         }
         let result = try BookSearchConfiguration(root: nodes.isEmpty ? BookSearchNode() : build(0), sorts: order)

@@ -12,8 +12,11 @@ public struct AIProviderIcon: View {
     private var asset: String? { providerID.flatMap { AIProviderBrand.asset(providerID: $0) } }
     public var body: some View {
         Group {
-            if let asset { Image(asset, bundle: .module).resizable().scaledToFit() }
-            else { Image(systemName: "sparkles").resizable().scaledToFit() }
+            if let asset {
+                Image(asset, bundle: .module).resizable().scaledToFit()
+            } else {
+                Image(systemName: "sparkles").resizable().scaledToFit()
+            }
         }.foregroundStyle(Color(uiColor: accent)).frame(width: 22, height: 22).accessibilityHidden(true)
     }
 }

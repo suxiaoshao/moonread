@@ -1,8 +1,24 @@
-import MoonreadDesign
-import MoonreadDataTypes
 import MoonreadCoreBindings
+import MoonreadDataTypes
+import MoonreadDesign
 import SwiftUI
 import UIKit
+
+struct ReaderPreparationActions: Equatable {
+    enum Retry: Equatable { case open, resume, reopen }
+
+    let retry: Retry
+    let offersEncoding: Bool
+
+    init(failure: (any Error)?, hasReading: Bool, sourceAvailable: Bool) {
+        let cause = failure.flatMap { ReaderError(bridging: $0) }
+        retry = !hasReading ? .open : (cause == .SourceChanged ? .reopen : .resume)
+        switch cause {
+        case .Decode, .BinaryContent: offersEncoding = hasReading && sourceAvailable
+        default: offersEncoding = false
+        }
+    }
+}
 
 struct ReaderPreparationContent: View {
     let session: ReaderSession
@@ -20,12 +36,22 @@ struct ReaderPreparationContent: View {
         guard let state = session.snapshot, state.byteProgress.total > 0 else { return nil }
         return min(1, Double(state.byteProgress.read) / Double(state.byteProgress.total))
     }
+    private var failureMessage: String? {
+        session.preparationFailure.map { ReaderMessages.openingError($0) } ?? session.error
+    }
+    private var recovery: ReaderPreparationActions {
+        ReaderPreparationActions(
+            failure: session.preparationFailure, hasReading: session.readingID != nil, sourceAvailable: session.decodingPolicy != nil)
+    }
 
     private var preparationView: some View {
-        ReaderTitlePage(title: session.book?.title ?? route.title, information: information, contentSHA256: session.book?.readingKey.formalSHA256, renderCover: renderCover)
-            .overlay(alignment: .bottom) {
-                VStack(spacing: 12) {
-                if session.preparing && session.error == nil {
+        ReaderTitlePage(
+            title: session.book?.title ?? route.title, information: information, contentSHA256: session.book?.readingKey.formalSHA256,
+            renderCover: renderCover
+        )
+        .overlay(alignment: .bottom) {
+            VStack(spacing: 12) {
+                if session.preparing && failureMessage == nil {
                     if session.opening.showsProgress {
                         HStack(spacing: 12) {
                             LoadingActivity(size: 24, fraction: preparationFraction, delay: .zero)
@@ -36,25 +62,18 @@ struct ReaderPreparationContent: View {
                 } else {
                     Text(session.snapshot?.preparation.isPaused == true ? String(localized: "准备已暂停") : String(localized: "暂时无法准备正文"))
                         .font(.headline)
-                    if let error = session.snapshot?.preparation.failure.map { ReaderMessages.error($0) } ?? session.error {
+                    if let error = failureMessage {
                         Text(error).font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary))
                             .multilineTextAlignment(.center)
                     }
-                    if session.snapshot != nil {
-                        if session.snapshot?.preparation.isFailed == true {
-                            Button("重试", action: session.retryPreparation).buttonStyle(.bordered)
-                        }
-                        encodingMenu
-                    } else {
-                        Button("重试") { Task { await session.retry(route) } }.buttonStyle(.bordered)
-                    }
+                    recoveryButtons.buttonStyle(.bordered)
                 }
-                }
-                .padding(.horizontal, 28).padding(.vertical, 20)
-                .frame(maxWidth: .infinity)
-                .background(Color(uiColor: theme.paper))
-                .padding(.bottom, 12)
             }
+            .padding(.horizontal, 28).padding(.vertical, 20)
+            .frame(maxWidth: .infinity)
+            .background(Color(uiColor: theme.paper))
+            .padding(.bottom, 12)
+        }
         .accessibilityIdentifier("preparingBook")
     }
 
@@ -63,8 +82,12 @@ struct ReaderPreparationContent: View {
             HStack(spacing: 10) {
                 if session.preparing { LoadingActivity(size: 28, fraction: preparationFraction) }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(session.preparing ? String(localized: "正在准备后续内容") : (session.snapshot?.preparation.isFailed == true ? String(localized: "准备失败") : String(localized: "准备已暂停")))
-                        .font(.subheadline.weight(.medium))
+                    Text(
+                        session.preparing
+                            ? String(localized: "正在准备后续内容")
+                            : (session.snapshot?.preparation.isFailed == true ? String(localized: "准备失败") : String(localized: "准备已暂停"))
+                    )
+                    .font(.subheadline.weight(.medium))
                     if let fraction = preparationFraction {
                         Text(fraction, format: .percent.precision(.fractionLength(0)))
                             .font(.caption).monospacedDigit().foregroundStyle(Color(uiColor: theme.secondary))
@@ -72,13 +95,9 @@ struct ReaderPreparationContent: View {
                 }
                 Spacer()
             }
-            if let message = session.snapshot?.preparation.failure {
-                Text(ReaderMessages.error(message)).font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
-                HStack {
-                    Button("重新准备") { session.restart() }
-                    Spacer()
-                    encodingMenu
-                }.font(.caption)
+            if let message = failureMessage {
+                Text(message).font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
+                recoveryButtons.font(.caption)
             }
         }
         .padding(16)
@@ -86,8 +105,19 @@ struct ReaderPreparationContent: View {
         .accessibilityIdentifier("importStatus")
     }
 
-    private var encodingMenu: some View {
-        ReaderEncodingMenu(isRestarting: session.restartingEncoding, select: changeEncoding)
+    @ViewBuilder private var recoveryButtons: some View {
+        let actions = recovery
+        HStack {
+            switch actions.retry {
+            case .open: Button("重试") { Task { await session.retry(route) } }
+            case .resume: Button("重试", action: session.retryPreparation)
+            case .reopen: Button("重新打开") { session.restart() }.disabled(session.restartingEncoding)
+            }
+            if actions.offersEncoding {
+                if statusOnly { Spacer() }
+                ReaderEncodingMenu(isRestarting: session.restartingEncoding, select: changeEncoding)
+            }
+        }
     }
 
 }

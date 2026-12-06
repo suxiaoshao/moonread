@@ -4033,6 +4033,8 @@
     "服务暂时不可用": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Service temporarily unavailable"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "服務暫時不可用"}}}},
     "此次请求未被接受": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Request not accepted"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "此次請求未被接受"}}}},
     "请求未完成": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Request did not complete"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "請求未完成"}}}},
+    "对话数据升级未完成，原数据已保留，稍后再进入即可重试。": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "The conversation upgrade could not finish. Your original data is still available. Open AI again later to retry."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "對話資料升級未完成，原資料已保留，稍後再進入即可重試。"}}}},
+    "对话数据由更新版本的月读创建，请更新应用后再打开。": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Your conversation data was created by a newer version of Moonread. Update the app to open it."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "對話資料由更新版本的月讀建立，請更新 App 後再開啟。"}}}},
     "正在执行 %lld 项操作": {
   "localizations": {
     "en": {
@@ -6000,6 +6002,8 @@
         }
       }
     },
+    "读取时文件发生了变化，请重新打开。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"The file changed while it was being read. Please open it again."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"讀取時檔案發生了變更，請重新開啟。"}}}},
+    "重新打开": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Open Again"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"重新開啟"}}}},
     "原文件已变化，之前的正文和阅读位置已保留。": {
       "localizations": {
         "en": {
@@ -6717,22 +6721,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正文準備進度"
-          }
-        }
-      }
-    },
-    "重新准备": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prepare again"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重新準備"
           }
         }
       }

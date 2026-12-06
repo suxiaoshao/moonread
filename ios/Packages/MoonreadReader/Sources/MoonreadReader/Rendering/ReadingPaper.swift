@@ -15,14 +15,22 @@ extension ThemeSurface {
     /// view bounds/display scale. Resizing only places this already mixed image.
     static func paperImage(_ input: PaperInput, asset: ReaderTextureAsset) -> UIImage? {
         guard let image = UIImage(named: asset.name)?.cgImage, let descriptor = input.descriptor,
-              let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
-                                      bytesPerRow: image.width * 4, space: space,
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else { return nil }
+            let space = CGColorSpace(name: CGColorSpace.sRGB),
+            let context = CGContext(
+                data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
+                bytesPerRow: image.width * 4, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue)
+        else { return nil }
         let bounds = CGRect(x: 0, y: 0, width: CGFloat(image.width), height: CGFloat(image.height))
-        context.setFillColor(UIColor(rgb: input.paper).cgColor); context.fill(bounds)
+        context.setFillColor(UIColor(rgb: input.paper).cgColor)
+        context.fill(bounds)
         let blend: CGBlendMode
-        switch descriptor.blend { case .multiply: blend = .multiply; case .screen: blend = .screen; case .softLight: blend = .softLight; default: blend = .normal }
+        switch descriptor.blend {
+        case .multiply: blend = .multiply
+        case .screen: blend = .screen
+        case .softLight: blend = .softLight
+        default: blend = .normal
+        }
         if descriptor.blend == .softLight { context.clear(bounds) }
         context.setBlendMode(descriptor.blend == .softLight ? .normal : blend)
         context.setAlpha(descriptor.blend == .softLight ? 1 : CGFloat(descriptor.opacity))
@@ -67,9 +75,10 @@ final class PreparedReadingPaper {
         let description: ReaderTextureLayer
         let image: UIImage?
     }
-    private(set) lazy var layers: [Layer] = input.descriptor?.layers.map {
-        Layer(description: $0, image: ThemeSurface.paperImage(input, asset: $0.asset))
-    } ?? []
+    private(set) lazy var layers: [Layer] =
+        input.descriptor?.layers.map {
+            Layer(description: $0, image: ThemeSurface.paperImage(input, asset: $0.asset))
+        } ?? []
     private init(_ input: ThemeSurface.PaperInput) { self.input = input }
     static func resolve(_ input: ThemeSurface.PaperInput) -> PreparedReadingPaper {
         if let current, current.input == input { return current }
@@ -92,12 +101,15 @@ final class PreparedReadingPaper {
                 width = size.width
                 height = min(reference.height * unit, size.height * CGFloat(value.maxHeightFraction))
             case .fit:
-                let scale = min(unit, size.width * CGFloat(value.maxWidthFraction) / reference.width,
-                                size.height * CGFloat(value.maxHeightFraction) / reference.height)
-                width = reference.width * scale; height = reference.height * scale
+                let scale = min(
+                    unit, size.width * CGFloat(value.maxWidthFraction) / reference.width,
+                    size.height * CGFloat(value.maxHeightFraction) / reference.height)
+                width = reference.width * scale
+                height = reference.height * scale
             }
-            return CGRect(x: (size.width - width) * CGFloat(value.anchorX),
-                          y: (size.height - height) * CGFloat(value.anchorY), width: width, height: height)
+            return CGRect(
+                x: (size.width - width) * CGFloat(value.anchorX),
+                y: (size.height - height) * CGFloat(value.anchorY), width: width, height: height)
         }
     }
 }

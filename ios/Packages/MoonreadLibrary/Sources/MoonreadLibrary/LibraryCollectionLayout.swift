@@ -20,13 +20,15 @@ enum LibraryCollectionLayout {
             section = gridSection(environment, indexWidth: indexWidth)
             section.contentInsets.trailing = indexWidth
         case .files:
-            return listSection(environment, canvas: canvas, hasHeader: content.header != nil,
-                               trailingSwipeActions: trailingSwipeActions)
+            return listSection(
+                environment, canvas: canvas, hasHeader: content.header != nil,
+                trailingSwipeActions: trailingSwipeActions)
         }
         if content.header != nil {
             section.boundarySupplementaryItems = [
-                .init(layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .estimated(32)),
-                      elementKind: headerKind, alignment: .top)
+                .init(
+                    layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .estimated(32)),
+                    elementKind: headerKind, alignment: .top)
             ]
         }
         return section
@@ -55,9 +57,10 @@ enum LibraryCollectionLayout {
         let columns = max(1, Int((width + gap) / (minimum + gap)))
         let tileWidth = (width - CGFloat(columns - 1) * gap) / CGFloat(columns)
         let estimate = tileWidth / 0.7 + LayoutTokens.hit
-        let item = NSCollectionLayoutItem(layoutSize: .init(
-            widthDimension: .absolute(tileWidth), heightDimension: .uniformAcrossSiblings(estimate: estimate)
-        ))
+        let item = NSCollectionLayoutItem(
+            layoutSize: .init(
+                widthDimension: .absolute(tileWidth), heightDimension: .uniformAcrossSiblings(estimate: estimate)
+            ))
         let group = NSCollectionLayoutGroup.horizontal(
             layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .estimated(estimate)),
             repeatingSubitem: item, count: columns

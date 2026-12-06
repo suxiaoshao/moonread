@@ -1,4 +1,3 @@
-
 public enum DataV2Error: Error, Equatable {
     case unsupportedSchema(String, Int)
     case missingResource(String)

@@ -3,7 +3,13 @@ import Foundation
 public enum AIImageOrigin: Codable, Equatable, Sendable {
     case web(AIWebSource), generated, currentCover, unknown
     public var webSource: AIWebSource? { if case .web(let source) = self, source.isValid { source } else { nil } }
-    public var isKnown: Bool { switch self { case .unknown: false; case .web(let source): source.isValid; default: true } }
+    public var isKnown: Bool {
+        switch self {
+        case .unknown: false
+        case .web(let source): source.isValid
+        default: true
+        }
+    }
     public var caption: String {
         switch self {
         case .web(let source): URL(string: source.url)?.host ?? String(localized: "图片")

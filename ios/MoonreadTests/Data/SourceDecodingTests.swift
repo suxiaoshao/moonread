@@ -1,11 +1,72 @@
-@testable import MoonreadData
-import MoonreadCoreBindings
 import Foundation
 import GRDB
+import MoonreadCoreBindings
+import MoonreadDataTypes
 import XCTest
+
 @testable import Moonread
+@testable import MoonreadData
+@testable import MoonreadReader
 
 @MainActor final class SourceDecodingTests: RecentReadingRestorationFixture {
+    func testColdLaunchRequiresItsOriginalSourceAndDataScope() async throws {
+        let f = try await fixture(["sample.txt": Data("Chapter 1\nA synthetic reading source.\n".utf8)])
+        defer { f.clean() }
+        try await scan(f)
+        let file = try XCTUnwrap(f.core.sourceFileSnapshots(fileId: nil).first)
+        let url = f.directory.appendingPathComponent(file.relativePath)
+        let identity = try SourceIdentityProbe().identify(filePath: url.path, decoding: file.decoding)
+        XCTAssertTrue(try f.core.publishSourceIdentity(file: file, identity: identity))
+        let record = ColdLaunchReading.Record(
+            source: .init(fileID: file.id, sha: identity.contentSha256, scope: f.core.lease.scope),
+            environment: .production)
+        let (opened, lease) = try await f.service.reader.prepareColdLaunchReading(record)
+        XCTAssertEqual(opened.id, file.id)
+        let wrongScope = ColdLaunchReading.Record(
+            source: .init(
+                fileID: file.id, sha: identity.contentSha256,
+                scope: .account(String(repeating: "a", count: 64))),
+            environment: .production)
+        do {
+            _ = try await f.service.reader.prepareColdLaunchReading(wrongScope)
+            XCTFail("An account change must invalidate the saved destination")
+        } catch ReaderError.NotFound {}
+        try FileManager.default.moveItem(at: url, to: f.directory.appendingPathComponent("moved.txt"))
+        do {
+            _ = try await f.service.reader.prepareColdLaunchReading(record)
+            XCTFail("Cached text must not replace a missing original")
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {}
+        withExtendedLifetime(lease) {}
+    }
+
+    func testContinuationRequiresMatchingPreparedTextEvenWithAnOldIndex() async throws {
+        let f = try await fixture(["sample.txt": Data("Chapter 1\nSynthetic original.\n".utf8)])
+        defer { f.clean() }
+        try await scan(f)
+        let file = try XCTUnwrap(f.core.sourceFileSnapshots(fileId: nil).first)
+        let url = f.directory.appendingPathComponent(file.relativePath)
+        let original = try SourceIdentityProbe().identify(filePath: url.path, decoding: file.decoding)
+        XCTAssertTrue(try f.core.publishSourceIdentity(file: file, identity: original))
+        let source = SourceFile(id: file.id, shelfID: file.shelfId, relativePath: file.relativePath)
+
+        try Data("Chapter 1\r\nSynthetic original.\r\n".utf8).write(to: url)
+        let continued = try await f.service.reader.prepareContinuation(source, expectedSHA: original.contentSha256)
+        let unchanged = try await f.service.reader.snapshot(continued.id)
+        XCTAssertEqual(unchanged.book.readingKey.formalSHA256, original.contentSha256)
+
+        try Data("Chapter 1\nA different synthetic body.\n".utf8).write(to: url)
+        do {
+            _ = try await f.service.reader.prepareContinuation(source, expectedSHA: original.contentSha256)
+            XCTFail("A visible history item must not open another body.")
+        } catch SystemReadingRouteError.contentChanged {}
+
+        let direct = try await f.service.reader.openSourceFile(source)
+        try await f.service.importer.waitForImportFinish(direct.id)
+        let changed = try await f.service.reader.snapshot(direct.id)
+        let changedSHA = try XCTUnwrap(changed.book.readingKey.formalSHA256)
+        XCTAssertNotEqual(changedSHA, original.contentSha256)
+    }
+
     func testCompleteAndReusedReadingPublishSameIdentityAsBatch() async throws {
         let bytes = Data("Chapter 1\nA synthetic source for identity indexing.\n".utf8)
         let f = try await fixture(["decode.txt": bytes, "reuse.txt": bytes, "batch.txt": bytes])
@@ -19,12 +80,14 @@ import XCTest
             filePath: f.directory.appendingPathComponent(batch.relativePath).path, decoding: batch.decoding)
         XCTAssertEqual(try f.core.libraryIdentityInventory(shelfId: "builtin").pending.count, 3)
 
-        let first = try await f.service.openSourceFile(.init(id: decode.id, shelfID: decode.shelfId, relativePath: decode.relativePath))
-        try await f.service.waitForImportFinish(first.id)
+        let first = try await f.service.reader.openSourceFile(
+            .init(id: decode.id, shelfID: decode.shelfId, relativePath: decode.relativePath))
+        try await f.service.importer.waitForImportFinish(first.id)
         XCTAssertEqual(Set(try f.core.libraryIdentityInventory(shelfId: "builtin").pending.map(\.id)), [reuse.id, batch.id])
 
-        let second = try await f.service.openSourceFile(.init(id: reuse.id, shelfID: reuse.shelfId, relativePath: reuse.relativePath))
-        try await f.service.waitForImportFinish(second.id)
+        let second = try await f.service.reader.openSourceFile(
+            .init(id: reuse.id, shelfID: reuse.shelfId, relativePath: reuse.relativePath))
+        try await f.service.importer.waitForImportFinish(second.id)
         XCTAssertEqual(try f.core.sourceFileLocation(fileId: reuse.id).bookId, first.id)
         XCTAssertEqual(try f.core.importSourceByteCount(bookId: second.id), 0, "Reuse should not stream the source again")
         XCTAssertEqual(try f.core.libraryIdentityInventory(shelfId: "builtin").pending.map(\.id), [batch.id])
@@ -43,10 +106,12 @@ import XCTest
             filePath: f.directory.appendingPathComponent(file.relativePath).path, decoding: file.decoding)
         XCTAssertTrue(try f.core.publishSourceIdentity(file: file, identity: identity))
 
-        let stale = ScannedLibraryItem(relativePath: file.relativePath, directory: false, size: file.size,
-                                       modified: file.modified, needsDownload: true)
-        try f.core.scanLibraryShelfPartial(shelfId: file.shelfId, items: [stale], failedPaths: [],
-                                          staleCloudPaths: [Data(file.relativePath.utf8)])
+        let stale = ScannedLibraryItem(
+            relativePath: file.relativePath, directory: false, size: file.size,
+            modified: file.modified, needsDownload: true)
+        try f.core.scanLibraryShelfPartial(
+            shelfId: file.shelfId, items: [stale], failedPaths: [],
+            staleCloudPaths: [Data(file.relativePath.utf8)])
         XCTAssertFalse(try f.core.publishSourceIdentity(file: file, identity: identity))
 
         // Reporting the same stamp after download cannot revive the retired mapping.
@@ -75,8 +140,8 @@ import XCTest
         let canonical = try f.core.finishImport(control: cached)
         XCTAssertEqual(try f.core.indexedSourcePolicies(shelfId: file.shelfId).first?.rawSha256, old.rawSha256)
 
-        let lease = try await f.service.openSourceFile(.init(id: file.id, shelfID: file.shelfId, relativePath: file.relativePath))
-        try await f.service.waitForImportFinish(lease.id)
+        let lease = try await f.service.reader.openSourceFile(.init(id: file.id, shelfID: file.shelfId, relativePath: file.relativePath))
+        try await f.service.importer.waitForImportFinish(lease.id)
         XCTAssertEqual(try f.core.sourceFileLocation(fileId: file.id).bookId, canonical)
         XCTAssertEqual(try f.core.importSourceByteCount(bookId: lease.id), 0)
         XCTAssertEqual(try f.core.libraryIdentityInventory(shelfId: file.shelfId).pending.map(\.id), [file.id])
@@ -85,8 +150,9 @@ import XCTest
 
     private func queue(_ f: Fixture, file: SourceFileSnapshot, raw: String) throws {
         try f.core.write { db in
-            try db.execute(sql: "INSERT INTO main.source_decoding_migration VALUES(?,?,?,?,?,'gb18030',?)",
-                           arguments: [file.id,file.shelfId,file.relativePath,file.size,file.modified,raw])
+            try db.execute(
+                sql: "INSERT INTO main.source_decoding_migration VALUES(?,?,?,?,?,'gb18030',?)",
+                arguments: [file.id, file.shelfId, file.relativePath, file.size, file.modified, raw])
         }
     }
     func testMigratesKnownRawIdentityWithoutOpeningOriginal() async throws {
@@ -98,14 +164,14 @@ import XCTest
         let raw = try await SourceDecodingRead().hash(at: url)
         try queue(f, file: file, raw: raw.sha)
         try FileManager.default.removeItem(at: url)
-        try await f.service.migrateKnownSourceDecodings()
+        try await f.service.importer.migrateKnownSourceDecodings()
         XCTAssertTrue(try f.core.sourceDecodingMigrations().isEmpty)
-        let resolved = try await f.service.resolveSourceDecoding(rawSHA: raw.sha)
+        let resolved = try await f.service.importer.resolveSourceDecoding(rawSHA: raw.sha)
         XCTAssertEqual(resolved, try normalizeSourceDecoding(decoding: "gb18030"))
         try f.rows.seedValue("source-decoding/" + raw.sha, value: UserSyncJSON.encode(SourceDecodingValue(decoding: "auto")))
         try queue(f, file: file, raw: raw.sha)
-        try await f.service.migrateKnownSourceDecodings()
-        let replay = try await f.service.resolveSourceDecoding(rawSHA: raw.sha)
+        try await f.service.importer.migrateKnownSourceDecodings()
+        let replay = try await f.service.importer.resolveSourceDecoding(rawSHA: raw.sha)
         XCTAssertEqual(replay, "auto", "An epoch seed must not override an explicit later policy")
     }
 }

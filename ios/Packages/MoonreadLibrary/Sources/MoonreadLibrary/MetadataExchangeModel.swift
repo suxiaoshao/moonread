@@ -1,10 +1,10 @@
-import MoonreadDesign
-import MoonreadSearchText
+import BackgroundTasks
+import MoonreadCoreBindings
 import MoonreadData
 import MoonreadDataTypes
-import MoonreadCoreBindings
+import MoonreadDesign
+import MoonreadSearchText
 import SwiftUI
-import BackgroundTasks
 
 @MainActor @Observable public final class MetadataExchangeModel {
     private let source: MetadataExchangeSource
@@ -51,6 +51,7 @@ import BackgroundTasks
         var saved: Int
         var renamed: Int
         var renameIssues: Int
+        var skippedAfterDeletion: Int?
     }
 
     public private(set) var phase: Phase = .idle
@@ -78,14 +79,21 @@ import BackgroundTasks
         defer { cleaningMetadata = false }
         return try await operation()
     }
-    public var canContinue: Bool { !requiresNewPreview && (phase == .stopped || phase == .paused) && (checkpoint != nil || hasCompleteInput) }
+    public var canContinue: Bool {
+        !requiresNewPreview && (phase == .stopped || phase == .paused) && (checkpoint != nil || hasCompleteInput)
+    }
     public var continuingPreparation: Bool { checkpoint == nil }
     public var hasCompleteInput: Bool { record?.inputComplete == true }
     public var canRepreview: Bool { hasCompleteInput && !sourceScopeChanged }
     public var onlyRenameIssueSummary: Bool { phase == .completed && result == nil && renameIssueCount > 0 }
     public var savedCount: Int { result?.outcomes.filter(\.saved).count ?? record?.summary?.saved ?? 0 }
+    public var skippedAfterDeletionCount: Int {
+        result?.outcomes.count(where: \.skippedAfterDeletion) ?? record?.summary?.skippedAfterDeletion ?? 0
+    }
     public var renamedCount: Int { result?.outcomes.filter(\.renamed).count ?? record?.summary?.renamed ?? 0 }
-    public var renameIssueCount: Int { result?.outcomes.filter { $0.renameAttempted && $0.message != nil }.count ?? record?.summary?.renameIssues ?? 0 }
+    public var renameIssueCount: Int {
+        result?.outcomes.filter { $0.renameAttempted && $0.message != nil }.count ?? record?.summary?.renameIssues ?? 0
+    }
     // Presentation reads the existing checkpoint; it does not advance the task.
     public var renameOnlyContinuation: Bool {
         guard let checkpoint else { return false }
@@ -115,7 +123,6 @@ import BackgroundTasks
         if let checkpoint { return checkpoint.renameIndices.count }
         return result.map { $0.outcomes.filter(\.renameAttempted).count + $0.remainingRenames.count }
     }
-    public var hasCommittedMetadataBeforeRenaming: Bool { (checkpoint?.writeIndices.count ?? 0) > 0 }
     public var displayPhase: Phase {
         if phase == .saving && (total == 0 || renameOnlyContinuation) { return .renaming }
         return phase
@@ -180,12 +187,15 @@ import BackgroundTasks
         try taskStore.saveMetadataImportTaskRecord(id: record.id, record: data)
     }
     private func persistChanges() {
-        do { try persist() }
-        catch { showError(describeError(error)) }
+        do { try persist() } catch { showError(describeError(error)) }
     }
 
     public func showError(_ message: String) { error = message }
-    public func review(_ preview: MetadataImportPreview) { self.preview = preview; result = nil; phase = .review }
+    public func review(_ preview: MetadataImportPreview) {
+        self.preview = preview
+        result = nil
+        phase = .review
+    }
     public var books: [MetadataPreviewBook] { preview?.books ?? [] }
     public var invalidSelection: Bool { books.contains { $0.selectionError != nil } }
     public var pending: [MetadataPreviewBook] { books.filter { $0.disposition == .changes } }
@@ -193,8 +203,9 @@ import BackgroundTasks
     public enum ReviewCompletion: Equatable { case unchanged, unselected(changedBooks: Int) }
     public var reviewCompletion: ReviewCompletion? {
         guard phase == .review, !books.isEmpty, error == nil,
-              preview?.diagnostics.isEmpty == true, !invalidSelection,
-              books.allSatisfy({ $0.disposition == .unchanged }) else { return nil }
+            preview?.diagnostics.isEmpty == true, !invalidSelection,
+            books.allSatisfy({ $0.disposition == .unchanged })
+        else { return nil }
         let changedBooks = books.count(where: \.hasSuggestedChanges)
         return changedBooks == 0 ? .unchanged : .unselected(changedBooks: changedBooks)
     }
@@ -202,8 +213,8 @@ import BackgroundTasks
     public var skippedCount: Int { books.filter { $0.disposition == .skipped }.count }
     public func visible(query: String, filter: Int) -> [MetadataPreviewBook] {
         books.filter { book in
-            (query.isEmpty || LibraryQueryRules.selectionMatches(book.title, query: query)) &&
-            (filter == 0 || (filter == 1 ? book.disposition == .changes : book.disposition != .changes))
+            (query.isEmpty || LibraryQueryRules.selectionMatches(book.title, query: query))
+                && (filter == 0 || (filter == 1 ? book.disposition == .changes : book.disposition != .changes))
         }
     }
 
@@ -262,7 +273,10 @@ import BackgroundTasks
                 publishSystemProgress()
             }
         }
-        defer { stream.finish(); observer.cancel() }
+        defer {
+            stream.finish()
+            observer.cancel()
+        }
         var loaded = try await source.previewMetadata(url, record?.scope) { stream.yield($0) }
         if let current = record?.scope, current != (await source.metadataImportScope()) {
             sourceScopeChanged = true
@@ -277,8 +291,12 @@ import BackgroundTasks
                 let field = loaded.books[index].fields[f].field
                 guard let hint = remembered.first(where: { $0.field == field.rawValue }) else { continue }
                 // File moves require a new explicit selection after rereading live sources.
-                if field == .title { loaded.books[index].fields[f].selected = nil; continue }
-                loaded.books[index].fields[f].selected = loaded.books[index].fields[f].options
+                if field == .title {
+                    loaded.books[index].fields[f].selected = nil
+                    continue
+                }
+                loaded.books[index].fields[f].selected =
+                    loaded.books[index].fields[f].options
                     .first { hint.selected == Self.optionIdentity($0) }?.id
                 loaded.books[index].fields[f].replaceTags = hint.replaceTags
             }
@@ -293,22 +311,28 @@ import BackgroundTasks
         return option.id
     }
     private func remember(_ book: MetadataPreviewBook) {
-        record?.hints[book.id] = book.fields.map { .init(field: $0.field.rawValue,
-            selected: $0.chosen.map(Self.optionIdentity), replaceTags: $0.replaceTags) }
+        record?.hints[book.id] = book.fields.map {
+            .init(
+                field: $0.field.rawValue,
+                selected: $0.chosen.map(Self.optionIdentity), replaceTags: $0.replaceTags)
+        }
     }
 
     public func binding(_ id: String) -> Binding<MetadataPreviewBook>? {
         guard let book = books.first(where: { $0.id == id }) else { return nil }
-        return Binding(get: { self.books.first { $0.id == id } ?? book }, set: { value in
-            guard self.phase == .review, var preview = self.preview,
-                  let index = preview.books.firstIndex(where: { $0.id == id }) else { return }
-            var value = value
-            value.validateSelection()
-            preview.books[index] = value
-            self.preview = preview
-            self.remember(value)
-            self.persistChanges()
-        })
+        return Binding(
+            get: { self.books.first { $0.id == id } ?? book },
+            set: { value in
+                guard self.phase == .review, var preview = self.preview,
+                    let index = preview.books.firstIndex(where: { $0.id == id })
+                else { return }
+                var value = value
+                value.validateSelection()
+                preview.books[index] = value
+                self.preview = preview
+                self.remember(value)
+                self.persistChanges()
+            })
     }
     public func adopt(_ enabled: Bool, replaceTags: Bool = false) {
         guard phase == .review, var preview else { return }
@@ -328,9 +352,10 @@ import BackgroundTasks
         let writeCount = books.filter { !$0.changedMetadataFields.isEmpty }.count
         var details: [String] = []
         if writeCount > 0 {
-            details.append(rename > 0
-                ? String(localized: "保存 \(writeCount) 本资料，另将 \(rename) 个文件改名。", table: "MetadataExchange")
-                : String(localized: "保存 \(writeCount) 本资料。", table: "MetadataExchange"))
+            details.append(
+                rename > 0
+                    ? String(localized: "保存 \(writeCount) 本资料，另将 \(rename) 个文件改名。", table: "MetadataExchange")
+                    : String(localized: "保存 \(writeCount) 本资料。", table: "MetadataExchange"))
         } else {
             details.append(String(localized: "改名 \(rename) 个文件。", table: "MetadataExchange"))
         }
@@ -347,7 +372,8 @@ import BackgroundTasks
     public func save() {
         guard phase == .review, work == nil, !invalidSelection, !pending.isEmpty, let preview else { return }
         phase = .saving
-        completed = 0; total = pending.filter { !$0.changedMetadataFields.isEmpty }.count
+        completed = 0
+        total = pending.filter { !$0.changedMetadataFields.isEmpty }.count
         launch { model in
             let confirmed = try await model.source.confirmMetadata(preview)
             model.checkpoint = confirmed
@@ -362,7 +388,8 @@ import BackgroundTasks
             for await update in updates {
                 guard !Task.isCancelled else { return }
                 phase = update.phase == .saving ? .saving : .renaming
-                completed = update.completed; total = update.total
+                completed = update.completed
+                total = update.total
                 publishSystemProgress()
             }
         }
@@ -372,13 +399,18 @@ import BackgroundTasks
         result = applied.result
         requiresNewPreview = applied.result.requiresNewPreview
         checkpoint = applied.checkpoint
-        let summary = Summary(saved: savedCount, renamed: renamedCount, renameIssues: renameIssueCount)
+        let summary = Summary(
+            saved: savedCount, renamed: renamedCount, renameIssues: renameIssueCount,
+            skippedAfterDeletion: skippedAfterDeletionCount)
         record?.summary = summary
         if applied.result.cancelled {
             phase = systemPaused ? .paused : .stopped
         } else if let failure = applied.result.failure {
             if applied.result.requiresNewPreview, let expected = record?.scope,
-               expected != (await source.metadataImportScope()) { sourceScopeChanged = true }
+                expected != (await source.metadataImportScope())
+            {
+                sourceScopeChanged = true
+            }
             error = failure
             phase = .failed
             checkpoint = nil
@@ -416,17 +448,25 @@ import BackgroundTasks
                 }
             } catch { showError(describeError(error)) }
         }
-        preview = nil; checkpoint = nil; result = nil
-        if record != nil, phase != .completed { phase = .interrupted; requiresNewPreview = true }
+        preview = nil
+        checkpoint = nil
+        result = nil
+        if record != nil, phase != .completed {
+            phase = .interrupted
+            requiresNewPreview = true
+        }
         exportTask.clear()
     }
     public func continueTask() {
         guard canContinue, work == nil else { return }
         if let checkpoint {
             phase = .saving
-            completed = checkpoint.committed; total = checkpoint.writeIndices.count
+            completed = checkpoint.committed
+            total = checkpoint.writeIndices.count
             launch { await $0.execute(checkpoint) }
-        } else { reviewAgain() }
+        } else {
+            reviewAgain()
+        }
     }
     public var continueNeedsRenameConfirmation: Bool {
         guard let checkpoint else { return false }
@@ -451,14 +491,26 @@ import BackgroundTasks
         if let taskStore, let record {
             do {
                 try taskStore.deleteMetadataImportTaskRecord(id: record.id)
-            } catch { showError(describeError(error)); return }
+            } catch {
+                showError(describeError(error))
+                return
+            }
         }
         if let directory, let record {
             try? FileManager.default.removeItem(at: directory.appending(path: record.id.uuidString, directoryHint: .isDirectory))
         }
-        record = nil; preview = nil; result = nil; checkpoint = nil; error = nil
-        requiresNewPreview = false; sourceScopeChanged = false; pauseReason = nil; preparation = nil
-        phase = .idle; completed = 0; total = 0
+        record = nil
+        preview = nil
+        result = nil
+        checkpoint = nil
+        error = nil
+        requiresNewPreview = false
+        sourceScopeChanged = false
+        pauseReason = nil
+        preparation = nil
+        phase = .idle
+        completed = 0
+        total = 0
     }
 
     private func launch(_ action: @escaping @MainActor (MetadataExchangeModel) async throws -> Void) {
@@ -484,20 +536,22 @@ import BackgroundTasks
         work = Task {
             defer {
                 systemExecution.finish(success: phase == .review || phase == .completed)
-                work = nil; cancellationRequested = false
+                work = nil
+                cancellationRequested = false
             }
-            do { try await action(self) }
-            catch is CancellationError {
+            do { try await action(self) } catch is CancellationError {
                 if let inputURL, FileManager.default.fileExists(atPath: inputURL.path) {
                     record?.inputComplete = true
                     persistChanges()
                 }
                 phase = systemPaused ? .paused : .stopped
-            }
-            catch {
+            } catch {
                 requiresNewPreview = error is ReadingDataError
                 if requiresNewPreview, let expected = record?.scope,
-                   expected != (await source.metadataImportScope()) { sourceScopeChanged = true }
+                    expected != (await source.metadataImportScope())
+                {
+                    sourceScopeChanged = true
+                }
                 phase = .failed
                 showError(describeError(error))
             }
@@ -519,11 +573,13 @@ import BackgroundTasks
                 case .matchingBooks(let count):
                     subtitle = String(localized: "正在匹配 \(count) 本书", table: "MetadataExchange")
                 case .preparingBooks(let done, let count):
-                    task.progress.totalUnitCount = Int64(count + 1) // Last unit publishes the ready preview.
+                    task.progress.totalUnitCount = Int64(count + 1)  // Last unit publishes the ready preview.
                     task.progress.completedUnitCount = Int64(done)
                     subtitle = String(localized: "已准备 \(done) / \(count) 本", table: "MetadataExchange")
                 case nil:
-                    subtitle = phase == .receiving ? String(localized: "接收资料包", table: "MetadataExchange")
+                    subtitle =
+                        phase == .receiving
+                        ? String(localized: "接收资料包", table: "MetadataExchange")
                         : String(localized: "准备预览", table: "MetadataExchange")
                 }
                 task.updateTitle(task.title, subtitle: subtitle)
@@ -534,10 +590,11 @@ import BackgroundTasks
             // Keep one final unit until the underlying operation really finishes.
             task.progress.totalUnitCount = Int64(max(1, saves + renames + 1))
             task.progress.completedUnitCount = Int64(phase == .renaming ? saves + completed : phase == .saving ? completed : 0)
-            let subtitle = phase == .renaming
+            let subtitle =
+                phase == .renaming
                 ? String(localized: "已处理 \(completed) / \(total) 个改名", table: "MetadataExchange")
                 : phase == .saving
-                    ? String(localized: "已保存 \(completed) / \(total) 本", table: "MetadataExchange")
+                    ? String(localized: "已处理 \(completed) / \(total) 本", table: "MetadataExchange")
                     : String(localized: "准备预览", table: "MetadataExchange")
             task.updateTitle(task.title, subtitle: subtitle)
         }
@@ -548,8 +605,10 @@ import BackgroundTasks
         return try ShareFiles { directory in
             let url = directory.appendingPathComponent("metadata-errors.jsonl")
             FileManager.default.createFile(atPath: url.path, contents: nil)
-            let handle = try FileHandle(forWritingTo: url); defer { try? handle.close() }
-            let encoder = JSONEncoder(); encoder.keyEncodingStrategy = .convertToSnakeCase
+            let handle = try FileHandle(forWritingTo: url)
+            defer { try? handle.close() }
+            let encoder = JSONEncoder()
+            encoder.keyEncodingStrategy = .convertToSnakeCase
             for item in diagnostics {
                 try handle.write(contentsOf: encoder.encode(MetadataDiagnosticPayload(item)))
                 try handle.write(contentsOf: Data([10]))
@@ -568,9 +627,11 @@ public typealias MetadataExportTask = DataExchangeTask<MetadataExportRequest, Me
 
 extension DataExchangeTask where Request == MetadataExportRequest, Output == MetadataExportResult {
     convenience init(source: MetadataExchangeSource, usesSystemExecution: Bool) {
-        self.init(describeError: source.describeError, usesSystemExecution: usesSystemExecution,
-                  kind: "metadata-export", title: String(localized: "导出小说信息", table: "MetadataExchange"),
-                  subtitle: String(localized: "正在准备导出…", table: "MetadataExchange")) { request, update in
+        self.init(
+            describeError: source.describeError, usesSystemExecution: usesSystemExecution,
+            kind: "metadata-export", title: String(localized: "导出小说信息", table: "MetadataExchange"),
+            subtitle: String(localized: "正在准备导出…", table: "MetadataExchange")
+        ) { request, update in
             try await source.exportMetadata(request.shelfID, request.format, update)
         }
     }

@@ -33,30 +33,47 @@ struct AIMoonPresence: Equatable {
 
     /// `review` is only evaluated when a completion is observed.
     mutating func observe(_ snapshot: AIMoonSnapshot?, chatOpen: Bool, review: () -> Bool) {
-        guard let snapshot else { self = .init(); return }
-        guard snapshot.conversationID == conversationID else {
-            // A newly selected conversation is a baseline, never an event.
-            self = .init(); conversationID = snapshot.conversationID
-            running = snapshot.running; status = snapshot.status
+        guard let snapshot else {
+            self = .init()
             return
         }
-        defer { running = snapshot.running; status = snapshot.status }
+        guard snapshot.conversationID == conversationID else {
+            // A newly selected conversation is a baseline, never an event.
+            self = .init()
+            conversationID = snapshot.conversationID
+            running = snapshot.running
+            status = snapshot.status
+            return
+        }
+        defer {
+            running = snapshot.running
+            status = snapshot.status
+        }
         if snapshot.running && !running { unseen = nil }
         guard !chatOpen else { return }
-        if snapshot.running, [.waitingConfirmation, .waitingDataSharing].contains(snapshot.status), status != snapshot.status { queued = .needsYou }
+        if snapshot.running, [.waitingConfirmation, .waitingDataSharing].contains(snapshot.status), status != snapshot.status {
+            queued = .needsYou
+        }
         guard running, !snapshot.running else { return }
         switch snapshot.status {
         case .completed:
             let pose: MoonPose = review() ? .doneReview : .done
-            queued = .outcome(pose); unseen = pose == .doneReview ? pose : nil
+            queued = .outcome(pose)
+            unseen = pose == .doneReview ? pose : nil
         case .failed:
-            queued = .outcome(.failed); unseen = .failed
+            queued = .outcome(.failed)
+            unseen = .failed
         default:
             // Stopped by the person: nothing to announce.
-            queued = nil; shown = nil
+            queued = nil
+            shown = nil
         }
     }
-    mutating func chatOpened() { queued = nil; shown = nil; unseen = nil }
+    mutating func chatOpened() {
+        queued = nil
+        shown = nil
+        unseen = nil
+    }
     mutating func chatClosed() {
         guard running else { return }
         queued = [.waitingConfirmation, .waitingDataSharing].contains(status) ? .needsYou : .working
@@ -64,7 +81,8 @@ struct AIMoonPresence: Equatable {
     /// Shows the queued notice; call only when the page can take one.
     mutating func reveal() -> Shown? {
         guard let queued else { return nil }
-        self.queued = nil; shown = Shown(notice: queued)
+        self.queued = nil
+        shown = Shown(notice: queued)
         return shown
     }
     /// A panel, search or the background hides the Moon and ends its notice.
@@ -113,10 +131,15 @@ struct AIReadingMoon: View {
                         .accessibilityIdentifier("readerAIMoon")
                         .transition(.opacity)
                         .position(point)
-                        .simultaneousGesture(DragGesture(minimumDistance: 10).onChanged { value in
-                            if dragOrigin == nil { dragOrigin = point }
-                            if let origin = dragOrigin { position = clamp(CGPoint(x: origin.x + value.translation.width, y: origin.y + value.translation.height), size: geometry.size) }
-                        }.onEnded { _ in dragOrigin = nil })
+                        .simultaneousGesture(
+                            DragGesture(minimumDistance: 10).onChanged { value in
+                                if dragOrigin == nil { dragOrigin = point }
+                                if let origin = dragOrigin {
+                                    position = clamp(
+                                        CGPoint(x: origin.x + value.translation.width, y: origin.y + value.translation.height),
+                                        size: geometry.size)
+                                }
+                            }.onEnded { _ in dragOrigin = nil })
                 }
             }
             .animation(.easeInOut(duration: reduced ? 0.15 : 0.3), value: visible)

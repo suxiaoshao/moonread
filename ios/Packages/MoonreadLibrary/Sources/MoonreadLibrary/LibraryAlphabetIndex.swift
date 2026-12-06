@@ -12,7 +12,9 @@ struct LibraryAlphabetIndex: View {
     var body: some View {
         VStack(spacing: 0) {
             ForEach(letters, id: \.self) { letter in
-                Button { jump(letter) } label: {
+                Button {
+                    jump(letter)
+                } label: {
                     Text(verbatim: letter).font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(Color(uiColor: current == letter ? theme.onAccent : theme.accent))
                         .frame(width: 18, height: 18)
@@ -27,7 +29,10 @@ struct LibraryAlphabetIndex: View {
                 DragGesture(minimumDistance: 0).onChanged { value in
                     guard !letters.isEmpty else { return }
                     let index = min(letters.count - 1, max(0, Int(value.location.y / 18)))
-                    if active != letters[index] { active = letters[index]; jump(letters[index]) }
+                    if active != letters[index] {
+                        active = letters[index]
+                        jump(letters[index])
+                    }
                 }.onEnded { _ in active = nil }
             )
             .padding(.trailing, 2)

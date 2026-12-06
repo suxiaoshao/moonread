@@ -1,7 +1,7 @@
-import MoonreadDataTypes
-import MoonreadData
-import MoonreadDesign
 import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDataTypes
+import MoonreadDesign
 import SwiftUI
 
 @MainActor public struct StorageInventoryActions {
@@ -144,8 +144,7 @@ public struct StorageCleanupRequest: Sendable {
             case .other, .app: break
             }
             errors[category] = nil
-        } catch is CancellationError {}
-        catch {
+        } catch is CancellationError {} catch {
             switch category {
             case .books: bodies = nil
             case .work: work = nil
@@ -171,18 +170,24 @@ public struct StorageCleanupRequest: Sendable {
         let kinds = available.filter(kinds.contains)
         let targets = kinds.contains(.cache) ? bodies?.clearable ?? [] : []
         let ids = Set(targets.map(\.bookId))
-        return .init(kinds: kinds, bodies: targets, covers: kinds.contains(.cache) ? bodies?.coverFiles ?? [] : [],
-                     work: kinds.contains(.imports) ? work : nil, legacy: kinds.contains(.legacy) ? legacy ?? [] : [],
-                     readers: activeReaders(ids), bodyLease: bodies?.lease)
+        return .init(
+            kinds: kinds, bodies: targets, covers: kinds.contains(.cache) ? bodies?.coverFiles ?? [] : [],
+            work: kinds.contains(.imports) ? work : nil, legacy: kinds.contains(.legacy) ? legacy ?? [] : [],
+            readers: activeReaders(ids), bodyLease: bodies?.lease)
     }
 
-    func clean(_ request: StorageCleanupRequest,
-               cleanup: @escaping (StorageCleanupRequest) async -> (removed: UInt64, skipped: Bool)) {
+    func clean(
+        _ request: StorageCleanupRequest,
+        cleanup: @escaping (StorageCleanupRequest) async -> (removed: UInt64, skipped: Bool)
+    ) {
         guard !busy else { return }
         operation = .cleaning
         cleanupMessage = nil
         cleanupTask = Task {
-            defer { cleanupTask = nil; operation = nil }
+            defer {
+                cleanupTask = nil
+                operation = nil
+            }
             await performCleanup(request, cleanup: cleanup)
         }
     }
@@ -193,8 +198,10 @@ public struct StorageCleanupRequest: Sendable {
         cleanupTask?.cancel()
     }
 
-    private func performCleanup(_ request: StorageCleanupRequest,
-                                cleanup: (StorageCleanupRequest) async -> (removed: UInt64, skipped: Bool)) async {
+    private func performCleanup(
+        _ request: StorageCleanupRequest,
+        cleanup: (StorageCleanupRequest) async -> (removed: UInt64, skipped: Bool)
+    ) async {
         let (removed, skipped) = await cleanup(request)
         // A cancelled task may already have removed files. A fresh read must
         // finish before the action becomes available again.
@@ -205,13 +212,14 @@ public struct StorageCleanupRequest: Sendable {
             if request.kinds.contains(.cache) { await load(.books) }
         }.value
         let size = Self.formatted(removed)
-        cleanupMessage = if Task.isCancelled {
-            String(localized: "已取消，已清理 \(size)。", table: "Storage")
-        } else if skipped || removed < request.bytes {
-            String(localized: "已清理约 \(size)，部分项目保留。", table: "Storage")
-        } else {
-            String(localized: "已清理约 \(size)。", table: "Storage")
-        }
+        cleanupMessage =
+            if Task.isCancelled {
+                String(localized: "已取消，已清理 \(size)。", table: "Storage")
+            } else if skipped || removed < request.bytes {
+                String(localized: "已清理约 \(size)，部分项目保留。", table: "Storage")
+            } else {
+                String(localized: "已清理约 \(size)。", table: "Storage")
+            }
     }
 
     func organize(_ inventory: StorageDatabaseInventory) async {
@@ -220,8 +228,7 @@ public struct StorageCleanupRequest: Sendable {
         defer { operation = nil }
         databaseResult = nil
         let result: StorageDatabaseResult
-        do { result = try await inventoryActions.organize(inventory) }
-        catch is StorageMaintenanceError {
+        do { result = try await inventoryActions.organize(inventory) } catch is StorageMaintenanceError {
             errors[.database] = String(localized: "请在阅读数据同步或其他任务结束后再整理。", table: "Storage")
             return
         } catch {
@@ -233,5 +240,7 @@ public struct StorageCleanupRequest: Sendable {
         databaseResult = result
     }
 
-    public static func formatted(_ bytes: UInt64) -> String { ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .file) }
+    public static func formatted(_ bytes: UInt64) -> String {
+        ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .file)
+    }
 }

@@ -1,5 +1,5 @@
-import MoonreadDesign
 import MoonreadCoreBindings
+import MoonreadDesign
 import SwiftUI
 import UIKit
 
@@ -59,7 +59,8 @@ struct ReaderFontList: UIViewControllerRepresentable {
             let header = supplementary(kind: UICollectionView.elementKindSectionHeader, footer: false)
             let footer = supplementary(kind: UICollectionView.elementKindSectionFooter, footer: true)
             source.supplementaryViewProvider = { collection, kind, path in
-                collection.dequeueConfiguredReusableSupplementary(using: kind == UICollectionView.elementKindSectionFooter ? footer : header, for: path)
+                collection.dequeueConfiguredReusableSupplementary(
+                    using: kind == UICollectionView.elementKindSectionFooter ? footer : header, for: path)
             }
         }
 
@@ -87,7 +88,8 @@ struct ReaderFontList: UIViewControllerRepresentable {
                 config.footerMode = section.footer == nil ? .none : .supplementary
                 config.trailingSwipeActionsConfigurationProvider = { [weak self] path in
                     guard let self, let id = self.source.itemIdentifier(for: path),
-                          let row = self.rows[id], row.enabled, let remove = row.remove else { return nil }
+                        let row = self.rows[id], row.enabled, let remove = row.remove
+                    else { return nil }
                     let action = UIContextualAction(style: .destructive, title: String(localized: "删除")) { _, _, completion in
                         // The SwiftUI owner still confirms before removing a file.
                         // Do not report a deletion to UIKit while it is unconfirmed.
@@ -166,14 +168,23 @@ struct ReaderFontList: UIViewControllerRepresentable {
                 let image = UIImageView(image: UIImage(systemName: "icloud.and.arrow.down"))
                 image.accessibilityLabel = String(localized: "下载")
                 cell.accessories = [.customView(configuration: .init(customView: image, placement: .trailing()))]
-            } else if row.selected { cell.accessories = [.checkmark()] }
+            } else if row.selected {
+                cell.accessories = [.checkmark()]
+            }
             cell.accessibilityIdentifier = id
             cell.accessibilityTraits = row.action == nil ? .staticText : .button
             if row.selected { cell.accessibilityTraits.insert(.selected) }
             if !row.enabled { cell.accessibilityTraits.insert(.notEnabled) }
-            cell.accessibilityCustomActions = row.enabled ? row.remove.map { remove in
-                [UIAccessibilityCustomAction(name: String(localized: "删除")) { _ in remove(); return true }]
-            } : nil
+            cell.accessibilityCustomActions =
+                row.enabled
+                ? row.remove.map { remove in
+                    [
+                        UIAccessibilityCustomAction(name: String(localized: "删除")) { _ in
+                            remove()
+                            return true
+                        }
+                    ]
+                } : nil
         }
 
         override func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {

@@ -1,27 +1,6 @@
-import Foundation
-import SwiftData
 import AISDKProvider
 import AISDKProviderUtils
-
-@Model final class AIAgentHeadRecord {
-    var conversationID: String
-    var payload: Data
-    var session: AIConversationRecord?
-    init(_ id: String, _ head: AIAgentHead, session: AIConversationRecord) throws {
-        conversationID = id; payload = try JSONEncoder().encode(head); self.session = session
-    }
-}
-@Model final class AIAgentEntryRecord {
-    var conversationID: String
-    var sequence: Int
-    var payload: Data
-    /// The message text a person reads in the conversation; empty for process entries.
-    var searchText: String
-    var session: AIConversationRecord?
-    init(_ id: String, _ entry: AIAgentEntry, session: AIConversationRecord) throws {
-        conversationID = id; sequence = entry.sequence; payload = try JSONEncoder().encode(entry); searchText = entry.searchableText; self.session = session
-    }
-}
+import Foundation
 
 /// A concrete session store handle; every write goes to the same repository actor.
 public struct AIAgentStore: Sendable {
@@ -35,13 +14,19 @@ public struct AIAgentStore: Sendable {
     public func forward(_ id: String, after: Int, through: Int, limit: Int = 50) async throws -> [AIAgentEntry] {
         try await repository.history(id, after: after, through: through, limit: limit)
     }
-    @discardableResult public func commit(_ id: String, head: AIAgentHead, entries: [AIAgentEntry] = [], listed: Bool? = nil, sentAt: Date? = nil, finish: Bool = false) async throws -> [AIAgentEntry] {
+    @discardableResult public func commit(
+        _ id: String, head: AIAgentHead, entries: [AIAgentEntry] = [], listed: Bool? = nil, sentAt: Date? = nil, finish: Bool = false
+    ) async throws -> [AIAgentEntry] {
         try await commitTransition(id, head: head, entries: entries, listed: listed, sentAt: sentAt, finish: finish).entries
     }
-    func commitTransition(_ id: String, head: AIAgentHead, entries: [AIAgentEntry], listed: Bool?, sentAt: Date?, finish: Bool) async throws -> AIAgentCommit {
-        let refs = AIAssetReferences.head(head).union(entries.flatMap { AIAssetReferences.entry($0).union(AIAssetReferences.bookLists($0)) })
+    func commitTransition(_ id: String, head: AIAgentHead, entries: [AIAgentEntry], listed: Bool?, sentAt: Date?, finish: Bool) async throws
+        -> AIAgentCommit
+    {
+        let refs = AIAssetReferences.head(head).union(
+            entries.flatMap { AIAssetReferences.entry($0).union(AIAssetReferences.bookLists($0)) })
         let staged = await AIImageStore.shared.staged(owner: id, refs: refs)
-        let changes = try await repository.commitTransition(id, head: head, entries: entries, assets: staged, references: Array(refs), listed: listed, sentAt: sentAt, finish: finish)
+        let changes = try await repository.commitTransition(
+            id, head: head, entries: entries, assets: staged, references: Array(refs), listed: listed, sentAt: sentAt, finish: finish)
         await AIImageStore.shared.didCommit(owner: id, refs: refs)
         return changes
     }

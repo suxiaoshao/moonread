@@ -25,27 +25,50 @@ public final class BookInformationModel {
     private var actionError: String?
     private var task: Task<Void, Never>?
 
-    public var details: BookDetails? { if case .identified(_, let details) = resolution { return details }; return nil }
+    public var details: BookDetails? {
+        if case .identified(_, let details) = resolution { return details }
+        return nil
+    }
     public var readableBook: BookInfo? {
         if case .pending(_, let body) = resolution { return body?.book }
         return details?.book
     }
     public var error: String? {
-        get { if case .failed(let message) = preparation { return message }; return actionError }
-        set { if case .failed = preparation { preparation = .idle }; actionError = newValue }
+        get {
+            if case .failed(let message) = preparation { return message }
+            return actionError
+        }
+        set {
+            if case .failed = preparation { preparation = .idle }
+            actionError = newValue
+        }
     }
-    public var preparing: Bool { if case .preparing = preparation { return true }; return false }
-    public var downloading: Bool { if case .preparing(let value) = preparation { return value.step == .downloading }; return false }
-    public var progress: Double? { if case .preparing(let value) = preparation { return value.progress }; return nil }
+    public var preparing: Bool {
+        if case .preparing = preparation { return true }
+        return false
+    }
+    public var downloading: Bool {
+        if case .preparing(let value) = preparation { return value.step == .downloading }
+        return false
+    }
+    public var progress: Double? {
+        if case .preparing(let value) = preparation { return value.progress }
+        return nil
+    }
     public var confirmDownload: Bool {
-        get { if case .confirmingDownload = preparation { return true }; return false }
+        get {
+            if case .confirmingDownload = preparation { return true }
+            return false
+        }
         set { if !newValue, case .confirmingDownload = preparation { preparation = .idle } }
     }
     public var draft: BookMetadataDraft? {
-        get { if case .editing(let value) = preparation { return value }; return nil }
+        get {
+            if case .editing(let value) = preparation { return value }
+            return nil
+        }
         set {
-            if let newValue { preparation = .editing(newValue) }
-            else if case .editing = preparation { preparation = .idle }
+            if let newValue { preparation = .editing(newValue) } else if case .editing = preparation { preparation = .idle }
         }
     }
     public var canEdit: Bool { !preparing && (details != nil || entry != nil || readableBook != nil) }
@@ -62,7 +85,8 @@ public final class BookInformationModel {
         self.source = source
         accountChange = source.observeAccount { [weak self] in
             guard let self else { return }
-            loadRevision = UUID(); observingRevision = nil
+            loadRevision = UUID()
+            observingRevision = nil
             clearInformation()
             requestRevision &+= 1
         }
@@ -76,10 +100,14 @@ public final class BookInformationModel {
     public func matches(_ route: BookInformationTarget) -> Bool { loadedIdentity == route }
     private func clearInformation() {
         loadedIdentity = nil
-        task?.cancel(); task = nil
+        task?.cancel()
+        task = nil
         draft?.cancel()
         preparation = .idle
-        entry = nil; resolution = nil; releaseCoverage(); error = nil
+        entry = nil
+        resolution = nil
+        releaseCoverage()
+        error = nil
     }
 
     private func begin(_ identity: BookInformationTarget) -> UUID {
@@ -97,9 +125,10 @@ public final class BookInformationModel {
     }
 
     private func publish(_ value: (LibraryEntry?, BookDetailsResult), identity: BookInformationTarget) {
-        entry = value.0; resolution = value.1; loadedIdentity = identity
-        if case .missing = value.1 { error = source.describeError(ReaderError.NotFound) }
-        else { error = nil }
+        entry = value.0
+        resolution = value.1
+        loadedIdentity = identity
+        if case .missing = value.1 { error = source.describeError(ReaderError.NotFound) } else { error = nil }
     }
 
     private func publishError(_ failure: Error) {
@@ -119,14 +148,12 @@ public final class BookInformationModel {
             let updates = try await source.updates(route)
             for try await update in updates {
                 guard accepts(identity, revision: revision) else { return }
-                do { publish(try update.resolved(), identity: identity) }
-                catch {
+                do { publish(try update.resolved(), identity: identity) } catch {
                     if case .missingSource = update { clearInformation() }
                     publishError(error)
                 }
             }
-        } catch is CancellationError { }
-        catch { if accepts(identity, revision: revision) { publishError(error) } }
+        } catch is CancellationError {} catch { if accepts(identity, revision: revision) { publishError(error) } }
     }
 
     public func load(_ route: BookInformationTarget) async {
@@ -139,31 +166,44 @@ public final class BookInformationModel {
                 let chapters = try await readChapters(book.id)
                 guard accepts(identity, revision: revision) else { return }
                 self.chapters = chapters
-            } else { chapters = [] }
-        } catch is CancellationError { }
-        catch { if accepts(identity, revision: revision) { publishError(error) } }
+            } else {
+                chapters = []
+            }
+        } catch is CancellationError {} catch { if accepts(identity, revision: revision) { publishError(error) } }
     }
 
-    public func releaseCoverage() { chapters = []; coverageError = nil }
+    public func releaseCoverage() {
+        chapters = []
+        coverageError = nil
+    }
 
     public func observeCoverage(bookID: String) async {
         do {
-            try await source.observeCoverage(bookID, { [weak self] result in
-                guard let self, readableBook?.id == bookID, !Task.isCancelled else { return }
-                switch result {
-                case .success(let outline): chapters = outline?.items ?? []; coverageError = nil
-                case .failure(let error): coverageError = source.describeError(error)
-                }
-            })
-        } catch is CancellationError { }
-        catch { if readableBook?.id == bookID && !Task.isCancelled { coverageError = source.describeError(error) } }
+            try await source.observeCoverage(
+                bookID,
+                { [weak self] result in
+                    guard let self, readableBook?.id == bookID, !Task.isCancelled else { return }
+                    switch result {
+                    case .success(let outline):
+                        chapters = outline?.items ?? []
+                        coverageError = nil
+                    case .failure(let error): coverageError = source.describeError(error)
+                    }
+                })
+        } catch is CancellationError {} catch {
+            if readableBook?.id == bookID && !Task.isCancelled { coverageError = source.describeError(error) }
+        }
     }
 
     public func edit(_ route: BookInformationTarget) {
         guard matches(route), canEdit else { return }
-        if let details { preparation = .editing(source.makeDraft(details.metadata)) }
-        else if entry?.needsDownload == true { preparation = .confirmingDownload(route) }
-        else { prepareEditing(route) }
+        if let details {
+            preparation = .editing(source.makeDraft(details.metadata))
+        } else if entry?.needsDownload == true {
+            preparation = .confirmingDownload(route)
+        } else {
+            prepareEditing(route)
+        }
     }
     public func prepareEditing(_ route: BookInformationTarget) {
         guard matches(route), !preparing else { return }
@@ -181,11 +221,11 @@ public final class BookInformationModel {
                     self?.updatePreparation(context, step: step, progress: progress)
                 }
                 guard isPreparing(context), !Task.isCancelled,
-                      case .identified(_, let details) = result else { return }
+                    case .identified(_, let details) = result
+                else { return }
                 resolution = result
                 preparation = .editing(source.makeDraft(details.metadata))
-            } catch is CancellationError { }
-            catch { if isPreparing(context) { preparation = .failed(source.describeError(error)) } }
+            } catch is CancellationError {} catch { if isPreparing(context) { preparation = .failed(source.describeError(error)) } }
         }
     }
     private func isPreparing(_ context: Preparation) -> Bool {
@@ -195,16 +235,20 @@ public final class BookInformationModel {
     private func updatePreparation(_ context: Preparation, step: BookInformationPreparationStep, progress: Double?) {
         guard case .preparing(var current) = preparation, current.id == context.id else { return }
         if step == .downloading, current.step != .downloading { return }
-        current.step = step; current.progress = progress
+        current.step = step
+        current.progress = progress
         preparation = .preparing(current)
     }
     public func finishPreparationForDataDeletion() async {
-        let current = task; current?.cancel(); await current?.value
+        let current = task
+        current?.cancel()
+        await current?.value
     }
     public func cancelPreparation() { task?.cancel() }
     public func setStatus(_ status: BookReadingStatus) async {
         guard let base = details?.metadata, let identity = loadedIdentity else { return }
-        var edited = base; edited.status = status
+        var edited = base
+        edited.status = status
         do {
             try await source.saveMetadata(base, edited)
             if observingRevision == loadRevision { return }

@@ -24,11 +24,14 @@ enum ReadingEncodingGroup: String, CaseIterable, Identifiable {
         case .japanese: ["Shift_JIS", "EUC-JP", "ISO-2022-JP"]
         case .korean: ["EUC-KR"]
         case .westernEuropean: ["windows-1252", "ISO-8859-14", "ISO-8859-15", "macintosh"]
-        case .other: ["UTF-8", "UTF-16LE", "UTF-16BE", "IBM866", "ISO-8859-2", "ISO-8859-3", "ISO-8859-4",
-                      "ISO-8859-5", "ISO-8859-6", "ISO-8859-7", "ISO-8859-8", "ISO-8859-8-I", "ISO-8859-10",
-                      "ISO-8859-13", "ISO-8859-16", "KOI8-R", "KOI8-U", "windows-1250", "windows-1251",
-                      "windows-1253", "windows-1254", "windows-1255", "windows-1256", "windows-1257",
-                      "windows-1258", "windows-874", "x-mac-cyrillic"]
+        case .other:
+            [
+                "UTF-8", "UTF-16LE", "UTF-16BE", "IBM866", "ISO-8859-2", "ISO-8859-3", "ISO-8859-4",
+                "ISO-8859-5", "ISO-8859-6", "ISO-8859-7", "ISO-8859-8", "ISO-8859-8-I", "ISO-8859-10",
+                "ISO-8859-13", "ISO-8859-16", "KOI8-R", "KOI8-U", "windows-1250", "windows-1251",
+                "windows-1253", "windows-1254", "windows-1255", "windows-1256", "windows-1257",
+                "windows-1258", "windows-874", "x-mac-cyrillic",
+            ]
         }
     }
 }
@@ -41,8 +44,10 @@ public struct ReaderEncodingMenu: View {
     let select: (String?) -> Void
     @State private var pendingEncoding: String?
     @Environment(\.theme) private var theme
-    public init(title: LocalizedStringKey = "更换编码重新打开", value: String? = nil, symbol: String? = nil,
-                isRestarting: Bool = false, select: @escaping (String?) -> Void) {
+    public init(
+        title: LocalizedStringKey = "更换编码重新打开", value: String? = nil, symbol: String? = nil,
+        isRestarting: Bool = false, select: @escaping (String?) -> Void
+    ) {
         self.title = title
         self.value = value
         self.symbol = symbol
@@ -58,13 +63,19 @@ public struct ReaderEncodingMenu: View {
                     ForEach(group.encodings, id: \.self) { encoding in
                         Button(encoding) { pendingEncoding = encoding }
                     }
-                } label: { Text(group.title) }
+                } label: {
+                    Text(group.title)
+                }
             }
         } label: {
             HStack {
                 if isRestarting, value == nil {
                     Label("正在重新读取", systemImage: "hourglass")
-                } else if let symbol { Label(title, systemImage: symbol) } else { Text(title) }
+                } else if let symbol {
+                    Label(title, systemImage: symbol)
+                } else {
+                    Text(title)
+                }
                 if let value {
                     Spacer()
                     if isRestarting {
@@ -86,9 +97,11 @@ public struct ReaderEncodingMenu: View {
         .onChange(of: isRestarting) { _, busy in if busy { pendingEncoding = nil } }
         .accessibilityLabel(isRestarting ? Text("正在重新读取") : value.map { Text("文字编码，\($0)，可更换") } ?? Text(title))
         .accessibilityIdentifier("readerEncodingMenu")
-        .readerToolConfirmation("更换文字编码？", isPresented: Binding(get: { pendingEncoding != nil }, set: { if !$0 { pendingEncoding = nil } }),
+        .readerToolConfirmation(
+            "更换文字编码？", isPresented: Binding(get: { pendingEncoding != nil }, set: { if !$0 { pendingEncoding = nil } }),
             message: "正文会按新编码重新读取。当前编码下的阅读位置、书签和批注不会带到不同的新正文，原数据会保留。原文件未变时，换回原编码可找回。",
-            confirm: "重新读取") {
+            confirm: "重新读取"
+        ) {
             guard let encoding = pendingEncoding else { return }
             pendingEncoding = nil
             select(encoding == "auto" ? nil : encoding)

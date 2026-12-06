@@ -14,10 +14,12 @@ public struct BookInformationSections<Cover: View>: View {
     let showTag: ((String) -> Void)?
     let cover: (String, BookMetadata?) -> Cover
 
-    public init(model: BookInformationModel, target: BookInformationTarget, title: String,
-                openSource: ((LibraryEntry) -> Void)?, openCached: ((String) -> Void)?,
-                showAuthor: ((String) -> Void)?, showTag: ((String) -> Void)?,
-                @ViewBuilder cover: @escaping (String, BookMetadata?) -> Cover) {
+    public init(
+        model: BookInformationModel, target: BookInformationTarget, title: String,
+        openSource: ((LibraryEntry) -> Void)?, openCached: ((String) -> Void)?,
+        showAuthor: ((String) -> Void)?, showTag: ((String) -> Void)?,
+        @ViewBuilder cover: @escaping (String, BookMetadata?) -> Cover
+    ) {
         self.model = model
         self.target = target
         self.title = title
@@ -34,17 +36,27 @@ public struct BookInformationSections<Cover: View>: View {
     /// Reading is the page's main task: one full-width prominent action under the book identity.
     @ViewBuilder private var primaryAction: some View {
         if target.fromReader {
-            Button { dismiss() } label: { Text("返回阅读").frame(maxWidth: .infinity) }
-                .buttonStyle(ThemedProminentButtonStyle()).controlSize(.large)
+            Button {
+                dismiss()
+            } label: {
+                Text("返回阅读").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(ThemedProminentButtonStyle()).controlSize(.large)
         } else if let entry = model.entry, let openSource {
             Button {
                 let metadata = model.details?.metadata
                 openSource(entry.withMetadata(metadata?.sha == entry.readingIdentity?.formalSHA256 ? metadata : nil))
-            } label: { Text(entry.lastRead == 0 ? "开始阅读" : "继续阅读").frame(maxWidth: .infinity) }
-                .buttonStyle(ThemedProminentButtonStyle()).controlSize(.large)
+            } label: {
+                Text(entry.lastRead == 0 ? "开始阅读" : "继续阅读").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(ThemedProminentButtonStyle()).controlSize(.large)
         } else if let book = model.readableBook, let openCached {
-            Button { openCached(book.id) } label: { Text("继续阅读").frame(maxWidth: .infinity) }
-                .buttonStyle(ThemedProminentButtonStyle()).controlSize(.large)
+            Button {
+                openCached(book.id)
+            } label: {
+                Text("继续阅读").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(ThemedProminentButtonStyle()).controlSize(.large)
         }
     }
     public var body: some View {
@@ -81,19 +93,24 @@ public struct BookInformationSections<Cover: View>: View {
     @ViewBuilder private var author: some View {
         if let author = model.details?.metadata.author, !author.isEmpty {
             if let showAuthor {
-                Button { showAuthor(author) } label: {
+                Button {
+                    showAuthor(author)
+                } label: {
                     let arrow = Text(Image(systemName: "chevron.right")).font(.caption.weight(.semibold))
                     Text("\(Text(verbatim: author)) \(arrow)")
                         .accessibilityLabel(Text(verbatim: author))
                 }
-                    .buttonStyle(.plain).foregroundStyle(Color(uiColor: theme.accent))
-            } else { Text(verbatim: author) }
+                .buttonStyle(.plain).foregroundStyle(Color(uiColor: theme.accent))
+            } else {
+                Text(verbatim: author)
+            }
         }
     }
     @ViewBuilder private var bookCounts: some View {
         if let body = model.details?.body, body.wordCount > 0 {
             let style = IntegerFormatStyle<UInt64>.number.locale(locale)
-            let count = body.wordCount < 10_000
+            let count =
+                body.wordCount < 10_000
                 ? body.wordCount.formatted(style)
                 : body.wordCount.formatted(style.notation(.compactName).precision(.fractionLength(0)))
             Text("\(count) 字 · \(body.chapterCount) 章")
@@ -106,9 +123,14 @@ public struct BookInformationSections<Cover: View>: View {
                 let position = model.entry?.positionUtf8 ?? details.book?.positionUtf8 ?? 0
                 let bytes = model.entry?.byteCount ?? details.book?.byteCount ?? 0
                 HStack(alignment: .top, spacing: 12) {
-                    if let chapter = details.currentChapter { Text(verbatim: chapter).font(.body).fixedSize(horizontal: false, vertical: true) }
+                    if let chapter = details.currentChapter {
+                        Text(verbatim: chapter).font(.body).fixedSize(horizontal: false, vertical: true)
+                    }
                     Spacer(minLength: 0)
-                    Picker("阅读状态", selection: Binding(get: { details.metadata.status }, set: { value in Task { await model.setStatus(value) } })) {
+                    Picker(
+                        "阅读状态",
+                        selection: Binding(get: { details.metadata.status }, set: { value in Task { await model.setStatus(value) } })
+                    ) {
                         if case .other = details.metadata.status { Text(details.metadata.status.label).tag(details.metadata.status) }
                         if details.metadata.status == .unread { Text("未读").tag(BookReadingStatus.unread) }
                         ForEach([BookReadingStatus.reading, .finished, .paused], id: \.self) { Text($0.label).tag($0) }
@@ -119,17 +141,28 @@ public struct BookInformationSections<Cover: View>: View {
                     let positionLabel = Text("读到全书 \(fraction.formatted(.percent.precision(.fractionLength(0))))")
                     ProgressView(value: fraction).accessibilityLabel("全书位置")
                     ViewThatFits(in: .horizontal) {
-                        HStack { positionLabel; Spacer(); coverageLabel(position) }
-                        VStack(alignment: .leading, spacing: 6) { positionLabel; coverageLabel(position) }
+                        HStack {
+                            positionLabel
+                            Spacer()
+                            coverageLabel(position)
+                        }
+                        VStack(alignment: .leading, spacing: 6) {
+                            positionLabel
+                            coverageLabel(position)
+                        }
                     }.font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary))
-                } else { coverageLabel(position).font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary)) }
+                } else {
+                    coverageLabel(position).font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary))
+                }
             }
             if let error = model.error, model.details == nil {
                 Label(error, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(Color(uiColor: theme.destructive))
                 Button("重试") { model.retryInformation() }
             } else if model.matches(target), model.contentSHA(for: target) == nil {
                 Text("阅读位置暂不可用").font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary))
-            } else if model.details == nil { ProgressView() }
+            } else if model.details == nil {
+                ProgressView()
+            }
         }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
             .background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 18))
             .task(id: model.details == nil ? nil : model.readableBook?.id) {
@@ -160,7 +193,8 @@ private struct BookSynopsis: View {
                 DisclosureGroup(isExpanded: $expanded) {
                     EmptyView()
                 } label: {
-                    Text("简介").font(.headline).foregroundStyle(Color(uiColor: theme.ink)).frame(minHeight: LayoutTokens.hit, alignment: .leading)
+                    Text("简介").font(.headline).foregroundStyle(Color(uiColor: theme.ink)).frame(
+                        minHeight: LayoutTokens.hit, alignment: .leading)
                 }
             }
             synopsisText(limit: overflows && expanded ? nil : 3)

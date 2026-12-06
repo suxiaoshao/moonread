@@ -1,6 +1,7 @@
-import MoonreadCoreBindings
 import Foundation
 import GRDB
+import MoonreadCoreBindings
+import MoonreadDataTypes
 
 /// Rust calls each stream synchronously. Swift owns the handle and its lifetime.
 public final class MetadataFileInput: MetadataInput, @unchecked Sendable {
@@ -63,11 +64,11 @@ public func writeMetadataArchive(stagingDirectory: URL, destination: URL) throws
         for file in try manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: Array(fileType)) {
             let values = try file.resourceValues(forKeys: fileType)
             let name = prefix + file.lastPathComponent
-            guard values.isSymbolicLink != true else { throw ReaderError.MetadataExchange(message: "暂存中含链接") }
+            guard values.isSymbolicLink != true else { throw DataError.metadataExchange(message: "暂存中含链接") }
             if values.isDirectory == true {
                 try members(in: file, prefix: name + "/", into: &names)
             } else {
-                guard values.isRegularFile == true else { throw ReaderError.MetadataExchange(message: "暂存中含非普通文件") }
+                guard values.isRegularFile == true else { throw DataError.metadataExchange(message: "暂存中含非普通文件") }
                 names.append(name)
             }
         }
@@ -103,8 +104,9 @@ public struct MetadataDiagnosticPayload: Codable {
     }
 
     var value: MetadataDiagnostic {
-        .init(sourceLine: sourceLine, recordIndex: recordIndex, code: code,
-              field: field, contentSha256: contentSha256, message: message)
+        .init(
+            sourceLine: sourceLine, recordIndex: recordIndex, code: code,
+            field: field, contentSha256: contentSha256, message: message)
     }
 }
 
@@ -119,15 +121,16 @@ public final class MetadataImportDocument: Sendable {
         do {
             let database = try DatabaseQueue(path: root.appendingPathComponent("inspection.sqlite").path)
             try database.write { db in
-                try db.execute(sql: """
-                    CREATE TABLE records(
-                        id INTEGER PRIMARY KEY, sha TEXT NOT NULL, payload TEXT NOT NULL,
-                        source_line INTEGER, record_index INTEGER NOT NULL, duplicates INTEGER NOT NULL,
-                        UNIQUE(sha, payload)
-                    );
-                    CREATE INDEX records_sha ON records(sha, id);
-                    CREATE TABLE diagnostics(id INTEGER PRIMARY KEY, payload BLOB NOT NULL);
-                    """)
+                try db.execute(
+                    sql: """
+                        CREATE TABLE records(
+                            id INTEGER PRIMARY KEY, sha TEXT NOT NULL, payload TEXT NOT NULL,
+                            source_line INTEGER, record_index INTEGER NOT NULL, duplicates INTEGER NOT NULL,
+                            UNIQUE(sha, payload)
+                        );
+                        CREATE INDEX records_sha ON records(sha, id);
+                        CREATE TABLE diagnostics(id INTEGER PRIMARY KEY, payload BLOB NOT NULL);
+                        """)
                 let sink = try StagingSink(db: db, root: root)
                 let source = try MetadataFileInput(input)
                 let manifest: any MetadataInput
@@ -147,7 +150,7 @@ public final class MetadataImportDocument: Sendable {
                     format = item.format
                     extracted = url
                 default:
-                    throw ReaderError.MetadataExchange(message: "请选择JSON、JSONL或moonread-metadata文件")
+                    throw DataError.metadataExchange(message: "请选择JSON、JSONL或moonread-metadata文件")
                 }
                 try parseMetadataManifest(input: manifest, format: format, packaged: extracted != nil, sink: sink)
                 if let extracted { try manager.removeItem(at: extracted) }
@@ -174,10 +177,11 @@ public final class MetadataImportDocument: Sendable {
         // The parser invokes the sink within this synchronous GRDB writer transaction.
         init(db: Database, root: URL) throws {
             self.root = root
-            records = try db.makeStatement(sql: """
-                INSERT INTO records(sha, payload, source_line, record_index, duplicates) VALUES (?, ?, ?, ?, 1)
-                ON CONFLICT(sha, payload) DO UPDATE SET duplicates = duplicates + 1
-                """)
+            records = try db.makeStatement(
+                sql: """
+                    INSERT INTO records(sha, payload, source_line, record_index, duplicates) VALUES (?, ?, ?, ?, 1)
+                    ON CONFLICT(sha, payload) DO UPDATE SET duplicates = duplicates + 1
+                    """)
             diagnostics = try db.makeStatement(sql: "INSERT INTO diagnostics(payload) VALUES (?)")
             encoder.keyEncodingStrategy = .convertToSnakeCase
         }
@@ -204,39 +208,43 @@ public final class MetadataImportDocument: Sendable {
     }
 
     public func bookKeys(after: String?, count: UInt32) throws -> MetadataKeysPage {
-        guard count > 0 else { throw ReaderError.MetadataExchange(message: "分页大小无效") }
+        guard count > 0 else { throw DataError.metadataExchange(message: "分页大小无效") }
         return try database.read { db in
-            let keys = try String.fetchAll(db, sql: "SELECT DISTINCT sha FROM records WHERE sha > ? ORDER BY sha LIMIT ?",
-                                           arguments: [after ?? "", Int64(count) + 1])
+            let keys = try String.fetchAll(
+                db, sql: "SELECT DISTINCT sha FROM records WHERE sha > ? ORDER BY sha LIMIT ?",
+                arguments: [after ?? "", Int64(count) + 1])
             return .init(keys: Array(keys.prefix(Int(count))), done: keys.count <= count)
         }
     }
 
     public func records(sha: String?, cursor: UInt64, count: UInt32) throws -> MetadataRecordPage {
-        guard count > 0, cursor <= Int64.max else { throw ReaderError.InvalidSettings }
+        guard count > 0, cursor <= Int64.max else { throw DataError.invalidValue }
         if let sha { _ = try parseSha256(value: sha) }
         return try database.read { db in
             let select = "SELECT id, payload, source_line, record_index, duplicates FROM records WHERE"
             let page = "id > ? ORDER BY id LIMIT ?"
             let limit = Int64(count) + 1
-            let rows = if let sha {
-                try Row.fetchAll(db, sql: "\(select) sha = ? AND \(page)", arguments: [sha, cursor, limit])
-            } else {
-                try Row.fetchAll(db, sql: "\(select) \(page)", arguments: [cursor, limit])
-            }
+            let rows =
+                if let sha {
+                    try Row.fetchAll(db, sql: "\(select) sha = ? AND \(page)", arguments: [sha, cursor, limit])
+                } else {
+                    try Row.fetchAll(db, sql: "\(select) \(page)", arguments: [cursor, limit])
+                }
             let values = try rows.prefix(Int(count)).map { row in
-                try MetadataRecord(id: row[0], sourceLine: row[2], recordIndex: row[3], duplicates: row[4],
-                                   book: decodeStagedMetadataBook(payload: row[1]))
+                try MetadataRecord(
+                    id: row[0], sourceLine: row[2], recordIndex: row[3], duplicates: row[4],
+                    book: decodeStagedMetadataBook(payload: row[1]))
             }
             return .init(records: values, nextCursor: values.last?.id ?? cursor, done: rows.count <= count)
         }
     }
 
     public func diagnostics(cursor: UInt64, count: UInt32) throws -> MetadataDiagnosticsPage {
-        guard count > 0, cursor <= Int64.max else { throw ReaderError.InvalidSettings }
+        guard count > 0, cursor <= Int64.max else { throw DataError.invalidValue }
         return try database.read { db in
-            let rows = try Row.fetchAll(db, sql: "SELECT id, payload FROM diagnostics WHERE id > ? ORDER BY id LIMIT ?",
-                                        arguments: [cursor, Int64(count) + 1])
+            let rows = try Row.fetchAll(
+                db, sql: "SELECT id, payload FROM diagnostics WHERE id > ? ORDER BY id LIMIT ?",
+                arguments: [cursor, Int64(count) + 1])
             let decoder = JSONDecoder()
             decoder.keyDecodingStrategy = .convertFromSnakeCase
             let page = rows.prefix(Int(count))
@@ -249,7 +257,7 @@ public final class MetadataImportDocument: Sendable {
         try validateMetadataCoverPath(name: path)
         let url = root.appendingPathComponent(path)
         guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
-            throw ReaderError.MetadataExchange(message: "封面文件缺失")
+            throw DataError.metadataExchange(message: "封面文件缺失")
         }
         return url
     }

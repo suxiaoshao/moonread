@@ -1,5 +1,5 @@
-import MoonreadDesign
 import MoonreadData
+import MoonreadDesign
 import MoonreadSearchText
 import SwiftUI
 
@@ -29,9 +29,15 @@ public struct BookSearchSummaryTitle: View {
 }
 
 public struct BookSearchRuleCard<Count: View, Footer: View>: View {
-    public init(root: BookSearchNode, title: LocalizedStringKey, shelfTitle: @escaping (String) -> String,
-                @ViewBuilder count: () -> Count, @ViewBuilder footer: () -> Footer) {
-        self.root = root; self.title = title; self.shelfTitle = shelfTitle; self.count = count(); self.footer = footer()
+    public init(
+        root: BookSearchNode, title: LocalizedStringKey, shelfTitle: @escaping (String) -> String,
+        @ViewBuilder count: () -> Count, @ViewBuilder footer: () -> Footer
+    ) {
+        self.root = root
+        self.title = title
+        self.shelfTitle = shelfTitle
+        self.count = count()
+        self.footer = footer()
     }
 
     let root: BookSearchNode

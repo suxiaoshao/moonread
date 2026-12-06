@@ -12,7 +12,9 @@ struct AINoteSuggestionsCard: View {
     var body: some View {
         if let first = notes.first {
             let preview = first.result.notePreview ?? legacyPreview
-            Button { reviewing = true } label: {
+            Button {
+                reviewing = true
+            } label: {
                 VStack(alignment: .leading, spacing: LayoutTokens.compact) {
                     HStack {
                         Label("笔记建议", systemImage: "note.text").font(.headline)
@@ -159,7 +161,9 @@ private struct AINoteSuggestionsReview: View {
             if let error = notes.lazy.compactMap({ registry.lastErrors[$0.id] }).first {
                 Text(verbatim: error).font(.footnote).foregroundStyle(Color(uiColor: theme.destructive))
             }
-            Button { saveRequest = UUID() } label: {
+            Button {
+                saveRequest = UUID()
+            } label: {
                 saveLabel(counts.selected).frame(maxWidth: .infinity, minHeight: LayoutTokens.hit)
             }
             .buttonStyle(ThemedProminentButtonStyle())
@@ -242,10 +246,14 @@ private struct AINoteSuggestionRow: View {
                     Text(verbatim: reason).font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
                 }
                 if suggestion.proposal.kind == .note {
-                    TextField("评论", text: Binding(get: {
-                        guard case .note(let current) = ai.proposals.review(suggestion.id)?.body else { return review.draft }
-                        return current.draft
-                    }, set: edit), axis: .vertical)
+                    TextField(
+                        "评论",
+                        text: Binding(
+                            get: {
+                                guard case .note(let current) = ai.proposals.review(suggestion.id)?.body else { return review.draft }
+                                return current.draft
+                            }, set: edit), axis: .vertical
+                    )
                     .textFieldStyle(.plain).lineLimit(2...8)
                     .padding(.vertical, 8).padding(.horizontal, 10)
                     .frame(maxWidth: .infinity, alignment: .leading)

@@ -1,11 +1,19 @@
+import AISDKProvider
+import AISDKProviderUtils
 import Combine
 import Foundation
 import Observation
-import AISDKProvider
-import AISDKProviderUtils
 
 public enum AIRequestError {
     public static func message(_ error: Error) -> String {
+        if let value = error as? AIConversationStoreError {
+            switch value {
+            case .migrationFailed, .incompatible:
+                return String(localized: "对话数据升级未完成，原数据已保留，稍后再进入即可重试。")
+            case .newerVersion:
+                return String(localized: "对话数据由更新版本的月读创建，请更新应用后再打开。")
+            }
+        }
         if let value = AIChatGPTResponses.failure(error) { return value.localizedDescription }
         if let value = error as? AIError { return value.localizedDescription }
         if let value = error as? URLError {

@@ -92,8 +92,7 @@ public struct LibraryHomeEditor: View {
         HStack(spacing: LayoutTokens.compact) {
             Button {
                 withAnimation {
-                    if visible { sections.hide(section) }
-                    else { sections.show(section) }
+                    if visible { sections.hide(section) } else { sections.show(section) }
                 }
             } label: {
                 Image(systemName: visible ? "minus.circle.fill" : "plus.circle.fill")

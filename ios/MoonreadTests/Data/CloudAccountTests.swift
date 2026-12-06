@@ -1,9 +1,8 @@
-import MoonreadSettings
-@testable import MoonreadData
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import CryptoKit
 import GRDB
+import MoonreadCoreBindings
+import MoonreadDataTypes
+import MoonreadSettings
 import Observation
 import SQLite3
 import SwiftData
@@ -13,62 +12,65 @@ import UIKit
 import XCTest
 
 @testable import Moonread
+@testable import MoonreadData
 
 final class CloudAccountReaderIntegrationTests: ReaderIntegrationFixture {
-  // S323: 当前账户发现失败不清空已知书架，旧账户/超时代次的晚到回调不得发布；两个确定事件顺序。
-  @MainActor func testBuiltinDiscoveryFailureAndStaleAccountDoNotPublishEmpty() async throws {
-    let (root, service, _, _, _, _, suite) = try singleBookFixture()
-    defer {
-      try? FileManager.default.removeItem(at: root)
-      UserDefaults.standard.removePersistentDomain(forName: suite)
+    // S323: 当前账户发现失败不清空已知书架，旧账户/超时代次的晚到回调不得发布；两个确定事件顺序。
+    @MainActor func testBuiltinDiscoveryFailureAndStaleAccountDoNotPublishEmpty() async throws {
+        let (root, service, _, _, _, _, suite) = try singleBookFixture()
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+        }
+        let model = LibraryModel(
+            service: service, prepareLibrary: {}, refreshLibrary: {},
+            cloudDiscoveryRequired: true, adoptCloudDocuments: { _ in throw CocoaError(.fileReadUnknown) }
+        )
+        let old = model.discoveryGeneration
+        model.failCloudDiscovery(old)  // Both query-start failure and the timeout use this boundary.
+        XCTAssertEqual(model.builtinDiscovery, .unavailable)
+        model.resetCloudDiscovery()
+        XCTAssertNotEqual(model.discoveryGeneration, old)
+        model.receiveCloudDiscovery(.init(generation: old, revision: 99, gathered: true, items: []))
+        model.builtinDirectoryLoaded(generation: old, snapshotRevision: 99)
+        model.failCloudDiscovery(old)
+        XCTAssertEqual(model.builtinDiscovery, .discovering)
+        XCTAssertEqual(model.discoveryRevision, 0)
+        model.failCloudDiscovery(model.discoveryGeneration)
+        XCTAssertEqual(model.builtinDiscovery, .unavailable)
+        CloudDocumentQuery.shared.stop()
     }
-    let model = LibraryModel(
-      service: service, prepareLibrary: {}, refreshLibrary: {},
-      cloudDiscoveryRequired: true, adoptCloudDocuments: { _ in throw CocoaError(.fileReadUnknown) }
-    )
-    let old = model.discoveryGeneration
-    model.failCloudDiscovery(old)  // Both query-start failure and the timeout use this boundary.
-    XCTAssertEqual(model.builtinDiscovery, .unavailable)
-    model.resetCloudDiscovery()
-    XCTAssertNotEqual(model.discoveryGeneration, old)
-    model.receiveCloudDiscovery(.init(generation: old, revision: 99, gathered: true, items: []))
-    model.builtinDirectoryLoaded(generation: old, snapshotRevision: 99)
-    model.failCloudDiscovery(old)
-    XCTAssertEqual(model.builtinDiscovery, .discovering)
-    XCTAssertEqual(model.discoveryRevision, 0)
-    model.failCloudDiscovery(model.discoveryGeneration)
-    XCTAssertEqual(model.builtinDiscovery, .unavailable)
-    CloudDocumentQuery.shared.stop()
-  }
 }
 
 final class CloudAccountCloudAccountTests: XCTestCase {
-  @MainActor func testSyncStatusPresentsExistingActivityAndRecoveryFacts() {
-    let account = CloudConfiguration.VerifiedAccount(recordName: "fixture"), revision = UUID()
-    let counts = CloudInitialUploadProgress(processed: 3, total: 5)
-    var status = CloudSyncStatus(requested: true, activation: .enabled(account, revision: revision),
-                                 syncing: true, phase: .firstUpload(counts))
-    XCTAssertEqual(CloudSyncCard(status), .firstUpload(counts))
-    status.activation = .awaitingAccountConfirmation(account, revision: revision)
-    XCTAssertEqual(CloudSyncCard(status), .confirmAccount)
-    status.activation = .signedOut
-    XCTAssertEqual(CloudSyncCard(status), .signedOut)
-    status.activation = .unavailable(.unavailable)
-    XCTAssertEqual(CloudSyncCard(status), .unavailable(.unavailable))
-    status.requested = false
-    XCTAssertEqual(CloudSyncCard(status), .off)
+    @MainActor func testSyncStatusPresentsExistingActivityAndRecoveryFacts() {
+        let account = CloudConfiguration.VerifiedAccount(recordName: "fixture"), revision = UUID()
+        let counts = CloudInitialUploadProgress(processed: 3, total: 5)
+        var status = CloudSyncStatus(
+            requested: true, activation: .enabled(account, revision: revision),
+            syncing: true, phase: .firstUpload(counts))
+        XCTAssertEqual(CloudSyncCard(status), .firstUpload(counts))
+        status.activation = .awaitingAccountConfirmation(account, revision: revision)
+        XCTAssertEqual(CloudSyncCard(status), .confirmAccount)
+        status.activation = .signedOut
+        XCTAssertEqual(CloudSyncCard(status), .signedOut)
+        status.activation = .unavailable(.unavailable)
+        XCTAssertEqual(CloudSyncCard(status), .unavailable(.unavailable))
+        status.requested = false
+        XCTAssertEqual(CloudSyncCard(status), .off)
 
-    status = CloudSyncStatus(requested: true, activation: .enabled(account, revision: revision))
-    XCTAssertEqual(CloudSyncCard(status), .waiting)
-    let last = Date(timeIntervalSince1970: 1)
-    status.lastSync = last
-    status.phase = .waitingForDevice
-    XCTAssertEqual(CloudSyncCard(status), .waitingForDevice)
-    status.transportIssue = .offline
-    XCTAssertEqual(CloudSyncCard(status), .error(.offline))
-    status.phase = nil; status.transportIssue = nil
-    XCTAssertEqual(CloudSyncCard(status), .synced(last))
-  }
+        status = CloudSyncStatus(requested: true, activation: .enabled(account, revision: revision))
+        XCTAssertEqual(CloudSyncCard(status), .waiting)
+        let last = Date(timeIntervalSince1970: 1)
+        status.lastSync = last
+        status.phase = .waitingForDevice
+        XCTAssertEqual(CloudSyncCard(status), .waitingForDevice)
+        status.transportIssue = .offline
+        XCTAssertEqual(CloudSyncCard(status), .error(.offline))
+        status.phase = nil
+        status.transportIssue = nil
+        XCTAssertEqual(CloudSyncCard(status), .synced(last))
+    }
 
     private static func require(_ ok: Bool, _ message: String, file: StaticString = #filePath, line: UInt = #line) throws {
         XCTAssertTrue(ok, message, file: file, line: line)
@@ -103,11 +105,13 @@ final class CloudAccountCloudAccountTests: XCTestCase {
         let suite = "SyncLifecycle-" + UUID().uuidString
         defer { UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite) }
         let service = AppDataService(sourceDefaultsSuite: suite)
-        let owner = CloudSyncCoordinator(service: service, runtime: .init(
-            lookup: { await backend.lookup() },
-            isApproved: { await backend.isApproved($0) },
-            select: { await backend.bind($0, approval: $1) },
-            open: { await backend.open($0) }))
+        let owner = CloudSyncCoordinator(
+            service: service,
+            runtime: .init(
+                lookup: { await backend.lookup() },
+                isApproved: { await backend.isApproved($0) },
+                select: { await backend.bind($0, approval: $1) },
+                open: { await backend.open($0) }))
         await owner.setEnabled(true)
         await events.wait("turn-A")
         await backend.holdNextLookup()
@@ -120,18 +124,21 @@ final class CloudAccountCloudAccountTests: XCTestCase {
         await passive.value
         await switchB.value
         let order = await events.entries
-        try Self.require(order.contains("bind-b-off") && !order.contains("turn-ended-A"),
-                         "B must get its own data authority without waiting for A's old network round")
+        try Self.require(
+            order.contains("bind-b-off") && !order.contains("turn-ended-A"),
+            "B must get its own data authority without waiting for A's old network round")
         await events.add("allow-close-A")
         await events.add("allow-turn-A")
         guard case .awaitingAccountConfirmation(let b, let old) = await owner.currentStatus().activation,
-              b.recordName == "B" else { throw NSError(domain: "B consent not offered", code: 1) }
+            b.recordName == "B"
+        else { throw NSError(domain: "B consent not offered", code: 1) }
         try Self.require(!order.contains("open-B"), "B is locally selected without starting a transport")
 
         await backend.move(.confirmed(backend.c))
         await owner.confirmAccount("B", revision: old)
         guard case .awaitingAccountConfirmation(let c, let latest) = await owner.currentStatus().activation,
-              c.recordName == "C" else { throw NSError(domain: "C consent not offered", code: 1) }
+            c.recordName == "C"
+        else { throw NSError(domain: "C consent not offered", code: 1) }
         await owner.confirmAccount("C", revision: old)
         try Self.require(await !events.entries.contains("approve-C"), "stale revision cannot approve C")
         await owner.confirmAccount("C", revision: latest)
@@ -165,48 +172,79 @@ final class CloudAccountCloudAccountTests: XCTestCase {
         let index = ReaderIndex(session: session, lease: local)
         let service = AppDataService(core: index, libraryDirectory: root, sourceDefaultsSuite: suite)
         let activity = SyncLifecycleEvents()
-        let a = CloudSyncCoordinator.Account(identity: .init(recordName: "A"),
+        let a = CloudSyncCoordinator.Account(
+            identity: .init(recordName: "A"),
             scope: try .confirmed(container: "fixture.invalid", environment: .development, recordName: "A"))
-        let b = CloudSyncCoordinator.Account(identity: .init(recordName: "B"),
+        let b = CloudSyncCoordinator.Account(
+            identity: .init(recordName: "B"),
             scope: try .confirmed(container: "fixture.invalid", environment: .development, recordName: "B"))
         service.cloudSyncIntent.set(true)
 
         let stale = Task {
-            try await service.selectReadingCloudScope(.confirmed(a.scope, syncRequested: true), approval: a, lookup: {
-                await activity.add("inside-write-gate")
-                await activity.wait("release-stale-lookup")
-                return .confirmed(a)
-            })
+            try await service.selectReadingCloudScope(
+                .confirmed(a.scope, syncRequested: true), approval: a,
+                lookup: {
+                    await activity.add("inside-write-gate")
+                    await activity.wait("release-stale-lookup")
+                    return .confirmed(a)
+                })
         }
         await activity.wait("inside-write-gate")
-        try Self.require(await service.userDataOperationBusy, "identity is rechecked inside the user writer gate")
+        try Self.require(service.userDataGate.isBusy, "identity is rechecked inside the user writer gate")
         stale.cancel()
         await activity.add("release-stale-lookup")
-        do { _ = try await stale.value; XCTFail("cancelled D1 selected") } catch is CancellationError { }
+        do {
+            _ = try await stale.value
+            XCTFail("cancelled D1 selected")
+        } catch is CancellationError {}
         try Self.require(try await service.relationalUserIndex().lease == local, "cancelled D1 retains the local authority")
         try Self.require(service.cloudSyncIntent.approvedScopeKey == nil, "cancelled D1 never persists consent")
 
         do {
-            _ = try await service.selectReadingCloudScope(.confirmed(a.scope, syncRequested: true), approval: a,
+            _ = try await service.selectReadingCloudScope(
+                .confirmed(a.scope, syncRequested: true), approval: a,
                 lookup: { .confirmed(b) })
             XCTFail("changed approval selected")
-        } catch ReaderError.CloudAccountChanged { }
-        let claimed = try await service.selectReadingCloudScope(.confirmed(a.scope, syncRequested: true),
+        } catch ReaderError.CloudAccountChanged {}
+        let claimed = try await service.selectReadingCloudScope(
+            .confirmed(a.scope, syncRequested: true),
             approval: a, lookup: { .confirmed(a) })
         let ownedA = try await service.relationalUserIndex()
         try Self.require(claimed.scope == a.scope && claimed.maySync && ownedA.session === session, "approved D1 uses the same pool owner")
         try Self.require(service.cloudSyncIntent.approvedScopeKey == a.scope.key, "persist only exact approved scope")
-        try Self.require(try session.readUsers(ownedA.lease) { try String.fetchOne($0, sql: "SELECT book_key FROM usr.local_hidden_book") } == "fixture",
-                    "D1 data belongs to A")
+        try Self.require(
+            try session.readUsers(ownedA.lease) { try String.fetchOne($0, sql: "SELECT book_key FROM usr.local_hidden_book") } == "fixture",
+            "D1 data belongs to A")
 
-        let switched = try await service.selectReadingCloudScope(.confirmed(b.scope, syncRequested: false),
+        let readStarted = expectation(description: "Read captured the old account")
+        let finishRead = DispatchSemaphore(value: 0)
+        defer { finishRead.signal() }
+        let lateRead = Task {
+            try await service.scopedReads.run { index -> Bool in
+                XCTAssertEqual(index.lease, ownedA.lease)
+                readStarted.fulfill()
+                XCTAssertEqual(finishRead.wait(timeout: .now() + 5), .success)
+                throw DataV2Error.leaseExpired
+            }
+        }
+        await fulfillment(of: [readStarted], timeout: 3)
+        let switched = try await service.selectReadingCloudScope(
+            .confirmed(b.scope, syncRequested: false),
             approval: nil, lookup: { .confirmed(b) })
+        finishRead.signal()
+        do {
+            _ = try await lateRead.value
+            XCTFail("A read from the retired account must be discarded")
+        } catch is CancellationError {}
         let ownedB = try await service.relationalUserIndex()
-        try Self.require(switched.scope == b.scope && !switched.maySync && ownedB.session === session, "B uses a distinct attached user file")
-        try Self.require(try session.readUsers(ownedB.lease) { try Int.fetchOne($0, sql: "SELECT count(*) FROM usr.local_hidden_book") } == 0,
-                    "A contents cannot be claimed by B")
+        try Self.require(
+            switched.scope == b.scope && !switched.maySync && ownedB.session === session, "B uses a distinct attached user file")
+        try Self.require(
+            try session.readUsers(ownedB.lease) { try Int.fetchOne($0, sql: "SELECT count(*) FROM usr.local_hidden_book") } == 0,
+            "A contents cannot be claimed by B")
         _ = try await service.selectReadingCloudScope(.paused, approval: nil, lookup: { .unknown })
-        try Self.require(await service.verifiedScopePublicationIsPending() == false, "ordinary background keeps the latest confirmed shared scope")
+        try Self.require(
+            await service.verifiedScopePublicationIsPending() == false, "ordinary background keeps the latest confirmed shared scope")
         let offline = try await service.selectReadingCloudScope(.unknown, approval: nil, lookup: { .unknown })
         try Self.require(offline.scope == b.scope && !offline.maySync, "temporarily unknown still uses B")
         try Self.require(await service.verifiedScopePublicationIsPending() == true, "unknown B stays out of shared snapshots")
@@ -214,8 +252,9 @@ final class CloudAccountCloudAccountTests: XCTestCase {
         let signedOut = try await service.selectReadingCloudScope(.signedOut, approval: nil, lookup: { .signedOut })
         let returnedLocal = try await service.relationalUserIndex()
         try Self.require(signedOut.scope == .local, "confirmed sign-out selects local")
-        try Self.require(try session.readUsers(returnedLocal.lease) { try Int.fetchOne($0, sql: "SELECT count(*) FROM usr.local_hidden_book") } == 0,
-                    "the committed D1 source cannot be claimed again")
+        try Self.require(
+            try session.readUsers(returnedLocal.lease) { try Int.fetchOne($0, sql: "SELECT count(*) FROM usr.local_hidden_book") } == 0,
+            "the committed D1 source cannot be claimed again")
     }
 
     func testZoneRecoveryRequiresDurableDeletionAndExactAbsence() async throws {
@@ -230,13 +269,14 @@ final class CloudAccountCloudAccountTests: XCTestCase {
         do {
             _ = try await service.recoverReadingCloudZone(fixture.account, presence: .absent, lookup: { .confirmed(fixture.account) })
             XCTFail("a live engine must not share the recovery writer")
-        } catch DataV2Error.leaseExpired { }
+        } catch DataV2Error.leaseExpired {}
         journal.retire()
         let before = try fixture.state(index)
         let hint = try await service.recoverReadingCloudZone(fixture.account, presence: .absent, lookup: { .confirmed(fixture.account) })
         XCTAssertEqual(hint, .awaitingEvidence)
         XCTAssertEqual(try fixture.state(index), before)
-        let present = try await service.recoverReadingCloudZone(fixture.account, presence: .present, lookup: { .confirmed(fixture.account) })
+        let present = try await service.recoverReadingCloudZone(
+            fixture.account, presence: .present, lookup: { .confirmed(fixture.account) })
         XCTAssertEqual(present, .resume)
         XCTAssertEqual(try fixture.state(index), before)
 
@@ -244,7 +284,8 @@ final class CloudAccountCloudAccountTests: XCTestCase {
         let event = try await events.holdZoneDeletion(.deleted)
         XCTAssertEqual(event, .verificationRequired)
         events.retire()
-        let conflict = try await service.recoverReadingCloudZone(fixture.account, presence: .present, lookup: { .confirmed(fixture.account) })
+        let conflict = try await service.recoverReadingCloudZone(
+            fixture.account, presence: .present, lookup: { .confirmed(fixture.account) })
         XCTAssertEqual(conflict, .awaitingEvidence)
         let held = try fixture.state(index)
         XCTAssertEqual(held.stage, .deletedPending)
@@ -304,12 +345,14 @@ final class CloudAccountCloudAccountTests: XCTestCase {
         _ = try await journal.observeInitialization(ready, installation: UUID())
         try await journal.beginJoiningBaseline(ready)
         func record(_ name: String) -> CloudInboxRows.Record {
-            .init(type: "Fixture", name: name, id: name, logical: nil, device: nil, mark: nil, payload: nil,
-                  systemFields: Data(), archive: Data(), archiveComplete: true, assets: [])
+            .init(
+                type: "Fixture", name: name, id: name, logical: nil, device: nil, mark: nil, payload: nil,
+                systemFields: Data(), archive: Data(), archiveComplete: true, assets: [])
         }
         try await journal.stageJoiningPage(ready, records: [record("a"), record("b")], deletions: [])
-        try await journal.stageJoiningPage(ready, records: [record("b"), record("c")],
-                                           deletions: [.init(type: "Fixture", name: "a")])
+        try await journal.stageJoiningPage(
+            ready, records: [record("b"), record("c")],
+            deletions: [.init(type: "Fixture", name: "a")])
         let received = try await journal.joiningReceivedCount()
         XCTAssertEqual(received, 2)
         try await journal.discardJoiningBaseline()
@@ -330,14 +373,17 @@ final class CloudAccountCloudAccountTests: XCTestCase {
             let resetSignal = try await journal.holdZoneDeletion(reason)
             XCTAssertEqual(resetSignal, .resetPending)
             _ = try await journal.holdZoneDeletion(.deleted)  // A later weaker reason cannot win.
-            do { try await journal.persistCheckpoint(Data([99])); XCTFail("advanced held checkpoint") }
-            catch CloudCallbackJournal.Failure.restartRequired { }
+            do {
+                try await journal.persistCheckpoint(Data([99]))
+                XCTFail("advanced held checkpoint")
+            } catch CloudCallbackJournal.Failure.restartRequired {}
             journal.retire()
             do {
-                _ = try await service.recoverReadingCloudZone(fixture.account, presence: nil, lookup: { .confirmed(fixture.account) },
+                _ = try await service.recoverReadingCloudZone(
+                    fixture.account, presence: nil, lookup: { .confirmed(fixture.account) },
                     beforeClear: { throw CancellationError() })
                 XCTFail("purge bypassed the editor guard")
-            } catch is CancellationError { }
+            } catch is CancellationError {}
             let held = try fixture.state(index)
             XCTAssertTrue(held.stage.requiresLocalClear)
             XCTAssertEqual(held.checkpoint, Data([22]))
@@ -347,12 +393,13 @@ final class CloudAccountCloudAccountTests: XCTestCase {
 
             let (reopened, owner) = try fixture.open()
             XCTAssertEqual(try fixture.state(reopened), held)
-            let other = CloudSyncCoordinator.Account(identity: .init(recordName: "fixture-B"),
+            let other = CloudSyncCoordinator.Account(
+                identity: .init(recordName: "fixture-B"),
                 scope: try .confirmed(container: "fixture.invalid", environment: .development, recordName: "fixture-B"))
             do {
                 _ = try await owner.recoverReadingCloudZone(fixture.account, presence: nil, lookup: { .confirmed(other) })
                 XCTFail("old account evidence crossed the identity check")
-            } catch ReaderError.CloudAccountChanged { }
+            } catch ReaderError.CloudAccountChanged {}
             XCTAssertEqual(try fixture.state(reopened), held)
             let reset = try await owner.recoverReadingCloudZone(fixture.account, presence: nil, lookup: { .confirmed(fixture.account) })
             XCTAssertEqual(reset, .reset)
@@ -375,20 +422,32 @@ final class CloudAccountCloudAccountTests: XCTestCase {
         let observer = NotificationCenter.default.addObserver(forName: .readingCloudStatusChanged, object: nil, queue: nil) { _ in
             signals.continuation.yield()
         }
-        defer { NotificationCenter.default.removeObserver(observer); signals.continuation.finish() }
+        defer {
+            NotificationCenter.default.removeObserver(observer)
+            signals.continuation.finish()
+        }
         let account = fixture.account
-        let coordinator = CloudSyncCoordinator(service: service, runtime: .init(
-            lookup: { .confirmed(account) }, isApproved: { _ in true },
-            select: { _, _ in .init(scope: account.scope, maySync: true) },
-            open: { _ in await trace.open() },
-            zoneRecovery: .init(probe: { _ in await trace.record("probe"); return .absent },
-                                apply: { _, _ in await trace.record("apply"); return .rebuild })))
+        let coordinator = CloudSyncCoordinator(
+            service: service,
+            runtime: .init(
+                lookup: { .confirmed(account) }, isApproved: { _ in true },
+                select: { _, _ in .init(scope: account.scope, maySync: true) },
+                open: { _ in await trace.open() },
+                zoneRecovery: .init(
+                    probe: { _ in
+                        await trace.record("probe")
+                        return .absent
+                    },
+                    apply: { _, _ in
+                        await trace.record("apply")
+                        return .rebuild
+                    })))
         await coordinator.setEnabled(true)
         for await _ in signals.stream {
             if case .unavailable = await coordinator.currentStatus().activation { break }
         }
         let events = await trace.events
-        XCTAssertEqual(events.filter { !$0.hasPrefix("close-") }, ["open-1","send-1","probe","apply","open-2","send-2"])
+        XCTAssertEqual(events.filter { !$0.hasPrefix("close-") }, ["open-1", "send-1", "probe", "apply", "open-2", "send-2"])
     }
 }
 
@@ -423,7 +482,8 @@ private struct ZoneRecoveryFixture: Sendable {
     let account: CloudSyncCoordinator.Account
     private static let book = String(repeating: "a", count: 64)
     init() throws {
-        account = .init(identity: .init(recordName: "fixture-A"),
+        account = .init(
+            identity: .init(recordName: "fixture-A"),
             scope: try .confirmed(container: "fixture.invalid", environment: .development, recordName: "fixture-A"))
     }
     func open(resolved: Bool = true) throws -> (ReaderIndex, AppDataService) {
@@ -445,16 +505,19 @@ private struct ZoneRecoveryFixture: Sendable {
     }
     func seed(_ index: ReaderIndex) throws {
         try index.session.writeUsers(index.lease) { db in
-            _ = try ReadingPositionRows.recordPosition(db, book: Self.book, offset: 12, hint: nil, file: nil,
+            _ = try ReadingPositionRows.recordPosition(
+                db, book: Self.book, offset: 12, hint: nil, file: nil,
                 device: "fixture", now: 1, token: "fixture-formal", scope: account.scope)
-            _ = try ReadingPositionRows.recordPosition(db, book: "pending:fixture", offset: 24, hint: nil, file: nil,
+            _ = try ReadingPositionRows.recordPosition(
+                db, book: "pending:fixture", offset: 24, hint: nil, file: nil,
                 device: "fixture", now: 2, token: "fixture-pending", scope: account.scope)
         }
     }
     func state(_ index: ReaderIndex) throws -> State {
         try index.session.readUsers(index.lease) { db in
             let zone = ReadingHistoryTransport.zone
-            return State(stage: try CloudTransportRows.zoneStage(db, zone: zone),
+            return State(
+                stage: try CloudTransportRows.zoneStage(db, zone: zone),
                 checkpoint: try CloudTransportRows.checkpoint(db, zone: zone),
                 formal: try Int.fetchOne(db, sql: "SELECT count(*) FROM usr.position_candidate WHERE partition=0")!,
                 pending: try Int.fetchOne(db, sql: "SELECT count(*) FROM usr.position_candidate WHERE partition=1")!,
@@ -477,7 +540,10 @@ private actor SyncLifecycleEvents {
 private actor SyncLifecycleTransport: ReadingCloudTransport {
     let name: String
     let events: SyncLifecycleEvents
-    init(_ name: String, _ events: SyncLifecycleEvents) { self.name = name; self.events = events }
+    init(_ name: String, _ events: SyncLifecycleEvents) {
+        self.name = name
+        self.events = events
+    }
     func syncNow(report: @escaping @Sendable (CloudSyncPhase?) async -> Void) async throws {
         await events.add("turn-" + name)
         if name == "A" { await events.wait("allow-turn-A") }
@@ -500,7 +566,8 @@ private actor SyncLifecycleBackend {
     var approved: Set<String> = ["A"]
     var holdLookup = false
     init(_ events: SyncLifecycleEvents) {
-        self.events = events; identity = .confirmed(.init(identity: .init(recordName: "A"), scope: .account("a")))
+        self.events = events
+        identity = .confirmed(.init(identity: .init(recordName: "A"), scope: .account("a")))
     }
     func lookup() async -> CloudSyncCoordinator.Identity {
         if holdLookup {
@@ -518,15 +585,19 @@ private actor SyncLifecycleBackend {
     func bind(_ status: DataIdentityStatus, approval: CloudSyncCoordinator.Account?) async -> DataScopeSelection {
         if let approval {
             let name = approval.identity.recordName
-            approved.insert(name); await events.add("approve-" + name)
+            approved.insert(name)
+            await events.add("approve-" + name)
         }
         switch status {
         case .paused:
-            await events.add("paused"); return .init(scope: a.scope, maySync: false)
+            await events.add("paused")
+            return .init(scope: a.scope, maySync: false)
         case .unknown:
-            await events.add("unknown"); return .init(scope: a.scope, maySync: false)
+            await events.add("unknown")
+            return .init(scope: a.scope, maySync: false)
         case .signedOut:
-            await events.add("signout"); return .init(scope: .local, maySync: false)
+            await events.add("signout")
+            return .init(scope: .local, maySync: false)
         case let .confirmed(scope, enabled, _):
             await events.add("bind-" + scope.key + (enabled ? "-on" : "-off"))
             return .init(scope: scope, maySync: enabled)
@@ -554,5 +625,5 @@ private final class SyncLifecycleHeldLookup: Operation, @unchecked Sendable {
 }
 
 private extension AppDataService {
-    func verifiedScopePublicationIsPending() -> Bool? { systemPublication.verifiedScopePublicationPending }
+    func verifiedScopePublicationIsPending() -> Bool? { scopeAuthority.publicationPending }
 }

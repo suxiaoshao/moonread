@@ -18,7 +18,9 @@ public enum LibraryPendingDecision: Identifiable {
     case replacement(LibraryCommand, id: UUID = UUID())
     case trashUnsupported(LibraryEntry, id: UUID = UUID())
     public var id: UUID {
-        switch self { case .replacement(_, let id), .trashUnsupported(_, let id): id }
+        switch self {
+        case .replacement(_, let id), .trashUnsupported(_, let id): id
+        }
     }
 }
 

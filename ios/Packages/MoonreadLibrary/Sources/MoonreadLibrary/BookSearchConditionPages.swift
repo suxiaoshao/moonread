@@ -1,8 +1,8 @@
+import Combine
+import MoonreadCoreBindings
+import MoonreadData
 import MoonreadDesign
 import MoonreadSearchText
-import MoonreadData
-import MoonreadCoreBindings
-import Combine
 import SwiftUI
 
 struct BookSearchGroupPage: View {
@@ -19,49 +19,66 @@ struct BookSearchGroupPage: View {
     }
     var body: some View {
         ThemedGroupedList(sections: groupSections, theme: theme)
-        .underNavigationBar()
-        .themedPage()
-        .navigationBarTitleDisplayMode(.inline)
-        .alert("删除条件及其子条件？", isPresented: Binding(get: { !deleting.isEmpty }, set: { if !$0 { deleting = [] } })) {
-            Button("删除条件", role: .destructive) { let ids = Set(deleting); draft.edit(id) { $0.children.removeAll { ids.contains($0.id) } }; deleting = [] }
-            Button("取消", role: .cancel) { deleting = [] }
-        } message: { Text("将删除 \(deletionCount) 条条件（含子条件），仅修改当前草稿。") }
+            .underNavigationBar()
+            .themedPage()
+            .navigationBarTitleDisplayMode(.inline)
+            .alert("删除条件及其子条件？", isPresented: Binding(get: { !deleting.isEmpty }, set: { if !$0 { deleting = [] } })) {
+                Button("删除条件", role: .destructive) {
+                    let ids = Set(deleting)
+                    draft.edit(id) { $0.children.removeAll { ids.contains($0.id) } }
+                    deleting = []
+                }
+                Button("取消", role: .cancel) { deleting = [] }
+            } message: {
+                Text("将删除 \(deletionCount) 条条件（含子条件），仅修改当前草稿。")
+            }
     }
     private var groupSections: [ThemedGroupedList.Section] {
-        let options = ThemedGroupedList.Section(id: "options", footer: node.excluded ? String(localized: "排除：满足本组的小说不显示") : nil, rows: [
-            .init("relation") {
-                Picker("匹配关系", selection: Binding(get: { node.group }, set: { value in draft.edit(id) { $0.group = value } })) {
-                    ForEach(BookSearchGroup.allCases, id: \.self) { Text($0.title).tag($0) }
-                }.pickerStyle(.segmented)
-            },
-            .init("exclude") {
-                Toggle("排除本组", isOn: Binding(get: { node.excluded }, set: { value in draft.edit(id) { $0.excluded = value } }))
-            }
-        ])
+        let options = ThemedGroupedList.Section(
+            id: "options", footer: node.excluded ? String(localized: "排除：满足本组的小说不显示") : nil,
+            rows: [
+                .init("relation") {
+                    Picker("匹配关系", selection: Binding(get: { node.group }, set: { value in draft.edit(id) { $0.group = value } })) {
+                        ForEach(BookSearchGroup.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }.pickerStyle(.segmented)
+                },
+                .init("exclude") {
+                    Toggle("排除本组", isOn: Binding(get: { node.excluded }, set: { value in draft.edit(id) { $0.excluded = value } }))
+                },
+            ])
         let rows = node.children.map(conditionRow)
         var additions: [ThemedGroupedList.Row] = BookSearchField.allCases.map { field in
-            .init("addSearchCondition-\(field.rawValue)", action: { navigate(.rule(parent: id, node: BookSearchNode(field: field))) },
-                  disclosure: true) { Text(field.title) }
+            .init(
+                "addSearchCondition-\(field.rawValue)", action: { navigate(.rule(parent: id, node: BookSearchNode(field: field))) },
+                disclosure: true
+            ) { Text(field.title) }
         }
-        additions.append(.init("addGroup", action: {
-            navigate(.group(draft.beginGroup(parent: id)))
-        }) { BookSearchActionLabel(title: "添加子组", systemImage: "plus") })
+        additions.append(
+            .init(
+                "addGroup",
+                action: {
+                    navigate(.group(draft.beginGroup(parent: id)))
+                }
+            ) { BookSearchActionLabel(title: "添加子组", systemImage: "plus") })
         var sections = [options]
         if !rows.isEmpty {
             sections.append(.init(id: "children", title: String(localized: "本组条件"), rows: rows))
         }
-        sections.append(.init(id: "additions", title: String(localized: "添加条件"),
-                              footer: node.children.isEmpty ? node.validation(isRoot: id == draft.value.root.id) : nil,
-                              rows: additions))
+        sections.append(
+            .init(
+                id: "additions", title: String(localized: "添加条件"),
+                footer: node.children.isEmpty ? node.validation(isRoot: id == draft.value.root.id) : nil,
+                rows: additions))
         return sections
     }
 
     private func conditionRow(_ child: BookSearchNode) -> ThemedGroupedList.Row {
         let actions: [ThemedGroupedList.Action] = [
-            .init(title: String(localized: "删除"), destructive: true, perform: {
-                if child.field == nil { deleting = [child.id] }
-                else { draft.edit(id) { $0.children.removeAll { $0.id == child.id } } }
-            })
+            .init(
+                title: String(localized: "删除"), destructive: true,
+                perform: {
+                    if child.field == nil { deleting = [child.id] } else { draft.edit(id) { $0.children.removeAll { $0.id == child.id } } }
+                })
         ]
         if let field = child.field {
             return .init(child.id.uuidString, actions: actions) {
@@ -101,8 +118,16 @@ struct BookSearchRulePage: View {
     @State private var loading = false
     @State private var retry = 0
     @Environment(\.theme) private var theme
-    init(draft: BookSearchDraft, parent: UUID, initial: BookSearchNode, source: BookSearchEditorSource, path: Binding<[BookSearchEditorRoute]>) {
-        self.draft = draft; self.parent = parent; self.initial = initial; self.source = source; _path = path; _node = State(initialValue: initial)
+    init(
+        draft: BookSearchDraft, parent: UUID, initial: BookSearchNode, source: BookSearchEditorSource,
+        path: Binding<[BookSearchEditorRoute]>
+    ) {
+        self.draft = draft
+        self.parent = parent
+        self.initial = initial
+        self.source = source
+        _path = path
+        _node = State(initialValue: initial)
     }
     private var field: BookSearchField { node.field ?? .status }
     private var available: [BookSearchValue] {
@@ -154,20 +179,24 @@ struct BookSearchRulePage: View {
         .navigationTitle(field.title).navigationBarTitleDisplayMode(.inline)
         .onChange(of: node) { _, value in draft.pendingRuleChanged = value != initial }
         .onDisappear { draft.pendingRuleChanged = false }
-        .toolbar { ToolbarItem(placement: .confirmationAction) {
-            SystemToolbarButton("完成", role: .confirm) {
-                draft.save(node, parent: parent)
-                if !path.isEmpty { path.removeLast() }
-            }.disabled(node.validation() != nil)
-                .accessibilityIdentifier("saveSearchCondition")
-        } }
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                SystemToolbarButton("完成", role: .confirm) {
+                    draft.save(node, parent: parent)
+                    if !path.isEmpty { path.removeLast() }
+                }.disabled(node.validation() != nil)
+                    .accessibilityIdentifier("saveSearchCondition")
+            }
+        }
         .onReceive(source.accountChanges) { _ in
-            options = nil; retry += 1
+            options = nil
+            retry += 1
         }
         .task(id: retry) {
             guard field == .author else { return }
             let request = retry
-            loading = true; error = nil
+            loading = true
+            error = nil
             defer { if request == retry { loading = false } }
             do {
                 let updates = try await source.metadataOptions()
@@ -176,8 +205,7 @@ struct BookSearchRulePage: View {
                     options = value
                     loading = false
                 }
-            } catch is CancellationError { }
-            catch { if request == retry, !Task.isCancelled { self.error = source.describeError(error) } }
+            } catch is CancellationError {} catch { if request == retry, !Task.isCancelled { self.error = source.describeError(error) } }
         }
     }
 
@@ -258,7 +286,9 @@ public struct BookSearchShelfOptionLabel: View {
     var loadParent: () async -> String?
 
     public init(shelf: LibraryShelf, showsLocation: Bool = false, loadParent: @escaping () async -> String? = { nil }) {
-        self.shelf = shelf; self.showsLocation = showsLocation; self.loadParent = loadParent
+        self.shelf = shelf
+        self.showsLocation = showsLocation
+        self.loadParent = loadParent
     }
     @Environment(\.theme) private var theme
     @State private var parentLocation: String?

@@ -1,10 +1,10 @@
 import MoonreadAI
-import MoonreadDesign
-import MoonreadSearchText
-import MoonreadData
-import MoonreadLibrary
-import MoonreadDataTypes
 import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDataTypes
+import MoonreadDesign
+import MoonreadLibrary
+import MoonreadSearchText
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -32,16 +32,19 @@ struct HostedLibraryCollection: View {
             coverSize: BookFileRowLayout.coverSize, textLeading: BookFileRowLayout.textLeading,
             renderFile: { entry, format, selecting, selected in
                 let interaction: LibraryItemInteraction = selecting ? .selecting(selected: selected) : .browse(host, beforeOpen: beforeOpen)
-                return AnyView(Group {
-                    if format == .recent && format.usesGrid(model.layout) {
-                        RecentBookItem(model: model, entry: entry, layout: model.layout, fullPage: true)
-                    } else if format.usesGrid(model.layout) {
-                        LibraryBookTile(model: model, entry: entry, showPath: format.showsPath, match: matches[entry.id], interaction: interaction)
-                    } else {
-                        LibraryFileRow(model: model, entry: entry, showPath: format.showsPath, recent: format == .recent,
-                                       match: matches[entry.id], interaction: interaction)
-                    }
-                }.environment(ai))
+                return AnyView(
+                    Group {
+                        if format == .recent && format.usesGrid(model.layout) {
+                            RecentBookItem(model: model, entry: entry, layout: model.layout, fullPage: true)
+                        } else if format.usesGrid(model.layout) {
+                            LibraryBookTile(
+                                model: model, entry: entry, showPath: format.showsPath, match: matches[entry.id], interaction: interaction)
+                        } else {
+                            LibraryFileRow(
+                                model: model, entry: entry, showPath: format.showsPath, recent: format == .recent,
+                                match: matches[entry.id], interaction: interaction)
+                        }
+                    }.environment(ai))
             },
             attachEnvironment: { AnyView($0.environment(ai)) }
         )

@@ -1,15 +1,18 @@
-import MoonreadDesign
-import MoonreadDataTypes
-import MoonreadData
-import MoonreadCoreBindings
 import Foundation
+import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDataTypes
+import MoonreadDesign
 
 /// The import owns disposable package contents and cover drafts, never the source file.
 public final class MetadataImportSession: @unchecked Sendable {
     public let document: MetadataImportDocument
     public let configuration: UUID
     private var drafts: Set<URL> = []
-    public init(document: MetadataImportDocument, configuration: UUID) { self.document = document; self.configuration = configuration }
+    public init(document: MetadataImportDocument, configuration: UUID) {
+        self.document = document
+        self.configuration = configuration
+    }
     public func retainDrafts(_ urls: [URL]) { drafts.formUnion(urls) }
     deinit { for url in drafts { try? FileManager.default.removeItem(at: url) } }
 }
@@ -34,7 +37,11 @@ public enum MetadataField: String, CaseIterable, Identifiable, Sendable {
         }
     }
     public var metadataKey: String {
-        switch self { case .description: "synopsis"; case .readingState: "status"; default: rawValue }
+        switch self {
+        case .description: "synopsis"
+        case .readingState: "status"
+        default: rawValue
+        }
     }
     public var transportKey: String { self == .readingState ? "reading_state" : rawValue }
 }
@@ -52,15 +59,23 @@ public struct MetadataOption: Identifiable, Sendable {
         return text ?? ""
     }
     public static func status(_ text: String) -> BookReadingStatus? {
-        switch text { case "unread": .unread; case "reading": .reading; case "finished": .finished; case "paused": .paused; default: nil }
+        switch text {
+        case "unread": .unread
+        case "reading": .reading
+        case "finished": .finished
+        case "paused": .paused
+        default: nil
+        }
     }
 
-    public init(id: String,
-                text: String? = nil,
-                tags: [String] = [],
-                cover: BookCoverAsset? = nil,
-                sources: [String],
-                clearing: Bool = false) {
+    public init(
+        id: String,
+        text: String? = nil,
+        tags: [String] = [],
+        cover: BookCoverAsset? = nil,
+        sources: [String],
+        clearing: Bool = false
+    ) {
         self.id = id
         self.text = text
         self.tags = tags
@@ -96,9 +111,13 @@ public struct MetadataPreviewBook: Identifiable, Sendable {
         case multiple(Int)
 
         public init(_ book: MetadataExchangeBook?) {
-            if let source = book?.uniqueSource { self = .unique(source) }
-            else if let book { self = .multiple(Int(book.sourceCount)) }
-            else { self = .none }
+            if let source = book?.uniqueSource {
+                self = .unique(source)
+            } else if let book {
+                self = .multiple(Int(book.sourceCount))
+            } else {
+                self = .none
+            }
         }
         var count: Int {
             switch self {
@@ -160,9 +179,13 @@ public struct MetadataPreviewBook: Identifiable, Sendable {
     public var coverUnavailable = false
     public var incomingCovers: [MetadataOption] { fields.first { $0.field == .cover }?.options.filter { $0.cover != nil } ?? [] }
     public mutating func validateSelection() {
-        guard let base, let edited else { selectionError = nil; return }
+        guard let base, let edited else {
+            selectionError = nil
+            return
+        }
         do {
-            _ = try BookMetadataEditPlan.make(base: base, edited: edited, fields: Set(fields.filter { $0.chosen != nil }.map { $0.field.metadataKey }))
+            _ = try BookMetadataEditPlan.make(
+                base: base, edited: edited, fields: Set(fields.filter { $0.chosen != nil }.map { $0.field.metadataKey }))
             selectionError = nil
         } catch {
             selectionError = String(localized: "所选资料超出编辑限制；请减少标签、改为替换或保留现有值。", table: "MetadataExchange")
@@ -175,7 +198,8 @@ public struct MetadataPreviewBook: Identifiable, Sendable {
     }
     public var renameName: String? {
         guard let option = fields.first(where: { $0.field == .title })?.chosen,
-              let name = suggestedName(option), name != source?.name else { return nil }
+            let name = suggestedName(option), name != source?.name
+        else { return nil }
         return name
     }
     public var edited: BookMetadata? {
@@ -220,7 +244,8 @@ public struct MetadataPreviewBook: Identifiable, Sendable {
     public var hasSuggestedChanges: Bool {
         for index in fields.indices {
             for option in fields[index].options {
-                var proposed = self; proposed.fields[index].selected = option.id
+                var proposed = self
+                proposed.fields[index].selected = option.id
                 if proposed.changedFields.contains(fields[index].field) { return true }
             }
         }
@@ -258,7 +283,9 @@ public struct MetadataPreviewBook: Identifiable, Sendable {
         case .author: return base.author
         case .description: return base.synopsis
         case .tags: return base.tags.joined(separator: "、")
-        case .cover: return base.cover == nil ? String(localized: "无", table: "MetadataExchange") : String(localized: "已有封面", table: "MetadataExchange")
+        case .cover:
+            return base.cover == nil
+                ? String(localized: "无", table: "MetadataExchange") : String(localized: "已有封面", table: "MetadataExchange")
         case .readingState: return Self.stateTitle(base.status)
         case .title: return source?.name ?? ""
         }
@@ -267,17 +294,20 @@ public struct MetadataPreviewBook: Identifiable, Sendable {
         for index in fields.indices {
             let choice = fields[index]
             // Bulk adoption never resolves conflicts or authorizes clear/rename.
-            fields[index].selected = enabled && choice.field != .title && choice.options.count == 1 && !choice.options[0].clearing ? choice.options[0].id : nil
+            fields[index].selected =
+                enabled && choice.field != .title && choice.options.count == 1 && !choice.options[0].clearing ? choice.options[0].id : nil
             if choice.field == .tags { fields[index].replaceTags = replaceTags }
         }
     }
 
-    public init(id: String,
-                title: String,
-                match: Match,
-                messages: [String] = [],
-                coverFiles: [String] = [],
-                coverUnavailable: Bool = false) {
+    public init(
+        id: String,
+        title: String,
+        match: Match,
+        messages: [String] = [],
+        coverFiles: [String] = [],
+        coverUnavailable: Bool = false
+    ) {
         self.id = id
         self.title = title
         self.match = match
@@ -290,11 +320,18 @@ public struct MetadataImportPreview: Sendable {
     public let session: MetadataImportSession
     public var books: [MetadataPreviewBook]
     public var diagnostics: [MetadataDiagnostic]
+    public let lease: DataSessionLease
+    public let deletionTokens: [String: UUID]
 
-    public init(session: MetadataImportSession, books: [MetadataPreviewBook], diagnostics: [MetadataDiagnostic]) {
+    public init(
+        session: MetadataImportSession, books: [MetadataPreviewBook], diagnostics: [MetadataDiagnostic],
+        lease: DataSessionLease, deletionTokens: [String: UUID]
+    ) {
         self.session = session
         self.books = books
         self.diagnostics = diagnostics
+        self.lease = lease
+        self.deletionTokens = deletionTokens
     }
 }
 public struct MetadataImportOutcome: Identifiable, Sendable {
@@ -306,6 +343,7 @@ public struct MetadataImportOutcome: Identifiable, Sendable {
     public var savedFieldCount = 0
     public var renamed = false
     public var renameAttempted = false
+    public var skippedAfterDeletion = false
     public var summary: String {
         if !saved && renamed { return String(localized: "文件已改名", table: "MetadataExchange") }
         if !saved && renameAttempted { return message ?? String(localized: "文件未改名", table: "MetadataExchange") }
@@ -315,14 +353,16 @@ public struct MetadataImportOutcome: Identifiable, Sendable {
         return parts.joined(separator: " · ")
     }
 
-    public init(id: String,
-                title: String,
-                saved: Bool,
-                message: String? = nil,
-                cover: BookCoverAsset? = nil,
-                savedFieldCount: Int = 0,
-                renamed: Bool = false,
-                renameAttempted: Bool = false) {
+    public init(
+        id: String,
+        title: String,
+        saved: Bool,
+        message: String? = nil,
+        cover: BookCoverAsset? = nil,
+        savedFieldCount: Int = 0,
+        renamed: Bool = false,
+        renameAttempted: Bool = false
+    ) {
         self.id = id
         self.title = title
         self.saved = saved
@@ -341,12 +381,14 @@ public struct MetadataBatchResult: Sendable {
     public var failure: String?
     public var remainingRenames: [MetadataImportOutcome] = []
 
-    public init(outcomes: [MetadataImportOutcome] = [],
-                remaining: [MetadataImportOutcome] = [],
-                cancelled: Bool = false,
-                requiresNewPreview: Bool = false,
-                failure: String? = nil,
-                remainingRenames: [MetadataImportOutcome] = []) {
+    public init(
+        outcomes: [MetadataImportOutcome] = [],
+        remaining: [MetadataImportOutcome] = [],
+        cancelled: Bool = false,
+        requiresNewPreview: Bool = false,
+        failure: String? = nil,
+        remainingRenames: [MetadataImportOutcome] = []
+    ) {
         self.outcomes = outcomes
         self.remaining = remaining
         self.cancelled = cancelled
@@ -365,7 +407,8 @@ public struct MetadataBatchBudget: Equatable, Sendable {
 
     public func adding(_ cost: Self, within limit: Self) -> Self? {
         guard keys <= limit.keys, text <= limit.text, covers <= limit.covers,
-              cost.keys <= limit.keys - keys, cost.text <= limit.text - text, cost.covers <= limit.covers - covers else { return nil }
+            cost.keys <= limit.keys - keys, cost.text <= limit.text - text, cost.covers <= limit.covers - covers
+        else { return nil }
         return .init(keys: keys + cost.keys, text: text + cost.text, covers: covers + cost.covers)
     }
 
@@ -406,15 +449,17 @@ public struct MetadataConfirmedImport: Sendable {
     public var renamedThrough = 0
     public var outcomes: [Int: MetadataImportOutcome] = [:]
 
-    public init(session: MetadataImportSession,
-                books: [MetadataPreviewBook],
-                writeIndices: [Int],
-                renameIndices: [Int],
-                lease: DataSessionLease,
-                deletionTokens: [String: UUID],
-                committed: Int = 0,
-                renamedThrough: Int = 0,
-                outcomes: [Int: MetadataImportOutcome] = [:]) {
+    public init(
+        session: MetadataImportSession,
+        books: [MetadataPreviewBook],
+        writeIndices: [Int],
+        renameIndices: [Int],
+        lease: DataSessionLease,
+        deletionTokens: [String: UUID],
+        committed: Int = 0,
+        renamedThrough: Int = 0,
+        outcomes: [Int: MetadataImportOutcome] = [:]
+    ) {
         self.session = session
         self.books = books
         self.writeIndices = writeIndices

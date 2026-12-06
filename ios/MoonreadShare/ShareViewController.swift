@@ -10,11 +10,13 @@ final class ShareViewController: UIViewController {
         let model = ShareReceiveModel(providers: providers, context: extensionContext)
         self.model = model
         let host = UIHostingController(rootView: ShareReceiveView(model: model))
-        addChild(host); view.addSubview(host.view)
+        addChild(host)
+        view.addSubview(host.view)
         host.view.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor), host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            host.view.topAnchor.constraint(equalTo: view.topAnchor), host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+            host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            host.view.topAnchor.constraint(equalTo: view.topAnchor), host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
         host.didMove(toParent: self)
         model.receive()
@@ -33,7 +35,10 @@ private final class ShareReceiveModel {
     private let context: NSExtensionContext?
     private var task: Task<Void, Never>?
     var canCancel: Bool { if case .received = state { false } else { true } }
-    init(providers: [NSItemProvider], context: NSExtensionContext?) { self.providers = providers; self.context = context }
+    init(providers: [NSItemProvider], context: NSExtensionContext?) {
+        self.providers = providers
+        self.context = context
+    }
     func receive() {
         guard task == nil else { return }
         state = .receiving
@@ -45,16 +50,21 @@ private final class ShareReceiveModel {
                 defer { if !published { draft.discard() } }
                 let (items, skipped) = try await draft.receive(providers)
                 try Task.checkCancellation()
-                if !items.isEmpty { try draft.publish(items: items, skippedNames: skipped); published = true }
+                if !items.isEmpty {
+                    try draft.publish(items: items, skippedNames: skipped)
+                    published = true
+                }
                 state = .received(items.count, skipped)
-            } catch is CancellationError { }
-            catch { state = .failed(error.localizedDescription) }
+            } catch is CancellationError {} catch { state = .failed(error.localizedDescription) }
         }
     }
     func cancel() {
         let running = task
         running?.cancel()
-        Task { await running?.value; context?.cancelRequest(withError: CocoaError(.userCancelled)) }
+        Task {
+            await running?.value
+            context?.cancelRequest(withError: CocoaError(.userCancelled))
+        }
     }
     func stopReceiving() { task?.cancel() }
     func done() { context?.completeRequest(returningItems: nil) }
@@ -71,13 +81,24 @@ private struct ShareReceiveView: View {
                     ProgressView { Text("正在接收…", tableName: "ShareReceive") }
                 case .received(let count, let skipped):
                     Text("已接收 \(count) 本", tableName: "ShareReceive").font(.title2)
-                    if !skipped.isEmpty { Text("跳过 \(skipped.count) 个：\(skipped.joined(separator: "、"))", tableName: "ShareReceive").foregroundStyle(.secondary) }
+                    if !skipped.isEmpty {
+                        Text("跳过 \(skipped.count) 个：\(skipped.joined(separator: "、"))", tableName: "ShareReceive").foregroundStyle(
+                            .secondary)
+                    }
                     if count > 0 { Text("打开月读后将自动导入。同名文件会询问是否替换。", tableName: "ShareReceive").foregroundStyle(.secondary) }
-                    Button { model.done() } label: { Text("完成", tableName: "ShareReceive") }.buttonStyle(.borderedProminent).accessibilityIdentifier("shareReceiveDone")
+                    Button {
+                        model.done()
+                    } label: {
+                        Text("完成", tableName: "ShareReceive")
+                    }.buttonStyle(.borderedProminent).accessibilityIdentifier("shareReceiveDone")
                 case .failed(let message):
                     Text("接收未完成", tableName: "ShareReceive").font(.title2)
                     Text(verbatim: message).foregroundStyle(.secondary)
-                    Button { model.receive() } label: { Text("重试", tableName: "ShareReceive") }.buttonStyle(.borderedProminent)
+                    Button {
+                        model.receive()
+                    } label: {
+                        Text("重试", tableName: "ShareReceive")
+                    }.buttonStyle(.borderedProminent)
                 }
             }.padding(28).frame(maxWidth: 540).frame(maxWidth: .infinity, maxHeight: .infinity)
                 .multilineTextAlignment(.center)
@@ -86,8 +107,12 @@ private struct ShareReceiveView: View {
                 .toolbar {
                     if model.canCancel {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button(role: .cancel) { model.cancel() } label: { Text("取消", tableName: "ShareReceive") }
-                                .accessibilityIdentifier("shareReceiveCancel")
+                            Button(role: .cancel) {
+                                model.cancel()
+                            } label: {
+                                Text("取消", tableName: "ShareReceive")
+                            }
+                            .accessibilityIdentifier("shareReceiveCancel")
                         }
                     }
                 }

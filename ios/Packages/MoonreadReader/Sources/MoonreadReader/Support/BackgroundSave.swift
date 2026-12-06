@@ -3,7 +3,10 @@ import UIKit
 @MainActor public enum BackgroundSave {
     public static func perform(name: String, operation: @escaping @MainActor () async -> Void) {
         let assertion = Assertion(name: name)
-        Task { defer { assertion.end() }; await operation() }
+        Task {
+            defer { assertion.end() }
+            await operation()
+        }
     }
     @MainActor private final class Assertion {
         private var identifier = UIBackgroundTaskIdentifier.invalid
@@ -14,7 +17,8 @@ import UIKit
         }
         func end() {
             guard identifier != .invalid else { return }
-            let active = identifier; identifier = .invalid
+            let active = identifier
+            identifier = .invalid
             UIApplication.shared.endBackgroundTask(active)
         }
     }

@@ -1,22 +1,26 @@
-import MoonreadLibrary
+import Foundation
+import MoonreadCoreBindings
 import MoonreadData
 import MoonreadDataTypes
-import MoonreadCoreBindings
-import Foundation
+import MoonreadLibrary
 import Observation
 
-extension AppDataService {
-    func savedFilters() throws -> SavedFilterSnapshot { try relationalUserIndex().savedFilters() }
+extension ScopedReads {
+    func savedFilters() async throws -> SavedFilterSnapshot { try await run { try $0.savedFilters() } }
+}
 
-    func changeSavedFilters(_ change: SavedFilterChange, scope: DataScope) throws -> SavedFilterSnapshot {
-        try relationalUserIndex().changeSavedFilters(change, scope: scope)
+extension ScopedWrites {
+    func changeSavedFilters(_ change: SavedFilterChange, scope: DataScope) async throws -> SavedFilterSnapshot {
+        let admission = try await reads.admission()
+        return try await commit(admission) { try $0.changeSavedFilters(change, scope: scope) }
     }
 }
 
 extension SavedFilters {
     convenience init(service: AppDataService) {
-        self.init(read: { try await service.savedFilters() },
-                  write: { try await service.changeSavedFilters($0, scope: $1) },
-                  describeError: { ReaderMessages.error($0) })
+        self.init(
+            read: { try await service.scopedReads.savedFilters() },
+            write: { try await service.writes.changeSavedFilters($0, scope: $1) },
+            describeError: { ReaderMessages.error($0) })
     }
 }

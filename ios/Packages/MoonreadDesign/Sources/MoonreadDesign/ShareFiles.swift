@@ -17,8 +17,10 @@ public final class ShareFiles: Sendable {
     public init(copy: (URL) throws -> [URL]) throws {
         directory = Self.root.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        do { urls = try copy(directory) }
-        catch { try? FileManager.default.removeItem(at: directory); throw error }
+        do { urls = try copy(directory) } catch {
+            try? FileManager.default.removeItem(at: directory)
+            throw error
+        }
     }
 
     public func finish() { try? FileManager.default.removeItem(at: directory) }

@@ -1,0 +1,13 @@
+# Keep gitleaks' default rules; only narrow known false positives.
+[extend]
+useDefault = true
+
+# SQL upserts in UpgradeOrigins assign `book_key=excluded.book_key`, which the
+# generic-api-key rule mistakes for a credential. Scoped to that rule, file and pattern.
+[[allowlists]]
+description = "UpgradeOrigins SQL upsert assignments"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(^|/)UpgradeOrigins\.swift$''']
+regexTarget = "line"
+regexes = ['''book_key=excluded\.book_key''']

@@ -1,7 +1,6 @@
+import MoonreadCoreBindings
 import MoonreadDataTypes
 import MoonreadDesign
-import MoonreadData
-import MoonreadCoreBindings
 import SwiftUI
 
 struct ReaderAnnotationDetails: View {
@@ -38,7 +37,9 @@ struct ReaderAnnotationDetails: View {
                         .padding(LayoutTokens.page)
                         .onGeometryChange(for: ReaderAnnotationPanelSize.self) { content in
                             .init(content: content.size.height, viewport: viewportHeight)
-                        } action: { onMeasure($0) }
+                        } action: {
+                            onMeasure($0)
+                        }
                     }
                     .scrollBounceBehavior(.basedOnSize)
                 }
@@ -56,7 +57,9 @@ struct ReaderAnnotationDetails: View {
             }
             .alert("阅读遇到问题", isPresented: Binding(get: { tools.error != nil }, set: { if !$0 { tools.error = nil } })) {
                 Button("知道了", role: .cancel) { tools.error = nil }
-            } message: { Text(tools.error ?? "") }
+            } message: {
+                Text(tools.error ?? "")
+            }
         }
     }
 
@@ -80,8 +83,7 @@ struct ReaderAnnotationDetails: View {
             }
             HStack {
                 Button {
-                    do { try session.openAnnotation(mark, shown: candidates) }
-                    catch { tools.error = ReaderMessages.error(error) }
+                    do { try session.openAnnotation(mark, shown: candidates) } catch { tools.error = ReaderMessages.error(error) }
                 } label: {
                     Text(mark.note.isEmpty ? "写批注" : "编辑批注")
                 }

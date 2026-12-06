@@ -1,6 +1,6 @@
-import MoonreadReader
-import MoonreadCoreBindings
 import Foundation
+import MoonreadCoreBindings
+import MoonreadReader
 
 /// Only tiny, validated reading settings cross this lock. Opening never queues behind database work.
 final class ReaderSettingsCache: @unchecked Sendable {
@@ -10,18 +10,36 @@ final class ReaderSettingsCache: @unchecked Sendable {
     private var observer: NSObjectProtocol?
     init(defaults: UserDefaults) {
         self.defaults = defaults
-        value = Result { try defaults.string(forKey: "Moonread.readerSettings").map { try decodeReaderSettings(json: $0) } ?? defaultReaderSettings() }
-        observer = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: defaults, queue: nil) { @Sendable [weak self] _ in self?.reload() }
+        value = Result {
+            try defaults.string(forKey: "Moonread.readerSettings").map { try decodeReaderSettings(json: $0) } ?? defaultReaderSettings()
+        }
+        observer = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: defaults, queue: nil) {
+            @Sendable [weak self] _ in self?.reload()
+        }
     }
     deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
     private func reload() {
-        let next = Result { try defaults.string(forKey: "Moonread.readerSettings").map { try decodeReaderSettings(json: $0) } ?? defaultReaderSettings() }
-        lock.lock(); value = next; lock.unlock()
+        let next = Result {
+            try defaults.string(forKey: "Moonread.readerSettings").map { try decodeReaderSettings(json: $0) } ?? defaultReaderSettings()
+        }
+        lock.lock()
+        value = next
+        lock.unlock()
     }
-    func get() throws -> ReaderSettings { lock.lock(); defer { lock.unlock() }; return try value.get() }
-    func set(_ settings: ReaderSettings) { lock.lock(); value = .success(settings); lock.unlock() }
+    func get() throws -> ReaderSettings {
+        lock.lock()
+        defer { lock.unlock() }
+        return try value.get()
+    }
+    func persist(_ settings: ReaderSettings) throws {
+        let json = try encodeReaderSettings(value: settings)
+        _ = try decodeReaderSettings(json: json)
+        defaults.set(json, forKey: "Moonread.readerSettings")
+        lock.lock()
+        value = .success(settings)
+        lock.unlock()
+    }
 }
-
 
 extension ReaderSettingsStore {
     static let shared = ReaderSettingsStore(service: .shared)

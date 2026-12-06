@@ -16,11 +16,13 @@ public struct AuthorLibraryPage<Collection: View>: View {
     let results: AppSearchResults
     @State private var retry = 0
 
-    public init(credit: AuthorCredit, layout: Binding<LibraryLayout>, processingFiles: Bool,
-                results: AppSearchResults, readingSummary: LibraryCollectionSection.Row?,
-                observeWorks: @escaping (AppSearchResults, SearchKey) async -> Void,
-                openFilter: @escaping () -> Void,
-                @ViewBuilder collection: @escaping ([LibraryCollectionSection]) -> Collection) {
+    public init(
+        credit: AuthorCredit, layout: Binding<LibraryLayout>, processingFiles: Bool,
+        results: AppSearchResults, readingSummary: LibraryCollectionSection.Row?,
+        observeWorks: @escaping (AppSearchResults, SearchKey) async -> Void,
+        openFilter: @escaping () -> Void,
+        @ViewBuilder collection: @escaping ([LibraryCollectionSection]) -> Collection
+    ) {
         self.credit = credit
         _layout = layout
         self.processingFiles = processingFiles
@@ -40,24 +42,28 @@ public struct AuthorLibraryPage<Collection: View>: View {
         var rows: [LibraryCollectionSection.Row] = []
         if let readingSummary { rows.append(readingSummary) }
         if results.unknownCount > 0 {
-            rows.append(.init("unknown") {
-                Text("有 \(results.unknownCount) 本因身份或相关数据尚未确定，未参与当前条件的结果。")
-                    .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
-            })
+            rows.append(
+                .init("unknown") {
+                    Text("有 \(results.unknownCount) 本因身份或相关数据尚未确定，未参与当前条件的结果。")
+                        .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
+                })
         }
         if let error = results.error, !works.isEmpty {
-            rows.append(.init("retry") {
-                VStack(alignment: .leading) {
-                    Label(error, systemImage: "exclamationmark.circle")
-                    Button("重试") { retry += 1 }
-                }.font(.footnote)
-            })
+            rows.append(
+                .init("retry") {
+                    VStack(alignment: .leading) {
+                        Label(error, systemImage: "exclamationmark.circle")
+                        Button("重试") { retry += 1 }
+                    }.font(.footnote)
+                })
         }
         var sections: [LibraryCollectionSection] = []
         if !rows.isEmpty { sections.append(.init(id: .authorSummary, content: .rows(rows))) }
         if !works.isEmpty {
-            sections.append(.init(id: .authorWorks, content: .files(works, .results),
-                                  header: .title(String(localized: "\(works.count) 本"), accessibilityID: "authorWorkCount")))
+            sections.append(
+                .init(
+                    id: .authorWorks, content: .files(works, .results),
+                    header: .title(String(localized: "\(works.count) 本"), accessibilityID: "authorWorkCount")))
         }
         return sections
     }
@@ -87,7 +93,9 @@ public struct AuthorLibraryPage<Collection: View>: View {
                     if let error = results.error {
                         ContentUnavailableView {
                             Label("搜索暂时失败", systemImage: "exclamationmark.magnifyingglass")
-                        } description: { Text(error) } actions: {
+                        } description: {
+                            Text(error)
+                        } actions: {
                             Button("重试") { retry += 1 }.buttonStyle(ThemedProminentButtonStyle())
                         }
                     } else if results.completedKey != nil {

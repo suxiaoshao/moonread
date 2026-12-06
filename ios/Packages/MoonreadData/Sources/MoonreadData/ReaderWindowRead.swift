@@ -1,6 +1,7 @@
-import MoonreadCoreBindings
 import Foundation
 import GRDB
+import MoonreadCoreBindings
+import MoonreadDataTypes
 
 /// One fixed WAL snapshot supplies the target header and a bounded window of
 /// confirmed source. Only the chosen chunks cross the Rust boundary.
@@ -23,12 +24,13 @@ enum ReaderWindowRead {
             let visibleAnchor = anchor.flatMap { anchor in
                 payload.chunks.contains { $0.startUtf8 <= anchor && anchor < $0.endUtf8 } ? anchor : nil
             }
-            return .init(snapshot: header.snapshot, chapter: chapter, chunks: payload.chunks, paragraphs: payload.paragraphs,
-                         isEndOfBook: header.snapshot.preparation.isComplete && (status == .end || (!payload.chunks.isEmpty && next == nil)),
-                         omitted: omitted, sourceStart: bounds.startUtf8, sourceEnd: bounds.endUtf8, cursor: cursor,
-                         projectionAnchor: visibleAnchor, hasNonWhitespacePayload: payload.hasNonWhitespace, status: status,
-                         nextCursor: payload.chunks.isEmpty ? nil : next, previousCursor: payload.chunks.isEmpty ? nil : previous,
-                         projectionRevision: header.projectionRevision)
+            return .init(
+                snapshot: header.snapshot, chapter: chapter, chunks: payload.chunks, paragraphs: payload.paragraphs,
+                isEndOfBook: header.snapshot.preparation.isComplete && (status == .end || (!payload.chunks.isEmpty && next == nil)),
+                omitted: omitted, sourceStart: bounds.startUtf8, sourceEnd: bounds.endUtf8, cursor: cursor,
+                projectionAnchor: visibleAnchor, hasNonWhitespacePayload: payload.hasNonWhitespace, status: status,
+                nextCursor: payload.chunks.isEmpty ? nil : next, previousCursor: payload.chunks.isEmpty ? nil : previous,
+                projectionRevision: header.projectionRevision)
         }
     }
 
@@ -39,51 +41,66 @@ enum ReaderWindowRead {
 
         init(_ row: Row) throws {
             guard let index = UInt32(exactly: row["chunk_index"] as Int64),
-                  let start = UInt64(exactly: row["start_utf8"] as Int64),
-                  let end = UInt64(exactly: row["end_utf8"] as Int64),
-                  start < end else { throw ReaderError.SourceChanged }
-            self.index = index; self.start = start; self.end = end
+                let start = UInt64(exactly: row["start_utf8"] as Int64),
+                let end = UInt64(exactly: row["end_utf8"] as Int64),
+                start < end
+            else { throw DataError.sourceChanged }
+            self.index = index
+            self.start = start
+            self.end = end
         }
     }
 
     /// Inclusive only when a source point lies inside an already proven gap.
     fileprivate static func gap(_ db: Database, id: String, at offset: UInt64) throws -> SourceSpan? {
-        try Row.fetchOne(db, sql: """
-            SELECT start_utf8,end_utf8 FROM (
-                SELECT start_utf8,end_utf8 FROM main.reading_blanks WHERE book_id=?1 AND start_utf8<=?2
-                ORDER BY start_utf8 DESC LIMIT 1
-            ) WHERE end_utf8>?2
-            """, arguments: [id, offset]).map { .init(startUtf8: $0["start_utf8"], endUtf8: $0["end_utf8"]) }
+        try Row.fetchOne(
+            db,
+            sql: """
+                SELECT start_utf8,end_utf8 FROM (
+                    SELECT start_utf8,end_utf8 FROM main.reading_blanks WHERE book_id=?1 AND start_utf8<=?2
+                    ORDER BY start_utf8 DESC LIMIT 1
+                ) WHERE end_utf8>?2
+                """, arguments: [id, offset]
+        ).map { .init(startUtf8: $0["start_utf8"], endUtf8: $0["end_utf8"]) }
     }
 
     fileprivate static func gaps(_ db: Database, id: String, from start: UInt64, to end: UInt64) throws -> [SourceSpan] {
         guard start < end else { return [] }
-        return try Row.fetchAll(db, sql: """
-            SELECT start_utf8,end_utf8 FROM main.reading_blanks WHERE book_id=?1 AND start_utf8>=?2 AND start_utf8<?3
-            UNION ALL
-            SELECT start_utf8,end_utf8 FROM (
-                SELECT start_utf8,end_utf8 FROM main.reading_blanks WHERE book_id=?1 AND start_utf8<?2
-                ORDER BY start_utf8 DESC LIMIT 1
-            ) WHERE end_utf8>?2
-            ORDER BY start_utf8
-            """, arguments: [id, start, end]).map { .init(startUtf8: $0["start_utf8"], endUtf8: $0["end_utf8"]) }
+        return try Row.fetchAll(
+            db,
+            sql: """
+                SELECT start_utf8,end_utf8 FROM main.reading_blanks WHERE book_id=?1 AND start_utf8>=?2 AND start_utf8<?3
+                UNION ALL
+                SELECT start_utf8,end_utf8 FROM (
+                    SELECT start_utf8,end_utf8 FROM main.reading_blanks WHERE book_id=?1 AND start_utf8<?2
+                    ORDER BY start_utf8 DESC LIMIT 1
+                ) WHERE end_utf8>?2
+                ORDER BY start_utf8
+                """, arguments: [id, start, end]
+        ).map { .init(startUtf8: $0["start_utf8"], endUtf8: $0["end_utf8"]) }
     }
 
     private static func reference(_ db: Database, id: String, at offset: UInt64) throws -> ChunkRef {
-        guard let row = try Row.fetchOne(db, sql: """
-            SELECT chunk_index,start_utf8,end_utf8 FROM main.chunks
-            WHERE book_id=? AND start_utf8<=? ORDER BY start_utf8 DESC LIMIT 1
-            """, arguments: [id, offset]) else { throw ReaderError.NotFound }
+        guard
+            let row = try Row.fetchOne(
+                db,
+                sql: """
+                    SELECT chunk_index,start_utf8,end_utf8 FROM main.chunks
+                    WHERE book_id=? AND start_utf8<=? ORDER BY start_utf8 DESC LIMIT 1
+                    """, arguments: [id, offset])
+        else { throw DataError.notFound }
         let result = try ChunkRef(row)
-        guard result.start <= offset, offset < result.end else { throw ReaderError.SourceChanged }
+        guard result.start <= offset, offset < result.end else { throw DataError.sourceChanged }
         return result
     }
 
     private static let byteBudget: UInt64 = 64 * 1024
     private static let chunkBudget = 256
 
-    static func fetch(_ db: Database, header: ReaderOpeningRead.Header, cursor: UInt64,
-                      direction: ReadingDirection = .forward, locate: Bool = true, keep: SourceSpan? = nil) throws -> Input {
+    static func fetch(
+        _ db: Database, header: ReaderOpeningRead.Header, cursor: UInt64,
+        direction: ReadingDirection = .forward, locate: Bool = true, keep: SourceSpan? = nil
+    ) throws -> Input {
         let body = header.body, id = body.id, confirmed = header.confirmed
         let forward = direction == .forward, complete = header.snapshot.preparation.isComplete
         let requested = min(cursor, body.bytes)
@@ -100,11 +117,16 @@ enum ReaderWindowRead {
         func scalar(_ offset: UInt64, forward: Bool) throws -> UInt64 {
             let ref = try reference(db, id: id, at: offset)
             let value: TextChunk
-            if let cached = edgeText[ref.index] { value = cached }
-            else {
-                guard let row = try Row.fetchOne(db, sql: """
-                    SELECT chunk_index,start_utf8,end_utf8,text FROM main.chunks WHERE book_id=? AND chunk_index=?
-                    """, arguments: [id, ref.index]) else { throw ReaderError.SourceChanged }
+            if let cached = edgeText[ref.index] {
+                value = cached
+            } else {
+                guard
+                    let row = try Row.fetchOne(
+                        db,
+                        sql: """
+                            SELECT chunk_index,start_utf8,end_utf8,text FROM main.chunks WHERE book_id=? AND chunk_index=?
+                            """, arguments: [id, ref.index])
+                else { throw DataError.sourceChanged }
                 value = try ReaderIndex.chunk(row)
                 edgeText[ref.index] = value
             }
@@ -112,7 +134,8 @@ enum ReaderWindowRead {
         }
         func resolve(_ offset: UInt64, forward: Bool) throws -> UInt64? {
             guard confirmed > 0, !forward || offset < confirmed,
-                  let point = try neighbor(min(offset, confirmed - 1), forward: forward) else { return nil }
+                let point = try neighbor(min(offset, confirmed - 1), forward: forward)
+            else { return nil }
             let result = try scalar(point, forward: forward)
             return result < confirmed ? result : nil
         }
@@ -120,11 +143,10 @@ enum ReaderWindowRead {
         let normalized = try locate && requested < body.bytes ? scalar(requested, forward: false) : requested
         let awaiting = locate && normalized >= confirmed && !complete
         let target = try awaiting ? nil : resolve(normalized, forward: forward)
-        var status: ReadingWindowStatus = if target != nil { .ready }
-            else if awaiting { .awaiting }
-            else if !forward { .beginning }
-            else if complete { .end }
-            else { .awaiting }
+        var status: ReadingWindowStatus =
+            if target != nil { .ready } else if awaiting { .awaiting } else if !forward { .beginning } else if complete { .end } else {
+                .awaiting
+            }
         var anchor = try locate && target == nil && complete ? resolve(requested, forward: !forward) : target
 
         var selected: [UInt32: ChunkRef] = [:]
@@ -156,10 +178,19 @@ enum ReaderWindowRead {
                         status = .deferred
                         break
                     }
-                    if current.index == last.index { after = current.end; break }
-                    guard let point = try neighbor(current.end, forward: true) else { status = .deferred; break }
+                    if current.index == last.index {
+                        after = current.end
+                        break
+                    }
+                    guard let point = try neighbor(current.end, forward: true) else {
+                        status = .deferred
+                        break
+                    }
                     let next = try reference(db, id: id, at: point)
-                    guard current.index < next.index, next.index <= last.index else { status = .deferred; break }
+                    guard current.index < next.index, next.index <= last.index else {
+                        status = .deferred
+                        break
+                    }
                     current = next
                 }
             } else {
@@ -191,7 +222,8 @@ enum ReaderWindowRead {
         var start = refs.first?.start ?? min(requested, confirmed)
         var end = min(refs.last?.end ?? start, confirmed)
         if body.bytes > 0, let blank = try gap(db, id: id, at: min(requested, body.bytes - 1)),
-           blank.startUtf8 <= end, blank.endUtf8 >= start {
+            blank.startUtf8 <= end, blank.endUtf8 >= start
+        {
             start = min(start, blank.startUtf8)
             end = max(end, blank.endUtf8)
         }
@@ -209,10 +241,13 @@ enum ReaderWindowRead {
             let parameters = Array(repeating: "?", count: missing.count).joined(separator: ",")
             var args: StatementArguments = [id]
             args += StatementArguments(missing)
-            for row in try Row.fetchAll(db, sql: """
-                SELECT chunk_index,start_utf8,end_utf8,text FROM main.chunks
-                WHERE book_id=? AND chunk_index IN (\(parameters))
-                """, arguments: args) {
+            for row in try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT chunk_index,start_utf8,end_utf8,text FROM main.chunks
+                    WHERE book_id=? AND chunk_index IN (\(parameters))
+                    """, arguments: args)
+            {
                 let value = try ReaderIndex.chunk(row)
                 edgeText[value.index] = value
             }
@@ -220,7 +255,7 @@ enum ReaderWindowRead {
         var source: [ReadingPayloadChunk] = [], headings: [ChapterInfo] = []
         var previousChunk: TextChunk?
         for ref in refs {
-            guard let value = edgeText[ref.index] else { throw ReaderError.SourceChanged }
+            guard let value = edgeText[ref.index] else { throw DataError.sourceChanged }
             let continued: Bool
             if let previousChunk, previousChunk.endUtf8 == ref.start {
                 continued = previousChunk.text.utf8.last != 10
@@ -231,10 +266,13 @@ enum ReaderWindowRead {
                 continued = false
             } else {
                 // The first physical chunk can start in a nonblank paragraph.
-                continued = try Bool.fetchOne(db, sql: """
-                    SELECT substr(CAST(text AS BLOB),-1,1)<>x'0a' FROM main.chunks
-                    WHERE book_id=? AND chunk_index=?
-                    """, arguments: [id, ref.index - 1]) ?? false
+                continued =
+                    try Bool.fetchOne(
+                        db,
+                        sql: """
+                            SELECT substr(CAST(text AS BLOB),-1,1)<>x'0a' FROM main.chunks
+                            WHERE book_id=? AND chunk_index=?
+                            """, arguments: [id, ref.index - 1]) ?? false
             }
             source.append(.init(chunk: value, continued: continued))
             previousChunk = value
@@ -252,15 +290,18 @@ enum ReaderWindowRead {
         }
         for range in ranges { headings += try ReaderChapterRead.inRange(db, body: body, range: range) }
         let chapter = try locate ? ReaderChapterRead.point(db, body: body, offset: requested) : nil
-        return Input(header: header, chapter: chapter, source: source, omitted: omitted, headings: headings,
-                     bounds: .init(startUtf8: start, endUtf8: end), cursor: requested, anchor: anchor, status: status,
-                     next: next, previous: previous)
+        return Input(
+            header: header, chapter: chapter, source: source, omitted: omitted, headings: headings,
+            bounds: .init(startUtf8: start, endUtf8: end), cursor: requested, anchor: anchor, status: status,
+            next: next, previous: previous)
     }
 }
 
 extension ReaderIndex {
-    public func readerFrame(_ id: String, offset: UInt64, direction: ReadingDirection = .forward,
-                     locate: Bool = true, keep: SourceSpan? = nil) throws -> ReadingFrame {
+    public func readerFrame(
+        _ id: String, offset: UInt64, direction: ReadingDirection = .forward,
+        locate: Bool = true, keep: SourceSpan? = nil
+    ) throws -> ReadingFrame {
         let input = try readerOpeningRead(id) { db, header in
             try ReaderWindowRead.fetch(db, header: header, cursor: offset, direction: direction, locate: locate, keep: keep)
         }
@@ -271,8 +312,12 @@ extension ReaderIndex {
     public func readerOpening(_ id: String, offset: UInt64?) throws -> (ReadingSnapshot, ReadingFrame?) {
         let (snapshot, input) = try readerOpeningRead(id) { db, header -> (ReadingSnapshot, ReaderWindowRead.Input?) in
             guard header.snapshot.readablePrefix == .readable else { return (header.snapshot, nil) }
-            return (header.snapshot, try ReaderWindowRead.fetch(db, header: header,
-                    cursor: offset ?? header.snapshot.book.positionUtf8))
+            return (
+                header.snapshot,
+                try ReaderWindowRead.fetch(
+                    db, header: header,
+                    cursor: offset ?? header.snapshot.book.positionUtf8)
+            )
         }
         try Task.checkCancellation()
         return (snapshot, try input?.frame())
@@ -282,13 +327,15 @@ extension ReaderIndex {
 /// Bounded selection/context reads on the selected body's snapshot.
 extension ReaderIndex {
     private static func range(_ db: Database, body: Body, from start: UInt64, to end: UInt64) throws -> TextRange {
-        guard start <= end, end <= body.bytes, end - start <= 1_048_576 else { throw ReaderError.InvalidRange }
+        guard start <= end, end <= body.bytes, end - start <= 1_048_576 else { throw DataError.invalidRange }
         var bytes = [UInt8]()
         if start < end {
-            let rows = try Row.fetchAll(db, sql: """
-                SELECT chunk_index,start_utf8,end_utf8,text FROM main.chunks
-                WHERE book_id=? AND end_utf8>? AND start_utf8<? ORDER BY chunk_index
-                """, arguments: [body.id,start,end])
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT chunk_index,start_utf8,end_utf8,text FROM main.chunks
+                    WHERE book_id=? AND end_utf8>? AND start_utf8<? ORDER BY chunk_index
+                    """, arguments: [body.id, start, end])
             for row in rows {
                 let chunk = try Self.chunk(row)
                 let raw = chunk.text.utf8
@@ -297,7 +344,7 @@ extension ReaderIndex {
                 bytes.append(contentsOf: raw[first..<last])
             }
         }
-        guard bytes.count == end - start, let text = String(bytes: bytes, encoding: .utf8) else { throw ReaderError.InvalidRange }
+        guard bytes.count == end - start, let text = String(bytes: bytes, encoding: .utf8) else { throw DataError.invalidRange }
         return .init(startUtf8: start, endUtf8: end, text: text)
     }
 
@@ -308,33 +355,36 @@ extension ReaderIndex {
     }
 
     private static func paragraph(_ db: Database, body: Body, at offset: UInt64) throws -> TextRange {
-        guard body.bytes > 0 else { throw ReaderError.EmptyBook }
+        guard body.bytes > 0 else { throw DataError.emptyBook }
         let point = min(offset, body.bytes - 1)
         let current = try IndexedBookBody.chunk(db, id: body.id, at: point)
-        guard try scalarOffset(current, at: point, forward: false) == point else { throw ReaderError.InvalidRange }
+        guard try scalarOffset(current, at: point, forward: false) == point else { throw DataError.invalidRange }
         var start = current.startUtf8, end = current.endUtf8
         var bytes = Array(current.text.utf8), before = current.index, after = current.index + 1
         while !bytes[..<Int(point - start)].contains(10), before > 0 {
             before -= 1
             guard let prior = try IndexedBookBody.chunks(db, id: body.id, from: before, limit: 1).first,
-                  prior.index == before, prior.endUtf8 == start else { throw ReaderError.SourceChanged }
+                prior.index == before, prior.endUtf8 == start
+            else { throw DataError.sourceChanged }
             start = prior.startUtf8
             bytes.insert(contentsOf: prior.text.utf8, at: 0)
-            guard bytes.count <= 1_048_576 else { throw ReaderError.InvalidRange }
+            guard bytes.count <= 1_048_576 else { throw DataError.invalidRange }
         }
         while !bytes[Int(point - start)...].contains(10), end < body.bytes {
             guard let next = try IndexedBookBody.chunks(db, id: body.id, from: after, limit: 1).first,
-                  next.index == after, next.startUtf8 == end else { throw ReaderError.SourceChanged }
+                next.index == after, next.startUtf8 == end
+            else { throw DataError.sourceChanged }
             after += 1
             end = next.endUtf8
             bytes.append(contentsOf: next.text.utf8)
-            guard bytes.count <= 1_048_576 else { throw ReaderError.InvalidRange }
+            guard bytes.count <= 1_048_576 else { throw DataError.invalidRange }
         }
         let relative = Int(point - start)
         let left = bytes[..<relative].lastIndex(of: 10).map { $0 + 1 } ?? 0
         let right = bytes[relative...].firstIndex(of: 10) ?? bytes.count
-        return .init(startUtf8: start + UInt64(left), endUtf8: start + UInt64(right),
-                     text: String(decoding: bytes[left..<right], as: UTF8.self))
+        return .init(
+            startUtf8: start + UInt64(left), endUtf8: start + UInt64(right),
+            text: String(decoding: bytes[left..<right], as: UTF8.self))
     }
 
     public func paragraphRange(bookId: String, offsetUtf8: UInt64) throws -> TextRange {
@@ -348,7 +398,7 @@ extension ReaderIndex {
     public func paragraphRange(bookId: String, containingUtf8 offset: UInt64) throws -> TextRange {
         try read { db in
             let body = try IndexedBookBody.fetch(db, id: bookId, scope: self.lease.scope.key)
-            guard body.bytes > 0 else { throw ReaderError.EmptyBook }
+            guard body.bytes > 0 else { throw DataError.emptyBook }
             let point = min(offset, body.bytes - 1)
             let aligned = try Self.scalarOffset(IndexedBookBody.chunk(db, id: body.id, at: point), at: point, forward: false)
             return try Self.paragraph(db, body: body, at: aligned)
@@ -358,16 +408,16 @@ extension ReaderIndex {
     public func textContext(bookId: String, offsetUtf8: UInt64, beforeParagraphs: UInt32, afterParagraphs: UInt32) throws -> TextRange {
         try read { db in
             let body = try IndexedBookBody.fetch(db, id: bookId, scope: self.lease.scope.key)
-            guard offsetUtf8 < body.bytes, beforeParagraphs <= 20, afterParagraphs <= 20 else { throw ReaderError.InvalidRange }
+            guard offsetUtf8 < body.bytes, beforeParagraphs <= 20, afterParagraphs <= 20 else { throw DataError.invalidRange }
             let anchor = try Self.paragraph(db, body: body, at: offsetUtf8)
             var start = anchor.startUtf8, end = anchor.endUtf8
-            for (forward, count) in [(false,beforeParagraphs),(true,afterParagraphs)] {
+            for (forward, count) in [(false, beforeParagraphs), (true, afterParagraphs)] {
                 var left = count
                 while left > 0 {
                     guard forward ? end + 1 < body.bytes : start > 0 else { break }
                     let paragraph = try Self.paragraph(db, body: body, at: forward ? end + 1 : start - 1)
                     if forward { end = paragraph.endUtf8 } else { start = paragraph.startUtf8 }
-                    guard end - start <= 1_048_576 else { throw ReaderError.InvalidRange }
+                    guard end - start <= 1_048_576 else { throw DataError.invalidRange }
                     if paragraph.text.unicodeScalars.contains(where: { !$0.properties.isWhitespace }) { left -= 1 }
                 }
             }
@@ -378,26 +428,30 @@ extension ReaderIndex {
     public func displayTextRange(bookId: String, startUtf8 start: UInt64, endUtf8 end: UInt64, indent: ReadingIndent) throws -> TextRange {
         let input = try session.readUsers(lease) { db -> ([ReadingPayloadChunk], [SourceSpan], [ChapterInfo], UInt64) in
             let body = try IndexedBookBody.fetch(db, id: bookId, scope: self.lease.scope.key)
-            guard start <= end, end <= body.bytes else { throw ReaderError.InvalidRange }
+            guard start <= end, end <= body.bytes else { throw DataError.invalidRange }
             let confirmed = try UInt64.fetchOne(db, sql: "SELECT projection_end FROM main.books WHERE id=?", arguments: [body.id]) ?? 0
-            guard end <= confirmed else { throw ReaderError.ImportBusy }
-            for offset in [start,end] where offset < body.bytes {
+            guard end <= confirmed else { throw DataError.importBusy }
+            for offset in [start, end] where offset < body.bytes {
                 guard try Self.scalarOffset(IndexedBookBody.chunk(db, id: body.id, at: offset), at: offset, forward: false) == offset
-                else { throw ReaderError.InvalidRange }
+                else { throw DataError.invalidRange }
             }
             guard start < end else { return ([], [], [], confirmed) }
             let gaps = try ReaderWindowRead.gaps(db, id: body.id, from: start, to: end)
             let omitted = gaps.reduce(UInt64(0)) { $0 + min($1.endUtf8, end) - max($1.startUtf8, start) }
-            guard end - start - omitted <= 1_048_576 else { throw ReaderError.InvalidRange }
-            var chunks = try Row.fetchAll(db, sql: """
-                SELECT chunk_index,start_utf8,end_utf8,text FROM main.chunks c
-                WHERE book_id=?1 AND end_utf8>?2 AND start_utf8<?3 AND
-                  coalesce((SELECT b.end_utf8 FROM main.reading_blanks b
-                    WHERE b.book_id=c.book_id AND b.start_utf8<=c.start_utf8 ORDER BY b.start_utf8 DESC LIMIT 1),-1)<c.end_utf8
-                ORDER BY chunk_index
-                """, arguments: [body.id,start,end]).map(Self.chunk)
+            guard end - start - omitted <= 1_048_576 else { throw DataError.invalidRange }
+            var chunks = try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT chunk_index,start_utf8,end_utf8,text FROM main.chunks c
+                    WHERE book_id=?1 AND end_utf8>?2 AND start_utf8<?3 AND
+                      coalesce((SELECT b.end_utf8 FROM main.reading_blanks b
+                        WHERE b.book_id=c.book_id AND b.start_utf8<=c.start_utf8 ORDER BY b.start_utf8 DESC LIMIT 1),-1)<c.end_utf8
+                    ORDER BY chunk_index
+                    """, arguments: [body.id, start, end]
+            ).map(Self.chunk)
             if indent == .smart, let first = chunks.first, first.startUtf8 <= start,
-               !(gaps.first.map { $0.startUtf8 <= first.startUtf8 } ?? false) {
+                !(gaps.first.map { $0.startUtf8 <= first.startUtf8 } ?? false)
+            {
                 // A selection may start inside an indent run spanning chunks.
                 // Collect bounded neighboring context only while it is needed.
                 let prefix = String(decoding: first.text.utf8.prefix(Int(start - first.startUtf8)), as: UTF8.self)
@@ -406,24 +460,29 @@ extension ReaderIndex {
                     while idx > 0, budget > 0 {
                         idx -= 1
                         guard let prior = try IndexedBookBody.chunks(db, id: body.id, from: idx, limit: 1).first, prior.index == idx
-                        else { throw ReaderError.SourceChanged }
-                        history.append(prior); budget -= prior.text.utf8.count
+                        else { throw DataError.sourceChanged }
+                        history.append(prior)
+                        budget -= prior.text.utf8.count
                         if !isHorizontalIndent(text: prior.text) { break }
                     }
                     chunks.insert(contentsOf: history.reversed(), at: 0)
                 }
             }
             guard let first = chunks.first else { return ([], gaps, [], confirmed) }
-            let headings = try ReaderChapterRead.inRange(db, body: body, range: .init(startUtf8: first.startUtf8, endUtf8: min(confirmed, chunks.last?.endUtf8 ?? end)))
+            let headings = try ReaderChapterRead.inRange(
+                db, body: body, range: .init(startUtf8: first.startUtf8, endUtf8: min(confirmed, chunks.last?.endUtf8 ?? end)))
             var last: TextChunk?
             let source = try chunks.map { chunk -> ReadingPayloadChunk in
-                let previous = if let last, last.endUtf8 == chunk.startUtf8 { last }
-                    else if try (chunk.index == 0 || ReaderWindowRead.gap(db, id: body.id, at: chunk.startUtf8 - 1) != nil) { nil as TextChunk? }
-                    else { try IndexedBookBody.chunks(db, id: body.id, from: chunk.index - 1, limit: 1).first }
+                let previous =
+                    if let last, last.endUtf8 == chunk.startUtf8 {
+                        last
+                    } else if try (chunk.index == 0 || ReaderWindowRead.gap(db, id: body.id, at: chunk.startUtf8 - 1) != nil) {
+                        nil as TextChunk?
+                    } else { try IndexedBookBody.chunks(db, id: body.id, from: chunk.index - 1, limit: 1).first }
                 last = chunk
                 return .init(chunk: chunk, continued: previous?.text.utf8.last.map { $0 != 10 } ?? false)
             }
-            return (source,gaps,headings,confirmed)
+            return (source, gaps, headings, confirmed)
         }
         let payload = try projectReadingPayload(source: input.0, confirmed: input.3, omitted: input.1, headings: input.2)
         let omissions = readingIndentOmissions(chunks: payload.chunks, paragraphs: payload.paragraphs, indent: indent)
@@ -446,7 +505,7 @@ extension ReaderIndex {
                 if span.endUtf8 > limit { break }
                 omit += 1
             }
-            if cursor < limit { append(cursor,limit) }
+            if cursor < limit { append(cursor, limit) }
         }
         return .init(startUtf8: start, endUtf8: end, text: String(decoding: output, as: UTF8.self))
     }

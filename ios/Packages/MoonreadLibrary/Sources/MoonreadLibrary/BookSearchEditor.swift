@@ -1,6 +1,6 @@
-import MoonreadDesign
-import MoonreadData
 import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDesign
 import SwiftUI
 import UIKit
 
@@ -13,10 +13,15 @@ public struct BookSearchEditor: View {
     let apply: (BookSearchConfiguration) -> Void
     @Bindable var draft: BookSearchDraft
     let savedConfiguration: BookSearchConfiguration?
-    public init(source: BookSearchEditorSource, draft: BookSearchDraft, savedConfiguration: BookSearchConfiguration?,
-                termIsEmpty: @escaping () -> Bool, apply: @escaping (BookSearchConfiguration) -> Void) {
-        self.source = source; self.draft = draft; self.savedConfiguration = savedConfiguration
-        self.termIsEmpty = termIsEmpty; self.apply = apply
+    public init(
+        source: BookSearchEditorSource, draft: BookSearchDraft, savedConfiguration: BookSearchConfiguration?,
+        termIsEmpty: @escaping () -> Bool, apply: @escaping (BookSearchConfiguration) -> Void
+    ) {
+        self.source = source
+        self.draft = draft
+        self.savedConfiguration = savedConfiguration
+        self.termIsEmpty = termIsEmpty
+        self.apply = apply
     }
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
@@ -74,15 +79,16 @@ public struct BookSearchEditor: View {
                 .navigationTitle(id == draft.value.root.id ? Text("组合条件") : Text("条件组"))
         case .rule(let parent, let node):
             if node.field == .tag {
-                BookSearchTagRulePage(initial: node, source: source, onChange: { draft.pendingRuleChanged = $0 },
-                                      complete: { value in
-                    if let value {
-                        draft.save(value, parent: parent)
-                    } else if draft.node(node.id) != nil {
-                        draft.edit(parent) { $0.children.removeAll { $0.id == node.id } }
-                    }
-                    path.removeLast()
-                })
+                BookSearchTagRulePage(
+                    initial: node, source: source, onChange: { draft.pendingRuleChanged = $0 },
+                    complete: { value in
+                        if let value {
+                            draft.save(value, parent: parent)
+                        } else if draft.node(node.id) != nil {
+                            draft.edit(parent) { $0.children.removeAll { $0.id == node.id } }
+                        }
+                        path.removeLast()
+                    })
             } else {
                 BookSearchRulePage(draft: draft, parent: parent, initial: node, source: source, path: $path)
             }
@@ -96,25 +102,32 @@ public struct BookSearchEditor: View {
         // Keep the section slots stable while UIKit updates the list's layout and snapshot.
         let conditionRows = quick ? BookSearchField.allCases.map(quickConditionRow) : []
         let showsReset = savedConfiguration.map { draft.value != $0 } ?? draft.value.booksOnly
-        let resetRows: [ThemedGroupedList.Row] = showsReset ? [
-            .init("resetSearchFilters", action: {
-                draft.value = savedConfiguration ?? BookSearchConfiguration(root: BookSearchNode(id: draft.original.root.id))
-            }) {
-                BookSearchActionLabel(
-                    title: savedConfiguration == nil ? "重置筛选与排序" : "恢复为已保存的条件",
-                    systemImage: "arrow.counterclockwise"
-                )
-            }
-        ] : []
+        let resetRows: [ThemedGroupedList.Row] =
+            showsReset
+            ? [
+                .init(
+                    "resetSearchFilters",
+                    action: {
+                        draft.value = savedConfiguration ?? BookSearchConfiguration(root: BookSearchNode(id: draft.original.root.id))
+                    }
+                ) {
+                    BookSearchActionLabel(
+                        title: savedConfiguration == nil ? "重置筛选与排序" : "恢复为已保存的条件",
+                        systemImage: "arrow.counterclockwise"
+                    )
+                }
+            ] : []
         let result: [ThemedGroupedList.Section] = [
             .init(id: "conditions", title: quick ? String(localized: "筛选条件") : nil, rows: conditionRows),
-            .init(id: "combination", footer: quick ? nil : root.expression(shelfTitle: source.shelfTitle), rows: [
-                .init("openSearchCombination", action: { path.append(.group(root.id)) }, disclosure: true) {
-                    Text(quick ? "组合条件" : "编辑组合条件")
-                }
-            ]),
+            .init(
+                id: "combination", footer: quick ? nil : root.expression(shelfTitle: source.shelfTitle),
+                rows: [
+                    .init("openSearchCombination", action: { path.append(.group(root.id)) }, disclosure: true) {
+                        Text(quick ? "组合条件" : "编辑组合条件")
+                    }
+                ]),
             sortSection,
-            .init(id: "reset", footer: draft.value.validation, rows: resetRows)
+            .init(id: "reset", footer: draft.value.validation, rows: resetRows),
         ]
         return result
     }
@@ -131,9 +144,12 @@ public struct BookSearchEditor: View {
 
         let rowID = "quickSearch-\(field.rawValue)"
         guard let existing else {
-            return .init(rowID, action: {
-                path.append(.rule(parent: root.id, node: BookSearchNode(field: field)))
-            }, disclosure: true) {
+            return .init(
+                rowID,
+                action: {
+                    path.append(.rule(parent: root.id, node: BookSearchNode(field: field)))
+                }, disclosure: true
+            ) {
                 BookSearchConditionSummary(title: field.title) { Text("不限") }
             }
         }
@@ -161,42 +177,54 @@ public struct BookSearchEditor: View {
         let available = BookSearchSortField.allCases.filter { field in
             (savedConfiguration == nil || !field.requiresSearchText) && !sorts.contains { $0.field == field }
         }
-        let defaultOrder = savedConfiguration != nil
+        let defaultOrder =
+            savedConfiguration != nil
             ? String(localized: "默认：最近阅读 → 自然名称")
             : String(localized: "默认：匹配程度 → 最近阅读 → 自然名称")
         if !available.isEmpty {
-            rows.append(.init("addSearchSortRow") {
-                Menu {
-                    ForEach(available) { field in
-                        Button(field.title) { draft.value.sorts.append(.init(field: field, descending: field == .recent)) }
-                    }
-                } label: {
-                    BookSearchActionLabel(title: "添加排序", systemImage: "plus")
-                }.accessibilityIdentifier("addSearchSort")
-            })
+            rows.append(
+                .init("addSearchSortRow") {
+                    Menu {
+                        ForEach(available) { field in
+                            Button(field.title) { draft.value.sorts.append(.init(field: field, descending: field == .recent)) }
+                        }
+                    } label: {
+                        BookSearchActionLabel(title: "添加排序", systemImage: "plus")
+                    }.accessibilityIdentifier("addSearchSort")
+                })
         }
-        return .init(id: "sorts", title: String(localized: "排序"),
-                     footer: sorts.isEmpty ? defaultOrder : nil,
-                     rows: rows)
+        return .init(
+            id: "sorts", title: String(localized: "排序"),
+            footer: sorts.isEmpty ? defaultOrder : nil,
+            rows: rows)
     }
 
     private func sortRow(_ item: BookSearchSort, index: Int) -> ThemedGroupedList.Row {
-        .init(item.field.rawValue, actions: [
-            .init(title: String(localized: "删除"), destructive: true,
-                  perform: { draft.value.sorts.removeAll { $0.field == item.field } })
-        ], reorderable: true) {
+        .init(
+            item.field.rawValue,
+            actions: [
+                .init(
+                    title: String(localized: "删除"), destructive: true,
+                    perform: { draft.value.sorts.removeAll { $0.field == item.field } })
+            ], reorderable: true
+        ) {
             VStack(alignment: .leading, spacing: LayoutTokens.compact) {
                 HStack {
                     Text(item.field.title)
                         .accessibilityLabel(Text("排序 \(index + 1)，\(item.field.title)"))
                     Spacer()
-                    Picker("排序方向", selection: Binding(get: {
-                        draft.value.sorts.first(where: { $0.field == item.field })?.descending ?? item.descending
-                    }, set: { direction in
-                        if let i = draft.value.sorts.firstIndex(where: { $0.field == item.field }) {
-                            draft.value.sorts[i].descending = direction
-                        }
-                    })) {
+                    Picker(
+                        "排序方向",
+                        selection: Binding(
+                            get: {
+                                draft.value.sorts.first(where: { $0.field == item.field })?.descending ?? item.descending
+                            },
+                            set: { direction in
+                                if let i = draft.value.sorts.firstIndex(where: { $0.field == item.field }) {
+                                    draft.value.sorts[i].descending = direction
+                                }
+                            })
+                    ) {
                         Text("升序").tag(false)
                         Text("降序").tag(true)
                     }
@@ -234,7 +262,9 @@ public struct BookSearchEditor: View {
     }
 
     private func move(_ field: BookSearchSortField, by offset: Int) {
-        guard let i = draft.value.sorts.firstIndex(where: { $0.field == field }), draft.value.sorts.indices.contains(i + offset) else { return }
+        guard let i = draft.value.sorts.firstIndex(where: { $0.field == field }), draft.value.sorts.indices.contains(i + offset) else {
+            return
+        }
         draft.value.sorts.swapAt(i, i + offset)
     }
 }
@@ -259,7 +289,8 @@ struct BookSearchConditionActions<Editor: View>: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        let layout = typeSize.isAccessibilitySize
+        let layout =
+            typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: LayoutTokens.compact))
             : AnyLayout(HStackLayout(spacing: LayoutTokens.control))
         layout {
@@ -394,14 +425,18 @@ private struct BookSearchDismissalGuard: UIViewControllerRepresentable {
     let attempted: () -> Void
     func makeUIViewController(context: Context) -> Controller { Controller() }
     func updateUIViewController(_ controller: Controller, context: Context) {
-        controller.changed = changed; controller.attempted = attempted
+        controller.changed = changed
+        controller.attempted = attempted
         controller.attach()
     }
     final class Controller: UIViewController, UIAdaptivePresentationControllerDelegate {
         var changed = false
         var attempted: () -> Void = {}
         weak var previous: (any UIAdaptivePresentationControllerDelegate)?
-        override func viewDidAppear(_ animated: Bool) { super.viewDidAppear(animated); attach() }
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            attach()
+        }
         func attach() {
             var candidate: UIViewController? = self
             while let current = candidate {

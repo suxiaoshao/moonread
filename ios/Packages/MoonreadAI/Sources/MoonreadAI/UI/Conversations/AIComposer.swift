@@ -1,8 +1,8 @@
-import MoonreadDesign
-import MoonreadCoreBindings
-import SwiftUI
 import AISDKProvider
 import AISDKProviderUtils
+import MoonreadCoreBindings
+import MoonreadDesign
+import SwiftUI
 
 /// Input shared by conversations and quick tasks: same draft, send modes and stop.
 struct AIComposer: View {
@@ -22,7 +22,11 @@ struct AIComposer: View {
             draft: Binding(get: { conversation.draft }, set: { ai.updateDraft(conversation.id, text: $0) }),
             attachments: conversation.readingDraft, running: conversation.running, submitting: conversation.submitting,
             deleting: conversation.deleting, pickingKind: pickingKind, attachmentPreview: $attachmentPreview,
-            inputFocused: inputFocused, send: { mode in onSend(); ai.send(conversation.id, mode: mode) },
+            inputFocused: inputFocused,
+            send: { mode in
+                onSend()
+                ai.send(conversation.id, mode: mode)
+            },
             stop: { ai.stop(conversation.id) }, removeAttachment: { ai.removeReadingAttachment(conversation.id, attachmentID: $0) }
         ) {
             AIModelPickerButton(target: modelTarget)

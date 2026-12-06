@@ -26,7 +26,7 @@ struct DockedKeyboardObservation: UIViewRepresentable {
                 marker.leadingAnchor.constraint(equalTo: leadingAnchor),
                 marker.widthAnchor.constraint(equalToConstant: 0),
                 marker.topAnchor.constraint(equalTo: keyboardLayoutGuide.topAnchor),
-                marker.bottomAnchor.constraint(equalTo: bottomAnchor)
+                marker.bottomAnchor.constraint(equalTo: bottomAnchor),
             ])
         }
 
@@ -43,7 +43,8 @@ struct DockedKeyboardObservation: UIViewRepresentable {
             lastDocked = docked
             Task { @MainActor [weak self] in
                 guard let self, self.window != nil, let docked = self.lastDocked,
-                      self.isDocked?.wrappedValue != docked else { return }
+                    self.isDocked?.wrappedValue != docked
+                else { return }
                 self.isDocked?.wrappedValue = docked
             }
         }

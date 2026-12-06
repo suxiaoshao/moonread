@@ -1,8 +1,8 @@
+import MoonreadDataTypes
 import MoonreadDesign
 import MoonreadLibrary
-import MoonreadDataTypes
-import TipKit
 import SwiftUI
+import TipKit
 
 struct LibraryView: View {
     @Bindable var model: LibraryModel
@@ -20,16 +20,18 @@ struct LibraryView: View {
             load: {
                 if recentUse == nil { recentUse = model.recentReading.use(limit: RecentReadingStore.homeLimit) }
                 await model.load()
-            }, refresh: { await model.refresh(showIndicator: false, userInitiated: true) },
+            }, refresh: { await model.pullToRefresh() },
             retryRecent: { model.recentReading.retry() },
             importNovels: { model.chooseFiles(.novels(LibraryLocation(shelfID: "builtin"))) },
             addShelf: { model.chooseFiles(.folder(nil)) }
         ) { entry in
             ContinueReadingRow(entry: entry, open: { model.openRecent(entry) }) {
-                BookCoverView(title: entry.title, compact: true, cover: entry.displayMetadata?.cover,
-                              contentSHA256: entry.readingIdentity?.formalSHA256, author: entry.displayMetadata?.author)
-                    .frame(width: 60, height: 84)
-                    .overlay { LibraryFileAvailability(entry: entry, compact: true) }
+                BookCoverView(
+                    title: entry.title, compact: true, cover: entry.displayMetadata?.cover,
+                    contentSHA256: entry.readingIdentity?.formalSHA256, author: entry.displayMetadata?.author
+                )
+                .frame(width: 60, height: 84)
+                .overlay { LibraryFileAvailability(entry: entry, compact: true) }
             }
             .contextMenu { RecentBookActions(model: model, entry: entry) }
             .accessibilityActions { RecentBookActions(model: model, entry: entry) }
@@ -48,14 +50,15 @@ struct LibraryView: View {
             }
         } debugToolbar: {
             #if DEBUG
-            if ReaderSmokeFixture.enabled {
-                Menu("测试接收") {
-                    Button("导入TXT") { Task { await model.receiveSmokeTXT(shared: false) } }.accessibilityIdentifier("smokeImportTXT")
-                    Button("分享TXT") { Task { await model.receiveSmokeTXT(shared: true) } }.accessibilityIdentifier("smokeShareTXT")
-                }.accessibilityIdentifier("smokeReceive")
-            }
+                if ReaderSmokeFixture.enabled(in: model.launchEnvironment) {
+                    Menu("测试接收") {
+                        Button("导入TXT") { Task { await model.receiveSmokeTXT(shared: false) } }.accessibilityIdentifier("smokeImportTXT")
+                        Button("分享TXT") { Task { await model.receiveSmokeTXT(shared: true) } }.accessibilityIdentifier("smokeShareTXT")
+                    }.accessibilityIdentifier("smokeReceive")
+                }
             #endif
         }
+        .modifier(PageLoadingOverlay(request: model.recentOpening.request, hasContent: true, label: "正在准备正文"))
     }
 
     private var loading: UUID? {
@@ -65,8 +68,11 @@ struct LibraryView: View {
 
     private var homeEditorDetent: PresentationDetent {
         #if DEBUG
-        if let capture = StoreShotCapture.requested,
-           capture.scene == StoreShotScene.homeEditor.rawValue, capture.group.hasPrefix("duo-") { return .large }
+            if let capture = model.service.storeShotCapture,
+                capture.scene == StoreShotScene.homeEditor.rawValue, capture.group.hasPrefix("duo-")
+            {
+                return .large
+            }
         #endif
         return .medium
     }

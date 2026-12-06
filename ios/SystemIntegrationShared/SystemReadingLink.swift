@@ -59,11 +59,13 @@ enum SystemReadingWidgetModel {
             return .available(selected)
         }
         guard !specific, let snapshot, let recent = snapshot.recentIDs.first,
-              let book = snapshot.books.first(where: { $0.id == recent }) else { return .empty }
+            let book = snapshot.books.first(where: { $0.id == recent })
+        else { return .empty }
         return .available(book)
     }
     static var sample: SystemReadingSnapshot.Book {
-        .init(id: SystemReadingLink.bookIDPrefix + String(repeating: "a", count: 64),
+        .init(
+            id: SystemReadingLink.bookIDPrefix + String(repeating: "a", count: 64),
             title: String(localized: "月下归舟"), author: nil, tags: [], availability: .available,
             sourceCount: 1, naturalOrdinal: 0, progress: 42, chapterLabel: nil, recentRank: 0, allowsAutomaticExposure: true)
     }

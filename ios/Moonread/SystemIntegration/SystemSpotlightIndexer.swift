@@ -1,10 +1,10 @@
-import MoonreadSearchText
-import MoonreadData
-import MoonreadCoreBindings
 import CoreSpotlight
 import Foundation
-import UniformTypeIdentifiers
+import MoonreadCoreBindings
+import MoonreadData
+import MoonreadSearchText
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Spotlight-only display whitelist. No novel text, path, synopsis, annotation,
 /// position offset/token or precise reading time enters the system index.
@@ -26,13 +26,19 @@ struct SystemSpotlightMetadata: Equatable, Sendable {
     }
     @MainActor func attributes(thumbnail: Data?) -> CSSearchableItemAttributeSet {
         let attributes = CSSearchableItemAttributeSet(contentType: .text)
-        attributes.title = title; attributes.displayName = title; attributes.authorNames = author.map { [$0] }
-        attributes.keywords = keywords; attributes.contentDescription = contentDescription
+        attributes.title = title
+        attributes.displayName = title
+        attributes.authorNames = author.map { [$0] }
+        attributes.keywords = keywords
+        attributes.contentDescription = contentDescription
         attributes.thumbnailData = thumbnail
         return attributes
     }
     @MainActor static func thumbnail(title: String, author: String?, contentSHA256: String?, image: UIImage?) -> Data? {
-        let renderer = ImageRenderer(content: SystemBookCover(title: title, contentSHA256: contentSHA256, author: author, userImage: image, rendersSynchronously: true)
+        let renderer = ImageRenderer(
+            content: SystemBookCover(
+                title: title, contentSHA256: contentSHA256, author: author, userImage: image, rendersSynchronously: true
+            )
             .environment(\.displayScale, 2).frame(width: 98, height: 137))
         renderer.scale = 2
         return renderer.uiImage?.pngData()
@@ -51,7 +57,11 @@ private final class SystemSpotlightAcknowledgement: @unchecked Sendable {
     private var handler: (() -> Void)?
     init(_ handler: @escaping () -> Void) { self.handler = handler }
     func finish() {
-        let callback = lock.withLock { let value = handler; handler = nil; return value }
+        let callback = lock.withLock {
+            let value = handler
+            handler = nil
+            return value
+        }
         callback?()
     }
 }
@@ -60,47 +70,65 @@ private final class SystemSpotlightAcknowledgement: @unchecked Sendable {
     private let thumbnail: @Sendable (SystemSpotlightMetadata) async -> Data?
     private nonisolated let reindex: @Sendable () async -> Void
     init(reindex: @escaping @Sendable () async -> Void, thumbnail: @escaping @Sendable (SystemSpotlightMetadata) async -> Data?) {
-        self.reindex = reindex; self.thumbnail = thumbnail
-        super.init(); index.indexDelegate = self
+        self.reindex = reindex
+        self.thumbnail = thumbnail
+        super.init()
+        index.indexDelegate = self
     }
-    nonisolated func searchableIndex(_ searchableIndex: CSSearchableIndex, reindexAllSearchableItemsWithAcknowledgementHandler acknowledgementHandler: @escaping () -> Void) {
+    nonisolated func searchableIndex(
+        _ searchableIndex: CSSearchableIndex,
+        reindexAllSearchableItemsWithAcknowledgementHandler acknowledgementHandler: @escaping () -> Void
+    ) {
         let acknowledgement = SystemSpotlightAcknowledgement(acknowledgementHandler), work = reindex
-        Task { await work(); acknowledgement.finish() }
+        Task {
+            await work()
+            acknowledgement.finish()
+        }
     }
-    nonisolated func searchableIndex(_ searchableIndex: CSSearchableIndex, reindexSearchableItemsWithIdentifiers identifiers: [String], acknowledgementHandler: @escaping () -> Void) {
+    nonisolated func searchableIndex(
+        _ searchableIndex: CSSearchableIndex, reindexSearchableItemsWithIdentifiers identifiers: [String],
+        acknowledgementHandler: @escaping () -> Void
+    ) {
         let acknowledgement = SystemSpotlightAcknowledgement(acknowledgementHandler), work = reindex
-        Task { await work(); acknowledgement.finish() }
+        Task {
+            await work()
+            acknowledgement.finish()
+        }
     }
     var adapter: SystemSpotlightAdapter {
-        .init(index: { [self] metadata in
-            var items: [CSSearchableItem] = []
-            for book in metadata {
-                let attributes = book.attributes(thumbnail: await thumbnail(book))
-                let item = CSSearchableItem(uniqueIdentifier: book.id, domainIdentifier: "dev.moonread.Moonread.books", attributeSet: attributes)
-                item.expirationDate = .distantFuture
-                items.append(item)
-            }
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-                index.indexSearchableItems(items) { @Sendable error in
-                    if let error { continuation.resume(throwing: error) } else { continuation.resume() }
+        .init(
+            index: { [self] metadata in
+                var items: [CSSearchableItem] = []
+                for book in metadata {
+                    let attributes = book.attributes(thumbnail: await thumbnail(book))
+                    let item = CSSearchableItem(
+                        uniqueIdentifier: book.id, domainIdentifier: "dev.moonread.Moonread.books", attributeSet: attributes)
+                    item.expirationDate = .distantFuture
+                    items.append(item)
                 }
-            }
-        }, delete: { [self] ids in
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-                index.deleteSearchableItems(withIdentifiers: ids) { @Sendable error in
-                    if let error { continuation.resume(throwing: error) } else { continuation.resume() }
+                try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                    index.indexSearchableItems(items) { @Sendable error in
+                        if let error { continuation.resume(throwing: error) } else { continuation.resume() }
+                    }
                 }
-            }
-        }, deleteAll: { [self] in
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-                index.deleteAllSearchableItems { @Sendable error in
-                    if let error { continuation.resume(throwing: error) } else { continuation.resume() }
+            },
+            delete: { [self] ids in
+                try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                    index.deleteSearchableItems(withIdentifiers: ids) { @Sendable error in
+                        if let error { continuation.resume(throwing: error) } else { continuation.resume() }
+                    }
                 }
-            }
-        })
+            },
+            deleteAll: { [self] in
+                try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                    index.deleteAllSearchableItems { @Sendable error in
+                        if let error { continuation.resume(throwing: error) } else { continuation.resume() }
+                    }
+                }
+            })
     }
 }
-extension AppDataService {
+extension SystemPublicationCoordinator {
     func clearLegacySpotlight() async throws {
         let native = await SystemSpotlightNative(reindex: {}, thumbnail: { _ in nil })
         try await native.adapter.deleteAll()
@@ -115,19 +143,24 @@ extension AppDataService {
         // Image inputs exclude chapter/progress: a text-only update reuses the same bytes.
         let scope = systemPublication.catalog?.scope ?? ""
         let lastKey = "last-" + scope + "-" + book.id
-        let key = [scope, book.id, book.title, book.author ?? "",
-                   book.cover?.id ?? "", book.cover?.sha256 ?? "", book.thumbnailRevision ?? ""].joined(separator: "\u{0}")
+        let key = [
+            scope, book.id, book.title, book.author ?? "",
+            book.cover?.id ?? "", book.cover?.sha256 ?? "", book.thumbnailRevision ?? "",
+        ].joined(separator: "\u{0}")
         if let value = systemPublication.spotlightThumbnails.object(forKey: key as NSString) { return value as Data }
         let image: UIImage?
         if let cover = book.cover {
-            image = try? await coverImage(cover, pixels: 384)
+            image = try? await metadata.coverImage(cover, pixels: 384)
             guard systemPublication.catalog?.scope == scope else { return nil }
             if image == nil {
                 systemPublication.spotlightThumbnailFailures.insert(book.id)
                 return systemPublication.spotlightThumbnails.object(forKey: lastKey as NSString).map { $0 as Data }
             }
-        } else { image = nil }
-        let result = await SystemSpotlightMetadata.thumbnail(title: book.title, author: book.author, contentSHA256: SystemReadingLink.contentSHA256(bookID: book.id), image: image)
+        } else {
+            image = nil
+        }
+        let result = await SystemSpotlightMetadata.thumbnail(
+            title: book.title, author: book.author, contentSHA256: SystemReadingLink.contentSHA256(bookID: book.id), image: image)
         guard systemPublication.catalog?.scope == scope else { return nil }
         if let result {
             systemPublication.spotlightThumbnailFailures.remove(book.id)
@@ -147,24 +180,32 @@ extension AppDataService {
     func reconcileSystemSpotlight(_ snapshot: SystemReadingSnapshot, using suppliedAdapter: SystemSpotlightAdapter? = nil) async throws {
         guard systemSnapshotIsCurrent(snapshot), snapshot.exposurePolicy == systemExposurePolicy() else { return }
         let adapter: SystemSpotlightAdapter
-        if let suppliedAdapter { adapter = suppliedAdapter }
-        else if let existing = systemPublication.spotlightAdapter { adapter = existing }
-        else {
-            adapter = await SystemSpotlightNative(reindex: { [weak self] in await self?.requestSystemSpotlightReindex() },
-                thumbnail: { [weak self] book in await self?.systemSpotlightThumbnail(book) }).adapter
+        if let suppliedAdapter {
+            adapter = suppliedAdapter
+        } else if let existing = systemPublication.spotlightAdapter {
+            adapter = existing
+        } else {
+            adapter = await SystemSpotlightNative(
+                reindex: { [weak self] in await self?.requestSystemSpotlightReindex() },
+                thumbnail: { [weak self] book in await self?.systemSpotlightThumbnail(book) }
+            ).adapter
             systemPublication.spotlightAdapter = adapter
         }
-        let index = try indexStore()
+        guard let index = try reads.scope.readAdmission(requiresUsers: false)?.index else { throw CancellationError() }
         var state = try index.systemSubmission("spotlight")
         if state.scope != snapshot.storeScope || state.contentVersion != SystemSpotlightMetadata.contentFormatVersion {
             try await adapter.deleteAll()
             state = .init(scope: snapshot.storeScope)
-            systemPublication.spotlightMetadata.removeAll(); systemPublication.spotlightThumbnails.removeAllObjects(); systemPublication.spotlightThumbnailFailures.removeAll()
+            systemPublication.spotlightMetadata.removeAll()
+            systemPublication.spotlightThumbnails.removeAllObjects()
+            systemPublication.spotlightThumbnailFailures.removeAll()
             try index.saveSystemSubmission("spotlight", state: state)
         }
         let metadata = snapshot.books.filter(\.allowsAutomaticExposure).map {
-            SystemSpotlightMetadata(id: $0.id, title: $0.title, author: $0.author, tags: $0.tags,
-                chapterLabel: $0.chapterLabel, progress: $0.progress, cover: systemPublication.catalog?.spotlightCovers[$0.id], thumbnailRevision: $0.coverThumbnail?.revision)
+            SystemSpotlightMetadata(
+                id: $0.id, title: $0.title, author: $0.author, tags: $0.tags,
+                chapterLabel: $0.chapterLabel, progress: $0.progress, cover: systemPublication.catalog?.spotlightCovers[$0.id],
+                thumbnailRevision: $0.coverThumbnail?.revision)
         }
         let desired = Set(metadata.map(\.id))
         let obsolete = Set(state.ids).subtracting(desired)
@@ -188,16 +229,19 @@ extension AppDataService {
             let batch = Array(changed[start..<min(start + 50, changed.count)])
             try await adapter.index(batch)
             guard systemPublication.catalog?.scope == snapshot.storeScope, systemExposurePolicy() == snapshot.exposurePolicy else { return }
-            for item in batch where !systemPublication.spotlightThumbnailFailures.contains(item.id) { systemPublication.spotlightMetadata[item.id] = item }
+            for item in batch where !systemPublication.spotlightThumbnailFailures.contains(item.id) {
+                systemPublication.spotlightMetadata[item.id] = item
+            }
             reportSystemSpotlightProgress(String(localized: "正在提交系统搜索：\(start + batch.count) / \(changed.count) 本"))
         }
         guard systemPublication.catalog?.scope == snapshot.storeScope, systemExposurePolicy() == snapshot.exposurePolicy else { return }
         // Only a fully journaled submission marks this content format complete.
         state.contentVersion = SystemSpotlightMetadata.contentFormatVersion
         try index.saveSystemSubmission("spotlight", state: state)
-        reportSystemSpotlightProgress(snapshot.exposurePolicy.systemSearchEnabled
-            ? String(localized: "已向系统搜索提交 \(metadata.count) 本，等待系统处理。")
-            : String(localized: "系统搜索已关闭。"))
+        reportSystemSpotlightProgress(
+            snapshot.exposurePolicy.systemSearchEnabled
+                ? String(localized: "已向系统搜索提交 \(metadata.count) 本，等待系统处理。")
+                : String(localized: "系统搜索已关闭。"))
     }
     func setSystemSearch(enabled: Bool, excludedShelfIDs: [String]) async throws {
         sourceDefaults.set(enabled, forKey: "Moonread.systemSearch.v1")

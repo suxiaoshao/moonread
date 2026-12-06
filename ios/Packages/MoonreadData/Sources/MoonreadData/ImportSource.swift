@@ -9,11 +9,13 @@ public struct ImportSource: Codable, Equatable, Sendable {
     public var fileID: String? = nil
     public var expectedRawSHA: String? = nil
 
-    public init(rootBookmark: Data,
-                relativePath: String,
-                encoding: String? = nil,
-                fileID: String? = nil,
-                expectedRawSHA: String? = nil) {
+    public init(
+        rootBookmark: Data,
+        relativePath: String,
+        encoding: String? = nil,
+        fileID: String? = nil,
+        expectedRawSHA: String? = nil
+    ) {
         self.rootBookmark = rootBookmark
         self.relativePath = relativePath
         self.encoding = encoding

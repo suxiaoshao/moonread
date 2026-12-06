@@ -111,24 +111,24 @@
         }
       }
     },
-    "文件内容已变化，请从书架打开。": {
+    "文件内容已变化，无法继续上次的阅读。可以从书架打开当前版本。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The file’s contents have changed. Open it from your library."
+            "value": "The file’s contents have changed, so you can’t resume your previous reading. You can open the current version from your library."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "文件内容已变化，请从书架打开。"
+            "value": "文件内容已变化，无法继续上次的阅读。可以从书架打开当前版本。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "檔案內容已變更，請從書架打開。"
+            "value": "檔案內容已變更，無法繼續上次的閱讀。可以從書架開啟目前的版本。"
           }
         }
       }

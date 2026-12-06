@@ -1,8 +1,8 @@
+import Combine
+import MoonreadCoreBindings
+import MoonreadData
 import MoonreadDataTypes
 import MoonreadDesign
-import MoonreadData
-import MoonreadCoreBindings
-import Combine
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -16,8 +16,10 @@ public struct DataManagementView<Metadata: View>: View {
     private let chooseBackup: (URL?) -> URL?
     private let metadata: () -> Metadata
 
-    public init(model: DataManagementModel, processingFiles: Bool, reconnectShelf: @escaping (String) -> Void,
-                chooseBackup: @escaping (URL?) -> URL?, @ViewBuilder metadata: @escaping () -> Metadata) {
+    public init(
+        model: DataManagementModel, processingFiles: Bool, reconnectShelf: @escaping (String) -> Void,
+        chooseBackup: @escaping (URL?) -> URL?, @ViewBuilder metadata: @escaping () -> Metadata
+    ) {
         self.model = model
         self.processingFiles = processingFiles
         self.reconnectShelf = reconnectShelf
@@ -47,11 +49,15 @@ public struct DataManagementView<Metadata: View>: View {
             ReadingDeletionSummary(task: model.readingDeletion) { showingReadingDeletion = true }
         }
         .modifier(ReadingDataWorking(model: model))
-        .onReceive(NotificationCenter.default.publisher(for: .readingDataChanged)
-            .merge(with: NotificationCenter.default.publisher(for: .cloudStatusChanged),
-                   NotificationCenter.default.publisher(for: .cloudDataReceived),
-                   NotificationCenter.default.publisher(for: .libraryIndexScanCommitted))
-            .receive(on: DispatchQueue.main)) { _ in model.invalidateIssueCount() }
+        .onReceive(
+            NotificationCenter.default.publisher(for: .readingDataChanged)
+                .merge(
+                    with: NotificationCenter.default.publisher(for: .cloudStatusChanged),
+                    NotificationCenter.default.publisher(for: .cloudDataReceived),
+                    NotificationCenter.default.publisher(for: .libraryIndexScanCommitted)
+                )
+                .receive(on: DispatchQueue.main)
+        ) { _ in model.invalidateIssueCount() }
         .fileImporter(isPresented: $picker, allowedContentTypes: [.moonreadBackup]) { result in
             switch result {
             case .success(let url): model.receiveBackup(url)
@@ -66,18 +72,30 @@ public struct DataManagementView<Metadata: View>: View {
 
     @ViewBuilder private var backupButtons: some View {
         Button {
-            if model.backupImport.phase.isActive { model.showingBackupImport = true }
-            else if let url = chooseBackup(model.backupExport.output) { model.receiveBackup(url) }
-            else { picker = true }
+            if model.backupImport.phase.isActive {
+                model.showingBackupImport = true
+            } else if let url = chooseBackup(model.backupExport.output) {
+                model.receiveBackup(url)
+            } else {
+                picker = true
+            }
         } label: {
-            Label { Text("导入备份", tableName: "MetadataExchange") } icon: { Image(systemName: "square.and.arrow.down") }.frame(maxWidth: .infinity)
+            Label {
+                Text("导入备份", tableName: "MetadataExchange")
+            } icon: {
+                Image(systemName: "square.and.arrow.down")
+            }.frame(maxWidth: .infinity)
         }.buttonStyle(MetadataActionButtonStyle()).accessibilityIdentifier("importReadingBackup")
         Button {
             model.backupExport.start(())
             showingBackupExport = true
         } label: {
-            Label { Text("导出备份", tableName: "MetadataExchange") } icon: { Image(systemName: "square.and.arrow.up") }
-                .frame(maxWidth: .infinity)
+            Label {
+                Text("导出备份", tableName: "MetadataExchange")
+            } icon: {
+                Image(systemName: "square.and.arrow.up")
+            }
+            .frame(maxWidth: .infinity)
         }.buttonStyle(MetadataActionButtonStyle()).accessibilityIdentifier("exportAllReadingData")
     }
 
@@ -85,10 +103,12 @@ public struct DataManagementView<Metadata: View>: View {
         let task = model.backupImport
         if task.phase.isActive {
             let status = BackupImportStatus(task: task)
-            DataExchangeTaskSummary(symbol: status.symbol,
-                                  iconColor: status.isFailure ? theme.warning : status.isComplete ? theme.success : theme.secondary,
-                                  link: Text(status.isInProgress ? "查看" : "查看结果", tableName: "MetadataExchange"),
-                                  open: { model.showingBackupImport = true }) {
+            DataExchangeTaskSummary(
+                symbol: status.symbol,
+                iconColor: status.isFailure ? theme.warning : status.isComplete ? theme.success : theme.secondary,
+                link: Text(status.isInProgress ? "查看" : "查看结果", tableName: "MetadataExchange"),
+                open: { model.showingBackupImport = true }
+            ) {
                 Text(verbatim: status.title)
             } detail: {
                 if case .working = task.phase {
@@ -101,9 +121,11 @@ public struct DataManagementView<Metadata: View>: View {
 
     private var backupExportStatus: some View {
         let export = model.backupExport
-        return DataExchangeExportSummary(task: export,
-                                 runningDetail: export.stopping ? nil : Text("正在生成备份", tableName: "DataManagement"),
-                                 open: { showingBackupExport = true }) { _ in
+        return DataExchangeExportSummary(
+            task: export,
+            runningDetail: export.stopping ? nil : Text("正在生成备份", tableName: "DataManagement"),
+            open: { showingBackupExport = true }
+        ) { _ in
             Text("备份已生成", tableName: "DataManagement")
         }
     }
@@ -118,11 +140,14 @@ private struct BackupExportView: View {
     private var task: DataExchangeTask<Void, URL> { model.backupExport }
 
     var body: some View {
-        DataExchangeTaskSheet(title: task.phase == .running ? Text("导出阅读数据备份", tableName: "DataManagement") : Text("导出结果", tableName: "MetadataExchange"),
-                        sharing: $sharing, onShared: { [output = task.output] in
-                            guard let output, task.output == output else { return }
-                            task.clear()
-                        }) {
+        DataExchangeTaskSheet(
+            title: task.phase == .running ? Text("导出阅读数据备份", tableName: "DataManagement") : Text("导出结果", tableName: "MetadataExchange"),
+            sharing: $sharing,
+            onShared: { [output = task.output] in
+                guard let output, task.output == output else { return }
+                task.clear()
+            }
+        ) {
             switch task.phase {
             case .idle: Color.clear
             case .running:
@@ -132,18 +157,22 @@ private struct BackupExportView: View {
                     }
                 }
             case .completed:
-                MetadataStatusView(symbol: task.phase.symbol, title: String(localized: "备份已生成", table: "DataManagement"),
-                                   message: task.output?.lastPathComponent)
+                MetadataStatusView(
+                    symbol: task.phase.symbol, title: String(localized: "备份已生成", table: "DataManagement"),
+                    message: task.output?.lastPathComponent)
             case .failed:
-                MetadataStatusView(symbol: task.phase.symbol,
-                                   title: String(localized: "导出失败", table: "MetadataExchange"),
-                                   message: task.error)
+                MetadataStatusView(
+                    symbol: task.phase.symbol,
+                    title: String(localized: "导出失败", table: "MetadataExchange"),
+                    message: task.error)
             }
         } footer: {
             footer
         }
-        .alert(Text("无法分享导出文件", tableName: "MetadataExchange"),
-               isPresented: Binding(get: { sharingError != nil }, set: { if !$0 { sharingError = nil } })) {
+        .alert(
+            Text("无法分享导出文件", tableName: "MetadataExchange"),
+            isPresented: Binding(get: { sharingError != nil }, set: { if !$0 { sharingError = nil } })
+        ) {
             Button("好", role: .cancel) {}
         } message: {
             if let sharingError { Text(verbatim: sharingError) }
@@ -160,18 +189,28 @@ private struct BackupExportView: View {
                 switch task.phase {
                 case .idle: EmptyView()
                 case .running:
-                    Button(role: .destructive) { task.cancel() } label: {
-                        Label { Text("停止导出", tableName: "MetadataExchange") } icon: { Image(systemName: "stop.circle") }
-                            .frame(maxWidth: .infinity)
+                    Button(role: .destructive) {
+                        task.cancel()
+                    } label: {
+                        Label {
+                            Text("停止导出", tableName: "MetadataExchange")
+                        } icon: {
+                            Image(systemName: "stop.circle")
+                        }
+                        .frame(maxWidth: .infinity)
                     }.buttonStyle(MetadataActionButtonStyle(destructive: true)).disabled(task.stopping)
                 case .completed:
-                    Button { share() } label: {
+                    Button {
+                        share()
+                    } label: {
                         Text("分享或存储", tableName: "MetadataExchange").frame(maxWidth: .infinity)
                     }.buttonStyle(MetadataActionButtonStyle(prominent: true)).disabled(preparingShare)
                         .accessibilityIdentifier("shareReadingBackup")
                     finishButton(Text("完成", tableName: "MetadataExchange"))
                 case .failed:
-                    Button { task.retry() } label: {
+                    Button {
+                        task.retry()
+                    } label: {
                         Text("重试", tableName: "MetadataExchange").frame(maxWidth: .infinity)
                     }.buttonStyle(MetadataActionButtonStyle(prominent: true))
                     finishButton(Text("关闭"))
@@ -182,16 +221,19 @@ private struct BackupExportView: View {
     }
 
     private func finishButton(_ title: Text) -> some View {
-        Button { task.clear() } label: { title.frame(maxWidth: .infinity) }
-            .buttonStyle(MetadataActionButtonStyle()).disabled(preparingShare)
+        Button {
+            task.clear()
+        } label: {
+            title.frame(maxWidth: .infinity)
+        }
+        .buttonStyle(MetadataActionButtonStyle()).disabled(preparingShare)
     }
 
     private func share() {
         preparingShare = true
         Task {
             defer { preparingShare = false }
-            do { sharing = try await model.shareBackup() }
-            catch { sharingError = ReaderMessages.error(error) }
+            do { sharing = try await model.shareBackup() } catch { sharingError = ReaderMessages.error(error) }
         }
     }
 }
@@ -212,18 +254,27 @@ struct ReadingDataWorking: ViewModifier {
 public struct ReadingDataDeletionPrompt: ViewModifier {
     @Bindable var model: DataManagementModel
     var startTask: ((DataManagementModel.DeletionRequest) -> Void)?
-    public init(model: DataManagementModel) { self.model = model; startTask = nil }
+    public init(model: DataManagementModel) {
+        self.model = model
+        startTask = nil
+    }
 
     init(model: DataManagementModel, startTask: @escaping (DataManagementModel.DeletionRequest) -> Void) {
-        self.model = model; self.startTask = startTask
+        self.model = model
+        self.startTask = startTask
     }
 
     public func body(content: Content) -> some View {
-        content.alert(Text("清除这 \(model.deleting?.keys.count ?? 0) 本小说的阅读数据？", tableName: "DataManagement"), isPresented: Binding(get: { model.deleting != nil }, set: { if !$0 { model.deleting = nil } })) {
+        content.alert(
+            Text("清除这 \(model.deleting?.keys.count ?? 0) 本小说的阅读数据？", tableName: "DataManagement"),
+            isPresented: Binding(get: { model.deleting != nil }, set: { if !$0 { model.deleting = nil } })
+        ) {
             if let request = model.deleting {
                 Button(role: .destructive) {
                     if let startTask { startTask(request) } else { Task { await model.deleteConfirmed(request) } }
-                } label: { Text("确认清除阅读数据", tableName: "DataManagement") }.accessibilityIdentifier("confirmDeleteReadingData")
+                } label: {
+                    Text("确认清除阅读数据", tableName: "DataManagement")
+                }.accessibilityIdentifier("confirmDeleteReadingData")
             }
             Button("取消", role: .cancel) { model.deleting = nil }
         } message: {
@@ -239,10 +290,12 @@ struct ReadingDeletionSummary: View {
 
     var body: some View {
         if task.phase != .idle {
-            DataExchangeTaskSummary(symbol: task.phase == .running ? "trash" : task.phase.symbol,
-                                    iconColor: task.phase == .completed ? theme.success : task.phase == .failed ? theme.warning : theme.secondary,
-                                    link: Text(task.phase == .running ? "查看" : "查看结果", tableName: "MetadataExchange"),
-                                    open: open) {
+            DataExchangeTaskSummary(
+                symbol: task.phase == .running ? "trash" : task.phase.symbol,
+                iconColor: task.phase == .completed ? theme.success : task.phase == .failed ? theme.warning : theme.secondary,
+                link: Text(task.phase == .running ? "查看" : "查看结果", tableName: "MetadataExchange"),
+                open: open
+            ) {
                 switch task.phase {
                 case .idle: EmptyView()
                 case .running: Text("正在清除…", tableName: "DataManagement")
@@ -261,8 +314,10 @@ struct ReadingDeletionTaskView: View {
     let task: DataExchangeTask<DataManagementModel.DeletionRequest, Bool>
 
     var body: some View {
-        DataExchangeTaskSheet(title: Text("清除阅读数据", tableName: "DataManagement"),
-                              sharing: .constant(nil), onShared: {}, closeIdentifier: "closeReadingDeletionTask") {
+        DataExchangeTaskSheet(
+            title: Text("清除阅读数据", tableName: "DataManagement"),
+            sharing: .constant(nil), onShared: {}, closeIdentifier: "closeReadingDeletionTask"
+        ) {
             switch task.phase {
             case .idle: Color.clear
             case .running:
@@ -270,19 +325,26 @@ struct ReadingDeletionTaskView: View {
                     ProgressView()
                 }
             case .completed:
-                MetadataStatusView(symbol: task.phase.symbol, title: String(localized: "阅读数据已清除", table: "DataManagement"),
-                                   message: task.output.map(DataManagementModel.deletionMessage(cacheCleaned:)))
-                    .accessibilityIdentifier("readingDataResult")
+                MetadataStatusView(
+                    symbol: task.phase.symbol, title: String(localized: "阅读数据已清除", table: "DataManagement"),
+                    message: task.output.map(DataManagementModel.deletionMessage(cacheCleaned:))
+                )
+                .accessibilityIdentifier("readingDataResult")
             case .failed:
-                MetadataStatusView(symbol: task.phase.symbol, title: String(localized: "清除阅读数据失败", table: "DataManagement"),
-                                   message: task.error)
+                MetadataStatusView(
+                    symbol: task.phase.symbol, title: String(localized: "清除阅读数据失败", table: "DataManagement"),
+                    message: task.error)
             }
         } footer: {
             if task.phase == .completed || task.phase == .failed {
                 MetadataTaskActions {
                     if task.phase == .failed {
-                        Button { task.retry() } label: { Text("重试").frame(maxWidth: .infinity) }
-                            .buttonStyle(MetadataActionButtonStyle(prominent: true))
+                        Button {
+                            task.retry()
+                        } label: {
+                            Text("重试").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(MetadataActionButtonStyle(prominent: true))
                     }
                     Button {
                         task.clear()
@@ -328,17 +390,29 @@ struct ReadingDeletionTaskView: View {
         switch task.phase {
         case .idle: ""
         case .working(.checking):
-            if task.stopping { String(localized: "正在停止检查…", table: "DataManagement") }
-            else { String(localized: "正在检查备份…", table: "DataManagement") }
+            if task.stopping {
+                String(localized: "正在停止检查…", table: "DataManagement")
+            } else {
+                String(localized: "正在检查备份…", table: "DataManagement")
+            }
         case .working(.importing):
-            if task.stopping { String(localized: "正在停止导入。", table: "MetadataExchange") }
-            else { String(localized: "正在导入", table: "MetadataExchange") }
+            if task.stopping {
+                String(localized: "正在停止导入。", table: "MetadataExchange")
+            } else {
+                String(localized: "正在导入", table: "MetadataExchange")
+            }
         case .review(let preview):
-            if preview.review.updates > 0 { String(localized: "将更新 \(preview.review.updates) 本", table: "DataManagement") }
-            else { String(localized: "有全局阅读数据待导入", table: "DataManagement") }
+            if preview.review.updates > 0 {
+                String(localized: "将更新 \(preview.review.updates) 本", table: "DataManagement")
+            } else {
+                String(localized: "有全局阅读数据待导入", table: "DataManagement")
+            }
         case .unchanged(let review):
-            if review.isEmpty { String(localized: "备份中没有阅读数据", table: "DataManagement") }
-            else { String(localized: "没有需要导入的数据", table: "DataManagement") }
+            if review.isEmpty {
+                String(localized: "备份中没有阅读数据", table: "DataManagement")
+            } else {
+                String(localized: "没有需要导入的数据", table: "DataManagement")
+            }
         case .completed: String(localized: "阅读数据已导入", table: "DataManagement")
         case .stopped(.checking): String(localized: "检查已停止", table: "DataManagement")
         case .stopped(.importing): String(localized: "导入已停止", table: "MetadataExchange")
@@ -352,12 +426,19 @@ struct ReadingDeletionTaskView: View {
         case .stopped(.importing): String(localized: "没有保存此次改动。", table: "DataManagement")
         case .failed(_, let message): message
         case .unchanged(let review):
-            if review.isEmpty { nil }
-            else if review.keepsLocal {
-                if review.books.isEmpty { String(localized: "本机较新的记录将保留。", table: "DataManagement") }
-                else { String(localized: "已核对 \(review.books.count) 本：\(review.same) 本已相同，\(review.kept) 本保留本机较新的记录。", table: "DataManagement") }
-            } else if review.books.isEmpty { String(localized: "备份数据均已存在。", table: "DataManagement") }
-            else { String(localized: "已核对 \(review.books.count) 本，阅读数据均已相同。", table: "DataManagement") }
+            if review.isEmpty {
+                nil
+            } else if review.keepsLocal {
+                if review.books.isEmpty {
+                    String(localized: "本机较新的记录将保留。", table: "DataManagement")
+                } else {
+                    String(localized: "已核对 \(review.books.count) 本：\(review.same) 本已相同，\(review.kept) 本保留本机较新的记录。", table: "DataManagement")
+                }
+            } else if review.books.isEmpty {
+                String(localized: "备份数据均已存在。", table: "DataManagement")
+            } else {
+                String(localized: "已核对 \(review.books.count) 本，阅读数据均已相同。", table: "DataManagement")
+            }
         default: nil
         }
     }
@@ -389,8 +470,7 @@ private struct BackupImportTaskView: View {
     }
 
     private var sheetTitle: Text {
-        if case .review = task.phase { Text("导入预览", tableName: "DataManagement") }
-        else { Text("导入阅读数据备份", tableName: "DataManagement") }
+        if case .review = task.phase { Text("导入预览", tableName: "DataManagement") } else { Text("导入阅读数据备份", tableName: "DataManagement") }
     }
 
     @ViewBuilder private var actions: some View {
@@ -399,16 +479,25 @@ private struct BackupImportTaskView: View {
         case .working(let operation):
             Button(role: .destructive, action: task.stop) {
                 Label {
-                    if task.stopping { Text("正在停止…", tableName: "DataManagement") }
-                    else if operation == .checking { Text("停止检查", tableName: "DataManagement") }
-                    else { Text("停止导入", tableName: "MetadataExchange") }
-                } icon: { Image(systemName: "stop.circle") }.frame(maxWidth: .infinity)
+                    if task.stopping {
+                        Text("正在停止…", tableName: "DataManagement")
+                    } else if operation == .checking {
+                        Text("停止检查", tableName: "DataManagement")
+                    } else {
+                        Text("停止导入", tableName: "MetadataExchange")
+                    }
+                } icon: {
+                    Image(systemName: "stop.circle")
+                }.frame(maxWidth: .infinity)
             }.buttonStyle(MetadataActionButtonStyle(destructive: true)).disabled(task.stopping)
         case .review(let preview):
             Button(action: task.confirm) {
                 Group {
-                    if preview.review.hasGlobalChanges { Text("确认导入", tableName: "DataManagement") }
-                    else { Text("导入 \(preview.review.updates) 本", tableName: "DataManagement") }
+                    if preview.review.hasGlobalChanges {
+                        Text("确认导入", tableName: "DataManagement")
+                    } else {
+                        Text("导入 \(preview.review.updates) 本", tableName: "DataManagement")
+                    }
                 }.frame(maxWidth: .infinity)
             }.buttonStyle(MetadataActionButtonStyle(prominent: true)).accessibilityIdentifier("confirmImportReadingBackup")
             Button(action: finish) { Text("结束本次导入", tableName: "MetadataExchange").frame(maxWidth: .infinity) }
@@ -457,7 +546,9 @@ private struct BackupImportReviewView: View {
                         Text("全部", tableName: "MetadataExchange").tag(Filter.all)
                         Text("将更新", tableName: "MetadataExchange").tag(Filter.updates)
                         Text("未更新", tableName: "MetadataExchange").tag(Filter.unchanged)
-                    } label: { Text("预览范围", tableName: "MetadataExchange") }.pickerStyle(.segmented)
+                    } label: {
+                        Text("预览范围", tableName: "MetadataExchange")
+                    }.pickerStyle(.segmented)
                 }
                 if !review.books.isEmpty {
                     MetadataReviewRows(rows: filteredBooks) { book in
@@ -467,8 +558,7 @@ private struct BackupImportReviewView: View {
                                     .foregroundStyle(Color(uiColor: book.disposition == .restore ? theme.accent : theme.secondary))
                             } label: {
                                 Group {
-                                    if let title = book.title { Text(verbatim: title) }
-                                    else { Text("未知小说", tableName: "DataManagement") }
+                                    if let title = book.title { Text(verbatim: title) } else { Text("未知小说", tableName: "DataManagement") }
                                 }.font(.body.weight(.medium)).foregroundStyle(Color(uiColor: theme.ink))
                             }
                             changeDetail(book.changes, unlinked: !book.linked)

@@ -1,8 +1,8 @@
-import MoonreadDesign
+import AVFoundation
 import MoonreadCoreBindings
+import MoonreadDesign
 import SwiftUI
 import UIKit
-import AVFoundation
 
 enum ReaderListeningPanelTransition {
     case starting(id: UUID, fromDetails: Bool)
@@ -56,8 +56,9 @@ enum ReaderListeningPanelTransition {
 
     var render: ReaderRenderSnapshot {
         let visit: UUID? = if case .tool(let visit) = intent { visit.id } else { nil }
-        return ReaderRenderSnapshot(intent: intent, context: .init(opening: opening, visit: visit, revision: revision),
-                                    hasUndo: tools.deletedIDs != nil)
+        return ReaderRenderSnapshot(
+            intent: intent, context: .init(opening: opening, visit: visit, revision: revision),
+            hasUndo: tools.deletedIDs != nil)
     }
     var editor: ReaderEditSession? { render.editor }
     var settingsPreviewPresented: Bool {
@@ -189,7 +190,9 @@ enum ReaderListeningPanelTransition {
                 if started { reader.finishBrowse() }
                 tools.stopSearch()
                 publish(.accessory(.listening(player), .hidden))
-            } else if player.active, render.expanded { collapse() }
+            } else if player.active, render.expanded {
+                collapse()
+            }
         case .pauseListening:
             reader?.pauseListening()
         case .skipListening(let direction):
@@ -197,7 +200,8 @@ enum ReaderListeningPanelTransition {
             reader?.activeListening?.skip(direction)
         case .stopListening:
             if render.compact == .listening, !render.expanded, let player = reader?.activeListening,
-               player.active, let token = host.token {
+                player.active, let token = host.token
+            {
                 // Keep the immutable face available to the outgoing host,
                 // including its final draw after SwiftUI clears the binding.
                 listeningPanel = (token.id, .stopping(ReaderListeningCompactState(player), browsing: reader?.browseOrigin != nil))
@@ -212,11 +216,16 @@ enum ReaderListeningPanelTransition {
             hideAccessory()
         case .startAutomaticAfterRelease(let ready):
             guard host.token == nil, let reader, let automatic = reader.autoReading,
-                  let request = automatic.pendingStart, request.opening == opening else { return }
-            guard ready, render.target == .none else { automatic.pause(); return }
+                let request = automatic.pendingStart, request.opening == opening
+            else { return }
+            guard ready, render.target == .none else {
+                automatic.pause()
+                return
+            }
             reader.beganReadingInteraction()
-            automatic.startAfterDismissal(opening: opening, speed: reader.settings?.autoReadingSpeed ?? autoReadingControl().defaultValue,
-                                          requestID: request.id)
+            automatic.startAfterDismissal(
+                opening: opening, speed: reader.settings?.autoReadingSpeed ?? autoReadingControl().defaultValue,
+                requestID: request.id)
         case .pauseAutomatic:
             reader?.autoReading?.pause()
         case .showAutomaticControls:
@@ -227,16 +236,18 @@ enum ReaderListeningPanelTransition {
             reader?.autoReading?.end()
             if render.compact == .automatic { hideAccessory() }
         case .systemRequest:
-            reader?.autoReading?.pause(); reader?.pauseListening()
+            reader?.autoReading?.pause()
+            reader?.pauseListening()
             if render.visit == nil && render.compact == .progress { hideChrome() }
         case .sourceChanged:
-            reader?.autoReading?.pause(); reader?.pauseListening()
+            reader?.autoReading?.pause()
+            reader?.pauseListening()
         case .backgrounded:
             reader?.autoReading?.pause()
         case .encode(let encoding):
             tools.stopSearch()
             publish(.reading(.hidden))
-            reader?.restart(encoding: encoding)
+            reader?.restart(encoding: encoding ?? "auto")
         case .navigate(let intent):
             requestNavigation(intent)
         case .manualInteraction:
@@ -260,7 +271,7 @@ enum ReaderListeningPanelTransition {
         case .rate(let rate): reader?.activeListening?.setRate(rate)
         case .timer(let minutes): reader?.activeListening?.setTimer(minutes)
         case .chooseVoice(let voice): reader?.activeListening?.selectVoice(voice)
-        case .previewVoice(let voice): reader?.activeListening?.preview(voice)
+        case .previewVoice(let voice): reader?.activeListening?.preview(voiceID: voice.identifier)
         case .finishedBrowse(let source):
             guard source == render.context else { return }
             if render.compact == .search { tools.stopSearch() }
@@ -321,10 +332,12 @@ enum ReaderListeningPanelTransition {
     }
 
     func nativeToolScope(for context: ReaderActionContext) -> ReaderNativeToolScope {
-        let origin: ReaderPresentationOrigin = listeningVoicesPresented && context == render.context
+        let origin: ReaderPresentationOrigin =
+            listeningVoicesPresented && context == render.context
             ? .voiceTask(opening: context.opening) : .readerTool(opening: context.opening, visit: context.visit)
-        return ReaderNativeToolScope(registry: host.nativeLayers, origin: origin,
-                                    changed: { [weak self] in self?.sampleNativePresentation() })
+        return ReaderNativeToolScope(
+            registry: host.nativeLayers, origin: origin,
+            changed: { [weak self] in self?.sampleNativePresentation() })
     }
 
     private func prepareJump() {
@@ -351,10 +364,15 @@ enum ReaderListeningPanelTransition {
         Task { [weak self, weak reader] in
             await task?.value
             guard let self, let reader, valid, render.context == source,
-                  reader.navigationGeneration == request, reader.navigationRevision > previous else { return }
-            if render.compact == .search { collapse() }
-            else if let visit = render.visit, visit.route.container == .task { finish(visit, returningToReader: true) }
-            else if render.compact == .progress { publish(resolveResume(.init())) }
+                reader.navigationGeneration == request, reader.navigationRevision > previous
+            else { return }
+            if render.compact == .search {
+                collapse()
+            } else if let visit = render.visit, visit.route.container == .task {
+                finish(visit, returningToReader: true)
+            } else if render.compact == .progress {
+                publish(resolveResume(.init()))
+            }
         }
     }
 
@@ -454,7 +472,8 @@ enum ReaderListeningPanelTransition {
         switch visit.route {
         case .library(.note(let tab, _)):
             reader?.editor = nil
-            var parent = visit; parent.route = .library(.listing(tab))
+            var parent = visit
+            parent.route = .library(.listing(tab))
             publish(.tool(parent))
             return
         case .library(.editing(_, let editor)):
@@ -498,7 +517,9 @@ enum ReaderListeningPanelTransition {
                 default: visit = .init(route: .note(note))
                 }
                 publish(.tool(visit))
-            } else { publish(.tool(.init(route: .note(note)))) }
+            } else {
+                publish(.tool(.init(route: .note(note))))
+            }
         } else if var visit = render.visit {
             switch visit.route {
             case .annotations(let ids, .some):
@@ -550,7 +571,9 @@ enum ReaderListeningPanelTransition {
         switch visit.route {
         case .settings(.palette(_, let fromPreview)): visit.route = .settings(fromPreview ? .preview : .main)
         case .library(.editing(let tab, _)): visit.route = .library(.listing(tab))
-        case .chapter: publish(resolveResume(visit.resume)); return
+        case .chapter:
+            publish(resolveResume(visit.resume))
+            return
         default: return
         }
         publish(.tool(visit))
@@ -566,7 +589,10 @@ enum ReaderListeningPanelTransition {
     }
     var hasEditableDraft: Bool {
         guard let editor else { return false }
-        switch editor.payload { case .palette, .chapter: return true; case .rebuild: return false }
+        switch editor.payload {
+        case .palette, .chapter: return true
+        case .rebuild: return false
+        }
     }
     var hasUnsavedChanges: Bool {
         guard let editor else { return false }
@@ -589,7 +615,8 @@ public enum ReaderEditPresenter { case settings, preview, library, readerTask }
     let payload: Payload
     let presenter: ReaderEditPresenter
     init(payload: Payload, presenter: ReaderEditPresenter) {
-        self.payload = payload; self.presenter = presenter
+        self.payload = payload
+        self.presenter = presenter
     }
 }
 
@@ -605,7 +632,12 @@ struct ReaderUndoAction: View {
                 Text("已删除")
             }.foregroundStyle(Color(uiColor: theme.secondary))
             Spacer(minLength: 12)
-            Button { Task { await tools.undoDelete(); session.notesChanged() } } label: {
+            Button {
+                Task {
+                    await tools.undoDelete()
+                    session.notesChanged()
+                }
+            } label: {
                 Text("撤销").frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit)
                     .contentShape(.rect)
             }.accessibilityIdentifier("undoDeletedAnnotation")

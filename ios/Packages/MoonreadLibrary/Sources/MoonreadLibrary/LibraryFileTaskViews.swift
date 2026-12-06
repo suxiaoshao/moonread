@@ -13,7 +13,10 @@ public struct ImportFailure: Identifiable {
     public let completion: LibraryImportCompletion
 
     public init(file: LibraryImportFile, location: LibraryLocation, message: String, completion: LibraryImportCompletion) {
-        self.file = file; self.location = location; self.message = message; self.completion = completion
+        self.file = file
+        self.location = location
+        self.message = message
+        self.completion = completion
     }
 }
 
@@ -23,9 +26,14 @@ public struct LibraryNameEditor: View {
     let entry: LibraryEntry?
     let location: LibraryLocation
 
-    public init(entry: LibraryEntry?, location: LibraryLocation, canWrite: Bool,
-                submit: @escaping (LibraryCommand) -> Void) {
-        self.entry = entry; self.location = location; self.canWrite = canWrite; self.submitCommand = submit
+    public init(
+        entry: LibraryEntry?, location: LibraryLocation, canWrite: Bool,
+        submit: @escaping (LibraryCommand) -> Void
+    ) {
+        self.entry = entry
+        self.location = location
+        self.canWrite = canWrite
+        self.submitCommand = submit
     }
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
@@ -42,16 +50,24 @@ public struct LibraryNameEditor: View {
                 .navigationTitle(entry == nil ? "新建文件夹" : "重命名").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { SystemToolbarButton("取消", role: .cancel) { dismiss() } }
-                    ToolbarItem(placement: .confirmationAction) { SystemToolbarButton("完成", role: .confirm) { submit() }.disabled(!isValid || !canWrite).accessibilityIdentifier("saveLibraryName") }
+                    ToolbarItem(placement: .confirmationAction) {
+                        SystemToolbarButton("完成", role: .confirm) { submit() }.disabled(!isValid || !canWrite).accessibilityIdentifier(
+                            "saveLibraryName")
+                    }
                 }
         }
         .presentationDetents([.medium]).presentationDragIndicator(.visible)
-        .onAppear { name = entry.map { $0.directory ? $0.name : $0.title } ?? ""; focused = true }
+        .onAppear {
+            name = entry.map { $0.directory ? $0.name : $0.title } ?? ""
+            focused = true
+        }
     }
     private func submit() {
         guard isValid else { return }
         focused = false
-        let command: LibraryCommand = entry.map { .rename($0, !$0.directory && !name.lowercased().hasSuffix(".txt") ? name + ".txt" : name) } ?? .create(location, name)
+        let command: LibraryCommand =
+            entry.map { .rename($0, !$0.directory && !name.lowercased().hasSuffix(".txt") ? name + ".txt" : name) }
+            ?? .create(location, name)
         submitCommand(command)
     }
 }
@@ -64,9 +80,15 @@ public struct LibraryMoveDestination: View {
         let fail: (Error) -> Void
         let move: ([LibraryCommand]) -> Void
 
-        public init(title: @escaping (String) -> String, load: @escaping (LibraryLocation) async throws -> [LibraryEntry],
-                    cancel: @escaping () -> Void, fail: @escaping (Error) -> Void, move: @escaping ([LibraryCommand]) -> Void) {
-            self.title = title; self.load = load; self.cancel = cancel; self.fail = fail; self.move = move
+        public init(
+            title: @escaping (String) -> String, load: @escaping (LibraryLocation) async throws -> [LibraryEntry],
+            cancel: @escaping () -> Void, fail: @escaping (Error) -> Void, move: @escaping ([LibraryCommand]) -> Void
+        ) {
+            self.title = title
+            self.load = load
+            self.cancel = cancel
+            self.fail = fail
+            self.move = move
         }
     }
 
@@ -76,9 +98,15 @@ public struct LibraryMoveDestination: View {
     let entries: [LibraryEntry]
     let location: LibraryLocation?
 
-    public init(shelves: [LibraryShelf], entries: [LibraryEntry], location: LibraryLocation? = nil,
-                canWrite: Bool, actions: Actions) {
-        self.shelves = shelves; self.entries = entries; self.location = location; self.canWrite = canWrite; self.actions = actions
+    public init(
+        shelves: [LibraryShelf], entries: [LibraryEntry], location: LibraryLocation? = nil,
+        canWrite: Bool, actions: Actions
+    ) {
+        self.shelves = shelves
+        self.entries = entries
+        self.location = location
+        self.canWrite = canWrite
+        self.actions = actions
     }
     @Environment(\.theme) private var theme
     @State private var folders: [LibraryEntry] = []
@@ -87,37 +115,50 @@ public struct LibraryMoveDestination: View {
         List {
             if location == nil {
                 ForEach(shelves, id: \.id) { shelf in
-                    NavigationLink { destination(LibraryLocation(shelfID: shelf.id)) } label: { ShelfRow(shelf: shelf) }
-                        .disabled(shelf.error != nil).listRowBackground(Color.clear)
+                    NavigationLink {
+                        destination(LibraryLocation(shelfID: shelf.id))
+                    } label: {
+                        ShelfRow(shelf: shelf)
+                    }
+                    .disabled(shelf.error != nil).listRowBackground(Color.clear)
                 }
             } else {
                 ForEach(folders, id: \.id) { folder in
-                    NavigationLink { destination(folder.location) } label: { Label(folder.name, systemImage: "folder") }
-                        .listRowBackground(Color.clear)
+                    NavigationLink {
+                        destination(folder.location)
+                    } label: {
+                        Label(folder.name, systemImage: "folder")
+                    }
+                    .listRowBackground(Color.clear)
                 }
             }
         }.listStyle(.plain).themedPage()
-        .navigationTitle(location.map { $0.path.isEmpty ? actions.title($0.shelfID) : URL(fileURLWithPath: $0.path).lastPathComponent } ?? String(localized: "移动到"))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) { SystemToolbarButton("取消", role: .cancel) { actions.cancel() } }
-            if let location {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("移到这里") { actions.move(entries.map { .move($0, location) }) }
-                        .disabled(!canWrite || entries.allSatisfy { $0.parent == location })
+            .navigationTitle(
+                location.map { $0.path.isEmpty ? actions.title($0.shelfID) : URL(fileURLWithPath: $0.path).lastPathComponent }
+                    ?? String(localized: "移动到")
+            )
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { SystemToolbarButton("取消", role: .cancel) { actions.cancel() } }
+                if let location {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("移到这里") { actions.move(entries.map { .move($0, location) }) }
+                            .disabled(!canWrite || entries.allSatisfy { $0.parent == location })
+                    }
                 }
             }
-        }
-        .task(id: location) {
-            guard let location else { return }
-            let request = loading.begin(); defer { loading.finish(request) }
-            do {
-                let excluded = Set(entries.map(\.id))
-                let values = try await actions.load(location).filter { !excluded.contains($0.id) }
-                try Task.checkCancellation(); folders = values
-            } catch is CancellationError { } catch { actions.fail(error) }
-        }
-        .modifier(PageLoadingOverlay(request: loading.request, hasContent: !folders.isEmpty, label: "正在加载文件夹"))
+            .task(id: location) {
+                guard let location else { return }
+                let request = loading.begin()
+                defer { loading.finish(request) }
+                do {
+                    let excluded = Set(entries.map(\.id))
+                    let values = try await actions.load(location).filter { !excluded.contains($0.id) }
+                    try Task.checkCancellation()
+                    folders = values
+                } catch is CancellationError {} catch { actions.fail(error) }
+            }
+            .modifier(PageLoadingOverlay(request: loading.request, hasContent: !folders.isEmpty, label: "正在加载文件夹"))
     }
 
     private func destination(_ location: LibraryLocation) -> Self {
@@ -138,8 +179,14 @@ public struct LibraryExportPicker: UIViewControllerRepresentable {
     public final class Coordinator: NSObject, UIDocumentPickerDelegate {
         private var files: ShareFiles?
         init(_ files: ShareFiles) { self.files = files }
-        public func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { files?.finish(); files = nil }
-        public func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { files?.finish(); files = nil }
+        public func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            files?.finish()
+            files = nil
+        }
+        public func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            files?.finish()
+            files = nil
+        }
     }
 }
 
@@ -152,7 +199,10 @@ public struct LibraryImportResultsView: View {
     let close: () -> Void
 
     public init(failures: [ImportFailure], result: String?, retry: @escaping (ImportFailure) -> Void, close: @escaping () -> Void) {
-        self.failures = failures; self.result = result; self.retry = retry; self.close = close
+        self.failures = failures
+        self.result = result
+        self.retry = retry
+        self.close = close
     }
     public var body: some View {
         NavigationStack {

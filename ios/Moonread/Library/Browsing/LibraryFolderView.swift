@@ -1,10 +1,10 @@
 import MoonreadAI
+import MoonreadCoreBindings
+import MoonreadDataTypes
 import MoonreadDesign
 import MoonreadLibrary
-import MoonreadDataTypes
-import MoonreadCoreBindings
-import TipKit
 import SwiftUI
+import TipKit
 import UniformTypeIdentifiers
 
 struct LibraryFolderView: View {
@@ -14,27 +14,32 @@ struct LibraryFolderView: View {
     @Environment(AIHost.self) private var ai
 
     private var shelf: LibraryShelf? { model.shelves.first { $0.id == location.shelfID } }
-    private var title: String { location.path.isEmpty ? model.shelfTitle(location.shelfID) : URL(fileURLWithPath: location.path).lastPathComponent }
+    private var title: String {
+        location.path.isEmpty ? model.shelfTitle(location.shelfID) : URL(fileURLWithPath: location.path).lastPathComponent
+    }
 
     var body: some View {
         LibraryFolderPage(
             location: location, layout: $model.layout,
-            status: .init(shelf: shelf, title: title, canWrite: model.canAcceptFileWork, aiAvailable: ai.availability.isAvailable,
-                          discoveryGeneration: model.discoveryGeneration, discoveryRevision: model.discoveryRevision,
-                          adoptedDiscoveryRevision: model.adoptedDiscoveryRevision, discoveryUnavailable: model.builtinDiscovery == .unavailable,
-                          scan: model.shelfScans[location.shelfID], refresh: model.refreshing.request,
-                          processingFiles: model.processingFiles, nativeRefreshing: model.nativeRefreshing,
-                          explicitRefresh: model.explicitRefresh),
-            actions: .init(menu: menu, selection: selection, copy: { entries, copied in
-                model.runBatch(entries.map { .copy($0) }) { command in
-                    if case let .copy(entry) = command { copied(entry.id) }
-                }
-            }, didLoad: { model.builtinDirectoryLoaded(generation: $0, snapshotRevision: $1) },
-               didFail: { error, generation in
-                   if let generation { model.failCloudDiscovery(generation) }
-                   model.error = ReaderMessages.error(error)
-               },
-               refresh: { await model.refresh(showIndicator: false) }),
+            status: .init(
+                shelf: shelf, title: title, canWrite: model.canAcceptFileWork, aiAvailable: ai.availability.isAvailable,
+                discoveryGeneration: model.discoveryGeneration, discoveryRevision: model.discoveryRevision,
+                adoptedDiscoveryRevision: model.adoptedDiscoveryRevision, discoveryUnavailable: model.builtinDiscovery == .unavailable,
+                scan: model.shelfScans[location.shelfID], refresh: model.refreshing.request,
+                processingFiles: model.processingFiles, nativeRefreshing: model.nativeRefreshing,
+                explicitRefresh: model.explicitRefresh),
+            actions: .init(
+                menu: menu, selection: selection,
+                copy: { entries, copied in
+                    model.runBatch(entries.map { .copy($0) }) { command in
+                        if case let .copy(entry) = command { copied(entry.id) }
+                    }
+                }, didLoad: { model.builtinDirectoryLoaded(generation: $0, snapshotRevision: $1) },
+                didFail: { error, generation in
+                    if let generation { model.failCloudDiscovery(generation) }
+                    model.error = ReaderMessages.error(error)
+                },
+                refresh: { await model.pullToRefresh(retryRecent: false) }),
             folder: FolderStore(service: .shared)
         ) { sections, folder, refresh in
             HostedLibraryCollection(model: model, host: host, sections: sections, folder: folder, onRefresh: refresh)
@@ -43,10 +48,12 @@ struct LibraryFolderView: View {
         } emptyFolder: {
             LibraryEmptyFolder(model: model, location: location)
         } metadataExport: {
-            MetadataExportView(task: MetadataExchangeModel.shared.exportTask, shelfID: location.shelfID,
-                               shelfName: model.shelfTitle(location.shelfID),
-                               loadShelves: { try await AppDataService.shared.shelves() })
-                .metadataCoverPresentation().presentationSizing(.page)
+            MetadataExportView(
+                task: MetadataExchangeModel.shared.exportTask, shelfID: location.shelfID,
+                shelfName: model.shelfTitle(location.shelfID),
+                loadShelves: { try await AppDataService.shared.scopedReads.shelves() }
+            )
+            .metadataCoverPresentation().presentationSizing(.page)
         }
     }
 

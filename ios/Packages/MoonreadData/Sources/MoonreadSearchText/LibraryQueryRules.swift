@@ -37,8 +37,9 @@ public enum LibraryQueryRules {
         // lists, so the bound cannot discard the Entity query's pinyin keys.
         terms += words + tags
         var seen = Set<String>()
-        return Array(terms.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
-            .prefix(systemMetadataTermLimit))
+        return Array(
+            terms.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+                .prefix(systemMetadataTermLimit))
     }
 }

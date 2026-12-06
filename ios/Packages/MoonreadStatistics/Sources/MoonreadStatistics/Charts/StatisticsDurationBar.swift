@@ -1,5 +1,5 @@
-import SwiftUI
 import Charts
+import SwiftUI
 
 /// A bar without a track whose written value follows its end.
 struct StatisticsDurationBar<Value: View>: View {
@@ -23,7 +23,9 @@ private struct BarWithValueLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let label = subviews[1].sizeThatFits(.unspecified)
         let barWidth = max(3, (bounds.width - label.width - spacing) * fraction)
-        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(width: barWidth, height: 5))
-        subviews[1].place(at: CGPoint(x: bounds.minX + barWidth + spacing, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(label))
+        subviews[0].place(
+            at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(width: barWidth, height: 5))
+        subviews[1].place(
+            at: CGPoint(x: bounds.minX + barWidth + spacing, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(label))
     }
 }

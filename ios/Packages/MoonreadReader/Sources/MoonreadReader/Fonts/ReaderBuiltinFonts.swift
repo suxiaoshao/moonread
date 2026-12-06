@@ -1,6 +1,6 @@
-import MoonreadInstalledFonts
-import MoonreadCoreBindings
 import CoreText
+import MoonreadCoreBindings
+import MoonreadInstalledFonts
 import Observation
 import UIKit
 
@@ -15,9 +15,12 @@ public final class ReaderBuiltinFonts {
     @ObservationIgnored private let lookup: @MainActor (String, CGFloat) -> UIFont?
     @ObservationIgnored private let match: @MainActor ([String]) -> AsyncThrowingStream<Double, Error>
 
-    init(lookup: @escaping @MainActor (String, CGFloat) -> UIFont? = ReaderBuiltinFonts.installedFont,
-         match: @escaping @MainActor ([String]) -> AsyncThrowingStream<Double, Error> = ReaderFontDownload.match) {
-        self.lookup = lookup; self.match = match
+    init(
+        lookup: @escaping @MainActor (String, CGFloat) -> UIFont? = ReaderBuiltinFonts.installedFont,
+        match: @escaping @MainActor ([String]) -> AsyncThrowingStream<Double, Error> = ReaderFontDownload.match
+    ) {
+        self.lookup = lookup
+        self.match = match
         refresh()
     }
     // PostScript IDs, not family/display-name guesses (Apple system font catalog).
@@ -34,10 +37,14 @@ public final class ReaderBuiltinFonts {
         SystemInstalledFont.lookup(name, size: size)
     }
     func refresh() {
-        let next = Set([ReaderFont.serif, .rounded].filter { font in
-            Self.names(font).map { lookup($0.body, 20) != nil } ?? false
-        })
-        if next != available { available = next; revision += 1 }
+        let next = Set(
+            [ReaderFont.serif, .rounded].filter { font in
+                Self.names(font).map { lookup($0.body, 20) != nil } ?? false
+            })
+        if next != available {
+            available = next
+            revision += 1
+        }
     }
     func isAvailable(_ font: ReaderFont) -> Bool { font == .system || available.contains(font) }
     func font(_ choice: ReaderFont, size: CGFloat, heading: Bool) -> UIFont? {
@@ -74,7 +81,8 @@ private enum ReaderFontDownload {
             let cancellation = Cancellation()
             continuation.onTermination = { @Sendable _ in cancellation.cancel() }
             let descriptors = names.map { CTFontDescriptorCreateWithAttributes([kCTFontNameAttribute: $0] as CFDictionary) }
-            let started = CTFontDescriptorMatchFontDescriptorsWithProgressHandler(descriptors as CFArray, nil) { @Sendable state, parameters in
+            let started = CTFontDescriptorMatchFontDescriptorsWithProgressHandler(descriptors as CFArray, nil) {
+                @Sendable state, parameters in
                 guard !cancellation.cancelled else { return false }
                 let values = parameters as NSDictionary
                 switch state {

@@ -1,17 +1,21 @@
-import MoonreadLibrary
-import MoonreadDataTypes
 import MoonreadCoreBindings
+import MoonreadDataTypes
+import MoonreadLibrary
 import SwiftUI
 import UniformTypeIdentifiers
 
 extension LibraryModel {
     func startCloudDiscovery(reset: Bool = false) {
         if reset { resetCloudDiscovery() }
-        guard builtinDiscovery != .notRequired else { cloudDiscoverySource.stop(); return }
+        guard builtinDiscovery != .notRequired else {
+            cloudDiscoverySource.stop()
+            return
+        }
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--ui-test-onboarding-cloud") { return }
+            if launchEnvironment.has(.onboardingCloud) { return }
         #endif
-        cloudDiscoverySource.start(generation: discoveryGeneration,
+        cloudDiscoverySource.start(
+            generation: discoveryGeneration,
             receive: { [weak self] in self?.receiveCloudDiscovery($0) },
             failed: { [weak self] generation in if self?.builtinDiscovery != .ready { self?.failCloudDiscovery(generation) } })
         armDiscoveryTimeout()
@@ -20,18 +24,27 @@ extension LibraryModel {
         let generation = discoveryGeneration, snapshotRevision = discoveryRevision, wait = waitForDiscoveryTimeout
         discoveryTimeout?.cancel()
         discoveryTimeout = Task { [weak self] in
-            do { try await wait(); try Task.checkCancellation() } catch { return }
+            do {
+                try await wait()
+                try Task.checkCancellation()
+            } catch { return }
             guard let self, generation == discoveryGeneration, snapshotRevision == discoveryRevision,
-                  builtinDiscovery != .ready else { return }
+                builtinDiscovery != .ready
+            else { return }
             failCloudDiscovery(generation)
         }
     }
     func resetCloudDiscovery() {
         cloudDiscoverySource.stop()
-        discoveryTask?.cancel(); discoveryTask = nil
-        discoveryTimeout?.cancel(); discoveryTimeout = nil
-        discoveryGeneration = UUID(); discoveryRevision = 0; adoptedDiscoveryRevision = nil
-        discoveryRoot = nil; pendingCloudSnapshot = nil
+        discoveryTask?.cancel()
+        discoveryTask = nil
+        discoveryTimeout?.cancel()
+        discoveryTimeout = nil
+        discoveryGeneration = UUID()
+        discoveryRevision = 0
+        adoptedDiscoveryRevision = nil
+        discoveryRoot = nil
+        pendingCloudSnapshot = nil
         builtinDiscovery = requiresCloudDiscovery() ? .discovering : .notRequired
     }
     func retryPendingCloudDiscovery() {
@@ -44,12 +57,14 @@ extension LibraryModel {
     }
     func receiveCloudDiscovery(_ snapshot: CloudDocumentSnapshot) {
         guard snapshot.generation == discoveryGeneration, snapshot.gathered, snapshot.revision > discoveryRevision else { return }
-        discoveryRevision = snapshot.revision; adoptedDiscoveryRevision = nil
+        discoveryRevision = snapshot.revision
+        adoptedDiscoveryRevision = nil
         pendingCloudSnapshot = snapshot
         adoptCloudSnapshot(snapshot)
     }
     private func adoptCloudSnapshot(_ snapshot: CloudDocumentSnapshot) {
-        builtinDiscovery = .discovering; armDiscoveryTimeout()
+        builtinDiscovery = .discovering
+        armDiscoveryTimeout()
         discoveryTask?.cancel()
         discoveryTask = Task { [weak self] in
             guard let self else { return }
@@ -62,13 +77,12 @@ extension LibraryModel {
                 guard snapshot.generation == discoveryGeneration, snapshot.revision == discoveryRevision else { return }
                 try await reload()
                 guard snapshot.generation == discoveryGeneration, snapshot.revision == discoveryRevision else { return }
-                let root = await service.cloudDiscoveryRoot()
+                let root = await service.shelf.cloudDiscoveryRoot()
                 guard snapshot.generation == discoveryGeneration, snapshot.revision == discoveryRevision else { return }
                 discoveryRoot = root
                 adoptedDiscoveryRevision = snapshot.revision
-                revision += 1 // Even an equal/empty home must reload the directory before ready.
-            } catch is CancellationError { }
-            catch {
+                revision += 1  // Even an equal/empty home must reload the directory before ready.
+            } catch is CancellationError {} catch {
                 guard snapshot.generation == discoveryGeneration, snapshot.revision == discoveryRevision else { return }
                 failCloudDiscovery(snapshot.generation)
             }
@@ -76,8 +90,11 @@ extension LibraryModel {
     }
     func builtinDirectoryLoaded(generation: UUID, snapshotRevision: Int) {
         guard generation == discoveryGeneration, snapshotRevision == discoveryRevision,
-              adoptedDiscoveryRevision == snapshotRevision else { return }
-        builtinDiscovery = .ready; discoveryTimeout?.cancel(); discoveryTimeout = nil
+            adoptedDiscoveryRevision == snapshotRevision
+        else { return }
+        builtinDiscovery = .ready
+        discoveryTimeout?.cancel()
+        discoveryTimeout = nil
     }
     func retryCloudDiscovery() { startCloudDiscovery(reset: true) }
 
@@ -88,10 +105,11 @@ extension LibraryModel {
             throw LibraryFileError.missingShelf
         }
         let generation = discoveryGeneration
-        let root = await service.cloudDiscoveryRoot()
+        let root = await service.shelf.cloudDiscoveryRoot()
         guard generation == discoveryGeneration,
-              builtinDiscovery == .ready || builtinDiscovery == .notRequired else { throw CancellationError() }
-        let entry = try await service.welcomeStory(expectedRoot: root)
+            builtinDiscovery == .ready || builtinDiscovery == .notRequired
+        else { throw CancellationError() }
+        let entry = try await service.shelf.welcomeStory(expectedRoot: root)
         guard generation == discoveryGeneration else { throw CancellationError() }
         try await reload()
         return entry

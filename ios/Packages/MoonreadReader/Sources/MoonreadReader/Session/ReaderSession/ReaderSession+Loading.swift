@@ -1,13 +1,13 @@
-import MoonreadData
-import MoonreadDataTypes
 import MoonreadCoreBindings
+import MoonreadDataTypes
 import SwiftUI
 import UIKit
 
 extension ReaderSession {
     func startMonitoring() {
         guard !isLeaving else { return }
-        monitorTask?.cancel(); monitorToken = UUID()
+        monitorTask?.cancel()
+        monitorToken = UUID()
         let token = monitorToken, attempt = opening.request?.id
         monitorTask = Task { [weak self] in
             guard let self else { return }
@@ -22,11 +22,12 @@ extension ReaderSession {
                     diagnostic?.mark("openingFrame.queued")
                     var resume: ReadingResumeContext?
                     if window == nil {
-                        do { resume = try await readContinuation(id, nil) }
-                        catch is CancellationError { throw CancellationError() }
-                        catch { reportAutomaticReadingError(error) }
+                        do { resume = try await readContinuation(id, nil) } catch is CancellationError { throw CancellationError() } catch {
+                            reportAutomaticReadingError(error)
+                        }
                     }
-                    let update = try await service.openingFrame(id, offset: window == nil ? resume?.localOffset : anchor, attempt: attempt, diagnostic: diagnostic)
+                    let update = try await service.openingFrame(
+                        id, offset: window == nil ? resume?.localOffset : anchor, attempt: attempt, diagnostic: diagnostic)
                     diagnostic?.mark("openingFrame.mainResumed")
                     ReaderOpenDiagnostics.mark(attempt, "mainActorOpeningResumed")
                     let value = update.0
@@ -35,12 +36,7 @@ extension ReaderSession {
                     snapshot = value
                     autoReading?.updatePreparationFailure(value.preparation.failure.map { ReaderMessages.error($0) })
                     isLoading = value.readablePrefix != .readable && preparing
-                    let expected = opening.request?.expectedContentSHA
-                    if let expected, value.preparation.isComplete, value.book.readingKey.formalSHA256 != expected {
-                        throw SystemReadingRouteError.contentChanged
-                    }
-                    // A system identity must be verified before any prefix is displayed.
-                    if value.readablePrefix == .readable && (expected == nil || value.preparation.isComplete) {
+                    if value.readablePrefix == .readable {
                         let firstDisplay = window?.projectionAnchor == nil
                         if firstDisplay {
                             ReaderOpenDiagnostics.mark(attempt, "canRead")
@@ -63,11 +59,9 @@ extension ReaderSession {
                         break
                     }
                     let timeout = Duration.milliseconds(preparing ? 150 : 1000)
-                    if ReaderOpenDiagnostics.wakes { try await service.waitForChange(id, after: revision, timeout: timeout) }
-                    else { try await Task.sleep(for: timeout) }
+                    try await service.waitForChange(id, after: revision, timeout: timeout)
                 } while !Task.isCancelled
-            } catch is CancellationError { }
-            catch {
+            } catch is CancellationError {} catch {
                 if !isLeaving, !Task.isCancelled, opening.request?.id == attempt, monitorToken == token {
                     failOpening(error)
                 }
@@ -83,7 +77,10 @@ extension ReaderSession {
             guard current(id, attempt: attempt, monitor: monitor) else { return }
             publishFrame(frame, id: id, attempt: attempt, monitor: monitor)
         } catch {
-            if current(id, attempt: attempt, monitor: monitor) { self.error = ReaderMessages.error(error); updateOpening() }
+            if current(id, attempt: attempt, monitor: monitor) {
+                self.error = ReaderMessages.error(error)
+                updateOpening()
+            }
         }
     }
 
@@ -93,8 +90,10 @@ extension ReaderSession {
         if window?.projectionAnchor == nil { displayAnchor = value.projectionAnchor }
         if value.projectionAnchor == nil, window?.projectionAnchor != nil { return }
         if window != value {
-            window = value; ReaderOpenDiagnostics.mark(attempt, "windowPublished")
-            updateOpening(); refreshAnnotations()
+            window = value
+            ReaderOpenDiagnostics.mark(attempt, "windowPublished")
+            updateOpening()
+            refreshAnnotations()
         }
     }
 

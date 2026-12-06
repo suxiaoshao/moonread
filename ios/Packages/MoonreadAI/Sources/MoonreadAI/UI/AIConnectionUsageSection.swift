@@ -34,8 +34,7 @@ public struct AIConnectionUsageSection: View {
                     heading
                     Link(destination: url) {
                         HStack(spacing: 6) {
-                            if let name { Text("在 \(name) 查看") }
-                            else { Text("在服务控制台查看余额") }
+                            if let name { Text("在 \(name) 查看") } else { Text("在服务控制台查看余额") }
                             Image(systemName: "arrow.up.right").accessibilityHidden(true)
                         }.frame(minHeight: 44).contentShape(.rect)
                     }
@@ -92,7 +91,8 @@ public struct AIConnectionUsageSection: View {
     private func updateDates(for state: AIUsageQueryState) -> [Date] {
         let now = Date.now
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))
-        return [now] + [state.snapshot?.staleAt, state.retryAt, state.snapshot == nil ? nil : tomorrow]
+        return [now]
+            + [state.snapshot?.staleAt, state.retryAt, state.snapshot == nil ? nil : tomorrow]
             .compactMap { $0 }.filter { $0 > now }.sorted()
     }
 
@@ -196,8 +196,7 @@ public struct AIConnectionUsageSection: View {
         let time = date.formatted(.dateTime.hour().minute().locale(locale))
         let full = date.formatted(.dateTime.year().month().day().hour().minute().locale(locale))
         return Group {
-            if calendar.isDate(date, inSameDayAs: now) { note("更新于 今天 \(time)") }
-            else { note("更新于 \(full)") }
+            if calendar.isDate(date, inSameDayAs: now) { note("更新于 今天 \(time)") } else { note("更新于 \(full)") }
         }.accessibilityLabel(Text("更新于 \(full)"))
     }
 
@@ -210,7 +209,8 @@ public struct AIConnectionUsageSection: View {
         case .rateLimited(let retryAt):
             note(hasPrevious ? "查询过于频繁，显示上次结果。" : "查询过于频繁，请稍后重试。")
             if retryAt > now {
-                let format: Date.FormatStyle = calendar.isDate(retryAt, inSameDayAs: now)
+                let format: Date.FormatStyle =
+                    calendar.isDate(retryAt, inSameDayAs: now)
                     ? .dateTime.hour().minute().second() : .dateTime.year().month().day().hour().minute()
                 note("可重试时间：\(retryAt.formatted(format.locale(locale)))")
             }

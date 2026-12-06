@@ -1,5 +1,5 @@
-import MoonreadDataTypes
 import MoonreadCoreBindings
+import MoonreadDataTypes
 
 public struct StatisticsSpan: Identifiable, Equatable, Sendable {
     public struct ID: Hashable, Sendable {
@@ -25,8 +25,10 @@ public struct StatisticsSpan: Identifiable, Equatable, Sendable {
     private(set) var end: Int64
     private(set) var milliseconds: UInt64
 
-    public init(id: ID, sessionID: String, key: ReadingKey, title: String, day: Int64,
-                offset: Int32, preview: Bool, start: Int64, end: Int64, milliseconds: UInt64) {
+    public init(
+        id: ID, sessionID: String, key: ReadingKey, title: String, day: Int64,
+        offset: Int32, preview: Bool, start: Int64, end: Int64, milliseconds: UInt64
+    ) {
         self.id = id
         self.sessionID = sessionID
         self.key = key
@@ -46,7 +48,8 @@ public struct StatisticsSpan: Identifiable, Equatable, Sendable {
             try Task.checkCancellation()
             total = try sum([total, span.milliseconds])
             if let prior = result.last, prior.sessionID == span.sessionID, prior.key == span.key,
-               prior.day == span.day, prior.offset == span.offset, prior.preview == span.preview {
+                prior.day == span.day, prior.offset == span.offset, prior.preview == span.preview
+            {
                 let (gap, overflow) = span.start.subtractingReportingOverflow(prior.end)
                 if !overflow, (-2...2).contains(gap) {
                     result[result.count - 1].end = span.end

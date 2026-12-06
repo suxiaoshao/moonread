@@ -1,5 +1,5 @@
-import MoonreadData
 import MoonreadCoreBindings
+import MoonreadDataTypes
 import SwiftUI
 import UIKit
 
@@ -25,12 +25,16 @@ extension ReadingController {
         let paragraph = NSMutableParagraphStyle()
         paragraph.minimumLineHeight = coverHeight
         paragraph.maximumLineHeight = coverHeight
-        result.addAttributes([.font: UIFont.systemFont(ofSize: 1), .paragraphStyle: paragraph.copy() as! NSParagraphStyle], range: NSRange(location: 0, length: result.length))
+        result.addAttributes(
+            [.font: UIFont.systemFont(ofSize: 1), .paragraphStyle: paragraph.copy() as! NSParagraphStyle],
+            range: NSRange(location: 0, length: result.length))
         return body.prefixed(result)
     }
 
-    private func paginate(_ window: ReadingWindow, preserving previous: [TextPage] = [], keeping anchor: UInt64? = nil,
-                         layout: ((ReadingText, Bool) -> [NSRange])? = nil) -> [TextPage] {
+    private func paginate(
+        _ window: ReadingWindow, preserving previous: [TextPage] = [], keeping anchor: UInt64? = nil,
+        layout: ((ReadingText, Bool) -> [NSRange])? = nil
+    ) -> [TextPage] {
         TextPage.paginate(prepareBody(window), size: pageSize, insets: textInsets, preserving: previous, keeping: anchor, layout: layout)
     }
 
@@ -62,7 +66,8 @@ extension ReadingController {
             let line = ScrollLineGeometry(offset: text.readingText.sourceStart + UInt64(source), lineY: fragment.minY - visible.minY)
             if partial == nil { partial = line }
             if used.minY >= visible.minY && used.maxY <= visible.maxY {
-                full = line; stop.pointee = true
+                full = line
+                stop.pointee = true
             }
         }
         return full ?? partial
@@ -71,25 +76,35 @@ extension ReadingController {
     func captureViewport() -> ReadingViewport? {
         guard let settings, window != nil else { return nil }
         if isCoverVisible {
-            return ReadingViewport(offset: 0, lineY: scrollText?.contentOffset.y ?? 0, size: renderedSize, settings: settings, typeSize: typeSize, pages: pages, isCover: true)
+            return ReadingViewport(
+                offset: 0, lineY: scrollText?.contentOffset.y ?? 0, size: renderedSize, settings: settings, typeSize: typeSize,
+                pages: pages, isCover: true)
         }
         if let text = scrollText, text.textStorage.length > 0 {
             guard let line = scrollLineGeometry(text) else { return nil }
-            return ReadingViewport(offset: line.offset, lineY: line.lineY,
-                                   size: renderedSize, settings: settings, typeSize: typeSize, pages: [])
+            return ReadingViewport(
+                offset: line.offset, lineY: line.lineY,
+                size: renderedSize, settings: settings, typeSize: typeSize, pages: [])
         }
         guard let current = anchorLeaf else { return nil }
-        return ReadingViewport(offset: current.page.firstVisibleOffset, lineY: 0, size: renderedSize,
-                               settings: settings, typeSize: typeSize, pages: pages, pageSize: contentGeometry == nil ? nil : pageSize, leafCount: leafFrames.count, groupStart: currentLeaves.count > 1 ? currentLeaves.first?.page.start : nil)
+        return ReadingViewport(
+            offset: current.page.firstVisibleOffset, lineY: 0, size: renderedSize,
+            settings: settings, typeSize: typeSize, pages: pages, pageSize: contentGeometry == nil ? nil : pageSize,
+            leafCount: leafFrames.count, groupStart: currentLeaves.count > 1 ? currentLeaves.first?.page.start : nil)
     }
 
     private var matchingRestoration: ReadingViewport? {
         if contentGeometry != nil, let saved = pendingNavigation?.request.restoring, let window {
             // A former group start is valid only for the same projection and
             // typography. Repagination must otherwise follow the source target.
-            guard saved.pages.allSatisfy({ $0.layoutVersion == ReadingTypography.layoutVersion && $0.readingText.revision == window.revision }) else { return nil }
+            guard
+                saved.pages.allSatisfy({ $0.layoutVersion == ReadingTypography.layoutVersion && $0.readingText.revision == window.revision }
+                )
+            else { return nil }
         }
-        return pendingNavigation?.request.restoration(size: readingSurface.bounds.size, settings: settings, typeSize: typeSize, pageSize: contentGeometry == nil ? nil : pageSize, leafCount: leafFrames.count)
+        return pendingNavigation?.request.restoration(
+            size: readingSurface.bounds.size, settings: settings, typeSize: typeSize, pageSize: contentGeometry == nil ? nil : pageSize,
+            leafCount: leafFrames.count)
     }
 
     func replaceNavigationContents() {
@@ -114,7 +129,9 @@ extension ReadingController {
         let projection = text.readingText
         guard offset >= projection.sourceStart, offset < projection.sourceEnd, text.textStorage.length > 0 else { return nil }
         guard let start = projection.coordinates.displayPoint(Int(offset - projection.sourceStart)) else { return nil }
-        let finish = end.flatMap { projection.coordinates.displayPoint(Int(min(projection.sourceEnd,max(offset,$0))-projection.sourceStart)) } ?? start
+        let finish =
+            end.flatMap { projection.coordinates.displayPoint(Int(min(projection.sourceEnd, max(offset, $0)) - projection.sourceStart)) }
+            ?? start
         let range = NSRange(location: min(start, text.textStorage.length - 1), length: max(1, finish - start))
         let glyphs = text.layoutManager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
         let rect = text.layoutManager.boundingRect(forGlyphRange: glyphs, in: text.textContainer)
@@ -124,11 +141,13 @@ extension ReadingController {
     func contextViewport(in text: UITextView, bottomObstruction: CGFloat) -> CGRect {
         // A collapsed search sheet excludes the home-indicator safe area from
         // its detent height. The ordinary return pill needs the same clearance.
-        let obstruction = max(bottomObstruction, UIFontMetrics(forTextStyle: .subheadline).scaledValue(for: 60))
+        let obstruction =
+            max(bottomObstruction, UIFontMetrics(forTextStyle: .subheadline).scaledValue(for: 60))
             + stableInsets.bottom + 12
-        return CGRect(x: 0, y: text.contentOffset.y + ReadingTextMetrics.insets.top,
-                      width: text.bounds.width,
-                      height: max(44, text.bounds.height - ReadingTextMetrics.insets.top - obstruction))
+        return CGRect(
+            x: 0, y: text.contentOffset.y + ReadingTextMetrics.insets.top,
+            width: text.bounds.width,
+            height: max(44, text.bounds.height - ReadingTextMetrics.insets.top - obstruction))
     }
 
     func visibleWindow(containing offset: UInt64, end: UInt64?, bottomObstruction: CGFloat) -> ReadingWindow? {
@@ -156,8 +175,7 @@ extension ReadingController {
         if let text = scrollText {
             if hasCover && (pending.request.placement == .cover || pending.request.restoring?.isCover == true) {
                 let y: CGFloat
-                if let restoration, restoration.isCover { y = max(0, min(scrollCoverHeight, restoration.lineY)) }
-                else { y = 0 }
+                if let restoration, restoration.isCover { y = max(0, min(scrollCoverHeight, restoration.lineY)) } else { y = 0 }
                 text.setContentOffset(CGPoint(x: 0, y: y), animated: false)
                 reportCover(true)
                 return
@@ -171,12 +189,16 @@ extension ReadingController {
                 let character = text.readingText.coordinates.displayPoint(Int(target - text.readingText.sourceStart)) ?? 0
                 let glyph = text.layoutManager.glyphIndexForCharacter(at: character)
                 let line = text.layoutManager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
-                desired = ReadingNavigation(restoring: restoration).scrollTarget(lineY: line.minY, textInset: text.textContainerInset.top, target: rect, visible: .zero, keepVisible: false)!
+                desired = ReadingNavigation(restoring: restoration).scrollTarget(
+                    lineY: line.minY, textInset: text.textContainerInset.top, target: rect, visible: .zero, keepVisible: false)!
             } else if pending.request.placement == .context {
                 let visible = contextViewport(in: text, bottomObstruction: pending.request.bottomObstruction)
                 let match = targetRect(target, end: focusRange?.endUtf8, in: text) ?? rect
-                guard let destination = pending.request.scrollTarget(lineY: rect.minY, textInset: text.textContainerInset.top,
-                    target: match, visible: visible, keepVisible: pending.keepVisible) else { return }
+                guard
+                    let destination = pending.request.scrollTarget(
+                        lineY: rect.minY, textInset: text.textContainerInset.top,
+                        target: match, visible: visible, keepVisible: pending.keepVisible)
+                else { return }
                 desired = destination
             } else {
                 // Align the line, not the glyph's ascender, to the normal top inset.
@@ -202,9 +224,14 @@ extension ReadingController {
             let index = pending.request.pageIndex(in: pages, anchor: restoration?.groupStart ?? target)
             if !reuseCurrentPageGroup(containing: index, startingAt: restoration?.groupStart == nil ? nil : index) {
                 let current = renderedPage(paging.viewControllers?.first)?.bodyIndex ?? index
-                paging.setViewControllers([makePage(at: .body(PageIndex(index)))], direction: index >= current ? .forward : .reverse, animated: false)
+                paging.setViewControllers(
+                    [makePage(at: .body(PageIndex(index)))], direction: index >= current ? .forward : .reverse, animated: false)
             }
-            if let leaf = currentLeaves.first(where: { target >= $0.page.start && target < $0.page.end }), let text = leaf.view as? UITextView { activateLeaf(text) }
+            if let leaf = currentLeaves.first(where: { target >= $0.page.start && target < $0.page.end }),
+                let text = leaf.view as? UITextView
+            {
+                activateLeaf(text)
+            }
             updateEdge(lastPageIndex(paging.viewControllers?.first) == pages.count - 1)
         }
     }
@@ -213,7 +240,10 @@ extension ReadingController {
         guard !isInteracting, let next = pendingWindow, let previous = window else { return }
         pendingWindow = nil
         let visible = captureViewport()?.offset ?? anchor
-        guard next.chunks.contains(where:{visible >= $0.startUtf8 && visible < $0.endUtf8}) else { requestMore(visible < next.start ? .backward : .forward); return }
+        guard next.chunks.contains(where: { visible >= $0.startUtf8 && visible < $0.endUtf8 }) else {
+            requestMore(visible < next.start ? .backward : .forward)
+            return
+        }
         window = next
         replaceContents(from: previous)
     }
@@ -222,8 +252,9 @@ extension ReadingController {
         guard let previous = window, let text = scrollText, next.start == previous.start else { return false }
         let prepared = prepareScrollText(next)
         let projection = prepared.readingText
-        guard let start = projection.coordinates.displayPoint(Int(previous.end-next.start)), start < projection.coordinates.length,
-              (projection.text as NSString).substring(to: start) == text.readingText.text else { return false }
+        guard let start = projection.coordinates.displayPoint(Int(previous.end - next.start)), start < projection.coordinates.length,
+            (projection.text as NSString).substring(to: start) == text.readingText.text
+        else { return false }
         rebuilding = true
         let styled = prepared.attributedText
         text.textStorage.append(styled.attributedSubstring(from: NSRange(location: start, length: styled.length - start)))
@@ -244,13 +275,18 @@ extension ReadingController {
         guard let window, let settings else { return }
         rebuilding = true
         defer {
-            rebuilding = false; decorateVisibleText(); updateBottomFade()
+            rebuilding = false
+            decorateVisibleText()
+            updateBottomFade()
             visibleTextViews.forEach(configureAccessibility)
         }
         if let text = scrollText, text.textStorage.length > 0 {
             let coverOffset = previous.isStartOfBook && scrollCover != nil && isCoverVisible ? text.contentOffset.y : nil
             let line = scrollLineGeometry(text)
-            guard coverOffset != nil || line != nil else { self.window = previous; return }
+            guard coverOffset != nil || line != nil else {
+                self.window = previous
+                return
+            }
             if coverOffset == nil, let line, !(line.offset >= window.start && line.offset < window.end) {
                 self.window = previous
                 requestMore(line.offset < window.start ? .backward : .forward)
@@ -262,18 +298,25 @@ extension ReadingController {
             text.readingText = prepared.readingText
             text.layoutManager.ensureLayout(for: text.textContainer)
             text.layoutIfNeeded()
-            if let coverOffset { text.setContentOffset(CGPoint(x: 0, y: coverOffset), animated: false); return }
-            guard let line, let newCharacter = text.readingText.coordinates.displayPoint(Int(line.offset-text.readingText.sourceStart)) else { return }
+            if let coverOffset {
+                text.setContentOffset(CGPoint(x: 0, y: coverOffset), animated: false)
+                return
+            }
+            guard let line, let newCharacter = text.readingText.coordinates.displayPoint(Int(line.offset - text.readingText.sourceStart))
+            else { return }
             let newGlyph = text.layoutManager.glyphIndexForCharacter(at: min(newCharacter, text.textStorage.length - 1))
             let rect = text.layoutManager.lineFragmentRect(forGlyphAt: newGlyph, effectiveRange: nil)
             text.setContentOffset(CGPoint(x: 0, y: max(0, rect.minY + text.textContainerInset.top - line.lineY)), animated: false)
         } else if settings.mode == .pages, let paging = pageController,
-                  let current = currentLeaves.first {
+            let current = currentLeaves.first
+        {
             guard current.page.start >= window.start, currentLeaves.last!.page.end <= window.end else {
-                self.window = previous; requestMore(current.page.firstVisibleOffset < window.start ? .backward : .forward); return
+                self.window = previous
+                requestMore(current.page.firstVisibleOffset < window.start ? .backward : .forward)
+                return
             }
             let visible = current.page.firstVisibleOffset
-            pages = paginate(window,preserving:pages,keeping:visible)
+            pages = paginate(window, preserving: pages, keeping: visible)
             guard !pages.isEmpty else { return }
             let index = ReadingNavigation().pageIndex(in: pages, anchor: visible)
             let active = anchorLeaf?.page.firstVisibleOffset
@@ -282,7 +325,11 @@ extension ReadingController {
             } else if let group = paging.viewControllers?.first {
                 paging.setViewControllers([group], direction: .forward, animated: false)
             }
-            if let active, let leaf = currentLeaves.first(where: { $0.page.start <= active && $0.page.end > active }), let text = leaf.view as? UITextView { activateLeaf(text) }
+            if let active, let leaf = currentLeaves.first(where: { $0.page.start <= active && $0.page.end > active }),
+                let text = leaf.view as? UITextView
+            {
+                activateLeaf(text)
+            }
             updateEdge(lastPageIndex(paging.viewControllers?.first) == pages.count - 1)
         } else if let paging = pageController, paging.viewControllers?.first is ReaderCoverController {
             pages = paginate(window, preserving: pages)
@@ -296,7 +343,11 @@ extension ReadingController {
         pageTransitioning = false
         programmaticPageTransition = false
         reportGeneration += 1
-        defer { restoreNativeSelection(); rebuilding = false; needsRebuild = false }
+        defer {
+            restoreNativeSelection()
+            rebuilding = false
+            needsRebuild = false
+        }
         removeScrollCover()
         scrollText?.removeFromSuperview()
         scrollText = nil
@@ -314,7 +365,10 @@ extension ReadingController {
         if settings.mode == .scroll {
             let storage = NSTextStorage()
             let manager = ReadingLayoutManager()
-            let container = NSTextContainer(size: CGSize(width: ReadingTextMetrics.contentSize(in: readingSurface.bounds.size, insets: textInsets).width, height: .greatestFiniteMagnitude))
+            let container = NSTextContainer(
+                size: CGSize(
+                    width: ReadingTextMetrics.contentSize(in: readingSurface.bounds.size, insets: textInsets).width,
+                    height: .greatestFiniteMagnitude))
             container.lineFragmentPadding = 0
             storage.addLayoutManager(manager)
             manager.addTextContainer(container)
@@ -340,7 +394,7 @@ extension ReadingController {
             storage.setAttributedString(prepared.attributedText)
             text.accessibilityIdentifier = "scrollText"
             #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--ui-testing") { text.accessibilityValue = String(anchor) }
+                if launchEnvironment.uiTesting { text.accessibilityValue = String(anchor) }
             #endif
             readingSurface.addSubview(text)
             updateScrollCover(in: text)
@@ -374,7 +428,9 @@ extension ReadingController {
             readingSurface.addSubview(paging.view)
             paging.didMove(toParent: self)
             pageController = paging
-            let page: RenderedPage = hasCover && isCoverVisible ? .cover
+            let page: RenderedPage =
+                hasCover && isCoverVisible
+                ? .cover
                 : .body(PageIndex(ReadingNavigation().pageIndex(in: pages, anchor: anchor)))
             paging.setViewControllers([makePage(at: page)], direction: .forward, animated: false)
         }

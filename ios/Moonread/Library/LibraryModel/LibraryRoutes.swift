@@ -1,7 +1,7 @@
-import MoonreadReader
-import MoonreadLibrary
-import MoonreadDataTypes
 import MoonreadCoreBindings
+import MoonreadDataTypes
+import MoonreadLibrary
+import MoonreadReader
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -11,7 +11,7 @@ enum LibraryRoute: Hashable {
     case statistics(StatisticsRoute)
     case settingsPalette(ThemeAppearance)
     #if DEBUG
-    case screenshotReaderSettings
+        case screenshotReaderSettings
     #endif
     /// A contextual search pushed on the current stack, with its own session.
     case search(AppSearchScope)
@@ -30,7 +30,14 @@ struct HomeSnapshot: Equatable {
     private struct ShelfSurface: Equatable {
         let id: String, name: String, location: String
         let builtin: Bool, error: String?, count: UInt64
-        init(_ value: LibraryShelf) { id = value.id; name = value.name; location = value.location; builtin = value.builtin; error = value.error; count = value.bookCount }
+        init(_ value: LibraryShelf) {
+            id = value.id
+            name = value.name
+            location = value.location
+            builtin = value.builtin
+            error = value.error
+            count = value.bookCount
+        }
     }
 
 }

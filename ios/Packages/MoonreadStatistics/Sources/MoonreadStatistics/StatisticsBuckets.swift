@@ -1,6 +1,6 @@
-import MoonreadDataTypes
-import MoonreadCoreBindings
 import Foundation
+import MoonreadCoreBindings
+import MoonreadDataTypes
 
 /// One bar or cell of a rhythm chart: an inclusive run of local calendar days.
 struct StatisticsBucket: Identifiable, Equatable {
@@ -25,7 +25,8 @@ enum StatisticsBuckets {
         let year = calendar.component(.year, from: StatisticsDates.date(range.lowerBound))
         return (1...12).compactMap { month in
             guard let start = calendar.date(from: DateComponents(year: year, month: month, day: 1)),
-                  let end = calendar.date(byAdding: DateComponents(month: 1, day: -1), to: start) else { return nil }
+                let end = calendar.date(byAdding: DateComponents(month: 1, day: -1), to: start)
+            else { return nil }
             let first = StatisticsDates.civilDay(start), last = StatisticsDates.civilDay(end)
             guard first <= today else { return nil }
             let total = days.filter { $0.day >= first && $0.day <= last }.reduce(0) { $0 + $1.durationMs }
@@ -40,7 +41,8 @@ enum StatisticsBuckets {
         let lastYear = calendar.component(.year, from: StatisticsDates.date(today))
         return (firstYear...max(firstYear, lastYear)).compactMap { year in
             guard let start = calendar.date(from: DateComponents(year: year, month: 1, day: 1)),
-                  let end = calendar.date(from: DateComponents(year: year, month: 12, day: 31)) else { return nil }
+                let end = calendar.date(from: DateComponents(year: year, month: 12, day: 31))
+            else { return nil }
             let first = StatisticsDates.civilDay(start), last = StatisticsDates.civilDay(end)
             let total = days.filter { $0.day >= first && $0.day <= last }.reduce(0) { $0 + $1.durationMs }
             return StatisticsBucket(first: first, last: last, durationMs: total)

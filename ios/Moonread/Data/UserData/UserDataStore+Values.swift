@@ -1,9 +1,9 @@
+import CoreData
+import Foundation
+import MoonreadCoreBindings
 import MoonreadData
 import MoonreadDataTypes
-import MoonreadCoreBindings
-import Foundation
 import SwiftData
-import CoreData
 
 extension UserDataStore {
     struct ValueSnapshot: Sendable {
@@ -20,7 +20,8 @@ extension UserDataStore {
                 // record stays stored but cannot poison a readable sibling or
                 // replace it through LWW. Reading facts remain fail-closed.
                 if !key.hasPrefix("shelf-reference/") {
-                    blocked.insert(key); values.removeValue(forKey: key)
+                    blocked.insert(key)
+                    values.removeValue(forKey: key)
                 }
                 UserSyncJSON.quarantined("UserValue/UserPosition")
             }
@@ -40,9 +41,13 @@ extension UserDataStore {
     }
     func valueSnapshot(key: String? = nil, prefix: String? = nil) throws -> ValueSnapshot {
         let rows: [UserValue]
-        if let key { rows = try modelContext.fetch(FetchDescriptor<UserValue>(predicate: #Predicate { $0.key == key })) }
-        else if let prefix { rows = try modelContext.fetch(FetchDescriptor<UserValue>(predicate: #Predicate { $0.key.starts(with: prefix) })) }
-        else { rows = try modelContext.fetch(FetchDescriptor<UserValue>()) }
+        if let key {
+            rows = try modelContext.fetch(FetchDescriptor<UserValue>(predicate: #Predicate { $0.key == key }))
+        } else if let prefix {
+            rows = try modelContext.fetch(FetchDescriptor<UserValue>(predicate: #Predicate { $0.key.starts(with: prefix) }))
+        } else {
+            rows = try modelContext.fetch(FetchDescriptor<UserValue>())
+        }
         var result = ValueSnapshot()
         for row in rows { result.include(key: row.key, payload: row.payload) }
         let positionRows: [UserPosition]
@@ -52,7 +57,9 @@ extension UserDataStore {
             positionRows = try modelContext.fetch(FetchDescriptor<UserPosition>(predicate: #Predicate { $0.contentKey == contentKey }))
         } else if key == nil, includesPositions {
             positionRows = try modelContext.fetch(FetchDescriptor<UserPosition>())
-        } else { positionRows = [] }
+        } else {
+            positionRows = []
+        }
         for row in positionRows where prefix.map({ ("position/" + row.contentKey).hasPrefix($0) }) ?? true {
             result.include(key: "position/" + row.contentKey, payload: row.payload)
         }
@@ -101,7 +108,9 @@ extension UserDataStore {
             for row in old { _ = try UserSyncJSON.storedValue(row.payload, key: key) }
             modelContext.insert(UserPosition(contentKey: contentKey, payload: payload))
             for row in old { modelContext.delete(row) }
-        } else { replaceValue(key, device: device, rows: rows, payload: payload) }
+        } else {
+            replaceValue(key, device: device, rows: rows, payload: payload)
+        }
         return stored
     }
     private func valueWrite(_ value: String, latest: Int64) throws -> StoredValue {
@@ -109,8 +118,12 @@ extension UserDataStore {
         return StoredValue(updated: max(Int64(Date().timeIntervalSince1970 * 1000), latest + 1), token: UUID().uuidString, value: value)
     }
     private func replaceValue(_ key: String, device: String, rows: [UserValue], payload: String) {
-        if let row = rows.first { row.payload = payload; for duplicate in rows.dropFirst() { modelContext.delete(duplicate) } }
-        else { modelContext.insert(UserValue(key: key, device: device, payload: payload)) }
+        if let row = rows.first {
+            row.payload = payload
+            for duplicate in rows.dropFirst() { modelContext.delete(duplicate) }
+        } else {
+            modelContext.insert(UserValue(key: key, device: device, payload: payload))
+        }
     }
     func allValues(prefix: String) throws -> [String: String] {
         let snapshot = try valueSnapshot(prefix: prefix)
@@ -121,7 +134,9 @@ extension UserDataStore {
     /// Unsupported descriptions remain stored, but do not block unrelated hints.
     func shelfReferences() throws -> [ShelfReference] {
         try valueSnapshot(prefix: "shelf-reference/").values.map { key, stored in
-            ShelfReference(id: String(key.dropFirst("shelf-reference/".count)), value: try JSONDecoder().decode(ShelfReferenceValue.self, from: Data(stored.value.utf8)))
+            ShelfReference(
+                id: String(key.dropFirst("shelf-reference/".count)),
+                value: try JSONDecoder().decode(ShelfReferenceValue.self, from: Data(stored.value.utf8)))
         }
     }
 }

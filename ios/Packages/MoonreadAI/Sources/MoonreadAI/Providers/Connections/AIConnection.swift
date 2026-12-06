@@ -20,7 +20,10 @@ public struct AIReasoningParameter: Codable, Hashable, Sendable {
     }
 }
 public enum AIResolvedReasoningParameter {
-    public struct Budget { public let minimum: Int?; public let maximum: Int? }
+    public struct Budget {
+        public let minimum: Int?
+        public let maximum: Int?
+    }
     case effort([String])
     case budget(Budget)
     case toggle
@@ -42,7 +45,8 @@ public enum AIReasoningControl {
     public static func levels(_ parameters: [AIReasoningParameter]) -> [String] {
         let options = parameters.map(\.resolved)
         let toggle = options.contains { if case .toggle = $0 { true } else { false } }
-        var levels: [String] = options.lazy.compactMap { option -> [String]? in if case .effort(let levels) = option { levels } else { nil } }.first ?? []
+        var levels: [String] =
+            options.lazy.compactMap { option -> [String]? in if case .effort(let levels) = option { levels } else { nil } }.first ?? []
         if levels.isEmpty, options.contains(where: { if case .budget = $0 { true } else { false } }) {
             levels = ["minimal", "low", "medium", "high"]
         }
@@ -151,7 +155,9 @@ public struct AIConnection: Codable, Identifiable, Sendable {
     public var modelsOrigin: AIModelDirectoryOrigin?
     public var modelsIdentity: String?
     public var catalogCredentialGeneration: UUID?
-    public var catalogIdentity: String { [id, baseURL, providerID, protocolIdentity, catalogCredentialGeneration?.uuidString ?? "legacy"].joined(separator: "\n") }
+    public var catalogIdentity: String {
+        [id, baseURL, providerID, protocolIdentity, catalogCredentialGeneration?.uuidString ?? "legacy"].joined(separator: "\n")
+    }
     public var modelID = ""
     public var thinking: String?
     // The original flat members above are the storage codec. Runtime code sees a complete provenance or legacy data.
@@ -162,8 +168,16 @@ public struct AIConnection: Codable, Identifiable, Sendable {
         }
         set {
             switch newValue {
-            case .legacy(let models): self.models = models; modelsChecked = nil; modelsOrigin = nil; modelsIdentity = nil
-            case .fetched(let value): models = value.models; modelsChecked = value.checked; modelsOrigin = value.origin; modelsIdentity = value.identity
+            case .legacy(let models):
+                self.models = models
+                modelsChecked = nil
+                modelsOrigin = nil
+                modelsIdentity = nil
+            case .fetched(let value):
+                models = value.models
+                modelsChecked = value.checked
+                modelsOrigin = value.origin
+                modelsIdentity = value.identity
             }
         }
     }
@@ -226,18 +240,23 @@ public struct AIProviderPreset: Sendable {
     public var auth: AIAuthenticationMethod = .apiKey
     public var billing: AIBilling = .usage
     public func connection() -> AIConnection {
-        AIConnection(name: name, billing: billing, baseURL: endpoint, providerID: id,
-                     providerName: name, wireProtocol: wire, authMethod: auth)
+        AIConnection(
+            name: name, billing: billing, baseURL: endpoint, providerID: id,
+            providerName: name, wireProtocol: wire, authMethod: auth)
     }
 
     public static let all: [Self] = [
-        .init(id: "openrouter", name: String(localized: "OpenRouter 登录"), endpoint: "https://openrouter.ai/api/v1", wire: .chat, auth: .openrouter),
+        .init(
+            id: "openrouter", name: String(localized: "OpenRouter 登录"), endpoint: "https://openrouter.ai/api/v1", wire: .chat,
+            auth: .openrouter),
         .init(id: "meta", name: "Meta API", endpoint: "https://api.meta.ai/v1", wire: .responses),
         .init(id: "ant-ling", name: "Ant Ling", endpoint: "https://api.ant-ling.com/v1", wire: .chat),
         .init(id: "baseten", name: "Baseten", endpoint: "https://inference.baseten.co/v1", wire: .chat),
         .init(id: "nvidia", name: "NVIDIA", endpoint: "https://integrate.api.nvidia.com/v1", wire: .chat),
         .init(id: "vercel", name: "Vercel AI Gateway", endpoint: "https://ai-gateway.vercel.sh/v1", wire: .anthropic),
-        .init(id: "openai", name: String(localized: "ChatGPT 账户"), endpoint: "https://api.openai.com/v1", wire: .responses, auth: .chatGPT, billing: .subscription),
+        .init(
+            id: "openai", name: String(localized: "ChatGPT 账户"), endpoint: "https://api.openai.com/v1", wire: .responses, auth: .chatGPT,
+            billing: .subscription),
         .init(id: "openai", name: "OpenAI", endpoint: "https://api.openai.com/v1", wire: .responses),
         .init(id: "anthropic", name: "Anthropic", endpoint: "https://api.anthropic.com/v1", wire: .anthropic),
         .init(id: "google", name: "Google Gemini", endpoint: "https://generativelanguage.googleapis.com/v1beta", wire: .gemini),
@@ -246,15 +265,23 @@ public struct AIProviderPreset: Sendable {
         .init(id: "mistral", name: "Mistral", endpoint: "https://api.mistral.ai/v1", wire: .chat),
         .init(id: "moonshotai", name: String(localized: "Moonshot 国际"), endpoint: "https://api.moonshot.ai/v1", wire: .chat),
         .init(id: "moonshotai-cn", name: String(localized: "Moonshot 中国"), endpoint: "https://api.moonshot.cn/v1", wire: .chat),
-        .init(id: "alibaba", name: String(localized: "Alibaba 国际"), endpoint: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", wire: .chat),
-        .init(id: "alibaba-cn", name: String(localized: "阿里云百炼 中国"), endpoint: "https://dashscope.aliyuncs.com/compatible-mode/v1", wire: .chat),
+        .init(
+            id: "alibaba", name: String(localized: "Alibaba 国际"), endpoint: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+            wire: .chat),
+        .init(
+            id: "alibaba-cn", name: String(localized: "阿里云百炼 中国"), endpoint: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            wire: .chat),
         .init(id: "zai", name: "Z.ai", endpoint: "https://api.z.ai/api/paas/v4", wire: .chat),
         .init(id: "zhipuai", name: String(localized: "智谱"), endpoint: "https://open.bigmodel.cn/api/paas/v4", wire: .chat),
         .init(id: "zai-coding-plan", name: "Z.ai Coding Plan", endpoint: "https://api.z.ai/api/coding/paas/v4", wire: .chat),
-        .init(id: "zhipuai-coding-plan", name: String(localized: "智谱 Coding Plan"), endpoint: "https://open.bigmodel.cn/api/coding/paas/v4", wire: .chat),
+        .init(
+            id: "zhipuai-coding-plan", name: String(localized: "智谱 Coding Plan"), endpoint: "https://open.bigmodel.cn/api/coding/paas/v4",
+            wire: .chat),
         .init(id: "minimax", name: String(localized: "MiniMax 国际"), endpoint: "https://api.minimax.io/anthropic/v1", wire: .anthropic),
         .init(id: "minimax-cn", name: String(localized: "MiniMax 中国"), endpoint: "https://api.minimaxi.com/anthropic/v1", wire: .anthropic),
-        .init(id: "kimi-code-plan-global", name: "Kimi Code API Key", endpoint: "https://api.kimi.ai/coding/v1", wire: .anthropic, billing: .subscription),
+        .init(
+            id: "kimi-code-plan-global", name: "Kimi Code API Key", endpoint: "https://api.kimi.ai/coding/v1", wire: .anthropic,
+            billing: .subscription),
         .init(id: "xiaomi", name: "Xiaomi MiMo", endpoint: "https://api.xiaomimimo.com/v1", wire: .chat),
         .init(id: "openrouter", name: "OpenRouter", endpoint: "https://openrouter.ai/api/v1", wire: .chat),
         .init(id: "groq", name: "Groq", endpoint: "https://api.groq.com/openai/v1", wire: .chat),
@@ -265,14 +292,30 @@ public struct AIProviderPreset: Sendable {
         .init(id: "huggingface", name: "Hugging Face", endpoint: "https://router.huggingface.co/v1", wire: .chat),
         .init(id: "opencode", name: "OpenCode Zen", endpoint: "https://opencode.ai/zen/v1", wire: .chat, billing: .subscription),
         .init(id: "opencode-go", name: "OpenCode Go", endpoint: "https://opencode.ai/zen/go/v1", wire: .chat, billing: .subscription),
-        .init(id: "minimax-coding-plan", name: "MiniMax Token Plan (minimax.io)", endpoint: "https://api.minimax.io/anthropic/v1", wire: .anthropic, billing: .subscription),
-        .init(id: "minimax-cn-coding-plan", name: "MiniMax Token Plan (minimax.cn)", endpoint: "https://api.minimax.cn/anthropic/v1", wire: .anthropic, billing: .subscription),
-        .init(id: "kimi-code-plan-cn", name: "Kimi For Coding (kimi.com)", endpoint: "https://api.kimi.com/coding/v1", wire: .chat, billing: .subscription),
-        .init(id: "xiaomi-token-plan-cn", name: "Xiaomi Token Plan (China)", endpoint: "https://token-plan-cn.xiaomimimo.com/v1", wire: .chat, billing: .subscription),
-        .init(id: "xiaomi-token-plan-ams", name: "Xiaomi Token Plan (Europe)", endpoint: "https://token-plan-ams.xiaomimimo.com/v1", wire: .chat, billing: .subscription),
-        .init(id: "xiaomi-token-plan-sgp", name: "Xiaomi Token Plan (Singapore)", endpoint: "https://token-plan-sgp.xiaomimimo.com/v1", wire: .chat, billing: .subscription),
-        .init(id: "alibaba-token-plan", name: "Alibaba Token Plan", endpoint: "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1", wire: .chat, billing: .subscription),
-        .init(id: "alibaba-token-plan-cn", name: "Alibaba Token Plan (China)", endpoint: "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1", wire: .chat, billing: .subscription),
+        .init(
+            id: "minimax-coding-plan", name: "MiniMax Token Plan (minimax.io)", endpoint: "https://api.minimax.io/anthropic/v1",
+            wire: .anthropic, billing: .subscription),
+        .init(
+            id: "minimax-cn-coding-plan", name: "MiniMax Token Plan (minimax.cn)", endpoint: "https://api.minimax.cn/anthropic/v1",
+            wire: .anthropic, billing: .subscription),
+        .init(
+            id: "kimi-code-plan-cn", name: "Kimi For Coding (kimi.com)", endpoint: "https://api.kimi.com/coding/v1", wire: .chat,
+            billing: .subscription),
+        .init(
+            id: "xiaomi-token-plan-cn", name: "Xiaomi Token Plan (China)", endpoint: "https://token-plan-cn.xiaomimimo.com/v1", wire: .chat,
+            billing: .subscription),
+        .init(
+            id: "xiaomi-token-plan-ams", name: "Xiaomi Token Plan (Europe)", endpoint: "https://token-plan-ams.xiaomimimo.com/v1",
+            wire: .chat, billing: .subscription),
+        .init(
+            id: "xiaomi-token-plan-sgp", name: "Xiaomi Token Plan (Singapore)", endpoint: "https://token-plan-sgp.xiaomimimo.com/v1",
+            wire: .chat, billing: .subscription),
+        .init(
+            id: "alibaba-token-plan", name: "Alibaba Token Plan",
+            endpoint: "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1", wire: .chat, billing: .subscription),
+        .init(
+            id: "alibaba-token-plan-cn", name: "Alibaba Token Plan (China)",
+            endpoint: "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1", wire: .chat, billing: .subscription),
     ]
     public var identity: String { name }
 }

@@ -7,14 +7,26 @@ struct ReaderModalChildProbe: UIViewControllerRepresentable {
     final class Probe: UIViewController {
         weak var host: ReaderPresentationHost?
         var installationID: UUID?
-        override func loadView() { view = UIView(); view.isUserInteractionEnabled = false }
-        override func viewDidLayoutSubviews() { super.viewDidLayoutSubviews(); publish() }
-        override func viewDidAppear(_ animated: Bool) { super.viewDidAppear(animated); publish() }
+        override func loadView() {
+            view = UIView()
+            view.isUserInteractionEnabled = false
+        }
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            publish()
+        }
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            publish()
+        }
         func publish() {
             var ancestor = parent
             var hasChild = false
             while let controller = ancestor {
-                if controller.presentedViewController != nil { hasChild = true; break }
+                if controller.presentedViewController != nil {
+                    hasChild = true
+                    break
+                }
                 ancestor = controller.parent
             }
             guard let host, let installationID, host.token?.id == installationID, host.hasModalChild != hasChild else { return }
@@ -25,7 +37,10 @@ struct ReaderModalChildProbe: UIViewControllerRepresentable {
         }
     }
     func makeUIViewController(context: Context) -> Probe {
-        let value = Probe(); value.host = host; value.installationID = host.token?.id; return value
+        let value = Probe()
+        value.host = host
+        value.installationID = host.token?.id
+        return value
     }
     func updateUIViewController(_ controller: Probe, context: Context) {
         controller.host = host
@@ -33,7 +48,6 @@ struct ReaderModalChildProbe: UIViewControllerRepresentable {
         if controller.viewIfLoaded?.window != nil { controller.publish() }
     }
 }
-
 
 @MainActor struct ReaderNativeToolScope {
     let registry: ReaderNativeLayerRegistry
@@ -55,17 +69,30 @@ private struct ReaderToolLayer: UIViewControllerRepresentable {
 
     final class Probe: UIViewController {
         var scope: ReaderNativeToolScope?
-        override func loadView() { view = UIView(); view.isUserInteractionEnabled = false }
-        override func viewWillAppear(_ animated: Bool) { super.viewWillAppear(animated); attach() }
-        override func viewDidAppear(_ animated: Bool) { super.viewDidAppear(animated); attach() }
-        override func viewDidLayoutSubviews() { super.viewDidLayoutSubviews(); attach() }
+        override func loadView() {
+            view = UIView()
+            view.isUserInteractionEnabled = false
+        }
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            attach()
+        }
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            attach()
+        }
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            attach()
+        }
         override func viewDidDisappear(_ animated: Bool) {
             super.viewDidDisappear(animated)
             if let scope { Task { @MainActor in scope.changed() } }
         }
         func attach() {
             guard let scope, let root = ReaderNativeLayerRegistry.presentedRoot(containing: self),
-                  scope.registry.origin(for: root) != scope.origin else { return }
+                scope.registry.origin(for: root) != scope.origin
+            else { return }
             scope.attach(root)
         }
     }
@@ -113,7 +140,9 @@ private struct ReaderToolConfirmation: ViewModifier {
             content.alert(Text(title), isPresented: $presented) {
                 Button(role: destructive ? .destructive : nil, action: action) { Text(confirm) }
                 Button("取消", role: .cancel) {}
-            } message: { Text(message) }
+            } message: {
+                Text(message)
+            }
         }
     }
 
@@ -124,8 +153,14 @@ private struct ReaderToolConfirmation: ViewModifier {
         final class Anchor: UIViewController {
             var pending: NativeAlert?
             weak var alert: UIAlertController?
-            override func loadView() { view = UIView(); view.isUserInteractionEnabled = false }
-            override func viewDidAppear(_ animated: Bool) { super.viewDidAppear(animated); updatePresentation() }
+            override func loadView() {
+                view = UIView()
+                view.isUserInteractionEnabled = false
+            }
+            override func viewDidAppear(_ animated: Bool) {
+                super.viewDidAppear(animated)
+                updatePresentation()
+            }
 
             func updatePresentation() {
                 guard let pending else { return }
@@ -137,16 +172,21 @@ private struct ReaderToolConfirmation: ViewModifier {
                 guard alert == nil, viewIfLoaded?.window != nil else { return }
                 let presenter = ReaderNativeLayerRegistry.presentedRoot(containing: self) ?? navigationController ?? parent
                 guard let presenter, presenter.presentedViewController == nil else { return }
-                let controller = UIAlertController(title: String(localized: configuration.title),
+                let controller = UIAlertController(
+                    title: String(localized: configuration.title),
                     message: String(localized: configuration.message), preferredStyle: .alert)
-                controller.addAction(UIAlertAction(title: String(localized: configuration.confirm),
-                    style: configuration.destructive ? .destructive : .default) { _ in
-                    configuration.action()
-                    configuration.presented = false
-                })
-                controller.addAction(UIAlertAction(title: String(localized: "取消"), style: .cancel) { _ in
-                    configuration.presented = false
-                })
+                controller.addAction(
+                    UIAlertAction(
+                        title: String(localized: configuration.confirm),
+                        style: configuration.destructive ? .destructive : .default
+                    ) { _ in
+                        configuration.action()
+                        configuration.presented = false
+                    })
+                controller.addAction(
+                    UIAlertAction(title: String(localized: "取消"), style: .cancel) { _ in
+                        configuration.presented = false
+                    })
                 alert = controller
                 pending.scope.attach(controller)
                 presenter.present(controller, animated: true, completion: pending.scope.changed)
@@ -162,10 +202,14 @@ private struct ReaderToolConfirmation: ViewModifier {
 }
 
 extension View {
-    public func readerToolConfirmation(_ title: LocalizedStringResource, isPresented: Binding<Bool>,
-                                message: LocalizedStringResource, confirm: LocalizedStringResource,
-                                destructive: Bool = false, action: @escaping () -> Void) -> some View {
-        modifier(ReaderToolConfirmation(presented: isPresented, title: title, message: message,
-                                        confirm: confirm, destructive: destructive, action: action))
+    public func readerToolConfirmation(
+        _ title: LocalizedStringResource, isPresented: Binding<Bool>,
+        message: LocalizedStringResource, confirm: LocalizedStringResource,
+        destructive: Bool = false, action: @escaping () -> Void
+    ) -> some View {
+        modifier(
+            ReaderToolConfirmation(
+                presented: isPresented, title: title, message: message,
+                confirm: confirm, destructive: destructive, action: action))
     }
 }

@@ -34,6 +34,46 @@
       "parallelizable": false,
       "target": {
         "containerPath": "container:Moonread.xcodeproj",
+        "identifier": "AFDF0AF6D8BC1B41BCD5668B",
+        "name": "MoonreadDataTests"
+      }
+    },
+    {
+      "parallelizable": false,
+      "target": {
+        "containerPath": "container:Moonread.xcodeproj",
+        "identifier": "D5A878B9689E97E3A42D1DF3",
+        "name": "MoonreadAITests"
+      }
+    },
+    {
+      "parallelizable": false,
+      "target": {
+        "containerPath": "container:Moonread.xcodeproj",
+        "identifier": "C3F8A1B3CA3DCBB3CEF4120E",
+        "name": "MoonreadReaderTests"
+      }
+    },
+    {
+      "parallelizable": false,
+      "target": {
+        "containerPath": "container:Moonread.xcodeproj",
+        "identifier": "85D0A33D05D46129AEF396D6",
+        "name": "MoonreadLibraryTests"
+      }
+    },
+    {
+      "parallelizable": false,
+      "target": {
+        "containerPath": "container:Moonread.xcodeproj",
+        "identifier": "F34121B86FDC199AFD7D06E1",
+        "name": "MoonreadSettingsTests"
+      }
+    },
+    {
+      "parallelizable": false,
+      "target": {
+        "containerPath": "container:Moonread.xcodeproj",
         "identifier": "A80000000000000000000002",
         "name": "MoonreadUITests"
       },

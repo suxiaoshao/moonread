@@ -15,7 +15,9 @@ struct TextPage {
     var layoutVersion: Int { prepared.layoutVersion }
     var firstVisibleOffset: UInt64 { readingText.firstVisibleOffset ?? start }
     init(prepared: PreparedReadingText, lineCount: Int, insets: UIEdgeInsets = ReadingTextMetrics.insets) {
-        self.prepared = prepared; self.lineCount = lineCount; self.insets = insets
+        self.prepared = prepared
+        self.lineCount = lineCount
+        self.insets = insets
     }
     var insets = ReadingTextMetrics.insets
     var continuation = NSAttributedString(string: "")
@@ -24,10 +26,11 @@ struct TextPage {
         let result = NSMutableAttributedString(attributedString: text)
         result.append(continuation)
         if result.length > 0,
-           let paragraphStart = result.attribute(.readingParagraphStart, at: 0, effectiveRange: nil) as? NSNumber,
-           paragraphStart.uint64Value < start,
-           let style = result.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle,
-           let continued = style.mutableCopy() as? NSMutableParagraphStyle {
+            let paragraphStart = result.attribute(.readingParagraphStart, at: 0, effectiveRange: nil) as? NSNumber,
+            paragraphStart.uint64Value < start,
+            let style = result.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle,
+            let continued = style.mutableCopy() as? NSMutableParagraphStyle
+        {
             continued.firstLineHeadIndent = continued.headIndent
             continued.paragraphSpacingBefore = 0
             let first = (result.string as NSString).paragraphRange(for: NSRange(location: 0, length: 0))
@@ -39,7 +42,8 @@ struct TextPage {
     func makeTextView(frame: CGRect) -> UITextView {
         let storage = NSTextStorage(attributedString: layoutText)
         let manager = ReadingLayoutManager()
-        let container = NSTextContainer(size: CGSize(width: ReadingTextMetrics.contentSize(in: frame.size, insets: insets).width, height: .greatestFiniteMagnitude))
+        let container = NSTextContainer(
+            size: CGSize(width: ReadingTextMetrics.contentSize(in: frame.size, insets: insets).width, height: .greatestFiniteMagnitude))
         container.lineFragmentPadding = 0
         container.widthTracksTextView = true
         container.maximumNumberOfLines = lineCount
@@ -60,25 +64,38 @@ struct TextPage {
         return view
     }
 
-    static func paginate(_ prepared: PreparedReadingText, size: CGSize,
-                         insets: UIEdgeInsets = ReadingTextMetrics.insets,
-                         preserving previous: [TextPage] = [], keeping anchor: UInt64? = nil,
-                         layout: ((ReadingText, Bool) -> [NSRange])? = nil) -> [TextPage] {
+    static func paginate(
+        _ prepared: PreparedReadingText, size: CGSize,
+        insets: UIEdgeInsets = ReadingTextMetrics.insets,
+        preserving previous: [TextPage] = [], keeping anchor: UInt64? = nil,
+        layout: ((ReadingText, Bool) -> [NSRange])? = nil
+    ) -> [TextPage] {
         let projection = prepared.readingText
         let coordinates = projection.coordinates
         func slice(from start: UInt64, to end: UInt64) -> PreparedReadingText {
-            let first = coordinates.displayPoint(Int(start-projection.sourceStart)) ?? 0
-            let last = end == projection.sourceEnd ? coordinates.length : (coordinates.displayPoint(Int(end-projection.sourceStart)) ?? coordinates.length)
-            let range = NSRange(location: first, length: last-first)
+            let first = coordinates.displayPoint(Int(start - projection.sourceStart)) ?? 0
+            let last =
+                end == projection.sourceEnd
+                ? coordinates.length : (coordinates.displayPoint(Int(end - projection.sourceStart)) ?? coordinates.length)
+            let range = NSRange(location: first, length: last - first)
             return prepared.slice(range)
         }
-        var retained = previous.filter { $0.layoutVersion == prepared.layoutVersion && $0.start >= projection.sourceStart && $0.end <= projection.sourceEnd && slice(from: $0.start, to: $0.end).readingText == $0.readingText }
+        var retained = previous.filter {
+            $0.layoutVersion == prepared.layoutVersion && $0.start >= projection.sourceStart && $0.end <= projection.sourceEnd
+                && slice(from: $0.start, to: $0.end).readingText == $0.readingText
+        }
         if let oldStart = previous.first?.start, projection.sourceStart < oldStart,
-           retained.first?.start == oldStart, retained.first?.firstVisibleOffset != anchor { retained.removeFirst() }
+            retained.first?.start == oldStart, retained.first?.firstVisibleOffset != anchor
+        {
+            retained.removeFirst()
+        }
         // The previous window's last page may have ended only because loaded
         // text ran out. Extend it into the new chunk instead of keeping a gap.
         if let oldEnd = previous.last?.end, projection.sourceEnd > oldEnd,
-           retained.last?.end == oldEnd, retained.last?.firstVisibleOffset != anchor { retained.removeLast() }
+            retained.last?.end == oldEnd, retained.last?.firstVisibleOffset != anchor
+        {
+            retained.removeLast()
+        }
         guard let first = retained.first, let last = retained.last else {
             return paginateForward(prepared, size: size, insets: insets, layout: layout)
         }
@@ -88,9 +105,13 @@ struct TextPage {
         return contextualized(prefix + retained + suffix, prepared: prepared)
     }
 
-    private static func paginateForward(_ prepared: PreparedReadingText, size: CGSize, insets: UIEdgeInsets, layout: ((ReadingText, Bool) -> [NSRange])? = nil) -> [TextPage] {
+    private static func paginateForward(
+        _ prepared: PreparedReadingText, size: CGSize, insets: UIEdgeInsets, layout: ((ReadingText, Bool) -> [NSRange])? = nil
+    ) -> [TextPage] {
         let projection = prepared.readingText
-        if let layout { return contextualized(layout(projection, false).map { page(prepared, range: $0, lines: 1, insets: insets) }, prepared: prepared) }
+        if let layout {
+            return contextualized(layout(projection, false).map { page(prepared, range: $0, lines: 1, insets: insets) }, prepared: prepared)
+        }
         // A suffix can begin inside a paragraph. Apply the same continuation
         // style used by visible pages before asking TextKit for page boundaries.
         let storage = NSTextStorage(attributedString: TextPage(prepared: prepared, lineCount: 0).layoutText)
@@ -121,13 +142,16 @@ struct TextPage {
     /// Full lines are grouped from the end, keeping the join page full; only the
     /// temporary window's first page can be partial. Recentring happens before
     /// that edge is reached, and existing overlap pages keep identical ranges.
-    private static func paginateBackward(_ prepared: PreparedReadingText, size: CGSize, insets: UIEdgeInsets, layout: ((ReadingText, Bool) -> [NSRange])? = nil) -> [TextPage] {
+    private static func paginateBackward(
+        _ prepared: PreparedReadingText, size: CGSize, insets: UIEdgeInsets, layout: ((ReadingText, Bool) -> [NSRange])? = nil
+    ) -> [TextPage] {
         let projection = prepared.readingText
         if let layout { return layout(projection, true).map { page(prepared, range: $0, lines: 1, insets: insets) } }
         guard prepared.attributedText.length > 0 else { return [] }
         let storage = NSTextStorage(attributedString: TextPage(prepared: prepared, lineCount: 0).layoutText)
         let manager = ReadingLayoutManager()
-        let container = NSTextContainer(size: CGSize(width: ReadingTextMetrics.contentSize(in: size, insets: insets).width, height: .greatestFiniteMagnitude))
+        let container = NSTextContainer(
+            size: CGSize(width: ReadingTextMetrics.contentSize(in: size, insets: insets).width, height: .greatestFiniteMagnitude))
         container.lineFragmentPadding = 0
         storage.addLayoutManager(manager)
         manager.addTextContainer(container)
@@ -147,13 +171,16 @@ struct TextPage {
             func leadingSpace(_ index: Int) -> CGFloat {
                 let location = lines[index].range.location
                 guard let position = storage.attribute(.readingParagraphStart, at: location, effectiveRange: nil) as? NSNumber,
-                      let source = coordinates.sourcePoint(location), position.uint64Value == base+UInt64(source) else { return 0 }
-                return (storage.attribute(.paragraphStyle, at: location, effectiveRange: nil) as? NSParagraphStyle)?.paragraphSpacingBefore ?? 0
+                    let source = coordinates.sourcePoint(location), position.uint64Value == base + UInt64(source)
+                else { return 0 }
+                return (storage.attribute(.paragraphStyle, at: location, effectiveRange: nil) as? NSParagraphStyle)?.paragraphSpacingBefore
+                    ?? 0
             }
             while start > 0, lines[end - 1].rect.maxY - lines[start - 1].rect.minY + leadingSpace(start - 1) <= height { start -= 1 }
-            let range = NSRange(location: lines[start].range.location,
-                                length: NSMaxRange(lines[end - 1].range) - lines[start].range.location)
-            result.append(page(laidOut, range: range, lines: end-start, insets: insets))
+            let range = NSRange(
+                location: lines[start].range.location,
+                length: NSMaxRange(lines[end - 1].range) - lines[start].range.location)
+            result.append(page(laidOut, range: range, lines: end - start, insets: insets))
             end = start
         }
         return Array(result.reversed())
@@ -175,7 +202,7 @@ struct TextPage {
         return pages.map { page in
             var page = page
             page.continuation = NSAttributedString(string: "")
-            guard let end = coordinates.displayPoint(Int(page.end-base)) else { return page }
+            guard let end = coordinates.displayPoint(Int(page.end - base)) else { return page }
             guard end < source.length, !page.text.string.hasSuffix("\n") else { return page }
             let range = string.rangeOfComposedCharacterSequences(for: NSRange(location: end, length: min(512, source.length - end)))
             page.continuation = source.attributedSubstring(from: range)

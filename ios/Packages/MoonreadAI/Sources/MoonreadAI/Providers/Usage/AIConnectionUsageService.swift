@@ -106,15 +106,18 @@ public enum AIUsagePresentation: Equatable {
 
     public func refresh(_ connectionID: String) {
         guard availability.isAvailable, visits[connectionID] != nil, requests[connectionID] == nil,
-              let providers, let connection = providers.connections.first(where: { $0.id == connectionID }),
-              case .query(let adapter, _) = AIUsageAdapter.capability(for: connection),
-              providers.canQueryUsage(connection) else { return }
+            let providers, let connection = providers.connections.first(where: { $0.id == connectionID }),
+            case .query(let adapter, _) = AIUsageAdapter.capability(for: connection),
+            providers.canQueryUsage(connection)
+        else { return }
         let previous = state(for: connection)
         guard previous.canRefresh(at: now()) else { return }
 
         let id = UUID(), identity = connection.catalogIdentity, generation = availability.generation
         let task = Task { [weak self, weak providers] in
-            guard let self, let providers, self.isCurrent(connectionID, request: id, identity: identity, generation: generation) else { return }
+            guard let self, let providers, self.isCurrent(connectionID, request: id, identity: identity, generation: generation) else {
+                return
+            }
             let result: AIUsageQueryState
             do {
                 let credential = try await providers.credential(connection)
@@ -122,11 +125,12 @@ public enum AIUsagePresentation: Equatable {
                 guard self.isCurrent(connectionID, request: id, identity: identity, generation: generation) else { return }
                 guard case .apiKey(let secret) = credential else { throw AIUsageFailure.unauthorized }
                 let request = adapter.request(credential: secret)
-                let (data, response) = if let transport = self.transport {
-                    try await transport(request)
-                } else {
-                    try await providers.auth.requestData(request, delegate: AIUsageRedirectPolicy())
-                }
+                let (data, response) =
+                    if let transport = self.transport {
+                        try await transport(request)
+                    } else {
+                        try await providers.auth.requestData(request, delegate: AIUsageRedirectPolicy())
+                    }
                 let receivedAt = self.now()
                 let usage = try adapter.decode(data, response: response, receivedAt: receivedAt)
                 result = .ready(.init(usage: usage, fetchedAt: receivedAt))
@@ -158,8 +162,9 @@ public enum AIUsagePresentation: Equatable {
     }
 
     private func isCurrent(_ connectionID: String, request: UUID, identity: String, generation: UUID) -> Bool {
-        availability.isAvailable && availability.generation == generation && visits[connectionID] != nil &&
-            requests[connectionID]?.id == request && providers?.connections.first(where: { $0.id == connectionID })?.catalogIdentity == identity
+        availability.isAvailable && availability.generation == generation && visits[connectionID] != nil
+            && requests[connectionID]?.id == request
+            && providers?.connections.first(where: { $0.id == connectionID })?.catalogIdentity == identity
     }
 
     private func stopRequest(_ connectionID: String, cancel: Bool) {

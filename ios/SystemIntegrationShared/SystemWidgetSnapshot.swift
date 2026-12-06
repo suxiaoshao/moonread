@@ -1,6 +1,6 @@
+import AppIntents
 import Foundation
 import ImageIO
-import AppIntents
 
 extension SystemReadingSnapshot {
     struct CoverThumbnail: Codable, Equatable, Sendable {
@@ -25,7 +25,10 @@ extension SystemReadingSnapshot {
         var preferredDark: Bool? = nil
     }
     struct Statistics: Codable, Equatable, Sendable {
-        struct Day: Codable, Equatable, Sendable { let localDay: Int64; let durationMs: UInt64 }
+        struct Day: Codable, Equatable, Sendable {
+            let localDay: Int64
+            let durationMs: UInt64
+        }
         /// Unknown statuses only degrade this block, never the entire catalogue.
         let status: String
         let generatedAt: Date
@@ -57,18 +60,20 @@ extension SystemReadingSnapshotFile {
     func coverURL(_ cover: SystemReadingSnapshot.CoverThumbnail) -> URL? {
         let name = cover.fileName
         guard name.hasPrefix("cover-"), ["jpg", "png"].contains((name as NSString).pathExtension),
-              !name.contains("/"), !name.contains("\\"), !name.contains(".."), name.utf8.count <= 160,
-              (1...384).contains(cover.pixelWidth), (1...384).contains(cover.pixelHeight) else { return nil }
+            !name.contains("/"), !name.contains("\\"), !name.contains(".."), name.utf8.count <= 160,
+            (1...384).contains(cover.pixelWidth), (1...384).contains(cover.pixelHeight)
+        else { return nil }
         return coversDirectory.appendingPathComponent(name)
     }
     func coverData(_ cover: SystemReadingSnapshot.CoverThumbnail) -> Data? {
         guard let url = coverURL(cover), let values = try? url.resourceValues(forKeys: [.fileSizeKey, .isSymbolicLinkKey]),
-              values.isSymbolicLink != true, let size = values.fileSize, size <= Self.maximumCoverBytes,
-              let data = try? Data(contentsOf: url), data.count <= Self.maximumCoverBytes,
-              let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let width = properties[kCGImagePropertyPixelWidth] as? Int, let height = properties[kCGImagePropertyPixelHeight] as? Int,
-              width == cover.pixelWidth, height == cover.pixelHeight else { return nil }
+            values.isSymbolicLink != true, let size = values.fileSize, size <= Self.maximumCoverBytes,
+            let data = try? Data(contentsOf: url), data.count <= Self.maximumCoverBytes,
+            let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let width = properties[kCGImagePropertyPixelWidth] as? Int, let height = properties[kCGImagePropertyPixelHeight] as? Int,
+            width == cover.pixelWidth, height == cover.pixelHeight
+        else { return nil }
         return data
     }
 }
@@ -94,11 +99,19 @@ struct ReadingWidgetConfiguration: WidgetConfigurationIntent {
 
 extension SystemReadingWidgetModel {
     private struct DisplayBook: Equatable {
-        let id: String; let title: String; let chapter: String?; let progress: Double?
-        let availability: SystemReadingSnapshot.Availability; let cover: SystemReadingSnapshot.CoverThumbnail?
+        let id: String
+        let title: String
+        let chapter: String?
+        let progress: Double?
+        let availability: SystemReadingSnapshot.Availability
+        let cover: SystemReadingSnapshot.CoverThumbnail?
         init(_ book: SystemReadingSnapshot.Book) {
-            id = book.id; title = book.title; chapter = book.chapterLabel; progress = book.progress
-            availability = book.availability; cover = book.coverThumbnail
+            id = book.id
+            title = book.title
+            chapter = book.chapterLabel
+            progress = book.progress
+            availability = book.availability
+            cover = book.coverThumbnail
         }
     }
     static func reloadKinds(from previous: SystemReadingSnapshot?, to current: SystemReadingSnapshot) -> [String] {
@@ -106,8 +119,16 @@ extension SystemReadingWidgetModel {
         let themeChanged = previous.appearance != current.appearance
         var kinds: [String] = []
         if themeChanged || previous.recentIDs.first != current.recentIDs.first
-            || previous.books.sorted(by: { $0.id < $1.id }).map(DisplayBook.init) != current.books.sorted(by: { $0.id < $1.id }).map(DisplayBook.init) { kinds.append(continueKind) }
-        if themeChanged || recentBooks(in: previous, limit: 4).map(DisplayBook.init) != recentBooks(in: current, limit: 4).map(DisplayBook.init) { kinds.append(recentKind) }
+            || previous.books.sorted(by: { $0.id < $1.id }).map(DisplayBook.init)
+                != current.books.sorted(by: { $0.id < $1.id }).map(DisplayBook.init)
+        {
+            kinds.append(continueKind)
+        }
+        if themeChanged
+            || recentBooks(in: previous, limit: 4).map(DisplayBook.init) != recentBooks(in: current, limit: 4).map(DisplayBook.init)
+        {
+            kinds.append(recentKind)
+        }
         if themeChanged || !statisticsDisplayEqual(previous.statistics, current.statistics) { kinds.append(statisticsKind) }
         return kinds
     }
@@ -122,16 +143,19 @@ extension SystemReadingWidgetModel {
         let now = Date(), calendar = Calendar.current
         let day = Int64((now.timeIntervalSince1970 + Double(calendar.timeZone.secondsFromGMT(for: now))) / 86_400)
         let values: [UInt64] = [18, 32, 24, 47, 21, 50, 34]
-        let statistics = SystemReadingSnapshot.Statistics(status: "ready", generatedAt: now, localDay: day,
+        let statistics = SystemReadingSnapshot.Statistics(
+            status: "ready", generatedAt: now, localDay: day,
             validUntil: calendar.dateInterval(of: .day, for: now)!.end, timeZoneID: calendar.timeZone.identifier,
             calendarID: String(describing: calendar.identifier), firstWeekday: calendar.firstWeekday, recordingEnabled: true,
             todayDurationMs: 34 * 60_000, weekDurationMs: 226 * 60_000, currentStreakDays: 7,
             days: values.enumerated().map { .init(localDay: day - 6 + Int64($0.offset), durationMs: $0.element * 60_000) })
         let titles = [sample.title, String(localized: "长街慢行"), String(localized: "海边邮局"), String(localized: "沿河而行")]
         let books = titles.enumerated().map { index, title in
-            SystemReadingSnapshot.Book(id: SystemReadingLink.bookIDPrefix + String(repeating: String(index + 1), count: 64),
+            SystemReadingSnapshot.Book(
+                id: SystemReadingLink.bookIDPrefix + String(repeating: String(index + 1), count: 64),
                 title: title, author: nil, tags: [], availability: .available, sourceCount: 1, naturalOrdinal: UInt64(index),
-                progress: [42, 18, 76, 9][index], chapterLabel: String(localized: "第十二章"), recentRank: UInt32(index), allowsAutomaticExposure: true)
+                progress: [42, 18, 76, 9][index], chapterLabel: String(localized: "第十二章"), recentRank: UInt32(index),
+                allowsAutomaticExposure: true)
         }
         return .init(storeScope: "synthetic-gallery", books: books, recentIDs: books.map(\.id), statistics: statistics)
     }
@@ -142,7 +166,8 @@ extension SystemReadingWidgetModel {
     /// test compares it with the producer so fallback colors cannot silently drift.
     static var defaultAppearance: SystemReadingSnapshot.Appearance? {
         guard let url = Bundle.main.url(forResource: "WidgetDefaultAppearance", withExtension: "json"),
-              let data = try? Data(contentsOf: url) else { return nil }
+            let data = try? Data(contentsOf: url)
+        else { return nil }
         return try? JSONDecoder().decode(SystemReadingSnapshot.Appearance.self, from: data)
     }
     /// Gallery examples never show user book names, covers, progress or statistics.
@@ -150,9 +175,9 @@ extension SystemReadingWidgetModel {
     static func previewSnapshot(using snapshot: SystemReadingSnapshot?) -> SystemReadingSnapshot {
         let sample = sampleSnapshot
         let appearance: SystemReadingSnapshot.Appearance?
-        if let snapshot { appearance = snapshot.appearance }
-        else { appearance = defaultAppearance }
-        return .init(storeScope: sample.storeScope, generatedAt: sample.generatedAt, books: sample.books,
+        if let snapshot { appearance = snapshot.appearance } else { appearance = defaultAppearance }
+        return .init(
+            storeScope: sample.storeScope, generatedAt: sample.generatedAt, books: sample.books,
             recentIDs: sample.recentIDs, appearance: appearance, statistics: sample.statistics)
     }
 }

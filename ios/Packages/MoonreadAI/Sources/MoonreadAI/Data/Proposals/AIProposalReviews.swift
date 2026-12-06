@@ -4,7 +4,11 @@ public struct AICoverCandidate: Identifiable, Sendable {
     public let proposalRef: String
     public let attachment: AIImageAttachment
     public var origin: AIImageOrigin
-    public init(proposalRef: String, attachment: AIImageAttachment, origin: AIImageOrigin) { self.proposalRef = proposalRef; self.attachment = attachment; self.origin = origin }
+    public init(proposalRef: String, attachment: AIImageAttachment, origin: AIImageOrigin) {
+        self.proposalRef = proposalRef
+        self.attachment = attachment
+        self.origin = origin
+    }
     public var id: String { attachment.attachmentRef }
     public var attachmentRef: String { attachment.attachmentRef }
     public var width: Int { attachment.width }

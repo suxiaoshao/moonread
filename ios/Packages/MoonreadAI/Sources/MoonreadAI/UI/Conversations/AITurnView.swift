@@ -1,10 +1,10 @@
-import MoonreadData
-import MoonreadDesign
-import MoonreadDataTypes
-import MoonreadCoreBindings
-import SwiftUI
-import ImageIO
 import AISDKProvider
+import ImageIO
+import MoonreadCoreBindings
+import MoonreadData
+import MoonreadDataTypes
+import MoonreadDesign
+import SwiftUI
 
 /// The person's own words: trailing and content-hugging on the accent tint.
 /// The leading reserve shrinks at accessibility sizes so long text stays comfortable.
@@ -16,11 +16,16 @@ struct AIUserMessage: View {
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     init(entry: AIAgentEntry, preview: @escaping (AIReadingAttachment) -> Void) {
-        id = entry.id; text = entry.userText ?? AIConversationTurn.text(entry.message.object["content"])
-        attachments = entry.readingAttachments; self.preview = preview
+        id = entry.id
+        text = entry.userText ?? AIConversationTurn.text(entry.message.object["content"])
+        attachments = entry.readingAttachments
+        self.preview = preview
     }
     init(input: AIAgentInput, preview: @escaping (AIReadingAttachment) -> Void) {
-        id = input.id; text = input.text; attachments = input.readingAttachments; self.preview = preview
+        id = input.id
+        text = input.text
+        attachments = input.readingAttachments
+        self.preview = preview
     }
     var body: some View {
         HStack(spacing: 0) {
@@ -31,7 +36,9 @@ struct AIUserMessage: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("aiUserMessage-\(id)")
                 ForEach(attachments) { attachment in
-                    Button { preview(attachment) } label: {
+                    Button {
+                        preview(attachment)
+                    } label: {
                         Label(attachment.summary, systemImage: attachment.symbol).labelStyle(AICompactLabelStyle())
                             .font(.footnote).lineLimit(2).multilineTextAlignment(.leading)
                             .foregroundStyle(Color(uiColor: theme.secondary))
@@ -48,8 +55,7 @@ private struct AIProcessLoading: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         Group {
-            if reduceMotion { Image(systemName: "hourglass").font(.caption) }
-            else { ProgressView().controlSize(.mini) }
+            if reduceMotion { Image(systemName: "hourglass").font(.caption) } else { ProgressView().controlSize(.mini) }
         }.frame(width: 16, height: 16).accessibilityLabel("进行中")
     }
 }
@@ -69,23 +75,33 @@ private struct AIProcessBlockView: View {
     var body: some View {
         if block.isMessage {
             VStack(alignment: .leading, spacing: 4) {
-                if block.items[0].kind == .input { Label("补充消息", systemImage: "bubble.left").font(.caption).foregroundStyle(Color(uiColor: theme.secondary)) }
+                if block.items[0].kind == .input {
+                    Label("补充消息", systemImage: "bubble.left").font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
+                }
                 Text(block.items[0].text).textSelection(.enabled)
             }
         } else if block.items.count == 1 {
             processRow(block.items[0])
         } else {
             VStack(alignment: .leading, spacing: 4) {
-                Button { toggle(.group(block.id)) } label: {
+                Button {
+                    toggle(.group(block.id))
+                } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: runningItem.map { AIToolPresentation.symbol($0.name, input: $0.input, output: $0.output) } ?? "list.bullet")
-                            .frame(width: groupIconWidth)
+                        Image(
+                            systemName: runningItem.map { AIToolPresentation.symbol($0.name, input: $0.input, output: $0.output) }
+                                ?? "list.bullet"
+                        )
+                        .frame(width: groupIconWidth)
                         Text(AIToolPresentation.groupTitle(block.items.map(\.name))).lineLimit(1).truncationMode(.tail)
                             .foregroundStyle(Color(uiColor: runningItem == nil ? theme.secondary : theme.ink))
                             .fontWeight(runningItem == nil ? nil : .medium)
                         Spacer(minLength: 0)
-                        if runningItem != nil { AIProcessLoading() }
-                        else if block.items.contains(where: { $0.output?.object["status"]?.string == "error" }) { Image(systemName: "exclamationmark.circle").foregroundStyle(Color(uiColor: theme.destructive)) }
+                        if runningItem != nil {
+                            AIProcessLoading()
+                        } else if block.items.contains(where: { $0.output?.object["status"]?.string == "error" }) {
+                            Image(systemName: "exclamationmark.circle").foregroundStyle(Color(uiColor: theme.destructive))
+                        }
                         Text("\(block.items.count) 次调用").font(.footnote).monospacedDigit()
                         Image(systemName: "chevron.right").font(.caption2)
                             .rotationEffect(.degrees(expansion.group ? 90 : 0))
@@ -115,9 +131,10 @@ private struct AIProcessBlockView: View {
     }
 
     private func processRow(_ item: AIProcessItem) -> AIProcessRow {
-        AIProcessRow(item: item, outcome: outcome, conversationID: conversationID,
-                     hasReplyResult: expansion.replyResultCalls.contains(item.id), requestNames: expansion.requestNames[item.id] ?? .init(),
-                     expanded: expansion.reasoning.contains(item.id), toggle: toggle, searchSummary: searchSummary)
+        AIProcessRow(
+            item: item, outcome: outcome, conversationID: conversationID,
+            hasReplyResult: expansion.replyResultCalls.contains(item.id), requestNames: expansion.requestNames[item.id] ?? .init(),
+            expanded: expansion.reasoning.contains(item.id), toggle: toggle, searchSummary: searchSummary)
     }
 }
 
@@ -137,7 +154,9 @@ struct AIProcessRow: View {
         Group {
             if item.kind == .reasoning && !item.text.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Button { toggle(.reasoning(item.id)) } label: {
+                    Button {
+                        toggle(.reasoning(item.id))
+                    } label: {
                         HStack(spacing: 8) {
                             rowLabel
                             Image(systemName: "chevron.right").font(.caption2)
@@ -157,11 +176,15 @@ struct AIProcessRow: View {
             } else if item.kind == .tool {
                 let result = AIToolResultDetails(item: item, outcome: outcome, hasReplyResult: hasReplyResult, names: requestNames)
                 if result.opensDetail {
-                    Button { showingDetail = true } label: { toolLabel(result) }
-                        .buttonStyle(.plain).accessibilityIdentifier("aiTool-\(item.name)")
-                        .sheet(isPresented: $showingDetail) {
-                            AIToolDetailView(item: item, result: result, conversationID: conversationID, searchSummary: searchSummary)
-                        }
+                    Button {
+                        showingDetail = true
+                    } label: {
+                        toolLabel(result)
+                    }
+                    .buttonStyle(.plain).accessibilityIdentifier("aiTool-\(item.name)")
+                    .sheet(isPresented: $showingDetail) {
+                        AIToolDetailView(item: item, result: result, conversationID: conversationID, searchSummary: searchSummary)
+                    }
                 } else {
                     toolLabel(result).accessibilityIdentifier("aiTool-\(item.name)")
                 }
@@ -243,13 +266,14 @@ struct AIToolDetailView: View {
                         filterCards(suggestion, title: "筛选建议")
                     }
                     if let books = result.bookResult {
-                        let content = AnyView(VStack(alignment: .leading, spacing: LayoutTokens.control) {
-                            Text(verbatim: books.title).font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary))
-                            ForEach(books.rows) { row in
-                                if row.id != books.rows.first?.id { Divider() }
-                                rowText(row).textSelection(.enabled)
-                            }
-                        })
+                        let content = AnyView(
+                            VStack(alignment: .leading, spacing: LayoutTokens.control) {
+                                Text(verbatim: books.title).font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary))
+                                ForEach(books.rows) { row in
+                                    if row.id != books.rows.first?.id { Divider() }
+                                    rowText(row).textSelection(.enabled)
+                                }
+                            })
                         searchSummary(.books(content: content))
                     }
                     if result.state != .empty {
@@ -265,9 +289,11 @@ struct AIToolDetailView: View {
                 .foregroundStyle(Color(uiColor: theme.ink))
             }.themedPage().navigationTitle(AIToolPresentation.title(item.name, output: item.output))
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .confirmationAction) {
-                    SystemToolbarButton("关闭", role: .close) { dismiss() }.labelStyle(.iconOnly)
-                } }
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        SystemToolbarButton("关闭", role: .close) { dismiss() }.labelStyle(.iconOnly)
+                    }
+                }
         }.tint(Color(uiColor: theme.accent)).preferredColorScheme(theme.scheme)
             .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
     }
@@ -310,9 +336,15 @@ struct AIToolDetailView: View {
             if let label = row.label {
                 LabeledContent {
                     Text(verbatim: row.text).foregroundStyle(Color(uiColor: theme.ink))
-                } label: { Text(verbatim: label).foregroundStyle(Color(uiColor: theme.secondary)) }
+                } label: {
+                    Text(verbatim: label).foregroundStyle(Color(uiColor: theme.secondary))
+                }
             } else if let accessory {
-                Label { Text(verbatim: row.text) } icon: { Image(systemName: accessory) }
+                Label {
+                    Text(verbatim: row.text)
+                } icon: {
+                    Image(systemName: accessory)
+                }
             } else {
                 Text(verbatim: row.text)
             }
@@ -331,15 +363,18 @@ extension AIConversation {
         default:
             let pending = head.pendingCalls.filter { $0.output == nil }
             if pending.count > 1 { return String(localized: "正在执行 \(pending.count) 项操作") }
-            return pending.first.map { AIToolPresentation.title($0.name) } ?? (activity.reasoningActive ? String(localized: "正在思考") : String(localized: "正在回复"))
+            return pending.first.map { AIToolPresentation.title($0.name) }
+                ?? (activity.reasoningActive ? String(localized: "正在思考") : String(localized: "正在回复"))
         }
     }
     /// All tools and reasoning share one working state; activityTitle retains
     /// the precise operation for VoiceOver.
     public var moonSnapshot: AIMoonSnapshot {
-        AIMoonSnapshot(conversationID: id, running: running, status: .init(activity.status),
-            pose: .live(running: running, status: activity.status,
-                        hasTools: head.pendingCalls.contains { $0.output == nil }, reasoning: activity.reasoningActive),
+        AIMoonSnapshot(
+            conversationID: id, running: running, status: .init(activity.status),
+            pose: .live(
+                running: running, status: activity.status,
+                hasTools: head.pendingCalls.contains { $0.output == nil }, reasoning: activity.reasoningActive),
             label: running ? activityTitle : "")
     }
     /// Whether the latest turn left a proposal for the person to review.
@@ -360,29 +395,41 @@ private struct AIGeneratedImageView: View {
     var body: some View {
         Group {
             if let image {
-                Button { preview = true } label: {
+                Button {
+                    preview = true
+                } label: {
                     Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 320)
                         .clipShape(.rect(cornerRadius: 12))
                 }.buttonStyle(.plain).accessibilityLabel("查看生成图片")
-            } else if failed { Label("图片无法读取", systemImage: "photo") }
-            else { ProgressView() }
+            } else if failed {
+                Label("图片无法读取", systemImage: "photo")
+            } else {
+                ProgressView()
+            }
         }.task(id: attachment.id) {
             do {
                 let data = try await AIImageStore.shared.read(owner: owner, ref: attachment.id)
                 let thumbnail = await Task.detached {
                     guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return Optional<CGImage>.none }
-                    return CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                        kCGImageSourceCreateThumbnailFromImageAlways: true,
-                        kCGImageSourceThumbnailMaxPixelSize: 1600,
-                        kCGImageSourceCreateThumbnailWithTransform: true
-                    ] as CFDictionary)
+                    return CGImageSourceCreateThumbnailAtIndex(
+                        source, 0,
+                        [
+                            kCGImageSourceCreateThumbnailFromImageAlways: true,
+                            kCGImageSourceThumbnailMaxPixelSize: 1600,
+                            kCGImageSourceCreateThumbnailWithTransform: true,
+                        ] as CFDictionary)
                 }.value
                 if let thumbnail { image = UIImage(cgImage: thumbnail) } else { failed = true }
             } catch { failed = true }
         }.sheet(isPresented: $preview) {
             NavigationStack {
-                if let image { Image(uiImage: image).resizable().scaledToFit().padding().themedPage()
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { SystemToolbarButton("关闭", role: .close) { preview = false }.labelStyle(.iconOnly) } }
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFit().padding().themedPage()
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                SystemToolbarButton("关闭", role: .close) { preview = false }.labelStyle(.iconOnly)
+                            }
+                        }
                 }
             }
         }
@@ -396,8 +443,9 @@ struct AIProcessToggleHitShape: Shape {
         let extra = max(0, LayoutTokens.hit - label.height)
         // Keep the touch extension biased away from the reply.
         let below = min(6, extra / 2)
-        return CGRect(x: label.minX, y: label.minY - (extra - below),
-                      width: label.width, height: label.height + extra)
+        return CGRect(
+            x: label.minX, y: label.minY - (extra - below),
+            width: label.width, height: label.height + extra)
     }
 
     func path(in rect: CGRect) -> Path { Path(Self.target(for: rect)) }
@@ -463,8 +511,10 @@ struct AIMessageRowView: View {
                     .accessibilityValue(input.mode == .steering ? "排队中，调整当前任务" : "排队中，完成后发送")
                     .accessibilityAction(named: "取消发送") { ai.cancelQueued(conversationID, inputID: input.id) }
                     .contextMenu { Button("取消发送", systemImage: "xmark") { ai.cancelQueued(conversationID, inputID: input.id) } }
-            case .block(let block, let outcome, let expansion): AIProcessBlockView(block: block, outcome: outcome, conversationID: conversationID,
-                                   expansion: expansion, toggle: toggleProcessItem, searchSummary: host.searchSummary)
+            case .block(let block, let outcome, let expansion):
+                AIProcessBlockView(
+                    block: block, outcome: outcome, conversationID: conversationID,
+                    expansion: expansion, toggle: toggleProcessItem, searchSummary: host.searchSummary)
             case .processToggle(let expanded, _):
                 if let turn = row.turnID {
                     AIProcessToggle(expanded: expanded) { toggleProcessItem(.turn(turn)) }
@@ -485,7 +535,10 @@ struct AIMessageRowView: View {
                     Text("准备正文？").font(.headline)
                     Text(confirmation.reason).font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary))
                     ViewThatFits(in: .horizontal) {
-                        HStack(spacing: LayoutTokens.compact) { Spacer(minLength: 0); confirmationActions(confirmation) }
+                        HStack(spacing: LayoutTokens.compact) {
+                            Spacer(minLength: 0)
+                            confirmationActions(confirmation)
+                        }
                         VStack(alignment: .trailing, spacing: LayoutTokens.compact) { confirmationActions(confirmation) }
                             .frame(maxWidth: .infinity, alignment: .trailing)
                     }
@@ -495,18 +548,23 @@ struct AIMessageRowView: View {
             case .result(let result, _):
                 switch result.body {
                 case .bookFilter(let suggestion, let summary):
-                    AIBookFilterCard(suggestion: suggestion, configuration: summary, shelves: host.shelves) { onHostAction(.openFilter(suggestion)) }
-                        .accessibilityIdentifier("aiResult-\(result.id)")
+                    AIBookFilterCard(suggestion: suggestion, configuration: summary, shelves: host.shelves) {
+                        onHostAction(.openFilter(suggestion))
+                    }
+                    .accessibilityIdentifier("aiResult-\(result.id)")
                 case .bookList(let books):
-                    AIBookListCard(owner: result.sessionID, books: books, readingAccess: host.readingAccess,
-                                    readingInputRevision: host.readingInputRevision,
-                                    openBook: { reference, title, entry in onHostAction(.openBook(reference: reference, title: title, entry: entry)) })
-                        .accessibilityIdentifier("aiResult-\(result.id)")
+                    AIBookListCard(
+                        owner: result.sessionID, books: books, readingAccess: host.readingAccess,
+                        readingInputRevision: host.readingInputRevision,
+                        openBook: { reference, title, entry in onHostAction(.openBook(reference: reference, title: title, entry: entry)) }
+                    )
+                    .accessibilityIdentifier("aiResult-\(result.id)")
                 default:
                     AIResultCard(result: result)
                 }
             case .noteSuggestions(let notes): AINoteSuggestionsCard(notes: notes, noteEditor: host.noteEditor)
-            case .error(let text): Label(text, systemImage: "exclamationmark.circle").font(.subheadline).foregroundStyle(Color(uiColor: theme.destructive))
+            case .error(let text):
+                Label(text, systemImage: "exclamationmark.circle").font(.subheadline).foregroundStyle(Color(uiColor: theme.destructive))
             case .actions(let answer, let outcome):
                 HStack(spacing: LayoutTokens.compact) {
                     if !answer.isEmpty {
@@ -524,32 +582,33 @@ struct AIMessageRowView: View {
     }
     @ViewBuilder private func confirmationActions(_ confirmation: AIAgentConfirmation) -> some View {
         Button("暂不准备") { ai.answer(conversationID, confirmationID: confirmation.id, approved: false) }.buttonStyle(.bordered)
-        Button("准备正文") { ai.answer(conversationID, confirmationID: confirmation.id, approved: true) }.buttonStyle(ThemedProminentButtonStyle())
+        Button("准备正文") { ai.answer(conversationID, confirmationID: confirmation.id, approved: true) }.buttonStyle(
+            ThemedProminentButtonStyle())
     }
 }
 
 private extension View {
     @ViewBuilder func aiProcessHeaderGeometry(_ id: String) -> some View {
-#if DEBUG
-        background(AIProcessHeaderGeometry(id: id))
-#else
-        self
-#endif
+        #if DEBUG
+            background(AIProcessHeaderGeometry(id: id))
+        #else
+            self
+        #endif
     }
 }
 
 #if DEBUG
-// The transparent marker exposes the actual header bounds to local frame diagnostics.
-private struct AIProcessHeaderGeometry: UIViewRepresentable {
-    let id: String
-    func makeUIView(context: UIViewRepresentableContext<Self>) -> UIView {
-        let view = UIView()
-        view.isUserInteractionEnabled = false
-        view.accessibilityIdentifier = "aiHeaderGeometry-" + id
-        return view
+    // The transparent marker exposes the actual header bounds to local frame diagnostics.
+    private struct AIProcessHeaderGeometry: UIViewRepresentable {
+        let id: String
+        func makeUIView(context: UIViewRepresentableContext<Self>) -> UIView {
+            let view = UIView()
+            view.isUserInteractionEnabled = false
+            view.accessibilityIdentifier = "aiHeaderGeometry-" + id
+            return view
+        }
+        func updateUIView(_ view: UIView, context: UIViewRepresentableContext<Self>) {}
     }
-    func updateUIView(_ view: UIView, context: UIViewRepresentableContext<Self>) {}
-}
 
 #endif
 

@@ -6,7 +6,9 @@ public struct BookSearchOptionSearch: ViewModifier {
     var prompt: LocalizedStringKey = "搜索选项"
 
     public init(enabled: Bool, query: Binding<String>, prompt: LocalizedStringKey = "搜索选项") {
-        self.enabled = enabled; self._query = query; self.prompt = prompt
+        self.enabled = enabled
+        self._query = query
+        self.prompt = prompt
     }
 
     public func body(content: Content) -> some View {

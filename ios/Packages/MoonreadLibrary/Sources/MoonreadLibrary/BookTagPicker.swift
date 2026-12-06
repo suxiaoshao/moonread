@@ -1,8 +1,8 @@
+import Combine
+import MoonreadCoreBindings
+import MoonreadData
 import MoonreadDesign
 import MoonreadSearchText
-import MoonreadData
-import MoonreadCoreBindings
-import Combine
 import SwiftUI
 import UIKit
 
@@ -22,13 +22,21 @@ public struct BookTagPicker<Controls: View, Status: View>: View {
     @ViewBuilder let controls: () -> Controls
     @ViewBuilder let status: () -> Status
 
-    public init(purpose: Purpose, showsChoices: Bool = true, match: BookSearchMatch? = nil,
-                selection: Binding<[String]>, updates: @escaping () async throws -> AsyncThrowingStream<LibraryMetadataOptions, Error>,
-                accountChanges: AnyPublisher<Notification, Never>, describeError: @escaping (Error) -> String,
-                @ViewBuilder controls: @escaping () -> Controls, @ViewBuilder status: @escaping () -> Status) {
-        self.purpose = purpose; self.showsChoices = showsChoices; self.match = match
-        self._selection = selection; self.updates = updates; self.accountChanges = accountChanges
-        self.describeError = describeError; self.controls = controls; self.status = status
+    public init(
+        purpose: Purpose, showsChoices: Bool = true, match: BookSearchMatch? = nil,
+        selection: Binding<[String]>, updates: @escaping () async throws -> AsyncThrowingStream<LibraryMetadataOptions, Error>,
+        accountChanges: AnyPublisher<Notification, Never>, describeError: @escaping (Error) -> String,
+        @ViewBuilder controls: @escaping () -> Controls, @ViewBuilder status: @escaping () -> Status
+    ) {
+        self.purpose = purpose
+        self.showsChoices = showsChoices
+        self.match = match
+        self._selection = selection
+        self.updates = updates
+        self.accountChanges = accountChanges
+        self.describeError = describeError
+        self.controls = controls
+        self.status = status
     }
 
     @Environment(\.theme) private var theme
@@ -54,8 +62,9 @@ public struct BookTagPicker<Controls: View, Status: View>: View {
         }
         let libraryIDs = Set(library.map(\.id))
         let selected = selection.filter { !libraryIDs.contains(Data($0.utf8)) }.map { name in
-            BookTagChoice(name: name, bookCount: 0,
-                          category: purpose == .filter ? .uncategorized : BookTagCategory.category(for: name))
+            BookTagChoice(
+                name: name, bookCount: 0,
+                category: purpose == .filter ? .uncategorized : BookTagCategory.category(for: name))
         }
         return BookTagCategory.groups(library + selected)
     }
@@ -130,8 +139,11 @@ public struct BookTagPicker<Controls: View, Status: View>: View {
                 }
             }
         }
-        .modifier(BookSearchOptionSearch(enabled: showsChoices, query: $query,
-                                         prompt: purpose == .filter ? "搜索选项" : "搜索或新建标签"))
+        .modifier(
+            BookSearchOptionSearch(
+                enabled: showsChoices, query: $query,
+                prompt: purpose == .filter ? "搜索选项" : "搜索或新建标签")
+        )
         .themedPage()
         .navigationTitle("标签")
         .navigationBarTitleDisplayMode(.inline)
@@ -155,8 +167,7 @@ public struct BookTagPicker<Controls: View, Status: View>: View {
                     guard !Task.isCancelled, request == reload else { return }
                     options = value.tags
                 }
-            } catch is CancellationError { }
-            catch {
+            } catch is CancellationError {} catch {
                 if !Task.isCancelled, request == reload { self.error = describeError(error) }
             }
         }
@@ -210,7 +221,9 @@ public struct BookTagPicker<Controls: View, Status: View>: View {
         BookTagFlow {
             ForEach(words.map { Data($0.utf8) }, id: \.self) { id in
                 let name = String(decoding: id, as: UTF8.self)
-                Button { setSelected(false, name: name, fromSelection: true) } label: {
+                Button {
+                    setSelected(false, name: name, fromSelection: true)
+                } label: {
                     HStack(spacing: LayoutTokens.compact / 2) {
                         Text(verbatim: name).lineLimit(1)
                         Image(systemName: "xmark").font(.caption).accessibilityHidden(true)
@@ -339,9 +352,11 @@ public struct BookTagPicker<Controls: View, Status: View>: View {
         let matches = groups.flatMap(\.tags).filter {
             (!selectedOnly || selected.contains($0.id)) && LibraryQueryRules.selectionMatches($0.name, query: term)
         }
-        let canCreate = purpose == .metadata && !term.isEmpty && !groups.contains { group in
-            group.tags.contains { $0.name.utf8.elementsEqual(term.utf8) }
-        }
+        let canCreate =
+            purpose == .metadata && !term.isEmpty
+            && !groups.contains { group in
+                group.tags.contains { $0.name.utf8.elementsEqual(term.utf8) }
+            }
         VStack(alignment: .leading, spacing: LayoutTokens.control) {
             if !matches.isEmpty {
                 Text(selectedOnly ? "已选标签" : "搜索结果")
@@ -368,17 +383,19 @@ public struct BookTagPicker<Controls: View, Status: View>: View {
     }
 
     private func choiceChips<Choices: RandomAccessCollection>(_ choices: Choices, selected: Set<Data>) -> some View
-        where Choices.Element == BookTagChoice
-    {
+    where Choices.Element == BookTagChoice {
         BookTagFlow {
             ForEach(choices) { choice in
-                BookTagOptionToggle(name: choice.name, isOn: Binding(
-                    get: { selected.contains(choice.id) },
-                    set: { setSelected($0, name: choice.name) }
-                ))
-                    .anchorPreference(key: BookTagViewportAnchors.self, value: .bounds) {
-                        .init(choices: [choice.id: $0])
-                    }
+                BookTagOptionToggle(
+                    name: choice.name,
+                    isOn: Binding(
+                        get: { selected.contains(choice.id) },
+                        set: { setSelected($0, name: choice.name) }
+                    )
+                )
+                .anchorPreference(key: BookTagViewportAnchors.self, value: .bounds) {
+                    .init(choices: [choice.id: $0])
+                }
             }
         }
     }
@@ -390,9 +407,12 @@ public struct BookTagPicker<Controls: View, Status: View>: View {
         guard (removing == nil) == isSelected else { return }
         if let removing { next.remove(at: removing) } else { next.append(name) }
 
-        let candidateStays = removing == nil || (!selectedOnly && (options ?? []).contains {
-            $0.name.utf8.elementsEqual(name.utf8)
-        })
+        let candidateStays =
+            removing == nil
+            || (!selectedOnly
+                && (options ?? []).contains {
+                    $0.name.utf8.elementsEqual(name.utf8)
+                })
         if !fromSelection && candidateStays, let y = viewport.frames?.choices[id]?.minY {
             viewport.anchor(id, y: y, selection: next)
         } else if let (target, frame) = viewport.firstVisibleChoice(excluding: id) {
@@ -502,8 +522,9 @@ private struct BookTagSystemMargins: UIViewControllerRepresentable {
 
     func anchor(_ id: Data, y: CGFloat, selection: [String]) {
         guard let frames else { return }
-        pending = Pending(id: id, y: y, contentY: y - frames.content.minY,
-                          scrollOffset: metrics.offset, selection: selection.map { Data($0.utf8) })
+        pending = Pending(
+            id: id, y: y, contentY: y - frames.content.minY,
+            scrollOffset: metrics.offset, selection: selection.map { Data($0.utf8) })
     }
 
     func firstVisibleChoice(excluding id: Data) -> (Data, CGRect)? {
@@ -616,8 +637,9 @@ private struct BookTagFlow: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         for (view, frame) in zip(subviews, frames(width: bounds.width, subviews: subviews)) {
-            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
-                       anchor: .topLeading, proposal: ProposedViewSize(frame.size))
+            view.place(
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                anchor: .topLeading, proposal: ProposedViewSize(frame.size))
         }
     }
 

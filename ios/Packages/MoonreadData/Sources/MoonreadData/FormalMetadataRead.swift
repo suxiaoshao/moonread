@@ -17,24 +17,31 @@ public enum FormalMetadataRead {
     }()
 
     public static func formalMetadataBarriers(_ db: Database, keys: String) throws -> Set<String> {
-        try Set(String.fetchAll(db, sql: """
-            WITH wanted AS (SELECT value FROM json_each(?))
-            \(formalMetadataBarrierSQL)
-            """, arguments: [keys]))
+        try Set(
+            String.fetchAll(
+                db,
+                sql: """
+                    WITH wanted AS (SELECT value FROM json_each(?))
+                    \(formalMetadataBarrierSQL)
+                    """, arguments: [keys]))
     }
 
     public static func hasFormalMetadataBarrier(_ db: Database, keysSQL: String, arguments: StatementArguments) throws -> Bool {
-        try Bool.fetchOne(db, sql: """
-            WITH wanted(value) AS (\(keysSQL))
-            SELECT EXISTS(\(formalMetadataBarrierSQL))
-            """, arguments: arguments) == true
+        try Bool.fetchOne(
+            db,
+            sql: """
+                WITH wanted(value) AS (\(keysSQL))
+                SELECT EXISTS(\(formalMetadataBarrierSQL))
+                """, arguments: arguments) == true
     }
 
     public static func hasFormalMetadataBarrier(_ db: Database, key: String) throws -> Bool {
-        try Bool.fetchOne(db, sql: """
-            WITH wanted(value) AS (SELECT ?)
-            SELECT EXISTS(\(formalMetadataBarrierSQL))
-            """, arguments: [key]) == true
+        try Bool.fetchOne(
+            db,
+            sql: """
+                WITH wanted(value) AS (SELECT ?)
+                SELECT EXISTS(\(formalMetadataBarrierSQL))
+                """, arguments: [key]) == true
     }
 }
 

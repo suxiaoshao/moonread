@@ -1,6 +1,6 @@
-import MoonreadSettings
-import MoonreadDesign
 import MoonreadCoreBindings
+import MoonreadDesign
+import MoonreadSettings
 import SwiftUI
 
 struct AppThemePreferencesView: View {
@@ -16,10 +16,10 @@ struct AppThemePreferencesView: View {
 
     private func paletteName(_ appearance: ThemeAppearance) -> String {
         let id: String
-            switch appearance == .light ? preferences.appLight : preferences.appDark {
-            case .system: return String(localized: "系统配色")
-            case let .palette(value): id = value
-            }
+        switch appearance == .light ? preferences.appLight : preferences.appDark {
+        case .system: return String(localized: "系统配色")
+        case let .palette(value): id = value
+        }
         return themes.snapshot.palettes.first { $0.id == id }.map(paletteDisplayName) ?? id
     }
 }

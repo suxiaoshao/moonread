@@ -1,5 +1,5 @@
-import MoonreadDesign
 import MoonreadCoreBindings
+import MoonreadDesign
 import SwiftUI
 
 enum ThirdPartyNotices {
@@ -14,12 +14,17 @@ enum ThirdPartyNotices {
         var label: String { "\(id) \(version)" }
         var url: URL { URL(string: "https://crates.io/crates/\(id)/\(version)")! }
     }
-    static let mplSources = [
-        Source(id: "cssparser", version: "0.38.0"),
-        Source(id: "cssparser-macros", version: "0.7.1"),
-        Source(id: "dtoa-short", version: "0.3.5"),
-        Source(id: "selectors", version: "0.41.0"),
-    ] + ["uniffi", "uniffi_bindgen", "uniffi_core", "uniffi_internal_macros", "uniffi_macros", "uniffi_meta", "uniffi_pipeline", "uniffi_udl"]
+    static let mplSources =
+        [
+            Source(id: "cssparser", version: "0.38.0"),
+            Source(id: "cssparser-macros", version: "0.7.1"),
+            Source(id: "dtoa-short", version: "0.3.5"),
+            Source(id: "selectors", version: "0.41.0"),
+        ]
+        + [
+            "uniffi", "uniffi_bindgen", "uniffi_core", "uniffi_internal_macros", "uniffi_macros", "uniffi_meta", "uniffi_pipeline",
+            "uniffi_udl",
+        ]
         .map { Source(id: $0, version: "0.32.2") }
 
     nonisolated static func loadParagraphs() throws -> [Paragraph] {
@@ -56,7 +61,8 @@ struct ThirdPartyLicensesView: View {
                             .font(.system(.body, design: .monospaced))
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityIdentifier(paragraph.number == 0 ? "thirdPartyNoticesFirstParagraph" : "thirdPartyNotice-\(paragraph.number)")
+                            .accessibilityIdentifier(
+                                paragraph.number == 0 ? "thirdPartyNoticesFirstParagraph" : "thirdPartyNotice-\(paragraph.number)")
                     }
                 } else if failed {
                     Text("无法读取许可，请重新打开此页面。")

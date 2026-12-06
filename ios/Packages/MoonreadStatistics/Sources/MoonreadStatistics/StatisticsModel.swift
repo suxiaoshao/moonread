@@ -1,6 +1,6 @@
+import Combine
 import MoonreadCoreBindings
 import MoonreadDataTypes
-import Combine
 import SwiftUI
 
 @MainActor @Observable
@@ -26,7 +26,10 @@ final class StatisticsModel {
             }
         }
         var isComplete: Bool {
-            switch self { case .notRequested, .ready: true; case .loading, .failed: false }
+            switch self {
+            case .notRequested, .ready: true
+            case .loading, .failed: false
+            }
         }
     }
     enum Payload: Equatable {
@@ -37,16 +40,28 @@ final class StatisticsModel {
         var readingKey: ReadingKey? = nil
         var compatibilityNotice: String? = nil
 
-        var overview: StatisticsOverview? { if case .overview(let value, _) = payload { return value }; return nil }
-        var details: DetailLoad? { if case .overview(_, let value) = payload { return value }; return nil }
+        var overview: StatisticsOverview? {
+            if case .overview(let value, _) = payload { return value }
+            return nil
+        }
+        var details: DetailLoad? {
+            if case .overview(_, let value) = payload { return value }
+            return nil
+        }
         var cumulative: StatisticsBook? { details?.content?.cumulative }
         var spans: [StatisticsSpan] {
             if case .activities(let timeline) = payload { return timeline.spans }
             return details?.content?.spans ?? []
         }
         var detailsLoaded: Bool { details?.isComplete != false }
-        var timelineDurationMs: UInt64 { if case .activities(let timeline) = payload { return timeline.durationMs }; return 0 }
-        var waitingForIdentity: Bool { if case .identityPending = payload { return true }; return false }
+        var timelineDurationMs: UInt64 {
+            if case .activities(let timeline) = payload { return timeline.durationMs }
+            return 0
+        }
+        var waitingForIdentity: Bool {
+            if case .identityPending = payload { return true }
+            return false
+        }
         mutating func setDetails(_ details: DetailLoad) {
             if let overview { payload = .overview(overview, details) }
         }
@@ -61,9 +76,18 @@ final class StatisticsModel {
             case .ready(let value, _): value
             }
         }
-        var loading: Bool { if case .loading = self { return true }; return false }
-        var stale: Bool { if case .ready(_, .current) = self { return false }; return true }
-        var error: String? { if case .failed(let message, _) = self { return message }; return nil }
+        var loading: Bool {
+            if case .loading = self { return true }
+            return false
+        }
+        var stale: Bool {
+            if case .ready(_, .current) = self { return false }
+            return true
+        }
+        var error: String? {
+            if case .failed(let message, _) = self { return message }
+            return nil
+        }
         var overview: StatisticsOverview? { content?.overview }
         var cumulative: StatisticsBook? { content?.cumulative }
         var spans: [StatisticsSpan] { content?.spans ?? [] }
@@ -88,10 +112,13 @@ final class StatisticsModel {
         }
     }
 
-    func scope(_ window: StatisticsWindow, target: StatisticsTarget?,
-               today: Int64 = StatisticsDates.day(Date()), calendar: Calendar = .current) -> Scope {
-        Scope(bounds: window.bounds(today: today, calendar: calendar), target: target,
-              cumulativeLast: target == nil ? nil : today)
+    func scope(
+        _ window: StatisticsWindow, target: StatisticsTarget?,
+        today: Int64 = StatisticsDates.day(Date()), calendar: Calendar = .current
+    ) -> Scope {
+        Scope(
+            bounds: window.bounds(today: today, calendar: calendar), target: target,
+            cumulativeLast: target == nil ? nil : today)
     }
     func state(_ window: StatisticsWindow, target: StatisticsTarget?) -> State { state(scope(window, target: target)) }
     func state(_ scope: Scope) -> State { states[scope] ?? .idle }
@@ -102,8 +129,10 @@ final class StatisticsModel {
         begin(scope)
     }
 
-    private func begin(_ scope: Scope, observed: Bool = false, stillCurrent: @escaping @MainActor () -> Bool = { true },
-                       didLoad: @escaping @MainActor () -> Void = {}) -> Task<Void, Never>? {
+    private func begin(
+        _ scope: Scope, observed: Bool = false, stillCurrent: @escaping @MainActor () -> Bool = { true },
+        didLoad: @escaping @MainActor () -> Void = {}
+    ) -> Task<Void, Never>? {
         if !observed, case .ready(_, .current) = states[scope] { return nil }
         if let task = pending[scope] { return task }
         let previous = states[scope]?.content
@@ -138,7 +167,10 @@ final class StatisticsModel {
                     // period/identity makes us start with a current period.
                     let complete = try await self.details(scope, content: content)
                     guard current() else { return }
-                    if let complete { self.publish(.ready(complete, .current), for: scope); return }
+                    if let complete {
+                        self.publish(.ready(complete, .current), for: scope)
+                        return
+                    }
                 }
             } catch is CancellationError {
                 if self.requests[scope] == id, stillCurrent() { self.markStale(scope) }
@@ -172,8 +204,7 @@ final class StatisticsModel {
 
     func restartObservation(reset: Bool = false) {
         cancel()
-        if reset { states = [:] }
-        else { for scope in Array(states.keys) { markStale(scope) } }
+        if reset { states = [:] } else { for scope in Array(states.keys) { markStale(scope) } }
         dataRevision &+= 1
     }
 
@@ -192,10 +223,16 @@ final class StatisticsModel {
             for try await stamp in changes.events {
                 guard !Task.isCancelled, observationID == ticket else { return }
                 guard changes.isCurrent(stamp) else { continue }
-                let read = begin(scope, observed: true, stillCurrent: { [weak self] in
-                    self?.observationID == ticket && changes.isCurrent(stamp)
-                }, didLoad: didLoad)
-                await withTaskCancellationHandler { await read?.value } onCancel: { read?.cancel() }
+                let read = begin(
+                    scope, observed: true,
+                    stillCurrent: { [weak self] in
+                        self?.observationID == ticket && changes.isCurrent(stamp)
+                    }, didLoad: didLoad)
+                await withTaskCancellationHandler {
+                    await read?.value
+                } onCancel: {
+                    read?.cancel()
+                }
                 guard !Task.isCancelled, observationID == ticket, changes.isCurrent(stamp) else { continue }
                 if states[scope]?.content != nil {
                     // Keep only the new result; on a parameter change the
@@ -204,8 +241,7 @@ final class StatisticsModel {
                     didLoad()
                 }
             }
-        } catch is CancellationError { }
-        catch {
+        } catch is CancellationError {} catch {
             guard !Task.isCancelled, observationID == ticket else { return }
             publishFailure(error, scope: scope)
         }
@@ -218,12 +254,17 @@ final class StatisticsModel {
     func cancel() {
         observationID = nil
         for (scope, task) in pending {
-            requests[scope] = nil; task.cancel(); markStale(scope)
+            requests[scope] = nil
+            task.cancel()
+            markStale(scope)
         }
         pending.removeAll()
     }
     func report(_ error: Error, scope: Scope) {
-        if let task = pending.removeValue(forKey: scope) { requests[scope] = nil; task.cancel() }
+        if let task = pending.removeValue(forKey: scope) {
+            requests[scope] = nil
+            task.cancel()
+        }
         publishFailure(error, scope: scope)
     }
     func clearError(_ scope: Scope) {
@@ -233,15 +274,18 @@ final class StatisticsModel {
         if scope.purpose == .activities {
             switch try await source.timeline(scope.bounds, scope.target) {
             case .identityPending(let file): return .init(payload: .identityPending(fileID: file))
-            case .ready(let value): return .init(payload: .activities(value.value), readingKey: value.key,
-                                                 compatibilityNotice: value.compatibilityNotice)
+            case .ready(let value):
+                return .init(
+                    payload: .activities(value.value), readingKey: value.key,
+                    compatibilityNotice: value.compatibilityNotice)
             }
         }
         switch try await source.overview(scope.bounds, scope.target) {
         case .identityPending(let file): return .init(payload: .identityPending(fileID: file))
         case .ready(let value):
-            return .init(payload: .overview(value.value, scope.cumulativeLast == nil ? .notRequested : .loading(previous: nil)),
-                         readingKey: value.key, compatibilityNotice: value.compatibilityNotice)
+            return .init(
+                payload: .overview(value.value, scope.cumulativeLast == nil ? .notRequested : .loading(previous: nil)),
+                readingKey: value.key, compatibilityNotice: value.compatibilityNotice)
         }
     }
     private func details(_ scope: Scope, content: Content) async throws -> Content? {

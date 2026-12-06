@@ -1,9 +1,9 @@
-import MoonreadDataTypes
+import AISDKProvider
+import Foundation
 import MoonreadCoreBindings
 import MoonreadData
-import Foundation
+import MoonreadDataTypes
 import Observation
-import AISDKProvider
 
 public struct AIMetadataProposalInput: AIReadingInput {
     public var bookRef: String
@@ -14,18 +14,36 @@ public struct AIMetadataProposalInput: AIReadingInput {
     public var readingStatus: AIReadingStatus?
     public var sourceRefs: [String]?
     public var rename: AIMetadataRenameInput?
-    public init(bookRef: String, author: String? = nil, synopsis: String? = nil, tags: [String]? = nil, tagsMode: AITagsMode? = nil, readingStatus: AIReadingStatus? = nil, sourceRefs: [String]? = nil, rename: AIMetadataRenameInput? = nil) {
-        self.bookRef = bookRef; self.author = author; self.synopsis = synopsis; self.tags = tags; self.tagsMode = tagsMode; self.readingStatus = readingStatus; self.sourceRefs = sourceRefs; self.rename = rename
+    public init(
+        bookRef: String, author: String? = nil, synopsis: String? = nil, tags: [String]? = nil, tagsMode: AITagsMode? = nil,
+        readingStatus: AIReadingStatus? = nil, sourceRefs: [String]? = nil, rename: AIMetadataRenameInput? = nil
+    ) {
+        self.bookRef = bookRef
+        self.author = author
+        self.synopsis = synopsis
+        self.tags = tags
+        self.tagsMode = tagsMode
+        self.readingStatus = readingStatus
+        self.sourceRefs = sourceRefs
+        self.rename = rename
     }
     public func validate() throws {
-        guard author != nil || synopsis != nil || tags != nil || readingStatus != nil || rename != nil else { throw AIToolError("invalid_argument") }
+        guard author != nil || synopsis != nil || tags != nil || readingStatus != nil || rename != nil else {
+            throw AIToolError("invalid_argument")
+        }
     }
     public static var constraints: [String: [String: JSONValue]] {
-        ["rename": ["type": .string("object"), "properties": .object(["fileRef": .object(["type": .string("string")]), "name": .object(["type": .string("string")])]), "required": .array([.string("fileRef"), .string("name")]), "additionalProperties": .bool(false)],
-         "tagsMode": ["type": .string("string"), "enum": .array(AITagsMode.allCases.map { .string($0.rawValue) })],
-         "readingStatus": ["type": .string("string"), "enum": .array(AIReadingStatus.allCases.map { .string($0.rawValue) })],
-         "tags": ["type": .string("array"), "items": .object(["type": .string("string")])],
-         "sourceRefs": ["type": .string("array"), "items": .object(["type": .string("string")])]]
+        [
+            "rename": [
+                "type": .string("object"),
+                "properties": .object(["fileRef": .object(["type": .string("string")]), "name": .object(["type": .string("string")])]),
+                "required": .array([.string("fileRef"), .string("name")]), "additionalProperties": .bool(false),
+            ],
+            "tagsMode": ["type": .string("string"), "enum": .array(AITagsMode.allCases.map { .string($0.rawValue) })],
+            "readingStatus": ["type": .string("string"), "enum": .array(AIReadingStatus.allCases.map { .string($0.rawValue) })],
+            "tags": ["type": .string("array"), "items": .object(["type": .string("string")])],
+            "sourceRefs": ["type": .string("array"), "items": .object(["type": .string("string")])],
+        ]
     }
 }
 public struct AINoteProposalInput: AIReadingInput {
@@ -34,27 +52,60 @@ public struct AINoteProposalInput: AIReadingInput {
     public var quote: String
     public var note: String
     public var markRef: String?
-    public init(bookRef: String, near: String, quote: String, note: String, markRef: String? = nil) { self.bookRef = bookRef; self.near = near; self.quote = quote; self.note = note; self.markRef = markRef }
+    public init(bookRef: String, near: String, quote: String, note: String, markRef: String? = nil) {
+        self.bookRef = bookRef
+        self.near = near
+        self.quote = quote
+        self.note = note
+        self.markRef = markRef
+    }
     public func validate() throws {
-        guard !quote.isEmpty, quote.utf8.count <= 4096 else { throw AIToolError("invalid_argument", field: "quote", message: "Quote 1–4096 bytes of the original text.") }
+        guard !quote.isEmpty, quote.utf8.count <= 4096 else {
+            throw AIToolError("invalid_argument", field: "quote", message: "Quote 1–4096 bytes of the original text.")
+        }
         guard note.utf8.count <= 64 * 1024 else { throw AIToolError("invalid_argument", field: "note") }
     }
     public static var constraints: [String: [String: JSONValue]] {
-        ["near": ["type": .string("string"), "minLength": .number(1), "description": .string("A positionRef at or shortly before the passage, e.g. from read_text or search_text.")],
-         "quote": ["type": .string("string"), "minLength": .number(1), "description": .string("The exact original text to annotate, copied from read_text.")]]
+        [
+            "near": [
+                "type": .string("string"), "minLength": .number(1),
+                "description": .string("A positionRef at or shortly before the passage, e.g. from read_text or search_text."),
+            ],
+            "quote": [
+                "type": .string("string"), "minLength": .number(1),
+                "description": .string("The exact original text to annotate, copied from read_text."),
+            ],
+        ]
     }
 }
 public struct AIBookmarkProposalInput: AIReadingInput {
     public var bookRef: String
     public var at: String
-    public init(bookRef: String, at: String) { self.bookRef = bookRef; self.at = at }
+    public init(bookRef: String, at: String) {
+        self.bookRef = bookRef
+        self.at = at
+    }
     public static var constraints: [String: [String: JSONValue]] {
         ["at": ["type": .string("string"), "minLength": .number(1), "description": .string("A positionRef from a book tool.")]]
     }
 }
-public struct AICoverProposalInput: AIReadingInput { public var bookRef: String; public var attachmentRef: String; public init(bookRef: String, attachmentRef: String) { self.bookRef = bookRef; self.attachmentRef = attachmentRef } }
+public struct AICoverProposalInput: AIReadingInput {
+    public var bookRef: String
+    public var attachmentRef: String
+    public init(bookRef: String, attachmentRef: String) {
+        self.bookRef = bookRef
+        self.attachmentRef = attachmentRef
+    }
+}
 
-public struct AIFindCoverInput: AIReadingInput { public var bookRef: String; public var query: String?; public init(bookRef: String, query: String? = nil) { self.bookRef = bookRef; self.query = query } }
+public struct AIFindCoverInput: AIReadingInput {
+    public var bookRef: String
+    public var query: String?
+    public init(bookRef: String, query: String? = nil) {
+        self.bookRef = bookRef
+        self.query = query
+    }
+}
 /// A source verified against this session's committed tool results.
 public enum AIResolvedSource: Sendable, Identifiable {
     case text(bookRef: String, startUtf8: UInt64, endUtf8: UInt64, title: String)
@@ -88,9 +139,19 @@ public enum AIResolvedSource: Sendable, Identifiable {
     public func closeSession(_ owner: String) {
         for id in reviews.values.filter({ $0.sessionID == owner }).map(\.id) { closeResult(id) }
     }
-    public func closeResult(_ id: String) { reviews[id] = nil; lastErrors[id] = nil; feedback[id] = nil; liveMetadata[id] = nil; renameFeedback[id] = nil; renameErrors[id] = nil }
+    public func closeResult(_ id: String) {
+        reviews[id] = nil
+        lastErrors[id] = nil
+        feedback[id] = nil
+        liveMetadata[id] = nil
+        renameFeedback[id] = nil
+        renameErrors[id] = nil
+    }
     public func review(_ id: String) -> AIReviewValue? { reviews[id] }
-    public func update(_ value: AIReviewValue) { guard reviews[value.id] != nil else { return }; reviews[value.id] = value }
+    public func update(_ value: AIReviewValue) {
+        guard reviews[value.id] != nil else { return }
+        reviews[value.id] = value
+    }
     public func openResult(_ result: AIResultValue) async {
         guard canEdit(result.sessionID) else { return }
         closeResult(result.id)
@@ -104,7 +165,11 @@ public enum AIResolvedSource: Sendable, Identifiable {
     }
     public static func coverCandidates(_ result: AIResultValue) -> [AICoverCandidate] {
         let proposals: [AICoverProposal]
-        switch result.body { case .cover(let p): proposals = [p]; case .findCover(let p): proposals = p.candidates; default: proposals = [] }
+        switch result.body {
+        case .cover(let p): proposals = [p]
+        case .findCover(let p): proposals = p.candidates
+        default: proposals = []
+        }
         var order: [String] = [], candidates: [String: AICoverCandidate] = [:]
         for proposal in proposals {
             let asset = proposal.attachment.id
@@ -124,18 +189,28 @@ public enum AIResolvedSource: Sendable, Identifiable {
         case .findCover(let p): ref = p.bookRef
         case .organization, .bookFilter, .bookList: return
         }
-        do { let sha = try AIReadingReferences.parseBookReference(ref).sha; liveMetadata[id] = try await details(sha: sha).metadata }
-        catch { /* Optional refresh does not turn an actual business save into failure. */ }
+        do {
+            let sha = try AIReadingReferences.parseBookReference(ref).sha
+            liveMetadata[id] = try await details(sha: sha).metadata
+        } catch { /* Optional refresh does not turn an actual business save into failure. */  }
     }
-    public func metadataCurrent(_ id: String, field: AIMetadataFieldReview) -> String { liveMetadata[id].map { Self.metadataValue(field.kind, $0) } ?? field.current }
+    public func metadataCurrent(_ id: String, field: AIMetadataFieldReview) -> String {
+        liveMetadata[id].map { Self.metadataValue(field.kind, $0) } ?? field.current
+    }
     public static func metadataValue(_ kind: AIMetadataFieldKind, _ value: BookMetadata) -> String {
-        switch kind { case .author: value.author; case .synopsis: value.synopsis; case .tags: value.tags.sorted().joined(separator: "\n"); case .readingStatus: String(describing: value.status) }
+        switch kind {
+        case .author: value.author
+        case .synopsis: value.synopsis
+        case .tags: value.tags.sorted().joined(separator: "\n")
+        case .readingStatus: String(describing: value.status)
+        }
     }
     private func initialCoverReview(_ ref: String, candidates: [String]) async -> AICoverReviewValue {
         let sha = try? AIReadingReferences.parseBookReference(ref).sha
         let details: BookDetails?
         if let sha { details = try? await self.details(sha: sha) } else { details = nil }
-        return .init(bookRef: ref, title: details?.book?.title ?? String(localized: "封面"), contentSHA256: sha, candidateAssetIDs: candidates)
+        return .init(
+            bookRef: ref, title: details?.book?.title ?? String(localized: "封面"), contentSHA256: sha, candidateAssetIDs: candidates)
     }
     private func initialReview(_ result: AIResultValue) async throws -> AIReviewValue {
         let references = AIReadingReferences(access: host.reading)
@@ -145,22 +220,30 @@ public enum AIResolvedSource: Sendable, Identifiable {
             let details = try await details(sha: references.sha(p.bookRef)), mode = p.tagsMode ?? .merge
             let tags = p.tags.map { Set($0.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }) }
             let suggested = tags.map { mode == .merge ? Set(details.metadata.tags).union($0).sorted() : $0.sorted() }
-            let offered: [(AIMetadataFieldKind, String?)] = [(.author, p.author?.trimmingCharacters(in: .whitespacesAndNewlines)), (.synopsis, p.synopsis?.trimmingCharacters(in: .whitespacesAndNewlines)), (.tags, suggested?.joined(separator: "\n")), (.readingStatus, p.readingStatus?.rawValue)]
+            let offered: [(AIMetadataFieldKind, String?)] = [
+                (.author, p.author?.trimmingCharacters(in: .whitespacesAndNewlines)),
+                (.synopsis, p.synopsis?.trimmingCharacters(in: .whitespacesAndNewlines)), (.tags, suggested?.joined(separator: "\n")),
+                (.readingStatus, p.readingStatus?.rawValue),
+            ]
             let fields = offered.compactMap { kind, suggestion -> AIMetadataFieldReview? in
                 guard let suggestion else { return nil }
                 let current = Self.metadataValue(kind, details.metadata)
-                let tags = Set(suggestion.split(separator: "\n").map(String.init)).subtracting(current.split(separator: "\n").map(String.init))
-                return .init(kind: kind, current: current, draft: suggestion, selected: current != suggestion,
+                let tags = Set(suggestion.split(separator: "\n").map(String.init)).subtracting(
+                    current.split(separator: "\n").map(String.init))
+                return .init(
+                    kind: kind, current: current, draft: suggestion, selected: current != suggestion,
                     selectedTags: kind == .tags ? tags : [], tagsMode: mode, sourceRefs: p.sourceRefs ?? [])
             }
             var rename: AIMetadataRenameReview?
             if let proposed = p.rename {
                 let entry = try? await references.file(proposed.fileRef)
-                rename = .init(proposal: proposed, draft: proposed.name, selected: entry?.name == proposed.originalName,
-                               currentName: entry?.name ?? proposed.originalName,
-                               unavailable: entry?.name == proposed.originalName ? nil : String(localized: "文件已变化，请重新生成重命名建议。"))
+                rename = .init(
+                    proposal: proposed, draft: proposed.name, selected: entry?.name == proposed.originalName,
+                    currentName: entry?.name ?? proposed.originalName,
+                    unavailable: entry?.name == proposed.originalName ? nil : String(localized: "文件已变化，请重新生成重命名建议。"))
             }
-            body = .metadata(.init(bookRef: p.bookRef, title: details.book?.title ?? String(localized: "小说信息"), fields: fields, rename: rename))
+            body = .metadata(
+                .init(bookRef: p.bookRef, title: details.book?.title ?? String(localized: "小说信息"), fields: fields, rename: rename))
         case .note(let p):
             var value = AINoteReviewValue(draft: p.note, preview: result.notePreview)
             do {
@@ -176,8 +259,7 @@ public enum AIResolvedSource: Sendable, Identifiable {
                         value.selected = false
                     }
                 }
-            } catch is CancellationError { throw CancellationError() }
-            catch {
+            } catch is CancellationError { throw CancellationError() } catch {
                 value.status = .unavailable(AIRequestError.message(error))
                 value.selected = false
             }
@@ -202,12 +284,15 @@ public enum AIResolvedSource: Sendable, Identifiable {
             let sha = try await references.sha(input.bookRef), entry = try await references.file(proposed.fileRef)
             guard !entry.directory, entry.metadata?.sha == sha else { throw AIToolError("permission_denied", field: "rename.fileRef") }
             let source = try await host.fileSnapshot(entry.location)
-            let value = AIMetadataRenameProposal(fileRef: proposed.fileRef, name: proposed.name.trimmingCharacters(in: .whitespacesAndNewlines), originalName: entry.name, source: source)
+            let value = AIMetadataRenameProposal(
+                fileRef: proposed.fileRef, name: proposed.name.trimmingCharacters(in: .whitespacesAndNewlines), originalName: entry.name,
+                source: source)
             _ = try value.filename(stem: value.name)
             rename = value
         }
-        return .init(proposalRef: UUID().uuidString, bookRef: input.bookRef, author: input.author, synopsis: input.synopsis,
-                     tags: input.tags, tagsMode: input.tagsMode, readingStatus: input.readingStatus, sourceRefs: input.sourceRefs, rename: rename)
+        return .init(
+            proposalRef: UUID().uuidString, bookRef: input.bookRef, author: input.author, synopsis: input.synopsis,
+            tags: input.tags, tagsMode: input.tagsMode, readingStatus: input.readingStatus, sourceRefs: input.sourceRefs, rename: rename)
     }
     public func prepare(_ snapshot: AIProposalSnapshot, owner: String) async throws -> AIToolResponse<AIProposalSnapshot> {
         let references = AIReadingReferences(access: host.reading)
@@ -252,11 +337,12 @@ public enum AIResolvedSource: Sendable, Identifiable {
     }
 
     private func noteText(_ proposal: AINoteProposal, reading: String) async throws -> String {
-        let range = if proposal.kind == .bookmark {
-            try await host.reading.paragraph(reading, proposal.startUtf8)
-        } else {
-            try await host.reading.textRange(reading, proposal.startUtf8, proposal.endUtf8)
-        }
+        let range =
+            if proposal.kind == .bookmark {
+                try await host.reading.paragraph(reading, proposal.startUtf8)
+            } else {
+                try await host.reading.textRange(reading, proposal.startUtf8, proposal.endUtf8)
+            }
         return range.text
     }
 
@@ -265,20 +351,30 @@ public enum AIResolvedSource: Sendable, Identifiable {
         for entry in try await history(owner) where entry.message.object["role"] == .string("tool") {
             for part in entry.message.object["content"]?.array ?? [] {
                 let object = part.object
-                guard ["read_text", "search_text", "list_marks", "web_search", "search_cover"].contains(object["toolName"]?.string ?? "") else { continue }
+                guard ["read_text", "search_text", "list_marks", "web_search", "search_cover"].contains(object["toolName"]?.string ?? "")
+                else { continue }
                 let output = object["output"]?.object["value"] ?? object["output"] ?? .null
                 let tool = object["toolName"]?.string ?? "", status = output.object["status"]?.string
                 guard status == "ok" || (tool == "search_text" && status == "partial") else { continue }
-                for source in AIWebSource.committed(in: output, tool: object["toolName"]?.string ?? "") { produced[source.sourceRef] = .web(source) }
+                for source in AIWebSource.committed(in: output, tool: object["toolName"]?.string ?? "") {
+                    produced[source.sourceRef] = .web(source)
+                }
                 let data = output.object["data"] ?? .null
-                let values = [data] + (output.object["sources"]?.array ?? []) + (data.object["sources"]?.array ?? []) + (data.object["hits"]?.array ?? []) + (data.object["items"]?.array ?? [])
+                let values =
+                    [data] + (output.object["sources"]?.array ?? []) + (data.object["sources"]?.array ?? [])
+                    + (data.object["hits"]?.array ?? []) + (data.object["items"]?.array ?? [])
                 for value in values {
                     let source = value.object
                     guard let ref = source["sourceRef"]?.string else { continue }
                     if let book = source["bookRef"]?.string ?? data.object["bookRef"]?.string,
-                       let start = source["range"]?.object["startUtf8"]?.int, let end = source["range"]?.object["endUtf8"]?.int,
-                       (try? AIReadingReferences.parseBookReference(book)) != nil, start >= 0, end > start,
-                       ref == AIReadingTools.ref("source", "\(book):\(start):\(end)") { produced[ref] = .text(bookRef: book, startUtf8: UInt64(start), endUtf8: UInt64(end), title: source["title"]?.string ?? source["chapterTitle"]?.string ?? "") }
+                        let start = source["range"]?.object["startUtf8"]?.int, let end = source["range"]?.object["endUtf8"]?.int,
+                        (try? AIReadingReferences.parseBookReference(book)) != nil, start >= 0, end > start,
+                        ref == AIReadingTools.ref("source", "\(book):\(start):\(end)")
+                    {
+                        produced[ref] = .text(
+                            bookRef: book, startUtf8: UInt64(start), endUtf8: UInt64(end),
+                            title: source["title"]?.string ?? source["chapterTitle"]?.string ?? "")
+                    }
                 }
             }
         }
@@ -298,13 +394,19 @@ public enum AIResolvedSource: Sendable, Identifiable {
                 let output = object["output"]?.object["value"] ?? object["output"] ?? .null
                 guard output.object["status"] == .string("ok"), let bytes = try? JSONEncoder().encode(output) else { continue }
                 if object["toolName"] == .string("generate_image"),
-                   let result = try? JSONDecoder().decode(AINativeResult.self, from: bytes),
-                   result.data.attachments?.contains(where: { $0.attachmentRef == ref }) == true { return .generated }
+                    let result = try? JSONDecoder().decode(AINativeResult.self, from: bytes),
+                    result.data.attachments?.contains(where: { $0.attachmentRef == ref }) == true
+                {
+                    return .generated
+                }
                 if object["toolName"] == .string("search_cover"),
-                   let result = try? JSONDecoder().decode(AIToolResponse<AIFindCoverResult>.self, from: bytes),
-                   let candidate = result.data.candidates.first(where: { $0.attachment.attachmentRef == ref }),
-                   let source = candidate.origin.webSource,
-                   result.data.sources.contains(where: { $0.isValid && $0.sourceRef == source.sourceRef && $0.url == source.url }) { return .web(source) }
+                    let result = try? JSONDecoder().decode(AIToolResponse<AIFindCoverResult>.self, from: bytes),
+                    let candidate = result.data.candidates.first(where: { $0.attachment.attachmentRef == ref }),
+                    let source = candidate.origin.webSource,
+                    result.data.sources.contains(where: { $0.isValid && $0.sourceRef == source.sourceRef && $0.url == source.url })
+                {
+                    return .web(source)
+                }
             }
         }
         return .unknown
@@ -323,60 +425,111 @@ public enum AIResolvedSource: Sendable, Identifiable {
         let bytes = Array(text.text.utf8), needle = Array(quote.utf8)
         var found: [Int] = []
         if needle.count <= bytes.count {
-            for start in 0...(bytes.count - needle.count) where bytes[start] == needle[0] && Array(bytes[start..<start + needle.count]) == needle {
+            for start in 0...(bytes.count - needle.count)
+            where bytes[start] == needle[0] && Array(bytes[start..<start + needle.count]) == needle {
                 found.append(start)
                 if found.count > 1 { break }
             }
         }
         guard found.count == 1, let match = found.first else {
-            throw AIToolError("invalid_argument", field: "quote", message: found.isEmpty
-                ? "The quote was not found near this position. Copy the exact text from read_text."
-                : "The quote appears more than once here. Quote a longer passage.")
+            throw AIToolError(
+                "invalid_argument", field: "quote",
+                message: found.isEmpty
+                    ? "The quote was not found near this position. Copy the exact text from read_text."
+                    : "The quote appears more than once here. Quote a longer passage.")
         }
         let start = text.startUtf8 + UInt64(match)
         return (start, start + UInt64(needle.count))
     }
-    public func definitions(owner: String, providers: AIConnectionService, makeTransport: @escaping @Sendable () -> AITransport) -> [AIAgentTool] {
+    public func definitions(owner: String, providers: AIConnectionService, makeTransport: @escaping @Sendable () -> AITransport)
+        -> [AIAgentTool]
+    {
         let references = AIReadingReferences(access: host.reading)
         let parseCoverPage = host.parseCoverPage
         return [
-            .init(name: "search_cover", description: "Search the web for cover images of a book with the configured search service. Returns candidates and their sources for the reader to review; no cover is applied.", input: AIFindCoverInput.self,
-                enabled: { providers.purposeSelection(.search) != nil }, execute: { input in
+            .init(
+                name: "search_cover",
+                description:
+                    "Search the web for cover images of a book with the configured search service. Returns candidates and their sources for the reader to review; no cover is applied.",
+                input: AIFindCoverInput.self,
+                enabled: { providers.purposeSelection(.search) != nil },
+                execute: { input in
                     let sha = try await references.sha(input.bookRef)
                     let details = try await self.details(sha: sha)
                     let title = details.book?.title ?? input.bookRef
-                    let native = try await AINativeTools(providers: providers, owner: owner, makeTransport: makeTransport).search(.init(query: input.query ?? (title + " " + details.metadata.author + " 小说")))
+                    let native = try await AINativeTools(providers: providers, owner: owner, makeTransport: makeTransport).search(
+                        .init(query: input.query ?? (title + " " + details.metadata.author + " 小说")))
                     let fetcher = await AICoverImageFetcher(availability: providers.availability, parsePage: parseCoverPage)
-                    let request = try await providers.trackNativeRequest(connectionID: native.data.connectionID, cancel: { fetcher.cancel() })
+                    let request = try await providers.trackNativeRequest(
+                        connectionID: native.data.connectionID, cancel: { fetcher.cancel() })
                     do {
-                        let report = try await fetcher.candidates(sources: native.sources, title: title, bookRef: input.bookRef,
+                        let report = try await fetcher.candidates(
+                            sources: native.sources, title: title, bookRef: input.bookRef,
                             save: { try await AIImageStore.shared.save($0, owner: owner) },
                             discard: { await AIImageStore.shared.discardStaged(owner: owner, refs: $0) })
                         await providers.finishNativeRequest(request)
-                        return AIToolResponse(data: AIFindCoverResult(bookRef: input.bookRef, candidates: report.candidates, answer: native.data.answer, sources: native.sources))
+                        return AIToolResponse(
+                            data: AIFindCoverResult(
+                                bookRef: input.bookRef, candidates: report.candidates, answer: native.data.answer, sources: native.sources))
                     } catch {
-                        await providers.finishNativeRequest(request); throw error
+                        await providers.finishNativeRequest(request)
+                        throw error
                     }
                 }),
-            .init(name: "propose_library_organization", description: "Propose folders and placements for user review. scopeRef declares this plan's scope; reading attachments are context, not a file allowlist. No deletion or overwrite. parentRef is an existing folder reference within the plan scope or a temporaryRef from this plan. Only explicit user application executes the reviewed plan.", input: AIOrganizationInput.self,
+            .init(
+                name: "propose_library_organization",
+                description:
+                    "Propose folders and placements for user review. scopeRef declares this plan's scope; reading attachments are context, not a file allowlist. No deletion or overwrite. parentRef is an existing folder reference within the plan scope or a temporaryRef from this plan. Only explicit user application executes the reviewed plan.",
+                input: AIOrganizationInput.self,
                 execute: { input in
-                try await self.prepare(.organization(.init(proposalRef: UUID().uuidString, previewRef: UUID().uuidString, input: input)), owner: owner)
+                    try await self.prepare(
+                        .organization(.init(proposalRef: UUID().uuidString, previewRef: UUID().uuidString, input: input)), owner: owner)
                 }),
-            .init(name: "propose_book_metadata", description: "Propose only the requested metadata fields for user review. Attribute authors only from explicit filename attribution, existing metadata, front matter, body attribution or cited web sources; never infer authorship from characters or style. Extract or compose synopsis and tags as requested. Tag removals, replacements and clears require explicit user request. Never infer reading status; include it only when the user explicitly requested a status change. Omitted fields are unchanged, empty fields clear only by explicit request. Tags merge by default. Optionally propose rename {fileRef,name}: name is a filename stem and the original extension is retained. Only propose renaming to remove obvious author/site/format/completion noise from a filename, or on explicit user request. Do not rewrite, translate or infer the book title from prose. fileRef must belong to bookRef. User confirmation renames that real file without replacement, independently of metadata saving.", input: AIMetadataProposalInput.self, execute: { input in
-                try await self.prepare(.metadata(self.metadataProposal(input)), owner: owner)
-            }),
-            .init(name: "propose_note", description: "Suggest an annotation for the reader to review. Quote the exact original text and give a nearby positionRef; existing notes and conflicts are handled in the app editor and never overwritten.", input: AINoteProposalInput.self, confirmation: { try await references.confirmText([$0.bookRef]) }, executeNote: { input in
-                let (start, end) = try await self.quoteRange(bookRef: input.bookRef, near: input.near, quote: input.quote, references: references)
-                return try await self.prepareNote(.init(proposalRef: UUID().uuidString, bookRef: input.bookRef, kind: .note, startUtf8: start, endUtf8: end, note: input.note, markRef: input.markRef))
-            }),
-            .init(name: "propose_bookmark", description: "Suggest a bookmark at a positionRef for the reader to review. An existing bookmark there is kept.", input: AIBookmarkProposalInput.self, confirmation: { try await references.confirmText([$0.bookRef]) }, executeNote: { input in
-                let offset = try AIPosition.offset(input.at, bookSHA: try references.sha(input.bookRef), field: "at")
-                return try await self.prepareNote(.init(proposalRef: UUID().uuidString, bookRef: input.bookRef, kind: .bookmark, startUtf8: offset, endUtf8: offset, note: ""))
-            }),
-            .init(name: "propose_cover", description: "Propose an image attachment from this session as a cover for user review. For a generated cover, call generate_image first and pass its returned attachmentRef here. Does not apply the cover.", input: AICoverProposalInput.self, execute: { input in
-                let image = try await AIImageStore.shared.attachment(owner: owner, ref: input.attachmentRef)
-                return try await self.prepare(.cover(.init(proposalRef: UUID().uuidString, bookRef: input.bookRef, attachment: image, origin: try await self.imageOrigin(owner: owner, ref: image.id))), owner: owner)
-            })
+            .init(
+                name: "propose_book_metadata",
+                description:
+                    "Propose only the requested metadata fields for user review. Attribute authors only from explicit filename attribution, existing metadata, front matter, body attribution or cited web sources; never infer authorship from characters or style. Extract or compose synopsis and tags as requested. Tag removals, replacements and clears require explicit user request. Never infer reading status; include it only when the user explicitly requested a status change. Omitted fields are unchanged, empty fields clear only by explicit request. Tags merge by default. Optionally propose rename {fileRef,name}: name is a filename stem and the original extension is retained. Only propose renaming to remove obvious author/site/format/completion noise from a filename, or on explicit user request. Do not rewrite, translate or infer the book title from prose. fileRef must belong to bookRef. User confirmation renames that real file without replacement, independently of metadata saving.",
+                input: AIMetadataProposalInput.self,
+                execute: { input in
+                    try await self.prepare(.metadata(self.metadataProposal(input)), owner: owner)
+                }),
+            .init(
+                name: "propose_note",
+                description:
+                    "Suggest an annotation for the reader to review. Quote the exact original text and give a nearby positionRef; existing notes and conflicts are handled in the app editor and never overwritten.",
+                input: AINoteProposalInput.self, confirmation: { try await references.confirmText([$0.bookRef]) },
+                executeNote: { input in
+                    let (start, end) = try await self.quoteRange(
+                        bookRef: input.bookRef, near: input.near, quote: input.quote, references: references)
+                    return try await self.prepareNote(
+                        .init(
+                            proposalRef: UUID().uuidString, bookRef: input.bookRef, kind: .note, startUtf8: start, endUtf8: end,
+                            note: input.note, markRef: input.markRef))
+                }),
+            .init(
+                name: "propose_bookmark",
+                description: "Suggest a bookmark at a positionRef for the reader to review. An existing bookmark there is kept.",
+                input: AIBookmarkProposalInput.self, confirmation: { try await references.confirmText([$0.bookRef]) },
+                executeNote: { input in
+                    let offset = try AIPosition.offset(input.at, bookSHA: try references.sha(input.bookRef), field: "at")
+                    return try await self.prepareNote(
+                        .init(
+                            proposalRef: UUID().uuidString, bookRef: input.bookRef, kind: .bookmark, startUtf8: offset, endUtf8: offset,
+                            note: ""))
+                }),
+            .init(
+                name: "propose_cover",
+                description:
+                    "Propose an image attachment from this session as a cover for user review. For a generated cover, call generate_image first and pass its returned attachmentRef here. Does not apply the cover.",
+                input: AICoverProposalInput.self,
+                execute: { input in
+                    let image = try await AIImageStore.shared.attachment(owner: owner, ref: input.attachmentRef)
+                    return try await self.prepare(
+                        .cover(
+                            .init(
+                                proposalRef: UUID().uuidString, bookRef: input.bookRef, attachment: image,
+                                origin: try await self.imageOrigin(owner: owner, ref: image.id))), owner: owner)
+                }),
         ]
     }
 }

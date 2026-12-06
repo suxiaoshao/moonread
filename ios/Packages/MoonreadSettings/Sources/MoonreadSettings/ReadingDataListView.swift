@@ -1,7 +1,7 @@
+import MoonreadCoreBindings
+import MoonreadData
 import MoonreadDataTypes
 import MoonreadDesign
-import MoonreadData
-import MoonreadCoreBindings
 import SwiftUI
 
 struct ReadingDataListView: View {
@@ -13,22 +13,37 @@ struct ReadingDataListView: View {
     @State private var showingReadingDeletion = false
     private var canDelete: Bool { !model.busy && model.readingDeletion.phase == .idle }
     var body: some View {
-        ThemedGroupedList(sections: [
-            .init(id: "readingData", rows: model.visible.map { item in
-                .init(item.id, action: { detail = item }, actions: canDelete ? [
-                    .init(title: String(localized: "删除", table: "DataManagement"), destructive: true, perform: { model.requestDelete([item.id]) })
-                ] : [], accessibilityID: "reading-data-" + item.id) {
-                    DataManagementRow(item: item, duplicate: model.duplicateNames[item.id])
-                        .accessibilityIdentifier("reading-data-" + item.id)
-                }
-            })
-        ], theme: theme, topInset: 8, selecting: model.selecting, selected: model.selected,
-           selectionChanged: { model.selected = $0 }, refresh: { await model.load() },
-           header: AnyView(listHeader))
+        ThemedGroupedList(
+            sections: [
+                .init(
+                    id: "readingData",
+                    rows: model.visible.map { item in
+                        .init(
+                            item.id, action: { detail = item },
+                            actions: canDelete
+                                ? [
+                                    .init(
+                                        title: String(localized: "删除", table: "DataManagement"), destructive: true,
+                                        perform: { model.requestDelete([item.id]) })
+                                ] : [], accessibilityID: "reading-data-" + item.id
+                        ) {
+                            DataManagementRow(item: item, duplicate: model.duplicateNames[item.id])
+                                .accessibilityIdentifier("reading-data-" + item.id)
+                        }
+                    })
+            ], theme: theme, topInset: 8, selecting: model.selecting, selected: model.selected,
+            selectionChanged: { model.selected = $0 }, refresh: { await model.load() },
+            header: AnyView(listHeader)
+        )
         .underNavigationBar().themedPage()
-        .navigationTitle(model.selecting ? Text("已选 \(model.selected.count) 本", tableName: "DataManagement") : Text("阅读数据", tableName: "DataManagement"))
+        .navigationTitle(
+            model.selecting ? Text("已选 \(model.selected.count) 本", tableName: "DataManagement") : Text("阅读数据", tableName: "DataManagement")
+        )
         .navigationBarTitleDisplayMode(model.selecting ? .inline : .large)
-        .searchable(text: $model.query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text("搜索书名、作者或标签", tableName: "DataManagement"))
+        .searchable(
+            text: $model.query, placement: .navigationBarDrawer(displayMode: .automatic),
+            prompt: Text("搜索书名、作者或标签", tableName: "DataManagement")
+        )
         .searchFocused($searchFocused)
         .searchPresentationToolbarBehavior(.avoidHidingContent)
         .environment(\.editMode, .constant(model.selecting ? .active : .inactive))
@@ -36,19 +51,36 @@ struct ReadingDataListView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Group {
                     if model.selecting {
-                        SystemToolbarButton("结束选择", role: .confirm) { model.selecting = false; model.selected.removeAll() }
+                        SystemToolbarButton("结束选择", role: .confirm) {
+                            model.selecting = false
+                            model.selected.removeAll()
+                        }
                     } else {
-                        Button { searchFocused = false; model.selecting = true; model.selected.removeAll() } label: { Text("选择", tableName: "DataManagement") }
+                        Button {
+                            searchFocused = false
+                            model.selecting = true
+                            model.selected.removeAll()
+                        } label: {
+                            Text("选择", tableName: "DataManagement")
+                        }
                     }
                 }.accessibilityIdentifier("selectReadingData")
             }
             if model.selecting {
                 ToolbarItemGroup(placement: .bottomBar) {
-                    Button { model.toggleVisibleSelection() } label: { Text(model.allVisibleSelected ? "取消全选" : "全选", tableName: "DataManagement") }
-                        .accessibilityIdentifier("selectAllReadingData")
+                    Button {
+                        model.toggleVisibleSelection()
+                    } label: {
+                        Text(model.allVisibleSelected ? "取消全选" : "全选", tableName: "DataManagement")
+                    }
+                    .accessibilityIdentifier("selectAllReadingData")
                     Spacer()
-                    Button(role: .destructive) { model.requestDelete(model.selected) } label: { Text("删除 \(model.selected.count) 本", tableName: "DataManagement").foregroundStyle(Color(uiColor: theme.destructive)) }
-                        .disabled(model.selected.isEmpty || !canDelete).accessibilityIdentifier("deleteSelectedReadingData")
+                    Button(role: .destructive) {
+                        model.requestDelete(model.selected)
+                    } label: {
+                        Text("删除 \(model.selected.count) 本", tableName: "DataManagement").foregroundStyle(Color(uiColor: theme.destructive))
+                    }
+                    .disabled(model.selected.isEmpty || !canDelete).accessibilityIdentifier("deleteSelectedReadingData")
                 }
             }
         }
@@ -63,11 +95,16 @@ struct ReadingDataListView: View {
         .onReceive(NotificationCenter.default.publisher(for: .cloudDataReceived).receive(on: DispatchQueue.main)) { _ in
             if !model.busy { Task { await model.load() } }
         }
-        .onDisappear { model.selecting = false; model.selected.removeAll() }
-        .modifier(ReadingDataDeletionPrompt(model: model) { request in
-            model.startReadingDeletion(request)
-            showingReadingDeletion = model.readingDeletion.phase == .running
-        })
+        .onDisappear {
+            model.selecting = false
+            model.selected.removeAll()
+        }
+        .modifier(
+            ReadingDataDeletionPrompt(model: model) { request in
+                model.startReadingDeletion(request)
+                showingReadingDeletion = model.readingDeletion.phase == .running
+            }
+        )
         .sheet(isPresented: $showingReadingDeletion) {
             ReadingDeletionTaskView(task: model.readingDeletion).presentationSizing(.page)
         }
@@ -100,9 +137,17 @@ struct ReadingDataListView: View {
                         Picker(selection: $model.recent) {
                             Text("最近阅读", tableName: "DataManagement").tag(true)
                             Text("名称", tableName: "DataManagement").tag(false)
-                        } label: { Text("排序", tableName: "DataManagement") }
-                    } label: { Label { Text("排序", tableName: "DataManagement") } icon: { Image(systemName: "arrow.up.arrow.down") } }
-                        .labelStyle(.iconOnly).accessibilityIdentifier("readingDataSort")
+                        } label: {
+                            Text("排序", tableName: "DataManagement")
+                        }
+                    } label: {
+                        Label {
+                            Text("排序", tableName: "DataManagement")
+                        } icon: {
+                            Image(systemName: "arrow.up.arrow.down")
+                        }
+                    }
+                    .labelStyle(.iconOnly).accessibilityIdentifier("readingDataSort")
                 }.padding(.vertical, 8)
             }
             if let error = model.error {
@@ -127,10 +172,22 @@ struct ReadingDataListView: View {
         if !model.loaded {
             ProgressView { Text("正在读取阅读数据…", tableName: "DataManagement") }.frame(maxWidth: .infinity).padding(.vertical, 28)
         } else if model.inventory.items.isEmpty {
-            ContentUnavailableView { Label { Text("暂无阅读数据", tableName: "DataManagement") } icon: { Image(systemName: "books.vertical") } }
-                .accessibilityIdentifier("readingDataEmpty")
+            ContentUnavailableView {
+                Label {
+                    Text("暂无阅读数据", tableName: "DataManagement")
+                } icon: {
+                    Image(systemName: "books.vertical")
+                }
+            }
+            .accessibilityIdentifier("readingDataEmpty")
         } else {
-            ContentUnavailableView { Label { Text("没有匹配的阅读数据", tableName: "DataManagement") } icon: { Image(systemName: "magnifyingglass") } } description: {
+            ContentUnavailableView {
+                Label {
+                    Text("没有匹配的阅读数据", tableName: "DataManagement")
+                } icon: {
+                    Image(systemName: "magnifyingglass")
+                }
+            } description: {
                 Text("试试其他筛选条件或搜索词。", tableName: "DataManagement")
             }.accessibilityIdentifier("readingDataNoMatches")
         }
@@ -142,7 +199,9 @@ struct ReadingDataListView: View {
                 .tag(false).accessibilityIdentifier("readingDataFilterAll")
             Text("不在书架上 \(model.inventory.items.filter { !$0.linked }.count)", tableName: "DataManagement")
                 .tag(true).accessibilityIdentifier("readingDataFilterUnlinked")
-        } label: { Text("阅读数据", tableName: "DataManagement") }
+        } label: {
+            Text("阅读数据", tableName: "DataManagement")
+        }
         .accessibilityIdentifier("readingDataFilter")
     }
 
@@ -165,8 +224,11 @@ private struct DataManagementRow: View {
             parts.append(String(localized: "最后阅读", table: "DataManagement") + " " + date)
         }
         if let percentage = item.percentage {
-            parts.append(String(localized: "读到", table: "DataManagement") + " " + percentage.formatted(.number.precision(.fractionLength(0))) + "%")
-        } else if item.hasPosition { parts.append(String(localized: "只有阅读进度", table: "DataManagement")) }
+            parts.append(
+                String(localized: "读到", table: "DataManagement") + " " + percentage.formatted(.number.precision(.fractionLength(0))) + "%")
+        } else if item.hasPosition {
+            parts.append(String(localized: "只有阅读进度", table: "DataManagement"))
+        }
         if item.hasStatistics { parts.append(String(localized: "有统计", table: "DataManagement")) }
         return parts.joined(separator: " · ")
     }
@@ -177,12 +239,15 @@ private struct DataManagementRow: View {
                     if !item.title.isEmpty { Text(verbatim: item.title) } else { Text("书架上没有这本小说", tableName: "DataManagement") }
                     if let duplicate {
                         Text("同名 \(duplicate.index)/\(duplicate.count)", tableName: "DataManagement")
-                            .font(.caption2).foregroundStyle(Color(uiColor: theme.secondary)).padding(.horizontal, 6).padding(.vertical, 2).background(Color(uiColor: theme.raised), in: .capsule)
+                            .font(.caption2).foregroundStyle(Color(uiColor: theme.secondary)).padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Color(uiColor: theme.raised), in: .capsule)
                     }
                 }
                 Text(verbatim: sourceLabel).font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
                 if !readingLabel.isEmpty { Text(verbatim: readingLabel).font(.caption).foregroundStyle(Color(uiColor: theme.secondary)) }
-                if item.unsupported { Text("需要处理", tableName: "DataManagement").font(.caption).foregroundStyle(Color(uiColor: theme.secondary)) }
+                if item.unsupported {
+                    Text("需要处理", tableName: "DataManagement").font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
+                }
             }
             Spacer(minLength: 0)
         }.frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)

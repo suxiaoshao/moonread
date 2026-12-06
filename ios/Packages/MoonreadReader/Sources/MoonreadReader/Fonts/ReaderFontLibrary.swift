@@ -1,7 +1,7 @@
-import MoonreadData
-import MoonreadCoreBindings
 import CoreText
 import Foundation
+import MoonreadCoreBindings
+import MoonreadData
 import Observation
 import UIKit
 
@@ -21,10 +21,14 @@ public final class ReaderFontLibrary {
     @ObservationIgnored private let register: (URL) throws -> Void
     @ObservationIgnored private let unregister: (URL) throws -> Void
 
-    init(root: URL = URL.applicationSupportDirectory.appendingPathComponent("ReaderFonts", isDirectory: true),
-         register: @escaping (URL) throws -> Void = ReaderFontPlatform.register,
-         unregister: @escaping (URL) throws -> Void = ReaderFontPlatform.unregister) {
-        self.root = root; self.register = register; self.unregister = unregister
+    init(
+        root: URL = URL.applicationSupportDirectory.appendingPathComponent("ReaderFonts", isDirectory: true),
+        register: @escaping (URL) throws -> Void = ReaderFontPlatform.register,
+        unregister: @escaping (URL) throws -> Void = ReaderFontPlatform.unregister
+    ) {
+        self.root = root
+        self.register = register
+        self.unregister = unregister
     }
     private var manifest: URL { root.appendingPathComponent("manifest.json") }
     func loadIfNeeded() {
@@ -40,15 +44,18 @@ public final class ReaderFontLibrary {
             return
         }
         for resource in resources {
-            do { try register(root.appendingPathComponent(resource.relativePath)); available.insert(resource.sha256) }
-            catch { /* Keep its reference and row; the renderer temporarily uses System. */ }
+            do {
+                try register(root.appendingPathComponent(resource.relativePath))
+                available.insert(resource.sha256)
+            } catch { /* Keep its reference and row; the renderer temporarily uses System. */  }
         }
         revision += 1
     }
     func isAvailable(_ font: ImportedReaderFont) -> Bool {
-        available.contains(font.resourceSha256) && resources.contains {
-            $0.sha256 == font.resourceSha256 && $0.faces.contains { $0.postscriptName == font.face }
-        }
+        available.contains(font.resourceSha256)
+            && resources.contains {
+                $0.sha256 == font.resourceSha256 && $0.faces.contains { $0.postscriptName == font.face }
+            }
     }
     public func name(for font: ImportedReaderFont) -> String {
         resources.first { $0.sha256 == font.resourceSha256 }?.faces.first { $0.postscriptName == font.face }?.displayName ?? font.face
@@ -78,10 +85,13 @@ public final class ReaderFontLibrary {
                 try access.checkCancellation()
                 let sha = try probe.rawSha256(filePath: staged.path)
                 let faces = try ReaderFontPlatform.faces(at: staged)
-                do { return try makeReaderFontResource(sha256: sha, extension: ext, sourceName: url.lastPathComponent, faces: faces) }
-                catch { throw ReaderFontFailure.invalidFont }
+                do { return try makeReaderFontResource(sha256: sha, extension: ext, sourceName: url.lastPathComponent, faces: faces) } catch
+                { throw ReaderFontFailure.invalidFont }
             }
-        } onCancel: { access.cancel(); probe.cancel() }
+        } onCancel: {
+            access.cancel()
+            probe.cancel()
+        }
         try Task.checkCancellation()
         if let existing = resources.first(where: { $0.sha256 == resource.sha256 }) {
             if available.contains(existing.sha256) { return existing }
@@ -91,7 +101,11 @@ public final class ReaderFontLibrary {
         // names before registration, so no other resource can be overwritten.
         let next = resources.filter { $0.sha256 != resource.sha256 } + [resource]
         for face in resource.faces {
-            if UIFont(name: face.postscriptName, size: 20) != nil || resources.contains(where: { $0.sha256 != resource.sha256 && $0.faces.contains { $0.postscriptName == face.postscriptName } }) {
+            if UIFont(name: face.postscriptName, size: 20) != nil
+                || resources.contains(where: {
+                    $0.sha256 != resource.sha256 && $0.faces.contains { $0.postscriptName == face.postscriptName }
+                })
+            {
                 throw ReaderFontFailure.nameConflict(face.postscriptName)
             }
         }
@@ -100,8 +114,11 @@ public final class ReaderFontLibrary {
         // A stale/unregisterable copy may be replaced only by the same raw SHA.
         // The source remains untouched; copy completes before process registration.
         let hadFile = FileManager.default.fileExists(atPath: destination.path)
-        if hadFile { _ = try FileManager.default.replaceItemAt(destination, withItemAt: staged) }
-        else { try FileManager.default.moveItem(at: staged, to: destination) }
+        if hadFile {
+            _ = try FileManager.default.replaceItemAt(destination, withItemAt: staged)
+        } else {
+            try FileManager.default.moveItem(at: staged, to: destination)
+        }
         do {
             try register(destination)
             try write(next)
@@ -112,7 +129,9 @@ public final class ReaderFontLibrary {
             if !hadFile { try? FileManager.default.removeItem(at: destination) }
             throw error
         }
-        resources = next; available.insert(resource.sha256); revision += 1
+        resources = next
+        available.insert(resource.sha256)
+        revision += 1
         return resource
     }
 
@@ -131,17 +150,24 @@ public final class ReaderFontLibrary {
         try write(next)
         var unregistered = false
         do {
-            if wasAvailable { try unregister(url); unregistered = true }
+            if wasAvailable {
+                try unregister(url)
+                unregistered = true
+            }
             if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
         } catch {
             do { try write(resources) } catch { manifestReadable = false }
             if unregistered {
-                do { try register(url) }
-                catch { available.remove(resource.sha256); revision += 1 }
+                do { try register(url) } catch {
+                    available.remove(resource.sha256)
+                    revision += 1
+                }
             }
             throw error
         }
-        resources = next; available.remove(resource.sha256); revision += 1
+        resources = next
+        available.remove(resource.sha256)
+        revision += 1
     }
 }
 
@@ -159,10 +185,13 @@ enum ReaderFontFailure: LocalizedError {
 
 private enum ReaderFontPlatform {
     nonisolated static func faces(at url: URL) throws -> [ReaderFontFace] {
-        guard let descriptors = CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor], !descriptors.isEmpty else { throw ReaderFontFailure.invalidFont }
+        guard let descriptors = CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor], !descriptors.isEmpty else {
+            throw ReaderFontFailure.invalidFont
+        }
         return try descriptors.map {
             guard let name = CTFontDescriptorCopyAttribute($0, kCTFontNameAttribute) as? String else { throw ReaderFontFailure.invalidFont }
-            return ReaderFontFace(postscriptName: name, displayName: CTFontDescriptorCopyAttribute($0, kCTFontDisplayNameAttribute) as? String ?? name)
+            return ReaderFontFace(
+                postscriptName: name, displayName: CTFontDescriptorCopyAttribute($0, kCTFontDisplayNameAttribute) as? String ?? name)
         }
     }
     nonisolated static func register(_ url: URL) throws {
@@ -176,7 +205,10 @@ private enum ReaderFontPlatform {
                 let font = CTFontCreateWithName(face.postscriptName as CFString, 20, nil)
                 guard CTFontCopyPostScriptName(font) as String == face.postscriptName else { throw ReaderFontFailure.invalidFont }
             }
-        } catch { try? unregister(url); throw error }
+        } catch {
+            try? unregister(url)
+            throw error
+        }
     }
     nonisolated static func unregister(_ url: URL) throws {
         var error: Unmanaged<CFError>?
