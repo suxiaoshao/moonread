@@ -98,7 +98,7 @@ public struct AIModelPickerButton: View {
                     .navigationTitle("模型与思考强度").navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         if !completePicker {
-                            ToolbarItem(placement: .cancellationAction) {
+                            ToolbarItem(placement: .confirmationAction) {
                                 SystemToolbarButton("关闭", role: .close) { panel = false }
                                     .accessibilityIdentifier("closeAIModelPanel")
                             }
@@ -342,7 +342,7 @@ private struct AIModelPickerContent: View {
             .navigationTitle(destination.purpose?.title ?? String(localized: "选择模型")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if isRoot {
-                    ToolbarItem(placement: .cancellationAction) {
+                    ToolbarItem(placement: .confirmationAction) {
                         SystemToolbarButton("关闭", role: .close, action: close).accessibilityIdentifier("cancelAIModelPicker")
                     }
                 }

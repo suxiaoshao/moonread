@@ -51,7 +51,7 @@ struct ReaderAnnotationDetails: View {
             .navigationTitle(title(for: marks))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .confirmationAction) {
                     SystemToolbarButton("关闭", role: .close, action: close)
                 }
             }

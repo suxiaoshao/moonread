@@ -76,9 +76,12 @@ public struct AIConversationList: View {
                             Button("重试") { Task { await reload() } }.buttonStyle(ThemedProminentButtonStyle())
                         }.accessibilityIdentifier("aiConversationLoadError")
                     } else if loaded {
-                        VStack(spacing: LayoutTokens.control) {
-                            MoonView(size: 56)
-                            Text("还没有对话").foregroundStyle(Color(uiColor: theme.secondary))
+                        ContentUnavailableView {
+                            Label {
+                                Text("还没有对话").foregroundStyle(Color(uiColor: theme.ink))
+                            } icon: {
+                                MoonView(size: 64).accessibilityHidden(true)
+                            }
                         }.allowsHitTesting(false)
                     } else {
                         LoadingActivity(fullPage: true, waitingLabel: "正在读取对话")

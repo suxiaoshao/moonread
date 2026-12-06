@@ -96,7 +96,7 @@ public struct AIReadingObjectPicker: View {
                 }
             }.themedPage().navigationTitle(title).navigationBarTitleDisplayMode(.inline)
                 .searchable(text: $query, prompt: "搜索小说")
-                .toolbar { ToolbarItem(placement: .cancellationAction) { SystemToolbarButton("关闭", role: .close) { dismiss() } } }
+                .toolbar { ToolbarItem(placement: .confirmationAction) { SystemToolbarButton("关闭", role: .close) { dismiss() } } }
                 .task { await load() }
         }
     }

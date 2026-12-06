@@ -60,7 +60,7 @@ public struct AIBookListCard: View {
         }
         .task(id: readingInputRevision()) { _ = try? await refresh() }
         .alert("暂时无法打开这本书", isPresented: $openFailed) {
-            Button("好", role: .cancel) {}
+            Button("知道了", role: .cancel) {}
         }
     }
 
