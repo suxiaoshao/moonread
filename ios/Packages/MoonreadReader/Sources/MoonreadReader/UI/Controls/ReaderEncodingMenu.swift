@@ -41,17 +41,19 @@ public struct ReaderEncodingMenu: View {
     var value: String? = nil
     var symbol: String? = nil
     var isRestarting = false
+    var fillsToolCell = false
     let select: (String?) -> Void
     @State private var pendingEncoding: String?
     @Environment(\.theme) private var theme
     public init(
         title: LocalizedStringKey = "更换编码", value: String? = nil, symbol: String? = nil,
-        isRestarting: Bool = false, select: @escaping (String?) -> Void
+        isRestarting: Bool = false, fillsToolCell: Bool = false, select: @escaping (String?) -> Void
     ) {
         self.title = title
         self.value = value
         self.symbol = symbol
         self.isRestarting = isRestarting
+        self.fillsToolCell = fillsToolCell
         self.select = select
     }
 
@@ -90,7 +92,12 @@ public struct ReaderEncodingMenu: View {
                         }.foregroundStyle(Color(uiColor: theme.accent))
                     }
                 }
-            }.contentShape(.rect)
+            }
+            .frame(
+                maxWidth: fillsToolCell ? .infinity : nil, minHeight: fillsToolCell ? 56 : nil,
+                maxHeight: fillsToolCell ? .infinity : nil
+            )
+            .contentShape(.rect)
         }
         .menuOrder(.fixed)
         .disabled(isRestarting)

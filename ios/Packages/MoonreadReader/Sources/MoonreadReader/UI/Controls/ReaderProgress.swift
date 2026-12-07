@@ -7,6 +7,7 @@ struct ReaderProgressControls: View {
     @Bindable var session: ReaderSession
     let navigateTo: (UInt64) -> Void
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var percentage = 0.0
     @State private var input = ""
     @State private var preview: ReadingLocation?
@@ -21,65 +22,8 @@ struct ReaderProgressControls: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text(
-                    scrubbing
-                        ? (preview?.chapter?.title ?? session.chapter?.title ?? "") : (session.chapter?.title ?? session.book?.title ?? "")
-                )
-                .lineLimit(1).foregroundStyle(Color(uiColor: theme.ink))
-                Spacer(minLength: 12)
-                if locating { LoadingActivity(size: 22, waitingLabel: "正在定位") }
-                if !session.incomplete {
-                    if isEditing {
-                        TextField("百分比", text: $input).keyboardType(.decimalPad)
-                            .multilineTextAlignment(.trailing).frame(width: 64)
-                            .focused($editingPercentage).keyboardInputRegion()
-                            .accessibilityIdentifier("readingPercentageInput")
-                            .submitLabel(.go).onSubmit(enterPercentage)
-                            .onAppear { editingPercentage = true }
-                        Button("前往", systemImage: "arrow.right", action: enterPercentage)
-                            .labelStyle(.iconOnly).frame(width: 44, height: 44)
-                            .keyboardInputRegion()
-                            .accessibilityIdentifier("confirmReadingPercentage")
-                    } else {
-                        Button {
-                            input = String(format: "%.1f", percentage)
-                            isEditing = true
-                        } label: {
-                            // A quiet capsule marks the value as editable inside a 44pt target.
-                            Text(percentage / 100, format: .percent.precision(.fractionLength(1)))
-                                .monospacedDigit()
-                                .padding(.horizontal, LayoutTokens.compact).padding(.vertical, 4)
-                                .background(Color(uiColor: theme.input), in: .capsule)
-                                .frame(minHeight: LayoutTokens.hit).contentShape(Rectangle())
-                        }.buttonStyle(.plain).foregroundStyle(Color(uiColor: theme.ink))
-                            .keyboardInputRegion().accessibilityIdentifier("editReadingPercentage")
-                    }
-                }
-            }.font(.subheadline)
-            HStack(spacing: 12) {
-                Button {
-                    if let previous { jump(previous.startUtf8) }
-                } label: {
-                    Text("上一章").frame(minWidth: 44, minHeight: 44).contentShape(.rect)
-                }.disabled(previous == nil).accessibilityIdentifier("previousChapter")
-                if !session.incomplete {
-                    Slider(
-                        value: $percentage, in: 0...100,
-                        onEditingChanged: { editing in
-                            scrubbing = editing
-                            if !editing { navigate(percentage: percentage) }
-                        }
-                    ) { Text("阅读进度") }.accessibilityIdentifier("readingPositionSlider")
-                } else {
-                    Spacer()
-                }
-                Button {
-                    if let next { jump(next.startUtf8) }
-                } label: {
-                    Text("下一章").frame(minWidth: 44, minHeight: 44).contentShape(.rect)
-                }.disabled(next == nil).accessibilityIdentifier("nextChapter")
-            }.font(.caption)
+            progressHeading
+            chapterNavigation
             if let error { Text(error).font(.caption).foregroundStyle(Color(uiColor: theme.destructive)) }
         }
         .padding(.horizontal, LayoutTokens.page).padding(.top, LayoutTokens.content)
@@ -109,6 +53,125 @@ struct ReaderProgressControls: View {
                 if !Task.isCancelled { preview = target }
             } catch is CancellationError {} catch { if !Task.isCancelled { self.error = ReaderMessages.error(error) } }
         }
+    }
+
+    @ViewBuilder private var progressHeading: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    chapterTitle.fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 0)
+                    percentageControls
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    chapterTitle
+                    percentageControls
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .font(.subheadline)
+        } else {
+            HStack(spacing: 12) {
+                chapterTitle
+                Spacer(minLength: 0)
+                percentageControls
+            }
+            .font(.subheadline)
+        }
+    }
+
+    private var chapterTitle: some View {
+        Text(
+            scrubbing
+                ? (preview?.chapter?.title ?? session.chapter?.title ?? "") : (session.chapter?.title ?? session.book?.title ?? "")
+        )
+        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+        .foregroundStyle(Color(uiColor: theme.ink))
+        .accessibilityIdentifier("readingChapterTitle")
+    }
+
+    @ViewBuilder private var percentageControls: some View {
+        if locating || !session.incomplete {
+            HStack(spacing: 4) {
+                if locating { LoadingActivity(size: 22, waitingLabel: "正在定位") }
+                if !session.incomplete {
+                    if isEditing {
+                        TextField("百分比", text: $input).keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing).frame(width: 64)
+                            .focused($editingPercentage).keyboardInputRegion()
+                            .accessibilityIdentifier("readingPercentageInput")
+                            .submitLabel(.go).onSubmit(enterPercentage)
+                            .onAppear { editingPercentage = true }
+                        Button("前往", systemImage: "arrow.right", action: enterPercentage)
+                            .labelStyle(.iconOnly).frame(width: 44, height: 44)
+                            .contentShape(.rect).keyboardInputRegion()
+                            .accessibilityIdentifier("confirmReadingPercentage")
+                    } else {
+                        Button {
+                            input = String(format: "%.1f", percentage)
+                            isEditing = true
+                        } label: {
+                            Text(percentage / 100, format: .percent.precision(.fractionLength(1)))
+                                .monospacedDigit()
+                                .padding(.horizontal, LayoutTokens.compact).padding(.vertical, 4)
+                                .background(Color(uiColor: theme.input), in: .capsule)
+                                .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit, alignment: .trailing)
+                                .contentShape(.rect)
+                        }.buttonStyle(.plain).foregroundStyle(Color(uiColor: theme.ink))
+                            .keyboardInputRegion().accessibilityIdentifier("editReadingPercentage")
+                    }
+                }
+            }
+            .fixedSize(horizontal: true, vertical: false)
+        }
+    }
+
+    @ViewBuilder private var chapterNavigation: some View {
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(spacing: 4) {
+                    if !session.incomplete { progressSlider }
+                    HStack(spacing: 12) {
+                        previousChapter
+                        Spacer(minLength: 0)
+                        nextChapter
+                    }
+                }
+            } else {
+                HStack(spacing: 12) {
+                    previousChapter
+                    if session.incomplete { Spacer() } else { progressSlider }
+                    nextChapter
+                }
+            }
+        }
+        .font(.caption)
+    }
+
+    private var progressSlider: some View {
+        Slider(
+            value: $percentage, in: 0...100,
+            onEditingChanged: { editing in
+                scrubbing = editing
+                if !editing { navigate(percentage: percentage) }
+            }
+        ) { Text("阅读进度") }.accessibilityIdentifier("readingPositionSlider")
+    }
+
+    private var previousChapter: some View {
+        Button {
+            if let previous { jump(previous.startUtf8) }
+        } label: {
+            Text("上一章").frame(minWidth: 44, minHeight: 44, alignment: .leading).contentShape(.rect)
+        }.disabled(previous == nil).accessibilityIdentifier("previousChapter")
+    }
+
+    private var nextChapter: some View {
+        Button {
+            if let next { jump(next.startUtf8) }
+        } label: {
+            Text("下一章").frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(.rect)
+        }.disabled(next == nil).accessibilityIdentifier("nextChapter")
     }
 
     private func enterPercentage() {

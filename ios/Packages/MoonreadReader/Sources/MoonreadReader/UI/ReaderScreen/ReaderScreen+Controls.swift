@@ -42,34 +42,33 @@ extension ReaderPage {
             }, stay: { readerSession.stayAtLocalPosition() })
     }
 
-    func bottomControls(_ snapshot: ReaderRenderSnapshot, height: CGFloat) -> some View {
+    func bottomControls(_ snapshot: ReaderRenderSnapshot) -> some View {
         let context = snapshot.context
-        return HStack(spacing: 0) {
-            toolButton("目录", symbol: "list.bullet", id: "showChapters", height: height) {
+        return ReaderToolRow {
+            toolButton("目录", symbol: "list.bullet", id: "showChapters") {
                 sendTool(.open(.library(.listing(.chapters))), from: context)
             }
-            toolButton("搜索", symbol: "magnifyingglass", id: "showSearch", height: height) { sendTool(.openSearch, from: context) }
-            toolButton("设置", symbol: "textformat.size", id: "readingSettings", height: height, selected: snapshot.compact == .settings) {
+            toolButton("搜索", symbol: "magnifyingglass", id: "showSearch") { sendTool(.openSearch, from: context) }
+            toolButton("设置", symbol: "textformat.size", id: "readingSettings", selected: snapshot.compact == .settings) {
                 sendTool(.quick(.settings), from: context)
             }
-            toolButton("更多", symbol: "ellipsis", id: "readerMore", height: height, selected: snapshot.compact == .more) {
+            toolButton("更多", symbol: "ellipsis", id: "readerMore", selected: snapshot.compact == .more) {
                 sendTool(.quick(.more), from: context)
             }
         }
         .labelStyle(ReaderToolLabelStyle())
         .buttonStyle(.plain)
-        .padding(.horizontal, 24)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("readerBottomControls")
     }
 
     private func toolButton(
-        _ title: LocalizedStringKey, symbol: String, id: String, height: CGFloat, selected: Bool = false, action: @escaping () -> Void
+        _ title: LocalizedStringKey, symbol: String, id: String, selected: Bool = false, action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             Label(title, systemImage: symbol)
                 .foregroundStyle(Color(uiColor: selected ? theme.accent : theme.ink))
-                .frame(maxWidth: .infinity).frame(height: height).contentShape(.rect)
+                .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity).contentShape(.rect)
         }.accessibilityIdentifier(id).accessibilityAddTraits(selected ? .isSelected : [])
     }
 

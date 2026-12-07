@@ -38,16 +38,16 @@ struct ReaderMoreContent: View {
                         }
                     }
                 }
+                .padding(.horizontal, LayoutTokens.page)
             } else {
                 VStack(spacing: 8) {
-                    HStack(spacing: 0) {
+                    ReaderToolRow {
                         ForEach(Array(moreActions.prefix(4))) { action in actionCell(action) }
                     }
-                    HStack(spacing: 0) {
+                    ReaderToolRow {
                         actionCell(.automatic)
                         if session.encodingLabel != nil {
-                            moreEncodingMenu.labelStyle(ReaderToolLabelStyle(titleLineLimit: 2))
-                                .frame(maxWidth: .infinity, minHeight: 56)
+                            moreEncodingMenu.labelStyle(ReaderToolLabelStyle())
                         } else {
                             emptyCell
                         }
@@ -57,15 +57,15 @@ struct ReaderMoreContent: View {
                 }
             }
         }
-        .padding(.horizontal, 24).padding(.top, LayoutTokens.content)
+        .padding(.top, LayoutTokens.content)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("readerMorePanel")
     }
 
     private func actionCell(_ action: MoreAction) -> some View {
         moreButton(action) { label in
-            label.labelStyle(ReaderToolLabelStyle(titleLineLimit: 2))
-                .frame(maxWidth: .infinity, minHeight: 56)
+            label.labelStyle(ReaderToolLabelStyle())
+                .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity)
         }
     }
     private var emptyCell: some View {
@@ -74,9 +74,12 @@ struct ReaderMoreContent: View {
     }
 
     private var moreEncodingMenu: some View {
-        ReaderEncodingMenu(title: "更换编码", symbol: "character.bubble", isRestarting: session.restartingEncoding, select: changeEncoding)
-            .foregroundStyle(Color(uiColor: theme.ink))
-            .accessibilityIdentifier("moreTextEncoding")
+        ReaderEncodingMenu(
+            title: "更换编码", symbol: "character.bubble", isRestarting: session.restartingEncoding,
+            fillsToolCell: !dynamicTypeSize.isAccessibilitySize, select: changeEncoding
+        )
+        .foregroundStyle(Color(uiColor: theme.ink))
+        .accessibilityIdentifier("moreTextEncoding")
     }
 
     private enum MoreAction: String, Identifiable {

@@ -17,8 +17,7 @@ struct ReaderToolSheet: UIViewRepresentable {
         let showsBrowseTools: Bool
         let content: (Bool) -> AnyView
         let footer: (Bool) -> AnyView
-        let footerHeight: (Bool) -> CGFloat
-        let browseToolsExtraHeight: CGFloat
+        let emptyFooterHeight: CGFloat
         let details: (Details) -> AnyView
         let listening: Listening?
         let background: UIColor
@@ -219,7 +218,7 @@ struct ReaderToolSheet: UIViewRepresentable {
             let footer = embed(footerHost, in: view, allowsSafeArea: false)
             let details = embed(detailsHost, in: view, allowsSafeArea: true)
             let contentHeight = content.heightAnchor.constraint(equalToConstant: 0)
-            let footerHeight = footer.heightAnchor.constraint(equalToConstant: configuration.footerHeight(false))
+            let footerHeight = footer.heightAnchor.constraint(equalToConstant: configuration.emptyFooterHeight)
             let viewportTop = viewport.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
             let playbackHeight = viewport.heightAnchor.constraint(equalToConstant: 0)
             playbackHeight.priority = .defaultHigh
@@ -459,23 +458,28 @@ struct ReaderToolSheet: UIViewRepresentable {
             let size = CGSize(width: width, height: .greatestFiniteMagnitude)
             let top = ceil(contentHost.sizeThatFits(in: size).height)
             contentHeight?.constant = top
-            let footer = configuration.footerHeight(keepsStart)
+            let footer = ceil(footerHost.sizeThatFits(in: size).height)
             footerHeight?.constant = footer
             let previous = detents.compactHeight
             let target: CGFloat
             if keepsStart {
                 if startHeight == nil {
                     let playback = UIHostingController(rootView: configuration.content(false))
-                    startHeight = max(60, ceil(playback.sizeThatFits(in: size).height) + configuration.footerHeight(false))
+                    let playbackFooter = UIHostingController(rootView: configuration.footer(false))
+                    startHeight = max(
+                        60, ceil(playback.sizeThatFits(in: size).height) + ceil(playbackFooter.sizeThatFits(in: size).height))
                 }
                 target = startHeight ?? previous
             } else {
-                target = max(60, top + configuration.footerHeight(false))
+                target = max(60, top + footer)
             }
             if case .browse = configuration.mode {
-                let extra = configuration.browseToolsExtraHeight
-                detents.compactHeight = configuration.showsBrowseTools ? max(60, target - extra) : target
-                detents.browseToolsHeight = detents.compactHeight + extra
+                let toolsFooter =
+                    configuration.showsBrowseTools
+                    ? footer
+                    : ceil(UIHostingController(rootView: configuration.footer(true)).sizeThatFits(in: size).height)
+                detents.compactHeight = max(60, top + configuration.emptyFooterHeight)
+                detents.browseToolsHeight = max(detents.compactHeight, top + toolsFooter)
             } else if !configuration.expanded || widthChanged || compactPageChanged || start != nil {
                 detents.compactHeight = target
             }

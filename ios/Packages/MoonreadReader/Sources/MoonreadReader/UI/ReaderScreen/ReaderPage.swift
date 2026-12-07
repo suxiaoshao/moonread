@@ -24,7 +24,6 @@ public struct ReaderPage: View {
     private var isWide: Bool { horizontalSizeClass == .regular }
     @State private var controlsTipHeight: CGFloat = 0
     @State private var dockHeight: CGFloat = 220
-    @ScaledMetric(relativeTo: .body) private var scaledToolRowHeight: CGFloat = 56
     @State private var settingsPreview = ReadingPreviewSource.sample
     @State private var readerWidth: CGFloat = 390
     @State private var localHeaderTop: CGFloat = 0
@@ -792,8 +791,6 @@ public struct ReaderPage: View {
         let showsFooterTools =
             session.book != nil
             && (snapshot.controls || browseTools || snapshot.compact == .automatic || (snapshot.compact == .listening && !showsPlayback))
-        let toolRowHeight = max(56, scaledToolRowHeight)
-        let extraFooterHeight = toolRowHeight + LayoutTokens.compact
         let mode: ReaderToolDetents.Mode =
             switch snapshot.taskID {
             case "ai": .resizableTask
@@ -838,7 +835,8 @@ public struct ReaderPage: View {
             footer: { keepsStartControls in
                 let footer = VStack(spacing: 0) {
                     if showsFooterTools || (keepsStartControls && session.book != nil) {
-                        bottomControls(snapshot, height: toolRowHeight).padding(.top, LayoutTokens.compact)
+                        ThemedDivider().padding(.horizontal, LayoutTokens.page).accessibilityHidden(true)
+                        bottomControls(snapshot).padding(.top, LayoutTokens.compact)
                     }
                 }
                 .padding(.bottom, LayoutTokens.compact)
@@ -846,10 +844,7 @@ public struct ReaderPage: View {
                 .transaction { $0.animation = nil }
                 return AnyView(toolEnvironment(footer))
             },
-            footerHeight: { keepsStartControls in
-                LayoutTokens.compact + (showsFooterTools || (keepsStartControls && session.book != nil) ? extraFooterHeight : 0)
-            },
-            browseToolsExtraHeight: session.book == nil ? 0 : extraFooterHeight,
+            emptyFooterHeight: LayoutTokens.compact,
             details: { presentation in
                 let content = toolDetails(
                     snapshot, presentation: presentation, locatingInChapters: locating && presentsChapters
