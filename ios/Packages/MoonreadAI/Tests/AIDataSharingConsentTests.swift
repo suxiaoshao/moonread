@@ -30,6 +30,7 @@ final class AIDataSharingConsentAIDataSharingConsentTests: AIDataSharingConsentF
     // S078: 首次共享批准前不得发送，批准同一 scope 才允许且可恢复授权；一条真实业务 preflight。
     func testFirstSharingBlocksUntilApprovalAndSameScopeReloadDoesNotAsk() async throws {
         let (consent, connection, defaults) = fixture()
+        XCTAssertFalse(consent.hasGrant(for: connection.id))
         var sent = 0
         let task = Task {
             try await consent.authorize(
@@ -42,6 +43,7 @@ final class AIDataSharingConsentAIDataSharingConsentTests: AIDataSharingConsentF
         XCTAssertEqual(consent.requests.first?.destination.host, "example.com")
         consent.answer(try XCTUnwrap(consent.requests.first?.id), approved: true)
         try await task.value
+        XCTAssertTrue(consent.hasGrant(for: connection.id))
         try await consent.authorize(connection, owner: "chat", purpose: "chat", scopes: [.conversation]) { connection }
         XCTAssertTrue(consent.requests.isEmpty)
         XCTAssertTrue(
@@ -60,9 +62,11 @@ final class AIDataSharingConsentAIDataSharingConsentTests: AIDataSharingConsentF
         let original = try JSONSerialization.data(withJSONObject: [future, known, false])
         defaults.set(original, forKey: key)
         let restored = AIDataSharingConsent(defaults: defaults)
+        XCTAssertTrue(restored.hasGrant(for: connection.id))
         XCTAssertTrue(restored.permits(connection, scopes: [.conversation]))
         XCTAssertEqual(defaults.data(forKey: key), original)
         restored.revoke(connection.id)
+        XCTAssertFalse(restored.hasGrant(for: connection.id))
         XCTAssertFalse(restored.permits(connection, scopes: [.conversation]))
         let saved = try XCTUnwrap(
             JSONSerialization.jsonObject(with: XCTUnwrap(defaults.data(forKey: key))) as? [Any])
