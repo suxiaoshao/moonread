@@ -24,6 +24,11 @@ public struct ReaderPage: View {
     private var isWide: Bool { horizontalSizeClass == .regular }
     @State private var controlsTipHeight: CGFloat = 0
     @State private var dockHeight: CGFloat = 220
+    #if DEBUG
+        @State private var compactPrototypeVisible = false
+        @State private var compactPrototypeLegacyToken: UUID?
+        private static let compactPrototypeEnabled = ProcessInfo.processInfo.arguments.contains("--reader-compact-sheet-prototype")
+    #endif
     @ScaledMetric(relativeTo: .body) private var scaledToolRowHeight: CGFloat = 56
     @State private var settingsPreview = ReadingPreviewSource.sample
     @State private var readerWidth: CGFloat = 390
@@ -70,6 +75,7 @@ public struct ReaderPage: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.locale) private var locale
     @Environment(\.moonreadReduceMotion) var reduceMotion
     @Environment(\.theme) var theme
 
@@ -307,13 +313,28 @@ public struct ReaderPage: View {
             .sheet(
                 isPresented: Binding(
                     get: {
-                        rootPresentation == .dock
+                        showsSwiftUIToolSheet
                     },
                     set: { shown in
                         guard !shown, !navigationPresentation.isSuspended, !nativeHost.dismissing, let token else { return }
                         sendTool(.nativeClose(token))
                     }), onDismiss: { presentationDismissed(token) }
             ) { readerSheet }
+            .background {
+                #if DEBUG
+                    if Self.compactPrototypeEnabled {
+                        ReaderCompactSheetPrototype(
+                            configuration: compactPrototypeConfiguration,
+                            visibilityChanged: { compactPrototypeVisible = $0 },
+                            dismissed: { token, interactive in
+                                if interactive { sendTool(.nativeClose(token)) }
+                                if nativeHost.dismissing { presentationDismissed(token) }
+                            }
+                        )
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                #endif
+            }
             .overlay(alignment: .top) {
                 if !session.isLeaving, session.selectionStart != nil {
                     HStack {
@@ -758,6 +779,57 @@ public struct ReaderPage: View {
         return render.target
     }
     private var rootPresentation: ReaderPresentationTarget { nativeHost.showing }
+    private var showsSwiftUIToolSheet: Bool {
+        #if DEBUG
+            if Self.compactPrototypeEnabled {
+                return rootPresentation == .dock && !compactPrototypeVisible && compactPrototypeConfiguration == nil
+            }
+        #endif
+        return rootPresentation == .dock
+    }
+
+    #if DEBUG
+        private func supportsCompactPrototype(_ snapshot: ReaderRenderSnapshot) -> Bool {
+            snapshot.taskID == nil && !snapshot.canExpand && [.progress, .more, .settings, .none].contains(snapshot.compact)
+        }
+
+        private var compactPrototypeConfiguration: ReaderCompactSheetPrototype.Configuration? {
+            let snapshot = rendered
+            guard rootPresentation == .dock, let token = nativeHost.token, compactPrototypeLegacyToken != token.id,
+                supportsCompactPrototype(snapshot)
+            else { return nil }
+            let toolRowHeight = max(56, scaledToolRowHeight)
+            let showsFooter = session.book != nil && snapshot.controls
+            let footerHeight = LayoutTokens.compact + (showsFooter ? toolRowHeight + LayoutTokens.compact : 0)
+            let input = nativeHost.input(for: render.context)
+            let content = VStack(spacing: 0) {
+                compactDockContent(snapshot, listeningTransition: nil, keepsStartControls: false)
+                if showsFooter, session.incomplete {
+                    importStatus.padding(.horizontal, 24).padding(.top, LayoutTokens.compact).padding(.bottom, 18)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .fixedSize(horizontal: false, vertical: true)
+            .themeScope(theme).dynamicTypeSize(dynamicTypeSize)
+            .environment(\.locale, locale)
+            .environment(\.moonreadReduceMotion, reduceMotion)
+            let footer = VStack(spacing: 0) {
+                if showsFooter {
+                    bottomControls(snapshot, height: toolRowHeight).padding(.top, LayoutTokens.compact)
+                }
+            }
+            .padding(.bottom, LayoutTokens.compact)
+            .frame(maxWidth: .infinity)
+            .themeScope(theme).dynamicTypeSize(dynamicTypeSize)
+            .environment(\.locale, locale)
+            .transaction { $0.animation = nil }
+            return .init(
+                token: token, scope: toolSession.nativeToolScope(for: snapshot.context),
+                content: AnyView(content), footer: AnyView(footer), footerHeight: footerHeight,
+                background: theme.surface, scheme: theme.scheme == .dark ? .dark : .light,
+                inputEnabled: input.enabled, confirmed: { sendTool(.nativeConfirmed($0)) })
+        }
+    #endif
     private var sourceNavigation: ReaderSourceNavigation {
         host.source(openingRequest?.id ?? session.opening.request?.id)
     }
@@ -818,14 +890,7 @@ public struct ReaderPage: View {
             }
         ) { keepsStartControls in
             VStack(spacing: 0) {
-                ReaderCompactLayout(selection: snapshot.compact) {
-                    bottomDock(snapshot, listeningTransition: currentListeningTransition(), keepsStartControls: keepsStartControls)
-                        .transaction { $0.animation = nil }
-                        .layoutValue(key: ReaderCompactIdentity.self, value: snapshot.compact)
-                        .id(snapshot.compact)
-                        .transition(MotionTokens.accessoryContent(reduced: reduceMotion))
-                }
-                .animation(MotionTokens.accessoryResize(reduced: reduceMotion), value: snapshot.compact)
+                compactDockContent(snapshot, listeningTransition: currentListeningTransition(), keepsStartControls: keepsStartControls)
                 if (showsFooterTools || keepsStartControls), session.incomplete {
                     importStatus.padding(.horizontal, 24).padding(.top, LayoutTokens.compact).padding(.bottom, 18)
                 }
@@ -1080,6 +1145,19 @@ public struct ReaderPage: View {
         }
     }
 
+    private func compactDockContent(
+        _ snapshot: ReaderRenderSnapshot, listeningTransition: ReaderListeningPanelTransition?, keepsStartControls: Bool
+    ) -> some View {
+        ReaderCompactLayout(selection: snapshot.compact) {
+            bottomDock(snapshot, listeningTransition: listeningTransition, keepsStartControls: keepsStartControls)
+                .transaction { $0.animation = nil }
+                .layoutValue(key: ReaderCompactIdentity.self, value: snapshot.compact)
+                .id(snapshot.compact)
+                .transition(MotionTokens.accessoryContent(reduced: reduceMotion))
+        }
+        .animation(MotionTokens.accessoryResize(reduced: reduceMotion), value: snapshot.compact)
+    }
+
     @ViewBuilder private func listeningPositionActions(_ snapshot: ReaderRenderSnapshot, transition: ReaderListeningPanelTransition?)
         -> some View
     {
@@ -1146,6 +1224,13 @@ public struct ReaderPage: View {
             nativeHost.update(
                 toolTarget == .dock ? render : nil,
                 cause: leaving ? .leaveReader : page ? .replaceContainer : .toolClosed, force: leaving)
+            #if DEBUG
+                if Self.compactPrototypeEnabled, let token = nativeHost.token,
+                    let snapshot = nativeHost.node, !supportsCompactPrototype(snapshot)
+                {
+                    compactPrototypeLegacyToken = token.id
+                }
+            #endif
             ReaderSceneDiagnostics.record(
                 "presentation.project", enabled: session.launchEnvironment.readerEvents, opening: opening,
                 fields: [
