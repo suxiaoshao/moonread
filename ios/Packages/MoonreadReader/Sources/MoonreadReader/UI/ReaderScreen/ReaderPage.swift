@@ -620,7 +620,7 @@ public struct ReaderPage: View {
     }
 
     private var detailsTarget: ReaderDetailsTarget {
-        if case .details(let target) = render.visit?.route { return target }
+        if case .details(let target, _) = render.visit?.route { return target }
         return bookDetailsTarget
     }
 
@@ -951,7 +951,7 @@ public struct ReaderPage: View {
     func openBookDetails(from context: ReaderActionContext? = nil) {
         guard context.map(toolSession.accepts) != false else { return }
         session.activity.update(visibility: .init(body: false), preview: session.browseOrigin != nil)
-        sendTool(.open(.details(bookDetailsTarget)), from: context)
+        sendTool(.openDetails(bookDetailsTarget), from: context)
     }
 
     func openFullSettings(from context: ReaderActionContext) {
