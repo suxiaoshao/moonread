@@ -224,9 +224,11 @@ struct MetadataImportView: View {
                     Text("\(diagnostics.count) 条未应用内容", tableName: "MetadataExchange")
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.right").accessibilityHidden(true)
-                }.frame(minHeight: LayoutTokens.hit).contentShape(.rect)
+                }
+                .font(.subheadline.weight(.medium)).foregroundStyle(Color(uiColor: theme.accent))
+                .frame(minHeight: LayoutTokens.hit).contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.borderless).tint(Color(uiColor: theme.accent))
             Button {
                 do { sharing = try model.diagnosticFile() } catch { model.showError(model.describeError(error)) }
             } label: {
@@ -236,8 +238,9 @@ struct MetadataImportView: View {
                     Image(systemName: "square.and.arrow.up")
                 }
             }
-            .buttonStyle(ThemedSecondaryButtonStyle()).controlSize(.small)
-        }.font(.footnote).foregroundStyle(Color(uiColor: theme.accent))
+            .font(.footnote.weight(.semibold)).buttonStyle(ThemedSecondaryButtonStyle()).controlSize(.small)
+            .foregroundStyle(Color(uiColor: theme.accent))
+        }
     }
     @ToolbarContentBuilder private var closeButton: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {

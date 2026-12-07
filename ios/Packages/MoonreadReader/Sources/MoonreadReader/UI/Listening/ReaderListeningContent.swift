@@ -71,7 +71,7 @@ struct ReaderListeningContent: View {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Text(timerLabel(session.timerMinutes))
+                        Text(timerLabel(session.timerMinutes)).fontWeight(.medium)
                         Image(systemName: "chevron.up.chevron.down").font(.caption2).accessibilityHidden(true)
                     }.foregroundStyle(Color(uiColor: theme.accent))
                 }

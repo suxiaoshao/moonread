@@ -156,8 +156,7 @@ public struct BookInformationSections<Cover: View>: View {
                 }
             }
             if let error = model.error, model.details == nil {
-                Label(error, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(Color(uiColor: theme.destructive))
-                RetryIconButton { model.retryInformation() }
+                RetryErrorRow(Text(error)) { model.retryInformation() }
             } else if model.matches(target), model.contentSHA(for: target) == nil {
                 Text("阅读位置暂不可用").font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary))
             } else if model.details == nil {

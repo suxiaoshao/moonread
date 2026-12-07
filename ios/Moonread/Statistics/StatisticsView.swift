@@ -100,7 +100,8 @@ struct StatisticsView: View {
                     ProgressView(value: information.progress)
                     Text(information.downloading ? "正在下载小说" : "正在准备正文")
                     Button("取消") { information.cancelPreparation() }
-                        .buttonStyle(ThemedSecondaryButtonStyle())
+                        .fontWeight(.semibold).buttonStyle(ThemedSecondaryButtonStyle())
+                        .foregroundStyle(Color(uiColor: theme.accent))
                 }.padding(24).frame(maxWidth: 270).background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 18))
             }
         }

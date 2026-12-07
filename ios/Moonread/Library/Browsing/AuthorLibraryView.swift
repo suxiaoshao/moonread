@@ -75,8 +75,7 @@ struct AuthorLibraryView: View {
             }
             if let notice = state.compatibilityNotice { Text(notice).font(.footnote) }
             if let error = state.error {
-                Label(error, systemImage: "exclamationmark.circle").font(.footnote)
-                RetryIconButton { statistics.retry() }
+                RetryErrorRow(Text(error)) { statistics.retry() }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

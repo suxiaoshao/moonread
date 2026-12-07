@@ -51,10 +51,7 @@ public struct AuthorLibraryPage<Collection: View>: View {
         if let error = results.error, !works.isEmpty {
             rows.append(
                 .init("retry") {
-                    VStack(alignment: .leading) {
-                        Label(error, systemImage: "exclamationmark.circle")
-                        RetryIconButton { retry += 1 }
-                    }.font(.footnote)
+                    RetryErrorRow(Text(error)) { retry += 1 }
                 })
         }
         var sections: [LibraryCollectionSection] = []

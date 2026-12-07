@@ -190,10 +190,7 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
         if !books.isEmpty || !folders.isEmpty || (aiAvailable && !conversations.isEmpty), let error {
             rows.append(
                 .init("retry") {
-                    VStack(alignment: .leading, spacing: LayoutTokens.compact) {
-                        Label(error, systemImage: "exclamationmark.circle").foregroundStyle(Color(uiColor: theme.destructive))
-                        RetryIconButton { retry += 1 }.accessibilityIdentifier("searchRetry")
-                    }.font(.subheadline)
+                    RetryErrorRow(Text(error), retryIdentifier: "searchRetry") { retry += 1 }
                 })
         }
         if booksOnly, books.isEmpty, folders.isEmpty, conversations.isEmpty, error != nil || completedKey == key {
@@ -208,11 +205,16 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
                             Label("没有匹配的小说或项目", systemImage: "magnifyingglass").font(.headline)
                             (virtualShelf ? Text("试试编辑筛选条件。") : Text("试试其他文字，或编辑筛选条件。"))
                                 .foregroundStyle(Color(uiColor: theme.secondary))
-                            Button("编辑筛选") { openEditor() }
+                            Button(action: openEditor) { Text("编辑筛选").fontWeight(.semibold).frame(maxWidth: .infinity) }
                                 .buttonStyle(ThemedProminentButtonStyle())
                             if search.configuration.booksOnly {
-                                Button("重置筛选与排序") { search.configuration = BookSearchConfiguration() }
-                                    .buttonStyle(ThemedSecondaryButtonStyle())
+                                Button {
+                                    search.configuration = BookSearchConfiguration()
+                                } label: {
+                                    Text("重置筛选与排序").fontWeight(.semibold)
+                                        .foregroundStyle(Color(uiColor: theme.accent)).frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(ThemedSecondaryButtonStyle())
                             }
                         }
                     }.padding(.vertical, LayoutTokens.compact)

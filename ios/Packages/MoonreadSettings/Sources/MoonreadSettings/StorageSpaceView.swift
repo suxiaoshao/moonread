@@ -265,13 +265,9 @@ struct StorageHint: View {
 }
 
 struct StorageErrorRow: View {
-    @Environment(\.theme) private var theme
     let message: String
     let retry: () async -> Void
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(verbatim: message).font(.footnote).foregroundStyle(Color(uiColor: theme.destructive))
-            RetryIconButton { Task { await retry() } }
-        }
+        RetryErrorRow(Text(verbatim: message)) { Task { await retry() } }
     }
 }

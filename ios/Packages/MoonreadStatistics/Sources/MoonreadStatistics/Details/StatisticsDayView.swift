@@ -84,10 +84,7 @@ struct StatisticsDayView: View {
     }
     @ViewBuilder private var summary: some View {
         if let error {
-            Label(error, systemImage: "exclamationmark.circle").font(.footnote)
-                .foregroundStyle(Color(uiColor: theme.destructive))
-                .listRowBackground(Color.clear).listRowSeparator(.hidden)
-            RetryIconButton { model.restartObservation() }
+            RetryErrorRow(Text(error)) { model.restartObservation() }
                 .listRowBackground(Color.clear).listRowSeparator(.hidden)
         }
         VStack(alignment: .leading, spacing: 12) {

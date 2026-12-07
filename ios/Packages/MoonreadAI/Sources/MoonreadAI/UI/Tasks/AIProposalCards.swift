@@ -227,7 +227,7 @@ struct AIResultCard: View {
                 confirmedNodes = eligible
                 confirmOrganization = true
             } label: {
-                Text("执行剩余 \(eligible.count) 项").frame(maxWidth: .infinity)
+                Text("执行剩余 \(eligible.count) 项").fontWeight(.semibold).frame(maxWidth: .infinity)
             }
             .buttonStyle(ThemedProminentButtonStyle()).controlSize(.large)
             .disabled(eligible.isEmpty || saving).accessibilityIdentifier("executeOrganization-\(resultID)")

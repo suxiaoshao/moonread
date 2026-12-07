@@ -145,7 +145,9 @@ struct ReaderBrowseActions: View {
     let session: ReaderSession
     var retainsListeningAppearance = false
     let perform: (ReaderToolSession.Action) -> Void
+    @Environment(\.theme) private var theme
     private var returningToSpeech: Bool { retainsListeningAppearance || session.activeListening?.active == true }
+    private var actionColor: Color { Color(uiColor: theme.accent) }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -153,6 +155,7 @@ struct ReaderBrowseActions: View {
                 perform(returningToSpeech ? .returnToSpeech : .returnToPreview)
             } label: {
                 Label(returningToSpeech ? "回到朗读处" : "回到刚才", systemImage: returningToSpeech ? "scope" : "arrow.uturn.backward")
+                    .foregroundStyle(actionColor)
                     .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit).contentShape(.rect)
             }
             .accessibilityIdentifier(returningToSpeech ? "returnToSpeech" : "returnFromBrowse")
@@ -160,11 +163,13 @@ struct ReaderBrowseActions: View {
             Button {
                 perform(.continueHere)
             } label: {
-                Text("从这里读").frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit).contentShape(.rect)
+                Text("从这里读").foregroundStyle(actionColor)
+                    .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit).contentShape(.rect)
             }
             .accessibilityIdentifier("continueFromHere")
         }
-        .buttonStyle(.plain).font(.subheadline).disabled(!retainsListeningAppearance && session.navigating)
+        .buttonStyle(.borderless).tint(actionColor).font(.subheadline)
+        .disabled(!retainsListeningAppearance && session.navigating)
         .onAppear { session.synchronizeHistory() }
     }
 }
