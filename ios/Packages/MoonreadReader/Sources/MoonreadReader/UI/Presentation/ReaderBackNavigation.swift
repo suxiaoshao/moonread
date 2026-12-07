@@ -54,7 +54,7 @@ struct NavigationTransitionObserver: UIViewControllerRepresentable {
     var willLeave: (_ popping: Bool) -> Void
     var completed: (_ popping: Bool, _ cancelled: Bool) -> Void
     var removed: () -> Void = {}
-    var becameCurrent: () -> Void = {}
+    var becameCurrent: (UIViewController) -> Void = { _ in }
 
     func makeUIViewController(context: Context) -> Controller { Controller() }
     // Unlike a modal's disappear, dismantling ends this navigation owner's
@@ -78,7 +78,7 @@ struct NavigationTransitionObserver: UIViewControllerRepresentable {
         var willLeave: (Bool) -> Void = { _ in }
         var completed: (Bool, Bool) -> Void = { _, _ in }
         var removed: () -> Void = {}
-        var becameCurrent: () -> Void = {}
+        var becameCurrent: (UIViewController) -> Void = { _ in }
         var expectedDepth: Int?
         private var openingID: UUID?
         private var appeared: (UUID, String) -> Void = { _, _ in }
@@ -140,7 +140,7 @@ struct NavigationTransitionObserver: UIViewControllerRepresentable {
                     fields: [
                         "expectedDepth": expectedDepth ?? -1, "stackDepth": navigation.viewControllers.count,
                     ])
-                becameCurrent()
+                becameCurrent(owner)
             }
         }
         override func viewDidDisappear(_ animated: Bool) {

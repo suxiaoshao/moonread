@@ -583,6 +583,68 @@ import XCTest
         ready(app.staticTexts["暂无标注与批注"])
     }
 
+    func testBrowsePullUpHistoryReturnsToTools() {
+        launch(["--ui-test-smoke-restored"])
+        shelf()
+        open()
+        controls()
+        let next = app.buttons["nextChapter"]
+        let chapter = next.isEnabled ? next : app.buttons["previousChapter"]
+        ready(chapter).tap()
+        ready(app.buttons["returnFromBrowse"])
+
+        let sheet = element("readerBottomPanel")
+        let more = app.buttons["readerMore"]
+        let closeHistory = app.buttons["closeReadingHistory"]
+        XCTAssertFalse(more.exists)
+        XCTAssertFalse(closeHistory.exists)
+
+        func pullUp(_ distance: CGFloat) {
+            let root = ready(sheet)
+            let grabber = root.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+                .withOffset(CGVector(dx: 0, dy: 8))
+            grabber.press(
+                forDuration: 0.05, thenDragTo: grabber.withOffset(CGVector(dx: 0, dy: -distance)),
+                withVelocity: .slow, thenHoldForDuration: 0.25)
+        }
+
+        pullUp(68)
+        ready(more)
+        XCTAssertFalse(closeHistory.exists)
+
+        // A jump off the cover need not have a recorded departure. Jump
+        // between two actual chapter positions before expecting history.
+        ready(app.buttons["showChapters"]).tap()
+        let destination = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'chapter-' AND identifier != %@", "chapter-\(anchor())")
+        ).firstMatch
+        ready(destination).tap()
+        ready(app.buttons["returnFromBrowse"])
+        XCTAssertFalse(more.exists)
+        pullUp(68)
+        ready(more)
+        XCTAssertFalse(closeHistory.exists)
+        pullUp(470)
+        ready(closeHistory)
+
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'readingHistory-'"))
+        ready(rows.firstMatch)
+        guard let another = rows.allElementsBoundByIndex.first(where: { !$0.isSelected }) else {
+            XCTFail("Expected a previous jump destination")
+            return
+        }
+        XCTAssertEqual(rows.allElementsBoundByIndex.filter(\.isSelected).count, 1)
+        another.tap()
+        ready(more)
+        ready(app.buttons["continueFromHere"])
+        XCTAssertTrue(closeHistory.waitForNonExistence(timeout: 5))
+
+        more.tap()
+        ready(app.buttons["showReadingHistory"]).tap()
+        ready(closeHistory).tap()
+        ready(app.buttons["showReadingHistory"])
+    }
+
     func testU23ReturnToSpeechKeepsFooterInteractive() {
         app.launchEnvironment["MOONREAD_READER_EVENTS"] = "1"
         launch(["--ui-test-smoke-restored"])

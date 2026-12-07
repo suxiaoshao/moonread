@@ -164,7 +164,7 @@ struct ReaderListeningDetails: View {
                 isPresented: Binding(
                     get: { voices },
                     set: { showing in
-                        if !showing && readyForInput { goBackFromVoices() }
+                        if !showing && voices { goBackFromVoices() }
                     })
             ) {
                 ListeningVoicesView(session: player, choose: choose, preview: preview)

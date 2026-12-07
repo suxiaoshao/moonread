@@ -1,0 +1,635 @@
+import OSLog
+import SwiftUI
+import UIKit
+
+/// The controller presented by UIKit owns the tool sheet and its compact layout.
+struct ReaderToolSheet: UIViewRepresentable {
+    let presenter: Presenter
+    let configuration: Configuration?
+    let dismissed: (ReaderHostToken, Bool) -> Void
+
+    struct Configuration {
+        let token: ReaderHostToken
+        let scope: ReaderNativeToolScope
+        let compact: ReaderCompactContent
+        let mode: ReaderToolDetents.Mode
+        let expanded: Bool
+        let showsBrowseTools: Bool
+        let content: (Bool) -> AnyView
+        let footer: (Bool) -> AnyView
+        let footerHeight: (Bool) -> CGFloat
+        let browseToolsExtraHeight: CGFloat
+        let details: (Details) -> AnyView
+        let listening: Listening?
+        let background: UIColor
+        let scheme: UIUserInterfaceStyle
+        let inputEnabled: Bool
+        let allowsDismissal: Bool
+        let dismissing: Bool
+        let confirmed: (ReaderHostToken) -> Void
+        let selected: (UISheetPresentationController.Detent.Identifier) -> Void
+        let voiceNavigationReturned: () -> Void
+        let compactHeightChanged: (CGFloat) -> Void
+    }
+
+    struct Listening {
+        let active: Bool
+        let standalone: Bool
+        let transition: ReaderListeningPanelTransition?
+        let completeStart: (UUID) -> Void
+    }
+
+    struct Details {
+        let readyForInput: Bool
+        let voices: Bool
+        let keepsStartControls: Bool
+        let measureListening: (CGFloat) -> Void
+        let voicePageVisible: (Bool) -> Void
+        let measureAnnotations: (ReaderAnnotationPanelSize) -> Void
+    }
+
+    func makeCoordinator() -> Presenter { presenter }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        presenter.bridgeView = view
+        presenter.project(configuration, dismissed: dismissed)
+    }
+
+    static func dismantleUIView(_ view: UIView, coordinator: Presenter) {
+        coordinator.detach(view)
+    }
+
+    @MainActor final class Presenter {
+        fileprivate weak var bridgeView: UIView?
+        private var configuration: Configuration?
+        private var dismissed: ((ReaderHostToken, Bool) -> Void)?
+        private weak var source: UIViewController?
+        private var panel: Panel?
+        private var waitingForPresentation = false
+
+        func setSource(_ source: UIViewController?) {
+            self.source = source
+            Task { @MainActor [weak self] in self?.synchronize() }
+        }
+
+        func project(_ configuration: Configuration?, dismissed: @escaping (ReaderHostToken, Bool) -> Void) {
+            self.configuration = configuration
+            self.dismissed = dismissed
+            Task { @MainActor [weak self] in self?.synchronize() }
+        }
+
+        fileprivate func detach(_ view: UIView) {
+            guard bridgeView === view else { return }
+            bridgeView = nil
+            configuration = nil
+            if panel == nil { dismissed = nil }
+            synchronize()
+        }
+
+        fileprivate func synchronize() {
+            if let panel {
+                guard !panel.isBeingPresented, !panel.isBeingDismissed else { return }
+                if let configuration, configuration.token.id == panel.token.id {
+                    panel.update(configuration)
+                    if !configuration.dismissing { return }
+                }
+                panel.freezeInput()
+                panel.dismiss(animated: true) { [weak self, weak panel] in
+                    guard let panel else { return }
+                    self?.release(panel, interactive: false)
+                }
+                return
+            }
+            #if DEBUG
+                if configuration != nil, ProcessInfo.processInfo.arguments.contains("--reader-compact-sheet-trace") {
+                    let logger = Logger(subsystem: "dev.moonread.Moonread", category: "compactPrototype")
+                    let occupied = source?.presentedViewController.map { String(describing: type(of: $0)) } ?? "none"
+                    logger.notice(
+                        "mount source=\(self.source != nil) window=\(self.source?.viewIfLoaded?.window != nil) occupied=\(occupied, privacy: .public)"
+                    )
+                }
+            #endif
+            guard !waitingForPresentation, let configuration, !configuration.dismissing,
+                let source, let window = source.viewIfLoaded?.window
+            else { return }
+            if let occupied = source.presentedViewController {
+                // A navigation return and a modal dismissal can share the
+                // same UIKit transition. Mount after that transition releases
+                // the presenter instead of issuing a second modal request.
+                if let transition = occupied.transitionCoordinator ?? source.transitionCoordinator,
+                    transition.animate(alongsideTransition: nil, completion: { [weak self] _ in self?.presentationFreed() })
+                {
+                    waitingForPresentation = true
+                }
+                return
+            }
+            let panel = Panel(configuration, initialWidth: window.bounds.width)
+            self.panel = panel
+            panel.interactivelyDismissed = { [weak self, weak panel] in
+                guard let panel else { return }
+                self?.release(panel, interactive: true)
+            }
+            configuration.scope.attach(panel)
+            source.present(panel, animated: true) { [weak self] in self?.synchronize() }
+        }
+
+        private func presentationFreed() {
+            waitingForPresentation = false
+            Task { @MainActor [weak self] in self?.synchronize() }
+        }
+
+        private func release(_ panel: Panel, interactive: Bool) {
+            guard self.panel === panel else { return }
+            self.panel = nil
+            dismissed?(panel.token, interactive)
+            if bridgeView == nil { dismissed = nil }
+        }
+    }
+
+    private final class Panel: UIViewController, UISheetPresentationControllerDelegate {
+        private static let listeningHandoff: CGFloat = 28
+        #if DEBUG
+            private static let traceGeometry = ProcessInfo.processInfo.arguments.contains("--reader-compact-sheet-trace")
+            private static let logger = Logger(subsystem: "dev.moonread.Moonread", category: "compactPrototype")
+        #endif
+        private let viewport = UIScrollView()
+        private let detents = ReaderToolDetents()
+        private let contentHost: UIHostingController<AnyView>
+        private let footerHost: UIHostingController<AnyView>
+        private let detailsHost = UIHostingController(rootView: AnyView(EmptyView()))
+        private let initialWidth: CGFloat
+        private var configuration: Configuration
+        private var contentHeight: NSLayoutConstraint?
+        private var footerHeight: NSLayoutConstraint?
+        private var footerBottom: NSLayoutConstraint?
+        private var viewportTop: NSLayoutConstraint?
+        private var playbackViewportHeight: NSLayoutConstraint?
+        private var measuredWidth: CGFloat?
+        private var reportedCompactHeight: CGFloat?
+        private var compactPageChanged = true
+        private var appeared = false
+        private var freezingInput = false
+        private var isUpdatingDetents = false
+        private var detailsVisible = false
+        private var detailsReady = false
+        private var retainedDetails = false
+        private var voicePageVisible = false
+        private var playbackRevealed: UUID?
+        private var startHeight: CGFloat?
+        private var displayLink: CADisplayLink?
+        private var glass: UIVisualEffectView?
+        var interactivelyDismissed: (() -> Void)?
+        var token: ReaderHostToken { configuration.token }
+
+        init(_ configuration: Configuration, initialWidth: CGFloat) {
+            self.configuration = configuration
+            self.initialWidth = initialWidth
+            contentHost = UIHostingController(rootView: configuration.content(false))
+            footerHost = UIHostingController(rootView: configuration.footer(false))
+            super.init(nibName: nil, bundle: nil)
+            modalPresentationStyle = .formSheet
+            loadViewIfNeeded()
+            if let sheet = sheetPresentationController {
+                sheet.prefersGrabberVisible = true
+                sheet.prefersScrollingExpandsWhenScrolledToEdge = false
+                sheet.preferredCornerRadius = 32
+                sheet.delegate = self
+            }
+            updateLayout(at: initialWidth, animated: false)
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            view.accessibilityIdentifier = "readerBottomPanel"
+            viewport.contentInsetAdjustmentBehavior = .never
+            viewport.showsVerticalScrollIndicator = false
+            viewport.clipsToBounds = true
+            viewport.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(viewport)
+
+            let content = embed(contentHost, in: viewport, allowsSafeArea: false)
+            let footer = embed(footerHost, in: view, allowsSafeArea: false)
+            let details = embed(detailsHost, in: view, allowsSafeArea: true)
+            let contentHeight = content.heightAnchor.constraint(equalToConstant: 0)
+            let footerHeight = footer.heightAnchor.constraint(equalToConstant: configuration.footerHeight(false))
+            let viewportTop = viewport.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
+            let playbackHeight = viewport.heightAnchor.constraint(equalToConstant: 0)
+            playbackHeight.priority = .defaultHigh
+            self.contentHeight = contentHeight
+            self.footerHeight = footerHeight
+            let footerBottom = footer.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+            self.footerBottom = footerBottom
+            self.viewportTop = viewportTop
+            playbackViewportHeight = playbackHeight
+            NSLayoutConstraint.activate([
+                details.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                details.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                details.topAnchor.constraint(equalTo: view.topAnchor),
+                details.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+                footer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                footer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                footerBottom,
+                footerHeight,
+                viewportTop,
+                viewport.topAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.topAnchor),
+                viewport.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                viewport.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                viewport.bottomAnchor.constraint(equalTo: footer.topAnchor),
+                content.leadingAnchor.constraint(equalTo: viewport.contentLayoutGuide.leadingAnchor),
+                content.trailingAnchor.constraint(equalTo: viewport.contentLayoutGuide.trailingAnchor),
+                content.topAnchor.constraint(equalTo: viewport.contentLayoutGuide.topAnchor),
+                content.bottomAnchor.constraint(equalTo: viewport.contentLayoutGuide.bottomAnchor),
+                content.widthAnchor.constraint(equalTo: viewport.frameLayoutGuide.widthAnchor),
+                contentHeight,
+            ])
+            applyAppearance()
+            applyInput()
+        }
+
+        private func embed(_ host: UIHostingController<AnyView>, in container: UIView, allowsSafeArea: Bool) -> UIView {
+            addChild(host)
+            if !allowsSafeArea { host.safeAreaRegions = [] }
+            host.view.backgroundColor = .clear
+            host.view.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(host.view)
+            host.didMove(toParent: self)
+            return host.view
+        }
+
+        override func viewWillLayoutSubviews() {
+            super.viewWillLayoutSubviews()
+            // UIKit supplies the actual floating or edge-attached width during its first layout.
+            if !freezingInput, view.bounds.width > 0, measuredWidth != view.bounds.width {
+                updateLayout(at: view.bounds.width, animated: appeared)
+            }
+            layoutFooterBottom()
+        }
+
+        private func layoutFooterBottom() {
+            guard !freezingInput, let selection = sheetPresentationController?.selectedDetentIdentifier,
+                let maximum = detents.maximumHeight, let window = view.window
+            else { return }
+            let requested: CGFloat
+            switch selection {
+            case ReaderToolDetents.compact: requested = detents.compactHeight
+            case ReaderToolDetents.browseTools: requested = detents.browseToolsHeight
+            default: return
+            }
+            // The detent is the height above the bottom reserve of the
+            // actual presented root. UIKit may temporarily report a smaller
+            // safe area while the form sheet is sliding into its window.
+            let reserve = view.bounds.height - min(requested, maximum)
+            guard reserve >= -0.5, reserve <= window.safeAreaInsets.bottom + 0.5 else { return }
+            let inset = max(0, reserve)
+            if footerBottom?.constant != -inset { footerBottom?.constant = -inset }
+        }
+
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            #if DEBUG
+                if Self.traceGeometry, let window = view.window {
+                    let root = view.convert(view.bounds, to: window)
+                    let footer = footerHost.view.frame
+                    Self.logger.notice(
+                        "layout root=\(root.minX) \(root.minY) \(root.width) \(root.height) safe=\(self.view.safeAreaInsets.bottom) windowSafe=\(window.safeAreaInsets.bottom) footer=\(footer.minY) \(footer.height) bounds=\(self.view.bounds.height) detent=\(self.detents.compactHeight)"
+                    )
+                }
+            #endif
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            if !appeared {
+                appeared = true
+                configuration.confirmed(token)
+            }
+            samplePresentation()
+            updateSampling()
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            guard let transitionCoordinator, transitionCoordinator.isInteractive else { return }
+            freezeInput()
+            transitionCoordinator.notifyWhenInteractionChanges { [weak self] context in
+                guard let self, context.isCancelled else { return }
+                freezingInput = false
+                applyInput()
+                updateSampling()
+            }
+        }
+
+        override func viewDidDisappear(_ animated: Bool) {
+            super.viewDidDisappear(animated)
+            displayLink?.invalidate()
+            displayLink = nil
+        }
+
+        func presentationControllerShouldDismiss(_ presentationController: UIPresentationController) -> Bool {
+            configuration.inputEnabled && configuration.allowsDismissal && !freezingInput
+        }
+
+        func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+            interactivelyDismissed?()
+        }
+
+        func sheetPresentationControllerDidChangeSelectedDetentIdentifier(_ sheet: UISheetPresentationController) {
+            guard !isUpdatingDetents, !freezingInput, configuration.inputEnabled, let selection = sheet.selectedDetentIdentifier else {
+                return
+            }
+            configuration.selected(selection)
+        }
+
+        func freezeInput() {
+            freezingInput = true
+            applyInput()
+            updateSampling()
+        }
+
+        func update(_ next: Configuration) {
+            guard !freezingInput else { return }
+            if configuration.compact != next.compact {
+                compactPageChanged = true
+                retainedDetails = false
+                detents.listeningHeight = 0
+                voicePageVisible = false
+                playbackRevealed = nil
+                startHeight = nil
+            }
+            if next.expanded != configuration.expanded || next.mode != configuration.mode {
+                detailsReady = false
+            }
+            if next.scope.origin != configuration.scope.origin { next.scope.attach(self) }
+            configuration = next
+            applyInput()
+            if next.dismissing {
+                if case .stopping = next.listening?.transition {
+                    contentHost.rootView = next.content(false)
+                }
+                return
+            }
+            updateLayout(at: measuredWidth ?? initialWidth, animated: appeared)
+            updateSampling()
+        }
+
+        private func applyAppearance() {
+            if overrideUserInterfaceStyle != configuration.scheme { overrideUserInterfaceStyle = configuration.scheme }
+            let showsGlass = configuration.listening?.standalone == true && !keepsStartControls && !detailsVisible
+            if #available(iOS 26.0, *), showsGlass {
+                if glass == nil {
+                    let background = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+                    background.isUserInteractionEnabled = false
+                    background.frame = view.bounds
+                    background.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                    view.insertSubview(background, at: 0)
+                    glass = background
+                }
+                if view.backgroundColor != .clear { view.backgroundColor = .clear }
+            } else {
+                glass?.removeFromSuperview()
+                glass = nil
+                if view.backgroundColor != configuration.background { view.backgroundColor = configuration.background }
+            }
+        }
+
+        private func applyInput() {
+            let enabled = configuration.inputEnabled && !freezingInput
+            view.isUserInteractionEnabled = enabled
+            view.accessibilityElementsHidden = !enabled
+        }
+
+        private var isTask: Bool {
+            switch configuration.mode {
+            case .task, .resizableTask, .annotation: true
+            default: false
+            }
+        }
+
+        private var usesListeningDetents: Bool {
+            if case .listening = configuration.mode { return true }
+            return false
+        }
+
+        private var start: (id: UUID, fromDetails: Bool)? {
+            guard case .starting(let id, let fromDetails) = configuration.listening?.transition else { return nil }
+            return (id, fromDetails)
+        }
+
+        private var keepsStartControls: Bool { start.map { $0.id != playbackRevealed } ?? false }
+
+        private func updateLayout(at width: CGFloat, animated: Bool) {
+            guard !isUpdatingDetents else { return }
+            guard let sheet = sheetPresentationController else { return }
+            let previous = detents.compactHeight
+            let previousBrowse = detents.browseToolsHeight
+            let previousMode = detents.mode
+            isUpdatingDetents = true
+            defer { isUpdatingDetents = false }
+            measureCompact(width)
+            configureFaces()
+            let mode = voicePageVisible ? ReaderToolDetents.Mode.listening(voices: true) : configuration.mode
+            let selection = detents.selection(
+                for: mode, expanded: configuration.expanded || voicePageVisible, showsBrowseTools: configuration.showsBrowseTools)
+            let changedHeights = detents.compactHeight != previous || detents.browseToolsHeight != previousBrowse
+            guard mode != previousMode || changedHeights || (selection != nil && sheet.selectedDetentIdentifier != selection) else {
+                return
+            }
+            let changes = {
+                self.detents.apply(mode, selection: selection, to: sheet)
+                if changedHeights { sheet.invalidateDetents() }
+            }
+            if animated { sheet.animateChanges(changes) } else { changes() }
+        }
+
+        private func measureCompact(_ width: CGFloat) {
+            let widthChanged = measuredWidth != width
+            measuredWidth = width
+            guard !isTask else { return }
+            let keepsStart = keepsStartControls && start?.fromDetails != true
+            contentHost.rootView = configuration.content(keepsStart)
+            footerHost.rootView = configuration.footer(keepsStart)
+            let size = CGSize(width: width, height: .greatestFiniteMagnitude)
+            let top = ceil(contentHost.sizeThatFits(in: size).height)
+            contentHeight?.constant = top
+            let footer = configuration.footerHeight(keepsStart)
+            footerHeight?.constant = footer
+            let previous = detents.compactHeight
+            let target: CGFloat
+            if keepsStart {
+                if startHeight == nil {
+                    let playback = UIHostingController(rootView: configuration.content(false))
+                    startHeight = max(60, ceil(playback.sizeThatFits(in: size).height) + configuration.footerHeight(false))
+                }
+                target = startHeight ?? previous
+            } else {
+                target = max(60, top + configuration.footerHeight(false))
+            }
+            if case .browse = configuration.mode {
+                let extra = configuration.browseToolsExtraHeight
+                detents.compactHeight = configuration.showsBrowseTools ? max(60, target - extra) : target
+                detents.browseToolsHeight = detents.compactHeight + extra
+            } else if !configuration.expanded || widthChanged || compactPageChanged || start != nil {
+                detents.compactHeight = target
+            }
+            compactPageChanged = false
+            let playbackAtBottom = configuration.listening?.active == true && !keepsStart
+            playbackViewportHeight?.constant = top
+            playbackViewportHeight?.isActive = playbackAtBottom
+            viewportTop?.isActive = !playbackAtBottom
+            reportCompactHeight()
+        }
+
+        private func reportCompactHeight() {
+            let configuration = configuration
+            let height = configuration.showsBrowseTools ? detents.browseToolsHeight : detents.compactHeight
+            Task { @MainActor [weak self] in
+                guard let self, token == configuration.token, !freezingInput, reportedCompactHeight != height else { return }
+                reportedCompactHeight = height
+                configuration.compactHeightChanged(height)
+            }
+        }
+
+        private func configureFaces() {
+            if isTask || !usesListeningDetents {
+                detailsVisible = isTask || configuration.expanded
+            } else if keepingListeningSettings {
+                detailsVisible = true
+            } else if !appeared || (!configuration.expanded && !detailsReady && start != nil) {
+                detailsVisible = configuration.expanded
+            }
+            let visible = detailsVisible
+            retainedDetails = retainedDetails || visible
+            viewport.isHidden = visible
+            footerHost.view.isHidden = visible
+            detailsHost.view.isHidden = !visible
+            detailsHost.view.accessibilityElementsHidden = !visible || !detailsReady
+            applyAppearance()
+            refreshDetails()
+        }
+
+        private var keepingListeningSettings: Bool {
+            keepsStartControls && start?.fromDetails == true
+        }
+
+        private func refreshDetails() {
+            guard retainedDetails else {
+                detailsHost.rootView = AnyView(EmptyView())
+                return
+            }
+            let token = token
+            detailsHost.rootView = configuration.details(
+                .init(
+                    readyForInput: detailsReady && configuration.inputEnabled,
+                    voices: configuration.mode == .listening(voices: true),
+                    keepsStartControls: keepingListeningSettings,
+                    measureListening: { [weak self] height in self?.measureListening(height, token: token) },
+                    voicePageVisible: { [weak self] shown in self?.nativeVoicePage(shown, token: token) },
+                    measureAnnotations: { [weak self] size in self?.measureAnnotation(size, token: token) }))
+        }
+
+        private func measureListening(_ height: CGFloat, token: ReaderHostToken) {
+            guard self.token == token, usesListeningDetents, !freezingInput,
+                abs(height - detents.listeningHeight) > 1
+            else { return }
+            detents.listeningHeight = ceil(height)
+            resizeDetails()
+        }
+
+        private func measureAnnotation(_ size: ReaderAnnotationPanelSize, token: ReaderHostToken) {
+            guard self.token == token, configuration.mode == .annotation, !freezingInput, size.content > 0, size.viewport > 0 else {
+                return
+            }
+            let height = ceil(size.content + max(0, detailsHost.view.bounds.height - size.viewport))
+            guard detents.annotationHeight != height else { return }
+            detents.annotationHeight = height
+            resizeDetails()
+        }
+
+        private func nativeVoicePage(_ shown: Bool, token: ReaderHostToken) {
+            guard self.token.id == token.id, usesListeningDetents, voicePageVisible != shown else { return }
+            voicePageVisible = shown
+            if !shown {
+                if configuration.mode == .listening(voices: true) {
+                    configuration.voiceNavigationReturned()
+                } else {
+                    updateLayout(at: measuredWidth ?? initialWidth, animated: appeared)
+                }
+            }
+        }
+
+        private func resizeDetails() {
+            guard let sheet = sheetPresentationController, !isUpdatingDetents else { return }
+            sheet.animateChanges { sheet.invalidateDetents() }
+            updateSampling()
+        }
+
+        private func updateSampling() {
+            let needsSampling = !freezingInput && appeared && (usesListeningDetents || (detailsVisible && !detailsReady))
+            if needsSampling, displayLink == nil {
+                let link = CADisplayLink(target: self, selector: #selector(samplePresentation))
+                link.add(to: .main, forMode: .common)
+                displayLink = link
+            } else if !needsSampling {
+                displayLink?.invalidate()
+                displayLink = nil
+            }
+        }
+
+        @objc private func samplePresentation() {
+            guard !freezingInput, let window = view.window, let drawn = view.layer.presentation() else { return }
+            let modelFrame = view.layer.convert(view.bounds, to: window.layer)
+            let drawnFrame = drawn.convert(drawn.bounds, to: window.layer.presentation() ?? window.layer)
+            guard modelFrame.width > 0, drawnFrame.width > 0 else { return }
+            let settled = abs(modelFrame.minY - drawnFrame.minY) < 1 && abs(modelFrame.maxY - drawnFrame.maxY) < 1
+            // UIKit's custom detent value excludes the sheet's bottom safe
+            // area. The presented root itself extends through that area.
+            let drawnHeight = (modelFrame.maxY - drawnFrame.minY) * view.bounds.width / modelFrame.width - view.safeAreaInsets.bottom
+            if usesListeningDetents {
+                sampleListening(height: drawnHeight, settled: settled)
+            }
+            let ready = settled && detailsVisible && (isTask || configuration.expanded) && !keepsStartControls
+            if ready != detailsReady {
+                detailsReady = ready
+                detailsHost.view.accessibilityElementsHidden = !ready
+                refreshDetails()
+            }
+            updateSampling()
+        }
+
+        private func sampleListening(height: CGFloat, settled: Bool) {
+            if let start {
+                if height <= detents.compactHeight + Self.listeningHandoff {
+                    if playbackRevealed != start.id {
+                        playbackRevealed = start.id
+                        detailsVisible = false
+                        updateLayout(at: measuredWidth ?? initialWidth, animated: false)
+                    }
+                    if settled {
+                        startHeight = nil
+                        configuration.listening?.completeStart(start.id)
+                    }
+                }
+                return
+            }
+            let handoff = detents.compactHeight + Self.listeningHandoff
+            let unreachable = detents.maximumHeight.map { $0 < handoff + 4 } ?? false
+            let next =
+                if unreachable { configuration.expanded } else if !appeared {
+                    configuration.expanded
+                } else {
+                    height >= handoff + (detailsVisible ? -4 : 4)
+                }
+            guard next != detailsVisible else { return }
+            detailsVisible = next
+            configureFaces()
+        }
+    }
+}

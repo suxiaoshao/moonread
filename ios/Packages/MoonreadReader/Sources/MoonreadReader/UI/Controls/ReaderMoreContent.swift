@@ -29,7 +29,7 @@ struct ReaderMoreContent: View {
                     if session.encodingLabel != nil {
                         moreEncodingMenu.frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                     }
-                    if session.history.entries.count > 1 {
+                    if session.history.canShowList {
                         moreButton(.history) { label in
                             HStack {
                                 label
@@ -52,7 +52,7 @@ struct ReaderMoreContent: View {
                             emptyCell
                         }
                         actionCell(.listening)
-                        if session.history.entries.count > 1 { actionCell(.history) } else { emptyCell }
+                        if session.history.canShowList { actionCell(.history) } else { emptyCell }
                     }
                 }
             }

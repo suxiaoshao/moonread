@@ -17,7 +17,7 @@ enum ReaderListeningPanelTransition {
         case openMoreList(ReaderMoreList)
         case openDetails(ReaderDetailsTarget)
         case openSearch, openListening, openAutomatic
-        case expand, collapse, endSearch, hideAccessory
+        case expand, collapse, showBrowseTools(Bool), expandBrowseHistory, endSearch, hideAccessory
         case closeVisit(UUID)
         case noteChanged(NoteEditorModel?)
         case showVoices(Bool)
@@ -173,6 +173,12 @@ enum ReaderListeningPanelTransition {
             expand()
         case .collapse:
             collapse()
+        case .showBrowseTools(let shown):
+            guard let accessory = browsingAccessory else { return }
+            publish(.accessory(accessory, shown ? .visible : .hidden))
+        case .expandBrowseHistory:
+            guard let accessory = browsingAccessory, render.controls, reader?.history.canShowList == true else { return }
+            replace(.browseHistory(accessory), returnTo: .reader(.visible))
         case .closeVisit(let id):
             if let visit = render.visit, visit.id == id { finish(visit) }
         case .endSearch:
@@ -184,7 +190,9 @@ enum ReaderListeningPanelTransition {
         case .noteChanged(let note):
             updateNote(note)
         case .showVoices(let shown):
-            guard var visit = render.visit, case .listeningSettings(let player, _) = visit.route else { return }
+            guard var visit = render.visit, case .listeningSettings(let player, let page) = visit.route,
+                (page == .voices) != shown
+            else { return }
             if shown { player.pause() } else { player.stopPreview() }
             visit.route = .listeningSettings(player, shown ? .voices : .controls)
             publish(.tool(visit))
@@ -385,7 +393,7 @@ enum ReaderListeningPanelTransition {
             guard let self, let reader, valid, render.context == source,
                 reader.navigationGeneration == request, reader.navigationRevision > previous
             else { return }
-            if render.compact == .search {
+            if render.compact == .search || render.showsBrowseHistory {
                 collapse()
             } else if let visit = render.visit, visit.route.container == .task {
                 finish(visit, returningToReader: true)
@@ -484,9 +492,18 @@ enum ReaderListeningPanelTransition {
             player.stopPreview()
             accessory = .listening(player)
         case .automaticSettings(let auto): accessory = .automatic(auto)
+        case .browseHistory(let browse): accessory = browse
         default: return
         }
         publish(.accessory(accessory, visit.resume.destination.chrome))
+    }
+
+    private var browsingAccessory: ReaderAccessory? {
+        guard reader?.browseOrigin != nil, case .accessory(let accessory, _) = intent else { return nil }
+        switch accessory {
+        case .browse, .listening: return accessory
+        default: return nil
+        }
     }
 
     private func finish(_ visit: ReaderToolVisit, returningToReader: Bool = false) {
