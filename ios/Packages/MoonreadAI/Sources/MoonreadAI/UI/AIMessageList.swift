@@ -14,6 +14,13 @@ public struct AIMessageListRequest: Equatable {
     public init(target: Target = .bottom) { self.target = target }
 }
 
+struct AIMessageListHistory {
+    let earlierRow: String?
+    let laterRow: String?
+    let hasLater: Bool
+    let load: (AIHistoryEdge) -> Void
+}
+
 /// UIKit owns recycling, sizing and scroll timing. SwiftUI owns only each cell's contents.
 public struct AIMessageList: UIViewControllerRepresentable {
     let rows: [AIMessageViewportRow]
@@ -27,6 +34,7 @@ public struct AIMessageList: UIViewControllerRepresentable {
     @Binding var atBottom: Bool
     let dismissKeyboard: () -> Void
     let content: AIMessageRowRenderer
+    var history: AIMessageListHistory?
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.moonreadReduceMotion) private var reduceMotion
@@ -59,6 +67,7 @@ public struct AIMessageList: UIViewControllerRepresentable {
         controller.replyFeedback = replyFeedback
         controller.reportBottom = { atBottom = $0 }
         controller.dismissKeyboard = dismissKeyboard
+        controller.history = history
         controller.update(
             rows: rows, render: content, background: background, bottomInset: bottomInset,
             request: request,
@@ -77,7 +86,14 @@ struct AIMessageListAppearance: Equatable {
 private final class AIAnchoredTableView: UITableView {
     var beforeLayout: (() -> Void)?
     var afterLayout: (() -> Void)?
+    var pageAccessibilityHistory: ((UIAccessibilityScrollDirection) -> Bool)?
     private(set) var performingLayout = false
+
+    override func accessibilityScroll(_ direction: UIAccessibilityScrollDirection) -> Bool {
+        if pageAccessibilityHistory?(direction) == true { return true }
+        return super.accessibilityScroll(direction)
+    }
+
     override func layoutSubviews() {
         guard !performingLayout else {
             super.layoutSubviews()
@@ -180,6 +196,7 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
     var replyFeedback: ((String) -> (text: String, present: (UIViewController, ThemeSurface) -> Void)?)?
     var reportBottom: ((Bool) -> Void)?
     var dismissKeyboard: (() -> Void)?
+    var history: AIMessageListHistory?
     private(set) var following = true
     private var rows: [String: AIMessageViewportRow] = [:]
     private var source: UITableViewDiffableDataSource<Int, String>!
@@ -197,6 +214,8 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
     private var expansionHeights: [String: CGFloat] = [:]
     private var pendingResizes = DeferredRowMeasurements()
     private var adjusting = false
+    private var userScrollOffset: CGFloat?
+    private var requestedHistoryDuringScroll = false
     private var pendingUpdate: (() -> Void)?
     private var reportedBottom: Bool?
     private var sizingEnvironment: String?
@@ -217,6 +236,7 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
     }
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        userScrollOffset = nil
         finishStreamPresentation()
     }
     private func finishStreamPresentation() {
@@ -360,6 +380,9 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
             return cell
         }
         source.defaultRowAnimation = .top
+        anchoredTable.pageAccessibilityHistory = { [weak self] direction in
+            self?.pageAccessibilityHistory(direction) ?? false
+        }
         anchoredTable.beforeLayout = { [weak self] in
             guard let self, !adjusting, !animatingExpansion, !animatingProcessRows else { return }
             if following {
@@ -573,6 +596,7 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
         if appliedRequest != request.id {
             appliedRequest = request.id
             expansionAnchor = nil
+            userScrollOffset = nil
             switch request.target {
             case .bottom:
                 following = true
@@ -890,7 +914,7 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
         publishBottom()
     }
     private func publishBottom() {
-        let value = following || bottomGap <= 24
+        let value = history?.hasLater != true && (following || bottomGap <= 24)
         guard value != reportedBottom else { return }
         reportedBottom = value
         Task { @MainActor [weak self] in
@@ -904,18 +928,109 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
         scrollVelocity = 0
         searchTarget = nil
         stableAnchor = captureAnchor()
+        userScrollOffset = scrollView.contentOffset.y
+        requestedHistoryDuringScroll = false
     }
     override func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        let previousOffset = userScrollOffset
+        if previousOffset != nil { userScrollOffset = scrollView.contentOffset.y }
         guard !adjusting, !applying, !anchoredTable.performingLayout else { return }
-        if scrollView.isDragging || scrollView.isDecelerating { stableAnchor = captureAnchor() }
+        if scrollView.isDragging || scrollView.isDecelerating {
+            stableAnchor = captureAnchor()
+            if let previousOffset { loadHistoryIfAtBoundary(delta: scrollView.contentOffset.y - previousOffset) }
+        }
         publishBottom()
+    }
+    private func loadHistoryIfAtBoundary(delta: CGFloat) {
+        guard !requestedHistoryDuringScroll, abs(delta) > 0.25 else { return }
+        let edge: AIHistoryEdge = delta < 0 ? .earlier : .later
+        guard let history = historyAtBoundary(edge) else { return }
+        requestedHistoryDuringScroll = true
+        history.load(edge)
+    }
+    private func pageAccessibilityHistory(_ direction: UIAccessibilityScrollDirection) -> Bool {
+        let edge: AIHistoryEdge
+        switch direction {
+        case .up: edge = .earlier
+        case .down: edge = .later
+        default: return false
+        }
+        guard !adjusting, !applying, !anchoredTable.performingLayout else { return false }
+        let boundary = historyAtBoundary(edge)
+        let insets = tableView.adjustedContentInset
+        let viewport = tableView.bounds.height - insets.top - insets.bottom
+        let offset = tableView.contentOffset.y
+        let target = min(bottomOffset, max(minimumOffset, offset + (edge == .earlier ? -viewport : viewport)))
+        guard boundary != nil || (viewport > 0 && abs(target - offset) > 0.25) else { return false }
+        expansionAnchor = nil
+        following = false
+        scrollVelocity = 0
+        searchTarget = nil
+        if let boundary {
+            // Insert the page around the focused message without first moving to the edge.
+            stableAnchor = focusedMessageAnchor() ?? captureAnchor()
+            boundary.load(edge)
+            UIAccessibility.post(notification: .pageScrolled, argument: String(localized: "正在读取对话"))
+        } else {
+            // VoiceOver paging has no drag callbacks. Hold off anchor correction
+            // until this page is in place, then capture the newly visible rows.
+            adjusting = true
+            move(to: target)
+            tableView.layoutIfNeeded()
+            adjusting = false
+            finishUserScroll()
+            UIAccessibility.post(notification: .pageScrolled, argument: nil)
+        }
+        return true
+    }
+    private func focusedMessageAnchor() -> Anchor? {
+        guard let focused = UIAccessibility.focusedElement(using: .notificationVoiceOver) as? NSObject else { return nil }
+        var ancestor: Any? = focused
+        while let element = ancestor {
+            if let cell = element as? UITableViewCell {
+                guard let path = tableView.indexPath(for: cell), let id = source.itemIdentifier(for: path) else { return nil }
+                return captureAnchor(where: { $0 == id })
+            }
+            if let view = element as? UIView {
+                if view === tableView { break }
+                guard view.isDescendant(of: tableView) else { return nil }
+                ancestor = view.superview
+            } else {
+                ancestor = (element as? UIAccessibilityElement)?.accessibilityContainer
+            }
+        }
+        // Virtual text elements may expose their frame without a view ancestor.
+        guard let space = tableView.window?.windowScene?.screen.coordinateSpace else { return nil }
+        let visible = tableView.bounds.inset(by: tableView.adjustedContentInset)
+        let frame = tableView.convert(focused.accessibilityFrame, from: space).intersection(visible)
+        guard !frame.isEmpty, let path = tableView.indexPathForRow(at: CGPoint(x: frame.midX, y: frame.midY)),
+            let id = source.itemIdentifier(for: path)
+        else { return nil }
+        return captureAnchor(where: { $0 == id })
+    }
+    private func historyAtBoundary(_ edge: AIHistoryEdge) -> AIMessageListHistory? {
+        guard let history else { return nil }
+        guard let row = edge == .earlier ? history.earlierRow : history.laterRow,
+            let path = source.indexPath(for: row)
+        else { return nil }
+        let top = tableView.contentOffset.y + tableView.adjustedContentInset.top
+        let bottom = tableView.contentOffset.y + tableView.bounds.height - tableView.adjustedContentInset.bottom
+        let frame = tableView.rectForRow(at: path)
+        guard frame.maxY > top, frame.minY < bottom else { return nil }
+        if frame.height > bottom - top {
+            // A partially visible long reply can span several screens.
+            let remaining = edge == .earlier ? top - frame.minY : frame.maxY - bottom
+            guard remaining <= 24 else { return nil }
+        }
+        return history
     }
     override func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
         if !decelerate { finishUserScroll() }
     }
     override func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { finishUserScroll() }
     private func finishUserScroll() {
-        following = bottomGap <= 24
+        userScrollOffset = nil
+        following = history?.hasLater != true && bottomGap <= 24
         stableAnchor = captureAnchor()
         if following { settle(anchor: nil) }
         publishBottom()

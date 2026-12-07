@@ -15,7 +15,7 @@ struct AIProcessExpansionState: Equatable {
 /// Identity is independent of content and of the live/committed boundary.
 struct AIMessageRow: Identifiable, Equatable {
     enum Content: Equatable {
-        case header, earlier, later
+        case header
         case user(AIAgentEntry), queued(AIAgentInput)
         case block(AIProcessBlock, AIAgentStatus, AIProcessExpansionState = .init())
         case processToggle(expanded: Bool, completed: Bool)
@@ -29,7 +29,7 @@ struct AIMessageRow: Identifiable, Equatable {
 
         static func == (lhs: Self, rhs: Self) -> Bool {
             switch (lhs, rhs) {
-            case (.header, .header), (.earlier, .earlier), (.later, .later), (.generating, .generating): true
+            case (.header, .header), (.generating, .generating): true
             case (.user(let a), .user(let b)): a == b
             case (.queued(let a), .queued(let b)): a == b
             case (.block(let a, let s, let x), .block(let b, let t, let y)): a == b && s == t && x == y
@@ -50,6 +50,13 @@ struct AIMessageRow: Identifiable, Equatable {
     let turnID: String?
     var version = 0
     let content: Content
+
+    var isHistoryMessage: Bool {
+        switch content {
+        case .user, .block, .image, .result, .noteSuggestions, .error: true
+        default: false
+        }
+    }
 
     static func project(
         _ turn: AIConversationTurn, active: Bool, confirmations: [AIAgentConfirmation], expanded: Bool,
@@ -153,7 +160,6 @@ extension AIConversation {
     var messageRows: [AIMessageRow] {
         let projected = turns
         var rows: [AIMessageRow] = []
-        if hasEarlier { rows.append(.init(id: "page/earlier", turnID: nil, content: .earlier)) }
         for turn in projected {
             let active = running && head.currentTurn == turn.id && !hasLater
             let expanded = isProcessExpanded(turn)
@@ -172,8 +178,9 @@ extension AIConversation {
                 rows += projected
             }
         }
-        if hasLater { rows.append(.init(id: "page/later", turnID: nil, content: .later)) }
-        for input in head.queue { rows.append(versioned(.init(id: input.id, turnID: head.currentTurn, content: .queued(input)))) }
+        if !hasLater {
+            for input in head.queue { rows.append(versioned(.init(id: input.id, turnID: head.currentTurn, content: .queued(input)))) }
+        }
         return rows
     }
     private func versioned(_ row: AIMessageRow) -> AIMessageRow {

@@ -4,8 +4,7 @@ import UIKit
 
 struct ReaderMoreContent: View {
     let session: ReaderSession
-    let openLibrary: (ReaderLibraryTab) -> Void
-    let openHistory: () -> Void
+    let openList: (ReaderMoreList) -> Void
     let showDetails: () -> Void
     let automaticReading: () -> Void
     let listening: () -> Void
@@ -114,12 +113,12 @@ struct ReaderMoreContent: View {
         return Button {
             switch action {
             case .bookmark: Task { await session.toggleBookmark() }
-            case .bookmarks: openLibrary(.bookmarks)
-            case .notes: openLibrary(.notes)
+            case .bookmarks: openList(.bookmarks)
+            case .notes: openList(.notes)
             case .details: showDetails()
             case .automatic: automaticReading()
             case .listening: listening()
-            case .history: openHistory()
+            case .history: openList(.history)
             }
         } label: {
             layout(label).foregroundStyle(Color(uiColor: marked ? theme.accent : theme.ink)).contentShape(.rect)

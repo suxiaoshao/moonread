@@ -8,7 +8,7 @@
 
 ## 所有尺寸共同的工具 sheet
 
-`ReaderBottomPanel`、`ReaderLibrarySheet` 与 `ReaderTaskContent` 共用原生导航链。所有尺寸沿用同一 detents、`.presentationSizing(.page)`、主题背景、32pt 圆角和拖动指示；不增加机型宽高与姿态分支，由系统决定模态形态。完整设置/详情仍在来源栈 push，预览/配色编辑保持既有子 sheet。
+`ReaderBottomPanel`、`ReaderLibrarySheet` 与 `ReaderTaskContent` 共用原生导航链。所有尺寸沿用同一 detents、`.presentationSizing(.page)`、主题背景、32pt 圆角和拖动指示；不增加机型宽高与姿态分支，由系统决定模态形态。iOS 26 起，单独显示紧凑听书条时使用系统 Liquid Glass。与四列工具并列或展开听书设置时使用阅读主题背景。完整设置/详情仍在来源栈 push，预览/配色编辑保持既有子 sheet。
 
 ReaderBottomPanel 只裁剪 compact accessory 的动画内容，不裁剪包含原生导航栏、底部 toolbar 的任务导航栈。系统栏可在安全区布局矩形之外绘制，不能以固定底距补偿或强制横排来避免裁切。
 

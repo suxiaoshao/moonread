@@ -69,8 +69,8 @@ public struct ReaderFontPicker: View {
                         }
                 }
             }
-            .alert("字体", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-                Button("好", role: .cancel) { message = nil }
+            .alert("暂时无法完成", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+                Button("知道了", role: .cancel) { message = nil }
             } message: {
                 Text(verbatim: message ?? "")
             }

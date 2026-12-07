@@ -1,6 +1,6 @@
 # 界面样式与归属
 
-更新：2026-09-30。主题改造已接入 App，下面记录当前角色和尺寸来源；完整配色与继承规则见[主题模型](themes.md)，验证范围见[验证记录](../../engineering/verification.md)。
+下面记录当前角色和尺寸来源；完整配色与继承规则见[主题模型](themes.md)，验证范围见[验证记录](../../engineering/verification.md)。
 
 ## 颜色从哪里来
 
@@ -13,11 +13,11 @@
 | 书架小说与找书 | accentSurface/accent、ink、secondary、input、search、separator、moon/maria | 预设装帧与文件夹封面共用绘制。主题色用于书目和目录、名称索引、文件获取状态与操作，搜索命中使用 search。集合布局、行尺寸和来源文字见[首页与书架](../library/library.md) |
 | 正文与信息栏 | paper、ink、secondary | UIKit 与 SwiftUI 接收同一阅读作用域；动态 UIColor 只更新绘制，正文存储不重写 |
 | 正文底部渐变 | paper → 透明 | 更新 CGColor，不改变渐变位置和高度 |
-| 目录、书签、笔记 | surface、ink、accent、secondary、separator、destructive | 当前章标题与字数都用 accent，其他章字数用 secondary；章节输入区同样采用 input 与 border/focus；删除保留文字与图标 |
+| 目录、书签、标注与批注 | surface、ink、accent、secondary、separator、destructive | 当前章标题与字数都用 accent，其他章字数用 secondary；章节输入区同样采用 input 与 border/focus；删除保留文字与图标 |
 | 搜索 | surface、input、ink、secondary、border/focus、separator、accent/accentSurface、selected | 摘要使用原生 SwiftUI AttributedString 显式设置 ink；普通命中用 search，选中命中与正文都用 searchCurrent；当前行底色用 selected，标注用独立 annotation |
 | 批注 | surface、raised、input、ink、secondary、border/focus、selection | 原生控制器显式设置主题与键盘明暗；输入和摘录圆角统一为 16 |
 | AI 对话与列表 | canvas/surface、raised、input、accentSurface、ink、secondary、accent/onAccent、border/focus、selected、destructive、success、moon/maria | 对话列表为 plain List：标题＋右侧时间或运行状态，下一行为最新可见消息摘要，关联书名用小字；对话页用户气泡 accentSurface 靠右，回复无底框；输入框 1pt border/focus，发送与停止为 accent 实心圆；阅读弹窗沿用阅读作用域的 surface；阅读月亮使用固定品牌色和纸色间隙，状态角标颜色按主题语义。细则见 [AI 阅读助手](../ai/conversation.md) 与[对话错误与单次操作确认](../../ai/rendering.md) |
-| 准备、空态、关于 | moon、maria、secondary、paper | 月亮使用矢量路径、固定品牌色和静止姿态，月体保持完整圆形 |
+| 空态、关于 | moon、maria、secondary、paper | 月亮使用矢量路径、固定品牌色和静止姿态；对话列表与书架的整页空态使用系统 `ContentUnavailableView` |
 | 阅读封面／扉页 | paper、ink、secondary、accent；品牌固定色 | 书名与封面居中、细分隔线和小字号落款；封面与书架共用用户图片／预设／文字兜底，页面其余部分使用阅读主题。正文准备阶段复用这一画面，较慢任务在底部显示原生加载进度 |
 | 启动页 | 系统启动背景、App 主题 canvas、LaunchSeal（桌面图标渲染） | 系统静态图与 App 首帧使用同一张 120pt 桌面图标；主题与本地首页快照就绪或错误后（根等待上限1s、封面子预算150ms），底色和图标一起250ms原地淡出，减弱动态缩短至 120ms；首页同步可用，回前台不重播 |
 
@@ -32,6 +32,10 @@
 iOS 26 起，共用书籍集合、独立配色／字体／筛选／书架管理列表和 AI 消息的滚动视口延伸到导航栏，首项位置和滚动边缘由系统处理。完整最近阅读显示顶部重试时，列表从提示下方开始；阅读设置与阅读数据的列表也从各自固定控件下方开始。AI 全页沿用 canvas，面板沿用 surface，阅读器展开工具时继续使用纸色导航栏，批注编辑沿用表单边界。此前的系统版本沿用原有外观。[系统导航栏与滚动边缘](https://developer.apple.com/videos/play/wwdc2025/284/?time=627)。
 
 阅读数据页的“全部 / 不在书架上”是主题色筛选胶囊，选中用 selected/accent、未选用 surface/secondary；搜索仍为原生 searchable。选择态保留返回和完成，暂隐藏 Tab，原位置显示 raised 悬浮胶囊操作栏；完成或离开页面恢复 Tab。普通内容行用 surface/separator，页内确认区用 canvas，需要处理摘要用 surface，处理中浮层复用 floatingBackground；不额外重绘系统导航或标签胶囊。
+
+## 弹层工具栏
+
+纯浏览弹层在右上提供「关闭」，编辑弹层在左上取消、右上确认。使用 `SystemToolbarButton` 表达关闭、取消和确认语义，显示交给当前系统。搜索工具的收起和关闭各有入口。
 
 ## 结构规则
 

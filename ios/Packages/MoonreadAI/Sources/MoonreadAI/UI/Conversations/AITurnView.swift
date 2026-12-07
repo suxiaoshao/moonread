@@ -488,7 +488,6 @@ struct AIMessageRowView: View {
     let conversationID: String
     let taskObject: AITaskObject?
     let preview: (AIReadingAttachment) -> Void
-    let loadEarlier: () -> Void
     let host: AIConversationHost
     let onHostAction: (AIConversationHostAction) -> Void
     let toggleProcessItem: AIProcessExpansionHandler
@@ -499,12 +498,6 @@ struct AIMessageRowView: View {
             switch row.content {
             case .header:
                 if let taskObject { AITaskObjectHeader(object: taskObject) }
-            case .earlier:
-                Button("加载较早消息", action: loadEarlier).frame(maxWidth: .infinity, minHeight: LayoutTokens.hit)
-                    .accessibilityIdentifier("aiLoadEarlier")
-            case .later:
-                Button("加载较新消息") { ai.loadLater(conversationID) }.frame(maxWidth: .infinity, minHeight: LayoutTokens.hit)
-                    .accessibilityIdentifier("aiLoadLater")
             case .user(let entry): AIUserMessage(entry: entry, preview: preview)
             case .queued(let input):
                 AIUserMessage(input: input, preview: preview).opacity(0.6)

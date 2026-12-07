@@ -71,7 +71,7 @@ public struct CloudSettingsPage<Route: Hashable>: View {
                     Label("我的书架文件", systemImage: "folder").font(.headline)
                     if let path = conflictPath {
                         HStack(alignment: .top, spacing: 12) {
-                            Image(systemName: "exclamationmark.triangle").foregroundStyle(Color(uiColor: theme.accent))
+                            Image(systemName: "exclamationmark.triangle").foregroundStyle(Color(uiColor: theme.warning))
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("有一个同名文件需要处理").font(.headline)
                                 Text(verbatim: path).textSelection(.enabled)
@@ -110,7 +110,7 @@ public struct CloudSettingsPage<Route: Hashable>: View {
                 }
                 .themedPage().navigationTitle("同步说明").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("完成") { showingSyncInfo = false } }
+                    ToolbarItem(placement: .confirmationAction) { SystemToolbarButton("关闭", role: .close) { showingSyncInfo = false } }
                 }
             }
             .themeScope(theme)

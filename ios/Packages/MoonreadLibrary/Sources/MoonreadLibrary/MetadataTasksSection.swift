@@ -266,7 +266,7 @@ public struct MetadataExportView: View {
                 get: { sharingError != nil }, set: { if !$0 { sharingError = nil } }
             )
         ) {
-            Button("好", role: .cancel) {}
+            Button("知道了", role: .cancel) {}
         } message: {
             if let sharingError { Text(verbatim: sharingError) }
         }
