@@ -1,4 +1,3 @@
-import MoonreadDesign
 import SwiftUI
 import UIKit
 
@@ -26,17 +25,10 @@ struct ReaderSheetConfiguration: UIViewControllerRepresentable {
     var dismissing: Bool
     var expanded: Bool
     var taskID: String?
-    var footer: Footer?
     var scope: ReaderNativeToolScope
     var token: ReaderHostToken?
     var confirm: (ReaderHostToken) -> Void
     var selectionChanged: (Bool) -> Void
-
-    struct Footer {
-        let content: AnyView
-        let height: CGFloat
-        let enabled: Bool
-    }
 
     func makeUIViewController(context: Context) -> Controller {
         let controller = Controller()
@@ -45,7 +37,6 @@ struct ReaderSheetConfiguration: UIViewControllerRepresentable {
     }
     func updateUIViewController(_ controller: Controller, context: Context) {
         controller.configuration = self
-        controller.updateFooter(footer, environment: context.environment)
         controller.configure()
     }
 
@@ -59,8 +50,6 @@ struct ReaderSheetConfiguration: UIViewControllerRepresentable {
         private static let annotationID = UISheetPresentationController.Detent.Identifier("readerAnnotation")
         private static let listeningID = UISheetPresentationController.Detent.Identifier("readerListeningSettings")
         var configuration: ReaderSheetConfiguration?
-        private lazy var footerHost = UIHostingController(rootView: AnyView(EmptyView()))
-        private var footerHeightConstraint: NSLayoutConstraint?
         private weak var sheet: UISheetPresentationController?
         private weak var forwardedDelegate: (any UISheetPresentationControllerDelegate)?
         private var resolverHeight: CGFloat = 220
@@ -93,7 +82,10 @@ struct ReaderSheetConfiguration: UIViewControllerRepresentable {
         }
         private enum Mode: Equatable { case compact, expandable, listening, voices, task, resizableTask, annotationDetails }
 
-        override func loadView() { view = FooterContainerView() }
+        override func loadView() {
+            view = UIView()
+            view.isUserInteractionEnabled = false
+        }
         override func didMove(toParent parent: UIViewController?) {
             super.didMove(toParent: parent)
             configure()
@@ -114,56 +106,6 @@ struct ReaderSheetConfiguration: UIViewControllerRepresentable {
         override func viewDidDisappear(_ animated: Bool) {
             super.viewDidDisappear(animated)
             stopSamplingListeningHeight()
-        }
-
-        func updateFooter(_ footer: Footer?, environment: EnvironmentValues) {
-            guard let footer else {
-                if footerHeightConstraint != nil { footerHost.view.isHidden = true }
-                return
-            }
-            footerHost.rootView = AnyView(
-                footer.content.themeScope(environment.theme)
-                    .environment(\.locale, environment.locale)
-                    .environment(\.dynamicTypeSize, environment.dynamicTypeSize)
-                    .environment(\.layoutDirection, environment.layoutDirection)
-                    .environment(\.moonreadReduceMotion, environment.moonreadReduceMotion))
-            footerHost.view.isHidden = false
-            footerHost.view.isUserInteractionEnabled = footer.enabled
-            footerHost.view.accessibilityElementsHidden = !footer.enabled
-        }
-
-        private func pinFooter(in owner: UIViewController, height: CGFloat) {
-            if let footerHeightConstraint {
-                footerHeightConstraint.constant = height
-                return
-            }
-            // A lifecycle callback can precede the view's insertion in the sheet.
-            guard view.isDescendant(of: owner.view) else { return }
-            addChild(footerHost)
-            footerHost.safeAreaRegions = []
-            let footerView = footerHost.view!
-            footerView.backgroundColor = .clear
-            footerView.translatesAutoresizingMaskIntoConstraints = false
-            view.addSubview(footerView)
-            let safeArea = owner.view.safeAreaLayoutGuide
-            let heightConstraint = footerView.heightAnchor.constraint(equalToConstant: height)
-            NSLayoutConstraint.activate([
-                footerView.leadingAnchor.constraint(equalTo: safeArea.leadingAnchor),
-                footerView.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor),
-                footerView.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor),
-                heightConstraint,
-            ])
-            footerHeightConstraint = heightConstraint
-            footerHost.didMove(toParent: self)
-        }
-
-        // Preserve the SwiftUI accessibility subtree and let touches outside
-        // the footer continue to the sheet's SwiftUI content.
-        private final class FooterContainerView: UIView {
-            override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-                let hit = super.hitTest(point, with: event)
-                return hit === self ? nil : hit
-            }
         }
 
         private func sampleListeningHeight(_ enabled: Bool) {
@@ -252,7 +194,6 @@ struct ReaderSheetConfiguration: UIViewControllerRepresentable {
                 forwardedDelegate = sheet.delegate
                 sheet.delegate = self
             }
-            if let footer = configuration.footer { pinFooter(in: owner, height: footer.height) }
             if appeared { confirmInstallation() }
             let next: Mode =
                 switch configuration.taskID {
@@ -336,13 +277,6 @@ struct ReaderSheetConfiguration: UIViewControllerRepresentable {
             }
         }
         func detach() {
-            if let footerHeightConstraint {
-                footerHost.willMove(toParent: nil)
-                footerHeightConstraint.isActive = false
-                footerHost.view.removeFromSuperview()
-                footerHost.removeFromParent()
-                self.footerHeightConstraint = nil
-            }
             stopSamplingListeningHeight()
             maximumDetentHeight = nil
             if let sheet, sheet.delegate === self { sheet.delegate = forwardedDelegate }
