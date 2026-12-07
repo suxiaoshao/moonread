@@ -49,7 +49,6 @@ struct AIConnectionView: View {
                         ai.usage.refresh(connectionID)
                     }
                     sharingCard
-                    removalSection
                     if connected || !connection.models.isEmpty || ai.providers.modelError(connection.id) != nil {
                         modelSettings(connection, allowsAddingModel: connection.authMethod == .apiKey && connected)
                     }
@@ -60,6 +59,14 @@ struct AIConnectionView: View {
         }.themedPage().navigationTitle("AI 连接").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) { Text("AI 连接").font(.headline).foregroundStyle(Color(uiColor: theme.ink)) }
+                if ai.availability.isAvailable, connection != nil {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("移除连接", systemImage: "trash", role: .destructive) { confirmingRemoval = true }
+                            .labelStyle(.iconOnly)
+                            .foregroundStyle(Color(uiColor: theme.destructive)).tint(Color(uiColor: theme.destructive))
+                            .disabled(removing || savingKey).accessibilityIdentifier("removeAIConnection")
+                    }
+                }
             }
             .alert("移除这个连接？", isPresented: $confirmingRemoval) {
                 Button("移除连接", role: .destructive) {
@@ -72,6 +79,9 @@ struct AIConnectionView: View {
                 Button("取消", role: .cancel) {}
             } message: {
                 Text("移除配置和本机凭证，保留已有对话。")
+            }
+            .alert("无法移除连接，请重试。", isPresented: $removalFailed) {
+                Button("知道了", role: .cancel) {}
             }
             .alert("修改连接名称", isPresented: $renaming) {
                 TextField("名称", text: $name)
@@ -260,22 +270,6 @@ struct AIConnectionView: View {
                 }
                 .buttonStyle(.bordered).controlSize(.large).tint(Color(uiColor: theme.destructive))
                 .accessibilityIdentifier("revokeAIDataSharing")
-            }
-        }
-    }
-
-    private var removalSection: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Button(role: .destructive) {
-                confirmingRemoval = true
-            } label: {
-                Label("移除连接", systemImage: "trash").frame(maxWidth: .infinity).foregroundStyle(Color(uiColor: theme.destructive))
-            }
-            .buttonStyle(.bordered).controlSize(.large).tint(Color(uiColor: theme.destructive))
-            .disabled(removing || savingKey).accessibilityIdentifier("removeAIConnection")
-            Text("移除配置和本机凭证，保留已有对话。").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
-            if removalFailed {
-                Text("无法移除连接，请重试。").font(.footnote).foregroundStyle(Color(uiColor: theme.destructive))
             }
         }
     }
