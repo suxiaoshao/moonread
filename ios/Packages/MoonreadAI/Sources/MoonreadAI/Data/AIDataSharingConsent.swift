@@ -45,7 +45,7 @@ import Observation
     }
     public private(set) var requests: [Request] = []
     @ObservationIgnored private var waiters: [UUID: Waiter] = [:]
-    @ObservationIgnored private var grants: [Grant]
+    private var grants: [Grant]
     @ObservationIgnored private var generations: [String: String]
     @ObservationIgnored private var owners: [String: Set<String>] = [:]
     @ObservationIgnored private let defaults: UserDefaults
@@ -158,6 +158,9 @@ import Observation
         if let owner { waitingChanged(owner, requests.contains { $0.owner == owner }) }
     }
     public func cancel(owner: String) { for id in requests.filter({ $0.owner == owner }).map(\.id) { cancel(id) } }
+    public func hasGrant(for connectionID: String) -> Bool {
+        grants.contains { $0.destination.connectionID == connectionID }
+    }
     public func revoke(_ connectionID: String) {
         grants.removeAll { $0.destination.connectionID == connectionID }
         generations[connectionID] = UUID().uuidString

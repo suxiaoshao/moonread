@@ -59,7 +59,7 @@ public struct AIConnectionUsageSection: View {
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(uiColor: surface), in: .rect(cornerRadius: 22))
+            .background(Color(uiColor: surface), in: .rect(cornerRadius: 20))
             .accessibilityIdentifier("aiConnectionUsage")
         }
     }
