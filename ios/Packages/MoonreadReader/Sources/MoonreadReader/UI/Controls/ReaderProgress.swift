@@ -155,13 +155,16 @@ struct ReaderBrowseActions: View {
                 Label(returningToSpeech ? "回到朗读处" : "回到刚才", systemImage: returningToSpeech ? "scope" : "arrow.uturn.backward")
                     .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit).contentShape(.rect)
             }
-            .buttonStyle(.plain)
             .accessibilityIdentifier(returningToSpeech ? "returnToSpeech" : "returnFromBrowse")
             Spacer(minLength: 0)
-            SystemRoundActionButton("从这里读", role: .confirm) { perform(.continueHere) }
-                .accessibilityIdentifier("continueFromHere")
+            Button {
+                perform(.continueHere)
+            } label: {
+                Text("从这里读").frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit).contentShape(.rect)
+            }
+            .accessibilityIdentifier("continueFromHere")
         }
-        .font(.subheadline).disabled(!retainsListeningAppearance && session.navigating)
+        .buttonStyle(.plain).font(.subheadline).disabled(!retainsListeningAppearance && session.navigating)
         .onAppear { session.synchronizeHistory() }
     }
 }
