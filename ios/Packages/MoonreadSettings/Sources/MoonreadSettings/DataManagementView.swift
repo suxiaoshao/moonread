@@ -273,7 +273,7 @@ public struct ReadingDataDeletionPrompt: ViewModifier {
                 Button(role: .destructive) {
                     if let startTask { startTask(request) } else { Task { await model.deleteConfirmed(request) } }
                 } label: {
-                    Text("确认清除阅读数据", tableName: "DataManagement")
+                    Text("清除阅读数据", tableName: "DataManagement")
                 }.accessibilityIdentifier("confirmDeleteReadingData")
             }
             Button("取消", role: .cancel) { model.deleting = nil }
@@ -494,13 +494,13 @@ private struct BackupImportTaskView: View {
             Button(action: task.confirm) {
                 Group {
                     if preview.review.hasGlobalChanges {
-                        Text("确认导入", tableName: "DataManagement")
+                        Text("导入", tableName: "DataManagement")
                     } else {
                         Text("导入 \(preview.review.updates) 本", tableName: "DataManagement")
                     }
                 }.frame(maxWidth: .infinity)
             }.buttonStyle(MetadataActionButtonStyle(prominent: true)).accessibilityIdentifier("confirmImportReadingBackup")
-            Button(action: finish) { Text("结束本次导入", tableName: "MetadataExchange").frame(maxWidth: .infinity) }
+            Button(action: finish) { Text("结束导入", tableName: "MetadataExchange").frame(maxWidth: .infinity) }
                 .buttonStyle(MetadataActionButtonStyle())
         case .unchanged, .completed, .stopped, .failed:
             if task.canRetry {

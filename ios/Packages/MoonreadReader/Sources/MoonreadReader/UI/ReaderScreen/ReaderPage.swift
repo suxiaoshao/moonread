@@ -1095,8 +1095,10 @@ public struct ReaderPage: View {
             Button {
                 sendTool(.returnToSpeech, from: snapshot.context)
             } label: {
-                Label("回到朗读处", systemImage: "scope").frame(maxWidth: .infinity, minHeight: LayoutTokens.hit)
+                Label("回到朗读处", systemImage: "scope").foregroundStyle(Color(uiColor: theme.accent))
+                    .frame(maxWidth: .infinity, minHeight: LayoutTokens.hit)
             }
+            .buttonStyle(.borderless).tint(Color(uiColor: theme.accent)).font(.subheadline)
             .disabled(frozen == nil && session.navigating).accessibilityIdentifier("returnToSpeech")
         }
     }

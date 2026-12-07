@@ -5,6 +5,7 @@ import MoonreadDesign
 import SwiftUI
 
 struct BookSearchTagRulePage: View {
+    @Environment(\.theme) private var theme
     private enum Relation: CaseIterable, Hashable {
         case any, all, none, untagged
 
@@ -78,7 +79,9 @@ struct BookSearchTagRulePage: View {
                 if preservesExistingUntagged {
                     // A saved mixed or negative predicate keeps its exact meaning until explicitly edited.
                     Text(node.expression { $0 }).font(.footnote)
-                    Button("移除无标签选项") { preservesExistingUntagged = false }
+                    Button("移除“无标签”") { preservesExistingUntagged = false }
+                        .fontWeight(.semibold).buttonStyle(ThemedSecondaryButtonStyle()).controlSize(.small)
+                        .foregroundStyle(Color(uiColor: theme.accent))
                 }
             }
             .padding(.top, LayoutTokens.compact)

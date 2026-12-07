@@ -160,7 +160,7 @@ private struct CloudSyncStatusRow: View {
         case .checking: line(Text("正在处理"), spinning: true)
         case .confirmAccount:
             line(Text("需要确认同步账户"), symbol: "icloud") {
-                Button("确认同步到此账户", action: confirm)
+                Button("核对同步账户", action: confirm)
                     .buttonStyle(ThemedProminentButtonStyle()).disabled(busy)
                     .accessibilityIdentifier("confirmCloudAccount")
             }

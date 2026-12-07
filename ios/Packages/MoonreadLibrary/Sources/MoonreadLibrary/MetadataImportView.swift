@@ -76,7 +76,7 @@ struct MetadataImportView: View {
             Button {
                 model.save()
             } label: {
-                Text("确认导入", tableName: "MetadataExchange")
+                Text("导入", tableName: "MetadataExchange")
             }
             .accessibilityIdentifier("executeMetadataImport")
             Button("取消", role: .cancel) {}
@@ -220,14 +220,27 @@ struct MetadataImportView: View {
                     }.listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))
                 }.themedPage().navigationTitle(Text("未应用内容", tableName: "MetadataExchange"))
             } label: {
-                Text("\(diagnostics.count) 条未应用内容", tableName: "MetadataExchange")
+                HStack {
+                    Text("\(diagnostics.count) 条未应用内容", tableName: "MetadataExchange")
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.right").accessibilityHidden(true)
+                }
+                .font(.subheadline.weight(.medium)).foregroundStyle(Color(uiColor: theme.accent))
+                .frame(minHeight: LayoutTokens.hit).contentShape(.rect)
             }
+            .buttonStyle(.borderless).tint(Color(uiColor: theme.accent))
             Button {
                 do { sharing = try model.diagnosticFile() } catch { model.showError(model.describeError(error)) }
             } label: {
-                Text("导出问题清单", tableName: "MetadataExchange")
+                Label {
+                    Text("导出问题清单", tableName: "MetadataExchange")
+                } icon: {
+                    Image(systemName: "square.and.arrow.up")
+                }
             }
-        }.font(.footnote).foregroundStyle(Color(uiColor: theme.accent))
+            .font(.footnote.weight(.semibold)).buttonStyle(ThemedSecondaryButtonStyle()).controlSize(.small)
+            .foregroundStyle(Color(uiColor: theme.accent))
+        }
     }
     @ToolbarContentBuilder private var closeButton: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
@@ -288,7 +301,7 @@ struct MetadataImportView: View {
                     if writes > 0 {
                         Text("导入 \(writes) 本", tableName: "MetadataExchange")
                     } else if renames > 0 {
-                        Text("确认改名 \(renames) 个文件", tableName: "MetadataExchange")
+                        Text("改名 \(renames) 个文件", tableName: "MetadataExchange")
                     } else {
                         Text("没有待保存的改动", tableName: "MetadataExchange")
                     }

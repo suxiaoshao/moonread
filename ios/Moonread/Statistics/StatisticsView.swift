@@ -91,7 +91,7 @@ struct StatisticsView: View {
             .readerToolPresentation()
         }
         .alert("下载小说后才能编辑信息", isPresented: $information.confirmDownload) {
-            Button("下载并准备") { if let target { information.prepareEditing(target.informationTarget) } }
+            Button("下载") { if let target { information.prepareEditing(target.informationTarget) } }
             Button("取消", role: .cancel) {}
         }
         .overlay {
@@ -100,6 +100,8 @@ struct StatisticsView: View {
                     ProgressView(value: information.progress)
                     Text(information.downloading ? "正在下载小说" : "正在准备正文")
                     Button("取消") { information.cancelPreparation() }
+                        .fontWeight(.semibold).buttonStyle(ThemedSecondaryButtonStyle())
+                        .foregroundStyle(Color(uiColor: theme.accent))
                 }.padding(24).frame(maxWidth: 270).background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 18))
             }
         }

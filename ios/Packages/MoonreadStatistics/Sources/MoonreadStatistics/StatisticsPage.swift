@@ -237,8 +237,7 @@ public struct StatisticsPage<Route: Hashable>: View {
                     if showingPreviousRange { previousRangeCaption }
                 }
                 if showingPreviousRange, let error = readingState.error {
-                    Label(error, systemImage: "exclamationmark.circle").foregroundStyle(Color(uiColor: theme.destructive))
-                    Button("重试") { model.restartObservation() }
+                    RetryErrorRow(Text(error)) { model.restartObservation() }
                 }
                 if overview.books.isEmpty, target != nil {
                     Text("这段时间暂无阅读记录")
@@ -290,9 +289,16 @@ public struct StatisticsPage<Route: Hashable>: View {
                 HStack {
                     if !overview.preferences.enabled { Label("阅读统计已暂停", systemImage: "pause.circle") }
                     Spacer()
-                    Button("统计设置") { openSettings() }
+                    Button(action: openSettings) {
+                        HStack(spacing: 4) {
+                            Text("统计设置").fontWeight(.semibold)
+                            Image(systemName: "chevron.right").font(.caption2).accessibilityHidden(true)
+                        }.foregroundStyle(Color(uiColor: theme.accent))
+                    }
+                    .buttonStyle(.borderless).tint(Color(uiColor: theme.accent))
                 }
                 if statisticsState.compatibilityNotice != nil || writerError != nil {
+                    ThemedDivider()
                     DisclosureGroup {
                         if let notice = statisticsState.compatibilityNotice { Text(verbatim: notice) }
                         if let error = writerError { Text(verbatim: error).foregroundStyle(Color(uiColor: theme.destructive)) }

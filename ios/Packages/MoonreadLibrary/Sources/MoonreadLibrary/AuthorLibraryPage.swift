@@ -51,10 +51,7 @@ public struct AuthorLibraryPage<Collection: View>: View {
         if let error = results.error, !works.isEmpty {
             rows.append(
                 .init("retry") {
-                    VStack(alignment: .leading) {
-                        Label(error, systemImage: "exclamationmark.circle")
-                        Button("重试") { retry += 1 }
-                    }.font(.footnote)
+                    RetryErrorRow(Text(error)) { retry += 1 }
                 })
         }
         var sections: [LibraryCollectionSection] = []
@@ -96,7 +93,7 @@ public struct AuthorLibraryPage<Collection: View>: View {
                         } description: {
                             Text(error)
                         } actions: {
-                            Button("重试") { retry += 1 }.buttonStyle(ThemedProminentButtonStyle())
+                            RetryIconButton(prominent: true) { retry += 1 }
                         }
                     } else if results.completedKey != nil {
                         ContentUnavailableView("书架中暂无作品", systemImage: "books.vertical")

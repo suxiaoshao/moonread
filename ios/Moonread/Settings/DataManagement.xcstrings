@@ -721,29 +721,6 @@
 }
       }
     },
-    "确认清除阅读数据": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "确认清除阅读数据"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "確認清除閱讀資料"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clear Reading Data"
-          }
-        }
-      }
-    },
     "将移除进度、书签、人工目录、小说信息、封面和统计，删除标注与批注，并尝试清理正文缓存。小说文件不变，阅读时长从统计扣除；可能失去离线缓存，无法在 App 内撤销。已有备份仍可恢复。" : {
       "extractionState": "manual",
       "localizations": {
@@ -813,19 +790,19 @@
         }
       }
     },
-    "确认导入": {
+    "导入": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认导入"
+            "value": "导入"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "確認匯入"
+            "value": "匯入"
           }
         },
         "en": {

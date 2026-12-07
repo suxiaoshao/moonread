@@ -116,8 +116,17 @@ struct NoteExportView: View {
                 if loading {
                     ProgressView("正在准备笔记")
                 } else if let error {
-                    Label(error, systemImage: "exclamationmark.circle").foregroundStyle(Color(uiColor: theme.destructive))
-                    if !incompatible { Button("重试") { Task { await load() } } }
+                    ContentUnavailableView {
+                        Label {
+                            Text("暂时无法读取笔记")
+                        } icon: {
+                            Image(systemName: "exclamationmark.circle").foregroundStyle(Color(uiColor: theme.destructive))
+                        }
+                    } description: {
+                        Text(error).foregroundStyle(Color(uiColor: theme.secondary))
+                    } actions: {
+                        if !incompatible { RetryIconButton(prominent: true) { Task { await load() } } }
+                    }.background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 18))
                 } else if let document {
                     Text(verbatim: document.title).font(.title2.bold())
                     Text(

@@ -10,8 +10,6 @@ struct ReaderSearchContent: View {
     let showsDetails: Bool
     let readyForInput: Bool
     let compactHeight: CGFloat
-    let showsHistory: Bool
-    let showHistory: () -> Void
     let closeSearch: () -> Void
     let selectTarget: (UInt64, UInt64) -> Void
     let perform: (ReaderToolSession.Action) -> Void
@@ -75,7 +73,7 @@ struct ReaderSearchContent: View {
                 if session.browseOrigin != nil, session.activeListening?.active == true { closeButton }
             }
             if session.browseOrigin != nil {
-                ReaderBrowseActions(session: session, showsHistory: showsHistory, showHistory: showHistory, perform: perform)
+                ReaderBrowseActions(session: session, perform: perform)
             } else {
                 HStack {
                     Spacer()
