@@ -78,7 +78,8 @@ struct BookSearchTagRulePage: View {
                 if preservesExistingUntagged {
                     // A saved mixed or negative predicate keeps its exact meaning until explicitly edited.
                     Text(node.expression { $0 }).font(.footnote)
-                    Button("移除无标签选项") { preservesExistingUntagged = false }
+                    Button("移除“无标签”") { preservesExistingUntagged = false }
+                        .buttonStyle(ThemedSecondaryButtonStyle()).controlSize(.small)
                 }
             }
             .padding(.top, LayoutTokens.compact)

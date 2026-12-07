@@ -223,10 +223,13 @@ struct AIResultCard: View {
                 organization.nodes.filter {
                     $0.included && $0.conflict == nil && ($0.result?.stage == nil || $0.result?.stage == .notMoved)
                 }.map(\.id))
-            Button("执行剩余 \(eligible.count) 项") {
+            Button {
                 confirmedNodes = eligible
                 confirmOrganization = true
+            } label: {
+                Text("执行剩余 \(eligible.count) 项").frame(maxWidth: .infinity)
             }
+            .buttonStyle(ThemedProminentButtonStyle()).controlSize(.large)
             .disabled(eligible.isEmpty || saving).accessibilityIdentifier("executeOrganization-\(resultID)")
             .alert(String(localized: "执行剩余 \(confirmedNodes.count) 项"), isPresented: $confirmOrganization) {
                 Button("执行") {

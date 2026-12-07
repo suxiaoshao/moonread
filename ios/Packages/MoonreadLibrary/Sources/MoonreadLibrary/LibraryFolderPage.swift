@@ -191,7 +191,7 @@ public struct LibraryFolderPage<Collection: View, Overview: View, EmptyFolder: V
                                     Image(systemName: "doc.text")
                                 }
                             }
-                            Button("在此书架中搜索", systemImage: "magnifyingglass") {
+                            Button("搜索此书架", systemImage: "magnifyingglass") {
                                 actions.menu(.search)
                             }
                             .accessibilityIdentifier("searchShelf")

@@ -132,7 +132,7 @@ public struct SettingsIntroduction: View {
             if !canFinishWithLibrary {
                 if directory.discovery == .unavailable || error != nil {
                     Text("暂未完成书架发现，可先导入小说或重试。").foregroundStyle(Color(uiColor: theme.secondary))
-                    Button("重试") { host.retryDiscovery() }
+                    RetryIconButton { host.retryDiscovery() }
                 }
                 #if DEBUG
                     if launchEnvironment.has(.onboardingCloud),

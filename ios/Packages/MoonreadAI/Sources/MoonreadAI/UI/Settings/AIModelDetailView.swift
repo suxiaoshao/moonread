@@ -101,12 +101,14 @@ struct AIModelDetailView: View {
                             Text("账户目录未提供容量，请按服务说明填写").font(.subheadline)
                             Text("这是你配置的上下文预算，不代表服务端确认的模型上限。")
                                 .font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
-                            Button("编辑上下文预算") {
+                            Button("编辑预算", systemImage: "pencil") {
                                 contextBudget = model.contextWindow.map(String.init) ?? ""
                                 invalidContextBudget = false
                                 editingContextBudget = true
-                            }.accessibilityIdentifier("editChatGPTContextBudget")
+                            }.buttonStyle(ThemedSecondaryButtonStyle()).accessibilityIdentifier("editChatGPTContextBudget")
                         }
+                        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 18))
                     }
                     if limits.context != nil || limits.output != nil {
                         VStack(alignment: .leading, spacing: 12) {

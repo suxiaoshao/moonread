@@ -201,7 +201,7 @@ public struct BookTagPicker<Controls: View, Status: View>: View {
                 Spacer()
                 if purpose == .filter, !words.isEmpty {
                     Button(selectedOnly ? "显示全部" : "只看已选") { selectedOnly.toggle() }
-                        .font(.subheadline).foregroundStyle(Color(uiColor: theme.ink))
+                        .buttonStyle(.bordered).controlSize(.mini).tint(Color(uiColor: theme.accent))
                 }
             }
             .padding(.vertical, LayoutTokens.compact)

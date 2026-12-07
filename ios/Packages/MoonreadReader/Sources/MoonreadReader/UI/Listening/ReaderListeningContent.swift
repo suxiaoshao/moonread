@@ -70,7 +70,10 @@ struct ReaderListeningContent: View {
                         }
                     }
                 } label: {
-                    Text(timerLabel(session.timerMinutes))
+                    HStack(spacing: 4) {
+                        Text(timerLabel(session.timerMinutes))
+                        Image(systemName: "chevron.up.chevron.down").font(.caption2).accessibilityHidden(true)
+                    }.foregroundStyle(Color(uiColor: theme.accent))
                 }
                 .accessibilityIdentifier("listeningTimer")
             }
@@ -448,25 +451,9 @@ struct ReaderListeningCompact<PositionActions: View>: View {
     }
 
     private var stopButton: some View {
-        Group {
-            if #available(iOS 26.0, *) {
-                Button(role: .close, action: stop) {
-                    Image(systemName: "xmark").font(.body.weight(.semibold))
-                }
-                .buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large)
-                .frame(width: controlSize, height: controlSize)
-            } else {
-                Button(action: stop) {
-                    controlLabel("结束听书", symbol: "xmark.circle.fill", font: .title2)
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(Color(uiColor: theme.secondary))
-                }.buttonStyle(.plain)
-            }
-        }
-        .tint(Color(uiColor: theme.ink))
-        .padding(.trailing, -11)
-        .accessibilityLabel("结束听书")
-        .accessibilityIdentifier("stopListening")
+        SystemRoundActionButton("结束听书", role: .close, action: stop)
+            .padding(.trailing, -11)
+            .accessibilityIdentifier("stopListening")
     }
 
     private func controlLabel(_ title: LocalizedStringKey, symbol: String, font: Font) -> some View {

@@ -37,7 +37,7 @@ enum ReadingEncodingGroup: String, CaseIterable, Identifiable {
 }
 
 public struct ReaderEncodingMenu: View {
-    var title: LocalizedStringKey = "更换编码重新打开"
+    var title: LocalizedStringKey
     var value: String? = nil
     var symbol: String? = nil
     var isRestarting = false
@@ -45,7 +45,7 @@ public struct ReaderEncodingMenu: View {
     @State private var pendingEncoding: String?
     @Environment(\.theme) private var theme
     public init(
-        title: LocalizedStringKey = "更换编码重新打开", value: String? = nil, symbol: String? = nil,
+        title: LocalizedStringKey = "更换编码", value: String? = nil, symbol: String? = nil,
         isRestarting: Bool = false, select: @escaping (String?) -> Void
     ) {
         self.title = title

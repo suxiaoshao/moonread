@@ -1,4 +1,5 @@
 import MoonreadDataTypes
+import MoonreadDesign
 import SwiftUI
 
 /// One local calendar day: its clock-hour timeline and exact sessions.
@@ -86,7 +87,8 @@ struct StatisticsDayView: View {
             Label(error, systemImage: "exclamationmark.circle").font(.footnote)
                 .foregroundStyle(Color(uiColor: theme.destructive))
                 .listRowBackground(Color.clear).listRowSeparator(.hidden)
-            Button("重试") { model.restartObservation() }
+            RetryIconButton { model.restartObservation() }
+                .listRowBackground(Color.clear).listRowSeparator(.hidden)
         }
         VStack(alignment: .leading, spacing: 12) {
             Text("当天累计").font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary))

@@ -515,34 +515,24 @@
         }
       }
     },
-    "确认导入": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Confirm Import"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "確認匯入"
-          }
-        }
-      }
-    },
     "结束导入": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "End Import"
+            "value": "End import"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "結束匯入"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结束导入"
           }
         }
       }
@@ -789,7 +779,7 @@
         }
       }
     },
-    "确认改名 %lld 个文件": {
+    "改名 %lld 个文件": {
       "localizations": {
         "en": {
           "variations": {
@@ -812,7 +802,13 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "確認重新命名 %lld 個檔案"
+            "value": "重新命名 %lld 個檔案"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改名 %lld 个文件"
           }
         }
       }

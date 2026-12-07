@@ -140,12 +140,10 @@ struct ReaderProgressControls: View {
     }
 }
 
-/// Chapter and search browsing share actions and the same temporary history.
+/// Chapter and search browsing share the same return and resume actions.
 struct ReaderBrowseActions: View {
     let session: ReaderSession
-    let showsHistory: Bool
     var retainsListeningAppearance = false
-    let showHistory: () -> Void
     let perform: (ReaderToolSession.Action) -> Void
     private var returningToSpeech: Bool { retainsListeningAppearance || session.activeListening?.active == true }
 
@@ -154,40 +152,16 @@ struct ReaderBrowseActions: View {
             Button {
                 perform(returningToSpeech ? .returnToSpeech : .returnToPreview)
             } label: {
-                Text(returningToSpeech ? "回到朗读处" : "回到刚才").frame(minHeight: 44).contentShape(.rect)
+                Label(returningToSpeech ? "回到朗读处" : "回到刚才", systemImage: returningToSpeech ? "scope" : "arrow.uturn.backward")
+                    .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit).contentShape(.rect)
             }
+            .buttonStyle(.plain)
             .accessibilityIdentifier(returningToSpeech ? "returnToSpeech" : "returnFromBrowse")
             Spacer(minLength: 0)
-            if showsHistory {
-                Menu {
-                    Button("跳转历史", systemImage: "clock", action: showHistory)
-                        .disabled(session.history.entries.isEmpty)
-                    Button("返回上个位置", systemImage: "arrow.uturn.backward") { moveHistory(-1) }
-                        .disabled(session.history.cursor == 0)
-                    Button("前进", systemImage: "arrow.uturn.forward") { moveHistory(1) }
-                        .disabled(Int(session.history.cursor) + 1 >= session.history.entries.count)
-                } label: {
-                    Text("历史").font(.caption).frame(minWidth: 44, minHeight: 44).contentShape(.rect)
-                }.accessibilityIdentifier("readingHistoryMenu")
-            } else {
-                ThemedDivider().frame(height: 16)
-            }
-            Spacer(minLength: 0)
-            Button {
-                perform(.continueHere)
-            } label: {
-                Text("从这里继续读").frame(minHeight: 44).contentShape(.rect)
-            }
-            .accessibilityIdentifier("continueFromHere")
+            SystemRoundActionButton("从这里读", role: .confirm) { perform(.continueHere) }
+                .accessibilityIdentifier("continueFromHere")
         }
         .font(.subheadline).disabled(!retainsListeningAppearance && session.navigating)
         .onAppear { session.synchronizeHistory() }
-    }
-
-    private func moveHistory(_ direction: Int) {
-        let index = Int(session.history.cursor) + direction
-        guard session.history.entries.indices.contains(index) else { return }
-        let visit = session.history.entries[index]
-        perform(.navigate(.userJump(.init(start: visit.offsetUtf8, placement: .start, historyID: visit.id))))
     }
 }

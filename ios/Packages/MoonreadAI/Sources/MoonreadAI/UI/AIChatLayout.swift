@@ -139,10 +139,8 @@ private struct AIQueuedStatus: View {
     var body: some View {
         HStack(spacing: LayoutTokens.control) {
             if queue.count == 1, let input = queue.first {
-                Text(input.mode == .steering ? "调整当前任务" : "完成后发送")
-                Button("取消") { cancel(input.id) }
-                    .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit)
-                    .accessibilityLabel("取消发送")
+                Text(input.mode == .steering ? "本轮待处理" : "待发送").foregroundStyle(Color(uiColor: theme.secondary))
+                SystemRoundActionButton("取消发送", role: .close) { cancel(input.id) }
             } else {
                 Menu {
                     ForEach(queue) { input in

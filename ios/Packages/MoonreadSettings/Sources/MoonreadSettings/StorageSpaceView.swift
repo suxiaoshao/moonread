@@ -271,7 +271,7 @@ struct StorageErrorRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: message).font(.footnote).foregroundStyle(Color(uiColor: theme.destructive))
-            Button("重试") { Task { await retry() } }
+            RetryIconButton { Task { await retry() } }
         }
     }
 }

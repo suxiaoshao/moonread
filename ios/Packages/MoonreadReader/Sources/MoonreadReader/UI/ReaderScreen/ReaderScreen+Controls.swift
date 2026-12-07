@@ -11,9 +11,7 @@ extension ReaderPage {
 
     func browsePanel(_ snapshot: ReaderRenderSnapshot, retainsListeningAppearance: Bool = false) -> some View {
         ReaderBrowseActions(
-            session: readerSession, showsHistory: snapshot.controls,
-            retainsListeningAppearance: retainsListeningAppearance,
-            showHistory: { sendTool(.open(.history), from: snapshot.context) },
+            session: readerSession, retainsListeningAppearance: retainsListeningAppearance,
             perform: { sendTool($0, from: snapshot.context) }
         )
         .padding(.horizontal, LayoutTokens.page).padding(.top, LayoutTokens.page)
@@ -26,8 +24,8 @@ extension ReaderPage {
         return ReaderSearchContent(
             model: readerTools, session: readerSession,
             expanded: Binding(get: { snapshot.expanded }, set: { sendTool($0 ? .expand : .collapse, from: context) }),
-            showsDetails: details, readyForInput: readyForInput, compactHeight: readerDockHeight, showsHistory: snapshot.controls,
-            showHistory: { sendTool(.open(.history), from: context) }, closeSearch: { sendTool(.endSearch, from: context) },
+            showsDetails: details, readyForInput: readyForInput, compactHeight: readerDockHeight,
+            closeSearch: { sendTool(.endSearch, from: context) },
             selectTarget: { start, end in navigate(start, end: end, placement: .context, obstruction: readerDockHeight, from: context) },
             perform: { sendTool($0, from: context) })
     }

@@ -192,7 +192,7 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
                 .init("retry") {
                     VStack(alignment: .leading, spacing: LayoutTokens.compact) {
                         Label(error, systemImage: "exclamationmark.circle").foregroundStyle(Color(uiColor: theme.destructive))
-                        Button("重试") { retry += 1 }.accessibilityIdentifier("searchRetry")
+                        RetryIconButton { retry += 1 }.accessibilityIdentifier("searchRetry")
                     }.font(.subheadline)
                 })
         }
@@ -203,17 +203,19 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
                         if let error {
                             Label("搜索暂时失败", systemImage: "exclamationmark.magnifyingglass").font(.headline)
                             Text(error).foregroundStyle(Color(uiColor: theme.destructive))
-                            Button("重试") { retry += 1 }.accessibilityIdentifier("searchRetry")
+                            RetryIconButton(prominent: true) { retry += 1 }.accessibilityIdentifier("searchRetry")
                         } else {
                             Label("没有匹配的小说或项目", systemImage: "magnifyingglass").font(.headline)
                             (virtualShelf ? Text("试试编辑筛选条件。") : Text("试试其他文字，或编辑筛选条件。"))
                                 .foregroundStyle(Color(uiColor: theme.secondary))
                             Button("编辑筛选") { openEditor() }
+                                .buttonStyle(ThemedProminentButtonStyle())
                             if search.configuration.booksOnly {
-                                Button("清除筛选与排序（保留文字）") { search.configuration = BookSearchConfiguration() }
+                                Button("重置筛选与排序") { search.configuration = BookSearchConfiguration() }
+                                    .buttonStyle(ThemedSecondaryButtonStyle())
                             }
                         }
-                    }.buttonStyle(.borderless).padding(.vertical, LayoutTokens.compact)
+                    }.padding(.vertical, LayoutTokens.compact)
                 })
         }
         return rows
@@ -367,7 +369,7 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
                         } description: {
                             Text(error).foregroundStyle(Color(uiColor: theme.secondary))
                         } actions: {
-                            Button("重试") { retry += 1 }.buttonStyle(ThemedProminentButtonStyle()).accessibilityIdentifier("searchRetry")
+                            RetryIconButton(prominent: true) { retry += 1 }.accessibilityIdentifier("searchRetry")
                         }
                     } else if completedKey == key {
                         ContentUnavailableView {
