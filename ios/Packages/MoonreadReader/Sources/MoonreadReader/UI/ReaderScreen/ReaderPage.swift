@@ -810,7 +810,8 @@ public struct ReaderPage: View {
             completeListeningStart: { toolSession.completeListeningStart($0) },
             input: nativeHost.input(for: render.context), dismissing: nativeHost.dismissing, taskID: snapshot.taskID,
             scope: toolSession.nativeToolScope(for: context), token: token,
-            confirm: { sendTool(.nativeConfirmed($0)) }, footerHeight: footerHeight, startFooterHeight: startFooterHeight,
+            confirm: { sendTool(.nativeConfirmed($0)) },
+            showsFooterTools: showsFooterTools, footerHeight: footerHeight, startFooterHeight: startFooterHeight,
             closeTask: {
                 if let token, toolSession.acceptsNativeInput(token, generation: context.revision), let visit = snapshot.visit {
                     sendTool(.closeVisit(visit.id), from: context)

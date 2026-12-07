@@ -20,6 +20,7 @@ struct ReaderBottomPanel<Compact: View, Footer: View, Details: View, TaskContent
     let scope: ReaderNativeToolScope
     let token: ReaderHostToken?
     let confirm: (ReaderHostToken) -> Void
+    let showsFooterTools: Bool
     let footerHeight: CGFloat
     let startFooterHeight: CGFloat
     let closeTask: () -> Void
@@ -69,6 +70,13 @@ struct ReaderBottomPanel<Compact: View, Footer: View, Details: View, TaskContent
 
     private var panelSurface: Color { usesPlaybackGlass ? .clear : Color(uiColor: theme.surface) }
 
+    private var pinnedFooter: ReaderSheetConfiguration.Footer? {
+        guard listeningPage == nil, compactVisible, showsFooterTools else { return nil }
+        return .init(
+            content: AnyView(footer(false).frame(maxWidth: .infinity, maxHeight: .infinity).background(panelSurface)),
+            height: footerHeight, enabled: input.enabled && !dismissing)
+    }
+
     var body: some View {
         GeometryReader { geometry in
             let sheetHeight = geometry.size.height
@@ -110,7 +118,8 @@ struct ReaderBottomPanel<Compact: View, Footer: View, Details: View, TaskContent
                 listeningVisibilityChanged: { visible in
                     listeningDetailsVisible = visible
                 },
-                dismissing: dismissing, expanded: wantsExpanded, taskID: taskID, scope: scope, token: token, confirm: confirm
+                dismissing: dismissing, expanded: wantsExpanded, taskID: taskID, footer: pinnedFooter,
+                scope: scope, token: token, confirm: confirm
             ) { large in
                 guard input.enabled else { return }
                 if taskID != nil {
@@ -118,7 +127,7 @@ struct ReaderBottomPanel<Compact: View, Footer: View, Details: View, TaskContent
                     return
                 }
                 if canExpand, expanded != large { expanded = large }
-            }.allowsHitTesting(false).accessibilityHidden(true)
+            }
         )
         .background { panelSurface.ignoresSafeArea() }
         .presentationBackground {
@@ -259,9 +268,17 @@ struct ReaderBottomPanel<Compact: View, Footer: View, Details: View, TaskContent
         }
         .scrollBounceBehavior(.basedOnSize).scrollIndicators(.hidden)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            footer(keepsStartControls)
-                .frame(maxWidth: .infinity).frame(height: footerHeight)
-                .background(panelSurface)
+            if listeningPage != nil {
+                // Both listening faces keep their existing native handoff.
+                footer(keepsStartControls)
+                    .frame(maxWidth: .infinity).frame(height: footerHeight)
+                    .background(panelSurface)
+            } else {
+                // Reserve the height of the single footer anchored by UIKit.
+                Color.clear.frame(height: footerHeight)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
         .clipped()
     }
