@@ -195,7 +195,6 @@ struct ReaderToolSheet: UIViewRepresentable {
             if let sheet = sheetPresentationController {
                 sheet.prefersGrabberVisible = true
                 sheet.prefersScrollingExpandsWhenScrolledToEdge = false
-                sheet.preferredCornerRadius = 32
                 sheet.delegate = self
             }
             updateLayout(at: initialWidth, animated: false)
