@@ -45,9 +45,40 @@ final class CurlFaceController: UIViewController {
             content.didMove(toParent: self)
         }
     }
+}
 
-    func paint(_ input: ThemeSurface.PaperInput) {
-        (view as? ReadingPaperView)?.update(input)
+/// A single-page curl uses a separate, noninteractive back for each sheet.
+@MainActor
+final class CurlBackController: UIViewController {
+    let sourceStart: UInt64?
+    private let textPage: TextPage?
+    private let contentFrame: CGRect
+    private let paperFrame: CGRect
+
+    init(page: TextPage?, contentFrame: CGRect, paperFrame: CGRect) {
+        sourceStart = page?.start
+        textPage = page
+        self.contentFrame = contentFrame
+        self.paperFrame = paperFrame
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func loadView() {
+        let paper = ReadingPaperView()
+        paper.drawingBounds = paperFrame
+        paper.clipsToBounds = true
+        paper.accessibilityElementsHidden = true
+        paper.isUserInteractionEnabled = false
+        view = paper
+        if let textPage {
+            let ghost = textPage.makeTextView(frame: contentFrame)
+            ghost.center.x = 2 * paperFrame.midX - ghost.center.x
+            ghost.transform = CGAffineTransform(scaleX: -1, y: 1)
+            ghost.alpha = 0.16
+            paper.addSubview(ghost)
+        }
     }
 }
 
@@ -84,7 +115,6 @@ extension ReadingController {
     func detachPager() {
         guard let paging = pageController else { return }
         pageController = nil
-        readingSurface.clipsToBounds = false
         pageEditMenuVisible = false
         unanimatedPagePan.isEnabled = false
         unanimatedTurnDirection = nil
@@ -103,12 +133,11 @@ extension ReadingController {
         let paging = UIPageViewController(
             transitionStyle: curls ? .pageCurl : .scroll, navigationOrientation: .horizontal,
             options: curls ? [.spineLocation: spine.rawValue] : nil)
-        if curls { paging.isDoubleSided = spine == .mid }
+        if curls { paging.isDoubleSided = true }
         paging.view.backgroundColor = .clear
         paging.dataSource = self
         paging.delegate = self
         addChild(paging)
-        readingSurface.clipsToBounds = curls
         paging.view.frame = curls ? curlPagerFrame : readingSurface.bounds
         paging.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         readingSurface.addSubview(paging.view)
@@ -175,12 +204,28 @@ extension ReadingController {
         updatePageTurnGestures()
     }
 
-    private var curlPagerFrame: CGRect {
-        let bounds = readingSurface.bounds
+    private var curlPaperFrame: CGRect {
+        let canvas = (view as? ReadingPaperView)?.drawingBounds ?? view.bounds
+        guard !canvas.isEmpty else { return readingSurface.bounds }
+        return canvas.offsetBy(dx: -readingSurface.frame.minX, dy: -readingSurface.frame.minY)
+    }
+
+    var curlPagerFrame: CGRect {
+        let bounds = curlPaperFrame
         guard leafFrames.count > 1 else { return bounds }
         let spine = (leafFrames[0].maxX + leafFrames[1].minX) / 2
         let halfWidth = max(spine - bounds.minX, bounds.maxX - spine)
         return CGRect(x: spine - halfWidth, y: bounds.minY, width: halfWidth * 2, height: bounds.height)
+    }
+
+    func makeCurlBack(at page: RenderedPage) -> CurlBackController {
+        let paper = curlPaperFrame
+        let back = CurlBackController(
+            page: page.bodyIndex.map { pages[$0] },
+            contentFrame: leafFrames[0].offsetBy(dx: -paper.minX, dy: -paper.minY),
+            paperFrame: CGRect(origin: .zero, size: paper.size))
+        (back.view as? ReadingPaperView)?.update(theme.paperInput())
+        return back
     }
 
     func makeCurlFace(at page: RenderedPage, side: CurlFaceController.Side, endingBefore end: Int? = nil) -> CurlFaceController {
@@ -190,17 +235,16 @@ extension ReadingController {
         let index = indices.map { $0.lowerBound + (side == .right ? 1 : 0) }
         let leaf = index.flatMap { index in indices?.contains(index) == true ? makeLeaf(at: index) : nil }
         let faceFrame = page == .cover ? readingSurface.bounds : leafFrames[side == .right ? 1 : 0]
-        let paper = (view as? ReadingPaperView)?.drawingBounds ?? view.bounds
         let face = CurlFaceController(
             side: side, groupStart: indices.map { pages[$0.lowerBound].start }, groupLength: indices?.count ?? 0,
             leaf: leaf, cover: page == .cover ? makeCover() : nil,
-            contentFrame: faceFrame.offsetBy(dx: -faceX, dy: 0),
-            paperFrame: paper.offsetBy(dx: -readingSurface.frame.minX - faceX, dy: -readingSurface.frame.minY))
-        face.paint(theme.paperInput())
+            contentFrame: faceFrame.offsetBy(dx: -faceX, dy: -pager.minY),
+            paperFrame: curlPaperFrame.offsetBy(dx: -faceX, dy: -pager.minY))
+        (face.view as? ReadingPaperView)?.update(theme.paperInput())
         if side == .right, leaf == nil, page != .cover, end == nil, window?.isEndOfBook != true {
             let activity = UIActivityIndicatorView(style: .medium)
             activity.accessibilityLabel = String(localized: "正在准备正文")
-            activity.center = CGPoint(x: faceFrame.midX - faceX, y: faceFrame.midY)
+            activity.center = CGPoint(x: faceFrame.midX - faceX, y: faceFrame.midY - pager.minY)
             face.view.addSubview(activity)
             activity.startAnimating()
         }

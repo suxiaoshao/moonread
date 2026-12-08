@@ -155,12 +155,14 @@ extension ReadingController {
 
     func renderedPage(_ controller: UIViewController?) -> RenderedPage? {
         if controller is ReaderCoverController { return .cover }
-        if let face = controller as? CurlFaceController {
-            guard let start = face.groupStart else { return .cover }
-            return pages.firstIndex { $0.start == start }.map { .body(PageIndex($0)) }
-        }
+        if let face = controller as? CurlFaceController { return curlPage(startingAt: face.groupStart) }
         let first = (controller as? ReadingPageGroupController)?.leaves.first ?? (controller as? PageController)
         return first.flatMap { sourceIndex(of: $0.page) }.map { .body(PageIndex($0)) }
+    }
+
+    private func curlPage(startingAt start: UInt64?) -> RenderedPage? {
+        guard let start else { return .cover }
+        return pages.firstIndex { $0.start == start }.map { .body(PageIndex($0)) }
     }
 
     private func reportPage(_ page: RenderedPage) {
@@ -185,10 +187,16 @@ extension ReadingController {
         return pages.indices.contains(index) ? .body(PageIndex(index)) : nil
     }
 
-    private func pagePresentation(at page: RenderedPage, endingBefore end: Int?) -> [UIViewController] {
+    private func pagePresentation(at page: RenderedPage, endingBefore end: Int?, curlBack: RenderedPage? = nil) -> [UIViewController] {
         if pageController?.transitionStyle == .pageCurl {
-            let sides: [CurlFaceController.Side] = leafFrames.count > 1 ? [.left, .right] : [.whole]
-            return sides.map { makeCurlFace(at: page, side: $0, endingBefore: end) }
+            if leafFrames.count > 1 {
+                return [makeCurlFace(at: page, side: .left, endingBefore: end), makeCurlFace(at: page, side: .right, endingBefore: end)]
+            }
+            let front = makeCurlFace(at: page, side: .whole, endingBefore: end)
+            // UIKit's settled edge spine displays one face. An animated
+            // transition supplies its back alongside the destination front.
+            if let curlBack { return [front, makeCurlBack(at: curlBack)] }
+            return [front]
         }
         return [makePage(at: page, endingBefore: end)]
     }
@@ -201,6 +209,11 @@ extension ReadingController {
         updatePageTurnGestures()
     }
 
+    func refreshVisiblePages(in paging: UIPageViewController) {
+        guard let visible = paging.viewControllers?.filter({ !($0 is CurlBackController) }) else { return }
+        paging.setViewControllers(visible, direction: .forward, animated: false)
+    }
+
     private func exposeSettledPage() {
         let visible = pageController?.viewControllers ?? []
         for controller in pageController?.children ?? [] {
@@ -211,6 +224,7 @@ extension ReadingController {
             controller.viewIfLoaded?.accessibilityElementsHidden = !visible.contains { $0 === controller }
         }
         for controller in visible {
+            guard !(controller is CurlBackController) else { continue }
             controller.view.accessibilityElementsHidden = false
             if let face = controller as? CurlFaceController {
                 // The continuous cover is clipped across two faces at the spine.
@@ -263,9 +277,11 @@ extension ReadingController {
         pageTransitioning = true
         programmaticPageTransition = true
         let generation = reportGeneration
-        let presentation = pagePresentation(at: target, endingBefore: end)
+        let animated = effectivePageTurnEffect != .none
+        let curlBack = animated ? (direction > 0 ? current : target) : nil
+        let presentation = pagePresentation(at: target, endingBefore: end, curlBack: curlBack)
         presentation.forEach { $0.view.accessibilityElementsHidden = true }
-        paging.setViewControllers(presentation, direction: navigation, animated: effectivePageTurnEffect != .none) {
+        paging.setViewControllers(presentation, direction: navigation, animated: animated) {
             [weak self, weak paging] _ in
             guard let self, let paging, paging === pageController, generation == reportGeneration else { return }
             self.pageTransitioning = false
@@ -278,13 +294,17 @@ extension ReadingController {
     func pageViewController(_ pageViewController: UIPageViewController, viewControllerBefore viewController: UIViewController)
         -> UIViewController?
     {
+        if let back = viewController as? CurlBackController, let page = curlPage(startingAt: back.sourceStart) {
+            return makeCurlFace(at: page, side: .whole)
+        }
         guard let current = renderedPage(viewController) else { return nil }
         if let face = viewController as? CurlFaceController, face.side == .right {
             return makeCurlFace(at: current, side: .left, endingBefore: lastPageIndex(face).map { $0 + 1 })
         }
         guard let target = previousPage(from: current) else { return nil }
         if let face = viewController as? CurlFaceController {
-            return makeCurlFace(at: target, side: face.side == .whole ? .whole : .right, endingBefore: current.bodyIndex)
+            if face.side == .whole { return makeCurlBack(at: target) }
+            return makeCurlFace(at: target, side: .right, endingBefore: current.bodyIndex)
         }
         let page = makePage(at: target, endingBefore: current.bodyIndex)
         page.view.accessibilityElementsHidden = true
@@ -293,13 +313,19 @@ extension ReadingController {
     func pageViewController(_ pageViewController: UIPageViewController, viewControllerAfter viewController: UIViewController)
         -> UIViewController?
     {
+        if let back = viewController as? CurlBackController, let page = curlPage(startingAt: back.sourceStart),
+            let next = nextPage(from: page, controller: nil)
+        {
+            return makeCurlFace(at: next, side: .whole)
+        }
         guard let current = renderedPage(viewController) else { return nil }
         if let face = viewController as? CurlFaceController, face.side == .left {
             return makeCurlFace(at: current, side: .right, endingBefore: lastPageIndex(face).map { $0 + 1 })
         }
         guard let target = nextPage(from: current, controller: viewController) else { return nil }
         if let face = viewController as? CurlFaceController {
-            return makeCurlFace(at: target, side: face.side == .whole ? .whole : .left)
+            if face.side == .whole { return makeCurlBack(at: current) }
+            return makeCurlFace(at: target, side: .left)
         }
         let page = makePage(at: target)
         page.view.accessibilityElementsHidden = true

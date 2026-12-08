@@ -249,6 +249,26 @@ import XCTest
         waitUntil { spread().map(\.label) == before }
     }
 
+    func testSingleCurlTurnsBothWaysAndCancels() {
+        launchPageTurnReader(effect: "Curl")
+        ready(app.buttons["coverBookDetails"])
+        let right = app.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.76))
+        let left = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.76))
+        right.tap()
+        let first = body().label
+        let position = anchor()
+
+        let short = app.coordinate(withNormalizedOffset: CGVector(dx: 0.90, dy: 0.76))
+        right.press(forDuration: 0.05, thenDragTo: short, withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertEqual(body().label, first)
+        XCTAssertEqual(anchor(), position)
+        right.press(forDuration: 0.05, thenDragTo: left, withVelocity: .slow, thenHoldForDuration: 0.2)
+        waitUntil { self.anchor() > position && self.anchor() != UInt64.max }
+        XCTAssertNotEqual(body().label, first)
+        left.press(forDuration: 0.05, thenDragTo: right, withVelocity: .slow, thenHoldForDuration: 0.2)
+        waitUntil { self.anchor() == position && self.body().label == first }
+    }
+
     func testReduceMotionTemporarilyDisablesPageTurnEffect() {
         launch()
         screenSettings()

@@ -321,8 +321,8 @@ extension ReadingController {
             let active = anchorLeaf?.page.firstVisibleOffset
             if !reuseCurrentPageGroup(containing: index) {
                 showPage(.body(PageIndex(index)))
-            } else if let group = paging.viewControllers {
-                paging.setViewControllers(group, direction: .forward, animated: false)
+            } else {
+                refreshVisiblePages(in: paging)
             }
             if let active, let leaf = currentLeaves.first(where: { $0.page.start <= active && $0.page.end > active }),
                 let text = leaf.view as? UITextView
@@ -332,7 +332,7 @@ extension ReadingController {
             updateEdge(lastPageIndex(paging.viewControllers?.first) == pages.count - 1)
         } else if let paging = pageController, renderedPage(paging.viewControllers?.first) == .cover {
             pages = paginate(window, preserving: pages)
-            if let cover = paging.viewControllers { paging.setViewControllers(cover, direction: .forward, animated: false) }
+            refreshVisiblePages(in: paging)
         }
     }
 

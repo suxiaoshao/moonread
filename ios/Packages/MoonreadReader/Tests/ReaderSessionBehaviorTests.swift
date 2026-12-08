@@ -225,6 +225,37 @@ final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
         XCTAssertEqual((nextGroup as? ReadingPageGroupController)?.leaves.first?.page.start, pages[3].start)
     }
 
+    @MainActor func testSingleCurlKeepsTextInsetsAndUsesItsOwnBack() throws {
+        let controller = ReadingController()
+        controller.loadViewIfNeeded()
+        let canvas = CGRect(x: 0, y: 0, width: 400, height: 800)
+        let body = CGRect(x: 8, y: 82, width: 384, height: 684)
+        controller.view.frame = canvas
+        controller.readingSurface.frame = body
+        controller.leafFrames = [controller.readingSurface.bounds]
+        var settings = defaultReaderSettings()
+        settings.mode = .pages
+        settings.pageTurnEffect = .curl
+        controller.settings = settings
+        controller.pages = syntheticPages(ReadingWindow.preview(chunks: readingChunks()))
+        controller.installPager(for: .body(PageIndex(0)))
+
+        let pager = try XCTUnwrap(controller.pageController)
+        XCTAssertTrue(pager.isDoubleSided)
+        XCTAssertEqual(pager.view.frame, canvas.offsetBy(dx: -body.minX, dy: -body.minY))
+        let front = try XCTUnwrap(pager.viewControllers?.first as? CurlFaceController)
+        XCTAssertEqual(front.leaf?.view.frame, body)
+        let back = try XCTUnwrap(controller.pageViewController(pager, viewControllerAfter: front) as? CurlBackController)
+        XCTAssertEqual(back.sourceStart, controller.pages[0].start)
+        XCTAssertTrue(back.view.accessibilityElementsHidden)
+        XCTAssertFalse(back.view.isUserInteractionEnabled)
+        let next = try XCTUnwrap(controller.pageViewController(pager, viewControllerAfter: back) as? CurlFaceController)
+        XCTAssertEqual(next.leaf?.index, 1)
+        let reverseBack = try XCTUnwrap(controller.pageViewController(pager, viewControllerBefore: next) as? CurlBackController)
+        let previous = try XCTUnwrap(controller.pageViewController(pager, viewControllerBefore: reverseBack) as? CurlFaceController)
+        XCTAssertEqual(previous.leaf?.index, 0)
+    }
+
     @MainActor func testCurlSpreadRetainsLeafOrderAndEffectSwitchRetainsActiveLeaf() throws {
         let controller = ReadingController()
         controller.loadViewIfNeeded()

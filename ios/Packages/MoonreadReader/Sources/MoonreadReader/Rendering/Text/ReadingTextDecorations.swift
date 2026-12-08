@@ -252,7 +252,9 @@ extension ReadingController {
         updatePaperBackdrop()
         readingSurface.backgroundColor = .clear
         pageController?.view.backgroundColor = .clear
-        for case let face as CurlFaceController in pageController?.children ?? [] { face.paint(theme.paperInput()) }
+        for page in pageController?.children ?? [] {
+            (page.viewIfLoaded as? ReadingPaperView)?.update(theme.paperInput())
+        }
         for text in visibleTextViews { paintPaper(on: text) }
         scrollCover?.view.backgroundColor = .clear
     }
