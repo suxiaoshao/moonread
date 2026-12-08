@@ -434,6 +434,9 @@ public struct ReaderPage: View {
             .onChange(of: desiredPresentation, initial: true) { _, _ in synchronizeNativePresentation() }
             .onChange(of: render.context.revision) { _, _ in synchronizeNativePresentation() }
             .onChange(of: render.hasUndo) { _, _ in synchronizeNativePresentation() }
+            .onChange(of: session.settings?.mode) { _, _ in
+                if rendered.compact == .settings { synchronizeNativePresentation() }
+            }
             .onChange(of: nativeHost.token?.id) { _, token in
                 if token == nil {
                     synchronizeNativePresentation(animatePage: true)

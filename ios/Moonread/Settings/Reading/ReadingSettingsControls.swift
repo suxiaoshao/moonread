@@ -137,13 +137,6 @@ private struct ReaderControlsForm: View {
     @Environment(\.theme) private var theme
     @Environment(\.moonreadReduceMotion) private var reduceMotion
 
-    private func effectTitle(_ effect: PageTurnEffect) -> LocalizedStringKey {
-        switch effect {
-        case .slide: "滑动"
-        case .curl: "仿真"
-        case .none: "无"
-        }
-    }
     private func binding<Value>(_ key: WritableKeyPath<ReaderSettings, Value>) -> Binding<Value> {
         Binding(
             get: { settings[keyPath: key] },
@@ -163,15 +156,8 @@ private struct ReaderControlsForm: View {
                 }
                 .equatable().pickerStyle(.segmented).accessibilityIdentifier("readingMode")
                 if settings.mode == .pages {
-                    Picker("翻页效果", selection: reduceMotion ? .constant(.none) : binding(\.pageTurnEffect)) {
-                        ForEach([PageTurnEffect.slide, .curl, .none], id: \.self) { effect in
-                            Text(effectTitle(effect)).tag(effect)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    .disabled(reduceMotion)
-                    .accessibilityValue(Text(effectTitle(reduceMotion ? .none : settings.pageTurnEffect)))
-                    .accessibilityIdentifier("pageTurnEffect")
+                    ReaderPageTurnEffectPicker(selection: binding(\.pageTurnEffect))
+                        .accessibilityIdentifier("pageTurnEffect")
                 }
             } header: {
                 Text("阅读方式")
