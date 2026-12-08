@@ -583,6 +583,80 @@ import XCTest
         ready(app.staticTexts["暂无标注与批注"])
     }
 
+    func testBrowsePullUpHistoryReturnsToTools() {
+        launch(["--ui-test-smoke-restored"])
+        shelf()
+        open()
+        controls()
+        let next = app.buttons["nextChapter"]
+        let chapter = next.isEnabled ? next : app.buttons["previousChapter"]
+        ready(chapter).tap()
+        ready(app.buttons["returnFromBrowse"])
+
+        let sheet = element("readerBottomPanel")
+        let more = app.buttons["readerMore"]
+        let closeHistory = app.buttons["closeReadingHistory"]
+        XCTAssertFalse(more.exists)
+        XCTAssertFalse(closeHistory.exists)
+
+        func pullUp(_ distance: CGFloat) {
+            let root = ready(sheet)
+            let grabber = root.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+                .withOffset(CGVector(dx: 0, dy: 8))
+            grabber.press(
+                forDuration: 0.05, thenDragTo: grabber.withOffset(CGVector(dx: 0, dy: -distance)),
+                withVelocity: .slow, thenHoldForDuration: 0.25)
+        }
+
+        pullUp(68)
+        ready(more)
+        XCTAssertFalse(closeHistory.exists)
+
+        // A jump off the cover need not have a recorded departure. Jump
+        // between two actual chapter positions before expecting history.
+        ready(app.buttons["showChapters"]).tap()
+        let destination = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'chapter-' AND identifier != %@", "chapter-\(anchor())")
+        ).firstMatch
+        ready(destination).tap()
+        ready(app.buttons["returnFromBrowse"])
+        XCTAssertFalse(more.exists)
+        pullUp(68)
+        ready(more)
+        XCTAssertFalse(closeHistory.exists)
+        pullUp(470)
+        ready(closeHistory)
+
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'readingHistory-'"))
+        ready(rows.firstMatch)
+        guard let another = rows.allElementsBoundByIndex.first(where: { !$0.isSelected }) else {
+            XCTFail("Expected a previous jump destination")
+            return
+        }
+        XCTAssertEqual(rows.allElementsBoundByIndex.filter(\.isSelected).count, 1)
+        another.tap()
+        ready(more)
+        ready(app.buttons["continueFromHere"])
+        XCTAssertTrue(closeHistory.waitForNonExistence(timeout: 5))
+
+        more.tap()
+        ready(app.buttons["showReadingHistory"]).tap()
+        ready(closeHistory).tap()
+        ready(app.buttons["showReadingHistory"])
+    }
+
+    func testReaderOpensAIConversationInToolSheet() {
+        launch(["--ui-test-storefront", "USA"])
+        shelf()
+        open()
+        controls()
+        ready(app.buttons["readerAIMoon"]).tap()
+        ready(element("aiInput"))
+        ready(app.buttons["closeAIChat"]).tap()
+        XCTAssertTrue(app.buttons["closeAIChat"].waitForNonExistence(timeout: 5))
+        readableBody()
+    }
+
     func testU23ReturnToSpeechKeepsFooterInteractive() {
         app.launchEnvironment["MOONREAD_READER_EVENTS"] = "1"
         launch(["--ui-test-smoke-restored"])
@@ -662,14 +736,41 @@ import XCTest
             waitUntil { playback.label == label }
         }
 
+        func pullListening(_ distance: CGFloat) {
+            let grabber = ready(element("readerBottomPanel"))
+                .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+                .withOffset(CGVector(dx: 0, dy: 8))
+            grabber.press(
+                forDuration: 0.05, thenDragTo: grabber.withOffset(CGVector(dx: 0, dy: -distance)),
+                withVelocity: .slow, thenHoldForDuration: 0.25)
+        }
+
         showListening()
         ready(app.buttons["startListening"]).tap()
         expectPlayback("暂停")
         XCTAssertFalse(chapters.exists)
+        ready(app.buttons["listeningPreviousSentence"])
+        ready(app.buttons["listeningNextSentence"])
 
-        body().tap()
+        let text = body()
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.62))
+            .press(forDuration: 0.06, thenDragTo: text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22)))
+        let returnToSpeech = ready(app.buttons["returnToSpeech"])
+        XCTAssertEqual(playback.label, "暂停")
+        returnToSpeech.tap()
+        XCTAssertTrue(returnToSpeech.waitForNonExistence(timeout: 5))
+        expectPlayback("暂停")
+
+        pullListening(68)
         ready(chapters)
         XCTAssertLessThan(playback.frame.maxY, chapters.frame.minY)
+        pullListening(366)
+        ready(app.buttons["closeListeningDetails"])
+        ready(element("listeningRate"))
+        XCTAssertFalse(chapters.exists)
+        ready(app.buttons["closeListeningDetails"]).tap()
+        ready(chapters)
+        expectPlayback("暂停")
         more.tap()
         ready(app.buttons["openBookmarks"])
         XCTAssertTrue(playback.waitForNonExistence(timeout: 5))
@@ -707,20 +808,15 @@ import XCTest
         query.typeText("星灯")
         let hits = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'searchHit-'"))
         ready(hits.firstMatch).tap()
-        ready(app.buttons["returnToSpeech"])
+        ready(app.buttons["returnFromBrowse"])
         ready(app.buttons["continueFromHere"])
+        XCTAssertTrue(playback.waitForNonExistence(timeout: 5))
         controls()
         more.tap()
         ready(app.buttons["openBookmarks"])
         more.tap()
-        expectPlayback("继续")
-        ready(search).tap()
-        XCTAssertEqual(ready(query).value as? String, "星灯")
-        ready(hits.firstMatch).tap()
-        ready(app.buttons["closeCollapsedSearch"]).tap()
-        expectPlayback("继续")
-        ready(app.buttons["returnToSpeech"]).tap()
-        XCTAssertTrue(app.buttons["returnToSpeech"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(playback.exists)
+        ready(app.buttons["returnFromBrowse"]).tap()
         expectPlayback("继续")
 
         playback.tap()
@@ -728,19 +824,16 @@ import XCTest
         controls()
         ready(chapters).tap()
         ready(app.buttons["chapter-1249"]).tap()
-        expectPlayback("继续")
-        ready(app.buttons["continueFromHere"]).tap()
         XCTAssertTrue(playback.waitForNonExistence(timeout: 5))
-
+        ready(app.buttons["continueFromHere"]).tap()
+        expectPlayback("暂停")
         controls()
-        more.tap()
-        ready(app.buttons["openBookmarks"]).tap()
-        closeList()
-        ready(app.buttons["openBookmarks"])
-        XCTAssertFalse(playback.exists)
-        more.tap()
-        showListening()
-        XCTAssertEqual(ready(app.buttons["startListening"]).label, "开始")
+        ready(search).tap()
+        XCTAssertEqual(ready(query).value as? String, "星灯")
+        ready(app.buttons["closeSearch"]).tap()
+        expectPlayback("暂停")
+        ready(app.buttons["stopListening"]).tap()
+        XCTAssertTrue(playback.waitForNonExistence(timeout: 5))
     }
     func testU19ShareInboxImportAndRead() {
         launch()

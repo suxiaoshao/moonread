@@ -185,7 +185,9 @@ enum ListeningAdmission: Equatable {
     #endif
 
     @discardableResult
-    func start(fromSelection selection: UInt64? = nil) -> Bool {
+    func start(
+        fromSelection selection: UInt64? = nil, atAdoptedPosition adoptedPosition: UInt64? = nil, keepingDeadline deadline: Date? = nil
+    ) -> Bool {
         guard !running || selection != nil else { return false }
         guard let voiceID, voiceAvailable(voiceID) else {
             notice = String(localized: "声音不可用，请重新选择系统声音。")
@@ -213,7 +215,7 @@ enum ListeningAdmission: Equatable {
         if beginning { chapter = context.chapter }
         cursor = nil
         currentSegment = nil
-        let offset = beginning ? context.offset : (safeOffset ?? context.offset)
+        let offset = adoptedPosition ?? (beginning ? context.offset : (safeOffset ?? context.offset))
         safeOffset = offset
         publishedOffset = nil
         nextOffset = selection ?? offset
@@ -223,10 +225,12 @@ enum ListeningAdmission: Equatable {
         notice = nil
         phase = .preparing
         previewID = nil
-        if beginning { timerDeadline = timerMinutes == 0 ? nil : Date().addingTimeInterval(Double(timerMinutes) * 60) }
+        if beginning { timerDeadline = deadline ?? (timerMinutes == 0 ? nil : Date().addingTimeInterval(Double(timerMinutes) * 60)) }
         readabilityChanged()
         beginTimer()
-        prepare(start: selection != nil ? .sentence : (beginning ? .paragraph : .exact))
+        let start: ListeningStart =
+            if adoptedPosition != nil { .adoptedPosition } else if selection != nil { .sentence } else { beginning ? .paragraph : .exact }
+        prepare(start: start)
         return true
     }
     private func prepare(start: ListeningStart = .exact) {

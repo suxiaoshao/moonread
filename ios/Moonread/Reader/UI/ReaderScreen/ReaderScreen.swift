@@ -103,7 +103,10 @@ struct ReaderScreen: View {
                             context: aiContext(request.context), close: request.close, selected: request.selected,
                             openingIsActive: request.openingIsActive,
                             readingSearch: .init(isOpenBook: request.isOpenBook, returnToBook: request.close))
-                    })
+                    }
+                    .environment(ai).environment(library)
+                    .environment(\.launchEnvironment, launchEnvironment)
+                    .metadataCoverPresentation())
             },
             showsControlsTip: Onboarding.shared.enabled && !Onboarding.shared.revealedControls,
             showsSelectionTip: Onboarding.shared.enabled && Onboarding.shared.revealedControls && !Onboarding.shared.selectedText,

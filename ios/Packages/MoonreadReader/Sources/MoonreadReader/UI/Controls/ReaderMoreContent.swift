@@ -26,10 +26,8 @@ struct ReaderMoreContent: View {
                             .frame(minHeight: 52)
                         }
                     }
-                    if session.encodingLabel != nil {
-                        moreEncodingMenu.frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                    }
-                    if session.history.entries.count > 1 {
+                    if session.encodingLabel != nil { moreEncodingMenu }
+                    if session.history.canShowList {
                         moreButton(.history) { label in
                             HStack {
                                 label
@@ -38,45 +36,47 @@ struct ReaderMoreContent: View {
                         }
                     }
                 }
+                .padding(.horizontal, LayoutTokens.page)
             } else {
                 VStack(spacing: 8) {
-                    HStack(spacing: 0) {
+                    ReaderToolRow {
                         ForEach(Array(moreActions.prefix(4))) { action in actionCell(action) }
                     }
-                    HStack(spacing: 0) {
+                    ReaderToolRow {
                         actionCell(.automatic)
-                        if session.encodingLabel != nil {
-                            moreEncodingMenu.labelStyle(ReaderToolLabelStyle(titleLineLimit: 2))
-                                .frame(maxWidth: .infinity, minHeight: 56)
-                        } else {
-                            emptyCell
-                        }
                         actionCell(.listening)
-                        if session.history.entries.count > 1 { actionCell(.history) } else { emptyCell }
+                        if session.encodingLabel != nil {
+                            moreEncodingMenu.labelStyle(ReaderToolLabelStyle())
+                        }
+                        if session.history.canShowList { actionCell(.history) }
+                        ForEach(0..<emptySlots, id: \.self) { _ in emptyCell }
                     }
                 }
             }
         }
-        .padding(.horizontal, 24).padding(.top, LayoutTokens.content)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("readerMorePanel")
     }
 
     private func actionCell(_ action: MoreAction) -> some View {
         moreButton(action) { label in
-            label.labelStyle(ReaderToolLabelStyle(titleLineLimit: 2))
-                .frame(maxWidth: .infinity, minHeight: 56)
+            label.labelStyle(ReaderToolLabelStyle())
+                .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity)
         }
     }
     private var emptyCell: some View {
         Color.clear.frame(maxWidth: .infinity, minHeight: 56)
             .allowsHitTesting(false).accessibilityHidden(true)
     }
+    private var emptySlots: Int { (session.encodingLabel == nil ? 1 : 0) + (session.history.canShowList ? 0 : 1) }
 
     private var moreEncodingMenu: some View {
-        ReaderEncodingMenu(title: "更换编码", symbol: "character.bubble", isRestarting: session.restartingEncoding, select: changeEncoding)
-            .foregroundStyle(Color(uiColor: theme.ink))
-            .accessibilityIdentifier("moreTextEncoding")
+        ReaderEncodingMenu(
+            title: "更换编码", symbol: "character.bubble", isRestarting: session.restartingEncoding,
+            fillsToolCell: true, select: changeEncoding
+        )
+        .foregroundStyle(Color(uiColor: theme.ink))
+        .accessibilityIdentifier("moreTextEncoding")
     }
 
     private enum MoreAction: String, Identifiable {

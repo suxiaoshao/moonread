@@ -54,6 +54,7 @@ enum ReaderToolRoute {
     case settings(ReaderSettingsVisit)
     case details(ReaderDetailsTarget, returningTo: ReaderResume)
     case history
+    case browseHistory(UInt64)
     case ai(ReaderPassageContext)
     case annotations([String], editing: NoteEditorModel? = nil)
     case note(NoteEditorModel)
@@ -62,7 +63,7 @@ enum ReaderToolRoute {
     enum AutomaticImpact { case preserve, end }
     var automaticImpact: AutomaticImpact {
         switch self {
-        case .automaticSettings, .listeningSettings: .preserve
+        case .automaticSettings, .listeningSettings, .browseHistory: .preserve
         case .library, .search, .settings, .details, .history, .ai, .annotations, .note, .chapter: .end
         }
     }
@@ -70,7 +71,7 @@ enum ReaderToolRoute {
     enum Container { case expanded, task, source }
     var container: Container {
         switch self {
-        case .search, .listeningSettings, .automaticSettings: .expanded
+        case .search, .listeningSettings, .automaticSettings, .browseHistory: .expanded
         case .settings, .details: .source
         case .library, .history, .ai, .annotations, .note, .chapter: .task
         }
@@ -153,6 +154,10 @@ struct ReaderActionContext: Equatable {
         return nil
     }
     var sourcePage: ReaderSourcePage? { visit?.route.sourcePage }
+    var showsBrowseHistory: Bool {
+        if case .browseHistory = visit?.route { return true }
+        return false
+    }
     var controls: Bool {
         switch intent {
         case .reading(let chrome), .accessory(_, let chrome): chrome == .visible
@@ -178,6 +183,7 @@ struct ReaderActionContext: Equatable {
             case .search: .search
             case .listeningSettings: .listening
             case .automaticSettings: .automatic
+            case .browseHistory: .browse
             default: .none
             }
         }
