@@ -4,6 +4,10 @@
 
 Starting with 1.0.1, entries use the finalized App Store “What’s New” notes.
 
+## 1.12.1
+
+- Fixed a crash that could occur when opening an AI connection or model details in Settings.
+
 ## 1.12
 
 - When you open Moonread again after leaving in the middle of a book, it takes you straight back to where you were reading. Opening Moonread from a widget, Spotlight, Shortcuts, or the share sheet still takes you to what you chose.
