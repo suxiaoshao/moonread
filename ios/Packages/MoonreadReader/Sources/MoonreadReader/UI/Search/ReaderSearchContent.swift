@@ -43,7 +43,8 @@ struct ReaderSearchContent: View {
                     .disabled(session.navigating || (activeIndex ?? 0) == 0)
                 resultButton("下一个结果", symbol: "chevron.down", id: "nextSearchHit", direction: 1)
                     .disabled(session.navigating || model.hits.isEmpty || (activeIndex.map { $0 + 1 >= model.hits.count } ?? false))
-                SystemRoundActionButton("结束搜索", role: .close, fillsFrame: true, action: close)
+                SystemRoundActionButton("结束搜索", role: .close, action: close)
+                    .modifier(ReaderRoundCloseAlignment())
                     .accessibilityIdentifier("closeCollapsedSearch")
             }
             if hasPreview {

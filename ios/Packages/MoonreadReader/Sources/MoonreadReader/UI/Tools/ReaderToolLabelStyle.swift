@@ -14,6 +14,23 @@ struct ReaderToolLabelStyle: LabelStyle {
     }
 }
 
+/// The shared round button centers its visible face in a larger touch target.
+/// Let the outer part of that target extend into the reader row's trailing margin.
+struct ReaderRoundCloseAlignment: ViewModifier {
+    @ScaledMetric(relativeTo: .body) private var glassInset = 3.0
+    @ScaledMetric(relativeTo: .title2) private var symbolInset = 15.0
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(.interaction, .rect)
+            .padding(.trailing, -inset)
+    }
+
+    private var inset: CGFloat {
+        if #available(iOS 26.0, *) { glassInset } else { symbolInset }
+    }
+}
+
 /// Give the toolbar and each row in More the same column geometry.
 struct ReaderToolRow: Layout {
     private func columnProposal(_ width: CGFloat) -> ProposedViewSize {

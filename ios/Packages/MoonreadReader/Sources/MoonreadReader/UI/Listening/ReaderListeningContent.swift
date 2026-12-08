@@ -452,7 +452,8 @@ struct ReaderListeningCompact<PositionActions: View>: View {
     }
 
     private var stopButton: some View {
-        SystemRoundActionButton("结束听书", role: .close, fillsFrame: true, action: stop)
+        SystemRoundActionButton("结束听书", role: .close, action: stop)
+            .modifier(ReaderRoundCloseAlignment())
             .accessibilityIdentifier("stopListening")
     }
 
