@@ -380,7 +380,7 @@ struct ReaderListeningCompact<PositionActions: View>: View {
     }
     private func controls(_ playback: ReaderListeningCompactState) -> some View {
         let stacked = stacksControls || dynamicTypeSize.isAccessibilitySize
-        let minimumWidth = statusWidth + 3 * controlSize + 44
+        let minimumWidth = statusWidth + 4 * controlSize
         return Group {
             if stacked {
                 VStack(spacing: LayoutTokens.compact) {
@@ -452,7 +452,7 @@ struct ReaderListeningCompact<PositionActions: View>: View {
     }
 
     private var stopButton: some View {
-        ReaderToolCloseButton(title: "结束听书", action: stop)
+        SystemRoundActionButton("结束听书", role: .close, fillsFrame: true, action: stop)
             .accessibilityIdentifier("stopListening")
     }
 

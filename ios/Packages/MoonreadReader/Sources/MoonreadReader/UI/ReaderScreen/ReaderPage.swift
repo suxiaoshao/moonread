@@ -829,7 +829,7 @@ public struct ReaderPage: View {
                         importStatus.padding(.horizontal, 24).padding(.top, LayoutTokens.compact).padding(.bottom, 18)
                     }
                 }
-                .padding(.top, pairedSearch ? 6 : withFooter ? 16 : 14)
+                .padding(.top, withFooter || pairedSearch ? 16 : 14)
                 .padding(.bottom, withFooter ? 0 : pairedSearch ? 2 : 10)
                 .frame(maxWidth: .infinity)
                 .fixedSize(horizontal: false, vertical: true)

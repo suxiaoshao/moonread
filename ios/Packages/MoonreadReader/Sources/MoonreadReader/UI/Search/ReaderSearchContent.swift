@@ -36,19 +36,18 @@ struct ReaderSearchContent: View {
 
     private var searchCapsule: some View {
         let hasPreview = session.browseOrigin != nil
-        let upperInkOffset: CGFloat = hasPreview ? 5 : 0
         return VStack(spacing: 0) {
             HStack(spacing: 0) {
-                expandButton(inkOffset: upperInkOffset)
-                resultButton("上一个结果", symbol: "chevron.up", id: "previousSearchHit", direction: -1, inkOffset: upperInkOffset)
+                expandButton
+                resultButton("上一个结果", symbol: "chevron.up", id: "previousSearchHit", direction: -1)
                     .disabled(session.navigating || (activeIndex ?? 0) == 0)
-                resultButton("下一个结果", symbol: "chevron.down", id: "nextSearchHit", direction: 1, inkOffset: upperInkOffset)
+                resultButton("下一个结果", symbol: "chevron.down", id: "nextSearchHit", direction: 1)
                     .disabled(session.navigating || model.hits.isEmpty || (activeIndex.map { $0 + 1 >= model.hits.count } ?? false))
-                ReaderToolCloseButton(title: "结束搜索", verticalInkOffset: upperInkOffset, action: close)
+                SystemRoundActionButton("结束搜索", role: .close, fillsFrame: true, action: close)
                     .accessibilityIdentifier("closeCollapsedSearch")
             }
             if hasPreview {
-                ReaderBrowseActions(session: session, verticalInkOffset: -4, perform: perform)
+                ReaderBrowseActions(session: session, perform: perform)
             }
         }
         .padding(.horizontal, LayoutTokens.page)
@@ -56,7 +55,7 @@ struct ReaderSearchContent: View {
         .accessibilityIdentifier("searchCapsule")
     }
 
-    private func expandButton(inkOffset: CGFloat) -> some View {
+    private var expandButton: some View {
         Button {
             withAnimation(panelAnimation) { expanded = true }
         } label: {
@@ -73,7 +72,6 @@ struct ReaderSearchContent: View {
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
             }
-            .offset(y: inkOffset)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(.rect)
         }
@@ -93,12 +91,11 @@ struct ReaderSearchContent: View {
         return model.query.isEmpty ? "" : model.hits.count.formatted()
     }
 
-    private func resultButton(_ title: LocalizedStringKey, symbol: String, id: String, direction: Int, inkOffset: CGFloat) -> some View {
+    private func resultButton(_ title: LocalizedStringKey, symbol: String, id: String, direction: Int) -> some View {
         Button {
             moveResult(direction)
         } label: {
             Label(title, systemImage: symbol).labelStyle(.iconOnly)
-                .offset(y: inkOffset)
                 .frame(width: 44, height: 44)
                 .contentShape(.rect)
         }

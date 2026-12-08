@@ -206,7 +206,6 @@ struct ReaderProgressControls: View {
 /// Chapter and search browsing share the same return and resume actions.
 struct ReaderBrowseActions: View {
     let session: ReaderSession
-    var verticalInkOffset: CGFloat = 0
     let perform: (ReaderToolSession.Action) -> Void
     @Environment(\.theme) private var theme
     private var actionColor: Color { Color(uiColor: theme.accent) }
@@ -218,7 +217,6 @@ struct ReaderBrowseActions: View {
             } label: {
                 Label("回到刚才", systemImage: "arrow.uturn.backward")
                     .foregroundStyle(actionColor)
-                    .offset(y: verticalInkOffset)
                     .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit, alignment: .leading).contentShape(.rect)
             }
             .accessibilityIdentifier("returnFromBrowse")
@@ -227,7 +225,6 @@ struct ReaderBrowseActions: View {
                 perform(.continueHere)
             } label: {
                 Text("从这里读").foregroundStyle(actionColor)
-                    .offset(y: verticalInkOffset)
                     .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit, alignment: .trailing).contentShape(.rect)
             }
             .accessibilityIdentifier("continueFromHere")

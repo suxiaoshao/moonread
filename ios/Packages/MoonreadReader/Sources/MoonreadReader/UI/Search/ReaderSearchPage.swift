@@ -42,7 +42,7 @@ struct ReaderSearchPage: View {
                         Label("搜索选项", systemImage: "line.3.horizontal.decrease")
                     }
                     .accessibilityIdentifier("searchOptions")
-                    ReaderToolCloseButton(title: "结束搜索", alignment: .center) {
+                    SystemToolbarButton("结束搜索", role: .close) {
                         queryFocused = false
                         closeSearch()
                     }.accessibilityIdentifier("closeSearch")
