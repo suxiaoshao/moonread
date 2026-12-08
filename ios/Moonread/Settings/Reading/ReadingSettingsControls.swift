@@ -135,6 +135,15 @@ private struct ReaderControlsForm: View {
     @Binding var settings: ReaderSettings
     var bottomContentInset: CGFloat = 0
     @Environment(\.theme) private var theme
+    @Environment(\.moonreadReduceMotion) private var reduceMotion
+
+    private func effectTitle(_ effect: PageTurnEffect) -> LocalizedStringKey {
+        switch effect {
+        case .slide: "滑动"
+        case .curl: "仿真"
+        case .none: "无"
+        }
+    }
     private func binding<Value>(_ key: WritableKeyPath<ReaderSettings, Value>) -> Binding<Value> {
         Binding(
             get: { settings[keyPath: key] },
@@ -146,13 +155,28 @@ private struct ReaderControlsForm: View {
     }
     var body: some View {
         Form {
-            Section("阅读方式") {
+            Section {
                 ReadingModePicker(mode: settings.mode) {
                     var value = settings
                     value.mode = $0
                     settings = value
                 }
                 .equatable().pickerStyle(.segmented).accessibilityIdentifier("readingMode")
+                if settings.mode == .pages {
+                    Picker("翻页效果", selection: reduceMotion ? .constant(.none) : binding(\.pageTurnEffect)) {
+                        ForEach([PageTurnEffect.slide, .curl, .none], id: \.self) { effect in
+                            Text(effectTitle(effect)).tag(effect)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .disabled(reduceMotion)
+                    .accessibilityValue(Text(effectTitle(reduceMotion ? .none : settings.pageTurnEffect)))
+                    .accessibilityIdentifier("pageTurnEffect")
+                }
+            } header: {
+                Text("阅读方式")
+            } footer: {
+                if settings.mode == .pages && reduceMotion { Text("减弱动态效果已开启，暂时使用「无」。") }
             }.listRowBackground(Color(uiColor: theme.surface))
             Section("屏幕") {
                 Picker("屏幕方向", selection: binding(\.orientation)) {

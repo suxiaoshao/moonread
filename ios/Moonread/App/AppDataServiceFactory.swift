@@ -48,6 +48,16 @@ enum AppDataServiceFactory {
                 UserDefaults.standard.set(try! encodeThemeSnapshot(value: snapshot), forKey: "Moonread.appearanceCache." + session)
                 return service
             }
+            if let session = launchEnvironment.uiTestSession?.uuidString, let fixture = launchEnvironment.readerSettingsFixture,
+                let value = try? decodeReaderSettings(json: fixture), let settings = try? encodeReaderSettings(value: value)
+            {
+                let suite = "Moonread.ReaderSettings.UITest." + session
+                let defaults = UserDefaults(suiteName: suite)!
+                if defaults.string(forKey: "Moonread.readerSettings") == nil {
+                    defaults.set(settings, forKey: "Moonread.readerSettings")
+                }
+                return AppDataService(sourceDefaultsSuite: suite, launchEnvironment: launchEnvironment)
+            }
             if let session = launchEnvironment.uiTestSession?.uuidString {
                 let defaults = UserDefaults.standard
                 let key = "Moonread.uiTest.readingSettingsSession.v1"

@@ -224,4 +224,55 @@ final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
         XCTAssertEqual(controller.renderedPage(nextGroup), .body(PageIndex(2)))
         XCTAssertEqual((nextGroup as? ReadingPageGroupController)?.leaves.first?.page.start, pages[3].start)
     }
+
+    @MainActor func testCurlSpreadRetainsLeafOrderAndEffectSwitchRetainsActiveLeaf() throws {
+        let controller = ReadingController()
+        controller.loadViewIfNeeded()
+        let size = CGSize(width: 664, height: 600)
+        controller.readingSurface.frame = CGRect(origin: .zero, size: size)
+        controller.leafFrames = [CGRect(x: 0, y: 0, width: 320, height: 600), CGRect(x: 344, y: 0, width: 320, height: 600)]
+        var settings = defaultReaderSettings()
+        settings.mode = .pages
+        settings.pageTurnEffect = .curl
+        controller.settings = settings
+        controller.pages = syntheticPages(ReadingWindow.preview(chunks: readingChunks()))
+        controller.installPager(for: .body(PageIndex(0)))
+
+        let pager = try XCTUnwrap(controller.pageController)
+        XCTAssertEqual(pager.transitionStyle, .pageCurl)
+        XCTAssertEqual(pager.spineLocation, .mid)
+        XCTAssertTrue(pager.isDoubleSided)
+        XCTAssertEqual(controller.currentLeaves.map(\.index), [0, 1])
+        let firstSpread = try XCTUnwrap(pager.viewControllers)
+        let third = try XCTUnwrap(controller.pageViewController(pager, viewControllerAfter: firstSpread[1]) as? CurlFaceController)
+        XCTAssertEqual(third.leaf?.index, 2)
+        XCTAssertTrue(third.view.accessibilityElementsHidden)
+        let fourth = try XCTUnwrap(controller.pageViewController(pager, viewControllerAfter: third) as? CurlFaceController)
+        XCTAssertEqual(fourth.leaf?.index, 3)
+        let second = try XCTUnwrap(controller.pageViewController(pager, viewControllerBefore: third) as? CurlFaceController)
+        XCTAssertEqual(second.leaf?.index, 1)
+        let first = try XCTUnwrap(controller.pageViewController(pager, viewControllerBefore: second) as? CurlFaceController)
+        XCTAssertEqual(first.leaf?.index, 0)
+
+        let anchor = try XCTUnwrap(controller.currentLeaves.last)
+        controller.activateLeaf(try XCTUnwrap(anchor.view as? UITextView))
+        controller.reduceMotion = true
+        controller.synchronizePageTurnEffect()
+        XCTAssertEqual(controller.installedPageTurnEffect, .none)
+        XCTAssertEqual(controller.currentLeaves.map(\.index), [0, 1])
+        XCTAssertEqual(controller.anchorLeaf?.index, 1)
+        XCTAssertEqual(controller.settings?.pageTurnEffect, .curl)
+
+        func usePageAction(_ name: String) throws {
+            let action = try XCTUnwrap(controller.anchorLeaf?.view.accessibilityCustomActions?.first { $0.name == name })
+            let handler = try XCTUnwrap(action.actionHandler)
+            XCTAssertTrue(handler(action))
+        }
+        try usePageAction(ReadingController.pageActionNames[1])
+        XCTAssertEqual(controller.currentLeaves.map(\.index), [2, 3])
+        XCTAssertEqual(controller.anchor, controller.pages[2].firstVisibleOffset)
+        try usePageAction(ReadingController.pageActionNames[0])
+        XCTAssertEqual(controller.currentLeaves.map(\.index), [0, 1])
+        XCTAssertEqual(controller.anchor, controller.pages[0].firstVisibleOffset)
+    }
 }

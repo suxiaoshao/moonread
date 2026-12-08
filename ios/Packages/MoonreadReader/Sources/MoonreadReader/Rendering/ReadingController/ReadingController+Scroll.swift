@@ -32,6 +32,7 @@ extension ReadingController {
                 }
             }
             decorateVisibleText()
+            if settings?.mode == .pages { updatePageTurnGestures() }
         }
         if !rebuilding, textView.selectedRange.length > 0 {
             statisticsInteraction()
@@ -41,6 +42,7 @@ extension ReadingController {
         DispatchQueue.main.async { [weak self] in
             self?.applyPendingWindow()
             self?.reevaluateWindowRequests()
+            self?.view.setNeedsLayout()
         }
     }
 
