@@ -444,6 +444,7 @@ struct AIConnectionView: View {
         } else {
             NavigationLink {
                 AIModelDetailView(connectionID: connection.id, modelID: model.id)
+                    .environment(ai)
             } label: {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {

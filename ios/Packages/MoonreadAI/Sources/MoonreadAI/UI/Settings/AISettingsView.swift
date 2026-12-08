@@ -29,6 +29,7 @@ public struct AISettingsView: View {
         .aiAddConnectionFlow(isPresented: $adding)
         .navigationDestination(item: $connectionRoute) { value in
             AIConnectionView(connectionID: value.id, startsLogin: value.startsLogin)
+                .environment(ai)
         }
         .onChange(of: ai.availability.isAvailable) { _, available in
             if !available {
@@ -66,7 +67,9 @@ private struct AIAddConnectionFlow: ViewModifier {
                     createdConnectionID = nil
                 }
             ) { AIAddConnectionView(createdConnectionID: $createdConnectionID) }
-            .navigationDestination(item: $destinationConnectionID) { AIConnectionView(connectionID: $0) }
+            .navigationDestination(item: $destinationConnectionID) {
+                AIConnectionView(connectionID: $0).environment(ai)
+            }
             .onChange(of: ai.availability.isAvailable) { _, available in
                 if !available {
                     isPresented = false
