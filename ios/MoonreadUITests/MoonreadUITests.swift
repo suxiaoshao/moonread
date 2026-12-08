@@ -645,6 +645,18 @@ import XCTest
         ready(app.buttons["showReadingHistory"])
     }
 
+    func testReaderOpensAIConversationInToolSheet() {
+        launch(["--ui-test-storefront", "USA"])
+        shelf()
+        open()
+        controls()
+        ready(app.buttons["readerAIMoon"]).tap()
+        ready(element("aiInput"))
+        ready(app.buttons["closeAIChat"]).tap()
+        XCTAssertTrue(app.buttons["closeAIChat"].waitForNonExistence(timeout: 5))
+        readableBody()
+    }
+
     func testU23ReturnToSpeechKeepsFooterInteractive() {
         app.launchEnvironment["MOONREAD_READER_EVENTS"] = "1"
         launch(["--ui-test-smoke-restored"])
