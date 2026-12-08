@@ -42,7 +42,7 @@ struct ReaderSearchPage: View {
                         Label("搜索选项", systemImage: "line.3.horizontal.decrease")
                     }
                     .accessibilityIdentifier("searchOptions")
-                    SystemToolbarButton("结束搜索", role: .close) {
+                    ReaderToolCloseButton(title: "结束搜索", alignment: .center) {
                         queryFocused = false
                         closeSearch()
                     }.accessibilityIdentifier("closeSearch")
@@ -159,10 +159,6 @@ struct ReaderSearchPage: View {
                 HStack {
                     if let chapter = hit.chapter { Text(verbatim: chapter).font(.caption).foregroundStyle(Color(uiColor: theme.secondary)) }
                     Spacer(minLength: 8)
-                    if selected {
-                        Image(systemName: "location.fill").font(.caption).foregroundStyle(Color(uiColor: theme.accent)).accessibilityHidden(
-                            true)
-                    }
                 }
                 Text(searchExcerpt(hit)).font(.body).lineLimit(4)
                     .frame(maxWidth: .infinity, alignment: .leading)

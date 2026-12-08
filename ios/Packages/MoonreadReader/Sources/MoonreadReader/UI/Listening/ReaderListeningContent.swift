@@ -96,8 +96,10 @@ struct ReaderListeningContent: View {
                     }
                 }
             }
-        }.padding(.horizontal, 24).padding(.vertical, 16)
-            .accessibilityElement(children: .contain).accessibilityIdentifier("listeningPanel")
+        }
+        .padding(.horizontal, LayoutTokens.page)
+        .padding(.vertical, showsHeader ? 0 : LayoutTokens.content)
+        .accessibilityElement(children: .contain).accessibilityIdentifier("listeningPanel")
     }
     private var voiceLabel: some View {
         HStack {
@@ -340,7 +342,6 @@ struct ReaderListeningCompactState {
     let notice: String?
     let canSkipBackward: Bool
     let canSkipForward: Bool
-    let detached: Bool
 
     @MainActor init(_ session: ListeningSession) {
         preparing = session.phase == .preparing
@@ -349,7 +350,6 @@ struct ReaderListeningCompactState {
         notice = session.notice
         canSkipBackward = session.canSkip(.backward)
         canSkipForward = session.canSkip(.forward)
-        detached = session.following == .detached
     }
 }
 
@@ -371,16 +371,16 @@ struct ReaderListeningCompact<PositionActions: View>: View {
     var body: some View {
         let playback = frozen ?? ReaderListeningCompactState(session)
         VStack(alignment: .leading, spacing: LayoutTokens.compact) {
-            controls(playback)
             positionActions()
+            controls(playback)
             if let notice = playback.notice { Text(notice).font(.footnote).foregroundStyle(Color(uiColor: theme.secondary)) }
         }
-        .padding(.horizontal, LayoutTokens.content).padding(.vertical, LayoutTokens.compact)
+        .padding(.horizontal, LayoutTokens.page)
         .accessibilityElement(children: .contain).accessibilityIdentifier("listeningCompact")
     }
     private func controls(_ playback: ReaderListeningCompactState) -> some View {
         let stacked = stacksControls || dynamicTypeSize.isAccessibilitySize
-        let minimumWidth = statusWidth + 4 * controlSize
+        let minimumWidth = statusWidth + 3 * controlSize + 44
         return Group {
             if stacked {
                 VStack(spacing: LayoutTokens.compact) {
@@ -432,6 +432,7 @@ struct ReaderListeningCompact<PositionActions: View>: View {
         .accessibilityLabel(hasChapter ? Text(verbatim: playback.chapter) : Text(state))
         .accessibilityValue(hasChapter ? Text(state) : Text(verbatim: ""))
         .accessibilityHint("展开听书控制")
+        .accessibilityIdentifier("expandListening")
         .accessibilitySortPriority(2)
     }
 
@@ -451,8 +452,7 @@ struct ReaderListeningCompact<PositionActions: View>: View {
     }
 
     private var stopButton: some View {
-        SystemRoundActionButton("结束听书", role: .close, action: stop)
-            .padding(.trailing, -11)
+        ReaderToolCloseButton(title: "结束听书", action: stop)
             .accessibilityIdentifier("stopListening")
     }
 

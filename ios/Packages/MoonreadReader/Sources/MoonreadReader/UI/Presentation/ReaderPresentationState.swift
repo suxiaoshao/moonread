@@ -54,7 +54,7 @@ enum ReaderToolRoute {
     case settings(ReaderSettingsVisit)
     case details(ReaderDetailsTarget, returningTo: ReaderResume)
     case history
-    case browseHistory(ReaderAccessory)
+    case browseHistory(UInt64)
     case ai(ReaderPassageContext)
     case annotations([String], editing: NoteEditorModel? = nil)
     case note(NoteEditorModel)
@@ -183,7 +183,6 @@ struct ReaderActionContext: Equatable {
             case .search: .search
             case .listeningSettings: .listening
             case .automaticSettings: .automatic
-            case .browseHistory(.listening): .listening
             case .browseHistory: .browse
             default: .none
             }

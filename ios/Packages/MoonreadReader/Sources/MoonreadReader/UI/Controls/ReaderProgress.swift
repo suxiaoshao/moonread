@@ -26,7 +26,7 @@ struct ReaderProgressControls: View {
             chapterNavigation
             if let error { Text(error).font(.caption).foregroundStyle(Color(uiColor: theme.destructive)) }
         }
-        .padding(.horizontal, LayoutTokens.page).padding(.top, LayoutTokens.content)
+        .padding(.horizontal, LayoutTokens.page)
         .disabled(locating).dismissKeyboardOnOutsideTap($editingPercentage)
         .accessibilityElement(children: .contain).accessibilityIdentifier("readerProgressControls")
         .onDisappear { locationTask?.cancel() }
@@ -206,33 +206,34 @@ struct ReaderProgressControls: View {
 /// Chapter and search browsing share the same return and resume actions.
 struct ReaderBrowseActions: View {
     let session: ReaderSession
-    var retainsListeningAppearance = false
+    var verticalInkOffset: CGFloat = 0
     let perform: (ReaderToolSession.Action) -> Void
     @Environment(\.theme) private var theme
-    private var returningToSpeech: Bool { retainsListeningAppearance || session.activeListening?.active == true }
     private var actionColor: Color { Color(uiColor: theme.accent) }
 
     var body: some View {
         HStack(spacing: 8) {
             Button {
-                perform(returningToSpeech ? .returnToSpeech : .returnToPreview)
+                perform(.returnToPreview)
             } label: {
-                Label(returningToSpeech ? "回到朗读处" : "回到刚才", systemImage: returningToSpeech ? "scope" : "arrow.uturn.backward")
+                Label("回到刚才", systemImage: "arrow.uturn.backward")
                     .foregroundStyle(actionColor)
-                    .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit).contentShape(.rect)
+                    .offset(y: verticalInkOffset)
+                    .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit, alignment: .leading).contentShape(.rect)
             }
-            .accessibilityIdentifier(returningToSpeech ? "returnToSpeech" : "returnFromBrowse")
+            .accessibilityIdentifier("returnFromBrowse")
             Spacer(minLength: 0)
             Button {
                 perform(.continueHere)
             } label: {
                 Text("从这里读").foregroundStyle(actionColor)
-                    .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit).contentShape(.rect)
+                    .offset(y: verticalInkOffset)
+                    .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit, alignment: .trailing).contentShape(.rect)
             }
             .accessibilityIdentifier("continueFromHere")
         }
-        .buttonStyle(.borderless).tint(actionColor).font(.subheadline)
-        .disabled(!retainsListeningAppearance && session.navigating)
+        .buttonStyle(.plain).font(.subheadline)
+        .disabled(session.navigating)
         .onAppear { session.synchronizeHistory() }
     }
 }

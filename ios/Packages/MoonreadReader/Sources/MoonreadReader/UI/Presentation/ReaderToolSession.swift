@@ -6,7 +6,7 @@ import UIKit
 
 enum ReaderListeningPanelTransition {
     case starting(id: UUID, fromDetails: Bool)
-    case stopping(ReaderListeningCompactState, browsing: Bool)
+    case stopping(ReaderListeningCompactState, showsReturn: Bool)
 }
 
 @MainActor @Observable final class ReaderToolSession {
@@ -17,7 +17,7 @@ enum ReaderListeningPanelTransition {
         case openMoreList(ReaderMoreList)
         case openDetails(ReaderDetailsTarget)
         case openSearch, openListening, openAutomatic
-        case expand, collapse, showBrowseTools(Bool), expandBrowseHistory, endSearch, hideAccessory
+        case expand, collapse, selectCompactTier(Bool), expandBrowseHistory, endSearch, hideAccessory
         case closeVisit(UUID)
         case noteChanged(NoteEditorModel?)
         case showVoices(Bool)
@@ -111,6 +111,11 @@ enum ReaderListeningPanelTransition {
         listeningPanel = nil
     }
 
+    func listeningEndedDuringBrowse() {
+        guard render.compact == .browse, reader?.browseOrigin == nil else { return }
+        publish(resolveResume(.reader(.hidden)))
+    }
+
     func send(_ action: Action, from context: ReaderActionContext? = nil) {
         if case .nativeDismissed(let token) = action {
             if host.completed(token) {
@@ -158,10 +163,14 @@ enum ReaderListeningPanelTransition {
                 }
             open(.details(target, returningTo: resume))
         case .openSearch:
-            open(.search(tools))
+            open(.search(tools), returnTo: .reader(render.controls ? .visible : .hidden))
         case .openListening:
             guard let reader else { return }
             tools.stopSearch()
+            if reader.browseOrigin != nil, reader.activeListening?.active == true {
+                finishPositionAction(.returnToPreview)
+                return
+            }
             publish(.accessory(.listening(reader.selectListening()), .hidden))
         case .openAutomatic:
             guard let reader else { return }
@@ -173,12 +182,16 @@ enum ReaderListeningPanelTransition {
             expand()
         case .collapse:
             collapse()
-        case .showBrowseTools(let shown):
-            guard let accessory = browsingAccessory else { return }
-            publish(.accessory(accessory, shown ? .visible : .hidden))
+        case .selectCompactTier(let tools):
+            let chrome: ReaderChrome = tools ? .visible : .hidden
+            if case .accessory(let accessory, _) = intent {
+                publish(.accessory(accessory, chrome))
+            } else {
+                collapse(to: chrome)
+            }
         case .expandBrowseHistory:
-            guard let accessory = browsingAccessory, render.controls, reader?.history.canShowList == true else { return }
-            replace(.browseHistory(accessory), returnTo: .reader(.visible))
+            guard case .accessory(.browse(let origin), _) = intent, reader?.history.canShowList == true else { return }
+            replace(.browseHistory(origin), returnTo: .reader(.visible))
         case .closeVisit(let id):
             if let visit = render.visit, visit.id == id { finish(visit) }
         case .endSearch:
@@ -225,7 +238,9 @@ enum ReaderListeningPanelTransition {
             {
                 // Keep the immutable face available to the outgoing host,
                 // including its final draw after SwiftUI clears the binding.
-                listeningPanel = (token.id, .stopping(ReaderListeningCompactState(player), browsing: reader?.browseOrigin != nil))
+                listeningPanel = (
+                    token.id, .stopping(ReaderListeningCompactState(player), showsReturn: reader?.showsReturnToListening == true)
+                )
                 hideAccessory()
                 host.beginDismissal(.toolClosed)
             }
@@ -286,6 +301,12 @@ enum ReaderListeningPanelTransition {
             finishPositionAction(action)
         case .remote(let player, let command):
             guard player === reader?.activeListening, player.active else { return }
+            if reader?.browseOrigin != nil {
+                switch command {
+                case .play, .toggle: return
+                case .pause, .stop: break
+                }
+            }
             sampleNativePresentation()
             player.execute(command)
             if !player.active, render.compact == .listening { hideAccessory() }
@@ -295,8 +316,7 @@ enum ReaderListeningPanelTransition {
         case .previewVoice(let voice): reader?.activeListening?.preview(voiceID: voice.identifier)
         case .finishedBrowse(let source):
             guard source == render.context else { return }
-            if render.compact == .search { tools.stopSearch() }
-            publish(resolveResume(.reader(.hidden)))
+            publish(resolveResume(.reader(render.compact == .search && render.controls ? .visible : .hidden)))
         case .nativeConfirmed(let token):
             host.confirmed(token)
             sampleNativePresentation()
@@ -393,10 +413,14 @@ enum ReaderListeningPanelTransition {
             guard let self, let reader, valid, render.context == source,
                 reader.navigationGeneration == request, reader.navigationRevision > previous
             else { return }
-            if render.compact == .search || render.showsBrowseHistory {
+            if render.showsBrowseHistory {
                 collapse()
             } else if let visit = render.visit, visit.route.container == .task {
                 finish(visit, returningToReader: true)
+            } else if reader.activeListening?.active == true, let origin = reader.browseOrigin {
+                if render.compact != .browse { publish(.accessory(.browse(origin), .hidden)) }
+            } else if render.compact == .search {
+                if render.expanded { collapse(to: .hidden) }
             } else if render.compact == .progress {
                 publish(resolveResume(.reader(.hidden)))
             }
@@ -407,13 +431,27 @@ enum ReaderListeningPanelTransition {
         guard let reader, !reader.navigating else { return }
         let source = render.context
         let wasBrowsing = reader.browseOrigin != nil
+        let player = wasBrowsing && reader.activeListening?.active == true ? reader.activeListening : nil
+        let deadline = player?.timerDeadline
         Task { [weak self, weak reader] in
             guard let self, let reader else { return }
             switch action {
             case .returnToSpeech:
                 guard await reader.returnToListening() else { return }
-            case .returnToPreview: await reader.returnFromBrowse()
-            case .continueHere: await reader.continueReading()
+            case .returnToPreview:
+                if player != nil {
+                    guard await reader.returnToListening() else { return }
+                } else {
+                    await reader.returnFromBrowse()
+                }
+            case .continueHere:
+                guard await reader.continueReading() else { return }
+                if let player, render.context == source, reader.browseOrigin == nil, !reader.isLeaving {
+                    sampleNativePresentation()
+                    player.start(atAdoptedPosition: reader.showingCover ? 0 : reader.anchor, keepingDeadline: deadline)
+                    publish(.accessory(.listening(player), .hidden))
+                    return
+                }
             default: return
             }
             if wasBrowsing, reader.browseOrigin == nil { send(.finishedBrowse(source)) }
@@ -483,7 +521,7 @@ enum ReaderListeningPanelTransition {
         replace(route, returnTo: .reader(chrome))
     }
 
-    private func collapse() {
+    private func collapse(to chrome: ReaderChrome? = nil) {
         guard let visit = render.visit else { return }
         let accessory: ReaderAccessory
         switch visit.route {
@@ -492,18 +530,10 @@ enum ReaderListeningPanelTransition {
             player.stopPreview()
             accessory = .listening(player)
         case .automaticSettings(let auto): accessory = .automatic(auto)
-        case .browseHistory(let browse): accessory = browse
+        case .browseHistory(let origin): accessory = .browse(origin)
         default: return
         }
-        publish(.accessory(accessory, visit.resume.destination.chrome))
-    }
-
-    private var browsingAccessory: ReaderAccessory? {
-        guard reader?.browseOrigin != nil, case .accessory(let accessory, _) = intent else { return nil }
-        switch accessory {
-        case .browse, .listening: return accessory
-        default: return nil
-        }
+        publish(.accessory(accessory, chrome ?? visit.resume.destination.chrome))
     }
 
     private func finish(_ visit: ReaderToolVisit, returningToReader: Bool = false) {
@@ -546,7 +576,10 @@ enum ReaderListeningPanelTransition {
 
     private func resolveResume(_ resume: ReaderResume) -> ReaderSurfaceIntent {
         guard valid, reader?.isLeaving != true else { return .reading(.hidden) }
-        if let player = reader?.activeListening, player.active { return .accessory(.listening(player), resume.chrome) }
+        if let player = reader?.activeListening, player.active {
+            if let origin = reader?.browseOrigin { return .accessory(.browse(origin), resume.chrome) }
+            return .accessory(.listening(player), resume.chrome)
+        }
         if case .quick(let tool) = resume { return .quick(tool) }
         if tools.searchActive { return .accessory(.search(tools), resume.chrome) }
         if let origin = reader?.browseOrigin { return .accessory(.browse(origin), resume.chrome) }

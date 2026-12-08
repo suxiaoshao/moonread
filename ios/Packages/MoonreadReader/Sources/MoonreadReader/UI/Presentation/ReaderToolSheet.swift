@@ -14,10 +14,10 @@ struct ReaderToolSheet: UIViewRepresentable {
         let compact: ReaderCompactContent
         let mode: ReaderToolDetents.Mode
         let expanded: Bool
-        let showsBrowseTools: Bool
-        let content: (Bool) -> AnyView
+        let showsTools: Bool
+        let reduceMotion: Bool
+        let content: (Bool, Bool) -> AnyView
         let footer: (Bool) -> AnyView
-        let emptyFooterHeight: CGFloat
         let details: (Details) -> AnyView
         let listening: Listening?
         let background: UIColor
@@ -167,8 +167,6 @@ struct ReaderToolSheet: UIViewRepresentable {
         private var contentHeight: NSLayoutConstraint?
         private var footerHeight: NSLayoutConstraint?
         private var footerBottom: NSLayoutConstraint?
-        private var viewportTop: NSLayoutConstraint?
-        private var playbackViewportHeight: NSLayoutConstraint?
         private var measuredWidth: CGFloat?
         private var reportedCompactHeight: CGFloat?
         private var compactPageChanged = true
@@ -189,8 +187,8 @@ struct ReaderToolSheet: UIViewRepresentable {
         init(_ configuration: Configuration, initialWidth: CGFloat) {
             self.configuration = configuration
             self.initialWidth = initialWidth
-            contentHost = UIHostingController(rootView: configuration.content(false))
-            footerHost = UIHostingController(rootView: configuration.footer(false))
+            contentHost = UIHostingController(rootView: configuration.content(false, configuration.showsTools))
+            footerHost = UIHostingController(rootView: configuration.footer(configuration.showsTools))
             super.init(nibName: nil, bundle: nil)
             modalPresentationStyle = .formSheet
             loadViewIfNeeded()
@@ -218,16 +216,12 @@ struct ReaderToolSheet: UIViewRepresentable {
             let footer = embed(footerHost, in: view, allowsSafeArea: false)
             let details = embed(detailsHost, in: view, allowsSafeArea: true)
             let contentHeight = content.heightAnchor.constraint(equalToConstant: 0)
-            let footerHeight = footer.heightAnchor.constraint(equalToConstant: configuration.emptyFooterHeight)
+            let footerHeight = footer.heightAnchor.constraint(equalToConstant: 0)
             let viewportTop = viewport.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
-            let playbackHeight = viewport.heightAnchor.constraint(equalToConstant: 0)
-            playbackHeight.priority = .defaultHigh
             self.contentHeight = contentHeight
             self.footerHeight = footerHeight
             let footerBottom = footer.bottomAnchor.constraint(equalTo: view.bottomAnchor)
             self.footerBottom = footerBottom
-            self.viewportTop = viewportTop
-            playbackViewportHeight = playbackHeight
             NSLayoutConstraint.activate([
                 details.leadingAnchor.constraint(equalTo: view.leadingAnchor),
                 details.trailingAnchor.constraint(equalTo: view.trailingAnchor),
@@ -238,7 +232,6 @@ struct ReaderToolSheet: UIViewRepresentable {
                 footerBottom,
                 footerHeight,
                 viewportTop,
-                viewport.topAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.topAnchor),
                 viewport.leadingAnchor.constraint(equalTo: view.leadingAnchor),
                 viewport.trailingAnchor.constraint(equalTo: view.trailingAnchor),
                 viewport.bottomAnchor.constraint(equalTo: footer.topAnchor),
@@ -279,7 +272,7 @@ struct ReaderToolSheet: UIViewRepresentable {
             let requested: CGFloat
             switch selection {
             case ReaderToolDetents.compact: requested = detents.compactHeight
-            case ReaderToolDetents.browseTools: requested = detents.browseToolsHeight
+            case ReaderToolDetents.tools: requested = detents.toolsHeight
             default: return
             }
             // The detent is the height above the bottom reserve of the
@@ -371,7 +364,7 @@ struct ReaderToolSheet: UIViewRepresentable {
             applyInput()
             if next.dismissing {
                 if case .stopping = next.listening?.transition {
-                    contentHost.rootView = next.content(false)
+                    contentHost.rootView = next.content(false, next.showsTools)
                 }
                 return
             }
@@ -428,16 +421,18 @@ struct ReaderToolSheet: UIViewRepresentable {
             guard !isUpdatingDetents else { return }
             guard let sheet = sheetPresentationController else { return }
             let previous = detents.compactHeight
-            let previousBrowse = detents.browseToolsHeight
+            let previousTools = detents.toolsHeight
             let previousMode = detents.mode
             isUpdatingDetents = true
             defer { isUpdatingDetents = false }
             measureCompact(width)
             configureFaces()
-            let mode = voicePageVisible ? ReaderToolDetents.Mode.listening(voices: true) : configuration.mode
+            let mode =
+                voicePageVisible
+                ? ReaderToolDetents.Mode.listening(voices: true, hasTools: configuration.mode.hasToolsTier) : configuration.mode
             let selection = detents.selection(
-                for: mode, expanded: configuration.expanded || voicePageVisible, showsBrowseTools: configuration.showsBrowseTools)
-            let changedHeights = detents.compactHeight != previous || detents.browseToolsHeight != previousBrowse
+                for: mode, expanded: configuration.expanded || voicePageVisible, showsTools: configuration.showsTools)
+            let changedHeights = detents.compactHeight != previous || detents.toolsHeight != previousTools
             guard mode != previousMode || changedHeights || (selection != nil && sheet.selectedDetentIdentifier != selection) else {
                 return
             }
@@ -445,7 +440,11 @@ struct ReaderToolSheet: UIViewRepresentable {
                 self.detents.apply(mode, selection: selection, to: sheet)
                 if changedHeights { sheet.invalidateDetents() }
             }
-            if animated { sheet.animateChanges(changes) } else { changes() }
+            if animated && !configuration.reduceMotion {
+                sheet.animateChanges(changes)
+            } else {
+                UIView.performWithoutAnimation(changes)
+            }
         }
 
         private func measureCompact(_ width: CGFloat) {
@@ -453,47 +452,40 @@ struct ReaderToolSheet: UIViewRepresentable {
             measuredWidth = width
             guard !isTask else { return }
             let keepsStart = keepsStartControls && start?.fromDetails != true
-            contentHost.rootView = configuration.content(keepsStart)
-            footerHost.rootView = configuration.footer(keepsStart)
+            let showsTools = configuration.showsTools || keepsStart
+            contentHost.rootView = configuration.content(keepsStart, showsTools)
+            footerHost.rootView = configuration.footer(showsTools)
             let size = CGSize(width: width, height: .greatestFiniteMagnitude)
             let top = ceil(contentHost.sizeThatFits(in: size).height)
-            contentHeight?.constant = top
             let footer = ceil(footerHost.sizeThatFits(in: size).height)
+            contentHeight?.constant = top
             footerHeight?.constant = footer
-            let previous = detents.compactHeight
-            let target: CGFloat
+            let target = max(60, top + footer)
             if keepsStart {
-                if startHeight == nil {
-                    let playback = UIHostingController(rootView: configuration.content(false))
-                    let playbackFooter = UIHostingController(rootView: configuration.footer(false))
-                    startHeight = max(
-                        60, ceil(playback.sizeThatFits(in: size).height) + ceil(playbackFooter.sizeThatFits(in: size).height))
+                if startHeight == nil { startHeight = height(withTools: false, size: size) }
+                detents.compactHeight = startHeight ?? target
+                if configuration.mode.hasToolsTier {
+                    detents.toolsHeight = height(withTools: true, size: size)
                 }
-                target = startHeight ?? previous
-            } else {
-                target = max(60, top + footer)
-            }
-            if case .browse = configuration.mode {
-                let toolsFooter =
-                    configuration.showsBrowseTools
-                    ? footer
-                    : ceil(UIHostingController(rootView: configuration.footer(true)).sizeThatFits(in: size).height)
-                detents.compactHeight = max(60, top + configuration.emptyFooterHeight)
-                detents.browseToolsHeight = max(detents.compactHeight, top + toolsFooter)
+            } else if configuration.mode.hasToolsTier {
+                detents.compactHeight = showsTools ? height(withTools: false, size: size) : target
+                detents.toolsHeight = showsTools ? target : height(withTools: true, size: size)
             } else if !configuration.expanded || widthChanged || compactPageChanged || start != nil {
                 detents.compactHeight = target
             }
             compactPageChanged = false
-            let playbackAtBottom = configuration.listening?.active == true && !keepsStart
-            playbackViewportHeight?.constant = top
-            playbackViewportHeight?.isActive = playbackAtBottom
-            viewportTop?.isActive = !playbackAtBottom
             reportCompactHeight()
+        }
+
+        private func height(withTools: Bool, size: CGSize) -> CGFloat {
+            let content = UIHostingController(rootView: configuration.content(false, withTools))
+            let footer = UIHostingController(rootView: configuration.footer(withTools))
+            return max(60, ceil(content.sizeThatFits(in: size).height) + ceil(footer.sizeThatFits(in: size).height))
         }
 
         private func reportCompactHeight() {
             let configuration = configuration
-            let height = configuration.showsBrowseTools ? detents.browseToolsHeight : detents.compactHeight
+            let height = configuration.mode.hasToolsTier && configuration.showsTools ? detents.toolsHeight : detents.compactHeight
             Task { @MainActor [weak self] in
                 guard let self, token == configuration.token, !freezingInput, reportedCompactHeight != height else { return }
                 reportedCompactHeight = height
@@ -502,13 +494,10 @@ struct ReaderToolSheet: UIViewRepresentable {
         }
 
         private func configureFaces() {
-            if isTask || !usesListeningDetents {
-                detailsVisible = isTask || configuration.expanded
-            } else if keepingListeningSettings {
-                detailsVisible = true
-            } else if !appeared || (!configuration.expanded && !detailsReady && start != nil) {
-                detailsVisible = configuration.expanded
-            }
+            // Only the selected route chooses a face. A floating sheet can
+            // temporarily report zero bottom inset while restoring its tools
+            // detent, even though the chosen detent isn't the details page.
+            detailsVisible = isTask || configuration.expanded || keepingListeningSettings
             let visible = detailsVisible
             retainedDetails = retainedDetails || visible
             viewport.isHidden = visible
@@ -532,7 +521,7 @@ struct ReaderToolSheet: UIViewRepresentable {
             detailsHost.rootView = configuration.details(
                 .init(
                     readyForInput: detailsReady && configuration.inputEnabled,
-                    voices: configuration.mode == .listening(voices: true),
+                    voices: configuration.mode.isVoices,
                     keepsStartControls: keepingListeningSettings,
                     measureListening: { [weak self] height in self?.measureListening(height, token: token) },
                     voicePageVisible: { [weak self] shown in self?.nativeVoicePage(shown, token: token) },
@@ -561,7 +550,7 @@ struct ReaderToolSheet: UIViewRepresentable {
             guard self.token.id == token.id, usesListeningDetents, voicePageVisible != shown else { return }
             voicePageVisible = shown
             if !shown {
-                if configuration.mode == .listening(voices: true) {
+                if configuration.mode.isVoices {
                     configuration.voiceNavigationReturned()
                 } else {
                     updateLayout(at: measuredWidth ?? initialWidth, animated: appeared)
@@ -571,12 +560,16 @@ struct ReaderToolSheet: UIViewRepresentable {
 
         private func resizeDetails() {
             guard let sheet = sheetPresentationController, !isUpdatingDetents else { return }
-            sheet.animateChanges { sheet.invalidateDetents() }
+            if configuration.reduceMotion {
+                UIView.performWithoutAnimation { sheet.invalidateDetents() }
+            } else {
+                sheet.animateChanges { sheet.invalidateDetents() }
+            }
             updateSampling()
         }
 
         private func updateSampling() {
-            let needsSampling = !freezingInput && appeared && (usesListeningDetents || (detailsVisible && !detailsReady))
+            let needsSampling = !freezingInput && appeared && (start != nil || (detailsVisible && !detailsReady))
             if needsSampling, displayLink == nil {
                 let link = CADisplayLink(target: self, selector: #selector(samplePresentation))
                 link.add(to: .main, forMode: .common)
@@ -596,7 +589,7 @@ struct ReaderToolSheet: UIViewRepresentable {
             // UIKit's custom detent value excludes the sheet's bottom safe
             // area. The presented root itself extends through that area.
             let drawnHeight = (modelFrame.maxY - drawnFrame.minY) * view.bounds.width / modelFrame.width - view.safeAreaInsets.bottom
-            if usesListeningDetents {
+            if start != nil {
                 sampleListening(height: drawnHeight, settled: settled)
             }
             let ready = settled && detailsVisible && (isTask || configuration.expanded) && !keepsStartControls
@@ -609,31 +602,15 @@ struct ReaderToolSheet: UIViewRepresentable {
         }
 
         private func sampleListening(height: CGFloat, settled: Bool) {
-            if let start {
-                if height <= detents.compactHeight + Self.listeningHandoff {
-                    if playbackRevealed != start.id {
-                        playbackRevealed = start.id
-                        detailsVisible = false
-                        updateLayout(at: measuredWidth ?? initialWidth, animated: false)
-                    }
-                    if settled {
-                        startHeight = nil
-                        configuration.listening?.completeStart(start.id)
-                    }
-                }
-                return
+            guard let start, height <= detents.compactHeight + Self.listeningHandoff || settled else { return }
+            if playbackRevealed != start.id {
+                playbackRevealed = start.id
+                updateLayout(at: measuredWidth ?? initialWidth, animated: false)
             }
-            let handoff = detents.compactHeight + Self.listeningHandoff
-            let unreachable = detents.maximumHeight.map { $0 < handoff + 4 } ?? false
-            let next =
-                if unreachable { configuration.expanded } else if !appeared {
-                    configuration.expanded
-                } else {
-                    height >= handoff + (detailsVisible ? -4 : 4)
-                }
-            guard next != detailsVisible else { return }
-            detailsVisible = next
-            configureFaces()
+            if settled {
+                startHeight = nil
+                configuration.listening?.completeStart(start.id)
+            }
         }
     }
 }

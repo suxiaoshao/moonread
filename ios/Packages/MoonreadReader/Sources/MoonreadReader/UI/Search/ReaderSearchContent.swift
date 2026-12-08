@@ -9,7 +9,6 @@ struct ReaderSearchContent: View {
     @Binding var expanded: Bool
     let showsDetails: Bool
     let readyForInput: Bool
-    let compactHeight: CGFloat
     let closeSearch: () -> Void
     let selectTarget: (UInt64, UInt64) -> Void
     let perform: (ReaderToolSession.Action) -> Void
@@ -36,59 +35,75 @@ struct ReaderSearchContent: View {
     }
 
     private var searchCapsule: some View {
-        VStack(spacing: 4) {
-            HStack(spacing: 4) {
-                Button {
-                    withAnimation(panelAnimation) { expanded = true }
-                } label: {
-                    HStack(spacing: 10) {
-                        Group {
-                            if model.searching {
-                                LoadingActivity(size: 18, fraction: model.searchProgress, progressLabel: "搜索进度")
-                            } else {
-                                Image(systemName: "magnifyingglass").foregroundStyle(Color(uiColor: theme.accent))
-                            }
-                        }.frame(width: 44, height: 18)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: model.query.isEmpty ? String(localized: "搜索这本书") : model.query)
-                                .font(.subheadline.weight(.semibold)).lineLimit(1)
-                            if let index = activeIndex {
-                                Text("第 \(index + 1) 处，共 \(model.hits.count) 处")
-                                    .font(.caption).monospacedDigit().foregroundStyle(Color(uiColor: theme.secondary))
-                            } else {
-                                Text("已找到 \(model.hits.count) 处").font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
-                            }
-                        }
-                        Spacer(minLength: 0)
-                    }.frame(minHeight: 44).contentShape(.rect)
-                }
-                .buttonStyle(.plain).accessibilityLabel("展开搜索结果").accessibilityIdentifier("expandSearch")
-                Button("上一个结果", systemImage: "chevron.up") { moveResult(-1) }
-                    .labelStyle(.iconOnly).frame(width: 44, height: 44)
-                    .disabled(session.navigating || (activeIndex ?? 0) == 0).accessibilityIdentifier("previousSearchHit")
-                Button("下一个结果", systemImage: "chevron.down") { moveResult(1) }
-                    .labelStyle(.iconOnly).frame(width: 44, height: 44)
+        let hasPreview = session.browseOrigin != nil
+        let upperInkOffset: CGFloat = hasPreview ? 5 : 0
+        return VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                expandButton(inkOffset: upperInkOffset)
+                resultButton("上一个结果", symbol: "chevron.up", id: "previousSearchHit", direction: -1, inkOffset: upperInkOffset)
+                    .disabled(session.navigating || (activeIndex ?? 0) == 0)
+                resultButton("下一个结果", symbol: "chevron.down", id: "nextSearchHit", direction: 1, inkOffset: upperInkOffset)
                     .disabled(session.navigating || model.hits.isEmpty || (activeIndex.map { $0 + 1 >= model.hits.count } ?? false))
-                    .accessibilityIdentifier("nextSearchHit")
-                if session.browseOrigin != nil, session.activeListening?.active == true { closeButton }
+                ReaderToolCloseButton(title: "结束搜索", verticalInkOffset: upperInkOffset, action: close)
+                    .accessibilityIdentifier("closeCollapsedSearch")
             }
-            if session.browseOrigin != nil {
-                ReaderBrowseActions(session: session, perform: perform)
-            } else {
-                HStack {
-                    Spacer()
-                    closeButton
-                }
+            if hasPreview {
+                ReaderBrowseActions(session: session, verticalInkOffset: -4, perform: perform)
             }
         }
-        .padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 8)
-        .accessibilityElement(children: .contain).accessibilityIdentifier("searchCapsule")
+        .padding(.horizontal, LayoutTokens.page)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("searchCapsule")
     }
 
-    private var closeButton: some View {
-        SystemToolbarButton("结束搜索", role: .close, action: close)
-            .labelStyle(.iconOnly).frame(width: 44, height: 44)
-            .tint(Color(uiColor: theme.ink)).accessibilityIdentifier("closeCollapsedSearch")
+    private func expandButton(inkOffset: CGFloat) -> some View {
+        Button {
+            withAnimation(panelAnimation) { expanded = true }
+        } label: {
+            HStack(spacing: 7) {
+                if model.searching {
+                    LoadingActivity(size: 18, fraction: model.searchProgress, progressLabel: "搜索进度")
+                } else {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Color(uiColor: theme.accent))
+                }
+                Text(verbatim: model.query.isEmpty ? String(localized: "搜索这本书") : model.query)
+                    .font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(verbatim: counter).font(.caption.monospacedDigit())
+                    .foregroundStyle(Color(uiColor: theme.secondary))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            .offset(y: inkOffset)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("展开搜索结果")
+        .accessibilityValue(
+            activeIndex.map { String(localized: "第 \($0 + 1) 处，共 \(model.hits.count) 处") }
+                ?? String(localized: "已找到 \(model.hits.count) 处")
+        )
+        .accessibilityIdentifier("expandSearch")
+    }
+
+    private var counter: String {
+        if let activeIndex {
+            return "\(activeIndex + 1)/\(model.hits.count)"
+        }
+        return model.query.isEmpty ? "" : model.hits.count.formatted()
+    }
+
+    private func resultButton(_ title: LocalizedStringKey, symbol: String, id: String, direction: Int, inkOffset: CGFloat) -> some View {
+        Button {
+            moveResult(direction)
+        } label: {
+            Label(title, systemImage: symbol).labelStyle(.iconOnly)
+                .offset(y: inkOffset)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
     }
 
     private func collapse() {

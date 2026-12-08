@@ -72,8 +72,7 @@ struct ReaderQuickSettings: View {
             }
             .equatable().pickerStyle(.segmented).accessibilityIdentifier("quickReadingMode")
         }
-        .padding(.horizontal, LayoutTokens.page).padding(.top, LayoutTokens.content)
-        .padding(.bottom, LayoutTokens.compact)
+        .padding(.horizontal, LayoutTokens.page)
         .accessibilityElement(children: .contain).accessibilityIdentifier("readerQuickSettings")
     }
     private func choose(_ source: ReaderPaletteSource) { paletteChoices.choose(source) }

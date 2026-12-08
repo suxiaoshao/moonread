@@ -79,7 +79,8 @@ struct ReaderAutoReadingContent: View {
                 }
             }
         }
-        .padding(.horizontal, 24).padding(.vertical, 16)
+        .padding(.horizontal, LayoutTokens.page)
+        .padding(.vertical, expanded ? LayoutTokens.content : 0)
         .accessibilityElement(children: .contain).accessibilityIdentifier("autoReadingPanel")
     }
     private var primaryButton: some View {

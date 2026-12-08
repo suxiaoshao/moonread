@@ -785,12 +785,12 @@ public struct ReaderPage: View {
         let showsPlayback = keepsPlayback || listening?.active == true
         let locating = session.navigating && !session.isLeaving
         let presentsChapters = if case .library(.listing(.chapters)) = snapshot.visit?.route { true } else { false }
-        let browsesWithAudio = snapshot.compact == .listening && snapshot.visit == nil && session.browseOrigin != nil && showsPlayback
-        let browsing = snapshot.compact == .browse || browsesWithAudio || snapshot.showsBrowseHistory
-        let browseTools = browsing && (snapshot.controls || snapshot.showsBrowseHistory)
+        let browsing = snapshot.compact == .browse || snapshot.showsBrowseHistory
+        let compactChrome = snapshot.visit?.resume.destination.chrome == .visible || snapshot.controls
+        let pairedSearch = snapshot.compact == .search && session.browseOrigin != nil
         let showsFooterTools =
             session.book != nil
-            && (snapshot.controls || browseTools || snapshot.compact == .automatic || (snapshot.compact == .listening && !showsPlayback))
+            && (compactChrome || snapshot.compact == .automatic || (snapshot.compact == .listening && !showsPlayback))
         let mode: ReaderToolDetents.Mode =
             switch snapshot.taskID {
             case "ai": .resizableTask
@@ -801,12 +801,13 @@ public struct ReaderPage: View {
                     .browse(hasHistory: session.history.canShowList || snapshot.showsBrowseHistory)
                 } else {
                     switch snapshot.compact {
-                    case .search, .automatic: .expanded
+                    case .search: .search
+                    case .automatic: .expanded
                     case .listening:
                         if case .listeningSettings(_, .voices) = snapshot.visit?.route {
-                            .listening(voices: true)
+                            .listening(voices: true, hasTools: showsPlayback)
                         } else {
-                            .listening(voices: false)
+                            .listening(voices: false, hasTools: showsPlayback)
                         }
                     default: .compact
                     }
@@ -820,31 +821,32 @@ public struct ReaderPage: View {
             : nil
         return .init(
             token: token, scope: scope, compact: snapshot.compact, mode: mode,
-            expanded: snapshot.expanded, showsBrowseTools: browseTools,
-            content: { keepsStartControls in
+            expanded: snapshot.expanded, showsTools: showsFooterTools, reduceMotion: reduceMotion,
+            content: { keepsStartControls, withFooter in
                 let content = VStack(spacing: 0) {
                     compactDockContent(snapshot, listeningTransition: listeningTransition, keepsStartControls: keepsStartControls)
-                    if (showsFooterTools || keepsStartControls), session.incomplete {
+                    if withFooter, session.incomplete {
                         importStatus.padding(.horizontal, 24).padding(.top, LayoutTokens.compact).padding(.bottom, 18)
                     }
                 }
+                .padding(.top, pairedSearch ? 6 : withFooter ? 16 : 14)
+                .padding(.bottom, withFooter ? 0 : pairedSearch ? 2 : 10)
                 .frame(maxWidth: .infinity)
                 .fixedSize(horizontal: false, vertical: true)
                 return AnyView(toolEnvironment(content))
             },
-            footer: { keepsStartControls in
+            footer: { withTools in
                 let footer = VStack(spacing: 0) {
-                    if showsFooterTools || (keepsStartControls && session.book != nil) {
-                        ThemedDivider().padding(.horizontal, LayoutTokens.page).accessibilityHidden(true)
-                        bottomControls(snapshot).padding(.top, LayoutTokens.compact)
+                    if withTools, session.book != nil {
+                        bottomControls(snapshot)
+                            .padding(.top, pairedSearch ? 0 : LayoutTokens.compact)
+                            .padding(.bottom, LayoutTokens.compact)
                     }
                 }
-                .padding(.bottom, LayoutTokens.compact)
                 .frame(maxWidth: .infinity)
                 .transaction { $0.animation = nil }
                 return AnyView(toolEnvironment(footer))
             },
-            emptyFooterHeight: LayoutTokens.compact,
             details: { presentation in
                 let content = toolDetails(
                     snapshot, presentation: presentation, locatingInChapters: locating && presentsChapters
@@ -866,13 +868,14 @@ public struct ReaderPage: View {
                 guard toolSession.acceptsNativeInput(token, generation: context.revision) else { return }
                 if let visit = snapshot.visit, mode == .task, selection == ReaderToolDetents.compact {
                     sendTool(.closeVisit(visit.id), from: context)
-                } else if case .browse = mode {
-                    if selection == .large && !snapshot.expanded {
-                        sendTool(.expandBrowseHistory, from: context)
-                    } else if snapshot.expanded && selection != .large {
-                        sendTool(.collapse, from: context)
-                    } else if selection != .large && browseTools != (selection == ReaderToolDetents.browseTools) {
-                        sendTool(.showBrowseTools(selection == ReaderToolDetents.browseTools), from: context)
+                } else if mode.hasToolsTier {
+                    let tools = selection == ReaderToolDetents.tools
+                    if tools || selection == ReaderToolDetents.compact {
+                        if snapshot.expanded || showsFooterTools != tools {
+                            sendTool(.selectCompactTier(tools), from: context)
+                        }
+                    } else if !snapshot.expanded {
+                        sendTool(browsing ? .expandBrowseHistory : .expand, from: context)
                     }
                 } else if snapshot.canExpand {
                     let expanded = selection != ReaderToolDetents.compact
@@ -1127,7 +1130,6 @@ public struct ReaderPage: View {
                 if snapshot.controls, !session.isLeaving, let message = session.continuationMessage {
                     continuationContent(message, from: context)
                         .padding(.horizontal, LayoutTokens.page)
-                        .padding(.top, LayoutTokens.page + LayoutTokens.compact)
                 } else {
                     ReaderProgressControls(session: session) { offset in navigate(offset, from: context) }
                 }
@@ -1141,14 +1143,16 @@ public struct ReaderPage: View {
     private func compactDockContent(
         _ snapshot: ReaderRenderSnapshot, listeningTransition: ReaderListeningPanelTransition?, keepsStartControls: Bool
     ) -> some View {
-        ReaderCompactLayout(selection: snapshot.compact) {
+        let face = ReaderCompactFace(
+            content: snapshot.compact, hasSearchPreview: snapshot.compact == .search && session.browseOrigin != nil)
+        return ReaderCompactLayout(selection: face) {
             bottomDock(snapshot, listeningTransition: listeningTransition, keepsStartControls: keepsStartControls)
                 .transaction { $0.animation = nil }
-                .layoutValue(key: ReaderCompactIdentity.self, value: snapshot.compact)
-                .id(snapshot.compact)
+                .layoutValue(key: ReaderCompactIdentity.self, value: face)
+                .id(face)
                 .transition(MotionTokens.accessoryContent(reduced: reduceMotion))
         }
-        .animation(MotionTokens.accessoryResize(reduced: reduceMotion), value: snapshot.compact)
+        .animation(MotionTokens.accessoryResize(reduced: reduceMotion), value: face)
     }
 
     @ViewBuilder private func listeningPositionActions(_ snapshot: ReaderRenderSnapshot, transition: ReaderListeningPanelTransition?)
@@ -1158,19 +1162,16 @@ public struct ReaderPage: View {
             if case .stopping(let playback, let browsing) = transition {
                 (playback, browsing)
             } else { nil }
-        let browsing = frozen?.1 ?? (session.browseOrigin != nil)
-        let detached = frozen?.0.detached ?? (listening?.following == .detached)
-        if browsing {
-            browsePanel(snapshot, retainsListeningAppearance: frozen != nil)
-        } else if detached {
+        if frozen?.1 ?? session.showsReturnToListening {
             Button {
                 sendTool(.returnToSpeech, from: snapshot.context)
             } label: {
                 Label("回到朗读处", systemImage: "scope").foregroundStyle(Color(uiColor: theme.accent))
-                    .frame(maxWidth: .infinity, minHeight: LayoutTokens.hit)
+                    .frame(maxWidth: .infinity, minHeight: LayoutTokens.hit, alignment: .leading).contentShape(.rect)
             }
-            .buttonStyle(.borderless).tint(Color(uiColor: theme.accent)).font(.subheadline)
-            .disabled(frozen == nil && session.navigating).accessibilityIdentifier("returnToSpeech")
+            .buttonStyle(.plain).font(.subheadline)
+            .disabled(frozen == nil && (session.navigating || listening?.phase == .preparing))
+            .accessibilityIdentifier("returnToSpeech")
         }
     }
 

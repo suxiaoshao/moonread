@@ -9,12 +9,12 @@ extension ReaderPage {
         ReaderUndoAction(session: readerSession, tools: readerTools)
     }
 
-    func browsePanel(_ snapshot: ReaderRenderSnapshot, retainsListeningAppearance: Bool = false) -> some View {
+    func browsePanel(_ snapshot: ReaderRenderSnapshot) -> some View {
         ReaderBrowseActions(
-            session: readerSession, retainsListeningAppearance: retainsListeningAppearance,
+            session: readerSession,
             perform: { sendTool($0, from: snapshot.context) }
         )
-        .padding(.horizontal, LayoutTokens.page).padding(.top, LayoutTokens.page)
+        .padding(.horizontal, LayoutTokens.page)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("readerBrowsePanel")
     }
@@ -24,7 +24,7 @@ extension ReaderPage {
         return ReaderSearchContent(
             model: readerTools, session: readerSession,
             expanded: Binding(get: { snapshot.expanded }, set: { sendTool($0 ? .expand : .collapse, from: context) }),
-            showsDetails: details, readyForInput: readyForInput, compactHeight: readerDockHeight,
+            showsDetails: details, readyForInput: readyForInput,
             closeSearch: { sendTool(.endSearch, from: context) },
             selectTarget: { start, end in navigate(start, end: end, placement: .context, obstruction: readerDockHeight, from: context) },
             perform: { sendTool($0, from: context) })

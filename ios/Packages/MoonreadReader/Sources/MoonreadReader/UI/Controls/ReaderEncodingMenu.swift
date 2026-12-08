@@ -45,6 +45,7 @@ public struct ReaderEncodingMenu: View {
     let select: (String?) -> Void
     @State private var pendingEncoding: String?
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     public init(
         title: LocalizedStringKey = "更换编码", value: String? = nil, symbol: String? = nil,
         isRestarting: Bool = false, fillsToolCell: Bool = false, select: @escaping (String?) -> Void
@@ -94,8 +95,10 @@ public struct ReaderEncodingMenu: View {
                 }
             }
             .frame(
-                maxWidth: fillsToolCell ? .infinity : nil, minHeight: fillsToolCell ? 56 : nil,
-                maxHeight: fillsToolCell ? .infinity : nil
+                maxWidth: fillsToolCell ? .infinity : nil,
+                minHeight: fillsToolCell ? (dynamicTypeSize.isAccessibilitySize ? 52 : 56) : nil,
+                maxHeight: fillsToolCell && !dynamicTypeSize.isAccessibilitySize ? .infinity : nil,
+                alignment: fillsToolCell && dynamicTypeSize.isAccessibilitySize ? .leading : .center
             )
             .contentShape(.rect)
         }

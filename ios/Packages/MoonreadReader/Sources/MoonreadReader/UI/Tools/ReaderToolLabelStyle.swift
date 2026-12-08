@@ -1,3 +1,4 @@
+import MoonreadDesign
 import SwiftUI
 import UIKit
 
@@ -11,6 +12,29 @@ struct ReaderToolLabelStyle: LabelStyle {
             configuration.title.font(.caption).lineLimit(2).multilineTextAlignment(.center)
         }
         .padding(4)
+    }
+}
+
+struct ReaderToolCloseButton: View {
+    let title: LocalizedStringKey
+    var alignment: Alignment = .trailing
+    var verticalInkOffset: CGFloat = 0
+    let action: () -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: "xmark")
+                .labelStyle(.iconOnly)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Color(uiColor: theme.ink))
+                .frame(width: 30, height: 30)
+                .background(Color(uiColor: theme.input), in: .circle)
+                .offset(y: verticalInkOffset)
+                .frame(width: 44, height: 44, alignment: alignment)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
     }
 }
 
