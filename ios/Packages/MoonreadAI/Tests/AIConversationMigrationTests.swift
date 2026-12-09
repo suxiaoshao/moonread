@@ -64,7 +64,17 @@ final class AIConversationMigrationTests: AIRepositoryFixture {
         let url = try fixtureURL()
         let (suite, defaults) = defaults(for: url)
         defaults.set(3, forKey: marker(for: url))
-        let fixture = try writeV2(at: legacyURL(for: url), irregularRows: true)
+        let legacy = legacyURL(for: url)
+        let fixture = try autoreleasepool { try writeV2(at: legacy, irregularRows: true) }
+        var readOnly = Configuration()
+        readOnly.readonly = true
+        readOnly.busyMode = .timeout(5)
+        try await DatabaseQueue(path: legacy.path, configuration: readOnly).read { db in
+            let timestamps = try Double.fetchAll(
+                db, sql: "SELECT ZUPDATED FROM ZAICONVERSATIONRECORD WHERE ZID = 'automatic' ORDER BY Z_PK")
+            let automatic = try XCTUnwrap(fixture.sessions.first { $0.id == "automatic" })
+            XCTAssertEqual(timestamps, [automatic.updated.timeIntervalSinceReferenceDate, 450_000.5])
+        }
         let repository = try await AIRepository.open(url: url, defaultsSuite: suite)
         let sessions = try await repository.sessions()
         XCTAssertEqual(sessions.map(\.id), fixture.sessions.sorted(by: { $0.updated > $1.updated }).map(\.id))
@@ -97,7 +107,7 @@ final class AIConversationMigrationTests: AIRepositoryFixture {
                     """)
             XCTAssertEqual(entries.map { $0["payload"] as Data }, fixture.entries.map(\.payload))
             XCTAssertEqual(entries.map { $0["search_text"] as String }, fixture.entries.map(\.searchText))
-            try assertImport(db, source: "swiftdata-v2", counts: [4, 4, 121, 1, 6])
+            try assertImport(db, source: "swiftdata-v2", counts: [4, 4, 121, 1, 7])
         }
         try assertCleaned(url, defaults: defaults)
     }
@@ -108,7 +118,9 @@ final class AIConversationMigrationTests: AIRepositoryFixture {
         let legacy = legacyURL(for: url)
         _ = try writeV2(at: legacy)
         let repository = try await AIRepository.open(url: url, defaultsSuite: suite)
-        try await repository.create(.init(id: "fresh", title: "New conversation"))
+        var fresh = AISessionValue(id: "fresh", title: "New conversation")
+        fresh.updated = Date(timeIntervalSinceReferenceDate: 0)
+        try await repository.create(fresh)
         let first = try completion(in: url)
 
         _ = try writeV2(at: legacy, includeResidualSession: true)
@@ -116,6 +128,7 @@ final class AIConversationMigrationTests: AIRepositoryFixture {
         let reopened = try await AIRepository.open(url: url, defaultsSuite: suite)
         let sessions = try await reopened.sessions()
         XCTAssertEqual(Set(sessions.map(\.id)), ["automatic", "fixed", "legacy-title", "task", "fresh"])
+        XCTAssertEqual(sessions.first(where: { $0.id == "fresh" })?.updated, fresh.updated)
         let entries = try await reopened.history("automatic", limit: nil)
         XCTAssertEqual(entries.count, 120)
         XCTAssertEqual(try completion(in: url), first)
@@ -148,16 +161,21 @@ final class AIConversationMigrationTests: AIRepositoryFixture {
         }
         XCTAssertEqual(defaults.object(forKey: toolNameKey) as? Int, oldToolNameVersion)
         // A WAL checkpoint can change the main file's bytes while preserving its records.
+        var readOnly = Configuration()
+        readOnly.readonly = true
+        let originalTimes = try await DatabaseQueue(path: legacy.path, configuration: readOnly).read { db in
+            try Double.fetchAll(db, sql: "SELECT ZUPDATED FROM ZAICONVERSATIONRECORD ORDER BY ZID")
+        }
+        let expectedSessions = fixture.sessions.sorted { $0.id < $1.id }
+        XCTAssertEqual(originalTimes, expectedSessions.map { $0.updated.timeIntervalSinceReferenceDate })
         try autoreleasepool {
             let schema = Schema(versionedSchema: AIConversationSchemaV2.self)
             let container = try ModelContainer(
                 for: schema, configurations: [ModelConfiguration(schema: schema, url: legacy, allowsSave: false, cloudKitDatabase: .none)])
             let context = ModelContext(container)
             let sessions = try context.fetch(FetchDescriptor<AIConversationRecord>(sortBy: [SortDescriptor(\.id)]))
-            let expectedSessions = fixture.sessions.sorted { $0.id < $1.id }
             XCTAssertEqual(sessions.map(\.id), expectedSessions.map(\.id))
             XCTAssertEqual(sessions.map(\.title), expectedSessions.map(\.title))
-            XCTAssertEqual(sessions.map(\.updated), expectedSessions.map(\.updated))
             XCTAssertEqual(sessions.map(\.allowsAutomaticTitle), expectedSessions.map(\.allowsAutomaticTitle))
 
             let heads = try context.fetch(FetchDescriptor<AIAgentHeadRecord>())
@@ -183,6 +201,50 @@ final class AIConversationMigrationTests: AIRepositoryFixture {
         let history = try await repository.history("automatic", limit: nil)
         XCTAssertEqual(history.last?.message.object["content"]?.array?.first?.object["toolName"], .string("search_text"))
         try readDatabase(url) { try assertImport($0, source: "swiftdata-v2", counts: [4, 4, 121, 1, 0]) }
+        try assertCleaned(url, defaults: defaults)
+    }
+
+    func testInvalidLegacyTimestampRollsBackAndRetriesWhenOriginalValueIsAvailable() async throws {
+        let url = try fixtureURL()
+        let (suite, defaults) = defaults(for: url)
+        let legacy = legacyURL(for: url)
+        let fixture = try writeV2(at: legacy)
+        let toolNameKey = marker(for: url)
+        defaults.set(AIToolNameMigration.version, forKey: toolNameKey)
+
+        let original = try await DatabaseQueue(path: legacy.path).write { db in
+            let lastRow = try XCTUnwrap(
+                Row.fetchOne(db, sql: "SELECT Z_PK, ZUPDATED FROM ZAICONVERSATIONRECORD ORDER BY Z_PK DESC LIMIT 1"))
+            let key: Int64 = lastRow["Z_PK"]
+            let seconds: Double = lastRow["ZUPDATED"]
+            try db.execute(sql: "UPDATE ZAICONVERSATIONRECORD SET ZUPDATED = 'invalid' WHERE Z_PK = ?", arguments: [key])
+            return (key, seconds)
+        }
+        do {
+            _ = try await AIRepository.open(url: url, defaultsSuite: suite)
+            XCTFail("A conversation without a readable timestamp must abort the import")
+        } catch AIConversationStoreError.migrationFailed(let error) {
+            guard case .incompatible? = error as? AIConversationStoreError else { throw error }
+        }
+
+        try readDatabase(url) { db in
+            for table in ["conversation", "head", "entry", "asset", "import_state"] {
+                XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM \(table)"), 0, table)
+            }
+        }
+        XCTAssertEqual(defaults.integer(forKey: toolNameKey), AIToolNameMigration.version)
+        try await DatabaseQueue(path: legacy.path).write { db in
+            XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM ZAICONVERSATIONRECORD"), 4)
+            XCTAssertEqual(
+                try String.fetchOne(db, sql: "SELECT ZUPDATED FROM ZAICONVERSATIONRECORD WHERE Z_PK = ?", arguments: [original.0]),
+                "invalid")
+            try db.execute(sql: "UPDATE ZAICONVERSATIONRECORD SET ZUPDATED = ? WHERE Z_PK = ?", arguments: [original.1, original.0])
+        }
+        let repository = try await AIRepository.open(url: url, defaultsSuite: suite)
+        let sessions = try await repository.sessions()
+        let expected = fixture.sessions.sorted { $0.updated > $1.updated }
+        XCTAssertEqual(sessions.map(\.id), expected.map(\.id))
+        XCTAssertEqual(sessions.map(\.updated), expected.map(\.updated))
         try assertCleaned(url, defaults: defaults)
     }
 
@@ -406,7 +468,8 @@ final class AIConversationMigrationTests: AIRepositoryFixture {
             var value = AISessionValue(
                 id: id, title: id == "legacy-title" ? "Synthetic" : id, context: id == "legacy-title" ? book : .general,
                 origin: id == "task" ? .init(fileRef: "f:fixture") : nil, kind: id == "task" ? .metadata : nil, listed: id != "task")
-            value.updated = Date(timeIntervalSinceReferenceDate: 500_000.123_456_789 + Double(index))
+            let seconds = irregularRows && id == "fixed" ? 0 : 500_000.123_456_789 + Double(index)
+            value.updated = Date(timeIntervalSinceReferenceDate: seconds)
             value.allowsAutomaticTitle = id == "legacy-title" ? nil : id == "automatic"
             let row = try AIConversationRecord(value)
             row.allowsAutomaticTitle = value.allowsAutomaticTitle
@@ -439,17 +502,23 @@ final class AIConversationMigrationTests: AIRepositoryFixture {
         try context.save()
         if irregularRows {
             // Commit the first records before inserting duplicates so storage order is explicit.
-            let owner = try XCTUnwrap(
-                context.fetch(FetchDescriptor<AIConversationRecord>(predicate: #Predicate { $0.id == "automatic" })).first)
-            var older = AISessionValue(id: owner.id, title: "Stale duplicate")
-            older.updated = .distantPast
-            context.insert(try AIConversationRecord(older))
-            context.insert(try AIAgentHeadRecord(owner.id, .init(), session: owner))
+            var older = AISessionValue(id: "automatic", title: "Stale duplicate")
+            older.updated = Date(timeIntervalSinceReferenceDate: 450_000.5)
+            let duplicate = try AIConversationRecord(older)
+            context.insert(duplicate)
+            let taskIndex = try XCTUnwrap(fixture.sessions.firstIndex { $0.id == "task" })
+            var newer = fixture.sessions[taskIndex]
+            newer.title = "Newer duplicate"
+            newer.updated = Date(timeIntervalSinceReferenceDate: 800_000_099.25)
+            newer.origin = .init(fileRef: "f:newer")
+            context.insert(try AIConversationRecord(newer))
+            fixture.sessions[taskIndex] = newer
+            context.insert(try AIAgentHeadRecord(older.id, .init(), session: duplicate))
             let image = AIImageAttachment(attachmentRef: "v2-image", mimeType: "image/png", width: 2, height: 3)
-            context.insert(AIAssetRecord(.init(sessionID: owner.id, attachment: image, bytes: Data([0])), session: owner))
-            context.insert(try AIAgentHeadRecord("orphan", .init(), session: owner))
-            context.insert(try AIAgentEntryRecord("orphan", question("Orphan"), session: owner))
-            context.insert(AIAssetRecord(.init(sessionID: "orphan", attachment: image, bytes: Data([1])), session: owner))
+            context.insert(AIAssetRecord(.init(sessionID: older.id, attachment: image, bytes: Data([0])), session: duplicate))
+            context.insert(try AIAgentHeadRecord("orphan", .init(), session: duplicate))
+            context.insert(try AIAgentEntryRecord("orphan", question("Orphan"), session: duplicate))
+            context.insert(AIAssetRecord(.init(sessionID: "orphan", attachment: image, bytes: Data([1])), session: duplicate))
             try context.save()
         }
         return fixture
