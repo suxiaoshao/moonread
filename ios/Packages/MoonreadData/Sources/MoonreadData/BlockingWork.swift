@@ -115,18 +115,20 @@ public final class BlockingLane: TaskExecutor {
     }
 
     private func promotedQoS(for priority: JobPriority) -> DispatchQoS? {
+        // JobPriority.init(TaskPriority) is missing from the Swift runtime on older iOS versions.
+        let rawPriority = priority.rawValue
         switch qos.qosClass {
         case .userInteractive, .userInitiated:
             return nil
         case .default:
-            return priority >= JobPriority(.high) ? .userInitiated : nil
+            return rawPriority >= TaskPriority.high.rawValue ? .userInitiated : nil
         case .utility:
-            if priority >= JobPriority(.high) { return .userInitiated }
-            return priority >= JobPriority(.medium) ? .default : nil
+            if rawPriority >= TaskPriority.high.rawValue { return .userInitiated }
+            return rawPriority >= TaskPriority.medium.rawValue ? .default : nil
         case .background, .unspecified:
-            if priority >= JobPriority(.high) { return .userInitiated }
-            if priority >= JobPriority(.medium) { return .default }
-            return priority >= JobPriority(.low) ? .utility : nil
+            if rawPriority >= TaskPriority.high.rawValue { return .userInitiated }
+            if rawPriority >= TaskPriority.medium.rawValue { return .default }
+            return rawPriority >= TaskPriority.low.rawValue ? .utility : nil
         @unknown default:
             return nil
         }

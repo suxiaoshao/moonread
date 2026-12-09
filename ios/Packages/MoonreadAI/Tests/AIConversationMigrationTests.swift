@@ -191,10 +191,11 @@ final class AIConversationMigrationTests: AIRepositoryFixture {
         let (suite, defaults) = defaults(for: url)
         defaults.set(3, forKey: marker(for: url))
         let legacy = legacyURL(for: url)
-        try autoreleasepool { _ = try writeV2(at: legacy) }
-        // Finish the fixture's WAL checkpoint before taking its byte snapshot.
+        // The newer database must be rejected before the legacy store is opened.
         let legacyWriter = try DatabaseQueue(path: legacy.path)
-        try await legacyWriter.writeWithoutTransaction { _ = try $0.checkpoint(.truncate) }
+        try await legacyWriter.write { db in
+            try db.execute(sql: "CREATE TABLE legacy_marker(value INTEGER NOT NULL); INSERT INTO legacy_marker VALUES (1)")
+        }
         try legacyWriter.close()
         let oldBytes = try Data(contentsOf: legacy)
 

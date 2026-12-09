@@ -4,6 +4,10 @@
 
 Starting with 1.0.1, entries use the finalized App Store “What’s New” notes.
 
+## 1.12.2
+
+- Fixed a crash that prevented Moonread from opening on some devices.
+
 ## 1.12.1
 
 - Fixed a crash that could occur when opening an AI connection or model details in Settings.
