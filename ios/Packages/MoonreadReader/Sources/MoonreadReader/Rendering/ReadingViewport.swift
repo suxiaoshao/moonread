@@ -60,7 +60,10 @@ struct ReadingNavigation {
     func restoration(size: CGSize, settings: ReaderSettings?, typeSize: DynamicTypeSize, pageSize: CGSize? = nil, leafCount: Int = 1)
         -> ReadingViewport?
     {
-        guard let saved = restoring, saved.layoutVersion == ReadingTypography.layoutVersion, saved.size == size, saved.settings == settings,
+        guard let settings, let saved = restoring else { return nil }
+        var savedSettings = saved.settings
+        savedSettings.pageTurnEffect = settings.pageTurnEffect
+        guard saved.layoutVersion == ReadingTypography.layoutVersion, saved.size == size, savedSettings == settings,
             saved.typeSize == typeSize, saved.pageSize == pageSize, saved.leafCount == leafCount
         else { return nil }
         return saved

@@ -7426,6 +7426,7 @@ public func FfiConverterTypeReaderPaletteTexturePreferences_lower(_ value: Reade
 
 public struct ReaderSettings: Equatable, Hashable {
     public var mode: ReadingMode
+    public var pageTurnEffect: PageTurnEffect
     public var fontSize: Double
     public var lineSpacing: Double
     public var autoReadingSpeed: Double
@@ -7444,11 +7445,12 @@ public struct ReaderSettings: Equatable, Hashable {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(mode: ReadingMode, fontSize: Double, lineSpacing: Double, autoReadingSpeed: Double, font: ReaderFont, importedFont: ImportedReaderFont?, paragraphSpacing: Double, indent: ReadingIndent, horizontalMargin: Double, maximumLineWidth: Double, keepAwake: Bool, 
+    public init(mode: ReadingMode, pageTurnEffect: PageTurnEffect, fontSize: Double, lineSpacing: Double, autoReadingSpeed: Double, font: ReaderFont, importedFont: ImportedReaderFont?, paragraphSpacing: Double, indent: ReadingIndent, horizontalMargin: Double, maximumLineWidth: Double, keepAwake: Bool, 
         /**
          * None leaves the system brightness alone. Values are normalized 0...1.
          */brightness: Double?, orientation: ReadingOrientation) {
         self.mode = mode
+        self.pageTurnEffect = pageTurnEffect
         self.fontSize = fontSize
         self.lineSpacing = lineSpacing
         self.autoReadingSpeed = autoReadingSpeed
@@ -7480,6 +7482,7 @@ public struct FfiConverterTypeReaderSettings: FfiConverterRustBuffer {
         return
             try ReaderSettings(
                 mode: FfiConverterTypeReadingMode.read(from: &buf), 
+                pageTurnEffect: FfiConverterTypePageTurnEffect.read(from: &buf), 
                 fontSize: FfiConverterDouble.read(from: &buf), 
                 lineSpacing: FfiConverterDouble.read(from: &buf), 
                 autoReadingSpeed: FfiConverterDouble.read(from: &buf), 
@@ -7497,6 +7500,7 @@ public struct FfiConverterTypeReaderSettings: FfiConverterRustBuffer {
 
     public static func write(_ value: ReaderSettings, into buf: inout [UInt8]) {
         FfiConverterTypeReadingMode.write(value.mode, into: &buf)
+        FfiConverterTypePageTurnEffect.write(value.pageTurnEffect, into: &buf)
         FfiConverterDouble.write(value.fontSize, into: &buf)
         FfiConverterDouble.write(value.lineSpacing, into: &buf)
         FfiConverterDouble.write(value.autoReadingSpeed, into: &buf)
@@ -13036,6 +13040,79 @@ public func FfiConverterTypeMetadataFormat_lift(_ buf: RustBuffer) throws -> Met
 #endif
 public func FfiConverterTypeMetadataFormat_lower(_ value: MetadataFormat) -> RustBuffer {
     return FfiConverterTypeMetadataFormat.lower(value)
+}
+
+
+
+
+public enum PageTurnEffect: Equatable, Hashable {
+    
+    case slide
+    case curl
+    case none
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension PageTurnEffect: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePageTurnEffect: FfiConverterRustBuffer {
+    typealias SwiftType = PageTurnEffect
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PageTurnEffect {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .slide
+        
+        case 2: return .curl
+        
+        case 3: return .none
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: PageTurnEffect, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .slide:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .curl:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .none:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePageTurnEffect_lift(_ buf: RustBuffer) throws -> PageTurnEffect {
+    return try FfiConverterTypePageTurnEffect.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePageTurnEffect_lower(_ value: PageTurnEffect) -> RustBuffer {
+    return FfiConverterTypePageTurnEffect.lower(value)
 }
 
 

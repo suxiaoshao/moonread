@@ -15,6 +15,15 @@ import MoonreadLibrary
                 + "第二話 归途\n" + String(repeating: paragraph, count: 14)
                 + "終章\n" + paragraph
         }
+
+        static var pageTurnText: String {
+            (1...8).map { chapter in
+                "第\(chapter)章 月光\n"
+                    + (1...25).map { line in
+                        "第\(chapter)章第\(line)段。" + paragraph
+                    }.joined()
+            }.joined()
+        }
     }
 #endif
 
@@ -114,7 +123,8 @@ import MoonreadLibrary
             guard !sourceDefaults.bool(forKey: marker) else { return }
             let root = try await self.shelf.builtinLibraryURL(), core = try indexStore()
             try FileManager.default.createDirectory(at: root.appendingPathComponent("目标"), withIntermediateDirectories: true)
-            try ReaderSmokeFixture.text.write(to: root.appendingPathComponent("月读 · 排版示例.txt"), atomically: true, encoding: .utf8)
+            let text = launchEnvironment.readerSettingsFixture == nil ? ReaderSmokeFixture.text : ReaderSmokeFixture.pageTurnText
+            try text.write(to: root.appendingPathComponent("月读 · 排版示例.txt"), atomically: true, encoding: .utf8)
             try ("第一章 同名\n" + String(repeating: "保留原来的目标内容。\n", count: 80)).write(
                 to: root.appendingPathComponent("同名.txt"), atomically: true, encoding: .utf8)
             if launchEnvironment.has(.encoding) {

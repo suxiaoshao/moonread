@@ -7469,6 +7469,10 @@
       }
     }
   },
+    "翻页效果": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Page Turn Effect"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"翻頁效果"}}}},
+    "滑动": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Slide"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"滑動"}}}},
+    "仿真": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Page Curl"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"仿真"}}}},
+    "减弱动态效果已开启，暂时使用「无」。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Reduce Motion is on. None is temporarily in use."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"減弱動態效果已開啟，暫時使用「無」。"}}}},
     "翻页和工具栏": {
     "extractionState": "manual",
     "localizations": {

@@ -115,6 +115,17 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
     var changed: ((UInt64, Bool) -> Void)?
     var scrollText: ScrollReadingTextView?
     var pageController: UIPageViewController?
+    var installedPageTurnEffect = PageTurnEffect.slide
+    weak var activeCurlLeaf: PageController?
+    var pageEditMenuVisible = false
+    var unanimatedTurnDirection: ReadingDirection?
+    lazy var unanimatedPagePan: UIPanGestureRecognizer = {
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(handleUnanimatedPagePan(_:)))
+        pan.delegate = self
+        pan.maximumNumberOfTouches = 1
+        pan.isEnabled = false
+        return pan
+    }()
     var pages: [TextPage] = []
     var leafFrames: [CGRect] = []
     var pageSize: CGSize { leafFrames.first?.size ?? readingSurface.bounds.size }
@@ -152,6 +163,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         view.contentMode = .redraw
         view.backgroundColor = theme.paper
         view.addSubview(readingSurface)
+        readingSurface.addGestureRecognizer(unanimatedPagePan)
         let observer = ReaderTouchObserver()
         observer.cancelsTouchesInView = false
         observer.delaysTouchesBegan = false
@@ -173,18 +185,21 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         }
         // Wait for a possible second tap without stealing native word selection.
         singleTap.require(toFail: doubleTap)
+        singleTap.require(toFail: unanimatedPagePan)
         backNavigation.canBegin = { [weak self] in
             guard let self, allowsBackGesture,
-                selectionStart == nil, !rebuilding, !pageTransitioning
+                selectionStart == nil, !pageEditMenuVisible, !rebuilding, !pageTransitioning
             else { return false }
             guard let text = activeTextView else { return isCoverVisible }
             // A new touch can interrupt scrolling and begin a native back gesture.
             // Gesture arbitration handles the text view pan; inertia is not a lock.
             return text.selectedRange.length == 0
         }
-        backNavigation.readingPan = { [weak self] in
-            self?.scrollText?.panGestureRecognizer
-                ?? self?.pageController?.view.subviews.compactMap { $0 as? UIScrollView }.first?.panGestureRecognizer
+        backNavigation.readingPans = { [weak self] in
+            guard let self else { return [] }
+            if let scrollText { return [scrollText.panGestureRecognizer] }
+            if installedPageTurnEffect == .none { return [unanimatedPagePan] }
+            return nativePagePans
         }
         backNavigation.allowsContentGesture = { [weak self] in self?.settings?.mode == .scroll }
     }
@@ -252,6 +267,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         view.backgroundColor = nextTheme.paper
         if layoutChanged { preservePageBoundaries = false } else if contentsChanged { preservePageBoundaries = true }
         self.settings = settings
+        if settings.mode == .pages, effectivePageTurnEffect != installedPageTurnEffect { view.setNeedsLayout() }
         fontLayoutVersion = ReadingTypography.layoutVersion
         updatePaperSurface()
         self.anchor = anchor
@@ -272,7 +288,8 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         scrollCover?.update(
             title: coverTitle ?? "", information: coverInformation, showDetails: showBookDetails, theme: nextTheme, background: .clear,
             renderCover: renderCover)
-        for case let cover as ReaderCoverController in pageController?.children ?? [] {
+        for controller in pageController?.children ?? [] {
+            guard let cover = (controller as? ReaderCoverController) ?? (controller as? CurlFaceController)?.cover else { continue }
             cover.update(
                 title: coverTitle ?? "", information: coverInformation, showDetails: showBookDetails, theme: nextTheme, background: .clear,
                 renderCover: renderCover)
@@ -325,6 +342,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         }
         if navigating { view.setNeedsLayout() }
         visibleTextViews.forEach(configureAccessibility)
+        if settings.mode == .pages { updatePageTurnGestures() }
         updateBottomFade()
         if decorationsChanged || appearanceChanged { decorateVisibleText() }
         if appearanceChanged {
@@ -453,7 +471,10 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
                 return
             }
         }
-        let savedViewport = captureViewport()
+        let geometryChanged = renderedSize != nextSurface.size || leafFrames != nextFrames
+        // A system rotation can interrupt UIKit's curl before its completion
+        // callback. Rebuild at the last committed location in that case.
+        let savedViewport = pageTransitioning && geometryChanged ? nil : captureViewport()
         let savedSelection = selectedSourceRange()
         let selectionFocused = activeTextView?.isFirstResponder == true
         readingRegion = nextSurface
@@ -467,6 +488,9 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             } ?? view.bounds
         (view as? ReadingPaperView)?.drawingBounds = paperCanvas
         let pageLayoutChanged = leafFrames != nextFrames
+        if pageTransitioning && pendingNavigation == nil && needsRebuild && !geometryChanged {
+            return
+        }
         readingSurface.frame = nextSurface
         leafFrames = nextFrames
         if contentGeometry != nil {
@@ -498,6 +522,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             pendingNavigation?.keepVisible = false
         }
         applyNavigation()
+        synchronizePageTurnEffect()
         applyListeningFollow()
         if contentGeometry != nil, layoutStatus?.hasValidLayout != true {
             let status = layoutStatus

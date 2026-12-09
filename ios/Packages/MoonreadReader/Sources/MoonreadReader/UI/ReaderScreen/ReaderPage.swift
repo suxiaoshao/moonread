@@ -434,6 +434,9 @@ public struct ReaderPage: View {
             .onChange(of: desiredPresentation, initial: true) { _, _ in synchronizeNativePresentation() }
             .onChange(of: render.context.revision) { _, _ in synchronizeNativePresentation() }
             .onChange(of: render.hasUndo) { _, _ in synchronizeNativePresentation() }
+            .onChange(of: session.settings?.mode) { _, _ in
+                if rendered.compact == .settings { synchronizeNativePresentation() }
+            }
             .onChange(of: nativeHost.token?.id) { _, token in
                 if token == nil {
                     synchronizeNativePresentation(animatePage: true)
@@ -823,6 +826,8 @@ public struct ReaderPage: View {
             token: token, scope: scope, compact: snapshot.compact, mode: mode,
             expanded: snapshot.expanded, showsTools: showsFooterTools, reduceMotion: reduceMotion,
             content: { keepsStartControls, withFooter in
+                // The footer already supplies the common gap. Measure the extra space with settings content.
+                let extraSettingsGap = snapshot.compact == .settings ? LayoutTokens.content - LayoutTokens.compact : 0
                 let content = VStack(spacing: 0) {
                     compactDockContent(snapshot, listeningTransition: listeningTransition, keepsStartControls: keepsStartControls)
                     if withFooter, session.incomplete {
@@ -830,7 +835,7 @@ public struct ReaderPage: View {
                     }
                 }
                 .padding(.top, withFooter && !pairedSearch ? LayoutTokens.content : 14)
-                .padding(.bottom, withFooter ? 0 : pairedSearch ? 2 : 10)
+                .padding(.bottom, withFooter ? extraSettingsGap : pairedSearch ? 2 : 10)
                 .frame(maxWidth: .infinity)
                 .fixedSize(horizontal: false, vertical: true)
                 return AnyView(toolEnvironment(content))

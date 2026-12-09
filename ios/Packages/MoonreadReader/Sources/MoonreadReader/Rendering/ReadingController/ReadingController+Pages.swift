@@ -15,11 +15,15 @@ enum RenderedPage: Equatable {
 }
 
 extension ReadingController {
+    func bodyPageRange(start: Int, endingBefore end: Int?) -> Range<Int> {
+        start..<min(end ?? pages.count, start + max(1, leafFrames.count))
+    }
+
     func makePage(at page: RenderedPage, endingBefore end: Int? = nil) -> UIViewController {
         guard case .body(let body) = page else { return makeCover() }
         let index = body.value
         guard leafFrames.count > 1 else { return makeLeaf(at: index) }
-        let indices = index..<min(end ?? pages.count, index + leafFrames.count)
+        let indices = bodyPageRange(start: index, endingBefore: end)
         let group = ReadingPageGroupController(
             leaves: indices.map(makeLeaf), frames: leafFrames,
             waitingForText: end == nil && indices.count < leafFrames.count && window?.isEndOfBook != true)
@@ -40,21 +44,28 @@ extension ReadingController {
     }
 
     var currentLeaves: [PageController] {
-        let current = pageController?.viewControllers?.first
-        if let group = current as? ReadingPageGroupController { return group.leaves }
-        return (current as? PageController).map { [$0] } ?? []
+        (pageController?.viewControllers ?? []).flatMap(pageLeaves)
+    }
+    func pageLeaves(_ controller: UIViewController) -> [PageController] {
+        if let group = controller as? ReadingPageGroupController { return group.leaves }
+        if let leaf = (controller as? CurlFaceController)?.leaf ?? (controller as? PageController) { return [leaf] }
+        return []
     }
     var anchorLeaf: PageController? {
-        (pageController?.viewControllers?.first as? ReadingPageGroupController)?.anchorLeaf ?? currentLeaves.first
+        if let group = pageController?.viewControllers?.first as? ReadingPageGroupController { return group.anchorLeaf }
+        return currentLeaves.first { $0 === activeCurlLeaf } ?? currentLeaves.first
     }
     func activateLeaf(_ text: UITextView, userInitiated: Bool = false) {
         (pageController?.viewControllers?.first as? ReadingPageGroupController)?.activate(text)
-        if userInitiated, let leaf = currentLeaves.first(where: { $0.viewIfLoaded === text }) {
-            layoutAnchor = leaf.page.firstVisibleOffset
-        }
+        guard let leaf = currentLeaves.first(where: { $0.viewIfLoaded === text }) else { return }
+        if pageController?.transitionStyle == .pageCurl { activeCurlLeaf = leaf }
+        if userInitiated { layoutAnchor = leaf.page.firstVisibleOffset }
     }
     func lastPageIndex(_ controller: UIViewController?) -> Int? {
         if let last = (controller as? ReadingPageGroupController)?.leaves.last { return sourceIndex(of: last.page) }
+        if let face = controller as? CurlFaceController, let start = renderedPage(face)?.bodyIndex {
+            return start + face.groupLength - 1
+        }
         return renderedPage(controller)?.bodyIndex
     }
 
@@ -69,7 +80,7 @@ extension ReadingController {
         guard let first = leaves.first, let start = requiredStart ?? sourceIndex(of: first.page),
             pages.indices.contains(start)
         else { return false }
-        let range = start..<min(pages.count, start + max(1, leafFrames.count))
+        let range = bodyPageRange(start: start, endingBefore: nil)
         guard range.contains(index), leaves.count == range.count,
             zip(leaves, range).allSatisfy({ $0.page.start == pages[$1].start && $0.page.end == pages[$1].end })
         else { return false }
@@ -144,8 +155,14 @@ extension ReadingController {
 
     func renderedPage(_ controller: UIViewController?) -> RenderedPage? {
         if controller is ReaderCoverController { return .cover }
+        if let face = controller as? CurlFaceController { return curlPage(startingAt: face.groupStart) }
         let first = (controller as? ReadingPageGroupController)?.leaves.first ?? (controller as? PageController)
         return first.flatMap { sourceIndex(of: $0.page) }.map { .body(PageIndex($0)) }
+    }
+
+    private func curlPage(startingAt start: UInt64?) -> RenderedPage? {
+        guard let start else { return .cover }
+        return pages.firstIndex { $0.start == start }.map { .body(PageIndex($0)) }
     }
 
     private func reportPage(_ page: RenderedPage) {
@@ -170,11 +187,78 @@ extension ReadingController {
         return pages.indices.contains(index) ? .body(PageIndex(index)) : nil
     }
 
+    private func pagePresentation(at page: RenderedPage, endingBefore end: Int?, curlBack: RenderedPage? = nil) -> [UIViewController] {
+        if pageController?.transitionStyle == .pageCurl {
+            if leafFrames.count > 1 {
+                return [makeCurlFace(at: page, side: .left, endingBefore: end), makeCurlFace(at: page, side: .right, endingBefore: end)]
+            }
+            let front = makeCurlFace(at: page, side: .whole, endingBefore: end)
+            // UIKit's settled edge spine displays one face. An animated
+            // transition supplies its back alongside the destination front.
+            if let curlBack { return [front, makeCurlBack(at: curlBack)] }
+            return [front]
+        }
+        return [makePage(at: page, endingBefore: end)]
+    }
+
+    func showPage(
+        _ page: RenderedPage, endingBefore end: Int? = nil, direction: UIPageViewController.NavigationDirection = .forward
+    ) {
+        pageController?.setViewControllers(pagePresentation(at: page, endingBefore: end), direction: direction, animated: false)
+        exposeSettledPage()
+        updatePageTurnGestures()
+    }
+
+    func refreshVisiblePages(in paging: UIPageViewController) {
+        guard let visible = paging.viewControllers?.filter({ !($0 is CurlBackController) }) else { return }
+        paging.setViewControllers(visible, direction: .forward, animated: false)
+    }
+
+    private func exposeSettledPage() {
+        let visible = pageController?.viewControllers ?? []
+        for controller in pageController?.children ?? [] {
+            guard
+                controller is CurlFaceController || controller is ReadingPageGroupController
+                    || controller is PageController || controller is ReaderCoverController
+            else { continue }
+            controller.viewIfLoaded?.accessibilityElementsHidden = !visible.contains { $0 === controller }
+        }
+        for controller in visible {
+            guard !(controller is CurlBackController) else { continue }
+            controller.view.accessibilityElementsHidden = false
+            if let face = controller as? CurlFaceController {
+                // The continuous cover is clipped across two faces at the spine.
+                // Expose just one copy of its controls to assistive technology.
+                face.cover?.view.accessibilityElementsHidden = face.side == .left
+            }
+        }
+        visibleTextViews.forEach(configureAccessibility)
+    }
+
+    private func completePageTurn(to page: RenderedPage) {
+        reportPage(page)
+        exposeSettledPage()
+        updateEdge(lastPageIndex(pageController?.viewControllers?.first) == pages.count - 1)
+        if UIAccessibility.isVoiceOverRunning {
+            let visible = pageController?.viewControllers ?? []
+            let cover = visible.reversed().compactMap { ($0 as? ReaderCoverController) ?? ($0 as? CurlFaceController)?.cover }.first
+            UIAccessibility.post(notification: .layoutChanged, argument: anchorLeaf?.view ?? cover?.view)
+        }
+    }
+
     func movePage(_ direction: Int) {
-        guard !rebuilding, !pageTransitioning, let paging = pageController,
+        guard !rebuilding, !pageTransitioning, !pageTurnBlocked, let paging = pageController,
             let current = renderedPage(paging.viewControllers?.first)
         else { return }
         let target = direction > 0 ? nextPage(from: current, controller: paging.viewControllers?.first) : previousPage(from: current)
+        if launchEnvironment.readerEvents {
+            ReaderSceneDiagnostics.record(
+                "native.pageMove", enabled: true, opening: openingID,
+                fields: [
+                    "direction": direction, "current": current.bodyIndex ?? -1, "target": target?.bodyIndex ?? -1,
+                    "anchor": anchor,
+                ])
+        }
         guard let target else {
             if direction > 0 { updateEdge(true) }
             requestMore(direction > 0 ? .forward : .backward)
@@ -182,54 +266,94 @@ extension ReadingController {
         }
         statisticsInteraction()
         readingBegan?()
+        let navigation: UIPageViewController.NavigationDirection = direction > 0 ? .forward : .reverse
+        let end = direction < 0 ? current.bodyIndex : nil
+        if installedPageTurnEffect == .none {
+            showPage(target, endingBefore: end, direction: navigation)
+            completePageTurn(to: target)
+            pagingInteractionEnded()
+            return
+        }
         pageTransitioning = true
         programmaticPageTransition = true
         let generation = reportGeneration
-        paging.setViewControllers(
-            [makePage(at: target, endingBefore: direction < 0 ? current.bodyIndex : nil)],
-            direction: direction > 0 ? .forward : .reverse,
-            animated: !reduceMotion && !UIAccessibility.isReduceMotionEnabled
-        ) { [weak self] complete in
-            guard let self, generation == self.reportGeneration else { return }
+        let animated = effectivePageTurnEffect != .none
+        let curlBack = animated ? (direction > 0 ? current : target) : nil
+        let presentation = pagePresentation(at: target, endingBefore: end, curlBack: curlBack)
+        presentation.forEach { $0.view.accessibilityElementsHidden = true }
+        paging.setViewControllers(presentation, direction: navigation, animated: animated) {
+            [weak self, weak paging] _ in
+            guard let self, let paging, paging === pageController, generation == reportGeneration else { return }
             self.pageTransitioning = false
             self.programmaticPageTransition = false
-            if complete { self.reportPage(target) }
-            self.updateEdge((self.lastPageIndex(paging.viewControllers?.first) ?? target.bodyIndex) == self.pages.count - 1)
-            self.applyPendingWindow()
+            if renderedPage(paging.viewControllers?.first) == target { completePageTurn(to: target) } else { exposeSettledPage() }
+            self.pagingInteractionEnded()
         }
     }
 
     func pageViewController(_ pageViewController: UIPageViewController, viewControllerBefore viewController: UIViewController)
         -> UIViewController?
     {
-        guard let current = renderedPage(viewController), let target = previousPage(from: current) else { return nil }
-        return makePage(at: target, endingBefore: current.bodyIndex)
+        if let back = viewController as? CurlBackController, let page = curlPage(startingAt: back.sourceStart) {
+            return makeCurlFace(at: page, side: .whole)
+        }
+        guard let current = renderedPage(viewController) else { return nil }
+        if let face = viewController as? CurlFaceController, face.side == .right {
+            return makeCurlFace(at: current, side: .left, endingBefore: lastPageIndex(face).map { $0 + 1 })
+        }
+        guard let target = previousPage(from: current) else { return nil }
+        if let face = viewController as? CurlFaceController {
+            if face.side == .whole { return makeCurlBack(at: target) }
+            return makeCurlFace(at: target, side: .right, endingBefore: current.bodyIndex)
+        }
+        let page = makePage(at: target, endingBefore: current.bodyIndex)
+        page.view.accessibilityElementsHidden = true
+        return page
     }
     func pageViewController(_ pageViewController: UIPageViewController, viewControllerAfter viewController: UIViewController)
         -> UIViewController?
     {
-        guard let current = renderedPage(viewController), let target = nextPage(from: current, controller: viewController) else {
-            return nil
+        if let back = viewController as? CurlBackController, let page = curlPage(startingAt: back.sourceStart),
+            let next = nextPage(from: page, controller: nil)
+        {
+            return makeCurlFace(at: next, side: .whole)
         }
-        return makePage(at: target)
+        guard let current = renderedPage(viewController) else { return nil }
+        if let face = viewController as? CurlFaceController, face.side == .left {
+            return makeCurlFace(at: current, side: .right, endingBefore: lastPageIndex(face).map { $0 + 1 })
+        }
+        guard let target = nextPage(from: current, controller: viewController) else { return nil }
+        if let face = viewController as? CurlFaceController {
+            if face.side == .whole { return makeCurlBack(at: current) }
+            return makeCurlFace(at: target, side: .left)
+        }
+        let page = makePage(at: target)
+        page.view.accessibilityElementsHidden = true
+        return page
     }
     func pageViewController(
         _ pageViewController: UIPageViewController, didFinishAnimating finished: Bool,
         previousViewControllers: [UIViewController], transitionCompleted completed: Bool
     ) {
-        guard pageViewController === pageController else { return }
-        pageTransitioning = false
-        guard completed, let current = renderedPage(pageViewController.viewControllers?.first) else {
-            applyPendingWindow()
-            return
+        guard pageViewController === pageController, pageTransitioning, !programmaticPageTransition else { return }
+        if launchEnvironment.readerEvents {
+            ReaderSceneDiagnostics.record(
+                "native.pagePanFinished", enabled: true, opening: openingID,
+                fields: ["completed": completed, "current": renderedPage(pageViewController.viewControllers?.first)?.bodyIndex ?? -1])
         }
-        visibleTextViews.forEach(configureAccessibility)
-        reportPage(current)
-        updateEdge(lastPageIndex(pageViewController.viewControllers?.first) == pages.count - 1)
-        applyPendingWindow()
+        pageTransitioning = false
+        if completed, let current = renderedPage(pageViewController.viewControllers?.first) {
+            completePageTurn(to: current)
+        }
+        pagingInteractionEnded()
     }
     func pageViewController(_ pageViewController: UIPageViewController, willTransitionTo pendingViewControllers: [UIViewController]) {
         guard pageViewController === pageController else { return }
+        if launchEnvironment.readerEvents {
+            ReaderSceneDiagnostics.record(
+                "native.pagePanStarted", enabled: true, opening: openingID,
+                fields: ["target": renderedPage(pendingViewControllers.first)?.bodyIndex ?? -1])
+        }
         pageTransitioning = true
         if !programmaticPageTransition {
             statisticsInteraction()

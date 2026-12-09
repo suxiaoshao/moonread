@@ -114,6 +114,300 @@ import XCTest
         waitUntil { self.anchor() != initial }
         XCTAssertNotEqual(anchor(), UInt64.max)
     }
+
+    private func selectPageTurnTestTab(_ title: String) {
+        let tab = ready(app.buttons.matching(NSPredicate(format: "label == %@", title)).firstMatch)
+        if !tab.isSelected { tab.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+    }
+
+    private func screenSettings() {
+        if !app.segmentedControls["readerThemeTabs"].exists {
+            selectPageTurnTestTab("设置")
+            if !app.segmentedControls["readerThemeTabs"].exists {
+                let link = element("readerThemeSettings")
+                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.17, dy: 0.35))
+                let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.17, dy: 0.73))
+                // On iPhone the settings list keeps its scroll offset after leaving Appearance.
+                for _ in 0..<4 where !link.isHittable { start.press(forDuration: 0.05, thenDragTo: end) }
+                ready(link).tap()
+            }
+        }
+        ready(app.segmentedControls["readerThemeTabs"].buttons["屏幕"]).tap()
+    }
+
+    private func choosePageTurnEffect(_ effect: String) {
+        ready(element("pageTurnEffect")).tap()
+        ready(app.buttons[effect].firstMatch).tap()
+    }
+
+    private func launchPageTurnReader(effect: String, mode: String = "Pages") {
+        app.launchEnvironment["MOONREAD_READER_EVENTS"] = "1"
+        let settings = [
+            #"{"mode":"\#(mode)","page_turn_effect":"\#(effect)","font_size":20,"line_spacing":8,"font":"System","#,
+            #""paragraph_spacing":7,"indent":"Smart","horizontal_margin":16,"maximum_line_width":680,"keep_awake":false,"#,
+            #""brightness":null,"orientation":"System"}"#,
+        ].joined()
+        launch(["--ui-test-reader-settings", settings])
+        shelf()
+        ready(file(sample)).tap()
+    }
+
+    func testQuickSettingsPageTurnEffectAppliesAndSyncs() {
+        launchPageTurnReader(effect: "Slide", mode: "Scroll")
+        readableBody()
+        let settings = app.buttons["readingSettings"]
+        let mode = app.segmentedControls["quickReadingMode"]
+        let effect = element("quickPageTurnEffect")
+        let center = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42))
+        let right = app.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.52))
+
+        func openQuickSettings() {
+            if !settings.exists { center.tap() }
+            if !mode.exists { ready(settings).tap() }
+            ready(mode)
+        }
+        func expectQuickEffect(_ title: String) {
+            ready(effect)
+            waitUntil { effect.value as? String == title }
+        }
+
+        openQuickSettings()
+        let footer = settings.frame
+        XCTAssertFalse(effect.exists)
+        ready(mode.buttons["modePages"]).tap()
+        expectQuickEffect("滑动")
+        waitUntil { settings.frame == footer && effect.isHittable }
+        effect.tap()
+        for title in ["滑动", "仿真", "无"] { ready(app.buttons[title].firstMatch) }
+        snapshot("QuickSettingsPageTurnMenu")
+        app.buttons["仿真"].firstMatch.tap()
+        expectQuickEffect("仿真")
+        snapshot("QuickSettingsPageTurnCurl")
+
+        center.tap()
+        XCTAssertTrue(settings.waitForNonExistence(timeout: 8))
+        if app.buttons["coverBookDetails"].exists { right.tap() }
+        let before = anchor()
+        right.tap()
+        waitUntil { self.anchor() > before && self.anchor() != UInt64.max }
+        openQuickSettings()
+        expectQuickEffect("仿真")
+        effect.tap()
+        ready(app.buttons["无"].firstMatch).tap()
+        expectQuickEffect("无")
+
+        ready(app.buttons["moreReadingSettings"]).tap()
+        ready(app.navigationBars["阅读设置"])
+        screenSettings()
+        XCTAssertEqual(ready(element("pageTurnEffect")).value as? String, "无")
+        choosePageTurnEffect("滑动")
+        ready(app.navigationBars["阅读设置"].buttons.firstMatch).tap()
+
+        openQuickSettings()
+        expectQuickEffect("滑动")
+        ready(mode.buttons["modeScroll"]).tap()
+        XCTAssertTrue(effect.waitForNonExistence(timeout: 8))
+        XCTAssertEqual(settings.frame, footer)
+    }
+
+    func testPageCurlKeepsCoverAndSpreadBoundaries() {
+        launchPageTurnReader(effect: "Curl")
+        ready(app.buttons["coverBookDetails"])
+        let forward = app.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.52))
+        let backward = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.52))
+        forward.tap()
+        let opening = body().label
+        backward.tap()
+        ready(app.buttons["coverBookDetails"])
+        forward.tap()
+        XCTAssertEqual(body().label, opening)
+
+        let openingPosition = anchor()
+        forward.tap()
+        waitUntil { self.anchor() > openingPosition }
+
+        app.terminate()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launchPageTurnReader(effect: "Curl")
+        ready(app.buttons["coverBookDetails"].firstMatch)
+        let pages = app.textViews.matching(identifier: "pageText")
+        func spread() -> [XCUIElement] { pages.allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX } }
+        let rightEdge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.79))
+        let leftEdge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.13, dy: 0.79))
+        rightEdge.tap()
+        waitUntil { pages.count == 2 }
+        let before = spread().map(\.label)
+        let position = anchor()
+        let short = app.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.79))
+        rightEdge.press(forDuration: 0.05, thenDragTo: short, withVelocity: .slow, thenHoldForDuration: 0.2)
+        XCTAssertEqual(spread().map(\.label), before)
+        XCTAssertEqual(anchor(), position)
+        rightEdge.press(forDuration: 0.05, thenDragTo: leftEdge, withVelocity: .slow, thenHoldForDuration: 0)
+        waitUntil { pages.count == 2 && spread().first?.label != before[0] }
+        XCTAssertTrue(Set(spread().map(\.label)).isDisjoint(with: before))
+        leftEdge.tap()
+        waitUntil { spread().map(\.label) == before }
+    }
+
+    func testSingleCurlTurnsBothWaysAndCancels() {
+        launchPageTurnReader(effect: "Curl")
+        ready(app.buttons["coverBookDetails"])
+        let right = app.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.76))
+        let left = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.76))
+        right.tap()
+        let first = body().label
+        let position = anchor()
+
+        let short = app.coordinate(withNormalizedOffset: CGVector(dx: 0.90, dy: 0.76))
+        right.press(forDuration: 0.05, thenDragTo: short, withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertEqual(body().label, first)
+        XCTAssertEqual(anchor(), position)
+        right.press(forDuration: 0.05, thenDragTo: left, withVelocity: .slow, thenHoldForDuration: 0.2)
+        waitUntil { self.anchor() > position && self.anchor() != UInt64.max }
+        XCTAssertNotEqual(body().label, first)
+        left.press(forDuration: 0.05, thenDragTo: right, withVelocity: .slow, thenHoldForDuration: 0.2)
+        waitUntil { self.anchor() == position && self.body().label == first }
+    }
+
+    func testReduceMotionTemporarilyDisablesPageTurnEffect() {
+        launch()
+        screenSettings()
+        ready(app.segmentedControls["readingMode"].buttons["modePages"]).tap()
+
+        func setReduceMotion(_ enabled: Bool) {
+            if !element("appThemeSettings").exists { app.navigationBars["阅读设置"].buttons.firstMatch.tap() }
+            let sidebar = app.coordinate(withNormalizedOffset: CGVector(dx: 0.17, dy: 0.64))
+            let higher = app.coordinate(withNormalizedOffset: CGVector(dx: 0.17, dy: 0.33))
+            for _ in 0..<4 where !element("appThemeSettings").isHittable {
+                sidebar.press(forDuration: 0.04, thenDragTo: higher)
+            }
+            ready(app.buttons["appThemeSettings"]).tap()
+            let toggle = ready(app.switches["reduceMotion"].switches.firstMatch)
+            if toggle.value as? String != (enabled ? "1" : "0") { toggle.tap() }
+            if !element("readerThemeSettings").exists { app.navigationBars["应用外观"].buttons.firstMatch.tap() }
+        }
+
+        let effect = ready(app.buttons["pageTurnEffect"])
+        if !effect.isEnabled {
+            setReduceMotion(false)
+            screenSettings()
+        }
+        choosePageTurnEffect("仿真")
+        setReduceMotion(true)
+        screenSettings()
+        XCTAssertFalse(ready(effect).isEnabled)
+        XCTAssertEqual(effect.value as? String, "无")
+        ready(app.staticTexts["减弱动态效果已开启，暂时使用「无」。"])
+
+        setReduceMotion(false)
+        screenSettings()
+        XCTAssertTrue(ready(effect).isEnabled)
+        XCTAssertEqual(effect.value as? String, "仿真")
+    }
+
+    func testUnanimatedPageTurnKeepsPositionOnCancelAndYieldsToEdgeBack() {
+        launchPageTurnReader(effect: "None")
+        ready(app.buttons["coverBookDetails"])
+        let right = app.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.52))
+        let left = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.52))
+        right.tap()
+        let page = ready(app.textViews["pageText"].firstMatch).label
+        let position = anchor()
+        let short = app.coordinate(withNormalizedOffset: CGVector(dx: 0.80, dy: 0.52))
+        right.press(forDuration: 0.05, thenDragTo: short, withVelocity: .slow, thenHoldForDuration: 0.2)
+        XCTAssertEqual(body().label, page)
+        XCTAssertEqual(anchor(), position)
+        right.press(forDuration: 0.05, thenDragTo: left, withVelocity: .slow, thenHoldForDuration: 0.7)
+        waitUntil { self.body().label != page && self.anchor() > position }
+        left.tap()
+        waitUntil { self.body().label.hasPrefix(String(page.prefix(24))) && self.anchor() == position }
+        let center = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.52))
+        center.tap()
+        ready(app.buttons["readingSettings"])
+        XCTAssertEqual(anchor(), position)
+        center.tap()
+        waitUntil { !self.app.buttons["readingSettings"].exists }
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.52))
+            edge.press(forDuration: 0.05, thenDragTo: right)
+            ready(file(sample), message: "The system edge swipe should return to the shelf")
+        }
+    }
+
+    func testSlideTurnsOnePageInEitherDirection() {
+        launchPageTurnReader(effect: "Slide")
+        ready(app.buttons["coverBookDetails"])
+        let left = app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.52))
+        let right = app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.52))
+        right.tap()
+        ready(app.textViews["pageText"].firstMatch)
+        let position = anchor()
+        right.press(forDuration: 0.05, thenDragTo: left)
+        waitUntil { self.anchor() > position }
+        left.press(forDuration: 0.05, thenDragTo: right)
+        waitUntil { self.anchor() == position }
+    }
+
+    func testCurlPreservesTextSelectionAndAnnotationTapInThePageTurnArea() {
+        launchPageTurnReader(effect: "Curl")
+        ready(app.buttons["coverBookDetails"])
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.52)).tap()
+        let text = body()
+        let position = anchor()
+        let mark = text.coordinate(withNormalizedOffset: CGVector(dx: 0.23, dy: 0.16))
+        mark.press(forDuration: 0.65)
+        let highlight = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "标注")).firstMatch
+        ready(highlight).tap()
+        XCTAssertEqual(anchor(), position)
+        mark.withOffset(CGVector(dx: 8, dy: -9)).tap()
+        ready(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "删除标注")).firstMatch)
+    }
+
+    func testVoiceOverAnnouncesCurlTextAndPageAction() throws {
+        guard #available(iOS 27, *) else { throw XCTSkip("VoiceOver test service requires iOS 27") }
+        launchPageTurnReader(effect: "Curl")
+        if app.buttons["coverBookDetails"].waitForExistence(timeout: 2) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.52)).tap()
+        }
+        _ = body()
+
+        let voiceOver = XCUIDevice.shared.voiceOverService
+        let wasEnabled = voiceOver.isEnabled
+        addTeardownBlock { @MainActor in
+            if !wasEnabled && voiceOver.isEnabled { try voiceOver.disable() }
+        }
+        if !wasEnabled { try voiceOver.enable() }
+        XCTAssertTrue(voiceOver.isEnabled)
+        let page = ready(app.textViews["pageText"].firstMatch)
+        let center = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        center.tap()
+
+        func readableCharacters(_ text: String) -> String { String(text.filter { $0.isLetter || $0.isNumber }) }
+        let opening = String(readableCharacters(page.label).prefix(8))
+        var spoken = try voiceOver.currentSpeech().utterance
+        for _ in 0..<8 where !readableCharacters(spoken).contains(opening) {
+            spoken = try voiceOver.moveForward().utterance
+        }
+        XCTAssertTrue(readableCharacters(spoken).contains(opening), "VoiceOver should focus the current reading text")
+
+        var action = ""
+        for _ in 0..<5 where !action.contains("下一页") {
+            app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [.control, .option])
+            action = try voiceOver.currentSpeech().utterance
+        }
+        if !action.contains("下一页") {
+            for _ in 0..<10 {
+                app.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: [.command, .control, .option])
+                let rotor = try voiceOver.currentSpeech().utterance
+                if rotor.contains("操作") || rotor.contains("动作") { break }
+            }
+            for _ in 0..<4 where !action.contains("下一页") {
+                app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [.control, .option])
+                action = try voiceOver.currentSpeech().utterance
+            }
+        }
+        XCTAssertTrue(action.contains("下一页"), action)
+    }
     func testU02MoveBookIntoFolder() {
         launch()
         shelf()

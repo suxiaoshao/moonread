@@ -39,7 +39,7 @@ extension ReadingController {
     }
 
     var isInteracting: Bool {
-        pageTransitioning || scrollText?.isDragging == true || scrollText?.isDecelerating == true
+        pageTransitioning || pageEditMenuVisible || scrollText?.isDragging == true || scrollText?.isDecelerating == true
             || (activeTextView?.selectedRange.length ?? 0) > 0
     }
 
@@ -210,7 +210,7 @@ extension ReadingController {
             text.setContentOffset(CGPoint(x: 0, y: min(maximum, max(0, desired))), animated: false)
         } else if let paging = pageController, let window {
             if hasCover && (pending.request.placement == .cover || pending.request.restoring?.isCover == true) {
-                paging.setViewControllers([makeCover()], direction: .reverse, animated: false)
+                showPage(.cover, direction: .reverse)
                 reportCover(true)
                 updateEdge(false)
                 return
@@ -224,8 +224,7 @@ extension ReadingController {
             let index = pending.request.pageIndex(in: pages, anchor: restoration?.groupStart ?? target)
             if !reuseCurrentPageGroup(containing: index, startingAt: restoration?.groupStart == nil ? nil : index) {
                 let current = renderedPage(paging.viewControllers?.first)?.bodyIndex ?? index
-                paging.setViewControllers(
-                    [makePage(at: .body(PageIndex(index)))], direction: index >= current ? .forward : .reverse, animated: false)
+                showPage(.body(PageIndex(index)), direction: index >= current ? .forward : .reverse)
             }
             if let leaf = currentLeaves.first(where: { target >= $0.page.start && target < $0.page.end }),
                 let text = leaf.view as? UITextView
@@ -321,9 +320,9 @@ extension ReadingController {
             let index = ReadingNavigation().pageIndex(in: pages, anchor: visible)
             let active = anchorLeaf?.page.firstVisibleOffset
             if !reuseCurrentPageGroup(containing: index) {
-                paging.setViewControllers([makePage(at: .body(PageIndex(index)))], direction: .forward, animated: false)
-            } else if let group = paging.viewControllers?.first {
-                paging.setViewControllers([group], direction: .forward, animated: false)
+                showPage(.body(PageIndex(index)))
+            } else {
+                refreshVisiblePages(in: paging)
             }
             if let active, let leaf = currentLeaves.first(where: { $0.page.start <= active && $0.page.end > active }),
                 let text = leaf.view as? UITextView
@@ -331,9 +330,9 @@ extension ReadingController {
                 activateLeaf(text)
             }
             updateEdge(lastPageIndex(paging.viewControllers?.first) == pages.count - 1)
-        } else if let paging = pageController, paging.viewControllers?.first is ReaderCoverController {
+        } else if let paging = pageController, renderedPage(paging.viewControllers?.first) == .cover {
             pages = paginate(window, preserving: pages)
-            if let cover = paging.viewControllers?.first { paging.setViewControllers([cover], direction: .forward, animated: false) }
+            refreshVisiblePages(in: paging)
         }
     }
 
@@ -351,14 +350,7 @@ extension ReadingController {
         removeScrollCover()
         scrollText?.removeFromSuperview()
         scrollText = nil
-        if let pageController {
-            pageController.delegate = nil
-            pageController.dataSource = nil
-            pageController.willMove(toParent: nil)
-            pageController.view.removeFromSuperview()
-            pageController.removeFromParent()
-        }
-        pageController = nil
+        detachPager()
         let previousPages = preservePageBoundaries ? pages : []
         pages = []
         preservePageBoundaries = false
@@ -418,21 +410,11 @@ extension ReadingController {
         } else {
             pages = paginate(window, preserving: previousPages)
             guard !pages.isEmpty else { return }
-            let paging = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal)
-            paging.view.backgroundColor = .clear
-            paging.dataSource = self
-            paging.delegate = self
-            addChild(paging)
-            paging.view.frame = readingSurface.bounds
-            paging.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            readingSurface.addSubview(paging.view)
-            paging.didMove(toParent: self)
-            pageController = paging
             let page: RenderedPage =
                 hasCover && isCoverVisible
                 ? .cover
                 : .body(PageIndex(ReadingNavigation().pageIndex(in: pages, anchor: anchor)))
-            paging.setViewControllers([makePage(at: page)], direction: .forward, animated: false)
+            installPager(for: page)
         }
         decorateVisibleText()
         updateBottomFade()

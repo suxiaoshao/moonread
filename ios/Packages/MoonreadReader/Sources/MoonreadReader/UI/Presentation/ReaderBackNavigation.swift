@@ -205,7 +205,8 @@ final class ReaderBackNavigation: NSObject, UIGestureRecognizerDelegate {
     private var registrations: [Registration] = []
     var canBegin: () -> Bool = { false }
     var allowsContentGesture: () -> Bool = { true }
-    var readingPan: (() -> UIPanGestureRecognizer?)?
+    var readingPans: () -> [UIGestureRecognizer] = { [] }
+    var isReturning: Bool { registrations.contains { $0.gesture.state == .began || $0.gesture.state == .changed } }
     var prepareInteractivePop: () -> Void = {}
     var endUnstartedInteractivePop: () -> Void = {}
 
@@ -282,7 +283,7 @@ final class ReaderBackNavigation: NSObject, UIGestureRecognizerDelegate {
     ) -> Bool {
         // Reject vertical movement before allowing the text view to scroll, and
         // keep a horizontal back gesture from also moving the reading position.
-        otherGestureRecognizer === readingPan?()
+        readingPans().contains { $0 === otherGestureRecognizer }
     }
 
 }
