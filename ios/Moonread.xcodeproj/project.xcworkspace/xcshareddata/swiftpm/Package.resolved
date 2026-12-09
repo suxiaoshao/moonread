@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/groue/GRDB.swift",
       "state" : {
-        "revision" : "92a554cd0d5e8d67cb18993c6054e73fe42c066c",
-        "version" : "7.12.0"
+        "revision" : "ba709ef3c4976c5bde0eea7e997d6a7e31ac1c8d",
+        "version" : "7.12.1"
       }
     },
     {
@@ -24,7 +24,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/suxiaoshao/Litext",
       "state" : {
-        "revision" : "cabc9c669e04f9e84629c867554a1660cd69b5da"
+        "revision" : "a3fc77c1d124d973eca12050fc7d64ae0a92687c"
       }
     },
     {
@@ -41,8 +41,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Lakr233/MarkdownView",
       "state" : {
-        "revision" : "3941f1857005d648f452fd1bfbdbe01d37961fd2",
-        "version" : "4.8.5"
+        "revision" : "028d78bc11d66051d371b89d6c3e6774df3319e9",
+        "version" : "4.9.1"
       }
     },
     {
@@ -76,8 +76,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-collections",
       "state" : {
-        "revision" : "88754449ab766a739610b660e117762115fabc9c",
-        "version" : "1.7.6"
+        "revision" : "1fafba0208bc3daf47ecd707fc41d2f40c4337e7",
+        "version" : "1.7.7"
       }
     },
     {
@@ -85,8 +85,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/mgriebling/SwiftMath",
       "state" : {
-        "revision" : "fa8244ed032f4a1ade4cb0571bf87d2f1a9fd2d7",
-        "version" : "1.7.3"
+        "revision" : "cd11ac420d1f064cea4b76378c82a9733d830da0",
+        "version" : "1.8.0"
       }
     }
   ],

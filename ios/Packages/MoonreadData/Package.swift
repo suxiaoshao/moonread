@@ -12,7 +12,7 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../MoonreadCoreBindings"),
-        .package(url: "https://github.com/groue/GRDB.swift", exact: "7.12.0"),
+        .package(url: "https://github.com/groue/GRDB.swift", exact: "7.12.1"),
     ],
     targets: [
         .target(

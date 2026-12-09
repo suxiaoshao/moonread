@@ -13,10 +13,10 @@ let package = Package(
         .package(path: "../MoonreadDesign"),
         .package(path: "../MoonreadData"),
         .package(path: "../MoonreadCoreBindings"),
-        .package(url: "https://github.com/groue/GRDB.swift", exact: "7.12.0"),
+        .package(url: "https://github.com/groue/GRDB.swift", exact: "7.12.1"),
         .package(url: "https://github.com/suxiaoshao/swift-ai-sdk", revision: "91a91744dfb6067815b09b2abba83948dedf351d"),
-        .package(url: "https://github.com/Lakr233/Litext", revision: "cabc9c669e04f9e84629c867554a1660cd69b5da"),
-        .package(url: "https://github.com/Lakr233/MarkdownView", exact: "4.8.5"),
+        .package(url: "https://github.com/Lakr233/Litext", revision: "a3fc77c1d124d973eca12050fc7d64ae0a92687c"),
+        .package(url: "https://github.com/Lakr233/MarkdownView", exact: "4.9.1"),
     ],
     targets: [
         .target(
