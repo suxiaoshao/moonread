@@ -395,14 +395,19 @@ struct DataV2MigrationTests {
         var device = LegacyUserSnapshot.DeviceState()
         device.resume[key] = .init(offset: .max, lastLocalWriteToken: nil)
         let source = try LegacyUserSnapshot.open(directory: released, scope: .local, deviceState: device)
-        #expect(source.formal != nil && source.pending != nil)
+        let formal = try #require(source.formal)
+        let pending = try #require(source.pending)
+        // Compare the actual released payload, not a fresh JSON encoding
+        // whose key order can differ when replaying this store on another OS.
+        let rawConflict = try #require(formal.makeReader().positions(0, 16).first { $0.contentKey == conflictKey }).payload
+        let oldPosition = try PositionCandidate(UserSyncJSON.storedValue(rawConflict, key: "position/" + conflictKey))
+        #expect(oldPosition.value.offset == 2)
         let unconfirmed = LegacyUserSnapshot(scope: nil, formalSource: source.formal, pendingSource: source.pending)
         await #expect(throws: DataV2Error.incompatibleSource("unconfirmed legacy user ownership")) {
             try await owner.importLegacyUsers(unconfirmed, token: lease)
         }
         enum UnavailablePage: Error { case pendingFacts }
         var interrupted = source
-        let pending = try #require(source.pending)
         interrupted.pending = LegacyUserStore(count: pending.count) {
             let read = pending.makeReader()
             return .init(
@@ -463,7 +468,7 @@ struct DataV2MigrationTests {
                     sql: """
                         SELECT raw_bytes FROM usr.quarantined_record
                         WHERE source_type='UserPosition' AND book_key=? AND reason='stable-id-conflict'
-                        """, arguments: [conflictKey]) == Data(conflict.utf8))
+                        """, arguments: [conflictKey]) == Data(rawConflict.utf8))
             try #expect(
                 String.fetchOne(db, sql: "SELECT offset FROM usr.local_resume WHERE last_local_write_token IS NULL")
                     == "18446744073709551615")
