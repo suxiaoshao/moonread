@@ -4,6 +4,13 @@
 
 Starting with 1.0.1, entries use the finalized App Store “What’s New” notes.
 
+## 1.13
+
+- Choose between Slide, Page Curl, and None for page turns in paged mode. Switch anytime from quick settings inside a book; page curl follows your current paper color and texture.
+- Redesigned the reader’s bottom panels and compact listening bar. After jumping to a search result, you can choose “Back to original spot” or “Read from here” in the search panel; the listening bar separates chapter title and status onto two lines with a dedicated close button on the right, and panel sheets expand and switch more smoothly.
+- Unified buttons, sheet close placement, and wording across the app—including Library, Shelf, Book, and Highlights & Notes—for a more consistent feel in reading and Settings.
+- With the optional AI assistant, conversations now load earlier and newer messages automatically as you scroll, without manual paging buttons. The AI connection details screen has also been reorganized, with migrated conversation timestamps fixed.
+
 ## 1.12.2
 
 - Fixed a crash that prevented Moonread from opening on some devices.
