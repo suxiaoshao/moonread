@@ -3,6 +3,14 @@ import MoonreadData
 import MoonreadDataTypes
 import SwiftData
 
+enum LegacyUserSchema {
+    static let modelTypes: [any PersistentModel.Type] = [
+        UserPosition.self, UserValue.self, AnnotationOperation.self,
+        ReadingFact.self, StatisticsClear.self, UserCover.self,
+    ]
+    static let schema = Schema(modelTypes)
+}
+
 // Keep the published SwiftData model identities in the Moonread module.
 extension LegacyUserSnapshot {
     init(
@@ -21,10 +29,7 @@ extension LegacyUserSnapshot {
         directory: URL, scope: DataScope, deviceState: DeviceState,
         progress: (@Sendable (LegacyImportProgress) -> Void)? = nil
     ) throws -> Self {
-        let schema = Schema([
-            UserPosition.self, UserValue.self, AnnotationOperation.self,
-            ReadingFact.self, StatisticsClear.self, UserCover.self,
-        ])
+        let schema = LegacyUserSchema.schema
         func openStore(_ filename: String) throws -> ModelContainer? {
             let file = directory.appending(path: filename)
             do { _ = try FileManager.default.attributesOfItem(atPath: file.path) } catch let error as CocoaError

@@ -5,11 +5,12 @@ import MoonreadData
 import MoonreadDataTypes
 import SwiftData
 
-@ModelActor actor UserDataStore {
-    static let modelTypes: [any PersistentModel.Type] = [
-        UserPosition.self, UserValue.self, AnnotationOperation.self, ReadingFact.self, StatisticsClear.self, UserCover.self,
-    ]
-    static let schema = Schema(modelTypes)
+@testable import Moonread
+
+// Exercises historical wire and pending-transfer assertions that still need
+// the old SwiftData semantics. Only MoonreadTests compiles this writer.
+@ModelActor actor LegacySyncStoreFixture {
+    static let schema = LegacyUserSchema.schema
 
     nonisolated let changes = UserInputRevision()
     struct ProjectionWork {
@@ -55,13 +56,6 @@ import SwiftData
             "\(revision)-\(includeFacts ? changes.version(keys: statisticsKeys, domains: .statistics) : 0)-\(UserProjectionChanges.shared.revision)"
     }
     var recordingGeneration: UInt64?
-    var recordingEnabled = true
-
-    func setRecording(generation: UInt64, enabled: Bool) {
-        recordingGeneration = generation
-        recordingEnabled = enabled
-        invalidateProjection()
-    }
 
     func encode<T: Encodable>(_ value: T) throws -> String {
         try UserSyncJSON.encode(
@@ -137,17 +131,6 @@ import SwiftData
             return (parts.count > 1 ? parts[1] : nil, domain)
         default: return (nil, [])  // Cover bytes and annotations are not ReaderQuery inputs.
         }
-    }
-    func saveCover(id: String, bytes: Data) throws {
-        try transaction { try saveCoverWithoutSave(id: id, bytes: bytes) }
-    }
-    func saveCoverWithoutSave(id: String, bytes: Data) throws {
-        let rows = try modelContext.fetch(FetchDescriptor<UserCover>(predicate: #Predicate { $0.id == id }))
-        guard rows.allSatisfy({ $0.bytes == nil || $0.bytes == bytes }) else { throw UserSyncCompatibilityError() }
-        if rows.isEmpty { modelContext.insert(UserCover(id: id, bytes: bytes)) }
-    }
-    func cover(_ id: String) throws -> Data? {
-        try modelContext.fetch(FetchDescriptor<UserCover>(predicate: #Predicate { $0.id == id })).compactMap(\.bytes).first
     }
 }
 

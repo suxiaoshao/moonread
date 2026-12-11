@@ -94,4 +94,4 @@ MoonreadUITests 保留少量独立小样本主路径，具体清单以测试源�
 
 ### 网站维护边界
 
-中英同步，无统计、第三方字体或外部脚本；原生系统字体、App Store/GitHub 链接同页打开。阅读预览使用原创正文，颜色与纹理参数从 App 的同一来源生成。不引入框架、网络追踪或另一套手抄主题。动效遵守 prefers-reduced-motion。当前公开政策不从 build 旧草稿再复制。
+官网提供中英两版，使用系统字体，App Store 与 GitHub 链接在同页打开。页面为静态 HTML，无外部脚本或访问统计，动效响应 `prefers-reduced-motion`。阅读预览展示原创正文，配色与纹理和 App 共用同一数据源。公开政策的现行文本位于 `docs/site/content/`。

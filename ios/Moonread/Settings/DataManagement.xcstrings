@@ -51,7 +51,6 @@
     "导出阅读数据备份": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Export Reading Data Backup"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"匯出閱讀資料備份"}}}},
     "正在生成备份": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Creating Backup"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"正在建立備份"}}}},
     "备份已生成": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Backup Ready"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"備份已建立"}}}},
-    "重新导出": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Export Again"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"重新匯出"}}}},
     "数据管理": {
       "extractionState": "manual",
       "localizations": {
@@ -94,52 +93,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Import Reading Data"
-          }
-        }
-      }
-    },
-    "导出全部": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "导出全部"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "匯出全部"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Export All"
-          }
-        }
-      }
-    },
-    "保存或分享备份": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存或分享备份"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "儲存或分享備份"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save or Share Backup"
           }
         }
       }
@@ -198,29 +151,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Some data needs a newer version. Update the app."
-          }
-        }
-      }
-    },
-    "备份包含全部阅读数据和配色，不包含小说原文、AI 或授权。" : {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "备份包含全部阅读数据和配色，不包含小说原文、AI 或授权。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "備份包含全部閱讀資料和配色，不包含小說原文、AI 或授權。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Backups include all reading data and palettes, but no books, AI data, or access permissions."
           }
         }
       }
@@ -294,179 +224,6 @@
         }
       }
     },
-    "全选当前结果": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "全选当前结果"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "全選目前結果"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select All Results"
-          }
-        }
-      }
-    },
-    "删除所选阅读数据": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除所选阅读数据"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "刪除所選閱讀資料"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete Selected Reading Data"
-          }
-        }
-      }
-    },
-    "选择阅读数据": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选择阅读数据"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "選取閱讀資料"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select Reading Data"
-          }
-        }
-      }
-    },
-    "阅读数据（%lld 本）": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "阅读数据（%lld 本）"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "閱讀資料（%lld 本）"
-          }
-        },
-        "en": {
-  "variations": {
-    "plural": {
-      "one": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "Reading Data (%lld book)"
-        }
-      },
-      "other": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "Reading Data (%lld books)"
-        }
-      }
-    }
-  }
-}
-      }
-    },
-    "预计可重建缓存：%@": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "预计可重建缓存：%@"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "預計可重建快取：%@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Estimated rebuildable cache: %@"
-          }
-        }
-      }
-    },
-    "清理可重建缓存": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清理可重建缓存"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清理可重建快取"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clear Rebuildable Cache"
-          }
-        }
-      }
-    },
-    "可重建缓存": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "可重建缓存"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "可重建快取"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rebuildable Cache"
-          }
-        }
-      }
-    },
     "搜索书名、作者或标签": {
       "extractionState": "manual",
       "localizations": {
@@ -486,52 +243,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search title, author, or tags"
-          }
-        }
-      }
-    },
-    "导出全部阅读数据？": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "导出全部阅读数据？"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "匯出全部閱讀資料？"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Export All Reading Data?"
-          }
-        }
-      }
-    },
-    "生成全部备份": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "生成全部备份"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "產生全部備份"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Create Full Backup"
           }
         }
       }
@@ -569,52 +280,6 @@
     }
   }
 }
-      }
-    },
-    "清理可重建缓存？": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清理可重建缓存？"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清理可重建快取？"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clear Rebuildable Cache?"
-          }
-        }
-      }
-    },
-    "确认清理缓存": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "确认清理缓存"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "確認清理快取"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clear Cache"
-          }
-        }
       }
     },
     "暂时无法完成": {
@@ -659,29 +324,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bookmarks %lld · Highlights and notes %lld"
-          }
-        }
-      }
-    },
-    "自定义封面": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自定义封面"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自訂封面"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Custom Cover"
           }
         }
       }
@@ -2226,29 +1868,6 @@
         }
       }
     },
-    "其他记录": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "其他记录"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Other records"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "其他紀錄"
-          }
-        }
-      }
-    },
     "未关联的阅读数据": {
       "extractionState": "manual",
       "localizations": {
@@ -2360,29 +1979,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正文尚未準備完成；來源無法使用時，請重新連結書架或找到原始檔案。"
-          }
-        }
-      }
-    },
-    "前往书架管理" : {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "前往书架管理"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manage Shelves"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "前往書架管理"
           }
         }
       }

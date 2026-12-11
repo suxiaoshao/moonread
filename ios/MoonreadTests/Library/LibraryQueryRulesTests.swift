@@ -8,6 +8,28 @@ import XCTest
 @testable import MoonreadLibrary
 
 final class LibraryQueryRulesTests: XCTestCase {
+    func testWorkflowLabelsResolveFromTheirShippedTablesInAllThreeLanguages() throws {
+        let cases = [
+            ("Localizable", "书架", "書架", "Library"),
+            ("MetadataExchange", "请重新预览并确认。", "請重新預覽並確認。", "Open a new preview and confirm the import."),
+            ("DataManagement", "清理缓存", "清除快取", "Clear Cache"),
+            ("FullIndex", "建立索引", "建立索引", "Build Index"),
+            ("ShelfRecovery", "你之前添加过这些书架", "你之前加入過這些書架", "Shelves you added before"),
+        ]
+        for language in ["zh-Hans", "zh-Hant", "en"] {
+            let path = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"))
+            let bundle = try XCTUnwrap(Bundle(path: path))
+            for (table, source, traditional, english) in cases {
+                XCTAssertNotNil(bundle.url(forResource: table, withExtension: "strings"))
+                let expected = language == "zh-Hans" ? source : language == "zh-Hant" ? traditional : english
+                let fallback = language == "zh-Hans" ? source : "<missing translation>"
+                XCTAssertEqual(
+                    bundle.localizedString(forKey: source, value: fallback, table: table),
+                    expected, "\(language) / \(table) / \(source)")
+            }
+        }
+    }
+
     func testEnglishCountResourcesSelectSingularAndIndependentPluralArguments() throws {
         let path = try XCTUnwrap(Bundle.main.path(forResource: "en", ofType: "lproj"))
         let english = try XCTUnwrap(Bundle(path: path))

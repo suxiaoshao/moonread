@@ -185,29 +185,6 @@
 }
       }
     },
-    "包含未下载的 iCloud 文件（需下载 %@）": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "包含未下载的 iCloud 文件（需下载 %@）"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "包含未下載的 iCloud 檔案（需下載 %@）"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Include Undownloaded iCloud Files (%@ to download)"
-          }
-        }
-      }
-    },
     "取消": {
       "extractionState": "manual",
       "localizations": {
@@ -662,41 +639,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "開始建立索引"
-          }
-        }
-      }
-    },
-    "还有 %lld 本，建立后可以搜索全文、恢复进度和标签。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还有 %lld 本，建立后可以搜索全文、恢复进度和标签。"
-          }
-        },
-        "en": {
-  "variations": {
-    "plural": {
-      "one": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "%lld book remains. Index it to search its full text and restore progress and tags."
-        }
-      },
-      "other": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "%lld books remain. Index them to search their full text and restore progress and tags."
-        }
-      }
-    }
-  }
-},
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "還有 %lld 本，建立後可以搜尋全文、還原進度與標籤。"
           }
         }
       }

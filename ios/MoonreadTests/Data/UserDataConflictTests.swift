@@ -1,7 +1,7 @@
 import CryptoKit
+import GRDB
 import MoonreadCoreBindings
 import MoonreadDataTypes
-import SwiftData
 import SwiftUI
 import UIKit
 import XCTest
@@ -11,6 +11,16 @@ import XCTest
 @testable import MoonreadReader
 
 final class UserDataConflictTests: UserDataFixture {
+    private func conflictRows() throws -> UserRowsFixture {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let index = try makeReaderIndexFixture(at: root)
+        addTeardownBlock {
+            try index.session.close()
+            try FileManager.default.removeItem(at: root)
+        }
+        return UserRowsFixture(index: index)
+    }
+
     // S457: 正式/pending 同时间裁决稳定且不受遍历顺序影响，提升前后同一 winner；候选裁决唯一来源。
     func testEqualTimestampFormalAndPendingPositionWinnerSurvivesPromotion() async throws {
         for formalWins in [true, false] {
@@ -32,68 +42,68 @@ final class UserDataConflictTests: UserDataFixture {
     }
 
     // S459: 并发完整编辑及范围编辑形成真实冲突，明确决议后保留唯一结果，不丢候选。
-    func testThreeConcurrentWholeEditsAndRangeOnlyConflictsResolveToOneResult() async throws {
-        let store = try self.store()
+    func testThreeConcurrentWholeEditsAndRangeOnlyConflictsResolveToOneResult() throws {
+        let store = try conflictRows()
         let key = String(repeating: "a", count: 64)
         let initial = candidate("base", content: content(""))
         let a = candidate("a", parents: ["base"], content: content("", start: 0, end: 12))
         let b = candidate("b", parents: ["base"], content: content("", start: 3, end: 15))
         let c = candidate("c", parents: ["base"], content: content("third", start: 0, end: 9))
         for value in [c, initial, a, b, a] {
-            try await store.receiveFixture(key: key, mark: "mark", candidate: value)
+            try store.seedAnnotation(key: key, mark: "mark", candidate: value)
         }
-        let heads = try await store.candidates(key: key)["mark"] ?? []
+        let heads = try store.annotationHeads(key)["mark"] ?? []
         XCTAssertEqual(Set(heads.map(\.id)), ["a", "b", "c"])
         XCTAssertTrue(AnnotationReduction.conflicts(heads))
         let final = content("manual result", start: 0, end: 15)
-        try await store.resolve(key: key, id: "mark", expected: heads, content: final)
-        let resolved = try await store.candidates(key: key)["mark"] ?? []
+        try store.resolve(key: key, id: "mark", expected: heads, content: final)
+        let resolved = try store.annotationHeads(key)["mark"] ?? []
         XCTAssertEqual(resolved.count, 1)
         XCTAssertEqual(resolved.first?.content, final)
-        let recordCount = try await store.fixtureRecordCount()
+        let recordCount = try store.annotationRecordIDs().count
         XCTAssertEqual(recordCount, 1)
         // A late old record cannot resurrect content that the resolution consumed.
-        try await store.receiveFixture(key: key, mark: "mark", candidate: b)
-        let late = try await store.candidates(key: key)["mark"] ?? []
+        try store.seedAnnotation(key: key, mark: "mark", candidate: b)
+        let late = try store.annotationHeads(key)["mark"] ?? []
         XCTAssertEqual(late.count, 1)
         XCTAssertEqual(late.first?.content, final)
     }
 
     // S460: 删除/撤销只有观察过的祖先可被消除，离线编辑仍是并发候选，防误吞内容。
-    func testOldBaselineDeleteConflictsButDeleteBasedOnNewEditWins() async throws {
-        let store = try self.store()
+    func testOldBaselineDeleteConflictsButDeleteBasedOnNewEditWins() throws {
+        let store = try conflictRows()
         let key = String(repeating: "b", count: 64)
         let base = candidate("base", content: content("old"))
         let edit = candidate("edit", parents: ["base"], content: content("new"))
         let deletion = candidate("delete", parents: ["base"], content: nil)
         for value in [edit, deletion, base] {
-            try await store.receiveFixture(key: key, mark: "mark", candidate: value)
+            try store.seedAnnotation(key: key, mark: "mark", candidate: value)
         }
-        let heads = try await store.candidates(key: key)["mark"] ?? []
+        let heads = try store.annotationHeads(key)["mark"] ?? []
         XCTAssertTrue(AnnotationReduction.conflicts(heads))
         XCTAssertEqual(heads.count, 2)
-        try await store.resolve(key: key, id: "mark", expected: heads, content: edit.content)
-        let newest = try await store.candidates(key: key)["mark"] ?? []
-        try await store.changeDeletion("mark", baseline: newest, deleted: true, restoring: nil)
-        let deleted = try await store.candidates(key: key)["mark"] ?? []
+        try store.resolve(key: key, id: "mark", expected: heads, content: edit.content)
+        let newest = try store.annotationHeads(key)["mark"] ?? []
+        try store.changeDeletion("mark", baseline: newest, deleted: true, restoring: nil)
+        let deleted = try store.annotationHeads(key)["mark"] ?? []
         XCTAssertFalse(AnnotationReduction.conflicts(deleted))
         XCTAssertEqual(deleted.count, 1)
         XCTAssertNil(deleted.first?.content)
         // Undo of a witnessed delete remains concurrent with an unseen offline edit.
         do {
 
-            let store = try self.store()
+            let store = try conflictRows()
             let old = content("old")
-            let key = "key"
+            let key = String(repeating: "a", count: 64)
             let base = candidate("base", content: old)
-            try await store.receiveFixture(key: key, mark: "m", candidate: base)
-            try await store.changeDeletion("m", baseline: [base], deleted: true, restoring: nil)
-            let deletion = try await store.candidates(key: key)["m"] ?? []
-            try await store.receiveFixture(
+            try store.seedAnnotation(key: key, mark: "m", candidate: base)
+            try store.changeDeletion("m", baseline: [base], deleted: true, restoring: nil)
+            let deletion = try store.annotationHeads(key)["m"] ?? []
+            try store.seedAnnotation(
                 key: key, mark: "m",
                 candidate: candidate("remote", parents: ["base"], content: content("remote")))
-            try await store.changeDeletion("m", baseline: deletion, deleted: false, restoring: old)
-            let result = try await store.candidates(key: key)["m"] ?? []
+            try store.changeDeletion("m", baseline: deletion, deleted: false, restoring: old)
+            let result = try store.annotationHeads(key)["m"] ?? []
             XCTAssertEqual(result.count, 2)
             XCTAssertTrue(AnnotationReduction.conflicts(result))
 
@@ -101,128 +111,135 @@ final class UserDataConflictTests: UserDataFixture {
     }
 
     // S461: 相同内容不制造冲突，但陈旧 resolution 不得删除后来候选。
-    func testIdenticalEditsAreNotConflictAndStaleResolutionCannotEatNewCandidate() async throws {
-        let store = try self.store()
-        let key = "key"
+    func testIdenticalEditsAreNotConflictAndStaleResolutionCannotEatNewCandidate() throws {
+        let store = try conflictRows()
+        let key = String(repeating: "a", count: 64)
         let same = content("same")
         let a = candidate("a", parents: ["base"], content: same)
         let b = candidate("b", parents: ["base"], content: same)
-        for value in [a, b] { try await store.receiveFixture(key: key, mark: "m", candidate: value) }
-        let observed = try await store.candidates(key: key)["m"] ?? []
+        for value in [a, b] { try store.seedAnnotation(key: key, mark: "m", candidate: value) }
+        let observed = try store.annotationHeads(key)["m"] ?? []
         XCTAssertFalse(AnnotationReduction.conflicts(observed))
-        try await store.receiveFixture(
+        try store.seedAnnotation(
             key: key, mark: "m", candidate: candidate("c", parents: ["base"], content: content("new")))
         do {
-            try await store.resolve(key: key, id: "m", expected: observed, content: same)
+            try store.resolve(key: key, id: "m", expected: observed, content: same)
             XCTFail("stale resolution")
         } catch is UserDataConflict {}
-        let remaining = try await store.candidates(key: key)["m"] ?? []
+        let remaining = try store.annotationHeads(key)["m"] ?? []
         XCTAssertEqual(remaining.count, 3)
     }
 
-    // S465: 重复创建同逻辑 value 按既定 token 裁决稳定，不依赖插入顺序；位置裁决在 S457 不重复。
-    func testDuplicateLogicalValueCreationAndDevicePositionTiesAreDeterministic() async throws {
-        let store = try self.store()
-        try await store.put("metadata/sha/author", value: "\"First\"", device: "a")
-        try await store.put("metadata/sha/author", value: "\"Second\"", device: "b")
-        let author = try await store.value("metadata/sha/author")
-        XCTAssertEqual(author, "\"Second\"")
+    // S465: a newer write for the same logical value wins across devices.
+    func testDuplicateLogicalValueCreationRemainsDeterministic() throws {
+        let rows = try conflictRows()
+        let book = String(repeating: "a", count: 64)
+        let key = "metadata/\(book)/author"
+        try rows.index.session.writeUsers(rows.index.lease) { db in
+            try UserValueRows.put(db, key: .init(key), value: #""First""#, device: "a", now: 1)
+            try UserValueRows.put(db, key: .init(key), value: #""Second""#, device: "b", now: 2)
+        }
+        let author = try rows.index.session.readUsers(rows.index.lease) {
+            try String.fetchOne(
+                $0,
+                sql: """
+                    SELECT t.value_text FROM usr.metadata_current m
+                    JOIN usr.metadata_text_candidate t ON t.partition=m.source_partition AND t.record_id=m.author_id
+                    WHERE m.book_key=?
+                    """, arguments: [book])
+        }
+        XCTAssertEqual(author, "Second")
     }
 
     // S466: 合并 mark 与离线编辑统一在完整 bundle 裁决，不将同一内容留成多个活跃标记。
-    func testMergedMarksAndOfflineEditResolveInTheSameBundle() async throws {
-        let store = try self.store()
-        let key = "sha"
+    func testMergedMarksAndOfflineEditResolveInTheSameBundle() throws {
+        let store = try conflictRows()
+        let key = String(repeating: "a", count: 64)
         let first = candidate("base-a", content: content("first", start: 0, end: 9))
         let second = candidate("base-b", content: content("second", start: 12, end: 21))
-        try await store.receiveFixture(key: key, mark: "a", candidate: first)
-        try await store.receiveFixture(key: key, mark: "b", candidate: second)
+        try store.seedAnnotation(key: key, mark: "a", candidate: first)
+        try store.seedAnnotation(key: key, mark: "b", candidate: second)
         let edit = AnnotationEdit(
             id: "a", bookId: "book", startUtf8: 0, endUtf8: 21, excerpt: "combined",
             note: "first\n\nsecond", marks: [], baselines: ["a": [first], "b": [second]])
-        _ = try await store.saveAnnotation(
+        _ = try store.saveConflictEdit(
             key: key, edit: edit, content: content("first\n\nsecond", start: 0, end: 21))
-        try await store.receiveFixture(
+        try store.seedAnnotation(
             key: key, mark: "b",
             candidate: candidate(
                 "offline-b", parents: ["base-b"], content: content("offline", start: 12, end: 24)))
-        let bundle = try await store.editingBundle(key: key, edit: edit)
+        let bundle = try store.editingBundle(key: key, edit: edit)
         XCTAssertEqual(Set(bundle.keys), ["a", "b"])
         let choices = bundle.values.flatMap { $0 }.filter { $0.mergedInto == nil }
         XCTAssertEqual(choices.count, 2)
-        try await store.resolveBundle(
-            key: key, id: "a", expected: bundle, content: content("chosen", start: 0, end: 24), edit: edit
-        )
-        let after = try await store.editingBundle(key: key, edit: edit)
+        try store.saveConflictEdit(key: key, edit: edit, content: content("chosen", start: 0, end: 24), resolving: bundle)
+        let after = try store.editingBundle(key: key, edit: edit)
         XCTAssertFalse(after.values.contains(where: AnnotationReduction.conflicts))
-        let groups = try await store.candidates(key: key)
+        let groups = try store.annotationHeads(key)
         XCTAssertEqual(groups.values.flatMap { $0 }.filter { $0.content != nil }.count, 1)
     }
 
     // S470: 整条合并链任一成员有冲突时禁止普通保存，不能只验第一个 mark。
-    func testMergeRejectsConflictOnLaterMemberAndIncludesRangeChain() async throws {
-        let store = try self.store()
-        let key = "sha"
+    func testMergeRejectsConflictOnLaterMemberAndIncludesRangeChain() throws {
+        let store = try conflictRows()
+        let key = String(repeating: "a", count: 64)
         let a = candidate("first", content: content("first", start: 0, end: 10))
         let b = candidate("second-a", content: content("A", start: 8, end: 20))
         let other = candidate("second-b", content: content("B", start: 8, end: 20))
         let c = candidate("third", content: content("third", start: 18, end: 30))
         for (mark, value) in [("first", a), ("second", b), ("second", other), ("third", c)] {
-            try await store.receiveFixture(key: key, mark: mark, candidate: value)
+            try store.seedAnnotation(key: key, mark: mark, candidate: value)
         }
         let edit = AnnotationEdit(
             id: "first", bookId: "book", startUtf8: 0, endUtf8: 10, excerpt: "text", note: "first",
             marks: [], baselines: ["first": [a]])
-        let bundle = try await store.editingBundle(key: key, edit: edit)
+        let bundle = try store.editingBundle(key: key, edit: edit)
         XCTAssertEqual(Set(bundle.keys), ["first", "second", "third"])
         do {
-            _ = try await store.saveAnnotation(key: key, edit: edit, content: content("ordinary"))
+            _ = try store.saveConflictEdit(key: key, edit: edit, content: content("ordinary"))
             XCTFail("Unresolved later member")
         } catch is UserDataConflict {}
         var fullEdit = edit
         fullEdit.baselines = bundle
         do {
-            _ = try await store.saveAnnotation(key: key, edit: fullEdit, content: content("ordinary"))
+            _ = try store.saveConflictEdit(key: key, edit: fullEdit, content: content("ordinary"))
             XCTFail("Known conflicts require explicit resolution")
         } catch is UserDataConflict {}
-        let untouched = try await store.candidates(key: key)
+        let untouched = try store.annotationHeads(key)
         XCTAssertEqual(Set(untouched["second", default: []].map(\.id)), ["second-a", "second-b"])
-        try await store.resolveBundle(
-            key: key, id: edit.id, expected: bundle,
-            content: content("first\nA\nB\nthird\nmanual", start: 0, end: 30), edit: edit)
-        let result = try await store.candidates(key: key).values.flatMap { $0 }.compactMap(\.content)
+        try store.saveConflictEdit(
+            key: key, edit: edit, content: content("first\nA\nB\nthird\nmanual", start: 0, end: 30), resolving: bundle)
+        let result = try store.annotationHeads(key).values.flatMap { $0 }.compactMap(\.content)
         XCTAssertEqual(result.count, 1)
         XCTAssertTrue(result[0].note.contains("B"))
     }
 
     // S471: 编辑期间新成员/候选出现使旧 resolution 失效，失败必须保留全部新增内容。
-    func testResolutionRejectsNewMemberAndNewCandidateDuringEditing() async throws {
-        let store = try self.store()
-        let key = "sha"
+    func testResolutionRejectsNewMemberAndNewCandidateDuringEditing() throws {
+        let store = try conflictRows()
+        let key = String(repeating: "a", count: 64)
         let a = candidate("a", content: content("A", start: 0, end: 10))
         let b = candidate("b", content: content("B", start: 0, end: 10))
-        for value in [a, b] { try await store.receiveFixture(key: key, mark: "m", candidate: value) }
+        for value in [a, b] { try store.seedAnnotation(key: key, mark: "m", candidate: value) }
         let edit = AnnotationEdit(
             id: "m", bookId: "book", startUtf8: 0, endUtf8: 10, excerpt: "", note: "", marks: [],
             baselines: ["m": [a, b]])
-        let initial = try await store.editingBundle(key: key, edit: edit)
-        try await store.receiveFixture(
+        let initial = try store.editingBundle(key: key, edit: edit)
+        try store.seedAnnotation(
             key: key, mark: "new",
             candidate: candidate("new-member", content: content("new", start: 9, end: 18)))
         do {
-            try await store.resolveBundle(
-                key: key, id: "m", expected: initial, content: a.content, edit: edit)
+            try store.saveConflictEdit(key: key, edit: edit, content: a.content, resolving: initial)
             XCTFail("Missing member")
         } catch is UserDataConflict {}
-        let next = try await store.editingBundle(key: key, edit: edit)
-        try await store.receiveFixture(
+        let next = try store.editingBundle(key: key, edit: edit)
+        try store.seedAnnotation(
             key: key, mark: "m", candidate: candidate("c", content: content("C")))
         do {
-            try await store.resolveBundle(
-                key: key, id: "m", expected: next, content: a.content, edit: edit)
+            try store.saveConflictEdit(key: key, edit: edit, content: a.content, resolving: next)
             XCTFail("Missing candidate")
         } catch is UserDataConflict {}
-        let remaining = try await store.candidates(key: key)
+        let remaining = try store.annotationHeads(key)
         XCTAssertEqual(remaining["m"]?.count, 3)
         XCTAssertEqual(remaining["new"]?.count, 1)
     }
@@ -364,4 +381,37 @@ final class UserDataConflictTests: UserDataFixture {
         XCTAssertEqual(restored.groups["second"]?.first?.content, changed.content)
     }
 
+}
+
+private extension UserRowsFixture {
+    func editingBundle(key: String, edit: AnnotationEdit) throws -> [String: [AnnotationCandidate]] {
+        try index.session.readUsers(index.lease) { db in
+            try AnnotationRows.editingBundle(AnnotationRows.snapshot(db, key: key), edit: edit)
+        }
+    }
+
+    @discardableResult
+    func saveConflictEdit(
+        key: String, edit: AnnotationEdit, content: AnnotationContent?, resolving: [String: [AnnotationCandidate]]? = nil
+    ) throws -> AnnotationCandidate {
+        try index.session.writeUsers(index.lease) { db in
+            try AnnotationRows.edit(db, key: key, edit: edit, content: content, resolving: resolving, scope: index.lease.scope)
+        }
+    }
+
+    func resolve(key: String, id: String, expected: [AnnotationCandidate], content: AnnotationContent?) throws {
+        let edit = AnnotationEdit(
+            id: id, bookId: key, startUtf8: content?.start ?? 0, endUtf8: content?.end ?? 0,
+            excerpt: "", note: "", marks: [], baselines: [id: expected])
+        try saveConflictEdit(key: key, edit: edit, content: content, resolving: edit.baselines)
+    }
+
+    func changeDeletion(_ id: String, baseline: [AnnotationCandidate], deleted: Bool, restoring: AnnotationContent?) throws {
+        try index.session.writeUsers(index.lease) { db in
+            let (key, _) = try AnnotationRows.find(db, markID: id)
+            _ = try AnnotationRows.deletions(
+                db, commands: [.init(id: id, key: key, baseline: baseline, content: restoring, deleted: deleted)],
+                checkingBaseline: false, scope: index.lease.scope)
+        }
+    }
 }

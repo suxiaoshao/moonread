@@ -183,22 +183,6 @@
         }
       }
     },
-    "重新选择导出范围": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a New Export Scope"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重新選擇匯出範圍"
-          }
-        }
-      }
-    },
     "%@待更新": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Will update: %@" } },
@@ -875,50 +859,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "沒有需要更新的小說資訊"
-          }
-        }
-      }
-    },
-    "所选资料与现有内容一致。" : {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The selected information matches what you already have."
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "所選小說資訊與現有內容一致。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "所选小说信息与现有内容一致。"
-          }
-        }
-      }
-    },
-    "没有重复写入资料。" : {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No duplicate information was saved."
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "沒有重複寫入小說資訊。"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没有重复写入小说信息。"
           }
         }
       }
@@ -1783,22 +1723,6 @@
         }
       }
     },
-    "可关闭页面，稍后查看": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You can close this page and check back later."
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "可以關閉頁面，稍後查看"
-          }
-        }
-      }
-    },
     "预览已准备好": {
       "localizations": {
         "en": {
@@ -2399,22 +2323,6 @@
         }
       }
     },
-    "可以关闭此页，稍后回来查看进度。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You can close this page and return later to check progress."
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "可以關閉此頁，稍後回來查看進度。"
-          }
-        }
-      }
-    },
     "正在停止；已完成的操作会保留。": {
       "localizations": {
         "en": {
@@ -2587,44 +2495,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "查看未完成的內容"
-          }
-        }
-      }
-    },
-    "查看导入": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "View Import"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "查看匯入"
-          }
-        }
-      }
-    },
-    "导入另一份资料" : {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Import Another Package"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "匯入另一份小說資訊"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "导入另一份小说信息"
           }
         }
       }
@@ -3087,29 +2957,6 @@
         }
       }
     },
-    "仅保存已选择的改动": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "仅保存已选择的改动"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "僅儲存已選擇的變更"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only selected changes are saved"
-          }
-        }
-      }
-    },
     "仅修改文件名": {
       "extractionState": "manual",
       "localizations": {
@@ -3129,29 +2976,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Filename change only"
-          }
-        }
-      }
-    },
-    "保存 %lld 本资料，清空 %lld 个字段，移除 %lld 个标签，改名 %lld 个文件。已保存的资料不会因取消或后续失败撤回。" : {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存 %lld 本小说信息，清空 %lld 个字段，移除 %lld 个标签，改名 %lld 个文件。已保存的小说信息不会因取消或后续失败撤回。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存 %lld 本小說資訊，清空 %lld 個欄位，移除 %lld 個標籤，改名 %lld 個檔案。已保存的小說資訊不會因取消或後續失敗撤回。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save information for %lld books, clear %lld fields, remove %lld tags and rename %lld files. Cancelling or a later failure will not undo saved information."
           }
         }
       }
@@ -3432,29 +3256,6 @@
         }
       }
     },
-    "包内新封面": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "包内新封面"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "套件內新封面"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New cover in package"
-          }
-        }
-      }
-    },
     "包含子文件夹；同一正文的信息只导出一次。" : {
       "extractionState": "manual",
       "localizations": {
@@ -3543,29 +3344,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cancelling keeps information already saved."
-          }
-        }
-      }
-    },
-    "取消导入": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "取消导入"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "取消匯入"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cancel import"
           }
         }
       }
@@ -4053,29 +3831,6 @@
         }
       }
     },
-    "导入进度": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "导入进度"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "匯入進度"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Import progress"
-          }
-        }
-      }
-    },
     "导入预览" : {
       "extractionState": "manual",
       "localizations": {
@@ -4306,29 +4061,6 @@
         }
       }
     },
-    "导出进度": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "导出进度"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "匯出進度"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Export progress"
-          }
-        }
-      }
-    },
     "导出问题清单" : {
       "extractionState": "manual",
       "localizations": {
@@ -4444,29 +4176,6 @@
         }
       }
     },
-    "封面相同，无需重复保存。这里只是预览，确认导入后才保存。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "封面相同，无需重复保存。这里只是预览，确认导入后才保存。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "封面相同，無需重複儲存。這裡只是預覽，確認匯入後才儲存。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The cover is identical and needs no update. This is a preview; changes are saved after import confirmation."
-          }
-        }
-      }
-    },
     "封面路径不安全": {
       "extractionState": "manual",
       "localizations": {
@@ -4555,29 +4264,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Will clear"
-          }
-        }
-      }
-    },
-    "将移除 %lld 个现有标签": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "将移除 %lld 个现有标签"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "將移除 %lld 個現有標籤"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Will remove %lld existing tags"
           }
         }
       }
@@ -5042,29 +4728,6 @@
         }
       }
     },
-    "已有自设封面，默认保留；开启后才替换。这里只是预览，确认导入后才保存。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已有自设封面，默认保留；开启后才替换。这里只是预览，确认导入后才保存。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已有自訂封面，預設保留；開啟後才替換。這裡只是預覽，確認匯入後才儲存。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "An existing custom cover is kept by default. Enable this option to replace it. This is a preview; changes are saved after import confirmation."
-          }
-        }
-      }
-    },
     "已索引但未下载的小说照常导出已有小说信息；本次不下载正文或自动建立索引。" : {
       "extractionState": "manual",
       "localizations": {
@@ -5130,52 +4793,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "The information matches the imported file and will not be saved again."
-          }
-        }
-      }
-    },
-    "当前没有自设封面，默认采用包内新图。这里只是预览，确认导入后才保存。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前没有自设封面，默认采用包内新图。这里只是预览，确认导入后才保存。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "目前沒有自訂封面，預設採用套件內新圖。這裡只是預覽，確認匯入後才儲存。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "There is no custom cover, so the new image is selected by default. This is a preview; changes are saved after import confirmation."
-          }
-        }
-      }
-    },
-    "当前默认封面": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前默认封面"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "目前預設封面"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Current default cover"
           }
         }
       }
@@ -5337,29 +4954,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Book not found"
-          }
-        }
-      }
-    },
-    "搜索本次清单": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "搜索本次清单"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "搜索本次清單"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search this manifest"
           }
         }
       }
@@ -6031,29 +5625,6 @@
         }
       }
     },
-    "未选择修改；现有信息将保留。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未选择修改；现有信息将保留。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未選擇變更；現有資訊將保留。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No changes selected. Existing information will be kept."
-          }
-        }
-      }
-    },
     "未选择改动": {
       "extractionState": "manual",
       "localizations": {
@@ -6119,29 +5690,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "View and delete"
-          }
-        }
-      }
-    },
-    "查看改动": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "查看改动"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "檢視變更"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Review changes"
           }
         }
       }
@@ -6859,29 +6407,6 @@
         }
       }
     },
-    "确认导入？" : {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "确认导入？"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "確認匯入？"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Import selected information?"
-          }
-        }
-      }
-    },
     "第 %llu 行": {
       "extractionState": "manual",
       "localizations": {
@@ -7388,29 +6913,6 @@
         }
       }
     },
-    "返回选择范围": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "返回选择范围"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "返回選擇範圍"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Back to scope"
-          }
-        }
-      }
-    },
     "这份清单没有可预览的书目。没有保存任何信息。": {
       "extractionState": "manual",
       "localizations": {
@@ -7568,29 +7070,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Select a book"
-          }
-        }
-      }
-    },
-    "选择其他文件": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选择其他文件"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "選擇其他檔案"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose another file"
           }
         }
       }
@@ -7798,29 +7277,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Empty fields are filled and tags are appended by default. Existing different values are kept; renames require a separate choice."
-          }
-        }
-      }
-    },
-    "默认补空白资料、追加标签。已有不同值保留，改名需要单独选择。仅保存已选择的改动。" : {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "默认补空白小说信息、追加标签。已有不同值保留，改名需要单独选择。仅保存已选择的改动。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "預設補上空白小說資訊、追加標籤。已有不同值會保留，重新命名需另行選擇。僅儲存已選擇的變更。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "By default, fill empty information and append tags. Existing different values are kept, and renaming requires a separate choice. Only selected changes are saved."
           }
         }
       }

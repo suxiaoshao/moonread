@@ -115,6 +115,9 @@ C21000000000000000000001 = {isa = PBXBuildFile; fileRef = C220000000000000000000
 		919FA150649B4232AB981C89 /* DataScopeAuthority.swift in Sources */ = {isa = PBXBuildFile; fileRef = 919FA150649B4232AB981C8A /* DataScopeAuthority.swift */; };
 		936444D0AABB222200001000 /* UserDataWriteGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 936444D0AABB222200001001 /* UserDataWriteGate.swift */; };
 		936444D0AABB222200001010 /* ShelfSourceCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 936444D0AABB222200001011 /* ShelfSourceCoordinator.swift */; };
+		EEE8D3C9A5AE42FFAF83C250 /* ShelfSourceCoordinator+FileOperations.swift in Sources */ = {isa = PBXBuildFile; fileRef = C230BDF59F3B4FF18CCCD633 /* ShelfSourceCoordinator+FileOperations.swift */; };
+		2BF35D8B395A4D9B9D797217 /* ShelfSourceCoordinator+Scanning.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D669F33C06D4E06907D8C96 /* ShelfSourceCoordinator+Scanning.swift */; };
+		7455D7D56D534A3B93407815 /* ShelfSourceCoordinator+Roots.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2AB1095E4434CD29BB104EE /* ShelfSourceCoordinator+Roots.swift */; };
 		919FA150649B4232AB981C8B /* ScopedReads.swift in Sources */ = {isa = PBXBuildFile; fileRef = 919FA150649B4232AB981C8C /* ScopedReads.swift */; };
 		919FA150649B4232AB981C8D /* ReaderDataCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 919FA150649B4232AB981C8E /* ReaderDataCoordinator.swift */; };
 		925FA150649B4232AB981C80 /* ReadingWorkGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 925FA150649B4232AB981C81 /* ReadingWorkGate.swift */; };
@@ -271,11 +274,11 @@ D31000000000000000000005 = {isa = PBXBuildFile; fileRef = D320000000000000000000
 
 
 		5E88004253B3A735D2C1A07D /* UserDataModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F41FE7642D97F4C44537CA95 /* UserDataModels.swift */; };
-		218F66F30D512052FAFB4B0A /* UserDataStore+Transfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0D371B9C6A60C0708C4C049 /* UserDataStore+Transfer.swift */; };
-		E6D7C1E870611C3861CBCD58 /* UserDataStore+Values.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF3479613D2459E809884460 /* UserDataStore+Values.swift */; };
-		0EC6C0D2525AD80826CE3AA6 /* UserDataStore+Annotations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DEF385C03F17728D304C87C /* UserDataStore+Annotations.swift */; };
-		20396341363C7FE0150EE103 /* UserDataStore+Statistics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8243783F93245933C9F3DC84 /* UserDataStore+Statistics.swift */; };
-		A2F368BD3C3638D87A341C2F /* UserDataStore+Projection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C1486C6EC506114B0C8D1EE /* UserDataStore+Projection.swift */; };
+		218F66F30D512052FAFB4B0A /* LegacySyncStoreFixture+Transfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0D371B9C6A60C0708C4C049 /* LegacySyncStoreFixture+Transfer.swift */; };
+		E6D7C1E870611C3861CBCD58 /* LegacySyncStoreFixture+Values.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF3479613D2459E809884460 /* LegacySyncStoreFixture+Values.swift */; };
+		0EC6C0D2525AD80826CE3AA6 /* LegacySyncStoreFixture+Annotations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DEF385C03F17728D304C87C /* LegacySyncStoreFixture+Annotations.swift */; };
+		20396341363C7FE0150EE103 /* LegacySyncStoreFixture+Statistics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8243783F93245933C9F3DC84 /* LegacySyncStoreFixture+Statistics.swift */; };
+		A2F368BD3C3638D87A341C2F /* LegacySyncStoreFixture+Projection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C1486C6EC506114B0C8D1EE /* LegacySyncStoreFixture+Projection.swift */; };
 		173E9176A10B09A7DC9BABE4 /* LibraryRoutes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E3358CC713009F0AFDFB5B0 /* LibraryRoutes.swift */; };
 		14DD958CABDFDE3272DDD374 /* LibraryModel+Discovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBCE77E29499136ABB66F68E /* LibraryModel+Discovery.swift */; };
 		9945BE9C14EDF371FD5AB326 /* LibraryModel+Reload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64B267C7B7B287811747E5FE /* LibraryModel+Reload.swift */; };
@@ -524,7 +527,7 @@ E52000000000000000000008 = {isa = PBXFileReference; lastKnownFileType = sourceco
 		C22000000000000000000004 /* UserDataTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/Fixtures/UserDataTestFixtures.swift"; sourceTree = SOURCE_ROOT; };
 C22000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UserThemes.swift"; sourceTree = "<group>"; };
 C22000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UserDataService.swift"; sourceTree = "<group>"; };
-C22000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UserData.swift"; sourceTree = "<group>"; };
+C22000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/Fixtures/LegacySync/LegacySyncStoreFixture.swift"; sourceTree = SOURCE_ROOT; };
         B14000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookMetadata.swift; sourceTree = "<group>"; };
         B14000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookInformation.swift; sourceTree = "<group>"; };
         B14000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppSearch.swift"; sourceTree = "<group>"; };
@@ -555,6 +558,9 @@ C22000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourceco
 		919FA150649B4232AB981C8A /* DataScopeAuthority.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataScopeAuthority.swift; sourceTree = "<group>"; };
 		936444D0AABB222200001001 /* UserDataWriteGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserDataWriteGate.swift; sourceTree = "<group>"; };
 		936444D0AABB222200001011 /* ShelfSourceCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfSourceCoordinator.swift; sourceTree = "<group>"; };
+		C230BDF59F3B4FF18CCCD633 /* ShelfSourceCoordinator+FileOperations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ShelfSourceCoordinator+FileOperations.swift"; sourceTree = "<group>"; };
+		8D669F33C06D4E06907D8C96 /* ShelfSourceCoordinator+Scanning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ShelfSourceCoordinator+Scanning.swift"; sourceTree = "<group>"; };
+		A2AB1095E4434CD29BB104EE /* ShelfSourceCoordinator+Roots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ShelfSourceCoordinator+Roots.swift"; sourceTree = "<group>"; };
 		919FA150649B4232AB981C8C /* ScopedReads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScopedReads.swift; sourceTree = "<group>"; };
 		919FA150649B4232AB981C8E /* ReaderDataCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reader/ReaderDataCoordinator.swift; sourceTree = "<group>"; };
 		925FA150649B4232AB981C81 /* ReadingWorkGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingWorkGate.swift; sourceTree = "<group>"; };
@@ -704,11 +710,11 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 
 
 		F41FE7642D97F4C44537CA95 /* UserDataModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UserDataModels.swift"; sourceTree = "<group>"; };
-		E0D371B9C6A60C0708C4C049 /* UserDataStore+Transfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UserDataStore+Transfer.swift"; sourceTree = "<group>"; };
-		DF3479613D2459E809884460 /* UserDataStore+Values.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UserDataStore+Values.swift"; sourceTree = "<group>"; };
-		5DEF385C03F17728D304C87C /* UserDataStore+Annotations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UserDataStore+Annotations.swift"; sourceTree = "<group>"; };
-		8243783F93245933C9F3DC84 /* UserDataStore+Statistics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UserDataStore+Statistics.swift"; sourceTree = "<group>"; };
-		6C1486C6EC506114B0C8D1EE /* UserDataStore+Projection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UserDataStore+Projection.swift"; sourceTree = "<group>"; };
+		E0D371B9C6A60C0708C4C049 /* LegacySyncStoreFixture+Transfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/Fixtures/LegacySync/LegacySyncStoreFixture+Transfer.swift"; sourceTree = SOURCE_ROOT; };
+		DF3479613D2459E809884460 /* LegacySyncStoreFixture+Values.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/Fixtures/LegacySync/LegacySyncStoreFixture+Values.swift"; sourceTree = SOURCE_ROOT; };
+		5DEF385C03F17728D304C87C /* LegacySyncStoreFixture+Annotations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/Fixtures/LegacySync/LegacySyncStoreFixture+Annotations.swift"; sourceTree = SOURCE_ROOT; };
+		8243783F93245933C9F3DC84 /* LegacySyncStoreFixture+Statistics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/Fixtures/LegacySync/LegacySyncStoreFixture+Statistics.swift"; sourceTree = SOURCE_ROOT; };
+		6C1486C6EC506114B0C8D1EE /* LegacySyncStoreFixture+Projection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/Fixtures/LegacySync/LegacySyncStoreFixture+Projection.swift"; sourceTree = SOURCE_ROOT; };
 		1E3358CC713009F0AFDFB5B0 /* LibraryRoutes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryRoutes.swift"; sourceTree = "<group>"; };
 		DBCE77E29499136ABB66F68E /* LibraryModel+Discovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryModel+Discovery.swift"; sourceTree = "<group>"; };
 		64B267C7B7B287811747E5FE /* LibraryModel+Reload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryModel+Reload.swift"; sourceTree = "<group>"; };
@@ -1205,6 +1211,12 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 				F01900000000000000000004 /* RecentReadingRestorationTestFixtures.swift */,
 				2C3B5BE72B6F578DB4C13BA1 /* ShareInboxTestFixtures.swift */,
 				C22000000000000000000004 /* UserDataTestFixtures.swift */,
+				DF3479613D2459E809884460 /* LegacySyncStoreFixture+Values.swift */,
+				E0D371B9C6A60C0708C4C049 /* LegacySyncStoreFixture+Transfer.swift */,
+				8243783F93245933C9F3DC84 /* LegacySyncStoreFixture+Statistics.swift */,
+				6C1486C6EC506114B0C8D1EE /* LegacySyncStoreFixture+Projection.swift */,
+				5DEF385C03F17728D304C87C /* LegacySyncStoreFixture+Annotations.swift */,
+				C22000000000000000000001 /* LegacySyncStoreFixture.swift */,
 				5FAB061C4623E102149A708B /* AI */,
 			);
 			path = "Fixtures";
@@ -1294,13 +1306,7 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 		E237B1E2BAF2109F635ED408 /* UserData */ = {
 			isa = PBXGroup;
 			children = (
-				C22000000000000000000001 /* UserData.swift */,
 				F41FE7642D97F4C44537CA95 /* UserDataModels.swift */,
-				5DEF385C03F17728D304C87C /* UserDataStore+Annotations.swift */,
-				6C1486C6EC506114B0C8D1EE /* UserDataStore+Projection.swift */,
-				8243783F93245933C9F3DC84 /* UserDataStore+Statistics.swift */,
-				E0D371B9C6A60C0708C4C049 /* UserDataStore+Transfer.swift */,
-				DF3479613D2459E809884460 /* UserDataStore+Values.swift */,
 				C22000000000000000000002 /* UserDataService.swift */,
 				C22000000000000000000003 /* UserThemes.swift */,
 			);
@@ -1369,6 +1375,9 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 				AE2000000000000000000001 /* LibraryService.swift */,
 				B02000000000000000000002 /* CloudLibrary.swift */,
 				936444D0AABB222200001011 /* ShelfSourceCoordinator.swift */,
+				C230BDF59F3B4FF18CCCD633 /* ShelfSourceCoordinator+FileOperations.swift */,
+				8D669F33C06D4E06907D8C96 /* ShelfSourceCoordinator+Scanning.swift */,
+				A2AB1095E4434CD29BB104EE /* ShelfSourceCoordinator+Roots.swift */,
 				FDAC3B680102A215FC689892 /* SourceFileAccess.swift */,
 			);
 			path = "Sources";
@@ -2155,11 +2164,6 @@ OS1000000000000000000001,
 				9945BE9C14EDF371FD5AB326 /* LibraryModel+Reload.swift in Sources */,
 				14DD958CABDFDE3272DDD374 /* LibraryModel+Discovery.swift in Sources */,
 				173E9176A10B09A7DC9BABE4 /* LibraryRoutes.swift in Sources */,
-				A2F368BD3C3638D87A341C2F /* UserDataStore+Projection.swift in Sources */,
-				20396341363C7FE0150EE103 /* UserDataStore+Statistics.swift in Sources */,
-				0EC6C0D2525AD80826CE3AA6 /* UserDataStore+Annotations.swift in Sources */,
-				E6D7C1E870611C3861CBCD58 /* UserDataStore+Values.swift in Sources */,
-				218F66F30D512052FAFB4B0A /* UserDataStore+Transfer.swift in Sources */,
 				5E88004253B3A735D2C1A07D /* UserDataModels.swift in Sources */,
 
 
@@ -2227,7 +2231,6 @@ D31000000000000000000004,
 
 
                 B01000000000000000000001,
-                C21000000000000000000001,
                 C21000000000000000000002,
 F01900000000000000000001,
                 C21000000000000000000003,
@@ -2256,6 +2259,9 @@ F01900000000000000000001,
 				919FA150649B4232AB981C89 /* DataScopeAuthority.swift in Sources */,
 				936444D0AABB222200001000 /* UserDataWriteGate.swift in Sources */,
 				936444D0AABB222200001010 /* ShelfSourceCoordinator.swift in Sources */,
+				EEE8D3C9A5AE42FFAF83C250 /* ShelfSourceCoordinator+FileOperations.swift in Sources */,
+				2BF35D8B395A4D9B9D797217 /* ShelfSourceCoordinator+Scanning.swift in Sources */,
+				7455D7D56D534A3B93407815 /* ShelfSourceCoordinator+Roots.swift in Sources */,
 				919FA150649B4232AB981C8B /* ScopedReads.swift in Sources */,
 				919FA150649B4232AB981C8D /* ReaderDataCoordinator.swift in Sources */,
 				925FA150649B4232AB981C80 /* ReadingWorkGate.swift in Sources */,
@@ -2334,6 +2340,12 @@ F01900000000000000000001,
                 A1000000000000000000000A,
                 AF1000000000000000000005,
                 C21000000000000000000004,
+				E6D7C1E870611C3861CBCD58 /* LegacySyncStoreFixture+Values.swift in Sources */,
+				218F66F30D512052FAFB4B0A /* LegacySyncStoreFixture+Transfer.swift in Sources */,
+				20396341363C7FE0150EE103 /* LegacySyncStoreFixture+Statistics.swift in Sources */,
+				A2F368BD3C3638D87A341C2F /* LegacySyncStoreFixture+Projection.swift in Sources */,
+				0EC6C0D2525AD80826CE3AA6 /* LegacySyncStoreFixture+Annotations.swift in Sources */,
+				C21000000000000000000001 /* LegacySyncStoreFixture.swift in Sources */,
                 F01900000000000000000003,
                 F02200000000000000000001,
                 14EBF385EEB12E8854251B0C,

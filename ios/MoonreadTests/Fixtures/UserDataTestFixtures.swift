@@ -11,7 +11,7 @@ import XCTest
 
 // Inject independent records into one local actor. This exercises the business
 // reduction and out-of-order arrival; it is explicitly not a CloudKit device test.
-extension UserDataStore {
+extension LegacySyncStoreFixture {
     func receiveSyncFixture(
         _ kind: String, key: String = "sha", id: String = "fixture", mark: String = "m", payload: String
     ) throws {
@@ -57,17 +57,13 @@ extension UserDataStore {
             AnnotationOperation(id: candidate.id, contentKey: key, markID: mark, payload: payload))
         try modelContext.save()
     }
-    func writerIsOnMainThread() -> Bool { Thread.isMainThread }
-    func fixtureRecordCount() throws -> Int {
-        try modelContext.fetchCount(FetchDescriptor<AnnotationOperation>())
-    }
 }
 class UserDataFixture: XCTestCase {
-    func store() throws -> UserDataStore {
+    func store() throws -> LegacySyncStoreFixture {
         let config = ModelConfiguration(
-            schema: UserDataStore.schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
-        return UserDataStore(
-            modelContainer: try ModelContainer(for: UserDataStore.schema, configurations: [config]))
+            schema: LegacySyncStoreFixture.schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+        return LegacySyncStoreFixture(
+            modelContainer: try ModelContainer(for: LegacySyncStoreFixture.schema, configurations: [config]))
     }
     struct PositionWinnerFixture {
         let root: URL, core: ReaderIndex, book: ImportText, aliases: [String]

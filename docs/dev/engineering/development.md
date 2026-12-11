@@ -6,7 +6,7 @@
 
 环境命令和现有模拟器操作见[开发环境技能](../../../.agents/skills/moonread-dev-env/SKILL.md)。分支、保护和持续集成见[仓库文档](repository.md#仓库设置)；分发机制见[发布工作流](release.md)，触发和取证见[分发参考](../../../.agents/skills/moonread-release/references/distribution.md)。
 
-`flake.nix` 声明 Rust、Cargo、Clippy、rustfmt、swift-format 和 iOS 标准库，`flake.lock` 固定输入版本。不另加安装/构建脚本，也不在构建时执行 `rustup target add`。
+项目的 Rust、Cargo、Clippy、rustfmt、swift-format 和 iOS 标准库由 `flake.nix` 提供，输入版本固定在 `flake.lock`。新增工具的约定见[项目开发约定](../../../AGENTS.md)。
 
 | 平台 | Rust target |
 | --- | --- |
