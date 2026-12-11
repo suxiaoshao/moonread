@@ -2600,8 +2600,8 @@ F01900000000000000000001,
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = A2000000000000000000000E /* Configuration.xcconfig */;
 			buildSettings = {
-                CURRENT_PROJECT_VERSION = 27;
-                MARKETING_VERSION = 1.13;
+                CURRENT_PROJECT_VERSION = 28;
+                MARKETING_VERSION = 1.14;
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
@@ -2651,8 +2651,8 @@ F01900000000000000000001,
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = A2000000000000000000000E /* Configuration.xcconfig */;
 			buildSettings = {
-                CURRENT_PROJECT_VERSION = 27;
-                MARKETING_VERSION = 1.13;
+                CURRENT_PROJECT_VERSION = 28;
+                MARKETING_VERSION = 1.14;
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
