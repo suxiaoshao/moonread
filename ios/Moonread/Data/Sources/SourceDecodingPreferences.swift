@@ -192,14 +192,3 @@ extension ImportCoordinator {
     }
 
 }
-
-extension UserDataStore {
-    // Released-store fixture, until the remaining legacy-store consumers are removed.
-    func mergeSourceDecodingEpoch(rawSHA: String, decoding: String, beforeSave: @Sendable () throws -> Void = {}) throws {
-        let input = try sourceDecodingEpoch(rawSHA: rawSHA, decoding: decoding)
-        try transaction {
-            try mergeValueRecord(key: input.key, device: "source-decoding-v23", payload: UserSyncJSON.encode(input.value, envelope: true))
-            try beforeSave()
-        }
-    }
-}

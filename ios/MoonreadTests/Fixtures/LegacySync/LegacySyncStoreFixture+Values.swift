@@ -5,7 +5,9 @@ import MoonreadData
 import MoonreadDataTypes
 import SwiftData
 
-extension UserDataStore {
+@testable import Moonread
+
+extension LegacySyncStoreFixture {
     struct ValueSnapshot: Sendable {
         var values: [String: StoredValue] = [:]
         var blocked = Set<String>()
@@ -125,18 +127,6 @@ extension UserDataStore {
             modelContext.insert(UserValue(key: key, device: device, payload: payload))
         }
     }
-    func allValues(prefix: String) throws -> [String: String] {
-        let snapshot = try valueSnapshot(prefix: prefix)
-        guard snapshot.blocked.isEmpty else { throw UserSyncCompatibilityError() }
-        return snapshot.values.mapValues(\.value)
-    }
 
     /// Unsupported descriptions remain stored, but do not block unrelated hints.
-    func shelfReferences() throws -> [ShelfReference] {
-        try valueSnapshot(prefix: "shelf-reference/").values.map { key, stored in
-            ShelfReference(
-                id: String(key.dropFirst("shelf-reference/".count)),
-                value: try JSONDecoder().decode(ShelfReferenceValue.self, from: Data(stored.value.utf8)))
-        }
-    }
 }

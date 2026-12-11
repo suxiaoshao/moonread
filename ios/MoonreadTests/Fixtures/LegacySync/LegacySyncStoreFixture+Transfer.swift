@@ -5,6 +5,8 @@ import MoonreadData
 import MoonreadDataTypes
 import SwiftData
 
+@testable import Moonread
+
 struct UserDataTransfer: Sendable {
     struct Operation: Sendable {
         let id: String
@@ -20,7 +22,7 @@ struct UserDataTransfer: Sendable {
     let operations: [Operation]
     let facts: [Fact]
 }
-extension UserDataStore {
+extension LegacySyncStoreFixture {
     private func requirePendingNonFactReadable(key: String) throws {
         try requireValueReadable("position/" + key)
         try requireValueReadable("opened/" + key)

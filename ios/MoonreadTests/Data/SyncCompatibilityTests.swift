@@ -214,10 +214,10 @@ final class SyncCompatibilityTests: UserDataFixture {
         XCTAssertEqual(narrow.facts?.indices, [])
         let facts = try await partial.syncFixturePayloads("fact")
         XCTAssertTrue(facts.contains(futureFact))
-        let target = UserDataStore.FactInput(id: "fact", contentKey: "sha", payload: known)
-        let filler = UserDataStore.FactInput(id: "filler", contentKey: "sha", payload: syncFact("sha", id: "filler"))
-        let unreadable = UserDataStore.FactInput(id: "fact", contentKey: "sha", payload: futureFact)
-        var acrossBatches = UserDataStore.FactsInput(
+        let target = LegacySyncStoreFixture.FactInput(id: "fact", contentKey: "sha", payload: known)
+        let filler = LegacySyncStoreFixture.FactInput(id: "filler", contentKey: "sha", payload: syncFact("sha", id: "filler"))
+        let unreadable = LegacySyncStoreFixture.FactInput(id: "fact", contentKey: "sha", payload: futureFact)
+        var acrossBatches = LegacySyncStoreFixture.FactsInput(
             rows: [target] + Array(repeating: filler, count: 128) + [unreadable],
             clearPayloads: [], keys: ["sha"])
         let batchResult = try acrossBatches.prepare()
