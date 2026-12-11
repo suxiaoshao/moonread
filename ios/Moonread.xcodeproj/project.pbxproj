@@ -115,6 +115,9 @@ C21000000000000000000001 = {isa = PBXBuildFile; fileRef = C220000000000000000000
 		919FA150649B4232AB981C89 /* DataScopeAuthority.swift in Sources */ = {isa = PBXBuildFile; fileRef = 919FA150649B4232AB981C8A /* DataScopeAuthority.swift */; };
 		936444D0AABB222200001000 /* UserDataWriteGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 936444D0AABB222200001001 /* UserDataWriteGate.swift */; };
 		936444D0AABB222200001010 /* ShelfSourceCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 936444D0AABB222200001011 /* ShelfSourceCoordinator.swift */; };
+		EEE8D3C9A5AE42FFAF83C250 /* ShelfSourceCoordinator+FileOperations.swift in Sources */ = {isa = PBXBuildFile; fileRef = C230BDF59F3B4FF18CCCD633 /* ShelfSourceCoordinator+FileOperations.swift */; };
+		2BF35D8B395A4D9B9D797217 /* ShelfSourceCoordinator+Scanning.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D669F33C06D4E06907D8C96 /* ShelfSourceCoordinator+Scanning.swift */; };
+		7455D7D56D534A3B93407815 /* ShelfSourceCoordinator+Roots.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2AB1095E4434CD29BB104EE /* ShelfSourceCoordinator+Roots.swift */; };
 		919FA150649B4232AB981C8B /* ScopedReads.swift in Sources */ = {isa = PBXBuildFile; fileRef = 919FA150649B4232AB981C8C /* ScopedReads.swift */; };
 		919FA150649B4232AB981C8D /* ReaderDataCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 919FA150649B4232AB981C8E /* ReaderDataCoordinator.swift */; };
 		925FA150649B4232AB981C80 /* ReadingWorkGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 925FA150649B4232AB981C81 /* ReadingWorkGate.swift */; };
@@ -555,6 +558,9 @@ C22000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourceco
 		919FA150649B4232AB981C8A /* DataScopeAuthority.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataScopeAuthority.swift; sourceTree = "<group>"; };
 		936444D0AABB222200001001 /* UserDataWriteGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserDataWriteGate.swift; sourceTree = "<group>"; };
 		936444D0AABB222200001011 /* ShelfSourceCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfSourceCoordinator.swift; sourceTree = "<group>"; };
+		C230BDF59F3B4FF18CCCD633 /* ShelfSourceCoordinator+FileOperations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ShelfSourceCoordinator+FileOperations.swift"; sourceTree = "<group>"; };
+		8D669F33C06D4E06907D8C96 /* ShelfSourceCoordinator+Scanning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ShelfSourceCoordinator+Scanning.swift"; sourceTree = "<group>"; };
+		A2AB1095E4434CD29BB104EE /* ShelfSourceCoordinator+Roots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ShelfSourceCoordinator+Roots.swift"; sourceTree = "<group>"; };
 		919FA150649B4232AB981C8C /* ScopedReads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScopedReads.swift; sourceTree = "<group>"; };
 		919FA150649B4232AB981C8E /* ReaderDataCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reader/ReaderDataCoordinator.swift; sourceTree = "<group>"; };
 		925FA150649B4232AB981C81 /* ReadingWorkGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingWorkGate.swift; sourceTree = "<group>"; };
@@ -1369,6 +1375,9 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 				AE2000000000000000000001 /* LibraryService.swift */,
 				B02000000000000000000002 /* CloudLibrary.swift */,
 				936444D0AABB222200001011 /* ShelfSourceCoordinator.swift */,
+				C230BDF59F3B4FF18CCCD633 /* ShelfSourceCoordinator+FileOperations.swift */,
+				8D669F33C06D4E06907D8C96 /* ShelfSourceCoordinator+Scanning.swift */,
+				A2AB1095E4434CD29BB104EE /* ShelfSourceCoordinator+Roots.swift */,
 				FDAC3B680102A215FC689892 /* SourceFileAccess.swift */,
 			);
 			path = "Sources";
@@ -2256,6 +2265,9 @@ F01900000000000000000001,
 				919FA150649B4232AB981C89 /* DataScopeAuthority.swift in Sources */,
 				936444D0AABB222200001000 /* UserDataWriteGate.swift in Sources */,
 				936444D0AABB222200001010 /* ShelfSourceCoordinator.swift in Sources */,
+				EEE8D3C9A5AE42FFAF83C250 /* ShelfSourceCoordinator+FileOperations.swift in Sources */,
+				2BF35D8B395A4D9B9D797217 /* ShelfSourceCoordinator+Scanning.swift in Sources */,
+				7455D7D56D534A3B93407815 /* ShelfSourceCoordinator+Roots.swift in Sources */,
 				919FA150649B4232AB981C8B /* ScopedReads.swift in Sources */,
 				919FA150649B4232AB981C8D /* ReaderDataCoordinator.swift in Sources */,
 				925FA150649B4232AB981C80 /* ReadingWorkGate.swift in Sources */,
