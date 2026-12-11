@@ -102,7 +102,6 @@
     "书单的第 %lld 项不是有效的小说。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Book list item %lld is not a valid book."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"書單的第 %lld 項不是有效的小說。"}}}},
     "书单须包含 1–5 个不同的书目引用。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"A book list requires 1–5 distinct book references."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"書單須包含 1–5 個不同的書目引用。"}}}},
     "有多个同名书架，无法确定要查哪一个。" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"More than one shelf has that name."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"有多個同名書架，無法確定要查哪一個。"}}}},
-    "按条件查找小说": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Find books by filter"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"按條件尋找小說"}}}},
     "展示书单": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Show book list"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"顯示書單"}}}},
     "书架中已没有这本书" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"This book is no longer in the library"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"書架中已沒有這本書"}}}},
     "暂时无法打开这本书": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Could not open this book"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"暫時無法打開這本書"}}}},
@@ -121,8 +120,6 @@
     "查看搜索结果": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"View search results"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"查看搜尋結果"}}}},
     "选择书架" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Choose a shelf"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"選擇書架"}}}},
     "书架「%@」当前不可用，可在对话中调整筛选。" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"The shelf “%@” is unavailable. You can revise the filter in the conversation."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"書架「%@」目前無法使用，可在對話中調整篩選。"}}}},
-    "查找筛选选项": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Find filter options"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"尋找篩選選項"}}}},
-    "建议书架筛选" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Suggest a shelf filter"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"建議書架篩選"}}}},
     "已选 %lld": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"%lld Selected"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"已選 %lld"}}}},
     "尚未选择标签": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"No tags selected"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"尚未選擇標籤"}}}},
     "筛选没有标签的小说": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Find Untagged Books"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"篩選沒有標籤的小說"}}}},
@@ -197,9 +194,6 @@
     "%@从远到近": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"%@, oldest first"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"%@從遠到近"}}}},
     "%@降序": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"%@, descending"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"%@遞減"}}}},
     "%@升序": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"%@, ascending"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"%@遞增"}}}},
-    "先按%@": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"First by %@"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"先按%@"}}}},
-    "再按%@": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Then by %@"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"再按%@"}}}},
-    "添加次要排序": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Add secondary sort"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"新增次要排序"}}}},
     "组合条件": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Combined Conditions"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"組合條件"}}}},
     "编辑组合条件": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Edit Combined Conditions"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"編輯組合條件"}}}},
     "添加子组": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Add subgroup"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"新增子群組"}}}},
@@ -224,7 +218,6 @@
     "各年阅读时长": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Reading Time by Year"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"各年閱讀時間"}}}},
     "阅读数据已更新": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Reading Data Updated"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"閱讀資料已更新"}}}},
     "月读改进了阅读数据的保存和同步方式。请把其他设备上的月读也更新到这个版本，旧版本上新记的进度、标注与批注、统计不会同步过来。" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Moonread has improved how reading data is saved and synced. Please update Moonread to this version on your other devices too. New progress, highlights, notes, and statistics from older versions won’t sync to this version."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"月讀改進了閱讀資料的儲存和同步方式。請將其他裝置上的月讀也更新到這個版本，舊版本上新記錄的進度、標註與批註、統計不會同步過來。"}}}},
-    "正在准备阅读数据…": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Preparing reading data…"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"正在準備閱讀資料…"}}}},
     "暂时无法准备阅读数据": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Couldn’t prepare reading data"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"暫時無法準備閱讀資料"}}}},
     "原有数据已保留。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Your existing data has been kept."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"原有資料已保留。"}}}},
     "无法确认旧阅读数据的归属。请保留原数据，并在恢复原有账户归属后重试。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"The owner of your previous reading data could not be verified. Keep the original data and try again once the original account ownership is restored."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"無法確認舊閱讀資料的歸屬。請保留原資料，並在恢復原有帳戶歸屬後再試。"}}}},
@@ -292,7 +285,6 @@
     "请先关闭当前操作再继续听书。" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Close the current task before resuming Read Aloud."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"請先關閉目前操作再繼續聽書。"}}}},
     "这部分正文还未准备好": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"This part of the book is not ready yet."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"這部分正文尚未準備好"}}}},
     "正文已变化，请重新打开小说。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"The book content has changed. Please reopen it."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"正文已變更，請重新開啟小說。"}}}},
-    "已调整，将从本句继续。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Updated. Continue from this sentence."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"已調整，將從本句繼續。"}}}},
     "你好，欢迎使用月读。愿每一个故事，都陪你度过一段好时光。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Welcome to Moonread. May every story bring you a moment to enjoy."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"你好，歡迎使用月讀。願每一個故事，都陪你度過一段好時光。"}}}},
     "定时已结束": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Sleep Timer Finished"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"定時已結束"}}}},
     "播放已中断，点继续恢复。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Playback was interrupted. Tap Continue to resume."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"播放已中斷，點繼續恢復。"}}}},
@@ -391,8 +383,6 @@
     "正在处理字体，请稍后再试。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"A font operation is in progress. Please try again shortly."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"正在處理字體，請稍後再試。"}}}},
     "字体内部名称“%@”已被使用，请先移除旧文件或选择其他字体。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"The internal font name “%@” is already in use. Remove the old file or choose a different font."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"字體內部名稱「%@」已被使用，請先移除舊檔案或選擇其他字體。"}}}},
     "标签“%@”": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Tag “%@”"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"標籤「%@」"}}}},
-    "恢复默认排序": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Restore default sorting"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"恢復預設排序"}}}},
-    "预览完整条件": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Preview all conditions"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"預覽完整條件"}}}},
     "将删除 %lld 条条件（含子条件），仅修改当前草稿。": {"localizations":{"en":{"variations":{"plural":{"one":{"stringUnit":{"state":"translated","value":"Delete %lld condition (including children) from this draft."}},"other":{"stringUnit":{"state":"translated","value":"Delete %lld conditions (including children) from this draft."}}}}},"zh-Hant":{"stringUnit":{"state":"translated","value":"將刪除 %lld 條條件（含子條件），僅修改目前草稿。"}}}},
     "筛选与排序": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"筛选与排序"}},"en":{"stringUnit":{"state":"translated","value":"Filter and sort"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"篩選與排序"}}}},
     "搜索小说：书名或作者": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"搜索小说：书名或作者"}},"en":{"stringUnit":{"state":"translated","value":"Search books by title or author"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"搜尋小說：書名或作者"}}}},
@@ -405,13 +395,11 @@
     "含任一": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"含任一"}},"en":{"stringUnit":{"state":"translated","value":"Contains any"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"包含任一"}}}},
     "均不含": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"均不含"}},"en":{"stringUnit":{"state":"translated","value":"Contains none"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"均不包含"}}}},
     "无标签": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"无标签"}},"en":{"stringUnit":{"state":"translated","value":"Untagged"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"無標籤"}}}},
-    "标签“无标签”": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"标签“无标签”"}},"en":{"stringUnit":{"state":"translated","value":"Tag “无标签”"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"標籤「無標籤」"}}}},
     "请至少选择一项": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"请至少选择一项"}},"en":{"stringUnit":{"state":"translated","value":"Select at least one value"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"請至少選擇一項"}}}},
     "无标签不能与其他标签同时满足，请修改关系或选择": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"无标签不能与其他标签同时满足，请修改关系或选择"}},"en":{"stringUnit":{"state":"translated","value":"Untagged cannot match all with another tag. Change the relation or selection."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"無標籤無法與其他標籤同時符合，請修改關係或選擇"}}}},
     "添加条件，或删除空组": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"添加条件，或删除空组"}},"en":{"stringUnit":{"state":"translated","value":"Add a condition or delete the empty group"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"新增條件，或刪除空群組"}}}},
     "%lld 条条件": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"%lld 条条件"}},"en":{"variations":{"plural":{"one":{"stringUnit":{"state":"translated","value":"%lld condition"}},"other":{"stringUnit":{"state":"translated","value":"%lld conditions"}}}}},"zh-Hant":{"stringUnit":{"state":"translated","value":"%lld 條條件"}}}},
     "匹配程度": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"匹配程度"}},"en":{"stringUnit":{"state":"translated","value":"Relevance"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"符合程度"}}}},
-    "编辑内容": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"编辑内容"}},"en":{"stringUnit":{"state":"translated","value":"Edit"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"編輯內容"}}}},
     "条件": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"条件"}},"en":{"stringUnit":{"state":"translated","value":"Conditions"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"條件"}}}},
     "恢复为已保存的条件": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Restore saved conditions"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"恢復為已儲存的條件"}}}},
     "重置筛选与排序": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"重置筛选与排序"}},"en":{"stringUnit":{"state":"translated","value":"Reset filters and sorting"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"重設篩選與排序"}}}},
@@ -424,40 +412,29 @@
     "升序": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"升序"}},"en":{"stringUnit":{"state":"translated","value":"Ascending"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"遞增"}}}},
     "降序": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"降序"}},"en":{"stringUnit":{"state":"translated","value":"Descending"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"遞減"}}}},
     "无文字时跳过": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"无文字时跳过"}},"en":{"stringUnit":{"state":"translated","value":"Skipped when there is no search text"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"無文字時略過"}}}},
-    "（无文字时跳过）": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"（无文字时跳过）"}},"en":{"stringUnit":{"state":"translated","value":" (skipped without search text)"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"（無文字時略過）"}}}},
     "上移": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"上移"}},"en":{"stringUnit":{"state":"translated","value":"Move up"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"上移"}}}},
     "下移": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"下移"}},"en":{"stringUnit":{"state":"translated","value":"Move down"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"下移"}}}},
-    "自定义顺序会替代默认匹配优先级；前一项相同时才比较下一项。缺少作者或阅读时间的小说始终排在最后。": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"自定义顺序会替代默认匹配优先级；前一项相同时才比较下一项。缺少作者或阅读时间的小说始终排在最后。"}},"en":{"stringUnit":{"state":"translated","value":"Custom sorting overrides default relevance. Later keys break ties. Books without an author or reading time always sort last."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"自訂順序會取代預設符合優先級；前一項相同時才比較下一項。缺少作者或閱讀時間的小說一律排在最後。"}}}},
     "添加排序": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"添加排序"}},"en":{"stringUnit":{"state":"translated","value":"Add sort key"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"新增排序"}}}},
     "条件组": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"条件组"}},"en":{"stringUnit":{"state":"translated","value":"Condition group"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"條件群組"}}}},
     "匹配关系": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"匹配关系"}},"en":{"stringUnit":{"state":"translated","value":"Match"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"符合關係"}}}},
     "排除：满足本组的小说不显示": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"排除：满足本组的小说不显示"}},"en":{"stringUnit":{"state":"translated","value":"Exclude books that match this group"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"排除：符合本群組的小說不顯示"}}}},
     "添加条件": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"添加条件"}},"en":{"stringUnit":{"state":"translated","value":"Add condition"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"新增條件"}}}},
-    "添加条件组": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"添加条件组"}},"en":{"stringUnit":{"state":"translated","value":"Add condition group"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"新增條件群組"}}}},
-    "添加条件，或保留空的根组以取消筛选。": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"添加条件，或保留空的根组以取消筛选。"}},"en":{"stringUnit":{"state":"translated","value":"Add a condition, or leave the root group empty to remove filtering."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"新增條件，或保留空的根群組以取消篩選。"}}}},
     "删除条件及其子条件？": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"删除条件及其子条件？"}},"en":{"stringUnit":{"state":"translated","value":"Delete these conditions and their children?"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"刪除條件及其子條件？"}}}},
     "删除条件": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"删除条件"}},"en":{"stringUnit":{"state":"translated","value":"Delete conditions"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"刪除條件"}}}},
-    "所选条件组内的条件也会一并删除。仅修改当前草稿。": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"所选条件组内的条件也会一并删除。仅修改当前草稿。"}},"en":{"stringUnit":{"state":"translated","value":"All conditions inside the selected groups will also be removed from this draft."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"所選群組內的條件也會一併刪除。僅修改目前草稿。"}}}},
     "只看已选": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"只看已选"}},"en":{"stringUnit":{"state":"translated","value":"Selected only"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"只看已選"}}}},
     "当前不可用，保留已选值": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"当前不可用，保留已选值"}},"en":{"stringUnit":{"state":"translated","value":"Currently unavailable; selection retained"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"目前無法使用，保留已選值"}}}},
     "暂无可选项": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"暂无可选项"}},"en":{"stringUnit":{"state":"translated","value":"No available options"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"暫無可選項"}}}},
-    "没有匹配的选项": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"没有匹配的选项"}},"en":{"stringUnit":{"state":"translated","value":"No matching options"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"沒有符合的選項"}}}},
     "搜索选项": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"搜索选项"}},"en":{"stringUnit":{"state":"translated","value":"Search options"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"搜尋選項"}}}},
     "仅小说": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"仅小说"}},"en":{"stringUnit":{"state":"translated","value":"Books only"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"僅小說"}}}},
     "另有 %lld 条条件": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"另有 %lld 条条件"}},"en":{"variations":{"plural":{"one":{"stringUnit":{"state":"translated","value":"%lld more condition"}},"other":{"stringUnit":{"state":"translated","value":"%lld more conditions"}}}}},"zh-Hant":{"stringUnit":{"state":"translated","value":"另有 %lld 條條件"}}}},
-    "含排除组": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"含排除组"}},"en":{"stringUnit":{"state":"translated","value":"Includes exclusions"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"含排除群組"}}}},
     "以下仍是上次条件的结果": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"以下仍是上次条件的结果"}},"en":{"stringUnit":{"state":"translated","value":"Showing results for the previous conditions"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"以下仍是上次條件的結果"}}}},
     "有 %lld 本因身份或相关数据尚未确定，未参与当前条件的结果。": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"有 %lld 本因身份或相关数据尚未确定，未参与当前条件的结果。"}},"en":{"variations":{"plural":{"one":{"stringUnit":{"state":"translated","value":"%lld book with unknown identity or related data could not be evaluated for these conditions."}},"other":{"stringUnit":{"state":"translated","value":"%lld books with unknown identity or related data could not be evaluated for these conditions."}}}}},"zh-Hant":{"stringUnit":{"state":"translated","value":"有 %lld 本因身分或相關資料尚未確定，未參與目前條件的結果。"}}}},
-    "收起摘要": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"收起摘要"}},"en":{"stringUnit":{"state":"translated","value":"Collapse summary"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"收起摘要"}}}},
-    "展开全部": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"展开全部"}},"en":{"stringUnit":{"state":"translated","value":"Expand all"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"展開全部"}}}},
     "找一本想读的书": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"找一本想读的书"}},"en":{"stringUnit":{"state":"translated","value":"Find your next read"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"找一本想讀的書"}}}},
     "输入书名，或设置筛选条件": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"输入书名，或设置筛选条件"}},"en":{"stringUnit":{"state":"translated","value":"Enter a title or set filters"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"輸入書名，或設定篩選條件"}}}},
     "没有匹配的小说或项目": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"没有匹配的小说或项目"}},"en":{"stringUnit":{"state":"translated","value":"No matching books or items"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"沒有符合的小說或項目"}}}},
     "试试其他文字，或编辑筛选条件。": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"试试其他文字，或编辑筛选条件。"}},"en":{"stringUnit":{"state":"translated","value":"Try different text or edit your filters."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"試試其他文字，或編輯篩選條件。"}}}},
     "编辑筛选": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"编辑筛选"}},"en":{"stringUnit":{"state":"translated","value":"Edit filters"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"編輯篩選"}}}},
     "重置筛选与排序": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"重置筛选与排序"}},"en":{"stringUnit":{"state":"translated","value":"Reset filters and sort"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"重設篩選與排序"}}}},
-    "删除 %lld 个书签？" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Remove selected bookmarks (%lld)?"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"移除 %lld 個書籤？"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"移除 %lld 个书签？"}}}},
-    "删除 %lld 项笔记？" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Delete selected highlights and notes (%lld)?"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"刪除 %lld 項標註與批註？"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"删除 %lld 项标注与批注？"}}}},
     "分享摘录": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Share Excerpt"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"分享摘錄"}}}},
     "作者：": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Author: "}},"zh-Hant":{"stringUnit":{"state":"translated","value":"作者："}}}},
     "笔记：": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Note: "}},"zh-Hant":{"stringUnit":{"state":"translated","value":"筆記："}}}},
@@ -475,64 +452,14 @@
     "导出文件": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Export File"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"匯出檔案"}}}},
     "纯文本": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Plain Text"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"純文字"}}}},
     "选择标注与批注" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Select Highlights & Notes"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"選擇標註與批註"}}}},
-    "删除所选书签？" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Remove selected bookmarks?"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"移除所選書籤？"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"移除所选书签？"}}}},
-    "删除所选笔记？" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Delete selected highlights and notes?"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"刪除所選標註與批註？"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"删除所选标注与批注？"}}}},
     "会同步删除其他设备上的这些记录，小说原文件不受影响。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"These records will also be deleted on your other devices. The original book file is unaffected."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"會同步刪除其他裝置上的這些記錄，小說原檔案不受影響。"}}}},
     "这些记录已变化，本次未删除，请重新选择。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"These records have changed. Nothing was deleted. Please select them again."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"這些記錄已變更，本次未刪除，請重新選擇。"}}}},
     "有 %lld 条记录无法读取，暂时无法完整分享或导出。请在数据管理中查看。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Unreadable records: %lld. Complete sharing or export is unavailable. See Data Management for details."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"有 %lld 條記錄無法讀取，暫時無法完整分享或匯出。請在資料管理中查看。"}}}},
     "%lld 条标注与批注 · %lld 个书签" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Highlights and notes: %1$lld · Bookmarks: %2$lld"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"%1$lld 條標註與批註 · %2$lld 個書籤"}}}},
     "全书进度": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Book progress"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"全书进度"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"全書進度"}}}},
-    "添加当前位置书签": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Bookmark This Position"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "為目前位置加入書籤"}}}},
-    "移除当前位置书签": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Remove This Bookmark"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "移除目前位置書籤"}}}},
-    "阅读资料": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Reading Materials"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "閱讀資料"}}}},
-    "目录、书签与批注" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Contents, Bookmarks, Highlights & Notes"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"目錄、書籤、標註與批註"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"目录、书签、标注与批注"}}}},
     "正在保存，请稍后重试": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Saving. Please try again shortly."}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "正在保存，请稍后重试"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在儲存，請稍後重試"}}}},
     "放弃修改并打开": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Discard and Open"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "放弃修改并打开"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "放棄修改並打開"}}}},
     "放弃未保存的修改并打开《%@》？": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Discard unsaved changes and open “%@”?"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "放弃未保存的修改并打开《%@》？"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "放棄未儲存的修改並打開《%@》？"}}}},
-    "批注分类" : {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "标注与批注分类"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Highlight and Note Categories"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "標註與批註分類"
-          }
-        }
-      }
-    },
-    "关闭阅读工具": {
-    "localizations": {
-      "zh-Hans": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "关闭阅读工具"
-        }
-      },
-      "en": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "Close Reading Tools"
-        }
-      },
-      "zh-Hant": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "關閉閱讀工具"
-        }
-      }
-    }
-  },
     "刚刚": {
     "localizations": {
       "zh-Hans": {
@@ -733,22 +660,6 @@
       }
     }
   },
-    "所选范围阅读": {
-    "localizations": {
-      "en": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "Reading in this period"
-        }
-      },
-      "zh-Hant": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "所選範圍閱讀"
-        }
-      }
-    }
-  },
     "当天阅读节奏": {
     "localizations": {
       "en": {
@@ -877,22 +788,6 @@
       }
     }
   },
-    "纹理与配色独立。选择保存在此设备。": {
-    "localizations": {
-      "en": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "Textures are independent of colors. Your choice stays on this device."
-        }
-      },
-      "zh-Hant": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "紋理與配色獨立。選擇儲存在此裝置。"
-        }
-      }
-    }
-  },
     "正文身份尚未确定": {
     "localizations": {
       "en": {
@@ -911,38 +806,6 @@
         "stringUnit": {
           "state": "translated",
           "value": "正文身分尚未確定"
-        }
-      }
-    }
-  },
-    "推理 %@": {
-    "localizations": {
-      "en": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "Reasoning %@"
-        }
-      },
-      "zh-Hant": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "推理 %@"
-        }
-      }
-    }
-  },
-    "推理强度": {
-    "localizations": {
-      "en": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "Reasoning Effort"
-        }
-      },
-      "zh-Hant": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "推理強度"
         }
       }
     }
@@ -1038,7 +901,6 @@
     "添加一个 AI 连接后，选择用于对话和工具的模型。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Add an AI connection, then choose models for conversations and tools."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"新增 AI 連線後，選擇用於對話和工具的模型。"}}}},
     "模型目录尚未加载": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Model catalog not loaded yet"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"模型目錄尚未載入"}}}},
     "正在加载模型": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Loading models"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"正在載入模型"}}}},
-    "绘图模型由服务决定。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"The service chooses the image model."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"繪圖模型由服務決定。"}}}},
     "同步进度、书签、批注、小说信息、配色方案、手选编码和阅读统计。显示与阅读偏好留在此设备；此开关不控制小说文件。" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Sync reading positions, bookmarks, highlights, notes, book information, palettes, selected encodings, and reading statistics. Display and reading preferences stay on this device. This switch does not control book files."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"同步進度、書籤、標註與批註、小說資訊、配色方案、手選編碼和閱讀統計。顯示與閱讀偏好留在此裝置；此開關不控制小說檔案。"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"同步进度、书签、标注与批注、小说信息、配色方案、手选编码和阅读统计。显示与阅读偏好留在此设备；此开关不控制小说文件。"}}}},
     "有 %lld 个书架需要重新连接" : {"localizations":{"en":{"variations":{"plural":{"one":{"stringUnit":{"state":"translated","value":"%lld shelf needs reconnecting"}},"other":{"stringUnit":{"state":"translated","value":"%lld shelves need reconnecting"}}}}},"zh-Hant":{"stringUnit":{"state":"translated","value":"有 %lld 個書架需要重新連結"}}}},
     "已启用 %lld 个模型": {"localizations":{"en":{"variations":{"plural":{"one":{"stringUnit":{"state":"translated","value":"%lld model enabled"}},"other":{"stringUnit":{"state":"translated","value":"%lld models enabled"}}}}},"zh-Hant":{"stringUnit":{"state":"translated","value":"已啟用 %lld 個模型"}}}},
@@ -1085,12 +947,9 @@
     "月下归舟": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Moonlit Crossing"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"月下归舟"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"月下歸舟"}}}},
     "小组件": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Widgets"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"小组件"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"小工具"}}}},
     "小组件合成示例：月下归舟，42%": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Synthetic widget example: Moonlit Crossing, 42%"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"小组件合成示例：月下归舟，42%"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"小工具合成範例：月下歸舟，42%"}}}},
-    "长按主屏幕或锁屏，添加月读小组件；待机沿用系统支持的布局。在小组件配置中选择最近阅读或指定书籍，默认显示书名和进度。" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Touch and hold the Home or Lock Screen to add a Moonread widget. StandBy uses supported system layouts. Configure a recent or selected book; widgets show its title and progress."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"长按主屏幕或锁屏，添加月读小组件；待机沿用系统支持的布局。在小组件配置中选择最近阅读或指定小说，默认显示书名和进度。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"長按主畫面或鎖定畫面，加入月讀小工具；待機沿用系統支援的版面。在小工具設定中選擇最近閱讀或指定小說，預設顯示書名和進度。"}}}},
     "在系统搜索中显示小说" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Show Books in System Search"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"在系统搜索中显示小说"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"在系統搜尋中顯示小說"}}}},
     "排除的书架": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Excluded Shelves"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"排除的书架"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"排除的書架"}}}},
     "系统搜索与建议": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"System Search and Suggestions"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"系统搜索与建议"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"系統搜尋與建議"}}}},
-    "只使用已识别书籍的书名、作者和标签，不索引正文。读过的书可出现在系统续读建议中。排除书架不会影响在快捷指令或小组件中主动选书。" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Only titles, authors, and tags of identified books are used; book text is never indexed. Books you read may appear in system suggestions. Excluding a shelf does not prevent choosing its books in shortcuts or widgets."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"只使用已识别小说的书名、作者和标签，不索引正文。读过的书可出现在系统续读建议中。排除书架不会影响在快捷指令或小组件中主动选书。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"只使用已識別小說的書名、作者和標籤，不索引正文。讀過的書可出現在系統續讀建議中。排除書架不會影響在捷徑或小工具中主動選書。"}}}},
-    "可用“继续阅读”“打开书籍”和“查看阅读统计”；统计可回答今天或本周的阅读时长。" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Use Continue Reading, Open Book, and Reading Statistics. Ask for your reading time today or this week."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"可用“继续阅读”“打开小说”和“查看阅读统计”；统计可回答今天或本周的阅读时长。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"可用「繼續閱讀」「打開小說」和「查看閱讀統計」；統計可回答今天或本週的閱讀時間。"}}}},
     "Siri 与快捷指令": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Siri and Shortcuts"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"Siri 与快捷指令"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"Siri 與捷徑"}}}},
     "也可以在支持的控制中心、锁屏或操作按钮中添加“继续阅读”。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"You can also add Continue Reading to supported Control Center, Lock Screen, or Action Button controls."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"也可以在支持的控制中心、锁屏或操作按钮中添加“继续阅读”。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"也可以在支援的控制中心、鎖定畫面或動作按鈕中加入「繼續閱讀」。"}}}},
     "系统集成": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"System Integration"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"系统集成"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"系統整合"}}}},
@@ -1104,7 +963,6 @@
     "本周": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"This Week"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"本周"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"本週"}}}},
     "时段": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Period"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"时段"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"時段"}}}},
     "查看 %@ 的阅读统计": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Reading statistics for %@"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"查看 %@ 的阅读统计"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"查看 %@ 的閱讀統計"}}}},
-    "正在打开月读继续阅读。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Opening Moonread to continue reading."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"正在打开月读继续阅读。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"正在打開月讀繼續閱讀。"}}}},
     "打开月读，接着读最近的一本书。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Open Moonread and continue your most recent book."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"打开月读，接着读最近的一本书。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"打開月讀，接著讀最近的一本書。"}}}},
     "部分统计暂不可用": {"localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"部分统计暂不可用"}},"en":{"stringUnit":{"state":"translated","value":"Some statistics are temporarily unavailable"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"部分統計暫時無法使用"}}}},
     "书架与数据" : {"extractionState":"manual","localizations":{"zh-Hans":{"stringUnit":{"state":"translated","value":"书架与数据"}},"en":{"stringUnit":{"state":"translated","value":"Library & Data"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"書架與資料"}}}},
@@ -1142,7 +1000,6 @@
     "导入第一本书": {"localizations": {"en": {"stringUnit": {"state": "translated","value": "Import Your First Book"}},"zh-Hans": {"stringUnit": {"state": "translated","value": "导入第一本书"}},"zh-Hant": {"stringUnit": {"state": "translated","value": "匯入第一本書"}}}},
     "先读示例故事": {"localizations": {"en": {"stringUnit": {"state": "translated","value": "Read the Sample Story"}},"zh-Hans": {"stringUnit": {"state": "translated","value": "先读示例故事"}},"zh-Hant": {"stringUnit": {"state": "translated","value": "先讀範例故事"}}}},
     "打开书架": {"localizations": {"en": {"stringUnit": {"state": "translated","value": "Open Library"}},"zh-Hans": {"stringUnit": {"state": "translated","value": "打开书架"}},"zh-Hant": {"stringUnit": {"state": "translated","value": "開啟書架"}}}},
-    "第 %lld 步，共 4 步": {"localizations": {"en": {"stringUnit": {"state": "translated","value": "Step %1$lld of 4"}},"zh-Hans": {"stringUnit": {"state": "translated","value": "第 %lld 步，共 4 步"}},"zh-Hant": {"stringUnit": {"state": "translated","value": "第 %lld 步，共 4 步"}}}},
     "在书架、统计等主页面点右上角的齿轮，即可进入设置。阅读、外观、书架与同步都在这里调整。" : {
       "localizations": {
         "en": {
@@ -1241,9 +1098,6 @@
     },
     "正文准备已暂停": {
       "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Text preparation is paused"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正文準備已暫停"}}}
-    },
-    "编辑详情需要先完成正文准备。": {
-      "localizations": {"en": {"stringUnit": {"state": "translated", "value": "Finish preparing the book before editing its details."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "編輯詳情需要先完成正文準備。"}}}
     },
     "正在重新读取": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Reading again"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在重新讀取"}}}},
     "文字编码，%@，可更换": {
@@ -2568,28 +2422,6 @@
       }
     }
   },
-    "允许将这些内容发送给「%@」？": {
-    "localizations": {
-      "en": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "Allow sharing this content with %@?"
-        }
-      },
-      "zh-Hans": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "允许将这些内容发送给「%@」？"
-        }
-      },
-      "zh-Hant": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "允許將這些內容傳送給「%@」？"
-        }
-      }
-    }
-  },
     "接收方：%@": {
     "localizations": {
       "en": {
@@ -3595,28 +3427,6 @@
     }
   }
 },
-    "补全资料" : {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Complete Book Information"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "補全小說資訊"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "补全小说信息"
-          }
-        }
-      }
-    },
     "移除标签 %@": {
   "comment": "Accessibility label for removing this tag. Argument is the user-provided tag name.",
   "localizations": {
@@ -3697,7 +3507,6 @@
     "批注已保存" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Note Saved"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"批註已儲存"}}}},
     "操作正在保存，请完成后再删除。": {"localizations": {"en": {"stringUnit": {"state": "translated","value": "An operation is being saved. Delete after it finishes."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "操作正在儲存，請完成後再刪除。"}}}},
     "当前资料已更新，请再次确认。": {"localizations": {"en": {"stringUnit": {"state": "translated","value": "The current details have changed. Review them again."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "目前資料已更新，請再次確認。"}}}},
-    "与当前相同": {"localizations": {"en": {"stringUnit": {"state": "translated","value": "Matches Current"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "與目前相同"}}}},
     "已有": {"localizations": {"en": {"stringUnit": {"state": "translated","value": "Already Exists"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "已有"}}}},
     "暂不可用": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Unavailable for Now"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "暫不可用"}}}},
     "图片": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Image"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "圖片"}}}},
@@ -3705,38 +3514,8 @@
     "封面参考": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Cover Reference"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "封面參考"}}}},
     "用于图片修改": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "For Image Editing"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "用於圖片修改"}}}},
     "参考图片已不可用。": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "This reference image is no longer available."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "參考圖片已不可用。"}}}},
-    "修改参考图片需要支持工具的对话模型和支持图片编辑的服务。" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Editing a reference image requires a tool-capable conversation model and an image editing service."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"修改參考圖片需要支援工具的對話模型和支援圖片編輯的服務。"}}}},
     "请选择支持工具的对话模型。" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Choose a conversation model that supports tools."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"請選擇支援工具的對話模型。"}}}},
     "搜索回答": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Search Answer"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "搜尋回答"}}}},
-    "没有网页来源": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "No Web Sources"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "沒有網頁來源"}}}},
-    "%lld 张图片可在封面结果中查看": {
-  "localizations": {
-    "en": {
-      "variations": {
-        "plural": {
-          "one": {
-            "stringUnit": {
-              "state": "translated",
-              "value": "%lld image to review in the cover result"
-            }
-          },
-          "other": {
-            "stringUnit": {
-              "state": "translated",
-              "value": "%lld images to review in the cover result"
-            }
-          }
-        }
-      }
-    },
-    "zh-Hant": {
-      "stringUnit": {
-        "state": "translated",
-        "value": "%lld 張圖片可在封面結果中檢視"
-      }
-    }
-  }
-},
     "生成封面": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Generate Cover"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "生成封面"}}}},
     "查找封面": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Find Cover"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "查詢封面"}}}},
     "%lld 条": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"%lld suggestions"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"%lld 條"}}}},
@@ -3748,7 +3527,6 @@
     "评论": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Comment"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"評論"}}}},
     "打开原文": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Open original passage"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"打開原文"}}}},
     "批注建议" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Note Suggestions"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"批註建議"}}}},
-    "书签建议": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Bookmark Suggestions"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "書籤建議"}}}},
     "移除小说信息任务" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Remove Book Information Task"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"移除小說資訊任務"}}}},
     "移除封面任务": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Remove Cover Task"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "移除封面任務"}}}},
     "移除这个任务？": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Remove This Task?"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "移除這個任務？"}}}},
@@ -3757,7 +3535,6 @@
     "任务及其结果会删除。": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "The task and its results will be deleted. "}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "任務及其結果會刪除。"}}}},
     "已应用的修改会保留。": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Applied changes are kept."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "已套用的修改會保留。"}}}},
     "网页来源": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Web Sources"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "網頁來源"}}}},
-    "当前范围": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Current Scope"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "目前範圍"}}}},
     "书架根目录": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Shelf Root"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "書架根目錄"}}}},
     "名称不可用": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Name Not Allowed"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "名稱不可用"}}}},
     "超出整理范围": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Outside Scope"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "超出整理範圍"}}}},
@@ -3834,9 +3611,6 @@
     "停用后不再提供给新的选择，已有选择不受影响。": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Disabled models aren't offered for new selections. Existing selections are unaffected."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "停用後不再提供給新的選擇，已有選擇不受影響。"}}}},
     "默认对话" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Default Conversation"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"預設對話"}}}},
     "未启用": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Not Enabled"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "未啟用"}}}},
-    "没有启用的模型": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "No Enabled Models"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "沒有啟用的模型"}}}},
-    "管理模型 · %@": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Manage Models · %@"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "管理模型 · %@"}}}},
-    "管理模型": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Manage Models"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "管理模型"}}}},
     "连接不可用": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Connection Unavailable"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "連線不可用"}}}},
     "转入对话": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Move to Conversation"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "轉入對話"}}}},
     "补充要求（可选）": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Instructions (Optional)"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "補充要求（可選）"}}}},
@@ -3844,10 +3618,8 @@
     "补充要求": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Add Instructions"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "補充要求"}}}},
     "已应用": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Applied"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "已套用"}}}},
     "当前": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Current"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "目前"}}}},
-    "当前已更新": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Current Value Updated"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "目前已更新"}}}},
     "建议": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Suggestion"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "建議"}}}},
     "清空": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Clear"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "清空"}}}},
-    "新建议：%@": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "New suggestion: %@"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "新建議：%@"}}}},
     "采用": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Use"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "採用"}}}},
     "移除 %@": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Remove %@"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "移除 %@"}}}},
     "查找": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Find"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "查詢"}}}},
@@ -3859,83 +3631,13 @@
     "封面候选": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Cover Candidate"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "封面候選"}}}},
     "当前封面已更新": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Current Cover Updated"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "目前封面已更新"}}}},
     "暂时无法设为封面": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Couldn't Set Cover"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "暫時無法設為封面"}}}},
-    "已设为封面": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Set as Cover"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "已設為封面"}}}},
     "设为封面": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Set as Cover"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "設為封面"}}}},
     "以此修改": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Edit from This"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "以此修改"}}}},
     "变更": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Changes"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "變更"}}}},
     "改名": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Rename"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "改名"}}}},
     "包含": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Include"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "包含"}}}},
     "新建": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "New"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "新建"}}}},
-    "原位置：%@": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Was in: %@"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "原位置：%@"}}}},
-    "原名：%@": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Was named: %@"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "原名：%@"}}}},
-    "原位置：%@ · 原名：%@": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Was in: %1$@ · Was named: %2$@"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "原位置：%@ · 原名：%@"}}}},
-    "未完成：%@": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Not done: %@"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "未完成：%@"}}}},
     "已变化": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Changed"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "已變化"}}}},
-    "未能确认：%@": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Couldn't confirm: %@"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "未能確認：%@"}}}},
-    "新建 %lld · 移动 %lld · 重命名 %lld": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "%1$lld new · %2$lld moved · %3$lld renamed"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "新建 %lld · 移動 %lld · 重新命名 %lld"}}}},
-    "书签建议 · %lld 条": {
-  "localizations": {
-    "en": {
-      "variations": {
-        "plural": {
-          "one": {
-            "stringUnit": {
-              "state": "translated",
-              "value": "Bookmark Suggestion · %lld"
-            }
-          },
-          "other": {
-            "stringUnit": {
-              "state": "translated",
-              "value": "Bookmark Suggestions · %lld"
-            }
-          }
-        }
-      }
-    },
-    "zh-Hant": {
-      "stringUnit": {
-        "state": "translated",
-        "value": "書籤建議 · %lld 條"
-      }
-    }
-  }
-},
-    "笔记建议 · %lld 条" : {
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Note Suggestion · %lld"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Note Suggestions · %lld"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "批註建議 · %lld 條"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "批注建议 · %lld 条"
-          }
-        }
-      }
-    },
-    "保存所选 (%lld)": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Save Selected (%lld)"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "儲存所選 (%lld)"}}}},
     "已有书签": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Already Bookmarked"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "已有書籤"}}}},
     "已保存": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Saved"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "已儲存"}}}},
     "原文已变化": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Original Text Changed"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "原文已變化"}}}},
@@ -3946,7 +3648,6 @@
     "分析阅读": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Analyze Reading"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "分析閱讀"}}}},
     "小说信息建议" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Detail Suggestions"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"小說資訊建議"}}}},
     "整理方案": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Organization Plan"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "整理方案"}}}},
-    "阅读分析": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Reading Analysis"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "閱讀分析"}}}},
     "%lld 项": {
   "localizations": {
     "en": {
@@ -3976,13 +3677,9 @@
   }
 },
     "整理": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Organize"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "整理"}}}},
-    "正在完善": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Completing Details"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在完善"}}}},
-    "正在处理封面": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Working on Cover"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在處理封面"}}}},
     "正在整理": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Organizing"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在整理"}}}},
-    "正在分析": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Analyzing"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在分析"}}}},
     "整理所选": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Organize Selected"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "整理所選"}}}},
     "整理…": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Organize…"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "整理…"}}}},
-    "应用所选 (%lld)": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Apply Selected (%lld)"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "套用所選 (%lld)"}}}},
     "执行 %lld 项": {
   "localizations": {
     "en": {
@@ -4028,21 +3725,15 @@
   },
   "comment": "Apply the remaining number of file-operation suggestions."
 },
-    "确认应用": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Confirm"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "確認套用"}}}},
     "没有图片候选": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "No Image Candidates"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "沒有圖片候選"}}}},
     "准备以下小说的正文，用于本次查询：%@" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Prepare the text of these books for this query: %@"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"準備以下小說的正文，用於本次查詢：%@"}}}},
     "上下文容量（tokens，必填）": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Context capacity (tokens, required)"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "上下文容量（tokens，必填）"}}}},
     "最大输出（tokens，选填）": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Maximum output (tokens, optional)"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "最大輸出（tokens，選填）"}}}},
     "请填写有效容量，最大输出不能超过上下文容量。": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Enter valid limits. Maximum output must not exceed context capacity."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "請填寫有效容量，最大輸出不能超過上下文容量。"}}}},
     "默认使用": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Defaults"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "預設使用"}}}},
-    "执行模型": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Execution model"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "執行模型"}}}},
-    "绘图模型": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Image model"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "繪圖模型"}}}},
-    "由服务决定": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Selected by the service"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "由服務決定"}}}},
     "管理连接": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Manage connection"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "管理連線"}}}},
-    "暂无可用模型": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "No models available"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "暫無可用模型"}}}},
     "未设置": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Not configured"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "未設定"}}}},
     "不使用": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "None"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "不使用"}}}},
-    "图片模型": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Image model"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "圖片模型"}}}},
     "还没有支持此工具的连接": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "No connections support this tool"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "還沒有支援此工具的連線"}}}},
     "图片无法读取": {"localizations": {"en": {"stringUnit": {"state": "translated","value": "Unable to load image"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "圖片無法讀取"}}}},
     "搜索网页": {"localizations": {"en": {"stringUnit": {"state": "translated","value": "Search the web"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "搜尋網頁"}}}},
@@ -4083,7 +3774,6 @@
   }
 },
     "查看过程": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "View activity"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "檢視過程"}}}},
-    "处理过程": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Activity"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "處理過程"}}}},
     "思考": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Reasoning"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "思考"}}}},
     "补充消息": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Additional message"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "補充訊息"}}}},
     "准备正文？": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Prepare book text?"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "準備正文？"}}}},
@@ -4099,28 +3789,21 @@
     "搜索正文": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Search text"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "搜尋正文"}}}},
     "查看书签、标注与批注" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"View Bookmarks, Highlights & Notes"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"檢視書籤、標註與批註"}}}},
     "查看阅读统计": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Read reading statistics"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "檢視閱讀統計"}}}},
-    "获取时间与语言": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Get time and language"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "獲取時間與語言"}}}},
     "等待确认": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Waiting for confirmation"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "等待確認"}}}},
     "执行中": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Running"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "執行中"}}}},
     "未准备": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Not prepared"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "未準備"}}}},
-    "部分结果": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Partial results"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "部分結果"}}}},
-    "调用参数": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Arguments"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "呼叫引數"}}}},
     "结果": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Result"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "結果"}}}},
-    "工具详情": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Tool details"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "工具詳情"}}}},
     "是": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Yes"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "是"}}}},
     "否": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "No"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "否"}}}},
     "来源": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Sources"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "來源"}}}},
     "条目": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Items"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "條目"}}}},
     "总计": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Total"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "總計"}}}},
-    "起始位置": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Start position"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "起始位置"}}}},
-    "结束位置": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "End position"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "結束位置"}}}},
     "整理上下文": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Compacting context"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "整理上下文"}}}},
     "正在回复": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Responding"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在回覆"}}}},
     "正在思考": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Reasoning"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在思考"}}}},
     "此处原文暂时不可用。": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "This source is currently unavailable."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "此處原文暫時不可用。"}}}},
     "调整当前任务": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Steer current task"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "調整目前任務"}}}},
     "完成后发送": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Send after completion"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "完成後傳送"}}}},
-    "移除排队消息": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Remove queued message"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "移除排隊訊息"}}}},
     "发送方式": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Send mode"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "傳送方式"}}}},
     "网络连接中断": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Network connection lost"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "網路連線中斷"}}}},
     "等待回复超时": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Response timed out"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "等待回覆超時"}}}},
@@ -4170,35 +3853,24 @@
     "暂无记录": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "No records"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "暫無記錄"}}}},
     "标注或批注有冲突" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Conflicting highlight or note edits"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"標註或批註有衝突"}}}},
     "想聊点什么？": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "What would you like to discuss?"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "想聊點什麼？"}}}},
-    "官方 API": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Official API"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "官方 API"}}}},
     "图片输入": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Image input"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "圖片輸入"}}}},
     "联网搜索": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Web Search"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "聯網搜尋"}}}},
-    "工具生图": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Image Generation Tool"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "工具生圖"}}}},
     "工具调用": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Tool calling"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "工具呼叫"}}}},
     "结构化输出": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Structured output"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "結構化輸出"}}}},
-    "代码执行": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Code Execution"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "程式碼執行"}}}},
     "以上为官方 API 能力，尚未在此连接中接入。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"These official API capabilities are not integrated in this connection."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "以上為官方 API 能力，尚未在此連線中接入。"}}}},
     "音频、视频：不支持": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Audio and video: not supported"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "音訊、影片：不支援"}}}},
-    "知识截止：2026-04-30": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Knowledge cutoff: April 30, 2026"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "知識截止：2026-04-30"}}}},
-    "官方模型资料": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Official Model Reference"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "官方模型資料"}}}},
     "最大输出 · tokens": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Maximum output · tokens"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "最大輸出 · tokens"}}}},
     "正在使用": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"In Use"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在使用"}}}},
-    "在月读中": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"In Moonread"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "在月讀中"}}}},
     "文字对话" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Text Conversation"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"文字對話"}}}},
     "深度思考": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Reasoning"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "深度思考"}}}},
-    "流式回复": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Streaming"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "串流回覆"}}}},
     "思考程度": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Reasoning Effort"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "思考程度"}}}},
     "容量": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Capacity"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "容量"}}}},
     "连接目录": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Connection Directory"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "連線目錄"}}}},
     "上下文 · tokens": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Context · tokens"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "上下文 · tokens"}}}},
-    "更多能力与技术资料": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"More Capabilities and Technical Details"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "更多能力與技術資料"}}}},
     "使用此模型": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Use This Model"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "使用此模型"}}}},
     "上下文": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Context"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "上下文"}}}},
-    "思考可调": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Adjustable Reasoning"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "思考可調"}}}},
     "模型 ID": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Model ID"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "模型 ID"}}}},
     "所属连接": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Connection"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "所屬連線"}}}},
-    "支持思考档位": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Supported Reasoning Levels"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "支援思考檔位"}}}},
-    "目录默认档位": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Directory Default Effort"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "目錄預設檔位"}}}},
     "模型不可用": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Model Unavailable"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "模型不可用"}}}},
     "AI 使用帮助": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"AI Help"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "AI 使用幫助"}}}},
     "极低": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Minimal"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "極低"}}}},
@@ -4253,7 +3925,6 @@
     "重新登录": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Sign In Again"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "重新登入"}}}},
     "另一连接正在授权，请先完成或取消该次登录。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Another connection is being authorized. Complete or cancel that sign-in first."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "另一連線正在授權，請先完成或取消該次登入。"}}}},
     "模型目录尚未就绪。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"The model directory is not ready yet."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "模型目錄尚未就緒。"}}}},
-    "加载可用模型": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Load Available Models"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "載入可用模型"}}}},
     "模型详情": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Model Details"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "模型詳情"}}}},
     "登录在 OpenAI 页面完成。月读不会获取你的密码；只有发起提问时才会发送问题与相关阅读上下文。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Sign-in takes place on OpenAI. Moonread does not receive your password. Questions and related reading context are sent only when you ask."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "登入在 OpenAI 頁面完成。月讀不會獲取你的密碼；只有發起提問時才會傳送問題與相關閱讀上下文。"}}}},
     "登录码已过期，请获取新登录码。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Your sign-in code has expired. Get a new code."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "登入碼已過期，請獲取新登入碼。"}}}},
@@ -4293,8 +3964,6 @@
     "刷新可用模型": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Refresh Available Models"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "重新整理可用模型"}}}},
     "上下文容量": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Context Capacity"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "上下文容量"}}}},
     "思考强度": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Reasoning Effort"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "思考強度"}}}},
-    "服务默认": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Service Default"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "服務預設"}}}},
-    "选择对话": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Choose Conversation"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "選擇對話"}}}},
     "月读助手": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Moonread Assistant"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "月讀助手"}}}},
     "打开对话": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Open conversation"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "開啟對話"}}}},
     "%lld 个连接": {
@@ -4408,9 +4077,6 @@
     "已选定结果，可继续编辑": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Result selected. Continue editing below."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "已選定結果，可繼續編輯"}}}},
     "重新选择": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Choose Again"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "重新選擇"}}}},
     "标注或批注存在并发修改" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Conflicting Highlight or Note Edits"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"標註或批註有同時修改的版本"}}}},
-    "使用上面": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Use Above"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "使用上面"}}}},
-    "使用下面": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Use Below"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "使用下面"}}}},
-    "使用这项": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Use This"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "使用這項"}}}},
     "保留两者": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Keep Both"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "保留兩者"}}}},
     "删除这条记录" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Delete This Record"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"刪除此筆記錄"}}}},
     "仅标注" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Highlight Only"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"僅標註"}}}},
@@ -4438,8 +4104,6 @@
     "读完": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Finished"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "讀完"}}}},
     "暂搁": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"On Hold"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "暫擱"}}}},
     "全书位置": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Book Position"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "全書位置"}}}},
-    "当前章覆盖": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Current Chapter Coverage"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "目前章覆蓋"}}}},
-    "展开简介": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Show Description"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "展開簡介"}}}},
     "返回阅读": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Return to Reading"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "返回閱讀"}}}},
     "%@ 字 · %llu 章": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "%1$@ characters · %2$llu chapters"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "%1$@ 字 · %2$llu 章"}}}},
     "%llu 字": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "%llu characters"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "%llu 字"}}}},
@@ -4538,7 +4202,6 @@
   },
   "comment": "Book summary: integer character and chapter counts select independent English plurals; 字 counts characters, not words."
 },
-    "首次阅读 %@": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"First read %@"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "首次閱讀 %@"}}}},
     "最近阅读 %@": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Last read %@"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "最近閱讀 %@"}}}},
     "统计": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Statistics"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "統計"}}}},
     "没有匹配的结果": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "No matching results"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "沒有符合的結果"}}}},
@@ -4559,7 +4222,6 @@
     "没有找到匹配的小说": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "No matching books"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "找不到符合的小說"}}}},
     "请求": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Request"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "請求"}}}},
     "类型": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Type"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "類型"}}}},
-    "同时包含的标签": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "All of these tags"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "同時包含的標籤"}}}},
     "其他状态": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Other status"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "其他狀態"}}}},
     "准备文件": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Prepare file"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "準備檔案"}}}},
     "最多项数": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Maximum items"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "最多項數"}}}},
@@ -4791,13 +4453,10 @@
     "所选钟点": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Selected Time"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "所選鐘點"}}}},
     "星期": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Weekday"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "星期"}}}},
     "阅读时段": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Reading Sessions"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "閱讀時段"}}}},
-    "全部时段": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"All Sessions"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "全部時段"}}}},
-    "所选范围内最近 7 个阅读日": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Last 7 reading days in the selected period"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "所選範圍內最近 7 個閱讀日"}}}},
     "仅查阅": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Preview only"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "僅查閱"}}}},
     "查阅": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Preview"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "查閱"}}}},
     "日期": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Date"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "日期"}}}},
     "排序": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Sort"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "排序"}}}},
-    "其他书籍" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Other Books"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"其他小說"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"其他小说"}}}},
     "查看全部小说" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"See All Books"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"檢視全部小說"}}}},
     "搜索书名": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Search Books"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "搜尋書名"}}}},
     "暂无阅读记录": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"No Reading Activity"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "暫無閱讀記錄"}}}},
@@ -4815,7 +4474,6 @@
     "删除本次阅读记录？": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Delete this reading session?"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "刪除本次閱讀記錄？"}}}},
     "删除这次开书产生的统计片段，正文和续读位置会保留。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Delete all activity from this reading session. The book and reading position are kept."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "刪除這次開書產生的統計片段，正文和續讀位置會保留。"}}}},
     "正文、续读位置、书签、标注与批注会保留。" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Your books, reading positions, bookmarks, highlights, and notes are kept."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"正文、續讀位置、書籤、標註與批註會保留。"}}}},
-    "只记录可见正文的阅读活动。锁屏、后台和工具面板中暂停；连续 2 分钟没有正文操作后暂停，再次操作恢复。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Records time spent reading visible text. Pauses when locked, in the background or in reader tools, and after 2 minutes without interaction. Interacting with the text resumes recording."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "只記錄可見正文的閱讀活動。鎖屏、後臺和工具面板中暫停；連續 2 分鐘沒有正文操作後暫停，再次操作恢復。"}}}},
     "不影响小说文件、续读位置、书签和笔记。历史阅读时长无法由旧进度补算。" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Books, reading positions, bookmarks, highlights, and notes are unaffected. Past reading time cannot be reconstructed from old positions."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"不影響小說檔案、續讀位置、書籤、標註與批註。歷史閱讀時長無法由舊進度補算。"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"不影响小说文件、续读位置、书签、标注与批注。历史阅读时长无法由旧进度补算。"}}}},
     "小说文件": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Book Files"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "小說檔案"}}}},
     "小说保存在本机": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Books are stored on this device"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "小說儲存在本機"}}}},
@@ -4831,7 +4489,6 @@
     "iCloud 中已有“%@”，替换后将使用本机文件。取消会保留两处原件。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"“%@” already exists in iCloud. Replacing uses the local file. Cancel keeps both originals."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "iCloud 中已有“%@”，替換後將使用本機檔案。取消會保留兩處原件。"}}}},
     "请先在系统设置中登录 iCloud。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Sign in to iCloud in system Settings first."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "請先在系統設定中登入 iCloud。"}}}},
     "正在搜索": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Searching"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在搜尋"}}}},
-    "下载进度": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Download progress"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "下載進度"}}}},
     "正在获取文件": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Getting file"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在獲取檔案"}}}},
     "正在加载": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Loading"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在載入"}}}},
     "正在加载书架": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Loading library"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在載入書架"}}}},
@@ -4839,7 +4496,6 @@
     "正在应用目录": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Applying chapters"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在套用目錄"}}}},
     "正在定位": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Finding position"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在定位"}}}},
     "正在准备分享": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Preparing to share"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在準備分享"}}}},
-    "清除文本": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Clear Text"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "清除文字"}}}},
     "显示方式": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Display Mode"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "顯示方式"}}}},
     "列表": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"List"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "列表"}}}},
     "网格": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Grid"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "網格"}}}},
@@ -4852,7 +4508,6 @@
     "导入小说": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Import Books"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "匯入小說"}}}},
     "书架操作": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Library Actions"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "書架操作"}}}},
     "书架管理" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Manage Shelves"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"書架管理"}}}},
-    "搜索所有书架" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Search All Shelves"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"搜尋所有書架"}}}},
     "从最近移除": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Remove from Recents"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "從最近移除"}}}},
     "本机": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"On This Device"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "本機"}}}},
     "文件夹": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Folder"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "資料夾"}}}},
@@ -4879,7 +4534,6 @@
     "待下载": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Not Downloaded"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "待下載"}}}},
     "封面": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Cover"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "封面"}}}},
     "开始阅读": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Start Reading"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "開始閱讀"}}}},
-    "取消下载": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Cancel Download"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "取消下載"}}}},
     "未读": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Unread"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "未讀"}}}},
     "需要重新连接": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Reconnect Required"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "需要重新連線"}}}},
     "重新连接": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Reconnect"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "重新連線"}}}},
@@ -4887,9 +4541,6 @@
     "移除书架" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Remove Shelf"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"移除書架"}}}},
     "移除书架？" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Remove Shelf?"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"移除書架？"}}}},
     "移除“%@”的入口，目录中的文件仍然保留。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Remove the shortcut to “%@”. Its files will be kept."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "移除“%@”的入口，目錄中的檔案仍然保留。"}}}},
-    "移到最近删除？": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Move to Recently Deleted?"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "移到最近刪除？"}}}},
-    "移到最近删除": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Move to Recently Deleted"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "移到最近刪除"}}}},
-    "可在‘文件’App 的‘最近删除’中恢复。书签和笔记会保留。" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"You can restore these items from Recently Deleted in the Files app. Bookmarks and highlights and notes will be kept."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"可在‘檔案’App 的‘最近刪除’中恢復。書籤、標註與批註會保留。"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"可在‘文件’App 的‘最近删除’中恢复。书签、标注与批注会保留。"}}}},
     "所在位置不支持最近删除。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"This location does not support Recently Deleted."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "所在位置不支援最近刪除。"}}}},
     "所在位置不支持最近删除": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Recently Deleted Is Not Supported"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "所在位置不支援最近刪除"}}}},
     "本批中不支持最近删除的项目将永久删除，无法恢复。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Items in this batch that cannot be moved to Recently Deleted will be permanently deleted and cannot be restored."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "本批中不支援最近刪除的項目將永久刪除，無法恢復。"}}}},
@@ -4899,7 +4550,6 @@
     "替换": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Replace"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "替換"}}}},
     "目标目录中已有“%@”，替换后将使用新文件。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"“%@” already exists in this folder. Replace it with the new file?"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "目標目錄中已有“%@”，替換後將使用新檔案。"}}}},
     "目标目录中已有“%@”。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"“%@” already exists in this folder."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "目標目錄中已有“%@”。"}}}},
-    "未完成的导入": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Incomplete Imports"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "未完成的匯入"}}}},
     "正在处理文件": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Working with files"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在處理檔案"}}}},
     "无法使用这个名称或目标目录。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"This name or destination cannot be used."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "無法使用這個名稱或目標目錄。"}}}},
     "书架暂时不可用，请重新连接。" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"This shelf is unavailable. Please reconnect it."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"書架暫時不可用，請重新連線。"}}}},
@@ -4962,65 +4612,6 @@
     }
   }
 }, "zh-Hant": {"stringUnit": {"state": "translated", "value": "%llu 本小說"}}}},
-    "%lld 个文件夹 · %lld 个文件": {
-  "localizations": {
-    "en": {
-      "stringUnit": {
-        "state": "translated",
-        "value": "%#@folders@ · %#@files@"
-      },
-      "substitutions": {
-        "folders": {
-          "argNum": 1,
-          "formatSpecifier": "lld",
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%arg folder"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%arg folders"
-                }
-              }
-            }
-          }
-        },
-        "files": {
-          "argNum": 2,
-          "formatSpecifier": "lld",
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%arg file"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%arg files"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "zh-Hant": {
-      "stringUnit": {
-        "state": "translated",
-        "value": "%lld 個資料夾 · %lld 個檔案"
-      }
-    }
-  },
-  "comment": "Independent counts of child folders and files."
-},
     "%@ · %lld 个结果": {
   "localizations": {
     "en": {
@@ -5084,7 +4675,6 @@
     "书里写着一条通往山间的小路。雨刚停，石阶还湿着，路边的草叶托着细小的水珠。有人提着灯走在前面，走几步便停下来，回头等一等身后的同伴。远处的屋檐下，一盏旧灯还亮着。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"The book described a path into the hills. The rain had stopped, leaving the stone steps wet and small drops resting on the grass. A traveler carried a lantern ahead, pausing every few steps to wait for a companion. Farther on, an old lamp still shone beneath the eaves."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "書裡寫著一條通往山間的小路。雨剛停，石階還溼著，路邊的草葉托著細小的水珠。有人提著燈走在前面，走幾步便停下來，回頭等一等身後的同伴。遠處的屋簷下，一盞舊燈還亮著。"}}}},
     "读到这里，她抬头看了看窗外。对面的灯已经熄了，只有楼下那棵树仍在风里轻轻摇动。杯中的水还有一点温度，她握了片刻，又把目光移回书页，接着读那段尚未说完的对话。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"She looked up from the page. The windows across the street were dark, and the tree below still moved gently in the breeze. Her cup held a little warmth. She held it for a moment, then returned to the conversation waiting on the page."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "讀到這裡，她抬頭看了看窗外。對面的燈已經熄了，只有樓下那棵樹仍在風裡輕輕搖動。杯中的水還有一點溫度，她握了片刻，又把目光移回書頁，接著讀那段尚未說完的對話。"}}}},
     "夜还很长，故事也没有结束。她把身体往椅背上靠了靠，换了个舒服的姿势。窗帘在身旁缓慢起落，纸页上的字一句接着一句，把那条陌生的小路，带到了离她很近的地方。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"The night stretched ahead, and the story was not finished. She settled more comfortably into the chair. Beside her, the curtain rose and fell slowly. Sentence by sentence, the words brought that unfamiliar path a little closer."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "夜還很長，故事也沒有結束。她把身體往椅背上靠了靠，換了個舒服的姿勢。窗簾在身旁緩慢起落，紙頁上的字一句接著一句，把那條陌生的小路，帶到了離她很近的地方。"}}}},
-    "阅读控制": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Reading Controls"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "閱讀控制"}}}},
     "阅读预览": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Reading Preview"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "閱讀預覽"}}}},
     "段落": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Paragraphs"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "段落"}}}},
     "亮度": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Brightness"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "亮度"}}}},
@@ -5102,8 +4692,6 @@
     "系统": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"System"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "系統"}}}},
     "宋体": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Songti"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "宋體"}}}},
     "圆体": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Rounded"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "圓體"}}}},
-    "段落与边距": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Paragraphs & margins"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "段落與邊距"}}}},
-    "明暗与配色": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Appearance & colors"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "明暗與配色"}}}},
     "亮度跟随系统": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Use System Brightness"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "亮度跟隨系統"}}}},
     "阅读亮度": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Reading Brightness"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "閱讀亮度"}}}},
     "阅读常亮": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Keep Screen Awake"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "閱讀常亮"}}}},
@@ -5113,8 +4701,6 @@
     "按原文": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Original text"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "按原文"}}}},
     "智能两字": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Smart, 2 chars"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "智慧兩字"}}}},
     "段间距 · %lld pt": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Paragraph Spacing · %lld pt"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "段間距 · %lld pt"}}}},
-    "左右边距 · %lld pt": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Side Margins · %lld pt"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "左右邊距 · %lld pt"}}}},
-    "最大行宽 · %lld pt": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Maximum Line Width · %lld pt"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "最大行寬 · %lld pt"}}}},
     "百分比": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Percentage"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "百分比"}}}},
     "前往": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Go"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "前往"}}}},
     "上一章": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Previous chapter"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "上一章"}}}},
@@ -5190,13 +4776,11 @@
   },
   "comment": "Turn the selected paragraph into a table-of-contents heading; does not edit the novel file."
 },
-    "清除章节搜索": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Clear chapter search"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "清除章節搜尋"}}}},
     "%@ 字": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"%@ chars"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "%@ 字"}}}},
     "%@+ 字": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"%@+ chars"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "%@+ 字"}}}},
     "当前章节，%@": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Current chapter, %@"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "目前章節，%@"}}}},
     "设置": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Settings"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "設定"}}}},
     "书架": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Library"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "書架"}}}},
-    "阅读主题": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Reader theme"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "閱讀主題"}}}},
     "通用": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"General"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "通用"}}}},
     "明暗模式": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Appearance"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "明暗模式"}}}},
     "跟随应用": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Follow App"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "跟隨應用程式"}}}},
@@ -5222,7 +4806,6 @@
     "减弱动态效果": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Reduce Motion"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "減弱動態效果"}}}},
     "语言": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Language"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "語言"}}}},
     "系统设置": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"System settings"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "系統設定"}}}},
-    "小说目录": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Books folder"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "小說目錄"}}}},
     "未选择": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Not selected"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "未選擇"}}}},
     "关于月读": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"About Moonread"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "關於月讀"}}}},
     "编辑": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Edit"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "編輯"}}}},
@@ -5230,15 +4813,11 @@
     "编辑配色": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Edit Palette"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "編輯配色"}}}},
     "配色名称": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Palette Name"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "配色名稱"}}}},
     "已选择": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Selected"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "已選擇"}}}},
-    "删除配色？": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Delete palette?"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "刪除配色？"}}}},
-    "删除并恢复默认配色": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Delete and restore defaults"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "刪除並恢復預設配色"}}}},
-    "使用此配色的应用槽位将恢复杏桃，阅读槽位将恢复跟随应用。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"App slots using this palette will return to Apricot. Reader slots will return to Follow app."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "使用此配色的應用程式槽位將恢復杏桃，閱讀槽位將恢復跟隨應用程式。"}}}},
     "夜色温柔，翻过一页，还有新的故事。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"The night is gentle. Turn the page; another story awaits."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "夜色溫柔，翻過一頁，還有新的故事。"}}}},
     "月光停在书页间": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Moonlight rests between the pages"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "月光停在書頁間"}}}},
     "在故事里寻找": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Search within the story"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "在故事裡尋找"}}}},
     "第一章 · 12%": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Chapter 1 · 12%"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "第一章 · 12%"}}}},
     "月光入窗": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Moonlight at the window"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "月光入窗"}}}},
-    "文字与背景对比不足，请调整文字、强调色或背景。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Text contrast is too low. Adjust the text, accent or background colors."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "文字與背景對比不足，請調整文字、強調色或背景。"}}}},
     "背景": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Backgrounds"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "背景"}}}},
     "页面": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Page"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "頁面"}}}},
     "分组与面板": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Groups and Panels"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "分組與面板"}}}},
@@ -5269,11 +4848,7 @@
     "月海": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Lunar Maria"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "月海"}}}},
     "数据与隐私": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Data and Privacy"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "資料與隱私"}}}},
     "主要开源组件": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Key Open-Source Components"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "主要開源元件"}}}},
-    "从一段故事开始": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Begin with a story"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "從一段故事開始"}}}},
     "正在准备": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Preparing"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在準備"}}}},
-    "关闭搜索": {
-      "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Close search" } } , "zh-Hant": {"stringUnit": {"state": "translated", "value": "關閉搜尋"}}}
-    },
     "清除搜索": {
       "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Clear search" } } , "zh-Hant": {"stringUnit": {"state": "translated", "value": "清除搜尋"}}}
     },
@@ -5375,22 +4950,6 @@
   },
   "comment": "Bookmark action or list label in the reader; a saved reading location."
 },
-    "已加书签": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bookmarked"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已加書籤"
-          }
-        }
-      }
-    },
     "已添加": {
       "localizations": {
         "en": {
@@ -5516,22 +5075,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "從這裡跨頁選取"
-          }
-        }
-      }
-    },
-    "查看批注": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "View note"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "檢視批註"
           }
         }
       }
@@ -5774,22 +5317,6 @@
         }
       }
     },
-    "返回搜索结果": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search Results"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "返回搜尋結果"
-          }
-        }
-      }
-    },
     "查找章节": {
       "localizations": {
         "en": {
@@ -5802,22 +5329,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "查詢章節"
-          }
-        }
-      }
-    },
-    "从开头查看": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "From the beginning"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "從開頭檢視"
           }
         }
       }
@@ -5974,28 +5485,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "沒有找到匹配內容"
-          }
-        }
-      }
-    },
-    "记录类型" : {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Highlight or Note Type"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "標註與批註類型"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "标注与批注类型"
           }
         }
       }
@@ -6194,22 +5683,6 @@
         }
       }
     },
-    "小说仍在准备，请稍后再试。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The book is still being prepared. Try again shortly."
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "小說仍在準備，請稍後再試。"
-          }
-        }
-      }
-    },
     "设置值无效，请重新选择。": {
       "localizations": {
         "en": {
@@ -6290,54 +5763,6 @@
         }
       }
     },
-    "选择小说目录": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose book folder"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "選擇小說目錄"
-          }
-        }
-      }
-    },
-    "目录中还没有 TXT 文件": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No TXT files in this folder"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "目錄中還沒有 TXT 檔案"
-          }
-        }
-      }
-    },
-    "正在打开…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opening…"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在開啟…"
-          }
-        }
-      }
-    },
     "尚未开始": {
       "localizations": {
         "en": {
@@ -6398,38 +5823,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正文準備中"
-          }
-        }
-      }
-    },
-    "%@ · 已读内容保留": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · Available text saved"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · 已讀內容保留"
-          }
-        }
-      }
-    },
-    "已读 %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ read"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已讀 %@"
           }
         }
       }
@@ -6707,22 +6100,6 @@
         }
       }
     },
-    "回到上次位置": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Previous place"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "回到上次位置"
-          }
-        }
-      }
-    },
     "暂时无法准备正文": {
       "localizations": {
         "en": {
@@ -6751,22 +6128,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "重試"
-          }
-        }
-      }
-    },
-    "暂停准备": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pause preparation"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暫停準備"
           }
         }
       }
@@ -7055,22 +6416,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "搜尋範圍：已準備的正文"
-          }
-        }
-      }
-    },
-    "已显示前 2000 处匹配": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Showing the first 2,000 matches"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已顯示前 2000 處匹配"
           }
         }
       }
@@ -7995,22 +7340,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "暫時無法載入書架"
-          }
-        }
-      }
-    },
-    "书架与文件夹" : {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shelves and Folders"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "書架與資料夾"
           }
         }
       }
