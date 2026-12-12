@@ -5,6 +5,16 @@ import MoonreadDataTypes
 extension ReaderSession {
     var listeningPosition: UInt64? { listeningOwnsPosition ? activeListening?.safeOffset : nil }
 
+    var showsReturnToListening: Bool {
+        guard let player = activeListening, player.active, player.following == .detached,
+            let offset = player.safeOffset
+        else { return false }
+        if anchor == offset, !showingCover { return false }
+        guard !showingCover, let (start, end) = viewportAccess.statisticsRange() else { return true }
+        let sentence = player.cursor?.sentence
+        return (sentence?.endUtf8 ?? offset + 1) <= start || (sentence?.startUtf8 ?? offset) >= end
+    }
+
     func commitListeningPosition(_ offset: UInt64) {
         guard !isLeaving, let id = readingID else { return }
         expireSyncedContinuation(at: offset)
@@ -79,6 +89,7 @@ extension ReaderSession {
 
     func finishListeningPosition(_ offset: UInt64, reveal: Bool) {
         clearListeningBrowse(at: offset)
+        toolsSession.listeningEndedDuringBrowse()
         cancelNavigation()
         guard reveal, !isLeaving, listeningUIActive else { return }
         let request = beginNavigation(.speechExit(offset))

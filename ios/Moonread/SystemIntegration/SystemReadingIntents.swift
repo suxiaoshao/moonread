@@ -36,7 +36,7 @@ struct OpenMyBookshelfIntent: AppIntent {
     }
 }
 struct SearchSystemBooksIntent: AppIntent {
-    static let title: LocalizedStringResource = "搜索书籍"
+    static let title: LocalizedStringResource = "搜索小说"
     static let openAppWhenRun = true
     @Parameter(title: "关键词") var query: String?
     @MainActor func perform() async throws -> some IntentResult {
@@ -92,13 +92,13 @@ struct MoonreadShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: OpenMyBookshelfIntent(), phrases: ["打开\(.applicationName)我的书架"], shortTitle: "我的书架", systemImageName: "books.vertical")
         AppShortcut(
-            intent: SearchSystemBooksIntent(), phrases: ["用\(.applicationName)搜索书籍"], shortTitle: "搜索书籍", systemImageName: "magnifyingglass"
+            intent: SearchSystemBooksIntent(), phrases: ["用\(.applicationName)搜索小说"], shortTitle: "搜索小说", systemImageName: "magnifyingglass"
         )
         AppShortcut(
             intent: OpenReadingStatisticsIntent(), phrases: ["查看\(.applicationName)阅读统计"], shortTitle: "阅读统计",
             systemImageName: "chart.bar.xaxis")
         AppShortcut(
-            intent: OpenSystemBookIntent(), phrases: ["用\(.applicationName)打开\(\.$target)"], shortTitle: "打开书籍",
+            intent: OpenSystemBookIntent(), phrases: ["用\(.applicationName)打开\(\.$target)"], shortTitle: "打开小说",
             systemImageName: "book.closed")
     }
 }

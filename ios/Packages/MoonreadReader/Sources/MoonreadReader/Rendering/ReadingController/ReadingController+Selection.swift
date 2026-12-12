@@ -4,6 +4,12 @@ import UIKit
 
 extension ReadingController {
     @objc func tappedBody(_ gesture: UITapGestureRecognizer) {
+        let fraction = gesture.location(in: readingSurface).x / max(1, readingSurface.bounds.width)
+        if launchEnvironment.readerEvents {
+            ReaderSceneDiagnostics.record(
+                "native.pageTap", enabled: true, opening: openingID,
+                fields: ["x": fraction, "chrome": controlsVisible, "blocked": pageTurnBlocked, "anchor": anchor])
+        }
         let pausedAutomatically = pausedAutomaticTouch
         pausedAutomaticTouch = false
         statisticsInteraction()
@@ -20,7 +26,6 @@ extension ReadingController {
             toggleControls?()
             return
         }
-        let fraction = gesture.location(in: readingSurface).x / max(1, readingSurface.bounds.width)
         if fraction < 0.28 { movePage(-1) } else if fraction > 0.72 { movePage(1) } else { toggleControls?() }
     }
     @objc func ignoredDoubleTap() {
@@ -62,7 +67,7 @@ extension ReadingController {
             return
         }
         guard annotationChooser == nil, presentedViewController == nil, viewIfLoaded?.window != nil else { return }
-        let menu = UIAlertController(title: String(localized: "选择标注"), message: nil, preferredStyle: .actionSheet)
+        let menu = UIAlertController(title: String(localized: "选择标注或批注"), message: nil, preferredStyle: .actionSheet)
         for id in ids {
             guard let mark = annotations.first(where: { $0.id == id }) else { continue }
             let summary = (mark.note.isEmpty ? mark.excerpt : mark.note)
@@ -110,11 +115,26 @@ extension ReadingController {
     }
 
     func textView(_ textView: UITextView, willPresentEditMenuWith animator: any UIEditMenuInteractionAnimating) {
+        if settings?.mode == .pages {
+            pageEditMenuVisible = true
+            updatePageTurnGestures()
+        }
         animator.addCompletion { [weak self] in self?.statisticsPresentationChanged() }
     }
 
     func textView(_ textView: UITextView, willDismissEditMenuWith animator: any UIEditMenuInteractionAnimating) {
-        animator.addCompletion { [weak self] in self?.statisticsPresentationChanged() }
+        animator.addCompletion { [weak self] in
+            guard let self else { return }
+            pageEditMenuVisible = false
+            if settings?.mode == .pages { pagingInteractionEnded() }
+            statisticsPresentationChanged()
+        }
+    }
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard gestureRecognizer === unanimatedPagePan else { return true }
+        let movement = unanimatedPagePan.velocity(in: readingSurface)
+        return !pageTurnBlocked && abs(movement.x) > abs(movement.y)
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
@@ -138,13 +158,14 @@ extension ReadingController {
         shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
     ) -> Bool {
         // Native multi-tap selection must still receive the same touches.
-        otherGestureRecognizer is UITapGestureRecognizer
+        gestureRecognizer !== unanimatedPagePan && otherGestureRecognizer is UITapGestureRecognizer
     }
 
     func gestureRecognizer(
         _ gestureRecognizer: UIGestureRecognizer,
         shouldRequireFailureOf otherGestureRecognizer: UIGestureRecognizer
     ) -> Bool {
+        if gestureRecognizer === unanimatedPagePan { return otherGestureRecognizer is UILongPressGestureRecognizer }
         guard let tap = gestureRecognizer as? UITapGestureRecognizer, tap.numberOfTapsRequired == 1 else { return false }
         if let otherTap = otherGestureRecognizer as? UITapGestureRecognizer {
             return otherTap.numberOfTapsRequired > 1
@@ -202,6 +223,10 @@ extension ReadingController {
             ])
         }
         if settings?.mode == .pages {
+            text.isAccessibilityElement = true
+            if let page = currentLeaves.first(where: { $0.viewIfLoaded === text }) {
+                text.accessibilityLabel = page.page.text.string
+            }
             text.accessibilityCustomActions?.append(contentsOf: [
                 UIAccessibilityCustomAction(name: Self.pageActionNames[0]) { [weak self] _ in
                     self?.movePage(-1)
@@ -215,7 +240,7 @@ extension ReadingController {
         }
         if !annotations.isEmpty {
             text.accessibilityCustomActions?.append(
-                UIAccessibilityCustomAction(name: String(localized: "查看屏幕内标注")) { [weak self, weak text] _ in
+                UIAccessibilityCustomAction(name: String(localized: "查看屏幕内标注与批注")) { [weak self, weak text] _ in
                     guard let self, let text else { return false }
                     let visible = text.bounds.offsetBy(dx: -text.textContainerInset.left, dy: -text.textContainerInset.top)
                     let glyphs = text.layoutManager.glyphRange(forBoundingRect: visible, in: text.textContainer)

@@ -24,9 +24,9 @@
 
 ## 采样与对照
 
-`ReaderOpenDiagnostics` 由显式 `READER_OPEN_DIAGNOSTICS` 编译条件控制，正常 Release 关闭。诊断包若用于用户日常试用，不带 benchmark 或人为延迟参数；记录提交、工作区、编译条件、入口、书是否下载/命中缓存、热状态、字体/模式。日志/trace 可能含用户路径与数据，只保留本机忽略的 build 目录，不提交正文或凭据。
+日常试用的诊断包使用正常启动入口，关闭 benchmark 与人为延迟。采样时记录提交、工作区、编译条件、入口、文件下载与缓存状态、热状态、字体和阅读模式。包含用户路径或数据的日志及 trace 仅存于本机忽略的 `build/`。
 
-用同一单调时钟和 attempt ID 对齐 tap、fileReadable、routeRequested、push 完成、lease/worker、hash、reuseReady、snapshotRequested/Completed、windowPublished、layout、bodyDisplayOpportunity。现在首次 snapshot 区间已含 frame；后续 refresh 才有单独 frameRequested。`actorOpeningBegin`、`actorProjectionReady`、`actorFrameBegin/End`、`mainActorOpeningResumed` 分别定位入队、投影、窗口执行与主线程恢复。必要时细分 GRDB 读取、结果解码、字体构建/属性文本/TextKit ensureLayout、协调排队/进入 accessor。
+按同一次开书的 attempt ID 对齐单调时钟上的事件。首次 snapshot 和后续 refresh 的计时边界见[诊断与测量方法](../../../../docs/dev/engineering/performance.md#诊断与测量方法)。需要细分耗时时，分别测 GRDB 读取与解码、字体构建与 TextKit 排版、文件协调排队与进入 accessor。
 
 display-link、onAppear、layout completion 都是程序代理，不能声称光学首像素或完整不透明。录屏逐帧另记准备扉页、正式封面、正文首像素、淡入结束；变帧率使用 PTS。Instruments 包含等待线程并对齐 signpost；inclusive 样本不可相加当 wall time，等待权重不可当 CPU。
 

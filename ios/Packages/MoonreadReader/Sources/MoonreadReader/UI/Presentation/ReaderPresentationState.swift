@@ -34,34 +34,44 @@ enum ReaderListeningVisit { case controls, voices }
 enum ReaderSourcePage: Equatable { case settings, details }
 enum ReaderQuickTool: Equatable { case more, settings }
 
+enum ReaderMoreList {
+    case bookmarks, notes, history
+
+    var route: ReaderToolRoute {
+        switch self {
+        case .bookmarks: .library(.listing(.bookmarks))
+        case .notes: .library(.listing(.notes))
+        case .history: .history
+        }
+    }
+}
+
 enum ReaderToolRoute {
-    case quick(ReaderQuickTool)
     case library(ReaderLibraryVisit)
     case search(ReaderToolsModel)
     case listeningSettings(ListeningSession, ReaderListeningVisit)
     case automaticSettings(ReaderAutoReading)
     case settings(ReaderSettingsVisit)
-    case details(ReaderDetailsTarget)
+    case details(ReaderDetailsTarget, returningTo: ReaderResume)
     case history
+    case browseHistory(UInt64)
     case ai(ReaderPassageContext)
     case annotations([String], editing: NoteEditorModel? = nil)
     case note(NoteEditorModel)
     case chapter(ReaderEditSession)
 
-    enum AutomaticImpact { case preserve, pause, end }
+    enum AutomaticImpact { case preserve, end }
     var automaticImpact: AutomaticImpact {
         switch self {
-        case .quick(.more): .pause
-        case .automaticSettings, .listeningSettings: .preserve
-        case .quick(.settings), .library, .search, .settings, .details, .history, .ai, .annotations, .note, .chapter: .end
+        case .automaticSettings, .listeningSettings, .browseHistory: .preserve
+        case .library, .search, .settings, .details, .history, .ai, .annotations, .note, .chapter: .end
         }
     }
 
-    enum Container { case compact, expanded, task, source }
+    enum Container { case expanded, task, source }
     var container: Container {
         switch self {
-        case .quick: .compact
-        case .search, .listeningSettings, .automaticSettings: .expanded
+        case .search, .listeningSettings, .automaticSettings, .browseHistory: .expanded
         case .settings, .details: .source
         case .library, .history, .ai, .annotations, .note, .chapter: .task
         }
@@ -81,17 +91,35 @@ enum ReaderToolRoute {
     }
 }
 
-struct ReaderReturnContext {
-    enum Target { case reader, more }
-    var target: Target = .reader
-    var chrome: ReaderChrome = .hidden
+enum ReaderResume {
+    case reader(ReaderChrome)
+    case quick(ReaderQuickTool)
+
+    var chrome: ReaderChrome {
+        switch self {
+        case .reader(let chrome): chrome
+        case .quick: .visible
+        }
+    }
+}
+
+enum ReaderReturnContext {
+    case reader(ReaderChrome)
+    case more
+
+    var destination: ReaderResume {
+        switch self {
+        case .reader(let chrome): .reader(chrome)
+        case .more: .quick(.more)
+        }
+    }
 }
 
 struct ReaderToolVisit {
     let id: UUID
     var route: ReaderToolRoute
-    var resume: ReaderReturnContext
-    init(route: ReaderToolRoute, resume: ReaderReturnContext = .init()) {
+    let resume: ReaderReturnContext
+    init(route: ReaderToolRoute, resume: ReaderReturnContext = .reader(.hidden)) {
         self.id = UUID()
         self.route = route
         self.resume = resume
@@ -101,6 +129,7 @@ struct ReaderToolVisit {
 enum ReaderSurfaceIntent {
     case reading(ReaderChrome)
     case accessory(ReaderAccessory, ReaderChrome)
+    case quick(ReaderQuickTool)
     case tool(ReaderToolVisit)
 }
 
@@ -125,15 +154,22 @@ struct ReaderActionContext: Equatable {
         return nil
     }
     var sourcePage: ReaderSourcePage? { visit?.route.sourcePage }
+    var showsBrowseHistory: Bool {
+        if case .browseHistory = visit?.route { return true }
+        return false
+    }
     var controls: Bool {
         switch intent {
         case .reading(let chrome), .accessory(_, let chrome): chrome == .visible
-        case .tool(let visit): visit.route.container == .compact && visit.resume.chrome == .visible
+        case .quick: true
+        case .tool: false
         }
     }
     var compact: ReaderCompactContent {
         switch intent {
         case .reading: .none
+        case .quick(.more): .more
+        case .quick(.settings): .settings
         case .accessory(let accessory, _):
             switch accessory {
             case .progress: .progress
@@ -144,11 +180,10 @@ struct ReaderActionContext: Equatable {
             }
         case .tool(let visit):
             switch visit.route {
-            case .quick(.more): .more
-            case .quick(.settings): .settings
             case .search: .search
             case .listeningSettings: .listening
             case .automaticSettings: .automatic
+            case .browseHistory: .browse
             default: .none
             }
         }

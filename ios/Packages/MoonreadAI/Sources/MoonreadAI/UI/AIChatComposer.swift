@@ -55,9 +55,9 @@ public struct AIChatComposer<ModelPicker: View>: View {
             HStack(alignment: .center, spacing: 4) {
                 if let pickingKind {
                     Menu {
-                        Button("书籍", systemImage: "book") { pickingKind.wrappedValue = .book }
+                        Button("小说", systemImage: "book") { pickingKind.wrappedValue = .book }
                         Button("书签", systemImage: "bookmark") { pickingKind.wrappedValue = .bookmark }
-                        Button("批注", systemImage: "highlighter") { pickingKind.wrappedValue = .annotation }
+                        Button("标注与批注", systemImage: "highlighter") { pickingKind.wrappedValue = .annotation }
                     } label: {
                         Image(systemName: "plus").font(.body.weight(.medium))
                             .foregroundStyle(Color(uiColor: theme.ink))

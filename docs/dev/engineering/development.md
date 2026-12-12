@@ -6,7 +6,7 @@
 
 环境命令和现有模拟器操作见[开发环境技能](../../../.agents/skills/moonread-dev-env/SKILL.md)。分支、保护和持续集成见[仓库文档](repository.md#仓库设置)；分发机制见[发布工作流](release.md)，触发和取证见[分发参考](../../../.agents/skills/moonread-release/references/distribution.md)。
 
-`flake.nix` 声明 Rust、Cargo、Clippy、rustfmt、swift-format 和 iOS 标准库，`flake.lock` 固定输入版本。不另加安装/构建脚本，也不在构建时执行 `rustup target add`。
+项目的 Rust、Cargo、Clippy、rustfmt、swift-format 和 iOS 标准库由 `flake.nix` 提供，输入版本固定在 `flake.lock`。新增工具的约定见[项目开发约定](../../../AGENTS.md)。
 
 | 平台 | Rust target |
 | --- | --- |
@@ -17,7 +17,7 @@ Nix 管理开发依赖；本机 Xcode 提供 Apple SDK、Clang、链接器、资
 
 普通构建使用已提交的锁定输入。
 
-项目级 [SwiftUI Expert skill](../../../.agents/skills/swiftui-expert-skill/SKILL.md) 用于 SwiftUI 开发与审阅。来源为 [AvdLee/SwiftUI-Agent-Skill](https://github.com/AvdLee/SwiftUI-Agent-Skill)，固定 `4.2.0` / `9692ec5c3e78a0acc7757de2dbe8e64e519a72fb`，保留上游 [MIT 许可](../../../.agents/skills/swiftui-expert-skill/LICENSE)；更新时显式选择版本。
+项目级 [SwiftUI Expert skill](../../../.agents/skills/swiftui-expert-skill/SKILL.md) 用于 SwiftUI 开发与审阅。来源为 [AvdLee/SwiftUI-Agent-Skill](https://github.com/AvdLee/SwiftUI-Agent-Skill)，固定 `5.3.0` / `62bd760f005093d1e2e4de5db156e456a5f96400`，保留上游 [MIT 许可](../../../.agents/skills/swiftui-expert-skill/LICENSE)；更新时显式选择版本。
 
 固定查询的 SQL、Swift 结果类型和持久化事务由 `MoonreadData` 持有。查询在数据库边界解码为原生数值类型，直接读取 SQLite。主 App 的 `Data/Queries` 把固定读与观察接到当前账户、App 舞台和统计／系统呈现。
 
@@ -61,7 +61,7 @@ Nix 管理开发依赖；本机 Xcode 提供 Apple SDK、Clang、链接器、资
 
 ### 内部开发工具
 
-工具位于「开发者 → 清理小说资料」，用正文 SHA 去重已识别的书籍，经确认才清理。默认清理作者、简介、标签与封面引用，手动阅读状态需单独选中。清理保留小说文件、文件名、正文缓存、封面附件及阅读记录，之后可从原数据管理页重试导入。
+工具位于「开发者 → 清理小说信息」，用正文 SHA 去重已识别的书籍，经确认才清理。默认清理作者、简介、标签与封面引用，手动阅读状态需单独选中。清理保留小说文件、文件名、正文缓存、封面附件及阅读记录，之后可从原数据管理页重试导入。
 
 内测标记由 App 目标控制工具入口和本地化资源。数据包始终提供资料交换快照中的原始阅读状态，工具从 App 接入。工具按当前实际资料库提示范围。本机库只写入本机，账户库沿用原有同步，暂停同步的变更会在恢复后上传。普通 Debug、Release 及提审候选默认关闭工具。
 

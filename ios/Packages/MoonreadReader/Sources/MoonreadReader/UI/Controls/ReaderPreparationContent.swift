@@ -97,7 +97,9 @@ struct ReaderPreparationContent: View {
             }
             if let message = failureMessage {
                 Text(message).font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
-                recoveryButtons.font(.caption)
+                recoveryButtons.fontWeight(.semibold).buttonStyle(.bordered).controlSize(.small).tint(Color(uiColor: theme.accent))
+                    .foregroundStyle(Color(uiColor: theme.accent))
+                    .menuIndicator(.visible)
             }
         }
         .padding(16)

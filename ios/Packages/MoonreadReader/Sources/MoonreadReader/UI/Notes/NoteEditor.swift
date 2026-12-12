@@ -150,7 +150,7 @@ struct NoteEditorContent: View {
         VStack(spacing: 0) {
             if !model.conflicts.isEmpty && model.conflictChoice {
                 HStack {
-                    Text(model.deleteChoice ? "已选择删除，完成后移除批注" : "已选定结果，可继续编辑").font(.callout)
+                    Text(model.deleteChoice ? "已选择删除，完成后将删除这条记录" : "已选定结果，可继续编辑").font(.callout)
                     Spacer()
                     Button("重新选择") {
                         model.conflictChoice = false
@@ -160,15 +160,15 @@ struct NoteEditorContent: View {
             } else if !model.conflicts.isEmpty {
                 ScrollView {
                     VStack(alignment: .leading, spacing: LayoutTokens.control) {
-                        Text("批注存在并发修改").font(.headline)
+                        Text("标注或批注存在并发修改").font(.headline)
                         // Each version carries its own choice; nothing depends on card order.
                         ForEach(model.conflicts) { candidate in
                             VStack(alignment: .leading, spacing: LayoutTokens.compact) {
                                 if let content = candidate.content {
                                     Text(verbatim: content.excerpt).font(.callout).foregroundStyle(Color(uiColor: theme.secondary))
-                                    Text(verbatim: content.note.isEmpty ? String(localized: "仅高亮") : content.note)
+                                    Text(verbatim: content.note.isEmpty ? String(localized: "仅标注") : content.note)
                                 } else {
-                                    Text("删除这条批注")
+                                    Text("删除这条记录")
                                 }
                                 Button("使用这一版") { model.choose(candidate) }
                                     .buttonStyle(.bordered).tint(Color(uiColor: theme.accent))
@@ -192,7 +192,7 @@ struct NoteEditorContent: View {
                 }.frame(maxHeight: 300)
             }
             if model.deleteChoice && model.conflictChoice {
-                Text("已选择删除，完成后移除批注").foregroundStyle(Color(uiColor: theme.secondary))
+                Text("已选择删除，完成后将删除这条记录").foregroundStyle(Color(uiColor: theme.secondary))
                     .frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityIdentifier("noteDeletionState")
             } else {
                 NoteEditorForm(

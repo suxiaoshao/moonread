@@ -82,7 +82,7 @@ import MoonreadCoreBindings
                 initial.synopsis = String(repeating: "这是一段用于界面验收的合成简介，验证长文本、标签和底部操作的布局。", count: 5)
                 try await reader.metadata.saveMetadata(base: try await reader.metadata.details(sha: sha).metadata, edited: initial)
             }
-            let metadata = AISessionValue(id: "ui-ai-metadata-" + session, title: "资料建议", origin: origin, kind: .metadata, listed: false)
+            let metadata = AISessionValue(id: "ui-ai-metadata-" + session, title: "小说信息建议", origin: origin, kind: .metadata, listed: false)
             var mp = AIMetadataProposal(
                 proposalRef: "ui-metadata-" + session, bookRef: bookRef, author: reviewFixture ? "林澄" : "示例作者",
                 synopsis: reviewFixture ? "新的合成简介用于预览最终资料效果。切换原内容后应恢复原有简介，编辑后的建议也应保留。" : "新的简介建议",
@@ -145,7 +145,7 @@ import MoonreadCoreBindings
                 organization,
                 entries: try fixtureTimeline(
                     [try fixtureResult(.organization(op), name: "propose_library_organization")], purpose: AITaskKind.organization.purpose))
-            let notes = AISessionValue(id: "ui-ai-notes-" + session, title: "笔记建议", origin: nil, kind: .statistics, listed: true)
+            let notes = AISessionValue(id: "ui-ai-notes-" + session, title: "批注建议", origin: nil, kind: .statistics, listed: true)
             let id = try await reader.scopedReads.aiBookID(sha: sha), range = try await reader.reader.paragraph(id, at: 0)
             let edit = try await reader.reader.prepareUserAnnotation(id, start: range.startUtf8, end: range.endUtf8)
             _ = try await reader.reader.saveUserNote(edit, text: "已有评论，需在原编辑页确认。")

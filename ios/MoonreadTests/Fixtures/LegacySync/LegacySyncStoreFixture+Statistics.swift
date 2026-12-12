@@ -6,9 +6,11 @@ import MoonreadDataTypes
 import SwiftData
 import Synchronization
 
-extension UserDataStore {
+@testable import Moonread
+
+extension LegacySyncStoreFixture {
     func saveFacts(_ facts: [(String, String, String)], generation: UInt64, current: UInt64, enabled: Bool) throws {
-        guard generation == (recordingGeneration ?? current), enabled, recordingEnabled else { return }
+        guard generation == (recordingGeneration ?? current), enabled else { return }
         try transaction {
             for (id, key, payload) in facts {
                 let rows = try modelContext.fetch(FetchDescriptor<ReadingFact>(predicate: #Predicate { $0.id == id }))
@@ -77,7 +79,7 @@ extension UserDataStore {
         nonisolated mutating func prepare(session: String? = nil, requireReadable: Bool = false, cancellable: Bool = false) throws
             -> PreparedFacts
         {
-            let clears = try UserDataStore.readableClears(clearPayloads, keys: keys, session: session)
+            let clears = try LegacySyncStoreFixture.readableClears(clearPayloads, keys: keys, session: session)
             var groups: [String: Group] = [:]
             var base: UInt64 = 0
             // Pop in original fetch order so completed batches release their raw strings.

@@ -3,7 +3,6 @@ import GRDB
 import MoonreadCoreBindings
 import MoonreadDataTypes
 import Observation
-import SwiftData
 import XCTest
 
 @testable import Moonread
@@ -44,16 +43,6 @@ extension XCTestCase {
             configuration: configuration, availability: availability ?? available(),
             maximumCandidates: maximumCandidates, parsePage: AICoverPageParser.extract)
     }
-}
-
-func makeInMemoryUserStore() throws -> UserDataStore {
-    let schema = UserDataStore.schema
-    return UserDataStore(
-        modelContainer: try ModelContainer(
-            for: schema,
-            configurations: [
-                ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
-            ]))
 }
 
 extension AIReadingTools {

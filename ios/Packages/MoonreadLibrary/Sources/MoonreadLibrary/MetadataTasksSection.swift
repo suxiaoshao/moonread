@@ -44,7 +44,7 @@ public struct MetadataTasksSection: View {
             exportTaskSummary
             Link(destination: URL(string: "https://suxiaoshao.github.io/moonread/metadata-format/")!) {
                 HStack {
-                    Text("了解信息格式", tableName: "MetadataExchange")
+                    Text("了解小说信息格式", tableName: "MetadataExchange")
                     Image(systemName: "chevron.right").font(.caption)
                 }
             }.font(.subheadline).foregroundStyle(Color(uiColor: theme.accent))
@@ -70,7 +70,7 @@ public struct MetadataTasksSection: View {
                 Text("移除记录", tableName: "MetadataExchange")
             }
         } message: {
-            Text("只移除任务记录和临时资料包，已导入的资料不会删除。", tableName: "MetadataExchange")
+            Text("只移除任务记录和临时小说信息包，已导入的小说信息不会删除。", tableName: "MetadataExchange")
         }
     }
     @ViewBuilder private var buttons: some View {
@@ -79,7 +79,7 @@ public struct MetadataTasksSection: View {
             picker = true
         } label: {
             Label {
-                Text("导入信息", tableName: "MetadataExchange")
+                Text("导入小说信息", tableName: "MetadataExchange")
             } icon: {
                 Image(systemName: "square.and.arrow.down")
             }.frame(maxWidth: .infinity)
@@ -88,7 +88,7 @@ public struct MetadataTasksSection: View {
             exporting = true
         } label: {
             Label {
-                Text("导出信息", tableName: "MetadataExchange")
+                Text("导出小说信息", tableName: "MetadataExchange")
             } icon: {
                 Image(systemName: "square.and.arrow.up")
             }.frame(maxWidth: .infinity)
@@ -142,10 +142,10 @@ public struct MetadataTasksSection: View {
                 } else if let error = task.error {
                     detail(Text(verbatim: error).lineLimit(2))
                 } else if !task.hasCompleteInput {
-                    detail(Text("资料包尚未接收完整", tableName: "MetadataExchange"))
+                    detail(Text("小说信息包尚未接收完整", tableName: "MetadataExchange"))
                 }
             case .interrupted:
-                detail(Text(task.hasCompleteInput ? "请重新预览并确认。" : "资料包尚未接收完整", tableName: "MetadataExchange"))
+                detail(Text(task.hasCompleteInput ? "请重新预览并确认。" : "小说信息包尚未接收完整", tableName: "MetadataExchange"))
             case .idle, .completed:
                 EmptyView()
             }
@@ -266,7 +266,7 @@ public struct MetadataExportView: View {
                 get: { sharingError != nil }, set: { if !$0 { sharingError = nil } }
             )
         ) {
-            Button("好", role: .cancel) {}
+            Button("知道了", role: .cancel) {}
         } message: {
             if let sharingError { Text(verbatim: sharingError) }
         }
@@ -453,7 +453,7 @@ public struct MetadataExportView: View {
                 }.buttonStyle(.plain)
             }
             ForEach(output.warnings, id: \.self) { Text(verbatim: $0).font(.footnote).foregroundStyle(Color(uiColor: theme.secondary)) }
-            Text("已索引但未下载的小说照常导出已有资料；本次不下载正文或自动建立索引。", tableName: "MetadataExchange").font(.footnote).foregroundStyle(
+            Text("已索引但未下载的小说照常导出已有小说信息；本次不下载正文或自动建立索引。", tableName: "MetadataExchange").font(.footnote).foregroundStyle(
                 Color(uiColor: theme.secondary))
         }.padding(20).frame(maxWidth: 690).frame(maxWidth: .infinity)
     }

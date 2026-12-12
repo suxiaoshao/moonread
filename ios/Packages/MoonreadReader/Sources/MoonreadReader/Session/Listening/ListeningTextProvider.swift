@@ -32,7 +32,7 @@ struct ListeningRead: Sendable {
     let atEnd: Bool
 }
 
-enum ListeningStart: Sendable { case exact, paragraph, sentence }
+enum ListeningStart: Sendable { case exact, paragraph, sentence, adoptedPosition }
 
 actor ListeningTextProvider {
     private let service: any ReaderDataAccess
@@ -43,6 +43,9 @@ actor ListeningTextProvider {
     init(service: any ReaderDataAccess) { self.service = service }
 
     func next(bookID: String, offset: UInt64, start: ListeningStart, indent: ReadingIndent) async throws -> ListeningRead {
+        if start == .adoptedPosition {
+            return try await readAdoptedPosition(bookID: bookID, offset: offset, indent: indent)
+        }
         var offset = offset
         if start == .sentence {
             // A visible page or payload window can start in the middle of a
@@ -54,6 +57,25 @@ actor ListeningTextProvider {
         guard let segment = result.segment else { return result }
         // Read chapter metadata once per queued unit, never from a word callback.
         return try await resolved(segment, bookID: bookID)
+    }
+
+    private func readAdoptedPosition(bookID: String, offset: UInt64, indent: ReadingIndent) async throws -> ListeningRead {
+        while true {
+            try Task.checkCancellation()
+            let revision = await service.readingChangeRevision(bookID)
+            window = nil
+            let result = try await readUnit(bookID: bookID, offset: offset, paragraphStart: false, indent: indent)
+            if let segment = result.segment { return try await resolved(segment, bookID: bookID) }
+            if result.atEnd { return result }
+
+            let (snapshot, _) = try await service.openingFrame(bookID, offset: nil, attempt: nil, diagnostic: nil)
+            switch snapshot.preparation {
+            case .preparing, .importing, .finalizing:
+                try await service.waitForChange(bookID, after: revision, timeout: .seconds(1))
+            case .complete, .paused, .failed:
+                return result
+            }
+        }
     }
 
     private func readUnit(bookID: String, offset: UInt64, paragraphStart: Bool, indent: ReadingIndent) async throws -> ListeningRead {

@@ -4,8 +4,7 @@ import UIKit
 
 struct ReaderMoreContent: View {
     let session: ReaderSession
-    let openLibrary: (ReaderLibraryTab) -> Void
-    let openHistory: () -> Void
+    let openList: (ReaderMoreList) -> Void
     let showDetails: () -> Void
     let automaticReading: () -> Void
     let listening: () -> Void
@@ -27,10 +26,8 @@ struct ReaderMoreContent: View {
                             .frame(minHeight: 52)
                         }
                     }
-                    if session.encodingLabel != nil {
-                        moreEncodingMenu.frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                    }
-                    if session.history.entries.count > 1 {
+                    if session.encodingLabel != nil { moreEncodingMenu }
+                    if session.history.canShowList {
                         moreButton(.history) { label in
                             HStack {
                                 label
@@ -39,44 +36,47 @@ struct ReaderMoreContent: View {
                         }
                     }
                 }
+                .padding(.horizontal, LayoutTokens.page)
             } else {
                 VStack(spacing: 8) {
-                    HStack(spacing: 0) {
+                    ReaderToolRow {
                         ForEach(Array(moreActions.prefix(4))) { action in actionCell(action) }
                     }
-                    HStack(spacing: 0) {
+                    ReaderToolRow {
                         actionCell(.automatic)
+                        actionCell(.listening)
                         if session.encodingLabel != nil {
                             moreEncodingMenu.labelStyle(ReaderToolLabelStyle())
-                                .frame(maxWidth: .infinity, minHeight: 56)
-                        } else {
-                            emptyCell
                         }
-                        actionCell(.listening)
-                        if session.history.entries.count > 1 { actionCell(.history) } else { emptyCell }
+                        if session.history.canShowList { actionCell(.history) }
+                        ForEach(0..<emptySlots, id: \.self) { _ in emptyCell }
                     }
                 }
             }
         }
-        .padding(.horizontal, 24).padding(.top, LayoutTokens.content)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("readerMorePanel")
     }
 
     private func actionCell(_ action: MoreAction) -> some View {
         moreButton(action) { label in
-            label.labelStyle(ReaderToolLabelStyle()).frame(maxWidth: .infinity, minHeight: 56)
+            label.labelStyle(ReaderToolLabelStyle())
+                .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity)
         }
     }
     private var emptyCell: some View {
         Color.clear.frame(maxWidth: .infinity, minHeight: 56)
             .allowsHitTesting(false).accessibilityHidden(true)
     }
+    private var emptySlots: Int { (session.encodingLabel == nil ? 1 : 0) + (session.history.canShowList ? 0 : 1) }
 
     private var moreEncodingMenu: some View {
-        ReaderEncodingMenu(title: "更换编码", symbol: "character.bubble", isRestarting: session.restartingEncoding, select: changeEncoding)
-            .foregroundStyle(Color(uiColor: theme.ink))
-            .accessibilityIdentifier("moreTextEncoding")
+        ReaderEncodingMenu(
+            title: "更换编码", symbol: "character.bubble", isRestarting: session.restartingEncoding,
+            fillsToolCell: true, select: changeEncoding
+        )
+        .foregroundStyle(Color(uiColor: theme.ink))
+        .accessibilityIdentifier("moreTextEncoding")
     }
 
     private enum MoreAction: String, Identifiable {
@@ -103,7 +103,7 @@ struct ReaderMoreContent: View {
             switch action {
             case .bookmark: "书签"
             case .bookmarks: "书签列表"
-            case .notes: "笔记"
+            case .notes: "标注与批注"
             case .details: "详情"
             case .automatic: "自动阅读"
             case .listening: "听书"
@@ -113,12 +113,12 @@ struct ReaderMoreContent: View {
         return Button {
             switch action {
             case .bookmark: Task { await session.toggleBookmark() }
-            case .bookmarks: openLibrary(.bookmarks)
-            case .notes: openLibrary(.notes)
+            case .bookmarks: openList(.bookmarks)
+            case .notes: openList(.notes)
             case .details: showDetails()
             case .automatic: automaticReading()
             case .listening: listening()
-            case .history: openHistory()
+            case .history: openList(.history)
             }
         } label: {
             layout(label).foregroundStyle(Color(uiColor: marked ? theme.accent : theme.ink)).contentShape(.rect)
@@ -160,8 +160,7 @@ struct ReaderMoreContent: View {
                 content.accessibilityLabel("书签列表").accessibilityHint("查看全部书签")
                     .accessibilityIdentifier("openBookmarks")
             case .notes:
-                content.accessibilityLabel("标注与笔记")
-                    .accessibilityInputLabels([Text("笔记"), Text("标注与笔记")])
+                content.accessibilityLabel("标注与批注")
                     .accessibilityIdentifier("openNotes")
             case .automatic:
                 content.accessibilityLabel("自动阅读").accessibilityIdentifier("openAutoReading")

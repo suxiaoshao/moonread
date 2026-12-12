@@ -183,6 +183,10 @@ struct ListeningMetadata {
         let item = AVSpeechUtterance(string: text)
         item.voice = selected
         item.rate = rate
+        #if DEBUG && targetEnvironment(simulator)
+            // Exercise the real speech callbacks without audible UI tests.
+            if ProcessInfo.processInfo.arguments.contains("--ui-testing") { item.volume = 0 }
+        #endif
         item.preUtteranceDelay = 0
         item.postUtteranceDelay = 0
         items[ObjectIdentifier(item)] = id

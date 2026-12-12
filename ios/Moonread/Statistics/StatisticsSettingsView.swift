@@ -38,7 +38,7 @@ struct StatisticsSettingsView: View {
                 Button("清除阅读统计", role: .destructive) { clearing = true }.accessibilityIdentifier("clearStatistics")
                     .foregroundStyle(Color(uiColor: theme.destructive))
             } footer: {
-                Text("清除历史统计不改变记录开关，也不影响小说文件、续读位置、书签和笔记。历史时长无法由旧进度补算。")
+                Text("清除历史统计不改变记录开关，也不影响小说文件、续读位置、书签、标注与批注。历史时长无法由旧进度补算。")
             }
             .listRowBackground(Color(uiColor: theme.surface))
         }.themedPage().navigationTitle("阅读统计设置").navigationBarTitleDisplayMode(.inline)

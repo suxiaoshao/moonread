@@ -48,7 +48,7 @@ public actor AIReadingTools {
         }
         guard !titles.isEmpty else { return nil }
         let books = titles.map { "《\($0)》" }.joined(separator: "、")
-        return String(localized: "准备以下书籍的正文，用于本次查询：\(books)")
+        return String(localized: "准备以下小说的正文，用于本次查询：\(books)")
     }
 
     private func signature<T: Encodable>(_ name: String, _ value: T) throws -> String {

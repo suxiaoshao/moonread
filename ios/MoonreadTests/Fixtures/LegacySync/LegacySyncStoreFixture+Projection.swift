@@ -5,7 +5,9 @@ import MoonreadData
 import MoonreadReader
 import SwiftData
 
-extension UserDataStore {
+@testable import Moonread
+
+extension LegacySyncStoreFixture {
     private func populatedReadingKeys() throws -> Set<String> {
         let metadata = "metadata/", chapter = "chapter/", position = "position/", opened = "opened/"
         let values = try modelContext.fetch(
@@ -74,7 +76,6 @@ extension UserDataStore {
         }
         return result
     }
-    func positionValues() throws -> [String: StoredValue] { try valueSnapshot(prefix: "position/").values }
     struct ProjectionInput: Sendable {
         let json: String
         let blockedMetadata: Set<String>

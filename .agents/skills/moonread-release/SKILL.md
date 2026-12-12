@@ -12,7 +12,7 @@ description: 在月读中准备版本亮点、商店和官网素材、TestFlight
 
 ## 官网
 
-在项目 Nix 环境运行 `zola --root docs/site build`；本地核阅用 `zola --root docs/site serve`。按[官网说明](../../../docs/site/README.md)派生图、维护来源索引并在浏览器核对实际加载的语言、设备和明暗。上线后另核对线上目标页。审核前提前更新政策／支持页须有用户授权，部署规则见[仓库文档](../../../docs/dev/engineering/repository.md#政策与支持网站)。
+App 配色或纹理改动影响官网预览时，按[官网说明](../../../docs/site/README.md#阅读预览)用 `site-theme-data` 从共享来源生成资源，再用 `--check` 核对。在项目 Nix 环境运行 `zola --root docs/site build`，用 `zola --root docs/site serve` 本地预览。按[官网说明](../../../docs/site/README.md)派生截图、维护来源索引，并在浏览器核对实际加载的语言、设备和明暗。上线后另核对线上目标页。审核前提前更新政策／支持页须有用户授权，部署规则见[仓库文档](../../../docs/dev/engineering/repository.md#政策与支持网站)。
 
 ## 分发
 

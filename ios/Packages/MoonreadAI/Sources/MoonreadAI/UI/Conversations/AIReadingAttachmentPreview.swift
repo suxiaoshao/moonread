@@ -44,8 +44,8 @@ public struct AIReadingObjectPicker: View {
     private var title: String {
         switch kind {
         case .bookmark: String(localized: "选择书签")
-        case .annotation: String(localized: "选择批注")
-        default: String(localized: "选择书籍")
+        case .annotation: String(localized: "选择标注或批注")
+        default: String(localized: "选择小说")
         }
     }
     public var body: some View {
@@ -53,17 +53,17 @@ public struct AIReadingObjectPicker: View {
             let shown = books.filter { LibraryQueryRules.selectionMatches($0.title, query: query) }
             Group {
                 if !loaded {
-                    ProgressView("正在读取书籍…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ProgressView("正在读取小说…").frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if let error {
                     ContentUnavailableView {
-                        Label("暂时无法读取书籍", systemImage: "exclamationmark.circle")
+                        Label("暂时无法读取小说", systemImage: "exclamationmark.circle")
                     } description: {
                         Text(verbatim: error)
                     } actions: {
                         Button("重试") { Task { await load() } }
                     }
                 } else if books.isEmpty {
-                    ContentUnavailableView("暂无书籍", systemImage: "books.vertical")
+                    ContentUnavailableView("暂无小说", systemImage: "books.vertical")
                 } else if shown.isEmpty {
                     ContentUnavailableView.search(text: query)
                 } else {
@@ -95,8 +95,8 @@ public struct AIReadingObjectPicker: View {
                     }
                 }
             }.themedPage().navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-                .searchable(text: $query, prompt: "搜索书籍")
-                .toolbar { ToolbarItem(placement: .cancellationAction) { SystemToolbarButton("关闭", role: .close) { dismiss() } } }
+                .searchable(text: $query, prompt: "搜索小说")
+                .toolbar { ToolbarItem(placement: .confirmationAction) { SystemToolbarButton("关闭", role: .close) { dismiss() } } }
                 .task { await load() }
         }
     }
@@ -159,7 +159,7 @@ private struct AIReadingMarkPicker: View {
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(item.excerpt ?? item.title).lineLimit(3)
                                 if item.conflictContents != nil {
-                                    Text("批注有冲突").font(.caption)
+                                    Text("标注或批注有冲突").font(.caption)
                                 } else if let note = item.note, !note.isEmpty {
                                     Text(note).font(.caption).lineLimit(2)
                                 }
@@ -191,7 +191,7 @@ private struct AIReadingMarkPicker: View {
                 item.objectRef = AIReadingTools.ref("mark", id)
                 item.startUtf8 = content.start
                 item.endUtf8 = content.end
-                item.excerpt = AnnotationReduction.conflicts(heads) ? String(localized: "批注有冲突") : content.excerpt
+                item.excerpt = AnnotationReduction.conflicts(heads) ? String(localized: "标注或批注有冲突") : content.excerpt
                 item.note = AnnotationReduction.conflicts(heads) ? nil : content.note
                 item.conflictContents =
                     AnnotationReduction.conflicts(heads)

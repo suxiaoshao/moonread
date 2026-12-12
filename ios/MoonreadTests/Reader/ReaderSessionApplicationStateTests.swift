@@ -153,7 +153,7 @@ final class ReaderSessionApplicationStateTests: ApplicationStateFixture {
         tools.send(.closeVisit(visit))
         XCTAssertNil(tools.render.sourcePage)
         tools.send(.quick(.more))
-        tools.send(.open(.library(.listing(.notes))))
+        tools.send(.openMoreList(.notes))
         let library = try XCTUnwrap(tools.render.visit?.id)
         tools.send(.closeVisit(library))
         XCTAssertEqual(tools.render.compact, .more)
@@ -181,6 +181,52 @@ final class ReaderSessionApplicationStateTests: ApplicationStateFixture {
         XCTAssertEqual(unmounted.token, nextRequest)
         XCTAssertFalse(ReadingContainerRegions.permitsSpread(in: CGSize(width: 900, height: 900)))
         XCTAssertTrue(ReadingContainerRegions.permitsSpread(in: CGSize(width: 1000, height: 900)))
+    }
+
+    func testNextInputAfterReturningFromMoreListsClosesTheShortcut() throws {
+        for list in [ReaderMoreList.bookmarks, .notes, .history] {
+            let tools = ReaderToolSession()
+            for (action, expected) in [
+                (ReaderToolSession.Action.toggleChrome, ReaderCompactContent.none),
+                (.quick(.more), .progress),
+            ] {
+                tools.send(.quick(.more))
+                tools.send(.openMoreList(list), from: tools.render.context)
+                let visit = try XCTUnwrap(tools.render.visit?.id)
+                tools.send(.closeVisit(visit), from: tools.render.context)
+                XCTAssertEqual(tools.render.compact, .more)
+                XCTAssertTrue(tools.render.controls)
+
+                tools.send(action, from: tools.render.context)
+                XCTAssertEqual(tools.render.compact, expected)
+                XCTAssertEqual(tools.render.controls, expected == .progress)
+            }
+        }
+    }
+
+    func testChaptersCloseToReadingAndDetailsRestoreTheirSource() throws {
+        let tools = ReaderToolSession()
+        let details = ReaderDetailsTarget(target: .cached(bookId: "details-fixture"), title: "详情", fileID: nil)
+        for startsInMore in [false, true] {
+            tools.send(.showChrome)
+            if startsInMore { tools.send(.quick(.more)) }
+            tools.send(.open(.library(.listing(.chapters))), from: tools.render.context)
+            let chapters = try XCTUnwrap(tools.render.visit?.id)
+            tools.send(.closeVisit(chapters), from: tools.render.context)
+            XCTAssertEqual(tools.render.compact, .none)
+            XCTAssertFalse(tools.render.controls)
+
+            tools.send(.showChrome)
+            if startsInMore { tools.send(.quick(.more)) }
+            tools.send(.openDetails(details), from: tools.render.context)
+            let pushed = try XCTUnwrap(tools.render.visit?.id)
+            XCTAssertEqual(tools.render.sourcePage, .details)
+            tools.send(.closeVisit(pushed), from: tools.render.context)
+            XCTAssertEqual(tools.render.compact, startsInMore ? .more : .progress)
+            XCTAssertTrue(tools.render.controls)
+            tools.send(.toggleChrome, from: tools.render.context)
+            XCTAssertEqual(tools.render.target, .none)
+        }
     }
 
 }

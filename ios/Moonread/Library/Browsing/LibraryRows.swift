@@ -19,7 +19,6 @@ struct LibraryEmptyFolder: View {
         ScrollView {
             if builtinRoot && model.builtinDiscovery == .discovering {
                 VStack {
-                    MoonView(size: 64).accessibilityHidden(true)
                     ProgressView("正在发现云端小说").accessibilityIdentifier("builtinDiscoveryLoading")
                     #if DEBUG
                         if launchEnvironment.uiTesting,

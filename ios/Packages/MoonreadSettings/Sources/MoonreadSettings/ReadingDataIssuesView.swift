@@ -192,7 +192,7 @@ struct ReadingDataIssuesView: View {
         switch kind {
         case "values": String(localized: "小说信息与设置", table: "DataManagement")
         case "positions": String(localized: "阅读进度", table: "DataManagement")
-        case "annotations": String(localized: "书签与批注", table: "DataManagement")
+        case "annotations": String(localized: "书签、标注与批注", table: "DataManagement")
         case "facts": String(localized: "阅读统计", table: "DataManagement")
         case "statistics-clears": String(localized: "统计清除记录", table: "DataManagement")
         case "source": String(localized: "书架来源", table: "DataManagement")

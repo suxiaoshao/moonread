@@ -36,7 +36,9 @@ struct ReaderAutoReadingContent: View {
                 primaryButton.disabled(true)
             } else if state.phase == .finished {
                 Text("自动阅读已结束，可以向上回看正文").foregroundStyle(Color(uiColor: theme.secondary))
-                Button("回到正文", action: close)
+                Button(action: close) {
+                    Text("回到正文").fontWeight(.semibold).foregroundStyle(Color(uiColor: theme.accent)).frame(maxWidth: .infinity)
+                }.buttonStyle(ThemedSecondaryButtonStyle()).controlSize(.large)
             } else {
                 if speedVisible {
                     Stepper(value: $speed, in: control.minimum...control.maximum, step: control.step) {
@@ -61,17 +63,24 @@ struct ReaderAutoReadingContent: View {
                         dynamicTypeSize.isAccessibilitySize
                         ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
                     layout {
-                        Button(action: end) { Text("结束").frame(maxWidth: .infinity) }
-                            .buttonStyle(ThemedSecondaryButtonStyle()).controlSize(.large)
-                            .accessibilityLabel("结束自动阅读")
-                            .accessibilityInputLabels([Text("结束"), Text("结束自动阅读")])
-                        primaryButton.disabled(!canStart || state.phase == .preparing || state.phase == .starting || state.phase == .failed)
+                        Button(action: end) {
+                            Text("结束").fontWeight(.semibold).foregroundStyle(Color(uiColor: theme.accent)).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(ThemedSecondaryButtonStyle()).controlSize(.large)
+                        .accessibilityLabel("结束自动阅读")
+                        .accessibilityInputLabels([Text("结束"), Text("结束自动阅读")])
+                        if state.phase == .failed {
+                            Button(action: retry) { Text("重试").fontWeight(.semibold).frame(maxWidth: .infinity) }
+                                .buttonStyle(ThemedProminentButtonStyle()).controlSize(.large)
+                        } else {
+                            primaryButton.disabled(!canStart || state.phase == .preparing || state.phase == .starting)
+                        }
                     }
-                    if state.phase == .failed { Button("重试", action: retry) }
                 }
             }
         }
-        .padding(.horizontal, 24).padding(.vertical, 16)
+        .padding(.horizontal, LayoutTokens.page)
+        .padding(.vertical, expanded ? LayoutTokens.content : 0)
         .accessibilityElement(children: .contain).accessibilityIdentifier("autoReadingPanel")
     }
     private var primaryButton: some View {

@@ -40,9 +40,9 @@ actor 串行隔离不等于工作短，也不等于新读取能抢占旧同步�
 
 ## 诊断与测量方法
 
-`ReaderOpenDiagnostics` 由显式 `READER_OPEN_DIAGNOSTICS` 编译条件控制，正常 Release 关闭。诊断包若用于用户日常试用，不带 benchmark 或人为延迟参数；记录提交、工作区、编译条件、入口、书是否下载/命中缓存、热状态、字体/模式。日志/trace 可能含用户路径与数据，只保留本机忽略的 build 目录，不提交正文或凭据。
+`ReaderOpenDiagnostics` 由编译条件 `READER_OPEN_DIAGNOSTICS` 启用，常规 Release 关闭。
 
-用同一单调时钟和 attempt ID 对齐 tap、fileReadable、routeRequested、push 完成、lease/worker、hash、reuseReady、snapshotRequested/Completed、windowPublished、layout、bodyDisplayOpportunity。现在首次 snapshot 区间已含 frame；后续 refresh 才有单独 frameRequested。`actorOpeningBegin`、`actorProjectionReady`、`actorFrameBegin/End`、`mainActorOpeningResumed` 分别定位入队、投影、窗口执行与主线程恢复。必要时细分 GRDB 读取、结果解码、字体构建/属性文本/TextKit ensureLayout、协调排队/进入 accessor。
+同一次开书的事件使用同一单调时钟与 attempt ID，覆盖 tap、fileReadable、routeRequested、push 完成、lease/worker、hash、reuseReady、snapshotRequested/Completed、windowPublished、layout 和 bodyDisplayOpportunity。首次 snapshot 区间包含 frame，后续 refresh 有单独的 frameRequested。`actorOpeningBegin`、`actorProjectionReady`、`actorFrameBegin/End`、`mainActorOpeningResumed` 分别标记入队、投影、窗口执行和主线程恢复。
 
 采样步骤、对照组和证据解读见[阅读与性能验证](../../../.agents/skills/moonread-verification/references/reading-performance.md)。
 

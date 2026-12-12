@@ -14,7 +14,7 @@ public struct AIQuickTaskRequest: Identifiable {
     public var id: String { "\(family)-\(origin.hashValue)" }
     public var title: LocalizedStringKey {
         switch family {
-        case .metadata: "完善资料"
+        case .metadata: "完善小说信息"
         case .cover: "封面"
         case .organization: "整理"
         case .statistics: "分析阅读"

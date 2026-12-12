@@ -2,7 +2,6 @@ import GRDB
 import MoonreadCoreBindings
 import MoonreadDataTypes
 import Observation
-import SwiftData
 import SwiftUI
 import UIKit
 import XCTest
@@ -306,7 +305,7 @@ extension BookInfo {
     var fixtureSHA256: String { readingKey.formalSHA256! }
 }
 
-func requireStoreProjection(_ projection: UserDataStore.StoreProjection?) throws -> UserDataStore.StoreProjection {
+func requireStoreProjection(_ projection: LegacySyncStoreFixture.StoreProjection?) throws -> LegacySyncStoreFixture.StoreProjection {
     try XCTUnwrap(projection)
 }
 

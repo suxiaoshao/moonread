@@ -190,10 +190,7 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
         if !books.isEmpty || !folders.isEmpty || (aiAvailable && !conversations.isEmpty), let error {
             rows.append(
                 .init("retry") {
-                    VStack(alignment: .leading, spacing: LayoutTokens.compact) {
-                        Label(error, systemImage: "exclamationmark.circle").foregroundStyle(Color(uiColor: theme.destructive))
-                        Button("重试") { retry += 1 }.accessibilityIdentifier("searchRetry")
-                    }.font(.subheadline)
+                    RetryErrorRow(Text(error), retryIdentifier: "searchRetry") { retry += 1 }
                 })
         }
         if booksOnly, books.isEmpty, folders.isEmpty, conversations.isEmpty, error != nil || completedKey == key {
@@ -203,17 +200,24 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
                         if let error {
                             Label("搜索暂时失败", systemImage: "exclamationmark.magnifyingglass").font(.headline)
                             Text(error).foregroundStyle(Color(uiColor: theme.destructive))
-                            Button("重试") { retry += 1 }.accessibilityIdentifier("searchRetry")
+                            RetryIconButton(prominent: true) { retry += 1 }.accessibilityIdentifier("searchRetry")
                         } else {
                             Label("没有匹配的小说或项目", systemImage: "magnifyingglass").font(.headline)
                             (virtualShelf ? Text("试试编辑筛选条件。") : Text("试试其他文字，或编辑筛选条件。"))
                                 .foregroundStyle(Color(uiColor: theme.secondary))
-                            Button("编辑筛选") { openEditor() }
+                            Button(action: openEditor) { Text("编辑筛选").fontWeight(.semibold).frame(maxWidth: .infinity) }
+                                .buttonStyle(ThemedProminentButtonStyle())
                             if search.configuration.booksOnly {
-                                Button("清除筛选与排序（保留文字）") { search.configuration = BookSearchConfiguration() }
+                                Button {
+                                    search.configuration = BookSearchConfiguration()
+                                } label: {
+                                    Text("重置筛选与排序").fontWeight(.semibold)
+                                        .foregroundStyle(Color(uiColor: theme.accent)).frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(ThemedSecondaryButtonStyle())
                             }
                         }
-                    }.buttonStyle(.borderless).padding(.vertical, LayoutTokens.compact)
+                    }.padding(.vertical, LayoutTokens.compact)
                 })
         }
         return rows
@@ -291,9 +295,9 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
             if booksOnly {
                 heading = countHeader
             } else if groupCount > 1 {
-                heading = sectionHeading("书籍", count: books.count)
+                heading = sectionHeading("小说", count: books.count)
             } else {
-                heading = authors.isEmpty ? nil : .title(String(localized: "书籍"))
+                heading = authors.isEmpty ? nil : .title(String(localized: "小说"))
             }
             sections.append(.init(id: .searchBooks, content: .files(books, .results), header: heading))
         }
@@ -367,7 +371,7 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
                         } description: {
                             Text(error).foregroundStyle(Color(uiColor: theme.secondary))
                         } actions: {
-                            Button("重试") { retry += 1 }.buttonStyle(ThemedProminentButtonStyle()).accessibilityIdentifier("searchRetry")
+                            RetryIconButton(prominent: true) { retry += 1 }.accessibilityIdentifier("searchRetry")
                         }
                     } else if completedKey == key {
                         ContentUnavailableView {

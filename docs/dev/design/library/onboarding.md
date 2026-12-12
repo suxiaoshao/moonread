@@ -46,7 +46,7 @@
 3. 页面以“目录确实为空 + 无目录错误 + 发现状态为 ready/notRequired”显示“还没有小说”。发现中的空根显示已有轻量加载反馈；失败、账户变化、`query.start()` 失败或等待过久显示“暂未完成发现/重试”一类中性状态，并保留导入和指南入口，不把超时当作云端为空。账户/根变化重置代次，忽略旧任务结果。后续增量更新静默应用，不把已经显示的非空目录反复切回加载页。
 4. Apple 的首次 gathering 完成只表示**当前元数据索引的首轮匹配结果已收集**，之后仍有 live updates；它不能证明服务器上永远没有其他文件。实现和文案应承诺“不在已知发现过程未完成时先显示空”，不承诺一次回调证明云端全量同步结束。[Apple：NSMetadataQuery 两阶段](https://developer.apple.com/documentation/foundation/nsmetadataquery)、[iCloud 文档发现示例](https://developer.apple.com/documentation/uikit/synchronizing-documents-in-the-icloud-environment)
 
-涉及 [ShelfSourceCoordinator](../../../../ios/Moonread/Library/Sources/ShelfSourceCoordinator.swift)、`Library/Sources/CloudLibrary.swift`、`Library/Sources/LibraryService.swift`、`Library/LibraryModel/LibraryModel.swift`、`Library/Browsing/LibraryView.swift`，以及 `Settings/Cloud/CloudStore.swift` / `App/MoonreadApp.swift` 的启动与账户变化接线。全局启动遮罩继续只等本地首屏，不延长到云发现完成。
+涉及 [ShelfSourceCoordinator](../../../../ios/Moonread/Library/Sources/ShelfSourceCoordinator.swift)、`Library/Sources/CloudLibrary.swift`、[本地根与欢迎书](../../../../ios/Moonread/Library/Sources/ShelfSourceCoordinator+Roots.swift)、`Library/LibraryModel/LibraryModel.swift`、`Library/Browsing/LibraryView.swift`，以及 `Settings/Cloud/CloudStore.swift` / `App/MoonreadApp.swift` 的启动与账户变化接线。全局启动遮罩继续只等本地首屏，不延长到云发现完成。
 
 模拟器使用依赖注入验证，引导相关试验见[书架与阅读面板](../../../../.agents/skills/moonread-verification/references/system-ai-ui.md#书架与阅读面板)。`--ui-testing` 关闭真实云能力。
 

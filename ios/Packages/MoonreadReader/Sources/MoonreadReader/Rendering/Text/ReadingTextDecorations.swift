@@ -125,7 +125,7 @@ final class ReadingLayoutManager: NSLayoutManager {
 
 }
 
-/// One stationary background across header, body and spread; never a page child.
+/// Draws the shared paper canvas, including the part carried by each curl face.
 final class ReadingPaperView: UIView {
     private var paper: PreparedReadingPaper?
     private var backdrops: [CALayer] = []
@@ -177,9 +177,7 @@ extension ReadingController {
     func decorateVisibleText() {
         if let text = scrollText { decorate(text, base: window?.start ?? 0) }
         for controller in pageController?.children ?? [] {
-            let leaves = (controller as? ReadingPageGroupController)?.leaves ?? (controller as? PageController).map { [$0] } ?? []
-            controller.viewIfLoaded?.backgroundColor = .clear
-            for page in leaves {
+            for page in pageLeaves(controller) {
                 if let text = page.viewIfLoaded as? UITextView { decorate(text, base: page.page.start) }
             }
         }
@@ -254,7 +252,9 @@ extension ReadingController {
         updatePaperBackdrop()
         readingSurface.backgroundColor = .clear
         pageController?.view.backgroundColor = .clear
-        for controller in pageController?.children ?? [] { controller.viewIfLoaded?.backgroundColor = .clear }
+        for page in pageController?.children ?? [] {
+            (page.viewIfLoaded as? ReadingPaperView)?.update(theme.paperInput())
+        }
         for text in visibleTextViews { paintPaper(on: text) }
         scrollCover?.view.backgroundColor = .clear
     }

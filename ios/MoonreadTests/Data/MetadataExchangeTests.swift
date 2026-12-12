@@ -463,7 +463,7 @@ final class MetadataExchangeTests: ReaderIntegrationFixture {
         let outcome = try XCTUnwrap(result.outcomes.first { $0.id == first.fixtureSHA256 })
         XCTAssertTrue(outcome.saved)
         XCTAssertFalse(outcome.renamed)
-        XCTAssertEqual(outcome.message, String(localized: "资料已保存，文件未改名：原文件已变化", table: "MetadataExchange"))
+        XCTAssertEqual(outcome.message, String(localized: "小说信息已保存，文件未改名：原文件已变化", table: "MetadataExchange"))
         XCTAssertEqual(try? Data(contentsOf: source), replacement)
         XCTAssertFalse(fm.fileExists(atPath: root.appendingPathComponent("Rename Fixture.txt").path))
         let firstDetails = try await service.metadata.details(sha: first.fixtureSHA256)

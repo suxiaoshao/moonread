@@ -11,6 +11,57 @@ import XCTest
 
 @testable import MoonreadAI
 
+@MainActor
+final class AINativeMarkdownRenderingTests: XCTestCase {
+    func testRichReplyRetainsNativeRenderingAndTextSelection() throws {
+        let body = """
+            ### 合成消息
+
+            1. 第一项
+            2. 第二项
+
+            ```swift
+            let count = 2
+            ```
+
+            $$
+            x^2 + y^2 = z^2
+            $$
+
+            """ + String(repeating: "\n可选择的合成正文与组合字符 e\u{301}。\n", count: 36)
+        let cache = AINativeMarkdownCache()
+        let theme = MarkdownTheme()
+        let width: CGFloat = 360
+        let height = cache.height(id: "reply", text: body, streaming: false, theme: theme, width: width)
+        let view = cache.view(id: "reply", text: body, streaming: false, theme: theme)
+        XCTAssertGreaterThan(height, 600)
+        view.frame = CGRect(x: 0, y: 0, width: width, height: height)
+        view.layoutIfNeeded()
+
+        let label = view.textLabelView
+        let rendered = label.attributedText
+        let text = rendered.string as NSString
+        let selection = text.range(of: "可选择的合成正文")
+        guard selection.location != NSNotFound else {
+            return XCTFail("The reply must contain selectable body text")
+        }
+        label.selectionRange = selection
+        XCTAssertEqual(label.selectionRange, selection)
+        let accessibilityLabel = try XCTUnwrap(view.accessibilityLabel)
+        XCTAssertTrue(accessibilityLabel.contains("let count = 2"))
+        XCTAssertTrue(accessibilityLabel.contains("x^2 + y^2 = z^2"))
+
+        view.backgroundColor = .systemBackground
+        let image = UIGraphicsImageRenderer(size: CGSize(width: width, height: min(height, 640))).image { context in
+            view.layer.render(in: context.cgContext)
+        }
+        let attachment = XCTAttachment(image: image)
+        attachment.name = "Synthetic rich Markdown reply"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}
+
 final class AIConversationProjectionConversationTests: ConversationFixture {
     func testCompletedTurnAutomaticallyCollapsesItsProcessAndKeepsTheReply() throws {
         let (conversation, entry) = runningProcessTurn()

@@ -108,7 +108,7 @@ struct AIResultCard: View {
     private var metadataSummary: some View {
         VStack(alignment: .leading, spacing: LayoutTokens.control) {
             HStack {
-                Label("资料建议", systemImage: "sparkles").font(.headline)
+                Label("小说信息建议", systemImage: "sparkles").font(.headline)
                 if let review, case .metadata(let metadata) = review.body {
                     Text("\(ai.proposals.metadataChangeCount(resultID, metadata)) 项更改").font(.caption)
                 }
@@ -223,10 +223,13 @@ struct AIResultCard: View {
                 organization.nodes.filter {
                     $0.included && $0.conflict == nil && ($0.result?.stage == nil || $0.result?.stage == .notMoved)
                 }.map(\.id))
-            Button("执行剩余 \(eligible.count) 项") {
+            Button {
                 confirmedNodes = eligible
                 confirmOrganization = true
+            } label: {
+                Text("执行剩余 \(eligible.count) 项").fontWeight(.semibold).frame(maxWidth: .infinity)
             }
+            .buttonStyle(ThemedProminentButtonStyle()).controlSize(.large)
             .disabled(eligible.isEmpty || saving).accessibilityIdentifier("executeOrganization-\(resultID)")
             .alert(String(localized: "执行剩余 \(confirmedNodes.count) 项"), isPresented: $confirmOrganization) {
                 Button("执行") {

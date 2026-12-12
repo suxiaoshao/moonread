@@ -20,7 +20,7 @@ nix develop --no-update-lock-file -c zola --root docs/site build
 
 ## 首页与截图
 
-首页只讲阅读本身：版面与阅读预览、导入、跨设备续读，其余功能用卡片链到「功能」页（`content/features/`：听书、笔记、书库、统计与备份）。常见问题并入帮助与支持页；顶部导航为功能、帮助、隐私，小说信息格式放在页尾和功能页。
+首页只讲阅读本身：版面与阅读预览、导入、跨设备续读，其余功能用卡片链到「功能」页（`content/features/`：听书、标注与批注、书库、统计与备份）。常见问题并入帮助与支持页；顶部导航为功能、帮助、隐私，小说信息格式放在页尾和功能页。
 截图通过 `data/screenshots.json` 选择手机、Duo 内/外屏、iPad、语言与系统明暗；文件在 `static/images/screenshots/`。
 来源统一查 `build/Release/1.4-screenshots/sources.json` 中 `consumers` 含 `website` 的用途 ID；目录名不代表截图版本，以各项 `origin` 为准。只替换受已合并改动影响的画面，未变画面复用既有真实截图。1.5 已替换的槽位在 `data/screenshots.json` 记录源 ID、版本、SHA 与官方设备外框信息；完整原图嵌入对应 Apple 官方外框，尺寸不同只按比例缩放；原图不改动、不删除。官网和商店共用原图，不从宣传成图反裁，不借其他设备或语言、不反色冒充暗色。
 

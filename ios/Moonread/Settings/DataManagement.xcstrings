@@ -38,7 +38,7 @@
     "保留本机：%@": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Keep Local: %@"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"保留本機：%@"}}}},
     "已相同：%@": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Already Matches: %@"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"已相同：%@"}}}},
     "书签": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Bookmarks"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"書籤"}}}},
-    "批注": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Annotations"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"批註"}}}},
+    "标注与批注" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Highlights & Notes"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"標註與批註"}}}},
     "小说信息": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Book Information"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"小說資訊"}}}},
     "人工目录": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Custom Chapters"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"自訂章節"}}}},
     "阅读时长": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Reading Time"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"閱讀時長"}}}},
@@ -46,12 +46,11 @@
     "封面": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Covers"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"封面"}}}},
     "配色方案": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Color Schemes"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"配色方案"}}}},
     "文件编码": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"File Encoding"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"檔案編碼"}}}},
-    "未在书架": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Not on a Bookshelf"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"未在書架"}}}},
+    "未在书架" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Not on a Shelf"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"未在書架"}}}},
     "未知小说": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Unknown Book"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"未知小說"}}}},
     "导出阅读数据备份": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Export Reading Data Backup"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"匯出閱讀資料備份"}}}},
     "正在生成备份": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Creating Backup"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"正在建立備份"}}}},
     "备份已生成": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Backup Ready"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"備份已建立"}}}},
-    "重新导出": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Export Again"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"重新匯出"}}}},
     "数据管理": {
       "extractionState": "manual",
       "localizations": {
@@ -94,52 +93,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Import Reading Data"
-          }
-        }
-      }
-    },
-    "导出全部": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "导出全部"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "匯出全部"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Export All"
-          }
-        }
-      }
-    },
-    "保存或分享备份": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存或分享备份"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "儲存或分享備份"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save or Share Backup"
           }
         }
       }
@@ -198,29 +151,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Some data needs a newer version. Update the app."
-          }
-        }
-      }
-    },
-    "备份包含全部阅读数据和配色，不包含小说原文、AI 或授权。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "备份包含全部阅读数据和配色，不包含小说原文、AI 或授权。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "備份包含全部閱讀資料和配色，不包含小說原文、AI 或授權。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Backups include all reading data and palettes, but no novels, AI data, or access permissions."
           }
         }
       }
@@ -294,179 +224,6 @@
         }
       }
     },
-    "全选当前结果": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "全选当前结果"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "全選目前結果"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select All Results"
-          }
-        }
-      }
-    },
-    "删除所选阅读数据": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除所选阅读数据"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "刪除所選閱讀資料"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete Selected Reading Data"
-          }
-        }
-      }
-    },
-    "选择阅读数据": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选择阅读数据"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "選取閱讀資料"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select Reading Data"
-          }
-        }
-      }
-    },
-    "阅读数据（%lld 本）": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "阅读数据（%lld 本）"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "閱讀資料（%lld 本）"
-          }
-        },
-        "en": {
-  "variations": {
-    "plural": {
-      "one": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "Reading Data (%lld book)"
-        }
-      },
-      "other": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "Reading Data (%lld books)"
-        }
-      }
-    }
-  }
-}
-      }
-    },
-    "预计可重建缓存：%@": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "预计可重建缓存：%@"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "預計可重建快取：%@"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Estimated rebuildable cache: %@"
-          }
-        }
-      }
-    },
-    "清理可重建缓存": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清理可重建缓存"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清理可重建快取"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clear Rebuildable Cache"
-          }
-        }
-      }
-    },
-    "可重建缓存": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "可重建缓存"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "可重建快取"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rebuildable Cache"
-          }
-        }
-      }
-    },
     "搜索书名、作者或标签": {
       "extractionState": "manual",
       "localizations": {
@@ -486,52 +243,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search title, author, or tags"
-          }
-        }
-      }
-    },
-    "导出全部阅读数据？": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "导出全部阅读数据？"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "匯出全部閱讀資料？"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Export All Reading Data?"
-          }
-        }
-      }
-    },
-    "生成全部备份": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "生成全部备份"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "產生全部備份"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Create Full Backup"
           }
         }
       }
@@ -571,52 +282,6 @@
 }
       }
     },
-    "清理可重建缓存？": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清理可重建缓存？"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清理可重建快取？"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clear Rebuildable Cache?"
-          }
-        }
-      }
-    },
-    "确认清理缓存": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "确认清理缓存"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "確認清理快取"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clear Cache"
-          }
-        }
-      }
-    },
     "暂时无法完成": {
       "extractionState": "manual",
       "localizations": {
@@ -640,48 +305,25 @@
         }
       }
     },
-    "书签 %lld · 批注 %lld": {
+    "书签 %lld · 标注与批注 %lld" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "书签 %lld · 批注 %lld"
+            "value": "书签 %lld · 标注与批注 %lld"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "書籤 %lld · 註記 %lld"
+            "value": "書籤 %lld · 標註與批註 %lld"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bookmarks %lld · Notes %lld"
-          }
-        }
-      }
-    },
-    "自定义封面": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自定义封面"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自訂封面"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Custom Cover"
+            "value": "Bookmarks %lld · Highlights and notes %lld"
           }
         }
       }
@@ -721,48 +363,25 @@
 }
       }
     },
-    "确认清除阅读数据": {
+    "将移除进度、书签、人工目录、小说信息、封面和统计，删除标注与批注，并尝试清理正文缓存。小说文件不变，阅读时长从统计扣除；可能失去离线缓存，无法在 App 内撤销。已有备份仍可恢复。" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认清除阅读数据"
+            "value": "将移除进度、书签、人工目录、小说信息、封面和统计，删除标注与批注，并尝试清理正文缓存。小说文件不变，阅读时长从统计扣除；可能失去离线缓存，无法在 App 内撤销。已有备份仍可恢复。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "確認清除閱讀資料"
+            "value": "將移除進度、書籤、人工目錄、小說資訊、封面和統計，刪除標註與批註，並嘗試清理正文快取。小說檔案不變，閱讀時數從統計扣除；可能失去離線快取，無法在 App 內復原。既有備份仍可恢復。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clear Reading Data"
-          }
-        }
-      }
-    },
-    "将移除进度、书签、批注、人工目录、小说信息、封面和统计，并尝试清理正文缓存。小说文件不变，阅读时长从统计扣除；可能失去离线缓存，无法在 App 内撤销。已有备份仍可恢复。": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "将移除进度、书签、批注、人工目录、小说信息、封面和统计，并尝试清理正文缓存。小说文件不变，阅读时长从统计扣除；可能失去离线缓存，无法在 App 内撤销。已有备份仍可恢复。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "將移除進度、書籤、註記、人工目錄、小說資訊、封面和統計，並嘗試清理正文快取。小說檔案不變，閱讀時數從統計扣除；可能失去離線快取，無法在 App 內復原。既有備份仍可恢復。"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Removes progress, bookmarks, notes, chapter edits, book information, covers, and statistics, then attempts to clear body cache. Novel files stay intact. Reading time is deducted; offline cache may be lost. This cannot be undone in the app. Existing backups can restore data."
+            "value": "Removes progress, bookmarks, chapter edits, book information, covers, and statistics, deletes highlights and notes, and attempts to clear text cache. Book files stay intact. Reading time is deducted; offline cache may be lost. This cannot be undone in the app. Existing backups can restore data."
           }
         }
       }
@@ -813,19 +432,19 @@
         }
       }
     },
-    "确认导入": {
+    "导入": {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认导入"
+            "value": "导入"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "確認匯入"
+            "value": "匯入"
           }
         },
         "en": {
@@ -882,7 +501,7 @@
         }
       }
     },
-    "阅读数据已清除，小说文件未变": {
+    "阅读数据已清除，小说文件未变" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
@@ -900,7 +519,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reading data cleared; novel files unchanged"
+            "value": "Reading data cleared; book files unchanged"
           }
         }
       }
@@ -1663,7 +1282,7 @@
         }
       }
     },
-    "部分小说身份尚未确定，请先完成正文准备后再导出": {
+    "部分小说身份尚未确定，请先完成正文准备后再导出" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
@@ -1681,12 +1300,12 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Some novels do not have a content identity yet. Finish preparing them before exporting."
+            "value": "Some books do not have a content identity yet. Finish preparing them before exporting."
           }
         }
       }
     },
-    "包含 %lld 本小说的阅读数据，其中 %lld 本在书架上": {
+    "包含 %lld 本小说的阅读数据，其中 %lld 本在书架上" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
@@ -1702,33 +1321,33 @@
           }
         },
         "en": {
-  "stringUnit": {
-    "state": "translated",
-    "value": "Reading data for %#@books@; %2$lld on your bookshelf."
-  },
-  "substitutions": {
-    "books": {
-      "argNum": 1,
-      "formatSpecifier": "lld",
-      "variations": {
-        "plural": {
-          "one": {
-            "stringUnit": {
-              "state": "translated",
-              "value": "%arg book"
-            }
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading data for %#@books@; %2$lld on shelves."
           },
-          "other": {
-            "stringUnit": {
-              "state": "translated",
-              "value": "%arg books"
+          "substitutions": {
+            "books": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg book"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg books"
+                    }
+                  }
+                }
+              }
             }
           }
         }
-      }
-    }
-  }
-}
       }
     },
     "本机有 %lld 条更新的记录会保留": {
@@ -1754,30 +1373,30 @@
         }
       }
     },
-    "%lld 处批注有冲突": {
+    "%lld 处批注有冲突" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 处批注有冲突"
+            "value": "%lld 处标注或批注有冲突"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 處註記有衝突"
+            "value": "%lld 處標註或批註有衝突"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Annotation conflicts: %lld."
+            "value": "Conflicting highlights or notes: %lld."
           }
         }
       }
     },
-    "书架上没有这本小说": {
+    "书架上没有这本小说" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
@@ -1795,7 +1414,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This novel isn’t on your bookshelf"
+            "value": "This book isn’t on any shelf"
           }
         }
       }
@@ -2030,7 +1649,7 @@
         }
       }
     },
-    "不在书架上": {
+    "不在书架上" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
@@ -2042,7 +1661,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not on bookshelf"
+            "value": "Not on a Shelf"
           }
         },
         "zh-Hant": {
@@ -2076,7 +1695,7 @@
         }
       }
     },
-    "未关联到书架": {
+    "未关联到书架" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
@@ -2088,7 +1707,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not linked to a bookshelf"
+            "value": "Not linked to a shelf"
           }
         },
         "zh-Hant": {
@@ -2249,29 +1868,6 @@
         }
       }
     },
-    "其他记录": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "其他记录"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Other records"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "其他紀錄"
-          }
-        }
-      }
-    },
     "未关联的阅读数据": {
       "extractionState": "manual",
       "localizations": {
@@ -2364,7 +1960,7 @@
         }
       }
     },
-    "正文尚未准备完成；来源不可用时，请重新连接书架或找到原文件。": {
+    "正文尚未准备完成；来源不可用时，请重新连接书架或找到原文件。" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
@@ -2376,36 +1972,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Text preparation is not complete. If the source is unavailable, reconnect the bookshelf or locate the original file."
+            "value": "Text preparation is not complete. If the source is unavailable, reconnect the shelf or locate the original file."
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "正文尚未準備完成；來源無法使用時，請重新連接書架或找到原始檔案。"
-          }
-        }
-      }
-    },
-    "前往书架管理": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "前往书架管理"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manage bookshelves"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "前往書架管理"
+            "value": "正文尚未準備完成；來源無法使用時，請重新連結書架或找到原始檔案。"
           }
         }
       }
@@ -2456,25 +2029,25 @@
         }
       }
     },
-    "书签与批注": {
+    "书签、标注与批注" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "书签与批注"
+            "value": "书签、标注与批注"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bookmarks and annotations"
+            "value": "Bookmarks, Highlights & Notes"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "書籤與註記"
+            "value": "書籤、標註與批註"
           }
         }
       }
@@ -2525,7 +2098,7 @@
         }
       }
     },
-    "书架来源": {
+    "书架来源" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
@@ -2537,7 +2110,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bookshelf source"
+            "value": "Shelf Source"
           }
         },
         "zh-Hant": {
@@ -2767,7 +2340,7 @@
         }
       }
     },
-    "不在书架上 %lld": {
+    "不在书架上 %lld" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
@@ -2785,7 +2358,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not on Bookshelves %lld"
+            "value": "Not on Any Shelf: %lld"
           }
         }
       }
@@ -3112,7 +2685,7 @@
         }
       }
     },
-    "需要重新连接书架": {
+    "需要重新连接书架" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
@@ -3124,13 +2697,13 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "需要重新連接書架"
+            "value": "需要重新連結書架"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bookshelf Needs Reconnection"
+            "value": "Shelf Needs Reconnection"
           }
         }
       }
@@ -3250,7 +2823,7 @@
         }
       }
     },
-    "只删除这条待关联的阅读进度、统计及其他阅读数据，不删除小说文件，也不删除已经关联的正式记录。": {
+    "只删除这条待关联的阅读进度、统计及其他阅读数据，不删除小说文件，也不删除已经关联的正式记录。" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
@@ -3268,7 +2841,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only these unlinked reading positions, statistics and other reading data will be deleted. Novel files and linked records will remain."
+            "value": "Only these unlinked reading positions, statistics and other reading data will be deleted. Book files and linked records will remain."
           }
         }
       }
@@ -3296,7 +2869,7 @@
         }
       }
     },
-    "重新连接书架": {
+    "重新连接书架" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
@@ -3308,13 +2881,13 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新連接書架"
+            "value": "重新連結書架"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reconnect Bookshelf"
+            "value": "Reconnect Shelf"
           }
         }
       }
@@ -3342,7 +2915,7 @@
         }
       }
     },
-    "原书架「%@」需要重新授权，才能读取原文件。": {
+    "原书架「%@」需要重新授权，才能读取原文件。" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
@@ -3360,7 +2933,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reconnect the original bookshelf “%@” to access the file."
+            "value": "Reconnect the original shelf “%@” to access the file."
           }
         }
       }

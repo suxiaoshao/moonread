@@ -314,76 +314,114 @@ struct DataV2MigrationTests {
         let root = try dataV2MigrationSandbox()
         defer { try? FileManager.default.removeItem(at: root) }
         let layout = DataLayout(applicationSupport: root)
-        let formal = try container(), pending = try container()
+        let generated = root.appending(path: "generated-legacy")
+        let released = root.appending(path: "released-copy")
+        try FileManager.default.createDirectory(at: generated, withIntermediateDirectories: true)
         let key = String(repeating: "a", count: 64), pendingKey = "pending:fixture"
-        let context = ModelContext(formal), draft = ModelContext(pending)
         let bytes = Data([0, 1, 2, 12]), sha = DataIdentity.sha(bytes)
-        let cover = """
-            {"id":"image","sha256":"\(sha)","extension":"jpg","width":1,"height":2}
-            """
-        context.insert(UserCover(id: "image", bytes: bytes))
-        context.insert(
-            UserValue(
-                key: "metadata/\(key)/cover", device: "D",
-                payload: try UserSyncJSON.encode(.init(updated: 17, token: "t", value: cover) as StoredValue)))
-        for (field, value) in [("author", "author"), ("synopsis", "summary"), ("status", "Reading")] {
-            context.insert(UserValue(key: "metadata/\(key)/\(field)", device: "D", payload: try stored(value)))
-        }
-        context.insert(UserValue(key: "metadata/\(key)/tag-old", device: "D", payload: try stored(nil as String?)))
-        context.insert(UserValue(key: "chapter/\(key)/7", device: "D", payload: try stored(nil as String?)))
-        context.insert(UserValue(key: "opened/\(key)", device: "D", payload: try stored(Int64(123))))
-        context.insert(UserValue(key: "source-decoding/\(key)", device: "D", payload: try stored(SourceDecodingValue(decoding: "UTF-8"))))
-        context.insert(UserValue(key: "palette/p1", device: "D", payload: try stored(nil as String?)))
-        context.insert(
-            UserValue(
-                key: "shelf-reference/00000000-0000-0000-0000-000000000001", device: "D",
-                payload: try stored(ShelfReferenceValue(name: "Reference", locationDescription: "file-provider"))))
         let future = #"{"v":7,"updated":1,"token":"t","value":"\"future\""}"#
-        context.insert(UserValue(key: "metadata/\(key)/author", device: "future", payload: future))
         let hint = PositionSourceHint(
             source_kind: .managedLocal, relative_path: "folder/one.txt", file_name: "one.txt",
             byte_size: 42, decoding: "UTF-8")
-        let samePosition = try stored(PositionValue(content_key: key, offset: .max, source_hint: hint))
-        context.insert(UserValue(key: "position/\(key)", device: "D", payload: samePosition))
-        context.insert(UserPosition(contentKey: key, payload: samePosition))
         let conflictKey = String(repeating: "d", count: 64)
         let original = try stored(PositionValue(content_key: conflictKey, offset: 1, source_hint: hint))
         let conflict = try stored(PositionValue(content_key: conflictKey, offset: 2, source_hint: hint))
-        context.insert(UserValue(key: "position/\(conflictKey)", device: "D", payload: original))
-        context.insert(UserPosition(contentKey: conflictKey, payload: conflict))
         let note = AnnotationCandidate(
             id: "note", ancestors: ["not-materialized"], content: .init(start: .max - 1, end: .max, excerpt: "", note: "fixture"),
             created: .max, bookmark: false, relatedMarks: ["remote-mark"])
-        context.insert(
-            AnnotationOperation(id: note.id, contentKey: key, markID: "mark", payload: try UserSyncJSON.encode(note, envelope: true)))
-        let slice = ReadingSlice(
-            id: "shared-fact", sessionId: "session", visitId: "visit", bookId: "old-book-id", startedMs: 12, endedMs: 42,
-            localDay: 20260101, utcOffsetSeconds: 3600, preview: true,
-            exposures: [.init(startUtf8: 9, endUtf8: .max, durationMs: .max)])
-        let payload = try encodeReadingFact(contentKey: pendingKey, title: "Title", device: "Device", slice: slice)
-        context.insert(ReadingFact(id: slice.id, contentKey: key, payload: payload))
-        draft.insert(ReadingFact(id: slice.id, contentKey: pendingKey, payload: payload))
-        context.insert(
-            StatisticsClear(
-                payload: try UserSyncJSON.encode(
-                    ClearValue(
-                        book: key, session: "session", through: 11,
-                        ids: ["not-materialized"]), envelope: true)))
-        let unreadableClear = #"{"v":7,"book":"scope","session":null,"through":1,"ids":[]}"#
-        context.insert(StatisticsClear(payload: unreadableClear))
-        try context.save()
-        try draft.save()
+        do {
+            let schema = LegacyUserSchema.schema
+            func fixtureContext(_ filename: String) throws -> ModelContext {
+                let config = ModelConfiguration(
+                    "UserData", schema: schema, url: generated.appending(path: filename), cloudKitDatabase: .none)
+                let result = ModelContext(try ModelContainer(for: schema, configurations: [config]))
+                result.autosaveEnabled = false
+                return result
+            }
+            let context = try fixtureContext("user-data.store"), draft = try fixtureContext("pending-users.store")
+            let cover = """
+                {"id":"image","sha256":"\(sha)","extension":"jpg","width":1,"height":2}
+                """
+            context.insert(UserCover(id: "image", bytes: bytes))
+            context.insert(
+                UserValue(
+                    key: "metadata/\(key)/cover", device: "D",
+                    payload: try UserSyncJSON.encode(.init(updated: 17, token: "t", value: cover) as StoredValue)))
+            for (field, value) in [("author", "author"), ("synopsis", "summary"), ("status", "Reading")] {
+                context.insert(UserValue(key: "metadata/\(key)/\(field)", device: "D", payload: try stored(value)))
+            }
+            context.insert(UserValue(key: "metadata/\(key)/tag-old", device: "D", payload: try stored(nil as String?)))
+            context.insert(UserValue(key: "chapter/\(key)/7", device: "D", payload: try stored(nil as String?)))
+            context.insert(UserValue(key: "opened/\(key)", device: "D", payload: try stored(Int64(123))))
+            context.insert(
+                UserValue(key: "source-decoding/\(key)", device: "D", payload: try stored(SourceDecodingValue(decoding: "UTF-8"))))
+            context.insert(UserValue(key: "palette/p1", device: "D", payload: try stored(nil as String?)))
+            context.insert(
+                UserValue(
+                    key: "shelf-reference/00000000-0000-0000-0000-000000000001", device: "D",
+                    payload: try stored(ShelfReferenceValue(name: "Reference", locationDescription: "file-provider"))))
+            context.insert(UserValue(key: "metadata/\(key)/author", device: "future", payload: future))
+            let samePosition = try stored(PositionValue(content_key: key, offset: .max, source_hint: hint))
+            context.insert(UserValue(key: "position/\(key)", device: "D", payload: samePosition))
+            context.insert(UserPosition(contentKey: key, payload: samePosition))
+            context.insert(UserValue(key: "position/\(conflictKey)", device: "D", payload: original))
+            context.insert(UserPosition(contentKey: conflictKey, payload: conflict))
+            context.insert(
+                AnnotationOperation(id: note.id, contentKey: key, markID: "mark", payload: try UserSyncJSON.encode(note, envelope: true)))
+            let slice = ReadingSlice(
+                id: "shared-fact", sessionId: "session", visitId: "visit", bookId: "old-book-id", startedMs: 12, endedMs: 42,
+                localDay: 20260101, utcOffsetSeconds: 3600, preview: true,
+                exposures: [.init(startUtf8: 9, endUtf8: .max, durationMs: .max)])
+            let payload = try encodeReadingFact(contentKey: pendingKey, title: "Title", device: "Device", slice: slice)
+            context.insert(ReadingFact(id: slice.id, contentKey: key, payload: payload))
+            draft.insert(ReadingFact(id: slice.id, contentKey: pendingKey, payload: payload))
+            context.insert(
+                StatisticsClear(
+                    payload: try UserSyncJSON.encode(
+                        ClearValue(
+                            book: key, session: "session", through: 11,
+                            ids: ["not-materialized"]), envelope: true)))
+            let unreadableClear = #"{"v":7,"book":"scope","session":null,"through":1,"ids":[]}"#
+            context.insert(StatisticsClear(payload: unreadableClear))
+            try context.save()
+            try draft.save()
+        }
+        try FileManager.default.copyItem(at: generated, to: released)
+        let files = ["user-data.store", "pending-users.store"].map { released.appending(path: $0) }
+        let before = try files.map { try Data(contentsOf: $0) }
 
         let owner = try DataSession(layout: layout)
         let (lease, _) = try await owner.activate(.signedOut)
-        var source = LegacyUserSnapshot(scope: nil, formal: formal, pending: pending)
+        var device = LegacyUserSnapshot.DeviceState()
+        device.resume[key] = .init(offset: .max, lastLocalWriteToken: nil)
+        let source = try LegacyUserSnapshot.open(directory: released, scope: .local, deviceState: device)
+        let formal = try #require(source.formal)
+        let pending = try #require(source.pending)
+        // Compare the actual released payload, not a fresh JSON encoding
+        // whose key order can differ when replaying this store on another OS.
+        let rawConflict = try #require(formal.makeReader().positions(0, 16).first { $0.contentKey == conflictKey }).payload
+        let oldPosition = try PositionCandidate(UserSyncJSON.storedValue(rawConflict, key: "position/" + conflictKey))
+        #expect(oldPosition.value.offset == 2)
+        let unconfirmed = LegacyUserSnapshot(scope: nil, formalSource: source.formal, pendingSource: source.pending)
         await #expect(throws: DataV2Error.incompatibleSource("unconfirmed legacy user ownership")) {
-            try await owner.importLegacyUsers(source, token: lease)
+            try await owner.importLegacyUsers(unconfirmed, token: lease)
         }
-        source.scope = .local
-        source.deviceState.resume[key] = .init(offset: .max, lastLocalWriteToken: nil)
+        enum UnavailablePage: Error { case pendingFacts }
+        var interrupted = source
+        interrupted.pending = LegacyUserStore(count: pending.count) {
+            let read = pending.makeReader()
+            return .init(
+                covers: read.covers, values: read.values, positions: read.positions, annotations: read.annotations,
+                facts: { _, _ in throw UnavailablePage.pendingFacts }, clears: read.clears)
+        }
         let events = Mutex([LegacyImportProgress]())
         try owner.prepareIndex(root.appending(path: "unused-reader.sqlite3"), token: lease)
+        #expect(throws: UnavailablePage.pendingFacts) {
+            try owner.prepareUsers(lease) { interrupted }
+        }
+        #expect(throws: DataV2Error.migrationNotVerified) {
+            try owner.readUsers(lease) { _ in }
+        }
         try owner.prepareUsers(lease, progress: { event in events.withLock { $0.append(event) } }) { source }
         let reported = events.withLock { $0 }
         let expected = try #require(
@@ -430,7 +468,7 @@ struct DataV2MigrationTests {
                     sql: """
                         SELECT raw_bytes FROM usr.quarantined_record
                         WHERE source_type='UserPosition' AND book_key=? AND reason='stable-id-conflict'
-                        """, arguments: [conflictKey]) == Data(conflict.utf8))
+                        """, arguments: [conflictKey]) == Data(rawConflict.utf8))
             try #expect(
                 String.fetchOne(db, sql: "SELECT offset FROM usr.local_resume WHERE last_local_write_token IS NULL")
                     == "18446744073709551615")
@@ -449,7 +487,21 @@ struct DataV2MigrationTests {
             try #expect(
                 Data.fetchOne(db, sql: "SELECT raw_bytes FROM usr.quarantined_record WHERE source_type='UserValue'") == Data(future.utf8))
         }
-        try await owner.close()
+        #expect(try files.map { try Data(contentsOf: $0) } == before)
+        try owner.close()
+        let reopened = try DataSession(layout: layout)
+        defer { try? reopened.close() }
+        let reopenedLease = try reopened.activate(.signedOut).0
+        try reopened.prepareIndex(root.appending(path: "unused-reader.sqlite3"), token: reopenedLease)
+        try reopened.prepareUsers(reopenedLease) {
+            Issue.record("Reopen must not import the old source again")
+            return nil
+        }
+        try reopened.readUsers(reopenedLease) { db in
+            try #expect(Int.fetchOne(db, sql: "SELECT count(*) FROM usr.legacy_import_state") == 12)
+            try #expect(String.fetchOne(db, sql: "SELECT candidate_id FROM usr.annotation_current_head") == note.id)
+            try #expect(Int.fetchOne(db, sql: "SELECT count(*) FROM usr.reading_fact") == 2)
+        }
     }
 
     private func missingCover(_ id: String) -> UserCover {

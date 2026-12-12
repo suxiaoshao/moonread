@@ -69,8 +69,8 @@ public struct ReaderFontPicker: View {
                         }
                 }
             }
-            .alert("字体", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-                Button("好", role: .cancel) { message = nil }
+            .alert("暂时无法完成", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+                Button("知道了", role: .cancel) { message = nil }
             } message: {
                 Text(verbatim: message ?? "")
             }
@@ -218,7 +218,7 @@ public struct ReaderFontPicker: View {
             resource.faces.count == 1
             ? String(format: String(localized: "将删除“%@”。"), resource.sourceName)
             : String(format: String(localized: "将删除“%@”中的 %lld 个字体。"), resource.sourceName, resource.faces.count)
-        return file + (selection?.resourceSha256 == resource.sha256 ? "\n" + String(localized: "删除后将改用系统字体，阅读位置和笔记保留。") : "")
+        return file + (selection?.resourceSha256 == resource.sha256 ? "\n" + String(localized: "删除后将改用系统字体，阅读位置、标注与批注保留。") : "")
     }
     private func remove(_ resource: ReaderFontResource) {
         let wasSelected = selection?.resourceSha256 == resource.sha256
