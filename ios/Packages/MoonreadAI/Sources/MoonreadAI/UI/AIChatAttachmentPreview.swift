@@ -36,7 +36,7 @@ public struct AIChatAttachmentPreview: View {
                     if let text = attachment.excerpt, !text.isEmpty { Text(text).textSelection(.enabled) }
                     if let note = attachment.note, !note.isEmpty { Text(note).textSelection(.enabled) }
                     if let conflicts = attachment.conflictContents, !conflicts.isEmpty {
-                        Text("批注有冲突").font(.headline)
+                        Text("标注或批注有冲突").font(.headline)
                         ForEach(conflicts) { version in
                             VStack(alignment: .leading) {
                                 if let value = version.content {

@@ -355,6 +355,6 @@ final class LibraryModel {
     /// (a reading context) once the file is ready and the host still shows the result.
     func shelfTitle(_ id: String) -> String {
         if let shelf = shelves.first(where: { $0.id == id }) { return LibraryQueryRules.filterShelfName(shelf) }
-        return id == "builtin" ? String(localized: "我的书架") : String(localized: "书架")
+        return id == "builtin" ? String(localized: "我的书架") : String(localized: "shelf.label")
     }
 }

@@ -117,7 +117,7 @@ public struct SettingsIntroduction: View {
         case 1:
             if hasCloudAccount {
                 Text("你的书保存在 iCloud 云盘的“月读”文件夹，在你的设备间同步。")
-                Toggle("同步阅读进度、书签和批注", isOn: $syncReadingData)
+                Toggle("同步阅读进度、书签、标注与批注", isOn: $syncReadingData)
                     .accessibilityIdentifier("introductionReadingSync")
             } else {
                 Text("书保存在本机。登录 iCloud 后会自动同步书架，并可在设置中开启阅读数据同步。")
@@ -131,8 +131,7 @@ public struct SettingsIntroduction: View {
                 .accessibilityIdentifier("introductionReadingExplanation")
             if !canFinishWithLibrary {
                 if directory.discovery == .unavailable || error != nil {
-                    Text("暂未完成书架发现，可先导入小说或重试。").foregroundStyle(Color(uiColor: theme.secondary))
-                    Button("重试") { host.retryDiscovery() }
+                    RetryErrorRow(Text("暂未完成书架发现，可先导入小说或重试。"), muted: true) { host.retryDiscovery() }
                 }
                 #if DEBUG
                     if launchEnvironment.has(.onboardingCloud),

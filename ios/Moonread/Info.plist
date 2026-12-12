@@ -20,7 +20,7 @@
     <key>BGTaskSchedulerPermittedIdentifiers</key><array><string>dev.moonread.Moonread.full-index.processing</string><string>dev.moonread.Moonread.full-index.continued.*</string><string>$(PRODUCT_BUNDLE_IDENTIFIER).metadata-import.continued.*</string><string>$(PRODUCT_BUNDLE_IDENTIFIER).metadata-export.continued.*</string><string>$(PRODUCT_BUNDLE_IDENTIFIER).reading-backup.continued.*</string><string>$(PRODUCT_BUNDLE_IDENTIFIER).reading-backup-import.continued.*</string><string>$(PRODUCT_BUNDLE_IDENTIFIER).reading-delete.continued.*</string></array>
     <key>CFBundleDocumentTypes</key>
     <array><dict>
-        <key>CFBundleTypeName</key><string>TXT Novel</string>
+        <key>CFBundleTypeName</key><string>TXT Book</string>
         <key>CFBundleTypeRole</key><string>Viewer</string>
         <key>LSHandlerRank</key><string>Alternate</string>
         <key>LSItemContentTypes</key><array><string>public.plain-text</string></array>

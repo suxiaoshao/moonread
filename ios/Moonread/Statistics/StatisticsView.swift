@@ -91,7 +91,7 @@ struct StatisticsView: View {
             .readerToolPresentation()
         }
         .alert("下载小说后才能编辑信息", isPresented: $information.confirmDownload) {
-            Button("下载并准备") { if let target { information.prepareEditing(target.informationTarget) } }
+            Button("下载") { if let target { information.prepareEditing(target.informationTarget) } }
             Button("取消", role: .cancel) {}
         }
         .overlay {
@@ -100,6 +100,8 @@ struct StatisticsView: View {
                     ProgressView(value: information.progress)
                     Text(information.downloading ? "正在下载小说" : "正在准备正文")
                     Button("取消") { information.cancelPreparation() }
+                        .fontWeight(.semibold).buttonStyle(ThemedSecondaryButtonStyle())
+                        .foregroundStyle(Color(uiColor: theme.accent))
                 }.padding(24).frame(maxWidth: 270).background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 18))
             }
         }
@@ -154,11 +156,11 @@ struct StatisticsView: View {
                 if ai.availability.isAvailable {
                     ForEach([AIQuickTaskRequest.Family.metadata, .cover], id: \.self) { family in
                         if let request = bookRequest(family) {
-                            Button(family == .metadata ? "完善资料" : "封面…", systemImage: family == .metadata ? "sparkles" : "photo") {
+                            Button(family == .metadata ? "完善小说信息" : "封面…", systemImage: family == .metadata ? "sparkles" : "photo") {
                                 aiRequest = request
                             }
                             if let runtime = ai.runtime, let task = request.task(runtime) {
-                                Button(family == .metadata ? "移除资料任务" : "移除封面任务", systemImage: "trash", role: .destructive) {
+                                Button(family == .metadata ? "移除小说信息任务" : "移除封面任务", systemImage: "trash", role: .destructive) {
                                     removingTask = task
                                 }.disabled(task.deleting)
                             }
@@ -223,7 +225,7 @@ struct StatisticsView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text("文件信息").font(.headline)
                 VStack(spacing: 12) {
-                    detailFact("书架", value: entry.shelfName)
+                    detailFact("shelf.label", value: entry.shelfName)
                     detailFact("路径", value: entry.relativePath)
                     detailFact("文件大小", value: ByteCountFormatter.string(fromByteCount: Int64(entry.size), countStyle: .file))
                     if let count = information.details?.wordCount, count > 0 {

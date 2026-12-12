@@ -38,7 +38,11 @@ struct ReaderTitlePage: View {
                         if !information.metadata.synopsis.isEmpty { Text(verbatim: information.metadata.synopsis).lineLimit(2) }
                     }
                     if let showDetails {
-                        Button("小说详情", action: showDetails).frame(minHeight: 44).accessibilityIdentifier("coverBookDetails")
+                        Button(action: showDetails) {
+                            Label("小说详情", systemImage: "info.circle")
+                                .foregroundStyle(Color(uiColor: theme.accent))
+                                .frame(minHeight: 44).contentShape(Rectangle())
+                        }.buttonStyle(.plain).accessibilityIdentifier("coverBookDetails")
                     }
                 }.font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary))
                     .multilineTextAlignment(.center).padding(.horizontal, 32).frame(height: 148, alignment: .top).padding(.top, 20)

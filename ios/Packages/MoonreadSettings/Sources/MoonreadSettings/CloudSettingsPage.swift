@@ -58,7 +58,7 @@ public struct CloudSettingsPage<Route: Hashable>: View {
                 }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 22))
                 HStack(spacing: 8) {
-                    Text("同步阅读进度、批注、统计等数据，不包括小说文件。")
+                    Text("同步阅读进度、标注与批注、统计等数据，不包括小说文件。")
                     Button {
                         showingSyncInfo = true
                     } label: {
@@ -71,7 +71,7 @@ public struct CloudSettingsPage<Route: Hashable>: View {
                     Label("我的书架文件", systemImage: "folder").font(.headline)
                     if let path = conflictPath {
                         HStack(alignment: .top, spacing: 12) {
-                            Image(systemName: "exclamationmark.triangle").foregroundStyle(Color(uiColor: theme.accent))
+                            Image(systemName: "exclamationmark.triangle").foregroundStyle(Color(uiColor: theme.warning))
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("有一个同名文件需要处理").font(.headline)
                                 Text(verbatim: path).textSelection(.enabled)
@@ -104,13 +104,13 @@ public struct CloudSettingsPage<Route: Hashable>: View {
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("阅读进度、书签、批注、小说信息、配色方案、手选编码和阅读统计会通过 iCloud 同步。")
+                        Text("阅读进度、书签、标注与批注、小说信息、配色方案、手选编码和阅读统计会通过 iCloud 同步。")
                         Text("显示与阅读偏好留在本机。")
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
                 }
                 .themedPage().navigationTitle("同步说明").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("完成") { showingSyncInfo = false } }
+                    ToolbarItem(placement: .confirmationAction) { SystemToolbarButton("关闭", role: .close) { showingSyncInfo = false } }
                 }
             }
             .themeScope(theme)
@@ -160,7 +160,7 @@ private struct CloudSyncStatusRow: View {
         case .checking: line(Text("正在处理"), spinning: true)
         case .confirmAccount:
             line(Text("需要确认同步账户"), symbol: "icloud") {
-                Button("确认同步到此账户", action: confirm)
+                Button("核对同步账户", action: confirm)
                     .buttonStyle(ThemedProminentButtonStyle()).disabled(busy)
                     .accessibilityIdentifier("confirmCloudAccount")
             }

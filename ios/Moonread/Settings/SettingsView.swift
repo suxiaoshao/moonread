@@ -154,7 +154,7 @@ private struct SettingsDetail: View {
             Section {
                 NavigationLink(value: SettingsTask.metadataCleanup) {
                     SettingsEntry(
-                        title: .init("清理小说资料", table: "DeveloperTools"),
+                        title: .init("清理小说信息", table: "DeveloperTools"),
                         symbol: "wrench.and.screwdriver",
                         summary: String(localized: "导入测试", table: "DeveloperTools"),
                         selected: sizeClass == .regular && selectedTask == .metadataCleanup)

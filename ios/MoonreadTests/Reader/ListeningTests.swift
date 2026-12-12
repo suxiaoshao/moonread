@@ -195,6 +195,53 @@ import XCTest
         XCTAssertEqual(afterExit, spoken)
     }
 
+    func testListeningJumpHandoffReturnsPausedOrAdoptsAndStarts() async throws {
+        let (root, service, _, _, book, _, suite) = try singleBookFixture()
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+        }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set("synthetic", forKey: "Moonread.listening.voice")
+        let audio = FakeListeningAudio()
+        let reader = ReaderSession(
+            service: service,
+            makeListening: { owner in owner.makeListeningSession(defaults: defaults, voiceAvailable: { _ in true }, audio: { audio }) })
+        await reader.open(.book(book.id))
+        await awaitState { reader.window != nil }
+        reader.coverVisibilityChanged(false)
+        let tool = reader.toolsSession
+        tool.send(.openListening)
+        tool.send(.timer(15))
+        tool.send(.startListening())
+        await awaitState { !audio.items.isEmpty }
+        let player = try XCTUnwrap(reader.activeListening)
+        audio.event?(.began(try XCTUnwrap(audio.items.first).id))
+        let spoken = try XCTUnwrap(player.safeOffset)
+        let deadline = try XCTUnwrap(player.timerDeadline)
+        let target = UInt64("第一章 合成甲\n春风吹过合成的书页。\n".utf8.count)
+
+        reader.browse(to: target)
+        await awaitState { tool.render.compact == .browse }
+        XCTAssertEqual(player.phase, .paused)
+        XCTAssertEqual(player.safeOffset, spoken)
+        tool.send(.returnToPreview)
+        await awaitState { tool.render.compact == .listening && reader.browseOrigin == nil }
+        XCTAssertEqual(reader.anchor, spoken)
+        XCTAssertEqual(player.phase, .paused)
+
+        reader.browse(to: target)
+        await awaitState { tool.render.compact == .browse }
+        tool.send(.continueHere)
+        await awaitState { tool.render.compact == .listening && player.running }
+        XCTAssertNil(reader.browseOrigin)
+        XCTAssertEqual(player.safeOffset, target)
+        XCTAssertEqual(player.timerDeadline, deadline)
+        let adopted = try await service.reader.snapshot(book.id).book.positionUtf8
+        XCTAssertEqual(adopted, target)
+        await reader.leave().value
+    }
+
     func testContinueReadingAfterListeningBrowseSavesManualPositionAcrossReopen() async throws {
         let (root, service, _, _, book, _, suite) = try singleBookFixture()
         defer {

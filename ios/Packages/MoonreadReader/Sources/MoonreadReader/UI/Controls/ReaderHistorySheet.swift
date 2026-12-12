@@ -155,6 +155,8 @@ enum ReadingHistoryExcerpt {
 }
 
 extension ReadingHistory {
+    var canShowList: Bool { entries.count > 1 }
+
     func isSelected(_ id: String) -> Bool {
         entries.indices.contains(Int(cursor)) && entries[Int(cursor)].id == id
     }

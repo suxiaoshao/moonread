@@ -320,7 +320,7 @@ struct ShelfRecoverySummary: View {
     var body: some View {
         if !model.shelfRecovery.references.isEmpty {
             HStack(alignment: .center, spacing: 12) {
-                Image(systemName: "exclamationmark.triangle").foregroundStyle(Color(uiColor: theme.accent))
+                Image(systemName: "exclamationmark.triangle").foregroundStyle(Color(uiColor: theme.warning))
                 VStack(alignment: .leading, spacing: 4) {
                     Text("有 \(model.shelfRecovery.references.count) 个书架需要重新连接")
                         .accessibilityIdentifier("shelfRecoverySummary")

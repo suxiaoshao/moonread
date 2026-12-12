@@ -2,7 +2,7 @@
 
 Two routes are equally supported: edit an existing manifest, or generate metadata directly from local TXT. A Moonread export is not required. This directory is a downloadable documentation example, not a replacement App implementation or an installed agent tool.
 
-Download **Cargo.toml and identity.rs** to the same directory. Use Rust edition 2024; the verified local toolchain was Rust 1.99.0. Run `cargo run --release -- /path/to/book.txt auto`. stdout is a 64-character lowercase SHA; stderr reports the selected encoding. For a manually chosen Moonread encoding, replace `auto` with the same label. First build fetches dependencies; the program itself only reads a local file. It holds the whole file in memory.
+Download **Cargo.toml and identity.rs** to the same directory. Use Rust edition 2024; the verified local toolchain was Rust 1.100.1. Run `cargo run --release -- /path/to/book.txt auto`. stdout is a 64-character lowercase SHA; stderr reports the selected encoding. For a manually chosen Moonread encoding, replace `auto` with the same label. First build fetches dependencies; the program itself only reads a local file. It holds the whole file in memory.
 
 ## Create an import file without exporting
 
@@ -29,7 +29,7 @@ For direct TXT generation, omit `reference` entirely if unneeded. If you include
    - First use `Encoding::for_bom`, recognizing UTF-8, UTF-16LE and UTF-16BE BOMs. There is no separate UTF-32 or BOMless UTF-16 heuristic; specify the encoding for BOMless UTF-16.
    - Without a BOM, validate the sample using a UTF-8 decoder's `decode_to_utf8_without_replacement`, with `last=complete`. Choose UTF-8 if it is not malformed and contains **no ESC (0x1B)**. A capped sample may end within a multibyte character; actual EOF is checked strictly.
    - Otherwise use pinned **chardetng 1.0.0**: `EncodingDetector::new(Iso2022JpDetection::Allow)`, `feed(sample, complete)`, then `guess(None, Utf8Detection::Deny)`. No language/TLD hint. Replace a GBK guess with GB18030; keep other guesses.
-2. **Decode the whole file from the beginning.** Use **encoding_rs 0.8.42**, `new_decoder_with_bom_removal()` and repeated `decode_to_utf8`, finishing with `last=true` at EOF. Remove only one initial BOM matching the selected encoding; do not switch encodings. Malformed sequences, unpaired surrogates and truncated tails use that decoder's U+FFFD replacement rules, not ignored bytes or a presumed one-replacement-per-byte policy. Never redetect/retry after a later decoding error.
+2. **Decode the whole file from the beginning.** Use **encoding_rs 0.8.44**, `new_decoder_with_bom_removal()` and repeated `decode_to_utf8`, finishing with `last=true` at EOF. Remove only one initial BOM matching the selected encoding; do not switch encodings. Malformed sequences, unpaired surrogates and truncated tails use that decoder's U+FFFD replacement rules, not ignored bytes or a presumed one-replacement-per-byte policy. Never redetect/retry after a later decoding error.
 3. **Normalize.** CRLF → LF, then remaining CR → LF. Preserve everything else: no trimming, added/removed final newline, NFC/NFKC, removal of an internal or second BOM, spaces, tabs, controls or zero-width characters. Display rules such as smart indentation do not apply. CRLF across decoder chunks is still one LF.
 4. **Hash.** Encode this string as UTF-8 without adding a BOM, then compute SHA-256. Production hashes incrementally; chunk boundaries, word counts and pagination are not part of identity.
 
@@ -39,7 +39,7 @@ Reader admission also matters: reject raw prefixes PNG (`89 50 4e 47 0d 0a 1a 0a
 
 ### Runnable reference implementation
 
-**Prerequisites and working directory:** external users need an installed Rust/Cargo toolchain supporting edition 2024 and the pinned dependencies (verified with Rust 1.99.0), plus the platform's native linker/build tools. No Moonread checkout, Xcode project, Nix or `nix develop` is required. Download `Cargo.toml` and `identity.rs` into a new empty directory, open a terminal **in that directory**, and run the command below with an absolute TXT path. Cargo compiles the downloaded reference, not the App; the first build needs access to the dependency registry. If Rust/Cargo is unavailable, arrange a toolchain rather than silently substituting a Python detector.
+**Prerequisites and working directory:** external users need an installed Rust/Cargo toolchain supporting edition 2024 and the pinned dependencies (verified with Rust 1.100.1), plus the platform's native linker/build tools. No Moonread checkout, Xcode project, Nix or `nix develop` is required. Download `Cargo.toml` and `identity.rs` into a new empty directory, open a terminal **in that directory**, and run the command below with an absolute TXT path. Cargo compiles the downloaded reference, not the App; the first build needs access to the dependency registry. If Rust/Cargo is unavailable, arrange a toolchain rather than silently substituting a Python detector.
 
 For Moonread contributors only: `nix develop` uses the repository's `flake.nix`; run it at the repository root, then use `cargo run --manifest-path /absolute/path/to/reference/Cargo.toml -- /absolute/path/to/book.txt auto`. The reference directory need not be inside the repository. Running plain `nix develop` in the downloaded two-file directory will not work because it has no flake.
 
@@ -61,10 +61,14 @@ let digest = Sha256::digest(normalized.as_bytes());
 let content_sha256 = digest.iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join("");
 ```
 
-The full example includes detection, BOM handling, recovery and admission checks. Dependencies are pinned to chardetng 1.0.0, encoding_rs 0.8.42 and sha2 0.11.1. Python `chardet`, `charset-normalizer` or default `open()` is not an equivalent implementation. Try the [original synthetic TXT](sample.txt) and [directly generated JSON](generated.json): add and index the TXT in Moonread before importing the JSON. Verification results are listed below.
+The full example includes detection, BOM handling, recovery and admission checks. Dependencies are pinned to chardetng 1.0.0, encoding_rs 0.8.44 and sha2 0.11.3. Python `chardet`, `charset-normalizer` or default `open()` is not an equivalent implementation. Try the [original synthetic TXT](sample.txt) and [directly generated JSON](generated.json): add and index the TXT in Moonread before importing the JSON. Verification results are listed below.
 
 For non-UTF-8 input, another detector, mapping/recovery policy or manual encoding can produce a different identity, especially for short files. An unmatched identity reports “Book not found” and is skipped; it never falls back to another book by title or path. Check Moonread's encoding, or use an identity from a Moonread export. Even an externally calculated identity requires a matching current shelf index; metadata import does not download or index the text automatically.
 
+
+## Dependency update verification (2026-12-09)
+
+The published example with encoding_rs 0.8.44 and sha2 0.11.3 agreed with the app's production identity path on all 16 synthetic inputs in the frozen encoding corpus, with automatic detection and with each fixture's explicit encoding. The downloadable TXT also produced the same SHA shown above, and its generated manifest passed the unchanged v1 schema. The earlier comparison below records the versions used for that run.
 
 ## Verification (2026-11-05)
 

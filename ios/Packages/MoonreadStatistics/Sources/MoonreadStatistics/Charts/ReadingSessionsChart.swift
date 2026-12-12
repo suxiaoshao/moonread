@@ -25,9 +25,9 @@ struct ReadingSessionsChart: View {
                 ForEach(spans) { span in
                     BarMark(
                         xStart: .value(String(localized: "开始钟点"), span.startClock), xEnd: .value(String(localized: "结束钟点"), span.endClock),
-                        y: .value(singleBook ? String(localized: "阅读日期") : String(localized: "书籍"), row(span)), height: .ratio(0.45)
+                        y: .value(singleBook ? String(localized: "阅读日期") : String(localized: "小说"), row(span)), height: .ratio(0.45)
                     )
-                    .foregroundStyle(by: .value(String(localized: "书籍"), serializeReadingKey(key: span.key)))
+                    .foregroundStyle(by: .value(String(localized: "小说"), serializeReadingKey(key: span.key)))
                     .accessibilityLabel("\(span.title)，\(StatisticsDates.dateLabel(span.day))，\(span.time)")
                     .accessibilityValue(StatisticsDates.duration(span.milliseconds))
                 }

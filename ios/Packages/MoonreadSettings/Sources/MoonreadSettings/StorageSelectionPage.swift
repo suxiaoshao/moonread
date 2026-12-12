@@ -77,7 +77,7 @@ struct StorageSelectionPage: View {
         let kinds = confirmed.kinds.map { String(localized: $0.title) }.formatted(.list(type: .and))
         var message = [String(localized: "将清理\(kinds)，约 \(size)。", table: "Storage")]
         if !confirmed.bodies.isEmpty {
-            message.append(String(localized: "再次阅读需要原文件。进度、书签、批注和统计会保留。", table: "Storage"))
+            message.append(String(localized: "再次阅读需要原文件。进度、书签、标注与批注、统计会保留。", table: "Storage"))
         }
         if !confirmed.readerTitles.isEmpty {
             let titles = confirmed.readerTitles.formatted(.list(type: .and))

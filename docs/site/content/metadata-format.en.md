@@ -6,7 +6,7 @@ kind = "metadata"
 
 Edit a manifest exported from Moonread, or create one directly from local TXT files. Organize authors, tags, descriptions and covers yourself or with an agent, then review each change in Moonread.
 
-Available in Moonread 1.5. This exchanges book information; use **Reading data backup** to restore positions, bookmarks and notes.
+Available in Moonread 1.5. This exchanges book information; use **Reading data backup** to restore positions, bookmarks, highlights, and notes.
 
 ## What you can do
 
@@ -19,7 +19,7 @@ Available in Moonread 1.5. This exchanges book information; use **Reading data b
 
 ### 1. Start with a manifest or TXT files
 
-**Existing Moonread information:** go to Settings → Data management → Novel information → Export. Choose all shelves or one shelf and select JSONL or JSON. Once the export starts, you can close the sheet and return to Data management to view, share, or save the result. Moonread packages custom covers in `.moonread-metadata`. Edit a copy, preserving existing identities and references. Moonread skips and counts unindexed books. Indexed iCloud books can be exported without downloading the TXT files.
+**Existing Moonread book information:** go to Settings → Data management → Book Information → Export Book Information. Choose all shelves or one shelf and select JSONL or JSON. Once the export starts, you can close the sheet and return to Data management to view, share, or save the result. Moonread packages custom covers in `.moonread-metadata`. Edit a copy, preserving existing identities and references. Moonread skips and counts unindexed books. Indexed iCloud books can be exported without downloading the TXT files.
 
 **No manifest yet:** give a local agent the paths to your TXT files. It can calculate text identities using the public normalization-v1 algorithm below and create JSONL/JSON directly. A Moonread export is not required. `reference` can be omitted or contain known titles, authors and relative paths; do not invent shelf details. Add these TXT files to Moonread and index them before importing metadata, so they can be matched.
 
@@ -48,7 +48,7 @@ Keep identities in existing manifests; calculate new ones from TXT using the alg
 
 ### 3. Import and review
 
-Return to Novel information → Import and choose the edited file. See which books have changes, then open each book to compare before and after. **Nothing is saved until you confirm.**
+Return to Book Information → Import Book Information and choose the edited file. See which books have changes, then open each book to compare before and after. **Nothing is saved until you confirm.**
 
 By default, Moonread fills empty fields and appends tags, keeping existing values when they differ. Replacing tags, clearing information and renaming real files require explicit selection. Rename suggestions are off by default; when the same text has multiple source files, renaming is unavailable.
 

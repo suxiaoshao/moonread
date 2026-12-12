@@ -8,6 +8,14 @@ pub enum ReadingMode {
 
 use serde::{Deserialize, Serialize};
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
+pub enum PageTurnEffect {
+    #[default]
+    Slide,
+    Curl,
+    None,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
 pub enum ReaderFont {
     System,
@@ -54,6 +62,8 @@ pub enum ReadingOrientation {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, uniffi::Record)]
 pub struct ReaderSettings {
     pub mode: ReadingMode,
+    #[serde(default)]
+    pub page_turn_effect: PageTurnEffect,
     pub font_size: f64,
     pub line_spacing: f64,
     #[serde(default = "default_auto_reading_speed")]
@@ -149,6 +159,7 @@ pub fn default_reader_settings() -> ReaderSettings {
     let controls = reader_typography_controls();
     ReaderSettings {
         mode: ReadingMode::Scroll,
+        page_turn_effect: PageTurnEffect::default(),
         font_size: controls.font_size.default_value,
         line_spacing: controls.line_spacing.default_value,
         auto_reading_speed: default_auto_reading_speed(),

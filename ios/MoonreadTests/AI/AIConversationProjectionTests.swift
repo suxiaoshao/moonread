@@ -80,8 +80,8 @@ final class AIConversationProjectionConversationTests: AppConversationFixture {
         XCTAssertTrue(conversation.hasLater)
         XCTAssertFalse(conversation.hasEarlier)
         XCTAssertTrue(conversation.turns.contains { $0.id == "t3" })
-        service.loadLater("long")
-        await wait { conversation.entries.last?.sequence == 106 }
+        await service.loadHistory("long", toward: .later)
+        XCTAssertEqual(conversation.entries.last?.sequence, 106)
         XCTAssertTrue(conversation.hasLater)
         await service.showLatest("long")
         XCTAssertFalse(conversation.hasLater)
@@ -105,8 +105,8 @@ final class AIConversationProjectionConversationTests: AppConversationFixture {
         let value = try XCTUnwrap(service.conversation(session.id))
         XCTAssertEqual(value.entries.count, 50)
         XCTAssertEqual(value.entries.first?.sequence, 1)
-        service.loadEarlier(value.id)
-        await wait { value.entries.count == 51 }
+        await service.loadHistory(value.id, toward: .earlier)
+        XCTAssertEqual(value.entries.count, 51)
         XCTAssertFalse(value.hasEarlier)
         XCTAssertEqual(Set(value.entries.map(\.id)).count, 51)
         service.updateDraft(value.id, text: "New message")

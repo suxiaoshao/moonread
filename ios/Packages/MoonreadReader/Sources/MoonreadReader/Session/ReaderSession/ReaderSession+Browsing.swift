@@ -160,17 +160,19 @@ extension ReaderSession {
         if !isLeaving, revision == navigationGeneration, !navigating, anchor == original { finishBrowse() }
     }
 
-    func continueReading() async {
-        guard !isLeaving, !navigating, let id = readingID else { return }
+    @discardableResult func continueReading() async -> Bool {
+        guard !isLeaving, !navigating, let id = readingID else { return false }
         let position = showingCover ? nil : anchor
         let request = beginNavigation(.positionAdoption)
         defer { finishNavigation(request) }
         do {
-            guard try await adoptReadingPosition(position, bookID: id, request: request) else { return }
+            guard try await adoptReadingPosition(position, bookID: id, request: request) else { return false }
             if let position { expireSyncedContinuation(at: position) }
             finishBrowse()
             navigation = nil
+            return true
         } catch { if currentNavigation(request) { self.error = ReaderMessages.error(error) } }
+        return false
     }
 
 }

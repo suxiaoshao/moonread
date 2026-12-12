@@ -12,10 +12,18 @@ fn settings_codec_preserves_device_preferences_and_validates_ranges() {
     );
     value.keep_awake = true;
     value.font = ReaderFont::Serif;
-    assert_eq!(
-        decode_reader_settings(encode_reader_settings(value.clone()).unwrap()).unwrap(),
-        value
-    );
+    assert_eq!(value.page_turn_effect, PageTurnEffect::Slide);
+    for effect in [
+        PageTurnEffect::Slide,
+        PageTurnEffect::Curl,
+        PageTurnEffect::None,
+    ] {
+        value.page_turn_effect = effect;
+        assert_eq!(
+            decode_reader_settings(encode_reader_settings(value.clone()).unwrap()).unwrap(),
+            value
+        );
+    }
     value.font_size = controls.font_size.maximum;
     assert!(decode_reader_settings(encode_reader_settings(value.clone()).unwrap()).is_ok());
     value.font_size += controls.font_size.step;
@@ -28,6 +36,7 @@ fn released_reader_settings_keep_their_values() {
     let json = r#"{"mode":"Pages","font_size":24.0,"line_spacing":10.0,"font":"Serif","paragraph_spacing":9.0,"indent":"Original","horizontal_margin":20.0,"maximum_line_width":720.0,"keep_awake":true,"brightness":0.4,"orientation":"Portrait"}"#;
     let value = decode_reader_settings(json.to_owned()).unwrap();
     assert_eq!(value.mode, ReadingMode::Pages);
+    assert_eq!(value.page_turn_effect, PageTurnEffect::Slide);
     assert_eq!(value.font_size, 24.0);
     assert_eq!(value.line_spacing, 10.0);
     assert_eq!(value.font, ReaderFont::Serif);

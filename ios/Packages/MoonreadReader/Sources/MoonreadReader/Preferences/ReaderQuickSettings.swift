@@ -9,6 +9,7 @@ struct ReaderQuickSettings: View {
     let showMore: () -> Void
     let paletteChoices: ReaderQuickPaletteChoices
     @Environment(\.theme) private var theme
+    @Environment(\.moonreadReduceMotion) private var reduceMotion
     private var selected: ReaderPaletteSource { paletteChoices.selected }
     var body: some View {
         VStack(spacing: LayoutTokens.compact) {
@@ -71,9 +72,21 @@ struct ReaderQuickSettings: View {
                 settings = value
             }
             .equatable().pickerStyle(.segmented).accessibilityIdentifier("quickReadingMode")
+            if settings.mode == .pages {
+                LabeledContent("翻页效果") {
+                    ReaderPageTurnEffectPicker(selection: $settings.pageTurnEffect)
+                        .labelsHidden()
+                        .frame(minHeight: LayoutTokens.hit)
+                        .accessibilityIdentifier("quickPageTurnEffect")
+                }
+                if reduceMotion {
+                    Text("减弱动态效果已开启，暂时使用「无」。")
+                        .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
         }
-        .padding(.horizontal, LayoutTokens.page).padding(.top, LayoutTokens.content)
-        .padding(.bottom, LayoutTokens.compact)
+        .padding(.horizontal, LayoutTokens.page)
         .accessibilityElement(children: .contain).accessibilityIdentifier("readerQuickSettings")
     }
     private func choose(_ source: ReaderPaletteSource) { paletteChoices.choose(source) }

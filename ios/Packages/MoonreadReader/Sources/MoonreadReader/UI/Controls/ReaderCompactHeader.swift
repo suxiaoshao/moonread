@@ -29,17 +29,19 @@ struct ReaderCompactHeader: View {
             if sharingExcerpt {
                 InlineTaskProgress(title: Text("正在准备分享")).fixedSize()
             } else if session.atPreparedEdge {
-                Button {
-                    showControls()
-                } label: {
-                    Text(
-                        session.preparing
-                            ? String(localized: "后续准备中")
-                            : (session.snapshot?.preparation.isFailed == true ? String(localized: "查看问题") : String(localized: "准备已暂停"))
-                    )
+                let failed = session.snapshot?.preparation.isFailed == true
+                let title: LocalizedStringKey = session.preparing ? "后续准备中" : failed ? "查看问题" : "准备已暂停"
+                Button(action: showControls) {
+                    HStack(spacing: 3) {
+                        Text(title)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 8, weight: .semibold)).accessibilityHidden(true)
+                    }
+                    .foregroundStyle(Color(uiColor: failed ? theme.destructive : theme.accent))
                     .fixedSize()
-                    .frame(minHeight: 44)
+                    .frame(minHeight: 44).contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("preparedEdge")
             }
             HStack(spacing: 5) {

@@ -66,8 +66,8 @@ struct ReaderLibraryContent: View {
     private var listTitle: String {
         switch model.tab {
         case .chapters: String(localized: "目录")
-        case .bookmarks: String(localized: "书签")
-        case .notes: String(localized: "标注与笔记")
+        case .bookmarks: String(localized: "reader.bookmarks.title")
+        case .notes: String(localized: "标注与批注")
         }
     }
     private var outlineActions: some View {
@@ -139,7 +139,7 @@ struct ReaderLibraryContent: View {
         .modifier(ReaderLibraryEditorPresentation(editing: editing, session: session, refreshOutline: refreshOutline, closed: editorClosed))
         .readerToolConfirmation(
             "恢复自动目录？", isPresented: $editing.restoringOutline,
-            message: "仅清除目录的人工修正，正文、书签和笔记保持不变。", confirm: "清除人工修正", destructive: true
+            message: "仅清除目录的人工修正，正文、书签、标注与批注保持不变。", confirm: "清除人工修正", destructive: true
         ) {
             guard let id = session.readingID else { return }
             Task {

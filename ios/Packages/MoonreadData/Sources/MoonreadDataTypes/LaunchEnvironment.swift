@@ -77,6 +77,7 @@ public struct LaunchEnvironment: Sendable {
     public private(set) var appAppearance: Appearance?
     public private(set) var storefront: String?
     public private(set) var storeCapture: Data?
+    public private(set) var readerSettingsFixture: String?
     public private(set) var disableTips = false
     public private(set) var readerEvents = false
     public private(set) var memoryCredentials = false
@@ -117,6 +118,7 @@ public struct LaunchEnvironment: Sendable {
                 launch.readerEvents = environment["MOONREAD_READER_EVENTS"] == "1"
                 launch.memoryCredentials = environment["MOONREAD_TEST_CREDENTIALS"] == "memory"
                 launch.runningUnitTests = environment["XCTestConfigurationFilePath"] != nil
+                if launch.uiTestSession != nil { launch.readerSettingsFixture = value("--ui-test-reader-settings") }
                 let fixtureFlags: [(String, Fixture)] = [
                     ("--ui-test-ai-expansion", .aiExpansion),
                     ("--ui-test-ai-key-write-failure", .aiKeyWriteFailure),

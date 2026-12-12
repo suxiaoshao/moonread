@@ -23,9 +23,9 @@ enum ThirdPartyNotices {
         ]
         + [
             "uniffi", "uniffi_bindgen", "uniffi_core", "uniffi_internal_macros", "uniffi_macros", "uniffi_meta", "uniffi_pipeline",
-            "uniffi_udl",
+            "uniffi_parse_rs", "uniffi_udl",
         ]
-        .map { Source(id: $0, version: "0.32.2") }
+        .map { Source(id: $0, version: "0.33.0") }
 
     nonisolated static func loadParagraphs() throws -> [Paragraph] {
         guard let url = Bundle.main.url(forResource: "ThirdPartyNotices", withExtension: "txt") else {

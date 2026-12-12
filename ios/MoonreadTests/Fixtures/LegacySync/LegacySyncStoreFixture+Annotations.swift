@@ -5,7 +5,9 @@ import MoonreadData
 import MoonreadDataTypes
 import SwiftData
 
-extension UserDataStore {
+@testable import Moonread
+
+extension LegacySyncStoreFixture {
     func blockedMarks(key: String) throws -> Set<String> {
         let rows = try modelContext.fetch(FetchDescriptor<AnnotationOperation>(predicate: #Predicate { $0.contentKey == key }))
         return Set(rows.filter { (try? UserSyncJSON.annotation($0.payload, id: $0.id)) == nil }.map(\.markID))
@@ -45,9 +47,6 @@ extension UserDataStore {
         if !obsolete.isEmpty { try transaction { for row in obsolete { modelContext.delete(row) } } }
         return result
     }
-    func noteCandidates(key: String) throws -> NoteCandidates {
-        NoteCandidates(key: key, groups: try candidates(key: key, compacting: false), blocked: try blockedMarks(key: key))
-    }
     func markCandidates(_ id: String) throws -> (String, [AnnotationCandidate]) {
         let rows = try modelContext.fetch(FetchDescriptor<AnnotationOperation>(predicate: #Predicate { $0.markID == id }))
         guard let key = rows.first?.contentKey else { throw ReaderError.NotFound }
@@ -84,17 +83,6 @@ extension UserDataStore {
         let bundle = AnnotationReduction.editingBundle(edit, groups: try candidates(key: key))
         try requireMarksReadable(key: key, ids: Set(bundle.keys))
         return bundle
-    }
-
-    func resolveBundle(
-        key: String, id: String, expected: [String: [AnnotationCandidate]], content: AnnotationContent?, edit: AnnotationEdit
-    ) throws {
-        try transaction {
-            try requireMarksReadable(key: key, ids: Set(expected.keys).union([id]))
-            let changes = try AnnotationReduction.changes(
-                edit, current: editingBundle(key: key, edit: edit), resolving: expected, content: content)
-            _ = try applyAnnotationChanges(changes, key: key)
-        }
     }
 
     private func applyAnnotationChanges(_ changes: [AnnotationReduction.Change], key: String) throws -> AnnotationCandidate {

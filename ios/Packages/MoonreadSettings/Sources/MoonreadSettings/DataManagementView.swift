@@ -173,7 +173,7 @@ private struct BackupExportView: View {
             Text("无法分享导出文件", tableName: "MetadataExchange"),
             isPresented: Binding(get: { sharingError != nil }, set: { if !$0 { sharingError = nil } })
         ) {
-            Button("好", role: .cancel) {}
+            Button("知道了", role: .cancel) {}
         } message: {
             if let sharingError { Text(verbatim: sharingError) }
         }
@@ -273,12 +273,12 @@ public struct ReadingDataDeletionPrompt: ViewModifier {
                 Button(role: .destructive) {
                     if let startTask { startTask(request) } else { Task { await model.deleteConfirmed(request) } }
                 } label: {
-                    Text("确认清除阅读数据", tableName: "DataManagement")
+                    Text("清除阅读数据", tableName: "DataManagement")
                 }.accessibilityIdentifier("confirmDeleteReadingData")
             }
             Button("取消", role: .cancel) { model.deleting = nil }
         } message: {
-            Text("将移除进度、书签、批注、人工目录、小说信息、封面和统计，并尝试清理正文缓存。小说文件不变，阅读时长从统计扣除；可能失去离线缓存，无法在 App 内撤销。已有备份仍可恢复。", tableName: "DataManagement")
+            Text("将移除进度、书签、人工目录、小说信息、封面和统计，删除标注与批注，并尝试清理正文缓存。小说文件不变，阅读时长从统计扣除；可能失去离线缓存，无法在 App 内撤销。已有备份仍可恢复。", tableName: "DataManagement")
             Text("开启同步时，对已同步对象的删除将由 iCloud 传播；新数据保留。同步关闭时仅本机生效，不承诺追溯删除未同步记录。", tableName: "DataManagement")
         }
     }
@@ -494,13 +494,13 @@ private struct BackupImportTaskView: View {
             Button(action: task.confirm) {
                 Group {
                     if preview.review.hasGlobalChanges {
-                        Text("确认导入", tableName: "DataManagement")
+                        Text("导入", tableName: "DataManagement")
                     } else {
                         Text("导入 \(preview.review.updates) 本", tableName: "DataManagement")
                     }
                 }.frame(maxWidth: .infinity)
             }.buttonStyle(MetadataActionButtonStyle(prominent: true)).accessibilityIdentifier("confirmImportReadingBackup")
-            Button(action: finish) { Text("结束本次导入", tableName: "MetadataExchange").frame(maxWidth: .infinity) }
+            Button(action: finish) { Text("结束导入", tableName: "MetadataExchange").frame(maxWidth: .infinity) }
                 .buttonStyle(MetadataActionButtonStyle())
         case .unchanged, .completed, .stopped, .failed:
             if task.canRetry {
@@ -606,7 +606,7 @@ extension BackupDataKind {
         switch self {
         case .progress: String(localized: "阅读进度", table: "DataManagement")
         case .bookmark: String(localized: "书签", table: "DataManagement")
-        case .annotation: String(localized: "批注", table: "DataManagement")
+        case .annotation: String(localized: "标注与批注", table: "DataManagement")
         case .metadata: String(localized: "小说信息", table: "DataManagement")
         case .chapter: String(localized: "人工目录", table: "DataManagement")
         case .history: String(localized: "阅读时长", table: "DataManagement")

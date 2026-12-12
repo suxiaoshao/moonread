@@ -79,7 +79,7 @@ struct StorageDatabasePage: View {
             Button("取消", role: .cancel) {}
         } message: { value in
             if value.orphanCount > 0 { Text("将清除 \(value.orphanCount) 个未使用的封面。", tableName: "Storage") }
-            Text("将收回空闲空间。进度、批注和正在使用的封面会保留。", tableName: "Storage")
+            Text("将收回空闲空间。进度、标注与批注和正在使用的封面会保留。", tableName: "Storage")
         }
     }
 }

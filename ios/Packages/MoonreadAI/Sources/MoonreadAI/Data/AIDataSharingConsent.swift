@@ -8,8 +8,8 @@ import Observation
         case conversation, reading, statistics, images, webSources
         public var description: String {
             switch self {
-            case .conversation: String(localized: "问题、相关会话历史及自动摘要")
-            case .reading: String(localized: "阅读附件，以及工具可读取的书目、正文和批注")
+            case .conversation: String(localized: "问题、相关对话历史及自动摘要")
+            case .reading: String(localized: "阅读附件，以及工具可读取的小说信息、正文、标注与批注")
             case .statistics: String(localized: "工具可读取的阅读时段、时长及活动")
             case .images: String(localized: "本次或历史中的图片附件")
             case .webSources: String(localized: "搜索查询；结果网页和图片站点也会收到 URL 请求与 IP 地址")
@@ -45,7 +45,7 @@ import Observation
     }
     public private(set) var requests: [Request] = []
     @ObservationIgnored private var waiters: [UUID: Waiter] = [:]
-    @ObservationIgnored private var grants: [Grant]
+    private var grants: [Grant]
     @ObservationIgnored private var generations: [String: String]
     @ObservationIgnored private var owners: [String: Set<String>] = [:]
     @ObservationIgnored private let defaults: UserDefaults
@@ -158,6 +158,9 @@ import Observation
         if let owner { waitingChanged(owner, requests.contains { $0.owner == owner }) }
     }
     public func cancel(owner: String) { for id in requests.filter({ $0.owner == owner }).map(\.id) { cancel(id) } }
+    public func hasGrant(for connectionID: String) -> Bool {
+        grants.contains { $0.destination.connectionID == connectionID }
+    }
     public func revoke(_ connectionID: String) {
         grants.removeAll { $0.destination.connectionID == connectionID }
         generations[connectionID] = UUID().uuidString

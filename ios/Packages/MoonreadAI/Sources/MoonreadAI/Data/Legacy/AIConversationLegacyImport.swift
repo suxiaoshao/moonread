@@ -16,14 +16,15 @@ enum AIConversationLegacyImport {
             if compatible(AIConversationSchemaV2.self, with: metadata) {
                 let schema = Schema(versionedSchema: AIConversationSchemaV2.self)
                 return try copy(
-                    open(schema, at: url), into: db, source: "swiftdata-v2", rewriteTools: rewriteTools, afterPage: afterPage,
+                    open(schema, at: url), from: url, into: db, source: "swiftdata-v2", rewriteTools: rewriteTools, afterPage: afterPage,
                     models: (AIConversationRecord.self, AIAgentHeadRecord.self, AIAgentEntryRecord.self, AIAssetRecord.self))
             }
             typealias V1 = AIConversationSchemaV1
             guard compatible(V1.self, with: metadata) else { throw AIConversationStoreError.incompatible }
             // 1.9 opened these models without a VersionedSchema.
             return try copy(
-                open(Schema(V1.models), at: url), into: db, source: "swiftdata-v1", rewriteTools: rewriteTools, afterPage: afterPage,
+                open(Schema(V1.models), at: url), from: url, into: db, source: "swiftdata-v1", rewriteTools: rewriteTools,
+                afterPage: afterPage,
                 models: (V1.AIConversationRecord.self, V1.AIAgentHeadRecord.self, V1.AIAgentEntryRecord.self, V1.AIAssetRecord.self))
         }
     }
@@ -39,11 +40,11 @@ enum AIConversationLegacyImport {
     }
 
     private static func copy<Conversation: LegacyConversation, Head: LegacyHead, Entry: LegacyEntry, Asset: LegacyAsset>(
-        _ container: ModelContainer, into db: Database, source: String, rewriteTools: Bool,
+        _ container: ModelContainer, from url: URL, into db: Database, source: String, rewriteTools: Bool,
         afterPage: ((Page) throws -> Void)?, models: (Conversation.Type, Head.Type, Entry.Type, Asset.Type)
     ) throws -> AIConversationDatabase.ImportState {
         var result = AIConversationDatabase.ImportState(source: source)
-        let titles = try copyConversations(models.0, from: container, into: db, result: &result, afterPage: afterPage)
+        let titles = try copyConversations(models.0, from: container, at: url, into: db, result: &result, afterPage: afterPage)
         try pages(models.1, in: container, size: 200) { rows in
             let insert = try db.cachedStatement(
                 sql: """
@@ -80,7 +81,7 @@ enum AIConversationLegacyImport {
     }
 
     private static func copyConversations<Model: LegacyConversation>(
-        _ type: Model.Type, from container: ModelContainer, into db: Database,
+        _ type: Model.Type, from container: ModelContainer, at url: URL, into db: Database,
         result: inout AIConversationDatabase.ImportState, afterPage: ((Page) throws -> Void)?
     ) throws -> Set<String> {
         var titles: Set<String> = []
@@ -94,22 +95,79 @@ enum AIConversationLegacyImport {
                     allows_automatic_title = excluded.allows_automatic_title
                 WHERE excluded.updated > conversation.updated
                 """)
-        try pages(type, in: container, size: 200) { rows in
-            for row in rows {
+        let expectedCount = try ModelContext(container).fetchCount(FetchDescriptor<Model>())
+        var configuration = Configuration()
+        configuration.readonly = true
+        configuration.busyMode = .timeout(5)
+        // iOS 18 can decode a stored SwiftData Date as zero. Read each physical
+        // row with its original timestamp, including committed WAL frames.
+        try DatabaseQueue(path: url.path, configuration: configuration).read { legacy in
+            let entities = try Int64.fetchAll(legacy, sql: "SELECT Z_ENT FROM Z_PRIMARYKEY WHERE Z_NAME = 'AIConversationRecord'")
+            guard entities.count == 1, let entity = entities.first, entity > 0 else {
+                throw AIConversationStoreError.incompatible
+            }
+            let automaticColumn = Model.hasAutomaticTitleColumn ? "ZALLOWSAUTOMATICTITLE" : "NULL"
+            let rows = try Row.fetchCursor(
+                legacy,
+                sql: """
+                    SELECT Z_ENT, ZID, ZTITLE, ZUPDATED, ZCONTEXT, ZORIGIN, ZKIND, ZLISTED, \(automaticColumn) AS automatic
+                    FROM ZAICONVERSATIONRECORD ORDER BY Z_PK
+                    """)
+            var count = 0
+            while let record = try rows.next() {
+                let row = try ConversationRow(record, entity: entity)
                 let previous = try Double.fetchOne(existing, arguments: [row.id])
-                let updated = row.updated.timeIntervalSinceReferenceDate
                 if previous == nil { result.conversations += 1 } else { result.skipped += 1 }
-                let automatic = row.savedAutomaticTitle
                 try insert.execute(arguments: [
-                    row.id, row.title, updated, row.context, row.origin, row.kind, row.listed, automatic == true,
+                    row.id, row.title, row.updated, row.context, row.origin, row.kind, row.listed, row.automatic == true,
                 ])
                 if db.changesCount == 1 {
-                    if automatic == nil, row.kind == nil { titles.insert(row.id) } else { titles.remove(row.id) }
+                    if row.automatic == nil, row.kind == nil { titles.insert(row.id) } else { titles.remove(row.id) }
                 }
+                count += 1
+                if count.isMultiple(of: 200) { try afterPage?(.conversations) }
             }
-            try afterPage?(.conversations)
+            guard count == expectedCount else { throw AIConversationStoreError.incompatible }
+            if !count.isMultiple(of: 200) { try afterPage?(.conversations) }
         }
         return titles
+    }
+
+    private struct ConversationRow {
+        let id: String
+        let title: String
+        let updated: Double
+        let context: Data
+        let origin: Data?
+        let kind: Data?
+        let listed: Bool
+        let automatic: Bool?
+
+        init(_ row: Row, entity: Int64) throws {
+            let storedEntity: DatabaseValue = row["Z_ENT"]
+            let storedTime: DatabaseValue = row["ZUPDATED"]
+            let seconds: Double? =
+                switch storedTime.storage {
+                case .double(let value): value
+                case .int64(let value): Double(exactly: value)
+                default: nil
+                }
+            guard case .int64(let storedID) = storedEntity.storage, storedID == entity, let seconds, seconds.isFinite else {
+                throw AIConversationStoreError.incompatible
+            }
+            updated = seconds
+            do {
+                id = try row.decode(forColumn: "ZID")
+                title = try row.decode(forColumn: "ZTITLE")
+                context = try row.decode(forColumn: "ZCONTEXT")
+                origin = try row.decode(forColumn: "ZORIGIN")
+                kind = try row.decode(forColumn: "ZKIND")
+                listed = try row.decode(forColumn: "ZLISTED")
+                automatic = try row.decode(forColumn: "automatic")
+            } catch is RowDecodingError {
+                throw AIConversationStoreError.incompatible
+            }
+        }
     }
 
     private static func copyAssets<Model: LegacyAsset>(
@@ -199,22 +257,15 @@ enum AIConversationLegacyImport {
 }
 
 private protocol LegacyConversation: PersistentModel {
-    var id: String { get }
-    var title: String { get }
-    var updated: Date { get }
-    var context: Data { get }
-    var origin: Data? { get }
-    var kind: Data? { get }
-    var listed: Bool { get }
-    var savedAutomaticTitle: Bool? { get }
+    static var hasAutomaticTitleColumn: Bool { get }
 }
 
 extension AIConversationSchemaV1.AIConversationRecord: LegacyConversation {
-    fileprivate var savedAutomaticTitle: Bool? { nil }
+    fileprivate static var hasAutomaticTitleColumn: Bool { false }
 }
 
 extension AIConversationRecord: LegacyConversation {
-    fileprivate var savedAutomaticTitle: Bool? { allowsAutomaticTitle }
+    fileprivate static var hasAutomaticTitleColumn: Bool { true }
 }
 
 private protocol LegacyHead: PersistentModel {

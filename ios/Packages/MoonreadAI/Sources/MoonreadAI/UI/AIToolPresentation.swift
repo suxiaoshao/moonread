@@ -8,8 +8,8 @@ public enum AIToolPresentation {
     public static func groupTitle(_ names: [String]) -> String {
         let books: Set<String> = ["find_books", "get_book_info", "list_chapters", "read_text", "search_text", "list_marks"]
         let kinds = Set(names)
-        if kinds == ["get_reading_statistics", "list_marks"] { return String(localized: "阅读统计与标记") }
-        if kinds.isSubset(of: books) { return String(localized: "查询书籍") }
+        if kinds == ["get_reading_statistics", "list_marks"] { return String(localized: "阅读统计、书签、标注与批注") }
+        if kinds.isSubset(of: books) { return String(localized: "查询小说") }
         if kinds.count == 1, let name = names.first { return title(name) }
         return String(localized: "工具调用")
     }
@@ -18,15 +18,15 @@ public enum AIToolPresentation {
         case "web_search": String(localized: "搜索网页")
         case "generate_image": String(localized: "生成图片")
         case "list_shelf": String(localized: "浏览书架")
-        case "find_books": String(localized: "查找书籍")
+        case "find_books": String(localized: "查找小说")
         case "list_filter_values": String(localized: "查找标签、作者或书架名")
         case "show_books": String(localized: "展示书单")
         case "propose_book_filter": String(localized: "建议筛选")
-        case "get_book_info": String(localized: "查看书籍资料")
+        case "get_book_info": String(localized: "查看小说信息")
         case "list_chapters": String(localized: "查看目录")
         case "read_text": String(localized: "阅读正文")
         case "search_text": String(localized: "搜索正文")
-        case "list_marks": String(localized: "查看书签与批注")
+        case "list_marks": String(localized: "查看书签、标注与批注")
         case "get_reading_statistics": String(localized: "查看阅读统计")
         case "get_current_time": String(localized: "查看当前时间")
         case "search_cover": String(localized: "查找封面")

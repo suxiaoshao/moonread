@@ -39,7 +39,7 @@ public struct DataManagementPage<Metadata: View, Backup: View, Issues: View, Rec
                         Image(systemName: "externaldrive")
                     }.font(.headline)
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("备份进度、书签、笔记等阅读数据，与小说信息分开。", tableName: "MetadataExchange").font(.subheadline).foregroundStyle(
+                        Text("备份进度、书签、标注与批注等阅读数据，与小说信息分开。", tableName: "MetadataExchange").font(.subheadline).foregroundStyle(
                             Color(uiColor: theme.secondary))
                         backup()
                         if let message { Text(verbatim: message).font(.footnote).accessibilityIdentifier("readingDataResult") }
@@ -50,31 +50,27 @@ public struct DataManagementPage<Metadata: View, Backup: View, Issues: View, Rec
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
-                if let issueCount, issueCount > 0 {
-                    HStack(alignment: .top) {
-                        Image(systemName: "exclamationmark.circle")
-                        Text("\(issueCount) 项需要处理", tableName: "DataManagement")
-                        Spacer()
-                        NavigationLink {
-                            issues()
-                        } label: {
-                            Text("查看", tableName: "DataManagement")
-                        }
-                        .accessibilityIdentifier("readingDataIssues")
-                    }.padding().background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 12))
-                } else if issueCount == nil {
+                if issueCount != 0 {
                     NavigationLink {
                         issues()
                     } label: {
                         HStack {
                             Label {
-                                Text("需要处理", tableName: "DataManagement")
+                                if let issueCount {
+                                    Text("\(issueCount) 项需要处理", tableName: "DataManagement")
+                                } else {
+                                    Text("需要处理", tableName: "DataManagement")
+                                }
                             } icon: {
-                                Image(systemName: "exclamationmark.circle")
+                                Image(systemName: "exclamationmark.triangle").foregroundStyle(Color(uiColor: theme.warning))
                             }
                             Spacer()
                             Image(systemName: "chevron.right").font(.caption)
-                        }.padding().background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 12))
+                                .foregroundStyle(Color(uiColor: theme.secondary)).accessibilityHidden(true)
+                        }
+                        .foregroundStyle(Color(uiColor: theme.ink))
+                        .padding().background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 12))
+                        .contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityIdentifier("readingDataIssues")
                 }
                 VStack(alignment: .leading, spacing: 16) {

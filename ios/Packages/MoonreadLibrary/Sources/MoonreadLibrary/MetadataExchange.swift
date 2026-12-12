@@ -188,7 +188,7 @@ public struct MetadataPreviewBook: Identifiable, Sendable {
                 base: base, edited: edited, fields: Set(fields.filter { $0.chosen != nil }.map { $0.field.metadataKey }))
             selectionError = nil
         } catch {
-            selectionError = String(localized: "所选资料超出编辑限制；请减少标签、改为替换或保留现有值。", table: "MetadataExchange")
+            selectionError = String(localized: "所选小说信息超出编辑限制；请减少标签、改为替换或保留现有值。", table: "MetadataExchange")
         }
     }
     public func suggestedName(_ option: MetadataOption) -> String? {
@@ -348,7 +348,7 @@ public struct MetadataImportOutcome: Identifiable, Sendable {
         if !saved && renamed { return String(localized: "文件已改名", table: "MetadataExchange") }
         if !saved && renameAttempted { return message ?? String(localized: "文件未改名", table: "MetadataExchange") }
         guard saved else { return message ?? String(localized: "尚未开始保存", table: "MetadataExchange") }
-        var parts = [String(localized: "\(savedFieldCount) 项资料已保存", table: "MetadataExchange")]
+        var parts = [String(localized: "\(savedFieldCount) 项小说信息已保存", table: "MetadataExchange")]
         if renamed { parts.append(String(localized: "文件已改名", table: "MetadataExchange")) }
         return parts.joined(separator: " · ")
     }

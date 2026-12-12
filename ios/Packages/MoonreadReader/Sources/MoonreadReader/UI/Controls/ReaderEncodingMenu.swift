@@ -37,21 +37,24 @@ enum ReadingEncodingGroup: String, CaseIterable, Identifiable {
 }
 
 public struct ReaderEncodingMenu: View {
-    var title: LocalizedStringKey = "更换编码重新打开"
+    var title: LocalizedStringKey
     var value: String? = nil
     var symbol: String? = nil
     var isRestarting = false
+    var fillsToolCell = false
     let select: (String?) -> Void
     @State private var pendingEncoding: String?
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     public init(
-        title: LocalizedStringKey = "更换编码重新打开", value: String? = nil, symbol: String? = nil,
-        isRestarting: Bool = false, select: @escaping (String?) -> Void
+        title: LocalizedStringKey = "更换编码", value: String? = nil, symbol: String? = nil,
+        isRestarting: Bool = false, fillsToolCell: Bool = false, select: @escaping (String?) -> Void
     ) {
         self.title = title
         self.value = value
         self.symbol = symbol
         self.isRestarting = isRestarting
+        self.fillsToolCell = fillsToolCell
         self.select = select
     }
 
@@ -90,7 +93,14 @@ public struct ReaderEncodingMenu: View {
                         }.foregroundStyle(Color(uiColor: theme.accent))
                     }
                 }
-            }.contentShape(.rect)
+            }
+            .frame(
+                maxWidth: fillsToolCell ? .infinity : nil,
+                minHeight: fillsToolCell ? (dynamicTypeSize.isAccessibilitySize ? 52 : 56) : nil,
+                maxHeight: fillsToolCell && !dynamicTypeSize.isAccessibilitySize ? .infinity : nil,
+                alignment: fillsToolCell && dynamicTypeSize.isAccessibilitySize ? .leading : .center
+            )
+            .contentShape(.rect)
         }
         .menuOrder(.fixed)
         .disabled(isRestarting)
@@ -99,7 +109,7 @@ public struct ReaderEncodingMenu: View {
         .accessibilityIdentifier("readerEncodingMenu")
         .readerToolConfirmation(
             "更换文字编码？", isPresented: Binding(get: { pendingEncoding != nil }, set: { if !$0 { pendingEncoding = nil } }),
-            message: "正文会按新编码重新读取。当前编码下的阅读位置、书签和批注不会带到不同的新正文，原数据会保留。原文件未变时，换回原编码可找回。",
+            message: "正文会按新编码重新读取。当前编码下的阅读位置、书签、标注与批注不会带到不同的新正文，原数据会保留。原文件未变时，换回原编码可找回。",
             confirm: "重新读取"
         ) {
             guard let encoding = pendingEncoding else { return }
