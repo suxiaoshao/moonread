@@ -143,8 +143,7 @@ struct ReaderProgressControls: View {
                 }
             }
         }
-        .font(.body)
-        .foregroundStyle(Color(uiColor: theme.ink))
+        .font(.caption)
     }
 
     private var progressSlider: some View {
@@ -161,8 +160,9 @@ struct ReaderProgressControls: View {
         Button {
             if let previous { jump(previous.startUtf8) }
         } label: {
-            Label("上一章", systemImage: "backward.end").labelStyle(.iconOnly)
-                .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit).contentShape(.rect)
+            Text("上一章")
+                .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit, alignment: .leading)
+                .contentShape(.rect)
         }.disabled(previous == nil).accessibilityIdentifier("previousChapter")
     }
 
@@ -170,8 +170,9 @@ struct ReaderProgressControls: View {
         Button {
             if let next { jump(next.startUtf8) }
         } label: {
-            Label("下一章", systemImage: "forward.end").labelStyle(.iconOnly)
-                .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit).contentShape(.rect)
+            Text("下一章")
+                .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit, alignment: .trailing)
+                .contentShape(.rect)
         }.disabled(next == nil).accessibilityIdentifier("nextChapter")
     }
 

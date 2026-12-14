@@ -1098,6 +1098,9 @@ public struct ReaderPage: View {
         keepsStartControls: Bool
     ) -> some View {
         let context = snapshot.context
+        let keepsProgress =
+            (snapshot.compact == .settings || snapshot.compact == .more)
+            && toolSheetPresenter.windowPrefersVerticalBar && toolSession.canShowProgressInQuickTools
         return VStack(spacing: LayoutTokens.compact) {
             if host.showsSelectionTip, snapshot.controls {
                 host.selectionTip().accessibilityIdentifier("readerSelectionTip")
@@ -1133,15 +1136,14 @@ public struct ReaderPage: View {
                 searchContent(snapshot, details: false)
             case .browse:
                 browsePanel(snapshot)
-            case .progress:
-                if snapshot.controls, !session.isLeaving, let message = session.continuationMessage {
-                    continuationContent(message, from: context)
-                        .padding(.horizontal, LayoutTokens.page)
-                } else {
-                    ReaderProgressControls(session: session) { offset in navigate(offset, from: context) }
-                }
-            case .none:
+            case .progress, .none:
                 EmptyView()
+            }
+            if snapshot.compact == .progress, snapshot.controls, !session.isLeaving, let message = session.continuationMessage {
+                continuationContent(message, from: context)
+                    .padding(.horizontal, LayoutTokens.page)
+            } else if snapshot.compact == .progress || keepsProgress {
+                ReaderProgressControls(session: session) { offset in navigate(offset, from: context) }
             }
             if snapshot.compact != .settings, tools.deletedIDs != nil { undoCapsule }
         }

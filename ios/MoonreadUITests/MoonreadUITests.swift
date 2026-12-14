@@ -882,11 +882,20 @@ import XCTest
         shelf()
         open()
         let original = anchor()
+        XCTAssertNotEqual(original, UInt64.max)
         controls()
         let previous = ready(app.buttons["previousChapter"])
         let next = ready(app.buttons["nextChapter"])
         XCTAssertEqual(previous.label, "上一章")
         XCTAssertEqual(next.label, "下一章")
+        let slider = ready(app.sliders["readingPositionSlider"])
+        for button in [previous, next] {
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+        }
+        XCTAssertLessThanOrEqual(previous.frame.maxX, slider.frame.minX)
+        XCTAssertLessThanOrEqual(slider.frame.maxX, next.frame.minX)
+        XCTAssertTrue(slider.isHittable)
         let buttons = ["showChapters", "showSearch", "readingSettings", "readerMore"].map { app.buttons[$0] }
         let centers = buttons.map { ready($0).frame.midX }
         func checkPanel(_ name: String) {
@@ -901,10 +910,21 @@ import XCTest
         buttons[2].tap()
         ready(app.segmentedControls["quickReadingMode"])
         checkPanel("ReaderSettings")
+        let keepsProgress = slider.exists
         buttons[3].tap()
         ready(app.buttons["openBookmarks"])
         checkPanel("ReaderMore")
-        buttons[3].tap()
+        XCTAssertEqual(slider.exists, keepsProgress)
+        if keepsProgress {
+            XCTAssertTrue(slider.isHittable)
+            let chapter = next.isEnabled ? next : previous
+            ready(chapter).tap()
+            ready(app.buttons["returnFromBrowse"]).tap()
+            waitUntil { self.anchor() == original }
+            controls()
+        } else {
+            buttons[3].tap()
+        }
         ready(app.buttons["editReadingPercentage"])
         checkPanel("ReaderProgressRestored")
     }

@@ -72,6 +72,12 @@ struct ReaderToolSheet: UIViewRepresentable {
         private var panel: Panel?
         private var waitingForPresentation = false
 
+        // Read the presenting window. The sheet itself requests horizontal controls.
+        var windowPrefersVerticalBar: Bool {
+            guard #available(iOS 27.1, *), let window = source?.viewIfLoaded?.window else { return false }
+            return window.traitCollection.verticalBarEdge != .unspecified
+        }
+
         func setSource(_ source: UIViewController?) {
             self.source = source
             Task { @MainActor [weak self] in self?.synchronize() }
