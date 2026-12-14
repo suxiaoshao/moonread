@@ -104,6 +104,7 @@ public struct LibraryHomePage<
             if ready {
                 LibraryHomeLayout(
                     enabledSections: enabledSections, showsSection: showsSection,
+                    hasCurrent: current != nil, gridBooks: layout == .grid ? following.count : 0,
                     editHome: { editingHome = true },
                     refresh: refresh,
                     section: homeSection)

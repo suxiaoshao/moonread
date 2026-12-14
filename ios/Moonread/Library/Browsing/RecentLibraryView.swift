@@ -79,7 +79,7 @@ struct RecentBookItem: View {
     let layout: LibraryLayout
     var fullPage = false
     @Environment(\.theme) private var theme
-    @ScaledMetric(relativeTo: .body) private var coverWidth = 96.0
+    @ScaledMetric(relativeTo: .body) private var coverWidth = LibraryHomeMetrics.recentCoverWidth
 
     var body: some View {
         if layout == .list {

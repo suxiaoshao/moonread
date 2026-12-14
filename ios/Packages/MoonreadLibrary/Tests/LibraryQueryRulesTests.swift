@@ -6,6 +6,66 @@ import XCTest
 @testable import MoonreadData
 @testable import MoonreadLibrary
 
+final class LibraryHomeLayoutTests: XCTestCase {
+    private func frames(
+        _ items: [LibraryHomeSection], width: CGFloat = 900, obstacles: [CGRect] = [],
+        banner: Bool = false, grid: Bool = true, accessibility: Bool = false,
+        minimum: [CGFloat] = []
+    ) -> [CGRect] {
+        let space = LibraryHomeSpace(size: CGSize(width: width, height: 720), obstacles: obstacles)
+        return space.frames(
+            items: items, single: space.single(limit: 656), banner: banner, grid: grid,
+            accessibility: accessibility, minimum: { minimum.isEmpty ? 240 : minimum[$0] },
+            height: { index, _ in [310, 140, 230, 110][index] })
+    }
+
+    func testCustomOrderPairsNeighboursAndClearsTheTallerCard() {
+        let items: [LibraryHomeSection] = [.shelves, .recent, .resume, .saved]
+        let cards = frames(items, width: 650)
+        XCTAssertEqual(cards[0].minY, cards[1].minY)
+        XCTAssertGreaterThan(cards[1].minX, cards[0].maxX)
+        XCTAssertEqual(cards[2].minY, cards[3].minY)
+        XCTAssertEqual(cards[2].minY, cards[0].maxY + 24)
+        XCTAssertEqual(cards[0].minX, cards[2].minX)
+        let missing = frames([.shelves, .resume, .saved])
+        XCTAssertEqual(missing[0].minY, missing[1].minY)
+        XCTAssertEqual(missing[2].width, missing[0].width)
+    }
+
+    func testBannerAndUnpairedRecentGridUseFullRowOnlyWithoutFold() {
+        let items: [LibraryHomeSection] = [.resume, .shelves, .saved, .recent]
+        let cards = frames(items, banner: true)
+        XCTAssertEqual(cards[0].width, 860)
+        XCTAssertEqual(cards[1].minY, cards[2].minY)
+        XCTAssertGreaterThan(cards[3].minY, cards[2].maxY)
+        XCTAssertEqual(cards[3].width, cards[0].width)
+        XCTAssertEqual(frames(items, banner: true, grid: false)[3].width, cards[1].width)
+        let fold = CGRect(x: 470, y: 0, width: 22, height: 720)
+        let split = frames(items, obstacles: [fold], banner: true)
+        XCTAssertEqual(split[0].minY, split[1].minY)
+        XCTAssertEqual(split[0].maxX, fold.minX)
+        XCTAssertEqual(split[1].minX, fold.maxX)
+        XCTAssertEqual(split[3].width, split[1].width)
+        XCTAssertFalse(split.contains { $0.intersects(fold) })
+    }
+
+    func testInsufficientColumnAndLargeTypeUseOneUnobstructedLane() {
+        let items: [LibraryHomeSection] = [.shelves, .recent]
+        for cards in [
+            frames(items, width: 382), frames(items, accessibility: true),
+            frames(items, minimum: [200, 450]),
+            frames(items, obstacles: [CGRect(x: 206, y: 0, width: 20, height: 720)]),
+        ] {
+            XCTAssertEqual(cards[0].minX, cards[1].minX)
+            XCTAssertGreaterThan(cards[1].minY, cards[0].maxY)
+        }
+        let edge = frames(items, obstacles: [CGRect(x: 0, y: 0, width: 84, height: 80)])
+        XCTAssertGreaterThanOrEqual(edge[0].minX, 84)
+        XCTAssertLessThanOrEqual(edge[1].maxX, 880)
+        XCTAssertTrue(frames([]).isEmpty)
+    }
+}
+
 final class LibraryQueryRulesTests: XCTestCase {
     func testReplacingBookMetadataInvalidatesNarrowCardPresentation() throws {
         var entry = candidate("fixture.txt", ordinal: 0).entry
