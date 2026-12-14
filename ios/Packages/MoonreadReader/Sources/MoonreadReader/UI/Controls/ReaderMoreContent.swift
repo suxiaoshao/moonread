@@ -52,6 +52,7 @@ struct ReaderMoreContent: View {
                         ForEach(0..<emptySlots, id: \.self) { _ in emptyCell }
                     }
                 }
+                .padding(.horizontal, LayoutTokens.compact)
             }
         }
         .accessibilityElement(children: .contain)

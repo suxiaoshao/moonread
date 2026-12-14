@@ -877,6 +877,38 @@ import XCTest
         ready(app.staticTexts["暂无标注与批注"])
     }
 
+    func testReaderPanelKeepsColumnsAndReadingPosition() {
+        launch(["--ui-test-smoke-restored"])
+        shelf()
+        open()
+        let original = anchor()
+        controls()
+        let previous = ready(app.buttons["previousChapter"])
+        let next = ready(app.buttons["nextChapter"])
+        XCTAssertEqual(previous.label, "上一章")
+        XCTAssertEqual(next.label, "下一章")
+        let buttons = ["showChapters", "showSearch", "readingSettings", "readerMore"].map { app.buttons[$0] }
+        let centers = buttons.map { ready($0).frame.midX }
+        func checkPanel(_ name: String) {
+            for (button, center) in zip(buttons, centers) {
+                XCTAssertTrue(button.isHittable)
+                XCTAssertEqual(button.frame.midX, center, accuracy: 1)
+            }
+            XCTAssertEqual(anchor(), original)
+            snapshot(name)
+        }
+        checkPanel("ReaderProgress")
+        buttons[2].tap()
+        ready(app.segmentedControls["quickReadingMode"])
+        checkPanel("ReaderSettings")
+        buttons[3].tap()
+        ready(app.buttons["openBookmarks"])
+        checkPanel("ReaderMore")
+        buttons[3].tap()
+        ready(app.buttons["editReadingPercentage"])
+        checkPanel("ReaderProgressRestored")
+    }
+
     func testBrowsePullUpHistoryReturnsToTools() {
         launch(["--ui-test-smoke-restored"])
         shelf()

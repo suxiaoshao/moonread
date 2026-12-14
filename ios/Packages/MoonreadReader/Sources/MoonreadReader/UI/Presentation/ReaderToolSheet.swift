@@ -163,6 +163,12 @@ struct ReaderToolSheet: UIViewRepresentable {
         private let footerHost: UIHostingController<AnyView>
         private let detailsHost = UIHostingController(rootView: AnyView(EmptyView()))
         private let initialWidth: CGFloat
+        // Keep the system bar policy stable when the same sheet moves between tools and tasks.
+        private let horizontalTools: Bool
+        @available(iOS 27.1, *)
+        override var preferredVerticalBarBehavior: UIVerticalBarBehavior {
+            horizontalTools ? .disabled : .automatic
+        }
         private var configuration: Configuration
         private var contentHeight: NSLayoutConstraint?
         private var footerHeight: NSLayoutConstraint?
@@ -187,6 +193,7 @@ struct ReaderToolSheet: UIViewRepresentable {
         init(_ configuration: Configuration, initialWidth: CGFloat) {
             self.configuration = configuration
             self.initialWidth = initialWidth
+            horizontalTools = configuration.compact.usesHorizontalTools
             contentHost = UIHostingController(rootView: configuration.content(false, configuration.showsTools))
             footerHost = UIHostingController(rootView: configuration.footer(configuration.showsTools))
             super.init(nibName: nil, bundle: nil)
@@ -226,13 +233,13 @@ struct ReaderToolSheet: UIViewRepresentable {
                 details.trailingAnchor.constraint(equalTo: view.trailingAnchor),
                 details.topAnchor.constraint(equalTo: view.topAnchor),
                 details.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-                footer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-                footer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                footer.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+                footer.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
                 footerBottom,
                 footerHeight,
                 viewportTop,
-                viewport.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-                viewport.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                viewport.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+                viewport.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
                 viewport.bottomAnchor.constraint(equalTo: footer.topAnchor),
                 content.leadingAnchor.constraint(equalTo: viewport.contentLayoutGuide.leadingAnchor),
                 content.trailingAnchor.constraint(equalTo: viewport.contentLayoutGuide.trailingAnchor),
@@ -258,8 +265,9 @@ struct ReaderToolSheet: UIViewRepresentable {
         override func viewWillLayoutSubviews() {
             super.viewWillLayoutSubviews()
             // UIKit supplies the actual floating or edge-attached width during its first layout.
-            if !freezingInput, view.bounds.width > 0, measuredWidth != view.bounds.width {
-                updateLayout(at: view.bounds.width, animated: appeared)
+            let width = view.safeAreaLayoutGuide.layoutFrame.width
+            if !freezingInput, width > 0, measuredWidth != width {
+                updateLayout(at: width, animated: appeared)
             }
             layoutFooterBottom()
         }

@@ -85,7 +85,8 @@ struct ReaderProgressControls: View {
             scrubbing
                 ? (preview?.chapter?.title ?? session.chapter?.title ?? "") : (session.chapter?.title ?? session.book?.title ?? "")
         )
-        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+        .font(.headline)
+        .lineLimit(2)
         .foregroundStyle(Color(uiColor: theme.ink))
         .accessibilityIdentifier("readingChapterTitle")
     }
@@ -113,11 +114,8 @@ struct ReaderProgressControls: View {
                         } label: {
                             Text(percentage / 100, format: .percent.precision(.fractionLength(1)))
                                 .monospacedDigit()
-                                .padding(.horizontal, LayoutTokens.compact).padding(.vertical, 4)
-                                .background(Color(uiColor: theme.input), in: .capsule)
-                                .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit, alignment: .trailing)
-                                .contentShape(.rect)
-                        }.buttonStyle(.plain).foregroundStyle(Color(uiColor: theme.ink))
+                        }.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
+                            .tint(Color(uiColor: theme.accent))
                             .keyboardInputRegion().accessibilityIdentifier("editReadingPercentage")
                     }
                 }
@@ -145,7 +143,8 @@ struct ReaderProgressControls: View {
                 }
             }
         }
-        .font(.caption)
+        .font(.body)
+        .foregroundStyle(Color(uiColor: theme.ink))
     }
 
     private var progressSlider: some View {
@@ -162,7 +161,8 @@ struct ReaderProgressControls: View {
         Button {
             if let previous { jump(previous.startUtf8) }
         } label: {
-            Text("上一章").frame(minWidth: 44, minHeight: 44, alignment: .leading).contentShape(.rect)
+            Label("上一章", systemImage: "backward.end").labelStyle(.iconOnly)
+                .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit).contentShape(.rect)
         }.disabled(previous == nil).accessibilityIdentifier("previousChapter")
     }
 
@@ -170,7 +170,8 @@ struct ReaderProgressControls: View {
         Button {
             if let next { jump(next.startUtf8) }
         } label: {
-            Text("下一章").frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(.rect)
+            Label("下一章", systemImage: "forward.end").labelStyle(.iconOnly)
+                .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit).contentShape(.rect)
         }.disabled(next == nil).accessibilityIdentifier("nextChapter")
     }
 
