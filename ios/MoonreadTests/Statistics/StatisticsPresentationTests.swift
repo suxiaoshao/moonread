@@ -14,6 +14,33 @@ import XCTest
 @testable import MoonreadData
 @testable import MoonreadStatistics
 
+final class StatisticsColumnTests: XCTestCase {
+    func testDateAndChartShareLaneAndNarrowDivisionUsesOnlyWiderSide() {
+        for day in [false, true] {
+            let division = CGRect(x: 455.5, y: 0, width: 40, height: 669)
+            let columns = StatisticsColumns(width: 867, day: day, division: division)
+            let result = columns.frames { _, _ in 100 }
+            XCTAssertEqual(result[0].maxX, division.minX)
+            XCTAssertEqual(result[1].maxX, division.minX)
+            XCTAssertEqual(result[2].minX, division.maxX)
+            XCTAssertGreaterThan(result[1].minY, result[0].maxY)
+            for fold in [division, division.offsetBy(dx: -275, dy: 0)] {
+                let narrow = StatisticsColumns(width: 680, day: day, division: fold).frames { _, _ in 70 }
+                XCTAssertTrue(narrow.allSatisfy { !$0.intersects(fold) && $0.width >= 400 })
+                XCTAssertGreaterThan(narrow[2].minY, narrow[1].maxY)
+            }
+        }
+    }
+    func testOrdinaryWindowsKeepReadingOrderAndColumnBreakpoint() {
+        let phone = StatisticsColumns(width: 390, day: false, division: nil).frames { _, _ in 80 }
+        XCTAssertEqual(phone.map(\.minY), [0, 108, 204])
+        let wide = StatisticsColumns(width: 1200, day: false, division: nil).frames { _, _ in 80 }
+        XCTAssertEqual(wide[0].width, 380)
+        XCTAssertEqual(wide[1].minY, 0)
+        XCTAssertEqual(wide[2].minX, wide[1].minX)
+    }
+}
+
 final class StatisticsPresentationTests: ReaderIntegrationFixture {
 
     @MainActor
