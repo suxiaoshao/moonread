@@ -281,9 +281,7 @@ public struct ReaderPage: View {
             .ignoresSafeArea(.keyboard)
             .background(Color(uiColor: theme.paper))
             .toolbarVisibility(.hidden, for: .tabBar)
-            // On the outer display the status indicators can fall back to a
-            // vertical stack over the first lines when the tool sheet opens.
-            .statusBarHidden(!navigationPresentation.revealsNavigation && (!render.controls || (!isWide && localHeader != nil)))
+            .statusBarHidden(!readerNavigationVisible)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if host.showsControlsTip, !controlsVisible,
                     session.opening.phase == .reading, !session.isLeaving
@@ -578,8 +576,6 @@ public struct ReaderPage: View {
             .navigationTitle(session.book?.title ?? route.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(removing: navigationPresentation.revealsNavigation ? .title : nil)
-            .toolbarBackground(Color(uiColor: theme.paper), for: .navigationBar)
-            .toolbarBackground(readerOwnsChrome ? .visible : .automatic, for: .navigationBar)
             .toolbar {
                 if sharingExcerpt && readerOwnsChrome && readerNavigationVisible && !navigationPresentation.revealsNavigation {
                     ToolbarItem(placement: .principal) {
@@ -827,8 +823,7 @@ public struct ReaderPage: View {
             : nil
         return .init(
             token: token, scope: scope, compact: snapshot.compact, mode: mode,
-            expanded: snapshot.expanded, showsTools: showsFooterTools,
-            hidesStatusBar: !isWide && localHeader != nil, reduceMotion: reduceMotion,
+            expanded: snapshot.expanded, showsTools: showsFooterTools, reduceMotion: reduceMotion,
             content: { keepsStartControls, withFooter in
                 let content = VStack(spacing: 0) {
                     compactDockContent(snapshot, listeningTransition: listeningTransition, keepsStartControls: keepsStartControls)
