@@ -7,6 +7,23 @@ import XCTest
 @testable import MoonreadLibrary
 
 final class LibraryHomeLayoutTests: XCTestCase {
+    @MainActor func testGridSplitsOnlyAtTheActiveLocalDivision() {
+        let columns = LibraryCollectionLayout.gridColumns(width:minimum:division:)
+        let fold = CGRect(x: 435.5, y: 0, width: 40, height: 1)
+        let frames = columns(826, 96, fold)
+        XCTAssertEqual(frames.count, 7)
+        XCTAssertLessThanOrEqual(frames[3].maxX, fold.minX)
+        XCTAssertGreaterThanOrEqual(frames[4].minX, fold.maxX)
+        XCTAssertEqual(frames[3].width, frames[4].width)
+        XCTAssertEqual(frames.last?.maxX, 826)
+        XCTAssertTrue(zip(frames, frames.dropFirst()).allSatisfy { $0.maxX < $1.minX })
+        XCTAssertTrue(frames.allSatisfy { !$0.intersects(fold) })
+        XCTAssertEqual(columns(826, 96, nil).count, 7)
+        XCTAssertEqual(columns(826, 96, CGRect(x: 900, y: 0, width: 10, height: 1)), columns(826, 96, nil))
+        XCTAssertEqual(columns(260, 125, CGRect(x: 90, y: 0, width: 40, height: 1)).first?.minX, 130)
+        XCTAssertEqual(columns(510, 96, CGRect(x: 235, y: 0, width: 40, height: 1)).count, 4)
+    }
+
     private func frames(
         _ items: [LibraryHomeSection], width: CGFloat = 900, obstacles: [CGRect] = [],
         banner: Bool = false, grid: Bool = true, accessibility: Bool = false,
