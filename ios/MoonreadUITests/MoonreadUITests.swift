@@ -956,7 +956,9 @@ import XCTest
         open()
         let original = anchor()
         XCTAssertNotEqual(original, UInt64.max)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42)).tap()
+        // The center of a partially open window can fall in the hinge.
+        let window = app.windows.firstMatch
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.41, dy: 0.23)).tap()
         let previous = ready(app.buttons["previousChapter"])
         let next = ready(app.buttons["nextChapter"])
         XCTAssertEqual(previous.label, "上一章")
@@ -975,6 +977,16 @@ import XCTest
             for (button, center) in zip(buttons, centers) {
                 XCTAssertTrue(button.isHittable)
                 XCTAssertEqual(button.frame.midX, center, accuracy: 1)
+            }
+            if expectsCoverTools && window.frame.width > window.frame.height {
+                let panel = ready(element("readerBottomPanel"))
+                let details = ready(app.buttons["readerBookDetails"])
+                XCTAssertTrue(details.isHittable)
+                XCTAssertLessThanOrEqual(details.frame.maxY, panel.frame.minY)
+                for control in [previous, next, ready(app.buttons["editReadingPercentage"]), ready(element("readingChapterTitle"))] {
+                    XCTAssertEqual(control.frame.midY, slider.frame.midY, accuracy: 2)
+                }
+                XCTAssertLessThanOrEqual(previous.frame.maxY, buttons[0].frame.minY)
             }
             XCTAssertEqual(anchor(), original)
             snapshot(name)

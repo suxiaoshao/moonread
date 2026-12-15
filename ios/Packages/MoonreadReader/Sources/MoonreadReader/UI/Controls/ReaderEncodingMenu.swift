@@ -96,7 +96,7 @@ public struct ReaderEncodingMenu: View {
             }
             .frame(
                 maxWidth: fillsToolCell ? .infinity : nil,
-                minHeight: fillsToolCell ? (dynamicTypeSize.isAccessibilitySize ? 52 : 56) : nil,
+                minHeight: fillsToolCell && dynamicTypeSize.isAccessibilitySize ? 52 : nil,
                 maxHeight: fillsToolCell && !dynamicTypeSize.isAccessibilitySize ? .infinity : nil,
                 alignment: fillsToolCell && dynamicTypeSize.isAccessibilitySize ? .leading : .center
             )

@@ -12,6 +12,7 @@ struct ReaderToolSheet: UIViewRepresentable {
         let token: ReaderHostToken
         let scope: ReaderNativeToolScope
         let compact: ReaderCompactContent
+        let coverLimit: () -> CGFloat?
         let mode: ReaderToolDetents.Mode
         let expanded: Bool
         let showsTools: Bool
@@ -56,14 +57,35 @@ struct ReaderToolSheet: UIViewRepresentable {
         override func layoutSubviews() {
             super.layoutSubviews()
             guard #available(iOS 27.1, *), let window else { return }
-            let traits = window.traitCollection
-            let isCover = ReaderToolSheet.usesCoverQuickTools(
-                in: window.bounds, idiom: traits.userInterfaceIdiom,
-                verticalBar: traits.verticalBarEdge != .unspecified,
-                divided: !window.reservedRegions(kind: .division).isEmpty,
-                occlusions: window.reservedRegions(kind: .occlusion).map(\.frame))
-            presenter?.setCoverQuickTools(isCover)
+            presenter?.setCoverQuickTools(ReaderToolSheet.usesCoverQuickTools(in: window), bounds: window.bounds)
         }
+    }
+
+    @available(iOS 27.1, *)
+    static func usesCoverQuickTools(in window: UIWindow) -> Bool {
+        let traits = window.traitCollection
+        return usesCoverQuickTools(
+            in: window.bounds, idiom: traits.userInterfaceIdiom,
+            verticalBar: traits.verticalBarEdge != .unspecified,
+            divided: !window.reservedRegions(kind: .division).isEmpty,
+            occlusions: window.reservedRegions(kind: .occlusion).map(\.frame))
+    }
+
+    // With a vertical bar the native back and details controls occupy two
+    // rows. A camera above those controls shifts the whole stack down.
+    static func coverHeightLimit(in bounds: CGRect, bar: CGRect, bottom: CGFloat, corners: [CGRect]) -> CGFloat {
+        let start = corners.contains { $0.minY <= bounds.minY } ? bar.maxY : bar.minY
+        let controlsBottom = start + 2 * bar.height
+        let bottomInset = corners.filter { $0.maxY >= bounds.maxY }.reduce(bottom) { max($0, bounds.maxY - $1.minY) }
+        return max(0, bounds.maxY - controlsBottom - bottomInset - 8)
+    }
+
+    // A horizontal sheet can reserve a bottom camera corner that the
+    // source window reserves along its side. Use the actual detent remainder
+    // once, rejecting stale values while UIKit is changing the root frame.
+    static func footerInset(reserve: CGFloat, windowBottom: CGFloat, sheetBottom: CGFloat) -> CGFloat? {
+        guard reserve >= -0.5, reserve <= max(windowBottom, sheetBottom) + 0.5 else { return nil }
+        return max(0, reserve)
     }
 
     // The inner display can also show a vertical status cluster, even in a
@@ -113,8 +135,23 @@ struct ReaderToolSheet: UIViewRepresentable {
 
         private(set) var usesCoverQuickTools = false
 
-        fileprivate func setCoverQuickTools(_ value: Bool) {
-            guard value != usesCoverQuickTools else { return }
+        private(set) var landscapeCover = false
+
+        func coverLimit() -> CGFloat? {
+            guard #available(iOS 27.1, *), landscapeCover, let window = bridgeView?.window,
+                let bar = source?.navigationController?.navigationBar
+            else { return nil }
+            let frame = bar.convert(bar.bounds, to: window)
+            guard frame.height > 0, frame.minY >= 0 else { return nil }
+            return ReaderToolSheet.coverHeightLimit(
+                in: window.bounds, bar: frame, bottom: window.safeAreaInsets.bottom,
+                corners: window.reservedRegions(kind: .occlusion).map(\.frame))
+        }
+
+        fileprivate func setCoverQuickTools(_ value: Bool, bounds: CGRect) {
+            let landscape = value && bounds.width > bounds.height
+            guard value != usesCoverQuickTools || landscape != landscapeCover else { return }
+            landscapeCover = landscape
             usesCoverQuickTools = value
             Task { @MainActor [weak self] in self?.synchronize() }
         }
@@ -332,9 +369,11 @@ struct ReaderToolSheet: UIViewRepresentable {
             // The detent is the height above the bottom reserve of the
             // actual presented root. UIKit may temporarily report a smaller
             // safe area while the form sheet is sliding into its window.
-            let reserve = view.bounds.height - min(requested, maximum)
-            guard reserve >= -0.5, reserve <= window.safeAreaInsets.bottom + 0.5 else { return }
-            let inset = max(0, reserve)
+            guard
+                let inset = ReaderToolSheet.footerInset(
+                    reserve: view.bounds.height - min(requested, maximum),
+                    windowBottom: window.safeAreaInsets.bottom, sheetBottom: view.safeAreaInsets.bottom)
+            else { return }
             if footerBottom?.constant != -inset { footerBottom?.constant = -inset }
         }
 
@@ -517,7 +556,8 @@ struct ReaderToolSheet: UIViewRepresentable {
             let footer = ceil(footerHost.sizeThatFits(in: size).height)
             contentHeight?.constant = top
             footerHeight?.constant = footer
-            let target = max(60, top + footer)
+            let limit = configuration.compact.usesHorizontalTools ? configuration.coverLimit() : nil
+            let target = max(60, min(top + footer, limit ?? .infinity))
             if keepsStart {
                 if startHeight == nil { startHeight = height(withTools: false, size: size) }
                 detents.compactHeight = startHeight ?? target

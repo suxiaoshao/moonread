@@ -7,6 +7,7 @@ struct ReaderProgressControls: View {
     // The floating sheet scales its contents down. Leave room for a 44 pt hit target on screen.
     private static let chapterHitSize: CGFloat = 48
     @Bindable var session: ReaderSession
+    let landscapeCover: Bool
     let navigateTo: (UInt64) -> Void
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -24,8 +25,24 @@ struct ReaderProgressControls: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            progressHeading
-            chapterNavigation
+            if landscapeCover && !dynamicTypeSize.isAccessibilitySize {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        chapterTitle.frame(minWidth: 96, idealWidth: 120, maxWidth: 156, alignment: .leading)
+                        previousChapter.font(.caption).fixedSize()
+                        if session.incomplete {
+                            Spacer()
+                        } else {
+                            progressSlider.frame(minWidth: 3 * Self.chapterHitSize, maxWidth: .infinity)
+                        }
+                        nextChapter.font(.caption).fixedSize()
+                        percentageControls
+                    }
+                    stackedProgress
+                }
+            } else {
+                stackedProgress
+            }
             if let error { Text(error).font(.caption).foregroundStyle(Color(uiColor: theme.destructive)) }
         }
         .padding(.horizontal, LayoutTokens.page)
@@ -54,6 +71,13 @@ struct ReaderProgressControls: View {
                 let target = try await session.service.location(id, percentage: percentage)
                 if !Task.isCancelled { preview = target }
             } catch is CancellationError {} catch { if !Task.isCancelled { self.error = ReaderMessages.error(error) } }
+        }
+    }
+
+    private var stackedProgress: some View {
+        VStack(spacing: 0) {
+            progressHeading
+            chapterNavigation
         }
     }
 

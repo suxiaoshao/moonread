@@ -45,6 +45,30 @@ final class ReadingFoldLayoutTests: XCTestCase {
         XCTAssertEqual(layout.nearest(CGPoint(x: 312, y: 120), from: prior), CGPoint(x: 302, y: 120))
     }
 
+    @MainActor func testHorizontalCoverProtectsBothButtonsAndReservesTheCameraOnlyOnce() {
+        let bounds = CGRect(x: 0, y: 0, width: 678, height: 466)
+        let bar = CGRect(x: 0, y: 24, width: 678, height: 58)
+        let lower = CGRect(x: 594, y: 384, width: 84, height: 82)
+        let upper = CGRect(x: 0, y: 0, width: 82, height: 84)
+        let cap = ReaderToolSheet.coverHeightLimit(in:bar:bottom:corners:)
+        let right = cap(bounds, bar, 34, [lower])
+        let left = cap(bounds, bar, 34, [upper])
+        XCTAssertEqual(right, cap(bounds, bar, 82, [lower]))
+        XCTAssertEqual(right, 236)
+        XCTAssertEqual(left, 226)
+        XCTAssertGreaterThanOrEqual(bounds.height - 8 - 82 - right, 132)
+        XCTAssertGreaterThanOrEqual(bounds.height - 8 - 34 - left, 190)
+    }
+
+    @MainActor func testFooterUsesActualSheetReserveWhenSourceReservesASide() {
+        let inset = ReaderToolSheet.footerInset(reserve:windowBottom:sheetBottom:)
+        XCTAssertEqual(inset(310 - 228, 34, 82), 82, "右下镜头，底栏在进度下方")
+        XCTAssertEqual(inset(260 - 226, 34, 34), 34, "左上镜头")
+        XCTAssertEqual(inset(34, 34, 0), 34, "入场阶段面板安全区尚未更新")
+        XCTAssertEqual(inset(0, 34, 82), 0, "无底部余量时不重复扣除")
+        XCTAssertNil(inset(120, 34, 82), "过渡帧不采用超出两者的旧余量")
+    }
+
     @MainActor func testCoverQuickToolsFollowCornerCameraAcrossRotationsAndStatusChanges() {
         let portrait = CGRect(x: 0, y: 0, width: 466, height: 678)
         let lens = CGRect(x: 399.67, y: 29.33, width: 37, height: 37)

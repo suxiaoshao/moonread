@@ -824,31 +824,34 @@ public struct ReaderPage: View {
                 transition: listeningTransition, completeStart: { toolSession.completeListeningStart($0) })
             : nil
         return .init(
-            token: token, scope: scope, compact: snapshot.compact, mode: mode,
+            token: token, scope: scope, compact: snapshot.compact, coverLimit: toolSheetPresenter.coverLimit, mode: mode,
             expanded: snapshot.expanded, showsTools: showsFooterTools, reduceMotion: reduceMotion,
             content: { keepsStartControls, withFooter in
+                let tight = snapshot.compact.usesHorizontalTools && toolSheetPresenter.landscapeCover
                 let content = VStack(spacing: 0) {
                     compactDockContent(snapshot, listeningTransition: listeningTransition, keepsStartControls: keepsStartControls)
                     if withFooter, session.incomplete {
                         importStatus.padding(.horizontal, 24).padding(.top, LayoutTokens.compact).padding(.bottom, 18)
                     }
                 }
-                .padding(.top, withFooter && !pairedSearch ? LayoutTokens.content : 14)
+                .padding(.top, tight ? 12 : withFooter && !pairedSearch ? LayoutTokens.content : 14)
                 .padding(.bottom, withFooter ? 0 : pairedSearch ? 2 : 10)
                 .frame(maxWidth: .infinity)
                 .fixedSize(horizontal: false, vertical: true)
                 return AnyView(toolEnvironment(content))
             },
             footer: { withTools in
+                let tight = snapshot.compact.usesHorizontalTools && toolSheetPresenter.landscapeCover
+                let gap: CGFloat = tight ? 3 : LayoutTokens.compact
                 let footer = VStack(spacing: 0) {
                     if withTools, session.book != nil {
                         if snapshot.compact.usesHorizontalTools {
-                            Divider().padding(.horizontal, LayoutTokens.page).padding(.top, LayoutTokens.compact)
+                            Divider().padding(.horizontal, LayoutTokens.page).padding(.top, gap)
                         }
-                        bottomControls(snapshot)
+                        bottomControls(snapshot, tight: tight)
                             .padding(.horizontal, snapshot.compact.usesHorizontalTools ? LayoutTokens.compact : 0)
-                            .padding(.top, pairedSearch ? 0 : LayoutTokens.compact)
-                            .padding(.bottom, LayoutTokens.compact)
+                            .padding(.top, pairedSearch ? 0 : gap)
+                            .padding(.bottom, gap)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -1102,7 +1105,7 @@ public struct ReaderPage: View {
         let keepsProgress =
             (snapshot.compact == .settings || snapshot.compact == .more)
             && toolSheetPresenter.usesCoverQuickTools && toolSession.canShowProgressInQuickTools
-        return VStack(spacing: LayoutTokens.compact) {
+        return VStack(spacing: keepsProgress && toolSheetPresenter.landscapeCover ? 4 : LayoutTokens.compact) {
             if host.showsSelectionTip, snapshot.controls {
                 host.selectionTip().accessibilityIdentifier("readerSelectionTip")
             }
@@ -1131,9 +1134,10 @@ public struct ReaderPage: View {
             case .settings:
                 ReaderQuickSettings(
                     settings: readingSettings, showMore: { openFullSettings(from: context) },
-                    paletteChoices: host.quickPaletteChoices(), keepsProgress: keepsProgress)
+                    paletteChoices: host.quickPaletteChoices(), keepsProgress: keepsProgress,
+                    landscapeCover: toolSheetPresenter.landscapeCover)
             case .more:
-                moreContent(snapshot)
+                moreContent(snapshot, tight: toolSheetPresenter.landscapeCover)
             case .search:
                 searchContent(snapshot, details: false)
             case .browse:
@@ -1145,7 +1149,9 @@ public struct ReaderPage: View {
                 continuationContent(message, from: context)
                     .padding(.horizontal, LayoutTokens.page)
             } else if snapshot.compact == .progress || keepsProgress {
-                ReaderProgressControls(session: session) { offset in navigate(offset, from: context) }
+                ReaderProgressControls(session: session, landscapeCover: toolSheetPresenter.landscapeCover) { offset in
+                    navigate(offset, from: context)
+                }
             }
             if snapshot.compact != .settings, tools.deletedIDs != nil { undoCapsule }
         }

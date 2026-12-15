@@ -3,6 +3,7 @@ import SwiftUI
 import UIKit
 
 struct ReaderMoreContent: View {
+    let tight: Bool
     let session: ReaderSession
     let openList: (ReaderMoreList) -> Void
     let showDetails: () -> Void
@@ -38,15 +39,15 @@ struct ReaderMoreContent: View {
                 }
                 .padding(.horizontal, LayoutTokens.page)
             } else {
-                VStack(spacing: 8) {
-                    ReaderToolRow {
+                VStack(spacing: tight ? 4 : 8) {
+                    ReaderToolRow(tight: tight) {
                         ForEach(Array(moreActions.prefix(4))) { action in actionCell(action) }
                     }
-                    ReaderToolRow {
+                    ReaderToolRow(tight: tight) {
                         actionCell(.automatic)
                         actionCell(.listening)
                         if session.encodingLabel != nil {
-                            moreEncodingMenu.labelStyle(ReaderToolLabelStyle())
+                            moreEncodingMenu.labelStyle(ReaderToolLabelStyle(tight: tight))
                         }
                         if session.history.canShowList { actionCell(.history) }
                         ForEach(0..<emptySlots, id: \.self) { _ in emptyCell }
@@ -61,12 +62,12 @@ struct ReaderMoreContent: View {
 
     private func actionCell(_ action: MoreAction) -> some View {
         moreButton(action) { label in
-            label.labelStyle(ReaderToolLabelStyle())
-                .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity)
+            label.labelStyle(ReaderToolLabelStyle(tight: tight))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
     private var emptyCell: some View {
-        Color.clear.frame(maxWidth: .infinity, minHeight: 56)
+        Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
             .allowsHitTesting(false).accessibilityHidden(true)
     }
     private var emptySlots: Int { (session.encodingLabel == nil ? 1 : 0) + (session.history.canShowList ? 0 : 1) }

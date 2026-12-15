@@ -365,7 +365,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         var overlap: CGFloat = 0
         if avoidsTitle, controlsVisible, let bar = navigationController?.navigationBar {
             let frame = view.convert(bar.bounds, from: bar)
-            if frame.width > frame.height {
+            if frame.width > frame.height, frame.intersects(readingSurface.frame) {
                 overlap = max(0, frame.maxY - readingSurface.frame.minY)
             }
         }
@@ -603,7 +603,11 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         }
         readingSurface.frame = nextSurface
         let fadeHeightChanged = scrollFade?.height != nextFade?.height
-        updateReadingMask(nextFade, avoidsTitle: isPad || contentGeometry != nil)
+        var avoidsTitle = isPad || contentGeometry != nil
+        if #available(iOS 27.1, *), hasVerticalBarEdge, viewport.width > viewport.height {
+            avoidsTitle = ReaderToolSheet.usesCoverQuickTools(in: window)
+        }
+        updateReadingMask(nextFade, avoidsTitle: avoidsTitle)
         leafFrames = nextFrames
         if contentGeometry != nil || isPad {
             header = CGRect(
