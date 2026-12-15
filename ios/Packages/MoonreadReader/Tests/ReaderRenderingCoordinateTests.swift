@@ -10,6 +10,47 @@ import XCTest
 @testable import MoonreadData
 @testable import MoonreadReader
 
+final class ReadingTopCornerTests: XCTestCase {
+    func testHeaderAvoidsCornerAndBothModesRecoverTheSameWidth() throws {
+        let canvas = CGRect(x: 0, y: 0, width: 420, height: 700)
+        let corner = CGRect(x: 340, y: 10, width: 70, height: 70)
+        for bottom in [0, 26] {
+            let safe = CGRect(x: 0, y: 20, width: 340, height: 680 - bottom)
+            let layout = try XCTUnwrap(
+                ReadingContainerRegions.topCorner(in: canvas, safeArea: safe, occlusions: [corner], headerHeight: 22))
+            XCTAssertEqual(layout.header, CGRect(x: 0, y: 34, width: 340, height: 22))
+            XCTAssertEqual(layout.body, CGRect(x: 0, y: 80, width: 420, height: 620 - bottom))
+            let horizontal = try XCTUnwrap(
+                ReadingContainerRegions.topCorner(
+                    in: canvas, safeArea: layout.body, occlusions: [corner], headerHeight: 22))
+            XCTAssertEqual(horizontal.header, layout.header)
+            XCTAssertEqual(horizontal.body, layout.body)
+        }
+    }
+
+    func testMirroredCornerPreservesTheOtherInsetAndClipsToWindow() throws {
+        let canvas = CGRect(x: 0, y: 0, width: 400, height: 640)
+        let safe = CGRect(x: 78, y: 20, width: 310, height: 600)
+        let layout = try XCTUnwrap(
+            ReadingContainerRegions.topCorner(
+                in: canvas, safeArea: safe,
+                occlusions: [CGRect(x: -5, y: -6, width: 83, height: 76), CGRect(x: 410, y: 0, width: 50, height: 70)],
+                headerHeight: 22))
+        XCTAssertEqual(layout.header.minX, 78)
+        XCTAssertEqual(layout.header.maxX, 388)
+        XCTAssertEqual(layout.body, CGRect(x: 0, y: 70, width: 388, height: 550))
+    }
+
+    func testOrdinaryWindowsAndNonCornerReservationsKeepSystemInsets() {
+        let canvas = CGRect(x: 0, y: 0, width: 420, height: 700)
+        let corner = CGRect(x: 340, y: 10, width: 70, height: 70)
+        let rail = CGRect(x: 340, y: 0, width: 80, height: 700)
+        for frames in [[], [rail], [corner, rail], [corner.offsetBy(dx: -160, dy: 0)], [corner.offsetBy(dx: 0, dy: 250)]] {
+            XCTAssertNil(ReadingContainerRegions.topCorner(in: canvas, safeArea: canvas, occlusions: frames, headerHeight: 22))
+        }
+    }
+}
+
 final class TextCoordinatesReaderIntegrationTests: ReaderRenderingFixture {
     // The highlight hit and native selection menu use independent inputs.
     @MainActor

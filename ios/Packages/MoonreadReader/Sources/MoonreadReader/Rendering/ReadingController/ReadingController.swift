@@ -83,8 +83,8 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
     var guideHeight: CGFloat = 0 {
         didSet { if guideHeight != oldValue { view.setNeedsLayout() } }
     }
-    var headerPositionChanged: (CGFloat) -> Void = { _ in }
-    private var reportedHeaderTop: CGFloat?
+    var headerPositionChanged: (CGRect?) -> Void = { _ in }
+    private var reportedHeader: CGRect?
     var layoutStatus: ReadingLayoutStatus?
     private var waitingForNativeLayout = false
     private var layoutEpoch: UInt64 = 0
@@ -398,16 +398,34 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         }
         stableInsets.top = max(stableInsets.top, insets.top)
         stableInsets.bottom = max(stableInsets.bottom, insets.bottom)
-        stableInsets.left = max(stableInsets.left, insets.left)
-        stableInsets.right = max(stableInsets.right, insets.right)
+        // Entering the horizontal reader from a vertical navigation bar can
+        // release a side inset without resizing the scene. Do not latch it.
+        let hasVerticalBarEdge: Bool
+        if #available(iOS 27.1, *), contentGeometry == nil {
+            hasVerticalBarEdge = window.traitCollection.verticalBarEdge != .unspecified
+        } else {
+            hasVerticalBarEdge = false
+        }
+        stableInsets.left = hasVerticalBarEdge ? insets.left : max(stableInsets.left, insets.left)
+        stableInsets.right = hasVerticalBarEdge ? insets.right : max(stableInsets.right, insets.right)
         if viewport.height > viewport.width { stableInsets.top = max(stableInsets.top, 20) }
         contentInsets = stableInsets
-        contentInsets.top += compactHeaderHeight
         if settings?.mode == .scroll { contentInsets.bottom = 0 }
         if guideHeight > 0 { contentInsets.bottom = max(contentInsets.bottom, guideHeight + insets.bottom) }
 
         if contentGeometry != nil { hadWideLayout = true }
-        let surface = viewport.inset(by: contentInsets)
+        let safeArea = viewport.inset(by: contentInsets)
+        var surface = safeArea.inset(by: UIEdgeInsets(top: compactHeaderHeight, left: 0, bottom: 0, right: 0))
+        var header: CGRect?
+        if #available(iOS 27.1, *), hasVerticalBarEdge, viewport.height > viewport.width,
+            window.reservedRegions(kind: .division).isEmpty,
+            let corner = ReadingContainerRegions.topCorner(
+                in: viewport, safeArea: safeArea,
+                occlusions: window.reservedRegions(kind: .occlusion).map(\.frame), headerHeight: compactHeaderHeight)
+        {
+            surface = corner.body
+            header = corner.header
+        }
         if contentGeometry != nil {
             let font = settings.map { ReadingTypography.font($0) } ?? UIFont.preferredFont(forTextStyle: .body)
             guard ReadingContainerRegions.valid(surface, inside: view.bounds, minimumHeight: font.lineHeight + 20) else {
@@ -494,13 +512,15 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         readingSurface.frame = nextSurface
         leafFrames = nextFrames
         if contentGeometry != nil {
-            let headerTop = max(0, nextSurface.minY - compactHeaderHeight)
-            if reportedHeaderTop != headerTop {
-                reportedHeaderTop = headerTop
-                Task { @MainActor [weak self] in
-                    guard let self, self.contentGeometry != nil, self.reportedHeaderTop == headerTop else { return }
-                    self.headerPositionChanged(headerTop)
-                }
+            header = CGRect(
+                x: 0, y: max(0, nextSurface.minY - compactHeaderHeight),
+                width: viewport.width, height: compactHeaderHeight)
+        }
+        if reportedHeader != header {
+            reportedHeader = header
+            Task { @MainActor [weak self, header] in
+                guard let self, self.reportedHeader == header else { return }
+                self.headerPositionChanged(header)
             }
         }
         updatePaperBackdrop()
@@ -578,16 +598,20 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
                 }
             }
             var reserved: [String] = []
+            var windowOcclusions: [String] = []
             if #available(iOS 27.1, *) {
                 reserved = [UIView.ReservedRegion.Kind.division, .occlusion].flatMap { kind in
                     view.reservedRegions(kind: kind).filter(\.isActive).map { String(describing: $0.frame) }
                 }
+                windowOcclusions = view.window?.reservedRegions(kind: .occlusion).map { String(describing: $0.frame) } ?? []
             }
             ReaderSceneDiagnostics.record(
                 event, enabled: launchEnvironment.readerEvents, opening: openingID,
                 fields: [
                     "canvas": String(describing: view.bounds), "safeRegion": String(describing: view.safeAreaLayoutGuide.layoutFrame),
                     "window": String(describing: view.window?.bounds),
+                    "windowInsets": String(describing: view.window?.safeAreaInsets), "windowOcclusions": windowOcclusions,
+                    "stableInsets": String(describing: stableInsets), "localHeader": String(describing: reportedHeader),
                     "windowInCanvas": String(describing: view.window.map { view.convert($0.bounds, from: $0) }),
                     "geometry": String(describing: contentGeometry), "bars": bars, "guideHeight": guideHeight,
                     "reserved": reserved, "proposed": String(describing: proposed), "surface": String(describing: readingSurface.frame),

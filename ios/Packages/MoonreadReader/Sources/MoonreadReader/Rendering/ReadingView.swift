@@ -61,7 +61,7 @@ struct ReadingView: UIViewControllerRepresentable {
     var guideHeight: CGFloat = 0
     var contentGeometry: ReadingContentGeometry? = nil
     var layoutStatus: ReadingLayoutStatus? = nil
-    var headerPositionChanged: (CGFloat) -> Void = { _ in }
+    var headerPositionChanged: (CGRect?) -> Void = { _ in }
     let controlsVisible: Bool
     let toggleControls: () -> Void
     let readingBegan: () -> Void

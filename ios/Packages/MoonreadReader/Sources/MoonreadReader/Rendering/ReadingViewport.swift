@@ -173,6 +173,39 @@ struct ReadingFrontierAdmissions {
 /// One local rectangle policy for both capacity prediction and native text.
 /// UIKit's reserved-region frame already contains its interactive margins.
 enum ReadingContainerRegions {
+    /// A top corner can share its row with the quiet header. Only the rows
+    /// below it can use the full width. All rectangles use window coordinates.
+    static func topCorner(
+        in canvas: CGRect, safeArea: CGRect, occlusions: [CGRect], headerHeight: CGFloat
+    ) -> (header: CGRect, body: CGRect)? {
+        let visible = occlusions.map { canvas.intersection($0) }.filter { !$0.isEmpty }
+        guard visible.count == 1, let corner = visible.first,
+            corner.maxY < canvas.midY, corner.minY <= safeArea.minY + headerHeight
+        else { return nil }
+
+        // Preserve any inset on the opposite side. A central cutout or a
+        // full-height rail does not establish that either edge is available.
+        let left: CGFloat
+        let right: CGFloat
+        if corner.minX > canvas.midX {
+            left = safeArea.minX
+            right = corner.maxX >= safeArea.maxX ? canvas.maxX : safeArea.maxX
+        } else if corner.maxX < canvas.midX {
+            left = corner.minX <= safeArea.minX ? canvas.minX : safeArea.minX
+            right = safeArea.maxX
+        } else {
+            return nil
+        }
+        let headerLeft = corner.midX < canvas.midX ? max(safeArea.minX, corner.maxX) : left
+        let headerRight = corner.midX < canvas.midX ? right : min(safeArea.maxX, corner.minX)
+        let header = CGRect(
+            x: headerLeft, y: max(canvas.minY, corner.midY - headerHeight / 2),
+            width: headerRight - headerLeft, height: headerHeight)
+        let top = max(header.maxY, corner.maxY, safeArea.minY)
+        guard header.width >= canvas.width / 2, top < safeArea.maxY else { return nil }
+        return (header, CGRect(x: left, y: top, width: right - left, height: safeArea.maxY - top))
+    }
+
     static func valid(_ surface: CGRect, inside canvas: CGRect, minimumHeight: CGFloat) -> Bool {
         [surface.minX, surface.minY, surface.width, surface.height].allSatisfy(\.isFinite)
             && surface.width >= 80 && surface.height >= minimumHeight && canvas.contains(surface)

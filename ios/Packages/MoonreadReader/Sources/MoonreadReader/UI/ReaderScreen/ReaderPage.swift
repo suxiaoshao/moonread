@@ -26,7 +26,7 @@ public struct ReaderPage: View {
     @State private var dockHeight: CGFloat = 220
     @State private var settingsPreview = ReadingPreviewSource.sample
     @State private var readerWidth: CGFloat = 390
-    @State private var localHeaderTop: CGFloat = 0
+    @State private var localHeader: CGRect?
     @State private var battery = ReaderBattery()
     @State private var exitPhase = ReaderExitPhase.reading
     @State private var storageExit: CheckedContinuation<Bool, Never>?
@@ -99,13 +99,14 @@ public struct ReaderPage: View {
                 geometry: isWide ? ReadingContentGeometry(size: geometry.size) : nil
             )
             .overlay(alignment: .top) {
-                if isWide, !session.isLeaving, !readerNavigationVisible, let book = session.book {
+                if let localHeader, !session.isLeaving, !readerNavigationVisible, let book = session.book {
                     ReaderCompactHeader(
                         session: session, battery: battery, book: book, readerWidth: geometry.size.width,
                         compactHeaderHeight: compactHeaderHeight, sharingExcerpt: sharingExcerpt,
                         showControls: { sendTool(.showChrome) }
                     )
-                    .padding(.top, localHeaderTop)
+                    .frame(width: localHeader.width, height: localHeader.height)
+                    .position(x: localHeader.midX, y: localHeader.midY)
                     .opacity(navigationPresentation.isSuspended ? 0 : 1)
                 }
             }
@@ -186,7 +187,7 @@ public struct ReaderPage: View {
             compactHeaderHeight: compactHeaderHeight,
             guideHeight: host.showsControlsTip && !controlsVisible ? controlsTipHeight : 0,
             contentGeometry: geometry, layoutStatus: layoutStatus,
-            headerPositionChanged: { localHeaderTop = $0 },
+            headerPositionChanged: { localHeader = $0 },
             controlsVisible: controlsVisible,
             toggleControls: toggleReadingControls,
             readingBegan: {
@@ -297,7 +298,7 @@ public struct ReaderPage: View {
             // The reader fills the container independently of navigation visibility.
             // Only the quiet chapter/time header is an overlay; navigation is native.
             .overlay(alignment: .top) {
-                if !isWide, !session.isLeaving, !readerNavigationVisible, let book = session.book {
+                if !isWide, localHeader == nil, !session.isLeaving, !readerNavigationVisible, let book = session.book {
                     compactHeader(book: book)
                         .opacity(navigationPresentation.isSuspended ? 0 : 1)
                 }
@@ -591,6 +592,7 @@ public struct ReaderPage: View {
                 }
             }
             .toolbarVisibility(readerOwnsChrome ? (readerNavigationVisible ? .visible : .hidden) : .automatic, for: .navigationBar)
+            .modifier(ReaderToolbarAxis())
             .navigationDestination(isPresented: sourcePageBinding(.settings)) {
                 let visit = render.visit?.id
                 host.settings(
@@ -1261,4 +1263,15 @@ public struct ReaderPage: View {
         session.openAnnotation(mark.id)
     }
 
+}
+
+private struct ReaderToolbarAxis: ViewModifier {
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(iOS 27.1, *) {
+            // Keep navigation above the lines even when reading tools appear.
+            content.toolbarVerticalBehavior(.disabled)
+        } else {
+            content
+        }
+    }
 }
