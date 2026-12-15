@@ -495,6 +495,9 @@ struct ReaderToolSheet: UIViewRepresentable {
                 if changedHeights { sheet.invalidateDetents() }
             }
             if animated && !configuration.reduceMotion {
+                // Resolve the new conversation host's layout guides before
+                // UIKit starts resizing the sheet to its medium detent.
+                if mode == .resizableTask && mode != previousMode { view.layoutIfNeeded() }
                 sheet.animateChanges(changes)
             } else {
                 UIView.performWithoutAnimation(changes)

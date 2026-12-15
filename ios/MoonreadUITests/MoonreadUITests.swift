@@ -1070,12 +1070,16 @@ import XCTest
         launch(["--ui-test-storefront", "USA"])
         shelf()
         open()
-        controls()
-        ready(app.buttons["readerAIMoon"]).tap()
-        ready(element("aiInput"))
-        ready(app.buttons["closeAIChat"]).tap()
-        XCTAssertTrue(app.buttons["closeAIChat"].waitForNonExistence(timeout: 5))
-        readableBody()
+        // Reopen in the same reader after the first task sheet has gone.
+        for _ in 0..<2 {
+            controls()
+            ready(app.buttons["readerAIMoon"]).tap()
+            ready(element("aiInput"))
+            ready(app.buttons["closeAIChat"]).tap()
+            XCTAssertTrue(app.buttons["closeAIChat"].waitForNonExistence(timeout: 5))
+            XCTAssertTrue(element("readerBottomPanel").waitForNonExistence(timeout: 5))
+            readableBody()
+        }
     }
 
     func testU23ReturnToSpeechKeepsFooterInteractive() {

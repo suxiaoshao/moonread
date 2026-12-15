@@ -11,6 +11,40 @@ import XCTest
 @testable import MoonreadReader
 
 final class ReadingFoldLayoutTests: XCTestCase {
+    func testMoonKeepsFullHitCanvasOnNearestSideUsingDragOriginForTies() {
+        let size = CGSize(width: 720, height: 720)
+        for vertical in [true, false] {
+            let obstacle = vertical ? CGRect(x: 340, y: 0, width: 40, height: 720) : CGRect(x: 0, y: 340, width: 720, height: 40)
+            let layout = MoonPlacement(size: size, reservedBottom: 120, obstacles: [obstacle])
+            func point(_ value: CGFloat) -> CGPoint { vertical ? CGPoint(x: value, y: 280) : CGPoint(x: 280, y: value) }
+            for (requested, start, expected) in [(360, 250, 312), (360, 490, 408), (361, 250, 408), (359, 490, 312), (480, 250, 480)] {
+                let result = layout.nearest(point(CGFloat(requested)), from: point(CGFloat(start)))
+                XCTAssertEqual(result, point(CGFloat(expected)))
+                XCTAssertFalse(obstacle.intersects(CGRect(x: result.x - 28, y: result.y - 28, width: 56, height: 56)))
+            }
+        }
+    }
+
+    func testMoonResolvesRoundedCenterInFavorOfOriginalSide() {
+        let placement = MoonPlacement(
+            size: CGSize(width: 951, height: 669), reservedBottom: 120,
+            obstacles: [CGRect(x: 455.5, y: 0, width: 40, height: 669)])
+        for x in [475.0, 475.5, 476.0] {
+            let target = CGPoint(x: x, y: 210)
+            XCTAssertEqual(placement.nearest(target, from: CGPoint(x: 420, y: 210)).x, 427)
+            XCTAssertEqual(placement.nearest(target, from: CGPoint(x: 550, y: 210)).x, 524)
+        }
+    }
+
+    func testMoonReclampsInSmallerWindowAndAvoidsStatusCluster() {
+        let layout = MoonPlacement(
+            size: CGSize(width: 420, height: 600), reservedBottom: 210,
+            obstacles: [CGRect(x: 330, y: 0, width: 90, height: 160)])
+        let prior = CGPoint(x: 800, y: 720)
+        XCTAssertEqual(layout.nearest(prior, from: prior), CGPoint(x: 386, y: 346))
+        XCTAssertEqual(layout.nearest(CGPoint(x: 312, y: 120), from: prior), CGPoint(x: 302, y: 120))
+    }
+
     @MainActor func testCoverQuickToolsFollowCornerCameraAcrossRotationsAndStatusChanges() {
         let portrait = CGRect(x: 0, y: 0, width: 466, height: 678)
         let lens = CGRect(x: 399.67, y: 29.33, width: 37, height: 37)
