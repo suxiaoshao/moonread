@@ -26,7 +26,7 @@ public struct ReaderPage: View {
     @State private var dockHeight: CGFloat = 220
     @State private var settingsPreview = ReadingPreviewSource.sample
     @State private var readerWidth: CGFloat = 390
-    @State private var localHeader: CGRect?
+    @State private var headerPlacement = ReadingHeaderPlacement()
     @State private var battery = ReaderBattery()
     @State private var exitPhase = ReaderExitPhase.reading
     @State private var storageExit: CheckedContinuation<Bool, Never>?
@@ -99,9 +99,9 @@ public struct ReaderPage: View {
                 geometry: isWide ? ReadingContentGeometry(size: geometry.size) : nil
             )
             .overlay(alignment: .top) {
-                if let localHeader, !session.isLeaving, !readerNavigationVisible, let book = session.book {
+                if let localHeader = headerPlacement.frame, !session.isLeaving, !readerNavigationVisible, let book = session.book {
                     ReaderCompactHeader(
-                        session: session, battery: battery, book: book, readerWidth: geometry.size.width,
+                        session: session, battery: battery, book: book, readerWidth: localHeader.width,
                         compactHeaderHeight: compactHeaderHeight, sharingExcerpt: sharingExcerpt,
                         showControls: { sendTool(.showChrome) }
                     )
@@ -187,7 +187,7 @@ public struct ReaderPage: View {
             compactHeaderHeight: compactHeaderHeight,
             guideHeight: host.showsControlsTip && !controlsVisible ? controlsTipHeight : 0,
             contentGeometry: geometry, layoutStatus: layoutStatus,
-            headerPositionChanged: { localHeader = $0 },
+            headerPositionChanged: { headerPlacement = $0 },
             controlsVisible: controlsVisible,
             toggleControls: toggleReadingControls,
             readingBegan: {
@@ -281,7 +281,9 @@ public struct ReaderPage: View {
             .ignoresSafeArea(.keyboard)
             .background(Color(uiColor: theme.paper))
             .toolbarVisibility(.hidden, for: .tabBar)
-            .statusBarHidden(!readerNavigationVisible)
+            // In an iPad window, hiding the status bar moves the traffic lights
+            // into the desktop's still-visible clock and application name.
+            .statusBarHidden(!readerNavigationVisible && !headerPlacement.keepsStatusBar)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if host.showsControlsTip, !controlsVisible,
                     session.opening.phase == .reading, !session.isLeaving
@@ -298,7 +300,7 @@ public struct ReaderPage: View {
             // The reader fills the container independently of navigation visibility.
             // Only the quiet chapter/time header is an overlay; navigation is native.
             .overlay(alignment: .top) {
-                if !isWide, localHeader == nil, !session.isLeaving, !readerNavigationVisible, let book = session.book {
+                if !isWide, headerPlacement.frame == nil, !session.isLeaving, !readerNavigationVisible, let book = session.book {
                     compactHeader(book: book)
                         .opacity(navigationPresentation.isSuspended ? 0 : 1)
                 }

@@ -10,6 +10,37 @@ import XCTest
 @testable import MoonreadData
 @testable import MoonreadReader
 
+final class ReadingFoldLayoutTests: XCTestCase {
+    func testTabletopPrefersTopEvenAfterReadingBelowAndFallsBackWhenTooShort() {
+        let canvas = CGRect(x: 0, y: 42, width: 669, height: 909)
+        let fold = CGRect(x: 0, y: 455.5, width: 669, height: 40)
+        let regions = ReadingContainerRegions.available(canvas, blocked: [fold])
+        XCTAssertEqual(regions.count, 2)
+        let chosen = ReadingContainerRegions.preferred(regions, previous: regions.last, horizontalDivision: fold, minimumHeight: 44)
+        XCTAssertEqual(chosen?.minY, 42)
+        XCTAssertEqual(chosen?.maxY, fold.minY)
+        XCTAssertEqual(
+            ReadingContainerRegions.preferred(regions, previous: chosen, horizontalDivision: fold, minimumHeight: 430),
+            regions.last)
+    }
+
+    func testVerticalFoldKeepsBothLeavesAndActiveColumn() {
+        let canvas = CGRect(x: 0, y: 0, width: 951, height: 669)
+        let fold = CGRect(x: 455.5, y: 0, width: 40, height: 669)
+        let status = CGRect(x: 867, y: 0, width: 84, height: 124)
+        XCTAssertTrue(ReadingContainerRegions.isStatusCorner(status, in: canvas))
+        XCTAssertFalse(ReadingContainerRegions.isStatusCorner(status.offsetBy(dx: -25, dy: 14), in: canvas))
+        XCTAssertFalse(ReadingContainerRegions.isStatusCorner(fold, in: canvas))
+        let regions = ReadingContainerRegions.available(canvas, blocked: [fold])
+        XCTAssertEqual(regions.map(\.width), [455.5, 455.5])
+        XCTAssertEqual(regions.last?.minX, fold.maxX)
+        for region in regions {
+            XCTAssertEqual(
+                ReadingContainerRegions.preferred(regions, previous: region, horizontalDivision: nil, minimumHeight: 44), region)
+        }
+    }
+}
+
 final class ReadingTopCornerTests: XCTestCase {
     func testNestedCameraAndChangingStatusRegionKeepTheReadingSurfaceFixed() throws {
         let canvas = CGRect(x: 0, y: 0, width: 466, height: 678)

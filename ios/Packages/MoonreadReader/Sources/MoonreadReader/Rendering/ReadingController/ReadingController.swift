@@ -84,8 +84,8 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
     var guideHeight: CGFloat = 0 {
         didSet { if guideHeight != oldValue { view.setNeedsLayout() } }
     }
-    var headerPositionChanged: (CGRect?) -> Void = { _ in }
-    private var reportedHeader: CGRect?
+    var headerPositionChanged: (ReadingHeaderPlacement) -> Void = { _ in }
+    private var reportedHeader = ReadingHeaderPlacement()
     var layoutStatus: ReadingLayoutStatus?
     private var waitingForNativeLayout = false
     private var layoutEpoch: UInt64 = 0
@@ -97,7 +97,9 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             }
         }
     }
-    var controlsVisible = false
+    var controlsVisible = false {
+        didSet { if controlsVisible != oldValue { viewIfLoaded?.setNeedsLayout() } }
+    }
     var toggleControls: (() -> Void)?
     var readingBegan: (() -> Void)?
     var window: ReadingWindow?
@@ -355,11 +357,33 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         }
     }
 
-    // Fade the scrolling content, leaving the textured paper behind it intact.
-    private func updateScrollTopMask(_ fade: ReadingScrollFade?) {
+    private var titleOverlap: CGFloat = 0
+
+    // Only mask the text. The paper texture spans the navigation area too.
+    private func updateReadingMask(_ fade: ReadingScrollFade?, avoidsTitle: Bool) {
         let bounds = readingSurface.bounds
-        guard scrollFade != fade || (fade != nil && readingSurface.layer.mask?.frame != bounds) else { return }
+        var overlap: CGFloat = 0
+        if avoidsTitle, controlsVisible, let bar = navigationController?.navigationBar {
+            let frame = view.convert(bar.bounds, from: bar)
+            if frame.width > frame.height {
+                overlap = max(0, frame.maxY - readingSurface.frame.minY)
+            }
+        }
+        guard
+            scrollFade != fade || titleOverlap != overlap
+                || (readingSurface.layer.mask != nil && readingSurface.layer.mask?.frame != bounds)
+        else { return }
         scrollFade = fade
+        titleOverlap = overlap
+        if overlap > 0, !bounds.isEmpty {
+            let mask = CAGradientLayer()
+            mask.frame = bounds
+            mask.colors = [UIColor.clear.cgColor, UIColor.black.cgColor]
+            mask.startPoint = CGPoint(x: 0.5, y: overlap / bounds.height)
+            mask.endPoint = CGPoint(x: 0.5, y: (overlap + LayoutTokens.content) / bounds.height)
+            readingSurface.layer.mask = mask
+            return
+        }
         guard let fade, !bounds.isEmpty else {
             readingSurface.layer.mask = nil
             return
@@ -408,13 +432,29 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         // scene resizing still changes these bounds and restores the text anchor.
         viewport = CGRect(origin: .zero, size: window.bounds.size)
         let insets = window.safeAreaInsets
+        let isPad = window.traitCollection.userInterfaceIdiom == .pad
+        let expandedPhone: Bool
+        var divisions: [CGRect] = []
+        var occlusions: [CGRect] = []
+        if #available(iOS 27.1, *), contentGeometry != nil {
+            expandedPhone = window.traitCollection.userInterfaceIdiom == .phone && window.traitCollection.verticalSizeClass == .regular
+            divisions = view.reservedRegions(kind: .division).filter(\.isActive).map(\.frame)
+            occlusions = view.reservedRegions(kind: .occlusion).filter(\.isActive).map(\.frame)
+        } else {
+            expandedPhone = false
+        }
+        let windowedPad =
+            isPad
+            && window.windowScene.map { scene in
+                viewport.width < scene.screen.bounds.width || viewport.height < scene.screen.bounds.height
+            } == true
         if insetSize != viewport.size {
             insetSize = viewport.size
             stableInsets = insets
         }
         // On iPad showing the tools adds a status-bar inset to the same
         // window. Do not make that temporary height part of the page layout.
-        if contentGeometry == nil || !controlsVisible {
+        if !expandedPhone && (contentGeometry == nil || !controlsVisible) {
             stableInsets.top = max(stableInsets.top, insets.top)
         }
         stableInsets.bottom = max(stableInsets.bottom, insets.bottom)
@@ -426,9 +466,30 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         } else {
             hasVerticalBarEdge = false
         }
-        stableInsets.left = hasVerticalBarEdge ? insets.left : max(stableInsets.left, insets.left)
-        stableInsets.right = hasVerticalBarEdge ? insets.right : max(stableInsets.right, insets.right)
-        if viewport.height > viewport.width { stableInsets.top = max(stableInsets.top, 20) }
+        if expandedPhone {
+            // UIKit can add a status inset one layout pass before reporting
+            // its matching corner. Keep the unobstructed extent for this size.
+            stableInsets.left = min(stableInsets.left, insets.left)
+            stableInsets.right = min(stableInsets.right, insets.right)
+            stableInsets.top = min(stableInsets.top, insets.top)
+            for corner in occlusions where ReadingContainerRegions.isStatusCorner(corner, in: viewport) {
+                if corner.minX <= viewport.minX, corner.width >= insets.left { stableInsets.left = 0 }
+                if corner.maxX >= viewport.maxX, corner.width >= insets.right { stableInsets.right = 0 }
+                if corner.height >= insets.top { stableInsets.top = 0 }
+            }
+            occlusions.removeAll { ReadingContainerRegions.isStatusCorner($0, in: viewport) }
+            stableInsets.top = max(stableInsets.top, LayoutTokens.page)
+        } else {
+            stableInsets.left = hasVerticalBarEdge ? insets.left : max(stableInsets.left, insets.left)
+            stableInsets.right = hasVerticalBarEdge ? insets.right : max(stableInsets.right, insets.right)
+        }
+        if windowedPad {
+            // In a floating scene the traffic lights can sit below the
+            // status row even while UIKit reports a zero top safe inset.
+            stableInsets.top = max(stableInsets.top, LayoutTokens.hit + compactHeaderHeight)
+        } else if viewport.height > viewport.width {
+            stableInsets.top = max(stableInsets.top, LayoutTokens.page)
+        }
         contentInsets = stableInsets
         if settings?.mode == .scroll { contentInsets.bottom = 0 }
         if guideHeight > 0 { contentInsets.bottom = max(contentInsets.bottom, guideHeight + insets.bottom) }
@@ -457,7 +518,8 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
                 return
             }
         }
-        let regions = contentGeometry == nil ? [surface] : readingRegions(in: surface)
+        let blocked = divisions + occlusions
+        let regions = ReadingContainerRegions.available(surface, blocked: blocked)
         guard !regions.isEmpty else {
             recordLayout("layout.rejectedRegion", proposed: surface)
             return
@@ -493,7 +555,13 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
                 }
             }
         }
-        if nextFrames.count == 1, let region = preferredReadingRegion(regions) {
+        if nextFrames.count == 1 {
+            let minimum = settings.map { ReadingTypography.font($0).lineHeight + 20 } ?? 0
+            guard
+                let region = ReadingContainerRegions.preferred(
+                    regions, previous: readingRegion, horizontalDivision: divisions.first { $0.width > $0.height },
+                    minimumHeight: minimum)
+            else { return }
             nextSurface = region
             if region.minY > surface.minY {
                 nextSurface.origin.y += compactHeaderHeight
@@ -525,7 +593,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         let paperCanvas =
             nextFrames.count > 1 || regions == [surface]
             ? view.bounds
-            : readingRegions(in: view.bounds).first {
+            : ReadingContainerRegions.available(view.bounds, blocked: blocked).first {
                 $0.contains(CGPoint(x: nextSurface.midX, y: nextSurface.midY))
             } ?? view.bounds
         (view as? ReadingPaperView)?.drawingBounds = paperCanvas
@@ -535,18 +603,19 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         }
         readingSurface.frame = nextSurface
         let fadeHeightChanged = scrollFade?.height != nextFade?.height
-        updateScrollTopMask(nextFade)
+        updateReadingMask(nextFade, avoidsTitle: isPad || contentGeometry != nil)
         leafFrames = nextFrames
-        if contentGeometry != nil {
+        if contentGeometry != nil || isPad {
             header = CGRect(
-                x: 0, y: max(0, nextSurface.minY - compactHeaderHeight),
-                width: viewport.width, height: compactHeaderHeight)
+                x: nextSurface.minX, y: max(0, nextSurface.minY - compactHeaderHeight),
+                width: nextSurface.width, height: compactHeaderHeight)
         }
-        if reportedHeader != header {
-            reportedHeader = header
-            Task { @MainActor [weak self, header] in
-                guard let self, self.reportedHeader == header else { return }
-                self.headerPositionChanged(header)
+        let placement = ReadingHeaderPlacement(frame: header, keepsStatusBar: windowedPad)
+        if reportedHeader != placement {
+            reportedHeader = placement
+            Task { @MainActor [weak self] in
+                guard let self, self.reportedHeader == placement else { return }
+                self.headerPositionChanged(placement)
             }
         }
         updatePaperBackdrop()
@@ -637,7 +706,8 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
                     "canvas": String(describing: view.bounds), "safeRegion": String(describing: view.safeAreaLayoutGuide.layoutFrame),
                     "window": String(describing: view.window?.bounds),
                     "windowInsets": String(describing: view.window?.safeAreaInsets), "windowOcclusions": windowOcclusions,
-                    "stableInsets": String(describing: stableInsets), "localHeader": String(describing: reportedHeader),
+                    "stableInsets": String(describing: stableInsets), "localHeader": String(describing: reportedHeader.frame),
+                    "titleOverlap": titleOverlap, "controls": controlsVisible,
                     "windowInCanvas": String(describing: view.window.map { view.convert($0.bounds, from: $0) }),
                     "geometry": String(describing: contentGeometry), "bars": bars, "guideHeight": guideHeight,
                     "reserved": reserved, "proposed": String(describing: proposed), "surface": String(describing: readingSurface.frame),
@@ -645,26 +715,6 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
                     "anchor": anchor, "epoch": layoutEpoch, "typography": String(describing: settings),
                 ])
         #endif
-    }
-
-    private func readingRegions(in surface: CGRect) -> [CGRect] {
-        var blocked: [CGRect] = []
-        if #available(iOS 27.1, *) {
-            blocked = [UIView.ReservedRegion.Kind.division, .occlusion].flatMap { kind in
-                view.reservedRegions(kind: kind).filter(\.isActive).map(\.frame)
-            }
-        }
-        return ReadingContainerRegions.available(surface, blocked: blocked)
-    }
-
-    private func preferredReadingRegion(_ regions: [CGRect]) -> CGRect? {
-        if let previous = readingRegion, let same = regions.first(where: { $0.contains(CGPoint(x: previous.midX, y: previous.midY)) }) {
-            return same
-        }
-        return regions.sorted {
-            let a = $0.width * $0.height, b = $1.width * $1.height
-            return a == b ? $0.minX < $1.minX : a > b
-        }.first
     }
 
     func restoreNativeSelection() {

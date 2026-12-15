@@ -181,6 +181,33 @@ struct ReadingScrollFade: Equatable {
 /// One local rectangle policy for both capacity prediction and native text.
 /// UIKit's reserved-region frame already contains its interactive margins.
 enum ReadingContainerRegions {
+    /// A horizontal fold creates a reading area above the control surface.
+    /// A vertical fold instead keeps the active column for single-flow reading.
+    static func preferred(
+        _ regions: [CGRect], previous: CGRect?, horizontalDivision: CGRect?, minimumHeight: CGFloat
+    ) -> CGRect? {
+        let usable = regions.filter { $0.width >= 80 && $0.height >= minimumHeight }
+        if let horizontalDivision, let upper = usable.first(where: { $0.maxY <= horizontalDivision.minY }) {
+            return upper
+        }
+        if let previous, let same = usable.first(where: { $0.contains(CGPoint(x: previous.midX, y: previous.midY)) }) {
+            return same
+        }
+        return usable.sorted {
+            let a = $0.width * $0.height, b = $1.width * $1.height
+            return a == b ? $0.minX < $1.minX : a > b
+        }.first
+    }
+
+    // The transient system status cluster occupies a top corner on the
+    // expanded display. Detached camera occlusions still constrain the text.
+    static func isStatusCorner(_ frame: CGRect, in canvas: CGRect) -> Bool {
+        let overlap = canvas.intersection(frame)
+        return !overlap.isEmpty && overlap.minY == canvas.minY && overlap.maxY < canvas.midY
+            && ((overlap.maxX == canvas.maxX && overlap.minX > canvas.midX)
+                || (overlap.minX == canvas.minX && overlap.maxX < canvas.midX))
+    }
+
     /// A top corner can share its row with the quiet header. Only the rows
     /// below it can use the full width. All rectangles use window coordinates.
     static func topCorner(
@@ -250,6 +277,12 @@ enum ReadingContainerRegions {
         }
     }
     static func permitsSpread(in size: CGSize) -> Bool { size.width > size.height }
+}
+
+/// Keep the system status row and the chapter row in the same scene geometry.
+struct ReadingHeaderPlacement: Equatable {
+    var frame: CGRect?
+    var keepsStatusBar = false
 }
 
 /// Readiness of the local renderer, independent of tool presentation.
