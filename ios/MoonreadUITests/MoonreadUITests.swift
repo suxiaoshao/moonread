@@ -898,6 +898,16 @@ import XCTest
             XCTAssertEqual(anchor(), position)
             XCTAssertEqual(text.frame, frame)
             snapshot(mode + "Tools")
+            settings.tap()
+            ready(app.segmentedControls["quickReadingMode"])
+            if mode == "Pages" { ready(element("quickPageTurnEffect")) }
+            let details = ready(app.buttons["readerBookDetails"])
+            XCTAssertTrue(details.isHittable)
+            XCTAssertLessThanOrEqual(details.frame.maxY, ready(element("readerBottomPanel")).frame.minY)
+            XCTAssertEqual(text.frame, frame)
+            snapshot(mode + "QuickSettings")
+            settings.tap()
+            XCTAssertTrue(app.segmentedControls["quickReadingMode"].waitForNonExistence(timeout: 8))
             // The iPad form sheet can cover the center of the window.
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22)).tap()
             XCTAssertTrue(settings.waitForNonExistence(timeout: 8))

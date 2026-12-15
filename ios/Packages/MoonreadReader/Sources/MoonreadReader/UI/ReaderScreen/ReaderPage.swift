@@ -594,7 +594,6 @@ public struct ReaderPage: View {
                 }
             }
             .toolbarVisibility(readerOwnsChrome ? (readerNavigationVisible ? .visible : .hidden) : .automatic, for: .navigationBar)
-            .modifier(ReaderToolbarAxis())
             .navigationDestination(isPresented: sourcePageBinding(.settings)) {
                 let visit = render.visit?.id
                 host.settings(
@@ -1134,7 +1133,8 @@ public struct ReaderPage: View {
                 if let automatic { automaticContent(automatic, snapshot: snapshot, expanded: false) }
             case .settings:
                 ReaderQuickSettings(
-                    settings: readingSettings, showMore: { openFullSettings(from: context) }, paletteChoices: host.quickPaletteChoices())
+                    settings: readingSettings, showMore: { openFullSettings(from: context) },
+                    paletteChoices: host.quickPaletteChoices(), keepsProgress: keepsProgress)
             case .more:
                 moreContent(snapshot)
             case .search:
@@ -1266,15 +1266,4 @@ public struct ReaderPage: View {
         session.openAnnotation(mark.id)
     }
 
-}
-
-private struct ReaderToolbarAxis: ViewModifier {
-    @ViewBuilder func body(content: Content) -> some View {
-        if #available(iOS 27.1, *) {
-            // Keep navigation above the lines even when reading tools appear.
-            content.toolbarVerticalBehavior(.disabled)
-        } else {
-            content
-        }
-    }
 }

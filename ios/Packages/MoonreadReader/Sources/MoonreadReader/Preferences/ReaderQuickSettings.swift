@@ -8,33 +8,23 @@ struct ReaderQuickSettings: View {
     @Binding var settings: ReaderSettings
     let showMore: () -> Void
     let paletteChoices: ReaderQuickPaletteChoices
+    let keepsProgress: Bool
     @Environment(\.theme) private var theme
     @Environment(\.moonreadReduceMotion) private var reduceMotion
     private var selected: ReaderPaletteSource { paletteChoices.selected }
     var body: some View {
         VStack(spacing: LayoutTokens.compact) {
-            HStack {
-                Text("阅读设置").font(.subheadline.weight(.medium))
-                Spacer()
-                Button(action: showMore) {
-                    HStack(spacing: 4) {
-                        Text("更多")
-                        Image(systemName: "chevron.right").font(.caption)
+            if keepsProgress {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: LayoutTokens.page) {
+                        fontSize
+                        moreSettings("阅读设置").fixedSize()
                     }
-                    .frame(minHeight: LayoutTokens.hit)
-                }.font(.subheadline)
-                    .accessibilityIdentifier("moreReadingSettings")
+                    settingsRows
+                }
+            } else {
+                settingsRows
             }
-            Stepper(
-                "字号 · \(Int(settings.fontSize))",
-                value: Binding(
-                    get: { settings.fontSize },
-                    set: {
-                        var value = settings
-                        value.fontSize = $0
-                        settings = value
-                    }), in: typographyControls.fontSize.range, step: typographyControls.fontSize.step
-            ).accessibilityIdentifier("quickFontSize")
             HStack(spacing: LayoutTokens.content) {
                 Menu {
                     Button("跟随应用") { choose(.app) }
@@ -66,29 +56,96 @@ struct ReaderQuickSettings: View {
                     }
                 }.scrollIndicators(.hidden)
             }
-            ReadingModePicker(mode: settings.mode) {
-                var value = settings
-                value.mode = $0
-                settings = value
-            }
-            .equatable().pickerStyle(.segmented).accessibilityIdentifier("quickReadingMode")
-            if settings.mode == .pages {
-                LabeledContent("翻页效果") {
-                    ReaderPageTurnEffectPicker(selection: $settings.pageTurnEffect)
-                        .labelsHidden()
-                        .frame(minHeight: LayoutTokens.hit)
-                        .accessibilityIdentifier("quickPageTurnEffect")
+            if keepsProgress && settings.mode == .pages {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: LayoutTokens.content) {
+                        readingMode.fixedSize(horizontal: reduceMotion, vertical: false)
+                        HStack(spacing: LayoutTokens.compact) {
+                            if reduceMotion {
+                                motionHint
+                            } else {
+                                Text("翻页效果").font(.subheadline)
+                            }
+                            pageEffect.fixedSize()
+                        }.fixedSize(horizontal: !reduceMotion, vertical: true)
+                    }
+                    modeRows
                 }
-                if reduceMotion {
-                    Text("减弱动态效果已开启，暂时使用「无」。")
-                        .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+            } else {
+                modeRows
             }
         }
         .padding(.horizontal, LayoutTokens.page)
         .accessibilityElement(children: .contain).accessibilityIdentifier("readerQuickSettings")
     }
+
+    private var settingsRows: some View {
+        VStack(spacing: LayoutTokens.compact) {
+            HStack {
+                Text("阅读设置").font(.subheadline.weight(.medium))
+                Spacer()
+                moreSettings("更多")
+            }
+            fontSize
+        }
+    }
+
+    private func moreSettings(_ title: LocalizedStringKey) -> some View {
+        Button(action: showMore) {
+            HStack(spacing: 4) {
+                Text(title)
+                Image(systemName: "chevron.right").font(.caption)
+            }
+            .frame(minHeight: LayoutTokens.hit)
+        }.font(.subheadline)
+            .accessibilityIdentifier("moreReadingSettings")
+    }
+
+    private var fontSize: some View {
+        Stepper(
+            "字号 · \(Int(settings.fontSize))",
+            value: Binding(
+                get: { settings.fontSize },
+                set: {
+                    var value = settings
+                    value.fontSize = $0
+                    settings = value
+                }), in: typographyControls.fontSize.range, step: typographyControls.fontSize.step
+        ).accessibilityIdentifier("quickFontSize")
+    }
+
+    private var modeRows: some View {
+        VStack(spacing: LayoutTokens.compact) {
+            readingMode
+            if settings.mode == .pages {
+                LabeledContent("翻页效果") { pageEffect }
+                if reduceMotion { motionHint }
+            }
+        }
+    }
+
+    private var readingMode: some View {
+        ReadingModePicker(mode: settings.mode) {
+            var value = settings
+            value.mode = $0
+            settings = value
+        }
+        .equatable().pickerStyle(.segmented).accessibilityIdentifier("quickReadingMode")
+    }
+
+    private var pageEffect: some View {
+        ReaderPageTurnEffectPicker(selection: $settings.pageTurnEffect)
+            .labelsHidden()
+            .frame(minHeight: LayoutTokens.hit)
+            .accessibilityIdentifier("quickPageTurnEffect")
+    }
+
+    private var motionHint: some View {
+        Text("减弱动态效果已开启，暂时使用「无」。")
+            .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private func choose(_ source: ReaderPaletteSource) { paletteChoices.choose(source) }
 }
 

@@ -28,6 +28,11 @@ final class ReadingTopCornerTests: XCTestCase {
                     XCTAssertEqual(layout.header.maxX, region.minX)
                     XCTAssertLessThanOrEqual(layout.header.maxY, layout.body.minY)
                     XCTAssertFalse(layout.header.intersects(camera))
+                    let verticalSafe = CGRect(x: 0, y: 20, width: 382, height: 658 - bottom)
+                    let vertical = try XCTUnwrap(
+                        ReadingContainerRegions.topCorner(in: canvas, safeArea: verticalSafe, occlusions: frames, headerHeight: 22))
+                    XCTAssertEqual(vertical.body, layout.body)
+                    XCTAssertEqual(vertical.header, layout.header)
                 }
             }
         }

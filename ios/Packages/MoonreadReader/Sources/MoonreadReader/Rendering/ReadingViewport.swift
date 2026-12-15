@@ -5,7 +5,7 @@ import UIKit
 @MainActor
 enum ReadingTextMetrics {
     // Pages stop above the home indicator; scrolling text extends behind its fade.
-    static let insets = UIEdgeInsets(top: 16, left: 16, bottom: 4, right: 16)
+    nonisolated static let insets = UIEdgeInsets(top: 16, left: 16, bottom: 4, right: 16)
 
     static func scrollFadeHeight(bottomSafeArea: CGFloat) -> CGFloat {
         bottomSafeArea > 0 ? bottomSafeArea : 24
@@ -185,10 +185,10 @@ enum ReadingContainerRegions {
             corner.maxY < canvas.midY, corner.minY <= safeArea.minY + headerHeight
         else { return nil }
 
-        // UIKit can report the lens inside a wider status area or a taller
-        // transitioning bar. Keep the clock clear of the entire outer frame,
-        // but only the lens and stable top inset determine the reading origin.
-        let lens = inner.maxY <= safeArea.minY ? inner : corner
+        // A vertical bar can put the entire safe inset on the side. Keep the
+        // header clear of the status strip, but space the text from the lens
+        // by the usual text margin even as the strip grows or shrinks.
+        let readingTop = inner == corner ? inner.maxY : (inner.maxY + ReadingTextMetrics.insets.top).rounded()
         // Preserve any inset on the opposite side. A central cutout or a
         // full-height rail does not establish that either edge is available.
         let left: CGFloat
@@ -205,9 +205,9 @@ enum ReadingContainerRegions {
         let headerLeft = corner.midX < canvas.midX ? max(safeArea.minX, corner.maxX) : left
         let headerRight = corner.midX < canvas.midX ? right : min(safeArea.maxX, corner.minX)
         let header = CGRect(
-            x: headerLeft, y: max(canvas.minY, lens.midY - headerHeight / 2),
+            x: headerLeft, y: max(canvas.minY, inner.midY - headerHeight / 2),
             width: headerRight - headerLeft, height: headerHeight)
-        let top = max(header.maxY, lens.maxY, safeArea.minY)
+        let top = max(header.maxY, readingTop, safeArea.minY)
         guard header.width >= canvas.width / 2, top < safeArea.maxY else { return nil }
         return (header, CGRect(x: left, y: top, width: right - left, height: safeArea.maxY - top))
     }
