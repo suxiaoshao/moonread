@@ -4,6 +4,8 @@ import MoonreadDesign
 import SwiftUI
 
 struct ReaderProgressControls: View {
+    // The floating sheet scales its contents down. Leave room for a 44 pt hit target on screen.
+    private static let chapterHitSize: CGFloat = 48
     @Bindable var session: ReaderSession
     let navigateTo: (UInt64) -> Void
     @Environment(\.theme) private var theme
@@ -161,7 +163,7 @@ struct ReaderProgressControls: View {
             if let previous { jump(previous.startUtf8) }
         } label: {
             Text("上一章")
-                .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit, alignment: .leading)
+                .frame(minWidth: Self.chapterHitSize, minHeight: Self.chapterHitSize, alignment: .leading)
                 .contentShape(.rect)
         }.disabled(previous == nil).accessibilityIdentifier("previousChapter")
     }
@@ -171,7 +173,7 @@ struct ReaderProgressControls: View {
             if let next { jump(next.startUtf8) }
         } label: {
             Text("下一章")
-                .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit, alignment: .trailing)
+                .frame(minWidth: Self.chapterHitSize, minHeight: Self.chapterHitSize, alignment: .trailing)
                 .contentShape(.rect)
         }.disabled(next == nil).accessibilityIdentifier("nextChapter")
     }

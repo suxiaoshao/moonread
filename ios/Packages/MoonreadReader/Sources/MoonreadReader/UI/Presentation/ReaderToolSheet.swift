@@ -15,6 +15,7 @@ struct ReaderToolSheet: UIViewRepresentable {
         let mode: ReaderToolDetents.Mode
         let expanded: Bool
         let showsTools: Bool
+        let hidesStatusBar: Bool
         let reduceMotion: Bool
         let content: (Bool, Bool) -> AnyView
         let footer: (Bool) -> AnyView
@@ -175,6 +176,7 @@ struct ReaderToolSheet: UIViewRepresentable {
         override var preferredVerticalBarBehavior: UIVerticalBarBehavior {
             horizontalTools ? .disabled : .automatic
         }
+        override var prefersStatusBarHidden: Bool { configuration.hidesStatusBar }
         private var configuration: Configuration
         private var contentHeight: NSLayoutConstraint?
         private var footerHeight: NSLayoutConstraint?
@@ -204,6 +206,7 @@ struct ReaderToolSheet: UIViewRepresentable {
             footerHost = UIHostingController(rootView: configuration.footer(configuration.showsTools))
             super.init(nibName: nil, bundle: nil)
             modalPresentationStyle = .formSheet
+            modalPresentationCapturesStatusBarAppearance = configuration.hidesStatusBar
             loadViewIfNeeded()
             if let sheet = sheetPresentationController {
                 sheet.prefersGrabberVisible = true
@@ -374,6 +377,10 @@ struct ReaderToolSheet: UIViewRepresentable {
             }
             if next.scope.origin != configuration.scope.origin { next.scope.attach(self) }
             configuration = next
+            if modalPresentationCapturesStatusBarAppearance != next.hidesStatusBar {
+                modalPresentationCapturesStatusBarAppearance = next.hidesStatusBar
+                setNeedsStatusBarAppearanceUpdate()
+            }
             applyInput()
             if next.dismissing {
                 if case .stopping = next.listening?.transition {

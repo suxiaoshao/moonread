@@ -140,14 +140,14 @@ import XCTest
         ready(app.buttons[effect].firstMatch).tap()
     }
 
-    private func launchPageTurnReader(effect: String, mode: String = "Pages") {
+    private func launchPageTurnReader(effect: String, mode: String = "Pages", restored: Bool = false) {
         app.launchEnvironment["MOONREAD_READER_EVENTS"] = "1"
         let settings = [
             #"{"mode":"\#(mode)","page_turn_effect":"\#(effect)","font_size":20,"line_spacing":8,"font":"System","#,
             #""paragraph_spacing":7,"indent":"Smart","horizontal_margin":16,"maximum_line_width":680,"keep_awake":false,"#,
             #""brightness":null,"orientation":"System"}"#,
         ].joined()
-        launch(["--ui-test-reader-settings", settings])
+        launch(["--ui-test-reader-settings", settings] + (restored ? ["--ui-test-smoke-restored"] : []))
         shelf()
         ready(file(sample)).tap()
     }
@@ -877,13 +877,48 @@ import XCTest
         ready(app.staticTexts["暂无标注与批注"])
     }
 
+    func testReadingCanvasAcrossToolPresentation() {
+        for mode in ["Scroll", "Pages"] {
+            launchPageTurnReader(effect: "Slide", mode: mode, restored: true)
+            let text = ready(app.textViews[mode == "Scroll" ? "scrollText" : "pageText"].firstMatch)
+            let frame = text.frame
+            let position = anchor()
+            XCTAssertNotEqual(position, UInt64.max)
+            let settings = app.buttons["readingSettings"]
+            XCTAssertFalse(settings.exists)
+            let clock = ready(app.staticTexts["readingClock"])
+            let header = clock.frame
+            XCTAssertLessThanOrEqual(header.maxY, frame.minY)
+            snapshot(mode + "Reading")
+
+            // A leaf's center can be a page turn target in a spread.
+            let center = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42))
+            center.tap()
+            ready(settings)
+            XCTAssertEqual(anchor(), position)
+            XCTAssertEqual(text.frame, frame)
+            snapshot(mode + "Tools")
+            // The iPad form sheet can cover the center of the window.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22)).tap()
+            XCTAssertTrue(settings.waitForNonExistence(timeout: 8))
+            XCTAssertEqual(anchor(), position)
+            XCTAssertEqual(text.frame, frame)
+            XCTAssertEqual(ready(clock).frame.midY, header.midY, accuracy: 1)
+            snapshot(mode + "ReadingRestored")
+            if app.textViews.matching(identifier: text.identifier).count == 1 {
+                XCTAssertEqual(frame.midX, app.frame.midX, accuracy: 1)
+            }
+            app.terminate()
+        }
+    }
+
     func testReaderPanelKeepsColumnsAndReadingPosition() {
         launch(["--ui-test-smoke-restored"])
         shelf()
         open()
         let original = anchor()
         XCTAssertNotEqual(original, UInt64.max)
-        controls()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42)).tap()
         let previous = ready(app.buttons["previousChapter"])
         let next = ready(app.buttons["nextChapter"])
         XCTAssertEqual(previous.label, "上一章")
@@ -910,6 +945,8 @@ import XCTest
         buttons[2].tap()
         ready(app.segmentedControls["quickReadingMode"])
         checkPanel("ReaderSettings")
+        let details = ready(app.buttons["readerBookDetails"])
+        XCTAssertLessThanOrEqual(details.frame.maxY, ready(element("readerBottomPanel")).frame.minY)
         let keepsProgress = slider.exists
         buttons[3].tap()
         ready(app.buttons["openBookmarks"])

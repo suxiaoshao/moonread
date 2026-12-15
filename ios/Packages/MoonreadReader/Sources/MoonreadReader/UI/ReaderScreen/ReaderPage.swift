@@ -266,7 +266,7 @@ public struct ReaderPage: View {
             .overlay { aiMoon }
             #if DEBUG
                 .overlay(alignment: .bottomTrailing) {
-                    if host.smokeEnabled {
+                    if host.smokeEnabled, session.launchEnvironment.readerSettingsFixture == nil {
                         Button("测试批注") { selectText(start: 0, end: 3, action: .comment) }
                         .accessibilityIdentifier("smokeAddNote")
                     }
@@ -281,7 +281,9 @@ public struct ReaderPage: View {
             .ignoresSafeArea(.keyboard)
             .background(Color(uiColor: theme.paper))
             .toolbarVisibility(.hidden, for: .tabBar)
-            .statusBarHidden(!(render.controls || navigationPresentation.revealsNavigation))
+            // On the outer display the status indicators can fall back to a
+            // vertical stack over the first lines when the tool sheet opens.
+            .statusBarHidden(!navigationPresentation.revealsNavigation && (!render.controls || (!isWide && localHeader != nil)))
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if host.showsControlsTip, !controlsVisible,
                     session.opening.phase == .reading, !session.isLeaving
@@ -826,7 +828,8 @@ public struct ReaderPage: View {
             : nil
         return .init(
             token: token, scope: scope, compact: snapshot.compact, mode: mode,
-            expanded: snapshot.expanded, showsTools: showsFooterTools, reduceMotion: reduceMotion,
+            expanded: snapshot.expanded, showsTools: showsFooterTools,
+            hidesStatusBar: !isWide && localHeader != nil, reduceMotion: reduceMotion,
             content: { keepsStartControls, withFooter in
                 let content = VStack(spacing: 0) {
                     compactDockContent(snapshot, listeningTransition: listeningTransition, keepsStartControls: keepsStartControls)

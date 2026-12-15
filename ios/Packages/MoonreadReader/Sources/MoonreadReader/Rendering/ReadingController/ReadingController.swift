@@ -396,7 +396,11 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             insetSize = viewport.size
             stableInsets = insets
         }
-        stableInsets.top = max(stableInsets.top, insets.top)
+        // On iPad showing the tools adds a status-bar inset to the same
+        // window. Do not make that temporary height part of the page layout.
+        if contentGeometry == nil || !controlsVisible {
+            stableInsets.top = max(stableInsets.top, insets.top)
+        }
         stableInsets.bottom = max(stableInsets.bottom, insets.bottom)
         // Entering the horizontal reader from a vertical navigation bar can
         // release a side inset without resizing the scene. Do not latch it.
