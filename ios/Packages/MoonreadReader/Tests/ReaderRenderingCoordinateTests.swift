@@ -42,6 +42,24 @@ final class ReadingTopCornerTests: XCTestCase {
         }
     }
 
+    func testScrollGapClearsLensWithoutStackingOnSafeArea() throws {
+        let canvas = CGRect(x: 0, y: 0, width: 466, height: 678)
+        let camera = CGRect(x: 399.6667, y: 29.3333, width: 37, height: 37)
+        for height: CGFloat in [82, 174] {
+            let status = CGRect(x: 382, y: 0, width: 84, height: height)
+            for top: CGFloat in [20, 82] {
+                let safe = CGRect(x: 0, y: top, width: 382, height: canvas.height - top)
+                let layout = try XCTUnwrap(
+                    ReadingContainerRegions.topCorner(
+                        in: canvas, safeArea: safe, occlusions: [camera, status], headerHeight: 22, scrolling: true))
+                XCTAssertEqual(layout.header.midY, camera.midY, accuracy: 0.001)
+                XCTAssertEqual(layout.body.minY, max(top, camera.maxY + 8), accuracy: 0.001)
+                XCTAssertEqual(layout.body.width, canvas.width)
+                XCTAssertEqual(layout.body.maxY, canvas.maxY, accuracy: 0.001)
+            }
+        }
+    }
+
     func testSeparateOcclusionsDoNotOpenTheSideOfThePage() {
         let canvas = CGRect(x: 0, y: 0, width: 420, height: 700)
         let safe = CGRect(x: 0, y: 78, width: 420, height: 600)

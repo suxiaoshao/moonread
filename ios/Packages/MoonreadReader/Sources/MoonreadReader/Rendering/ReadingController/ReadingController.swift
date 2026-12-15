@@ -76,6 +76,11 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
     }
     var allowsBackGesture = false
     let readingSurface = UIView()
+    private lazy var scrollTopMask: CAGradientLayer = {
+        let mask = CAGradientLayer()
+        mask.colors = [UIColor.clear.cgColor, UIColor.black.cgColor]
+        return mask
+    }()
     let bottomFade = CAGradientLayer()
     var stableInsets = UIEdgeInsets.zero
     private var insetSize = CGSize.zero
@@ -354,6 +359,21 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         }
     }
 
+    // Fade the scrolling content, leaving the textured paper behind it intact.
+    private func updateScrollTopMask(enabled: Bool) {
+        let bounds = readingSurface.bounds
+        guard enabled, bounds.height > 0 else {
+            readingSurface.layer.mask = nil
+            return
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        scrollTopMask.frame = bounds
+        scrollTopMask.endPoint = CGPoint(x: 0.5, y: min(1, 12 / bounds.height))
+        if readingSurface.layer.mask !== scrollTopMask { readingSurface.layer.mask = scrollTopMask }
+        CATransaction.commit()
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updatePaperSurface()
@@ -426,7 +446,8 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             window.reservedRegions(kind: .division).isEmpty,
             let corner = ReadingContainerRegions.topCorner(
                 in: viewport, safeArea: safeArea,
-                occlusions: window.reservedRegions(kind: .occlusion).map(\.frame), headerHeight: compactHeaderHeight)
+                occlusions: window.reservedRegions(kind: .occlusion).map(\.frame), headerHeight: compactHeaderHeight,
+                scrolling: settings?.mode == .scroll)
         {
             surface = corner.body
             header = corner.header
@@ -515,6 +536,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             return
         }
         readingSurface.frame = nextSurface
+        updateScrollTopMask(enabled: header != nil && settings?.mode == .scroll)
         leafFrames = nextFrames
         if contentGeometry != nil {
             header = CGRect(

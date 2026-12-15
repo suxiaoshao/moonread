@@ -176,7 +176,7 @@ enum ReadingContainerRegions {
     /// A top corner can share its row with the quiet header. Only the rows
     /// below it can use the full width. All rectangles use window coordinates.
     static func topCorner(
-        in canvas: CGRect, safeArea: CGRect, occlusions: [CGRect], headerHeight: CGFloat
+        in canvas: CGRect, safeArea: CGRect, occlusions: [CGRect], headerHeight: CGFloat, scrolling: Bool = false
     ) -> (header: CGRect, body: CGRect)? {
         let visible = occlusions.map { canvas.intersection($0) }.filter { !$0.isEmpty }
             .sorted { $0.width * $0.height < $1.width * $1.height }
@@ -203,9 +203,9 @@ enum ReadingContainerRegions {
         let header = CGRect(
             x: headerLeft, y: max(canvas.minY, inner.midY - headerHeight / 2),
             width: headerRight - headerLeft, height: headerHeight)
-        // The text container supplies its own top margin. Only the header
-        // needs to clear the full width of the changing status strip.
-        let top = max(header.maxY, inner.maxY, safeArea.minY)
+        // The first line's inset scrolls away. Keep a small fixed gap below
+        // the lens without adding it again to a larger system safe area.
+        let top = max(header.maxY, inner.maxY + (scrolling ? 8 : 0), safeArea.minY)
         guard header.width >= canvas.width / 2, top < safeArea.maxY else { return nil }
         return (header, CGRect(x: left, y: top, width: right - left, height: safeArea.maxY - top))
     }
