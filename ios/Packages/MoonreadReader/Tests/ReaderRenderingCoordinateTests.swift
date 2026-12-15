@@ -11,6 +11,38 @@ import XCTest
 @testable import MoonreadReader
 
 final class ReadingFoldLayoutTests: XCTestCase {
+    @MainActor func testCoverQuickToolsFollowCornerCameraAcrossRotationsAndStatusChanges() {
+        let portrait = CGRect(x: 0, y: 0, width: 466, height: 678)
+        let lens = CGRect(x: 399.67, y: 29.33, width: 37, height: 37)
+        let status = CGRect(x: 382, y: 0, width: 84, height: 82)
+        for corner in [status, CGRect(x: 266, y: 0, width: 200, height: 82), CGRect(x: 382, y: 0, width: 84, height: 174)] {
+            XCTAssertTrue(
+                ReaderToolSheet.usesCoverQuickTools(
+                    in: portrait, idiom: .phone, verticalBar: true, divided: false, occlusions: [lens, corner]))
+        }
+        XCTAssertTrue(
+            ReaderToolSheet.usesCoverQuickTools(
+                in: CGRect(x: 0, y: 0, width: 678, height: 466), idiom: .phone, verticalBar: true, divided: false,
+                occlusions: [CGRect(x: 0, y: 0, width: 82, height: 84), CGRect(x: 29.33, y: 29.33, width: 37, height: 37)]))
+    }
+
+    @MainActor func testStandardQuickToolsOnInnerDisplaySplitAndOtherWindows() {
+        let status = CGRect(x: 0, y: 0, width: 84, height: 124)
+        let lens = CGRect(x: 29, y: 29, width: 37, height: 37)
+        let narrow = CGRect(x: 0, y: 0, width: 420, height: 669)
+        let wide = CGRect(x: 0, y: 0, width: 951, height: 669)
+        let tall = CGRect(x: 0, y: 0, width: 669, height: 951)
+        let usesCover = ReaderToolSheet.usesCoverQuickTools(in:idiom:verticalBar:divided:occlusions:)
+        XCTAssertFalse(usesCover(wide, .phone, true, false, [status]), "内屏全开")
+        XCTAssertFalse(usesCover(wide, .phone, true, true, [status, lens]), "左右半折优先排除分隔")
+        XCTAssertFalse(usesCover(tall, .phone, true, true, [status]), "上下半折")
+        XCTAssertFalse(usesCover(narrow, .phone, true, false, [status]), "内屏并排窄窗带竖栏")
+        XCTAssertFalse(usesCover(narrow, .phone, true, false, [lens]), "孤立的遮挡不能确定外屏")
+        XCTAssertFalse(usesCover(narrow, .phone, true, false, [status, lens.offsetBy(dx: 100, dy: 0)]))
+        XCTAssertFalse(usesCover(narrow, .phone, false, false, [status, lens]), "普通手机")
+        XCTAssertFalse(usesCover(narrow, .pad, true, false, [status, lens]), "iPad 窄窗")
+    }
+
     func testTabletopPrefersTopEvenAfterReadingBelowAndFallsBackWhenTooShort() {
         let canvas = CGRect(x: 0, y: 42, width: 669, height: 909)
         let fold = CGRect(x: 0, y: 455.5, width: 669, height: 40)

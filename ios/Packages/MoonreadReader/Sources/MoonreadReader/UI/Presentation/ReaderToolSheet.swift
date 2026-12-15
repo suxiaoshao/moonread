@@ -47,10 +47,49 @@ struct ReaderToolSheet: UIViewRepresentable {
         let measureAnnotations: (ReaderAnnotationPanelSize) -> Void
     }
 
+    // Observe the reader window, not the sheet (which requests horizontal bars).
+    // UIKit tracks reserved-region changes in layoutSubviews, including a fold
+    // that leaves the sheet's own width and size class unchanged.
+    private final class ReaderWindowProbe: UIView {
+        weak var presenter: Presenter?
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard #available(iOS 27.1, *), let window else { return }
+            let traits = window.traitCollection
+            let isCover = ReaderToolSheet.usesCoverQuickTools(
+                in: window.bounds, idiom: traits.userInterfaceIdiom,
+                verticalBar: traits.verticalBarEdge != .unspecified,
+                divided: !window.reservedRegions(kind: .division).isEmpty,
+                occlusions: window.reservedRegions(kind: .occlusion).map(\.frame))
+            presenter?.setCoverQuickTools(isCover)
+        }
+    }
+
+    // The inner display can also show a vertical status cluster, even in a
+    // compact window. Require a separate lens inside a corner reservation.
+    static func usesCoverQuickTools(
+        in bounds: CGRect, idiom: UIUserInterfaceIdiom, verticalBar: Bool, divided: Bool, occlusions: [CGRect]
+    ) -> Bool {
+        guard idiom == .phone, verticalBar, !divided else { return false }
+        return occlusions.contains { corner in
+            let horizontal = corner.minX <= bounds.minX || corner.maxX >= bounds.maxX
+            let vertical = corner.minY <= bounds.minY || corner.maxY >= bounds.maxY
+            guard horizontal && vertical else { return false }
+            return occlusions.contains { lens in
+                lens != corner && !lens.isEmpty && abs(lens.width - lens.height) < 1
+                    && bounds.contains(lens) && corner.contains(lens)
+                    && (lens.maxX < bounds.midX || lens.minX > bounds.midX)
+                    && (lens.maxY < bounds.midY || lens.minY > bounds.midY)
+            }
+        }
+    }
+
     func makeCoordinator() -> Presenter { presenter }
 
     func makeUIView(context: Context) -> UIView {
-        let view = UIView()
+        let view = ReaderWindowProbe()
+        view.presenter = presenter
         view.isUserInteractionEnabled = false
         return view
     }
@@ -72,10 +111,12 @@ struct ReaderToolSheet: UIViewRepresentable {
         private var panel: Panel?
         private var waitingForPresentation = false
 
-        // Read the presenting window. The sheet itself requests horizontal controls.
-        var windowPrefersVerticalBar: Bool {
-            guard #available(iOS 27.1, *), let window = source?.viewIfLoaded?.window else { return false }
-            return window.traitCollection.verticalBarEdge != .unspecified
+        private(set) var usesCoverQuickTools = false
+
+        fileprivate func setCoverQuickTools(_ value: Bool) {
+            guard value != usesCoverQuickTools else { return }
+            usesCoverQuickTools = value
+            Task { @MainActor [weak self] in self?.synchronize() }
         }
 
         func setSource(_ source: UIViewController?) {

@@ -901,6 +901,7 @@ import XCTest
             settings.tap()
             ready(app.segmentedControls["quickReadingMode"])
             if mode == "Pages" { ready(element("quickPageTurnEffect")) }
+            checkQuickToolLayout(settings: true)
             let details = ready(app.buttons["readerBookDetails"])
             XCTAssertTrue(details.isHittable)
             XCTAssertLessThanOrEqual(details.frame.maxY, ready(element("readerBottomPanel")).frame.minY)
@@ -919,6 +920,33 @@ import XCTest
                 XCTAssertEqual(frame.midX, app.frame.midX, accuracy: 1)
             }
             app.terminate()
+        }
+    }
+
+    // The runner specifies the expected pose independently of the app's
+    // layout. Only the closed cover run sets TEST_RUNNER_MOONREAD_TEST_COVER=1.
+    private var expectsCoverTools: Bool {
+        ProcessInfo.processInfo.environment["MOONREAD_TEST_COVER"] == "1"
+    }
+
+    private func checkQuickToolLayout(settings: Bool) {
+        for control in [
+            app.sliders["readingPositionSlider"], app.buttons["previousChapter"], app.buttons["nextChapter"],
+            app.buttons["editReadingPercentage"], element("readingChapterTitle"),
+        ] {
+            if expectsCoverTools {
+                ready(control)
+            } else {
+                XCTAssertTrue(control.waitForNonExistence(timeout: 5), "Unexpected progress control: \(control)")
+            }
+        }
+        if settings && !expectsCoverTools {
+            let full = ready(app.buttons["moreReadingSettings"])
+            let size = ready(element("quickFontSize"))
+            XCTAssertLessThan(full.frame.midY, size.frame.minY)
+            if element("quickPageTurnEffect").exists {
+                XCTAssertLessThan(app.segmentedControls["quickReadingMode"].frame.maxY, element("quickPageTurnEffect").frame.midY)
+            }
         }
     }
 
@@ -954,15 +982,15 @@ import XCTest
         checkPanel("ReaderProgress")
         buttons[2].tap()
         ready(app.segmentedControls["quickReadingMode"])
+        checkQuickToolLayout(settings: true)
         checkPanel("ReaderSettings")
         let details = ready(app.buttons["readerBookDetails"])
         XCTAssertLessThanOrEqual(details.frame.maxY, ready(element("readerBottomPanel")).frame.minY)
-        let keepsProgress = slider.exists
         buttons[3].tap()
         ready(app.buttons["openBookmarks"])
+        checkQuickToolLayout(settings: false)
         checkPanel("ReaderMore")
-        XCTAssertEqual(slider.exists, keepsProgress)
-        if keepsProgress {
+        if expectsCoverTools {
             XCTAssertTrue(slider.isHittable)
             let chapter = next.isEnabled ? next : previous
             ready(chapter).tap()

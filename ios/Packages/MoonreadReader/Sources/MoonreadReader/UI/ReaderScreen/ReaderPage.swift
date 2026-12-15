@@ -1101,7 +1101,7 @@ public struct ReaderPage: View {
         let context = snapshot.context
         let keepsProgress =
             (snapshot.compact == .settings || snapshot.compact == .more)
-            && toolSheetPresenter.windowPrefersVerticalBar && toolSession.canShowProgressInQuickTools
+            && toolSheetPresenter.usesCoverQuickTools && toolSession.canShowProgressInQuickTools
         return VStack(spacing: LayoutTokens.compact) {
             if host.showsSelectionTip, snapshot.controls {
                 host.selectionTip().accessibilityIdentifier("readerSelectionTip")
