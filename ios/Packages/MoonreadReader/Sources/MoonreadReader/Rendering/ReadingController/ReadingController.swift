@@ -76,11 +76,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
     }
     var allowsBackGesture = false
     let readingSurface = UIView()
-    private lazy var scrollTopMask: CAGradientLayer = {
-        let mask = CAGradientLayer()
-        mask.colors = [UIColor.clear.cgColor, UIColor.black.cgColor]
-        return mask
-    }()
+    private(set) var scrollFade: ReadingScrollFade?
     let bottomFade = CAGradientLayer()
     var stableInsets = UIEdgeInsets.zero
     private var insetSize = CGSize.zero
@@ -360,18 +356,18 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
     }
 
     // Fade the scrolling content, leaving the textured paper behind it intact.
-    private func updateScrollTopMask(enabled: Bool) {
+    private func updateScrollTopMask(_ fade: ReadingScrollFade?) {
         let bounds = readingSurface.bounds
-        guard enabled, bounds.height > 0 else {
+        guard scrollFade != fade || (fade != nil && readingSurface.layer.mask?.frame != bounds) else { return }
+        scrollFade = fade
+        guard let fade, !bounds.isEmpty else {
             readingSurface.layer.mask = nil
             return
         }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        scrollTopMask.frame = bounds
-        scrollTopMask.endPoint = CGPoint(x: 0.5, y: min(1, 12 / bounds.height))
-        if readingSurface.layer.mask !== scrollTopMask { readingSurface.layer.mask = scrollTopMask }
-        CATransaction.commit()
+        let mask = CALayer()
+        mask.frame = bounds
+        mask.contents = fade.maskImage(size: bounds.size)
+        readingSurface.layer.mask = mask
     }
 
     override func viewDidLayoutSubviews() {
@@ -441,6 +437,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         let safeArea = viewport.inset(by: contentInsets)
         var surface = safeArea.inset(by: UIEdgeInsets(top: compactHeaderHeight, left: 0, bottom: 0, right: 0))
         var header: CGRect?
+        var nextFade: ReadingScrollFade?
         // A horizontal toolbar can still leave a camera reservation in the window.
         if #available(iOS 27.1, *), contentGeometry == nil, viewport.height > viewport.width,
             window.reservedRegions(kind: .division).isEmpty,
@@ -451,6 +448,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         {
             surface = corner.body
             header = corner.header
+            nextFade = corner.fade
         }
         if contentGeometry != nil {
             let font = settings.map { ReadingTypography.font($0) } ?? UIFont.preferredFont(forTextStyle: .body)
@@ -536,7 +534,8 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             return
         }
         readingSurface.frame = nextSurface
-        updateScrollTopMask(enabled: header != nil && settings?.mode == .scroll)
+        let fadeHeightChanged = scrollFade?.height != nextFade?.height
+        updateScrollTopMask(nextFade)
         leafFrames = nextFrames
         if contentGeometry != nil {
             header = CGRect(
@@ -552,7 +551,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         }
         updatePaperBackdrop()
         updateBottomFade()
-        let committedLayoutChanged = needsRebuild || renderedSize != readingSurface.bounds.size || pageLayoutChanged
+        let committedLayoutChanged = needsRebuild || renderedSize != readingSurface.bounds.size || pageLayoutChanged || fadeHeightChanged
         if committedLayoutChanged {
             autoReading?.pause()
             layoutEpoch &+= 1

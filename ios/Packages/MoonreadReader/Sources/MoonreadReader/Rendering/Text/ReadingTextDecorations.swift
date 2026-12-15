@@ -3,6 +3,29 @@ import MoonreadDesign
 import SwiftUI
 import UIKit
 
+extension ReadingScrollFade {
+    // Render once per geometry change. The two alpha ramps multiply where
+    // the last characters of a line pass the lens.
+    @MainActor func maskImage(size: CGSize) -> CGImage? {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { renderer in
+            let context = renderer.cgContext
+            let colors = [UIColor.clear.cgColor, UIColor.black.cgColor] as CFArray
+            guard let gradient = CGGradient(colorsSpace: nil, colors: colors, locations: nil) else { return }
+            context.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: height), options: .drawsAfterEndLocation)
+            guard let lens else { return }
+            let center = CGPoint(x: lens.midX, y: lens.midY)
+            let radius = max(lens.width, lens.height) / 2 + 1.5
+            context.setBlendMode(.destinationIn)
+            context.drawRadialGradient(
+                gradient, startCenter: center, startRadius: radius, endCenter: center, endRadius: radius + 15,
+                options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        }
+        return image.cgImage
+    }
+}
+
 /// A dynamic UIColor retained by attributed text. Updating the paint does not
 /// touch NSTextStorage, whose edit notifications can move native selections.
 final class ReadingInk: @unchecked Sendable {

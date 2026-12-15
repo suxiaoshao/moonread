@@ -5,7 +5,9 @@ import UIKit
 
 extension ReadingController {
     var textInsets: UIEdgeInsets {
-        ReadingTypography.insets(settings ?? defaultReaderSettings(), width: pageSize.width)
+        var insets = ReadingTypography.insets(settings ?? defaultReaderSettings(), width: pageSize.width)
+        if let scrollFade { insets.top = max(insets.top, scrollFade.firstLineInset) }
+        return insets
     }
 
     private func prepareBody(_ window: ReadingWindow) -> PreparedReadingText {
@@ -52,6 +54,9 @@ extension ReadingController {
     /// point in the indentation or paragraph spacing. Keep source and Y paired.
     func scrollLineGeometry(_ text: ReadingTextView) -> ScrollLineGeometry? {
         let visible = text.bounds.offsetBy(dx: -text.textContainerInset.left, dy: -text.textContainerInset.top)
+        // Extending the fade into the header gap must not make the preceding
+        // line the saved reading position. Keep lineY relative to the view.
+        let anchorTop = visible.minY + max(0, text.textContainerInset.top - ReadingTextMetrics.insets.top)
         let manager = text.layoutManager
         let glyphs = manager.glyphRange(forBoundingRect: visible, in: text.textContainer)
         guard glyphs.length > 0 else { return nil }
@@ -65,7 +70,7 @@ extension ReadingController {
             guard body.length > 0, let source = text.readingText.coordinates.sourcePoint(body.location) else { return }
             let line = ScrollLineGeometry(offset: text.readingText.sourceStart + UInt64(source), lineY: fragment.minY - visible.minY)
             if partial == nil { partial = line }
-            if used.minY >= visible.minY && used.maxY <= visible.maxY {
+            if used.minY >= anchorTop && used.maxY <= visible.maxY {
                 full = line
                 stop.pointee = true
             }
@@ -145,9 +150,9 @@ extension ReadingController {
             max(bottomObstruction, UIFontMetrics(forTextStyle: .subheadline).scaledValue(for: 60))
             + stableInsets.bottom + 12
         return CGRect(
-            x: 0, y: text.contentOffset.y + ReadingTextMetrics.insets.top,
+            x: 0, y: text.contentOffset.y + text.textContainerInset.top,
             width: text.bounds.width,
-            height: max(44, text.bounds.height - ReadingTextMetrics.insets.top - obstruction))
+            height: max(44, text.bounds.height - text.textContainerInset.top - obstruction))
     }
 
     func visibleWindow(containing offset: UInt64, end: UInt64?, bottomObstruction: CGFloat) -> ReadingWindow? {

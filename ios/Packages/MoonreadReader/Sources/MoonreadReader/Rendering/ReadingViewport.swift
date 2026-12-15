@@ -73,7 +73,7 @@ struct ReadingNavigation {
         if let restoring { return lineY + textInset - restoring.lineY }
         if placement == .context {
             if keepVisible && target.minY >= visible.minY + 8 && target.maxY <= visible.maxY - 8 { return nil }
-            return target.minY - ReadingTextMetrics.insets.top - visible.height / 3
+            return target.minY - textInset - visible.height / 3
         }
         return lineY
     }
@@ -170,6 +170,14 @@ struct ReadingFrontierAdmissions {
     }
 }
 
+/// The lens is in reading-surface coordinates. Only the fading edge may
+/// overlap it. Keep freshly opened lines below the translucent area.
+struct ReadingScrollFade: Equatable {
+    let height: CGFloat
+    let lens: CGRect?
+    var firstLineInset: CGFloat { height + 4 }
+}
+
 /// One local rectangle policy for both capacity prediction and native text.
 /// UIKit's reserved-region frame already contains its interactive margins.
 enum ReadingContainerRegions {
@@ -177,7 +185,7 @@ enum ReadingContainerRegions {
     /// below it can use the full width. All rectangles use window coordinates.
     static func topCorner(
         in canvas: CGRect, safeArea: CGRect, occlusions: [CGRect], headerHeight: CGFloat, scrolling: Bool = false
-    ) -> (header: CGRect, body: CGRect)? {
+    ) -> (header: CGRect, body: CGRect, fade: ReadingScrollFade?)? {
         let visible = occlusions.map { canvas.intersection($0) }.filter { !$0.isEmpty }
             .sorted { $0.width * $0.height < $1.width * $1.height }
         guard let inner = visible.first, let corner = visible.last,
@@ -203,11 +211,20 @@ enum ReadingContainerRegions {
         let header = CGRect(
             x: headerLeft, y: max(canvas.minY, inner.midY - headerHeight / 2),
             width: headerRight - headerLeft, height: headerHeight)
-        // The first line's inset scrolls away. Keep a small fixed gap below
-        // the lens without adding it again to a larger system safe area.
-        let top = max(header.maxY, inner.maxY + (scrolling ? 8 : 0), safeArea.minY)
+        // Only a distinct camera inside the status region gives us a reliable
+        // center for a radial fade. Keep clear of a lone reservation.
+        let hasLens = scrolling && inner != corner && abs(inner.width - inner.height) < 1
+        let clearance = hasLens ? header.maxY : inner.maxY + (scrolling ? 8 : 0)
+        let top = max(header.maxY, safeArea.minY, clearance)
         guard header.width >= canvas.width / 2, top < safeArea.maxY else { return nil }
-        return (header, CGRect(x: left, y: top, width: right - left, height: safeArea.maxY - top))
+        let body = CGRect(x: left, y: top, width: right - left, height: safeArea.maxY - top)
+        let fade =
+            scrolling
+            ? ReadingScrollFade(
+                height: max(12, inner.maxY + 20 - top),
+                lens: hasLens ? inner.offsetBy(dx: -left, dy: -top) : nil)
+            : nil
+        return (header, body, fade)
     }
 
     static func valid(_ surface: CGRect, inside canvas: CGRect, minimumHeight: CGFloat) -> Bool {

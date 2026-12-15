@@ -32,6 +32,7 @@ final class ReadingTopCornerTests: XCTestCase {
                     let vertical = try XCTUnwrap(
                         ReadingContainerRegions.topCorner(in: canvas, safeArea: verticalSafe, occlusions: frames, headerHeight: 22))
                     XCTAssertEqual(vertical.body.minY, camera.maxY)
+                    XCTAssertNil(vertical.fade)
                     XCTAssertEqual(vertical.body.maxY, verticalSafe.maxY, accuracy: 0.001)
                     XCTAssertEqual(vertical.body.minX, canvas.minX)
                     XCTAssertEqual(vertical.body.width, canvas.width)
@@ -42,7 +43,7 @@ final class ReadingTopCornerTests: XCTestCase {
         }
     }
 
-    func testScrollGapClearsLensWithoutStackingOnSafeArea() throws {
+    func testScrollFadeReachesHeaderWithoutStackingOnSafeArea() throws {
         let canvas = CGRect(x: 0, y: 0, width: 466, height: 678)
         let camera = CGRect(x: 399.6667, y: 29.3333, width: 37, height: 37)
         for height: CGFloat in [82, 174] {
@@ -53,11 +54,37 @@ final class ReadingTopCornerTests: XCTestCase {
                     ReadingContainerRegions.topCorner(
                         in: canvas, safeArea: safe, occlusions: [camera, status], headerHeight: 22, scrolling: true))
                 XCTAssertEqual(layout.header.midY, camera.midY, accuracy: 0.001)
-                XCTAssertEqual(layout.body.minY, max(top, camera.maxY + 8), accuracy: 0.001)
+                XCTAssertEqual(layout.body.minY, max(top, layout.header.maxY), accuracy: 0.001)
+                let fade = try XCTUnwrap(layout.fade)
+                XCTAssertEqual(fade.height, top == 20 ? 27.5 : 12, accuracy: 0.001)
+                XCTAssertEqual(fade.firstLineInset, top == 20 ? 31.5 : 16, accuracy: 0.001)
+                let lens = try XCTUnwrap(fade.lens)
+                XCTAssertEqual(lens.midX, camera.midX, accuracy: 0.001)
+                XCTAssertEqual(lens.midY + layout.body.minY, camera.midY, accuracy: 0.001)
                 XCTAssertEqual(layout.body.width, canvas.width)
                 XCTAssertEqual(layout.body.maxY, canvas.maxY, accuracy: 0.001)
             }
         }
+    }
+
+    @MainActor func testScrollMaskFadesOnlyTheLineEndNearTheLensEarlier() throws {
+        let fade = ReadingScrollFade(height: 27.5, lens: CGRect(x: 61.5, y: -29.5, width: 37, height: 37))
+        let image = try XCTUnwrap(fade.maskImage(size: CGSize(width: 100, height: 50)))
+        func alpha(_ x: Int, _ y: Int) throws -> UInt8 {
+            let pixel = try XCTUnwrap(image.cropping(to: CGRect(x: x, y: y, width: 1, height: 1)))
+            let context = try XCTUnwrap(
+                CGContext(
+                    data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return try XCTUnwrap(context.data).load(fromByteOffset: 3, as: UInt8.self)
+        }
+        XCTAssertLessThan(try alpha(10, 0), 10)
+        XCTAssertGreaterThan(try alpha(10, 7), 45)
+        XCTAssertEqual(try alpha(80, 7), 0)
+        XCTAssertGreaterThan(try alpha(80, 15), 0)
+        XCTAssertLessThan(try alpha(80, 15), try alpha(10, 15))
+        XCTAssertEqual(try alpha(80, 28), 255)
     }
 
     func testSeparateOcclusionsDoNotOpenTheSideOfThePage() {
@@ -77,6 +104,10 @@ final class ReadingTopCornerTests: XCTestCase {
                 ReadingContainerRegions.topCorner(in: canvas, safeArea: safe, occlusions: [corner], headerHeight: 22))
             XCTAssertEqual(layout.header, CGRect(x: 0, y: 34, width: 340, height: 22))
             XCTAssertEqual(layout.body, CGRect(x: 0, y: 80, width: 420, height: 620 - bottom))
+            let scroll = try XCTUnwrap(
+                ReadingContainerRegions.topCorner(in: canvas, safeArea: safe, occlusions: [corner], headerHeight: 22, scrolling: true))
+            XCTAssertEqual(scroll.body.minY, 88)
+            XCTAssertEqual(scroll.fade, ReadingScrollFade(height: 12, lens: nil))
             let horizontal = try XCTUnwrap(
                 ReadingContainerRegions.topCorner(
                     in: canvas, safeArea: layout.body, occlusions: [corner], headerHeight: 22))
