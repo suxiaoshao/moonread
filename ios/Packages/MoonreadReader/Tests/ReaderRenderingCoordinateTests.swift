@@ -11,6 +11,36 @@ import XCTest
 @testable import MoonreadReader
 
 final class ReadingTopCornerTests: XCTestCase {
+    func testNestedCameraAndChangingStatusRegionKeepTheReadingSurfaceFixed() throws {
+        let canvas = CGRect(x: 0, y: 0, width: 466, height: 678)
+        let camera = CGRect(x: 399.6667, y: 29.3333, width: 37, height: 37)
+        let quiet = CGRect(x: 382, y: 0, width: 84, height: 82)
+        let status = CGRect(x: 266, y: 0, width: 200, height: 82)
+        let transition = CGRect(x: 382, y: 0, width: 84, height: 174)
+        for bottom in [0, 34] {
+            let safe = CGRect(x: 0, y: 82, width: 466, height: 596 - bottom)
+            for region in [quiet, transition, status, quiet] {
+                for frames in [[camera, region], [region, camera]] {
+                    let layout = try XCTUnwrap(
+                        ReadingContainerRegions.topCorner(in: canvas, safeArea: safe, occlusions: frames, headerHeight: 22))
+                    XCTAssertEqual(layout.body, safe)
+                    XCTAssertEqual(layout.header.midY, camera.midY, accuracy: 0.001)
+                    XCTAssertEqual(layout.header.maxX, region.minX)
+                    XCTAssertLessThanOrEqual(layout.header.maxY, layout.body.minY)
+                    XCTAssertFalse(layout.header.intersects(camera))
+                }
+            }
+        }
+    }
+
+    func testSeparateOcclusionsDoNotOpenTheSideOfThePage() {
+        let canvas = CGRect(x: 0, y: 0, width: 420, height: 700)
+        let safe = CGRect(x: 0, y: 78, width: 420, height: 600)
+        let corner = CGRect(x: 330, y: 0, width: 90, height: 78)
+        let separate = CGRect(x: 285, y: 22, width: 34, height: 34)
+        XCTAssertNil(ReadingContainerRegions.topCorner(in: canvas, safeArea: safe, occlusions: [corner, separate], headerHeight: 22))
+    }
+
     func testHeaderAvoidsCornerAndBothModesRecoverTheSameWidth() throws {
         let canvas = CGRect(x: 0, y: 0, width: 420, height: 700)
         let corner = CGRect(x: 340, y: 10, width: 70, height: 70)

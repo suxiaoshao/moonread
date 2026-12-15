@@ -417,7 +417,8 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         let safeArea = viewport.inset(by: contentInsets)
         var surface = safeArea.inset(by: UIEdgeInsets(top: compactHeaderHeight, left: 0, bottom: 0, right: 0))
         var header: CGRect?
-        if #available(iOS 27.1, *), hasVerticalBarEdge, viewport.height > viewport.width,
+        // A horizontal toolbar can still leave a camera reservation in the window.
+        if #available(iOS 27.1, *), contentGeometry == nil, viewport.height > viewport.width,
             window.reservedRegions(kind: .division).isEmpty,
             let corner = ReadingContainerRegions.topCorner(
                 in: viewport, safeArea: safeArea,
