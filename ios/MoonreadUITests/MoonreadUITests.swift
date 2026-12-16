@@ -1135,6 +1135,34 @@ import XCTest
         ready(app.buttons["showReadingHistory"])
     }
 
+    func testLandscapeConversationKeepsDraftAndActionsAboveKeyboard() throws {
+        defer { XCUIDevice.shared.orientation = .portrait }
+        launch(["--ui-test-storefront", "USA"])
+        selectTab("对话")
+        ready(app.buttons["新对话"]).tap()
+        let input = ready(element("aiInput"))
+        input.tap()
+        let keyboard = app.keyboards.firstMatch
+        guard keyboard.waitForExistence(timeout: 4) else { throw XCTSkip("Requires the software keyboard") }
+        let draft = "171"
+        input.typeText(draft)
+        let send = ready(app.buttons["sendAI"])
+        let add = ready(app.buttons["addReadingAttachment"])
+        let window = app.windows.firstMatch
+        // A half turn can report the previous landscape bounds while both the
+        // keyboard and the app are still rotating. Wait for each actual resize.
+        for orientation in [UIDeviceOrientation.landscapeLeft, .portrait, .landscapeRight] {
+            XCUIDevice.shared.orientation = orientation
+            waitUntil {
+                let frame = window.frame
+                return (frame.width > frame.height) == orientation.isLandscape && keyboard.exists
+                    && send.isHittable && add.isHittable && max(send.frame.maxY, add.frame.maxY) <= keyboard.frame.minY
+            }
+            XCTAssertEqual(input.value as? String, draft)
+            XCTAssertTrue(input.isHittable)
+        }
+    }
+
     func testReaderOpensAIConversationInToolSheet() {
         launch(["--ui-test-storefront", "USA"])
         shelf()

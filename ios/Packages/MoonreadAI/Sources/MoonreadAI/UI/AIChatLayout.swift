@@ -72,10 +72,16 @@ public struct AIChatLayout<Messages: View, Composer: View>: View {
         ZStack(alignment: .bottom) {
             messages(composerHeight + (queue.isEmpty || queueHeight == 0 ? 0 : queueHeight + LayoutTokens.compact))
             if isEmpty {
-                VStack(spacing: LayoutTokens.control) {
-                    MoonView(size: 40)
-                    Text("想聊点什么？").foregroundStyle(Color(uiColor: theme.secondary))
-                }.padding(.bottom, composerHeight + LayoutTokens.section * 2).allowsHitTesting(false)
+                // A short keyboard viewport must still fit the composer and its actions.
+                ViewThatFits(in: .vertical) {
+                    VStack(spacing: LayoutTokens.control) {
+                        MoonView(size: 40)
+                        Text("想聊点什么？").foregroundStyle(Color(uiColor: theme.secondary))
+                    }
+                    .padding(.bottom, composerHeight + LayoutTokens.section * 2)
+                    Color.clear.frame(height: 0)
+                }
+                .allowsHitTesting(false)
             }
             VStack(spacing: LayoutTokens.compact) {
                 VStack(spacing: LayoutTokens.compact) {
