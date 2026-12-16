@@ -11,6 +11,25 @@ import XCTest
 @testable import MoonreadReader
 
 final class ReadingFoldLayoutTests: XCTestCase {
+    @MainActor func testSplitReaderProtectsTheVerticalControlsOnTheirActualSide() {
+        let frame = CGRect(x: 0, y: 0, width: 469, height: 669)
+        let display = CGSize(width: 951, height: 669)
+        let cover = CGSize(width: 466, height: 678)
+        XCTAssertTrue(ReadingContainerRegions.isSplitPhone(window: frame.size, display: display))
+        XCTAssertFalse(ReadingContainerRegions.isSplitPhone(window: cover, display: cover))
+        XCTAssertFalse(ReadingContainerRegions.isSplitPhone(window: display, display: CGSize(width: 669, height: 951)))
+        let status = CGRect(x: 385, y: 0, width: 84, height: 124)
+        let bar = CGRect(x: 0, y: 24, width: 469, height: 58)
+        for left in [true, false] {
+            let corner = ReadingContainerRegions.navigationCorner(in: frame, bar: bar, onLeft: left, occlusions: [status])
+            let details = CGRect(x: left ? 29 : 402, y: left ? 89 : 189, width: 38, height: 38)
+            XCTAssertTrue(corner.contains(details))
+            XCTAssertTrue(corner.contains(details.offsetBy(dx: 0, dy: -60)))
+            XCTAssertFalse(corner.contains(CGPoint(x: frame.midX, y: details.midY)))
+            XCTAssertFalse(corner.contains(CGPoint(x: details.midX, y: details.maxY + 35)))
+        }
+    }
+
     func testMoonKeepsFullHitCanvasOnNearestSideUsingDragOriginForTies() {
         let size = CGSize(width: 720, height: 720)
         for vertical in [true, false] {

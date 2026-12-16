@@ -56,10 +56,12 @@ extension ReadingController {
         return currentLeaves.first { $0 === activeCurlLeaf } ?? currentLeaves.first
     }
     func activateLeaf(_ text: UITextView, userInitiated: Bool = false) {
-        (pageController?.viewControllers?.first as? ReadingPageGroupController)?.activate(text)
         guard let leaf = currentLeaves.first(where: { $0.viewIfLoaded === text }) else { return }
+        let changedLeaf = leaf !== anchorLeaf
+        (pageController?.viewControllers?.first as? ReadingPageGroupController)?.activate(text)
         if pageController?.transitionStyle == .pageCurl { activeCurlLeaf = leaf }
-        if userInitiated { layoutAnchor = leaf.page.firstVisibleOffset }
+        // Opening a tool on the current page is not a new reading position.
+        if userInitiated && changedLeaf { layoutAnchor = leaf.page.firstVisibleOffset }
     }
     func lastPageIndex(_ controller: UIViewController?) -> Int? {
         if let last = (controller as? ReadingPageGroupController)?.leaves.last { return sourceIndex(of: last.page) }

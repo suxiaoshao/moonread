@@ -358,29 +358,44 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
     }
 
     private var titleOverlap: CGFloat = 0
+    private var navigationCorner: CGRect?
 
     // Only mask the text. The paper texture spans the navigation area too.
-    private func updateReadingMask(_ fade: ReadingScrollFade?, avoidsTitle: Bool) {
+    private func updateReadingMask(_ fade: ReadingScrollFade?, avoidsTitle: Bool, barOnLeft: Bool?) {
         let bounds = readingSurface.bounds
         var overlap: CGFloat = 0
+        var corner: CGRect?
         if avoidsTitle, controlsVisible, let bar = navigationController?.navigationBar {
             let frame = view.convert(bar.bounds, from: bar)
             if frame.width > frame.height, frame.intersects(readingSurface.frame) {
                 overlap = max(0, frame.maxY - readingSurface.frame.minY)
+                if #available(iOS 27.1, *), let barOnLeft {
+                    let status = view.reservedRegions(kind: .occlusion).filter(\.isActive).map(\.frame)
+                    corner = ReadingContainerRegions.navigationCorner(
+                        in: view.bounds, bar: frame, onLeft: barOnLeft, occlusions: status
+                    ).intersection(readingSurface.frame).offsetBy(dx: -readingSurface.frame.minX, dy: -readingSurface.frame.minY)
+                }
             }
         }
         guard
-            scrollFade != fade || titleOverlap != overlap
+            scrollFade != fade || titleOverlap != overlap || navigationCorner != corner
                 || (readingSurface.layer.mask != nil && readingSurface.layer.mask?.frame != bounds)
         else { return }
         scrollFade = fade
         titleOverlap = overlap
+        navigationCorner = corner
         if overlap > 0, !bounds.isEmpty {
             let mask = CAGradientLayer()
             mask.frame = bounds
             mask.colors = [UIColor.clear.cgColor, UIColor.black.cgColor]
             mask.startPoint = CGPoint(x: 0.5, y: overlap / bounds.height)
             mask.endPoint = CGPoint(x: 0.5, y: (overlap + LayoutTokens.content) / bounds.height)
+            if let corner, !corner.isEmpty {
+                let cutout = CALayer()
+                cutout.frame = bounds
+                cutout.contents = ReadingContainerRegions.navigationMask(size: bounds.size, corner: corner)
+                mask.mask = cutout
+            }
             readingSurface.layer.mask = mask
             return
         }
@@ -436,12 +451,25 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         let expandedPhone: Bool
         var divisions: [CGRect] = []
         var occlusions: [CGRect] = []
-        if #available(iOS 27.1, *), contentGeometry != nil {
-            expandedPhone = window.traitCollection.userInterfaceIdiom == .phone && window.traitCollection.verticalSizeClass == .regular
-            divisions = view.reservedRegions(kind: .division).filter(\.isActive).map(\.frame)
-            occlusions = view.reservedRegions(kind: .occlusion).filter(\.isActive).map(\.frame)
+        var barOnLeft: Bool?
+        if #available(iOS 27.1, *) {
+            let traits = window.traitCollection
+            // The inner screen in Split View also uses compact horizontal traits.
+            // The display stays larger than the scene, unlike the cover screen.
+            let split =
+                window.windowScene.map { scene in
+                    ReadingContainerRegions.isSplitPhone(window: viewport.size, display: scene.screen.bounds.size)
+                } == true && traits.verticalBarEdge != .unspecified
+            expandedPhone = traits.userInterfaceIdiom == .phone && traits.verticalSizeClass == .regular && (contentGeometry != nil || split)
+            if expandedPhone && traits.verticalBarEdge != .unspecified {
+                barOnLeft = (traits.verticalBarEdge == .leading) == (view.effectiveUserInterfaceLayoutDirection == .leftToRight)
+            }
         } else {
             expandedPhone = false
+        }
+        if #available(iOS 27.1, *), contentGeometry != nil || expandedPhone {
+            divisions = view.reservedRegions(kind: .division).filter(\.isActive).map(\.frame)
+            occlusions = view.reservedRegions(kind: .occlusion).filter(\.isActive).map(\.frame)
         }
         let windowedPad =
             isPad
@@ -494,13 +522,13 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         if settings?.mode == .scroll { contentInsets.bottom = 0 }
         if guideHeight > 0 { contentInsets.bottom = max(contentInsets.bottom, guideHeight + insets.bottom) }
 
-        if contentGeometry != nil { hadWideLayout = true }
+        if contentGeometry != nil || expandedPhone { hadWideLayout = true }
         let safeArea = viewport.inset(by: contentInsets)
         var surface = safeArea.inset(by: UIEdgeInsets(top: compactHeaderHeight, left: 0, bottom: 0, right: 0))
         var header: CGRect?
         var nextFade: ReadingScrollFade?
         // A horizontal toolbar can still leave a camera reservation in the window.
-        if #available(iOS 27.1, *), contentGeometry == nil, viewport.height > viewport.width,
+        if #available(iOS 27.1, *), contentGeometry == nil, !expandedPhone, viewport.height > viewport.width,
             window.reservedRegions(kind: .division).isEmpty,
             let corner = ReadingContainerRegions.topCorner(
                 in: viewport, safeArea: safeArea,
@@ -603,13 +631,13 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         }
         readingSurface.frame = nextSurface
         let fadeHeightChanged = scrollFade?.height != nextFade?.height
-        var avoidsTitle = isPad || contentGeometry != nil || window.traitCollection.verticalSizeClass == .compact
-        if #available(iOS 27.1, *), hasVerticalBarEdge, viewport.width > viewport.height {
+        var avoidsTitle = isPad || expandedPhone || contentGeometry != nil || window.traitCollection.verticalSizeClass == .compact
+        if #available(iOS 27.1, *), !expandedPhone, hasVerticalBarEdge, viewport.width > viewport.height {
             avoidsTitle = ReaderToolSheet.usesCoverQuickTools(in: window)
         }
-        updateReadingMask(nextFade, avoidsTitle: avoidsTitle)
+        updateReadingMask(nextFade, avoidsTitle: avoidsTitle, barOnLeft: barOnLeft)
         leafFrames = nextFrames
-        if contentGeometry != nil || isPad {
+        if contentGeometry != nil || isPad || expandedPhone {
             header = CGRect(
                 x: nextSurface.minX, y: max(0, nextSurface.minY - compactHeaderHeight),
                 width: nextSurface.width, height: compactHeaderHeight)
@@ -637,7 +665,9 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             if renderedSize != readingSurface.bounds.size || pageLayoutChanged { preservePageBoundaries = false }
             renderedSize = readingSurface.bounds.size
             rebuild()
-            if layoutAnchor == nil { layoutAnchor = anchorLeaf?.page.firstVisibleOffset }
+            // A restored paragraph can be inside a page whose first offset is zero.
+            // Reflow must keep that precise source offset until the reader moves.
+            if layoutAnchor == nil, anchorLeaf != nil { layoutAnchor = anchor }
             pendingNavigation?.keepVisible = false
         }
         applyNavigation()
@@ -711,7 +741,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
                     "window": String(describing: view.window?.bounds),
                     "windowInsets": String(describing: view.window?.safeAreaInsets), "windowOcclusions": windowOcclusions,
                     "stableInsets": String(describing: stableInsets), "localHeader": String(describing: reportedHeader.frame),
-                    "titleOverlap": titleOverlap, "controls": controlsVisible,
+                    "titleOverlap": titleOverlap, "navigationCorner": String(describing: navigationCorner), "controls": controlsVisible,
                     "windowInCanvas": String(describing: view.window.map { view.convert($0.bounds, from: $0) }),
                     "geometry": String(describing: contentGeometry), "bars": bars, "guideHeight": guideHeight,
                     "reserved": reserved, "proposed": String(describing: proposed), "surface": String(describing: readingSurface.frame),

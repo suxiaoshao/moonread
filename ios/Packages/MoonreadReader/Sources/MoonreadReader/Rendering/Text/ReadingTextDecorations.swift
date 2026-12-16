@@ -3,6 +3,20 @@ import MoonreadDesign
 import SwiftUI
 import UIKit
 
+extension ReadingContainerRegions {
+    @MainActor static func navigationMask(size: CGSize, corner: CGRect) -> CGImage? {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { renderer in
+            let context = renderer.cgContext
+            context.fill(CGRect(origin: .zero, size: size))
+            context.setBlendMode(.destinationOut)
+            context.setShadow(offset: .zero, blur: LayoutTokens.content, color: UIColor.black.cgColor)
+            UIBezierPath(roundedRect: corner.insetBy(dx: -4, dy: -4), cornerRadius: LayoutTokens.page).fill()
+        }.cgImage
+    }
+}
+
 extension ReadingScrollFade {
     // Render once per geometry change. The two alpha ramps multiply where
     // the last characters of a line pass the lens.

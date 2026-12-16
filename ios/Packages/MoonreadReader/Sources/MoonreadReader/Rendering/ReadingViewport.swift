@@ -1,4 +1,5 @@
 import MoonreadCoreBindings
+import MoonreadDesign
 import SwiftUI
 import UIKit
 
@@ -181,6 +182,21 @@ struct ReadingScrollFade: Equatable {
 /// One local rectangle policy for both capacity prediction and native text.
 /// UIKit's reserved-region frame already contains its interactive margins.
 enum ReadingContainerRegions {
+    static func isSplitPhone(window: CGSize, display: CGSize) -> Bool {
+        max(window.width, window.height) < max(display.width, display.height)
+            || min(window.width, window.height) < min(display.width, display.height)
+    }
+
+    // A vertical bar hosts back and details in two rows, below the status
+    // corner on its side. Leave the rest of each text line visible.
+    @MainActor static func navigationCorner(in canvas: CGRect, bar: CGRect, onLeft: Bool, occlusions: [CGRect]) -> CGRect {
+        let status = occlusions.filter { isStatusCorner($0, in: canvas) && ($0.midX < canvas.midX) == onLeft }
+        let width = max(bar.height + LayoutTokens.page, status.map(\.width).max() ?? 0)
+        let start = max(bar.minY, status.map(\.maxY).max() ?? canvas.minY)
+        return CGRect(
+            x: onLeft ? canvas.minX : canvas.maxX - width, y: canvas.minY, width: width, height: start + 2 * bar.height - canvas.minY)
+    }
+
     /// A horizontal fold creates a reading area above the control surface.
     /// A vertical fold instead keeps the active column for single-flow reading.
     static func preferred(
