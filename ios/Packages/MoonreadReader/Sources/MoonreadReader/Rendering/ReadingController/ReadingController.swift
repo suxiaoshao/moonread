@@ -603,7 +603,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         }
         readingSurface.frame = nextSurface
         let fadeHeightChanged = scrollFade?.height != nextFade?.height
-        var avoidsTitle = isPad || contentGeometry != nil
+        var avoidsTitle = isPad || contentGeometry != nil || window.traitCollection.verticalSizeClass == .compact
         if #available(iOS 27.1, *), hasVerticalBarEdge, viewport.width > viewport.height {
             avoidsTitle = ReaderToolSheet.usesCoverQuickTools(in: window)
         }

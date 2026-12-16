@@ -56,8 +56,16 @@ struct ReaderToolSheet: UIViewRepresentable {
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            guard #available(iOS 27.1, *), let window else { return }
-            presenter?.setCoverQuickTools(ReaderToolSheet.usesCoverQuickTools(in: window), bounds: window.bounds)
+            guard let window else { return }
+            let cover: Bool
+            if #available(iOS 27.1, *) {
+                cover = ReaderToolSheet.usesCoverQuickTools(in: window)
+            } else {
+                cover = false
+            }
+            let traits = window.traitCollection
+            let shortPhone = traits.userInterfaceIdiom == .phone && traits.verticalSizeClass == .compact
+            presenter?.setQuickTools(cover: cover, tight: shortPhone || (cover && window.bounds.width > window.bounds.height))
         }
     }
 
@@ -135,10 +143,10 @@ struct ReaderToolSheet: UIViewRepresentable {
 
         private(set) var usesCoverQuickTools = false
 
-        private(set) var landscapeCover = false
+        private(set) var usesTightLayout = false
 
         func coverLimit() -> CGFloat? {
-            guard #available(iOS 27.1, *), landscapeCover, let window = bridgeView?.window,
+            guard #available(iOS 27.1, *), usesCoverQuickTools, usesTightLayout, let window = bridgeView?.window,
                 let bar = source?.navigationController?.navigationBar
             else { return nil }
             let frame = bar.convert(bar.bounds, to: window)
@@ -148,11 +156,10 @@ struct ReaderToolSheet: UIViewRepresentable {
                 corners: window.reservedRegions(kind: .occlusion).map(\.frame))
         }
 
-        fileprivate func setCoverQuickTools(_ value: Bool, bounds: CGRect) {
-            let landscape = value && bounds.width > bounds.height
-            guard value != usesCoverQuickTools || landscape != landscapeCover else { return }
-            landscapeCover = landscape
-            usesCoverQuickTools = value
+        fileprivate func setQuickTools(cover: Bool, tight: Bool) {
+            guard cover != usesCoverQuickTools || tight != usesTightLayout else { return }
+            usesTightLayout = tight
+            usesCoverQuickTools = cover
             Task { @MainActor [weak self] in self?.synchronize() }
         }
 
@@ -213,6 +220,8 @@ struct ReaderToolSheet: UIViewRepresentable {
                 return
             }
             let panel = Panel(configuration, initialWidth: window.bounds.width)
+            // In compact height, a full-screen sheet hides the reader's tap-to-dismiss area.
+            panel.sheetPresentationController?.prefersEdgeAttachedInCompactHeight = window.traitCollection.userInterfaceIdiom == .phone
             self.panel = panel
             panel.interactivelyDismissed = { [weak self, weak panel] in
                 guard let panel else { return }

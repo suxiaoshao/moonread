@@ -7,7 +7,7 @@ struct ReaderProgressControls: View {
     // The floating sheet scales its contents down. Leave room for a 44 pt hit target on screen.
     private static let chapterHitSize: CGFloat = 48
     @Bindable var session: ReaderSession
-    let landscapeCover: Bool
+    let usesTightLayout: Bool
     let navigateTo: (UInt64) -> Void
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -25,7 +25,7 @@ struct ReaderProgressControls: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if landscapeCover && !dynamicTypeSize.isAccessibilitySize {
+            if usesTightLayout && !dynamicTypeSize.isAccessibilitySize {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 12) {
                         chapterTitle.frame(minWidth: 96, idealWidth: 120, maxWidth: 156, alignment: .leading)

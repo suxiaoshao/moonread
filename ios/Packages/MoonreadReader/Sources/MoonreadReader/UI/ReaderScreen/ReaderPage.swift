@@ -827,7 +827,7 @@ public struct ReaderPage: View {
             token: token, scope: scope, compact: snapshot.compact, coverLimit: toolSheetPresenter.coverLimit, mode: mode,
             expanded: snapshot.expanded, showsTools: showsFooterTools, reduceMotion: reduceMotion,
             content: { keepsStartControls, withFooter in
-                let tight = snapshot.compact.usesHorizontalTools && toolSheetPresenter.landscapeCover
+                let tight = snapshot.compact.usesHorizontalTools && toolSheetPresenter.usesTightLayout
                 let content = VStack(spacing: 0) {
                     compactDockContent(snapshot, listeningTransition: listeningTransition, keepsStartControls: keepsStartControls)
                     if withFooter, session.incomplete {
@@ -841,7 +841,7 @@ public struct ReaderPage: View {
                 return AnyView(toolEnvironment(content))
             },
             footer: { withTools in
-                let tight = snapshot.compact.usesHorizontalTools && toolSheetPresenter.landscapeCover
+                let tight = snapshot.compact.usesHorizontalTools && toolSheetPresenter.usesTightLayout
                 let gap: CGFloat = tight ? 3 : LayoutTokens.compact
                 let footer = VStack(spacing: 0) {
                     if withTools, session.book != nil {
@@ -1105,7 +1105,7 @@ public struct ReaderPage: View {
         let keepsProgress =
             (snapshot.compact == .settings || snapshot.compact == .more)
             && toolSheetPresenter.usesCoverQuickTools && toolSession.canShowProgressInQuickTools
-        return VStack(spacing: keepsProgress && toolSheetPresenter.landscapeCover ? 4 : LayoutTokens.compact) {
+        return VStack(spacing: keepsProgress && toolSheetPresenter.usesTightLayout ? 4 : LayoutTokens.compact) {
             if host.showsSelectionTip, snapshot.controls {
                 host.selectionTip().accessibilityIdentifier("readerSelectionTip")
             }
@@ -1135,9 +1135,9 @@ public struct ReaderPage: View {
                 ReaderQuickSettings(
                     settings: readingSettings, showMore: { openFullSettings(from: context) },
                     paletteChoices: host.quickPaletteChoices(), keepsProgress: keepsProgress,
-                    landscapeCover: toolSheetPresenter.landscapeCover)
+                    usesTightLayout: toolSheetPresenter.usesTightLayout)
             case .more:
-                moreContent(snapshot, tight: toolSheetPresenter.landscapeCover)
+                moreContent(snapshot, tight: toolSheetPresenter.usesTightLayout)
             case .search:
                 searchContent(snapshot, details: false)
             case .browse:
@@ -1149,7 +1149,7 @@ public struct ReaderPage: View {
                 continuationContent(message, from: context)
                     .padding(.horizontal, LayoutTokens.page)
             } else if snapshot.compact == .progress || keepsProgress {
-                ReaderProgressControls(session: session, landscapeCover: toolSheetPresenter.landscapeCover) { offset in
+                ReaderProgressControls(session: session, usesTightLayout: toolSheetPresenter.usesTightLayout) { offset in
                     navigate(offset, from: context)
                 }
             }

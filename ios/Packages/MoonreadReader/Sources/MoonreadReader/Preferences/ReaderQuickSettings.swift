@@ -9,13 +9,13 @@ struct ReaderQuickSettings: View {
     let showMore: () -> Void
     let paletteChoices: ReaderQuickPaletteChoices
     let keepsProgress: Bool
-    let landscapeCover: Bool
+    let usesTightLayout: Bool
     @Environment(\.theme) private var theme
     @Environment(\.moonreadReduceMotion) private var reduceMotion
     private var selected: ReaderPaletteSource { paletteChoices.selected }
     var body: some View {
         VStack(spacing: LayoutTokens.compact) {
-            if landscapeCover && keepsProgress {
+            if usesTightLayout {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: LayoutTokens.content) {
                         fontSize.fixedSize()
@@ -27,7 +27,7 @@ struct ReaderQuickSettings: View {
             } else {
                 settingsAndPalette
             }
-            if keepsProgress && settings.mode == .pages {
+            if (keepsProgress || usesTightLayout) && settings.mode == .pages {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: LayoutTokens.content) {
                         readingMode.fixedSize(horizontal: reduceMotion, vertical: false)

@@ -85,8 +85,9 @@ import XCTest
             predicate: NSPredicate { _, _ in predicate() }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [condition], timeout: 8), .completed)
     }
-    private func snapshot(_ name: String) {
-        let image = XCTAttachment(screenshot: app.screenshot())
+    private func snapshot(_ name: String, screen: Bool = false) {
+        // The application frame can remain in portrait coordinates after rotation.
+        let image = XCTAttachment(screenshot: screen ? XCUIScreen.main.screenshot() : app.screenshot())
         image.name = name
         image.lifetime = .keepAlways
         add(image)
@@ -920,6 +921,62 @@ import XCTest
                 XCTAssertEqual(frame.midX, app.frame.midX, accuracy: 1)
             }
             app.terminate()
+        }
+    }
+
+    func testLandscapeQuickToolsLeaveRoomToReturnToReading() {
+        defer { XCUIDevice.shared.orientation = .portrait }
+        for mode in ["Pages", "Scroll"] {
+            launchPageTurnReader(effect: "Slide", mode: mode, restored: true)
+            if mode == "Pages", app.buttons["coverBookDetails"].waitForExistence(timeout: 2) {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.52)).tap()
+            }
+            let text = body()
+            XCUIDevice.shared.orientation = mode == "Pages" ? .landscapeRight : .landscapeLeft
+            let window = app.windows.firstMatch
+            waitUntil { window.frame.width > window.frame.height }
+            let clock = ready(app.staticTexts["readingClock"])
+            waitUntil { clock.frame.maxY <= text.frame.minY }
+            let frame = text.frame
+            let position = anchor()
+            XCTAssertNotEqual(position, UInt64.max)
+            snapshot(mode + "LandscapeReading", screen: true)
+
+            let panel = element("readerBottomPanel")
+            let settings = app.buttons["readingSettings"]
+            let more = app.buttons["readerMore"]
+            let details = app.buttons["readerBookDetails"]
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.41, dy: 0.32)).tap()
+            ready(app.sliders["readingPositionSlider"])
+            for page in ["Progress", "Settings", "More"] {
+                if page == "Settings" {
+                    ready(settings).tap()
+                    ready(app.segmentedControls["quickReadingMode"])
+                } else if page == "More" {
+                    ready(more).tap()
+                    ready(app.buttons["openNotes"])
+                }
+                XCTAssertTrue(ready(details).isHittable)
+                XCTAssertTrue(ready(settings).isHittable)
+                XCTAssertTrue(ready(more).isHittable)
+                XCTAssertGreaterThan(ready(panel).frame.minY, details.frame.maxY)
+                XCTAssertEqual(text.frame, frame)
+                XCTAssertEqual(anchor(), position)
+                snapshot(mode + "Landscape" + page, screen: true)
+            }
+            let y = (details.frame.maxY + panel.frame.minY) / 2
+            window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: window.frame.width * 0.41, dy: y)).tap()
+            XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
+            XCTAssertEqual(text.frame, frame)
+            XCTAssertEqual(anchor(), position)
+            snapshot(mode + "LandscapeRestored", screen: true)
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.41, dy: 0.32)).tap()
+            ready(app.navigationBars.buttons.firstMatch).tap()
+            ready(file(sample))
+            XCTAssertGreaterThan(window.frame.width, window.frame.height)
+            snapshot(mode + "LandscapeShelf", screen: true)
+            app.terminate()
+            XCUIDevice.shared.orientation = .portrait
         }
     }
 
