@@ -12,6 +12,7 @@ struct ReaderToolSheet: UIViewRepresentable {
         let token: ReaderHostToken
         let scope: ReaderNativeToolScope
         let compact: ReaderCompactContent
+        let coverLimit: () -> CGFloat?
         let mode: ReaderToolDetents.Mode
         let expanded: Bool
         let showsTools: Bool
@@ -47,10 +48,78 @@ struct ReaderToolSheet: UIViewRepresentable {
         let measureAnnotations: (ReaderAnnotationPanelSize) -> Void
     }
 
+    // Observe the reader window, not the sheet (which requests horizontal bars).
+    // UIKit tracks reserved-region changes in layoutSubviews, including a fold
+    // that leaves the sheet's own width and size class unchanged.
+    private final class ReaderWindowProbe: UIView {
+        weak var presenter: Presenter?
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard let window else { return }
+            let cover: Bool
+            if #available(iOS 27.1, *) {
+                cover = ReaderToolSheet.usesCoverQuickTools(in: window)
+            } else {
+                cover = false
+            }
+            let traits = window.traitCollection
+            let shortPhone = traits.userInterfaceIdiom == .phone && traits.verticalSizeClass == .compact
+            presenter?.setQuickTools(cover: cover, tight: shortPhone || (cover && window.bounds.width > window.bounds.height))
+        }
+    }
+
+    @available(iOS 27.1, *)
+    static func usesCoverQuickTools(in window: UIWindow) -> Bool {
+        let traits = window.traitCollection
+        return usesCoverQuickTools(
+            in: window.bounds, idiom: traits.userInterfaceIdiom,
+            verticalBar: traits.verticalBarEdge != .unspecified,
+            divided: !window.reservedRegions(kind: .division).isEmpty,
+            occlusions: window.reservedRegions(kind: .occlusion).map(\.frame))
+    }
+
+    // With a vertical bar the native back and details controls occupy two
+    // rows. A camera above those controls shifts the whole stack down.
+    static func coverHeightLimit(in bounds: CGRect, bar: CGRect, bottom: CGFloat, corners: [CGRect]) -> CGFloat {
+        let start = corners.contains { $0.minY <= bounds.minY } ? bar.maxY : bar.minY
+        let controlsBottom = start + 2 * bar.height
+        let bottomInset = corners.filter { $0.maxY >= bounds.maxY }.reduce(bottom) { max($0, bounds.maxY - $1.minY) }
+        return max(0, bounds.maxY - controlsBottom - bottomInset - 8)
+    }
+
+    // A horizontal sheet can reserve a bottom camera corner that the
+    // source window reserves along its side. Use the actual detent remainder
+    // once, rejecting stale values while UIKit is changing the root frame.
+    static func footerInset(reserve: CGFloat, windowBottom: CGFloat, sheetBottom: CGFloat) -> CGFloat? {
+        guard reserve >= -0.5, reserve <= max(windowBottom, sheetBottom) + 0.5 else { return nil }
+        return max(0, reserve)
+    }
+
+    // The inner display can also show a vertical status cluster, even in a
+    // compact window. Require a separate lens inside a corner reservation.
+    static func usesCoverQuickTools(
+        in bounds: CGRect, idiom: UIUserInterfaceIdiom, verticalBar: Bool, divided: Bool, occlusions: [CGRect]
+    ) -> Bool {
+        guard idiom == .phone, verticalBar, !divided else { return false }
+        return occlusions.contains { corner in
+            let horizontal = corner.minX <= bounds.minX || corner.maxX >= bounds.maxX
+            let vertical = corner.minY <= bounds.minY || corner.maxY >= bounds.maxY
+            guard horizontal && vertical else { return false }
+            return occlusions.contains { lens in
+                lens != corner && !lens.isEmpty && abs(lens.width - lens.height) < 1
+                    && bounds.contains(lens) && corner.contains(lens)
+                    && (lens.maxX < bounds.midX || lens.minX > bounds.midX)
+                    && (lens.maxY < bounds.midY || lens.minY > bounds.midY)
+            }
+        }
+    }
+
     func makeCoordinator() -> Presenter { presenter }
 
     func makeUIView(context: Context) -> UIView {
-        let view = UIView()
+        let view = ReaderWindowProbe()
+        view.presenter = presenter
         view.isUserInteractionEnabled = false
         return view
     }
@@ -71,6 +140,28 @@ struct ReaderToolSheet: UIViewRepresentable {
         private weak var source: UIViewController?
         private var panel: Panel?
         private var waitingForPresentation = false
+
+        private(set) var usesCoverQuickTools = false
+
+        private(set) var usesTightLayout = false
+
+        func coverLimit() -> CGFloat? {
+            guard #available(iOS 27.1, *), usesCoverQuickTools, usesTightLayout, let window = bridgeView?.window,
+                let bar = source?.navigationController?.navigationBar
+            else { return nil }
+            let frame = bar.convert(bar.bounds, to: window)
+            guard frame.height > 0, frame.minY >= 0 else { return nil }
+            return ReaderToolSheet.coverHeightLimit(
+                in: window.bounds, bar: frame, bottom: window.safeAreaInsets.bottom,
+                corners: window.reservedRegions(kind: .occlusion).map(\.frame))
+        }
+
+        fileprivate func setQuickTools(cover: Bool, tight: Bool) {
+            guard cover != usesCoverQuickTools || tight != usesTightLayout else { return }
+            usesTightLayout = tight
+            usesCoverQuickTools = cover
+            Task { @MainActor [weak self] in self?.synchronize() }
+        }
 
         func setSource(_ source: UIViewController?) {
             self.source = source
@@ -129,6 +220,8 @@ struct ReaderToolSheet: UIViewRepresentable {
                 return
             }
             let panel = Panel(configuration, initialWidth: window.bounds.width)
+            // In compact height, a full-screen sheet hides the reader's tap-to-dismiss area.
+            panel.sheetPresentationController?.prefersEdgeAttachedInCompactHeight = window.traitCollection.userInterfaceIdiom == .phone
             self.panel = panel
             panel.interactivelyDismissed = { [weak self, weak panel] in
                 guard let panel else { return }
@@ -163,6 +256,12 @@ struct ReaderToolSheet: UIViewRepresentable {
         private let footerHost: UIHostingController<AnyView>
         private let detailsHost = UIHostingController(rootView: AnyView(EmptyView()))
         private let initialWidth: CGFloat
+        // Keep the system bar policy stable when the same sheet moves between tools and tasks.
+        private let horizontalTools: Bool
+        @available(iOS 27.1, *)
+        override var preferredVerticalBarBehavior: UIVerticalBarBehavior {
+            horizontalTools ? .disabled : .automatic
+        }
         private var configuration: Configuration
         private var contentHeight: NSLayoutConstraint?
         private var footerHeight: NSLayoutConstraint?
@@ -187,6 +286,7 @@ struct ReaderToolSheet: UIViewRepresentable {
         init(_ configuration: Configuration, initialWidth: CGFloat) {
             self.configuration = configuration
             self.initialWidth = initialWidth
+            horizontalTools = configuration.compact.usesHorizontalTools
             contentHost = UIHostingController(rootView: configuration.content(false, configuration.showsTools))
             footerHost = UIHostingController(rootView: configuration.footer(configuration.showsTools))
             super.init(nibName: nil, bundle: nil)
@@ -226,13 +326,13 @@ struct ReaderToolSheet: UIViewRepresentable {
                 details.trailingAnchor.constraint(equalTo: view.trailingAnchor),
                 details.topAnchor.constraint(equalTo: view.topAnchor),
                 details.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-                footer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-                footer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                footer.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+                footer.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
                 footerBottom,
                 footerHeight,
                 viewportTop,
-                viewport.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-                viewport.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                viewport.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+                viewport.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
                 viewport.bottomAnchor.constraint(equalTo: footer.topAnchor),
                 content.leadingAnchor.constraint(equalTo: viewport.contentLayoutGuide.leadingAnchor),
                 content.trailingAnchor.constraint(equalTo: viewport.contentLayoutGuide.trailingAnchor),
@@ -258,8 +358,9 @@ struct ReaderToolSheet: UIViewRepresentable {
         override func viewWillLayoutSubviews() {
             super.viewWillLayoutSubviews()
             // UIKit supplies the actual floating or edge-attached width during its first layout.
-            if !freezingInput, view.bounds.width > 0, measuredWidth != view.bounds.width {
-                updateLayout(at: view.bounds.width, animated: appeared)
+            let width = view.safeAreaLayoutGuide.layoutFrame.width
+            if !freezingInput, width > 0, measuredWidth != width {
+                updateLayout(at: width, animated: appeared)
             }
             layoutFooterBottom()
         }
@@ -277,9 +378,11 @@ struct ReaderToolSheet: UIViewRepresentable {
             // The detent is the height above the bottom reserve of the
             // actual presented root. UIKit may temporarily report a smaller
             // safe area while the form sheet is sliding into its window.
-            let reserve = view.bounds.height - min(requested, maximum)
-            guard reserve >= -0.5, reserve <= window.safeAreaInsets.bottom + 0.5 else { return }
-            let inset = max(0, reserve)
+            guard
+                let inset = ReaderToolSheet.footerInset(
+                    reserve: view.bounds.height - min(requested, maximum),
+                    windowBottom: window.safeAreaInsets.bottom, sheetBottom: view.safeAreaInsets.bottom)
+            else { return }
             if footerBottom?.constant != -inset { footerBottom?.constant = -inset }
         }
 
@@ -440,6 +543,9 @@ struct ReaderToolSheet: UIViewRepresentable {
                 if changedHeights { sheet.invalidateDetents() }
             }
             if animated && !configuration.reduceMotion {
+                // Resolve the new conversation host's layout guides before
+                // UIKit starts resizing the sheet to its medium detent.
+                if mode == .resizableTask && mode != previousMode { view.layoutIfNeeded() }
                 sheet.animateChanges(changes)
             } else {
                 UIView.performWithoutAnimation(changes)
@@ -459,7 +565,8 @@ struct ReaderToolSheet: UIViewRepresentable {
             let footer = ceil(footerHost.sizeThatFits(in: size).height)
             contentHeight?.constant = top
             footerHeight?.constant = footer
-            let target = max(60, top + footer)
+            let limit = configuration.compact.usesHorizontalTools ? configuration.coverLimit() : nil
+            let target = max(60, min(top + footer, limit ?? .infinity))
             if keepsStart {
                 if startHeight == nil { startHeight = height(withTools: false, size: size) }
                 detents.compactHeight = startHeight ?? target

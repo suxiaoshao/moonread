@@ -225,6 +225,39 @@ final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
         XCTAssertEqual((nextGroup as? ReadingPageGroupController)?.leaves.first?.page.start, pages[3].start)
     }
 
+    @MainActor func testRestoredOffsetInsideFirstPageSurvivesSplitAndExpansion() throws {
+        let controller = ReadingController()
+        let host = UIWindow(frame: CGRect(x: 0, y: 0, width: 951, height: 669))
+        host.addSubview(controller.view)
+        controller.view.frame = host.bounds
+        var settings = defaultReaderSettings()
+        settings.mode = .pages
+        controller.contentGeometry = ReadingContentGeometry(size: host.bounds.size)
+        let chunks = readingChunks()
+        let offset = chunks[1].startUtf8
+        var moves: [UInt64] = []
+        controller.configure(
+            window: .preview(chunks: chunks), settings: settings, anchor: offset, dark: false, typeSize: .large,
+            compactHeaderHeight: 22, controlsVisible: false, toggleControls: {}, readingBegan: {},
+            changed: { position, _ in moves.append(position) })
+        for width: CGFloat in [951, 469, 951] {
+            host.frame.size.width = width
+            controller.view.frame = host.bounds
+            controller.contentGeometry = width == 951 ? ReadingContentGeometry(size: host.bounds.size) : nil
+            controller.viewDidLayoutSubviews()
+            let leaf = try XCTUnwrap(controller.anchorLeaf)
+            XCTAssertEqual(leaf.page.firstVisibleOffset, 0)
+            controller.activateLeaf(try XCTUnwrap(leaf.view as? UITextView), userInitiated: true)
+            XCTAssertEqual(controller.anchor, offset)
+            XCTAssertEqual(controller.layoutAnchor, offset)
+        }
+        let second = try XCTUnwrap(controller.currentLeaves.dropFirst().first)
+        controller.activateLeaf(try XCTUnwrap(second.view as? UITextView), userInitiated: true)
+        XCTAssertEqual(controller.layoutAnchor, second.page.firstVisibleOffset)
+        XCTAssertNotEqual(controller.layoutAnchor, offset)
+        XCTAssertTrue(moves.isEmpty)
+    }
+
     @MainActor func testSingleCurlKeepsTextInsetsAndUsesItsOwnBack() throws {
         let controller = ReadingController()
         controller.loadViewIfNeeded()

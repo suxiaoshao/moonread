@@ -35,24 +35,19 @@ struct StatisticsDayView: View {
     var body: some View {
         GeometryReader { geometry in
             ScrollView {
-                let wide = geometry.size.width >= 760
-                let layout =
-                    wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 28)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 24))
-                layout {
+                StatisticsColumns(geometry, day: true) {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(StatisticsDates.dateLabel(route.day, full: true)).font(.title.weight(.semibold))
                         Text("当天阅读节奏").font(.headline)
                         Text("按当天的时间顺序排列阅读时段。").font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary))
-                    }.frame(width: wide ? min(360, geometry.size.width * 0.4) : nil)
-                        .frame(maxWidth: wide ? nil : .infinity, alignment: .leading)
-                    if !spans.isEmpty {
-                        VStack(alignment: .leading, spacing: 24) {
-                            summary
-                            sessions
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                }.padding([.horizontal, .top], 20).padding(.bottom).frame(maxWidth: 1200).frame(maxWidth: .infinity)
+                    VStack(alignment: .leading, spacing: 0) {
+                        if !spans.isEmpty { summary }
+                    }
+                    VStack(alignment: .leading, spacing: 0) {
+                        if !spans.isEmpty { sessions }
+                    }
+                }.padding(.top, 20).padding(.bottom)
             }
         }
         .modifier(theme.page)

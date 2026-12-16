@@ -85,8 +85,9 @@ import XCTest
             predicate: NSPredicate { _, _ in predicate() }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [condition], timeout: 8), .completed)
     }
-    private func snapshot(_ name: String) {
-        let image = XCTAttachment(screenshot: app.screenshot())
+    private func snapshot(_ name: String, screen: Bool = false) {
+        // The application frame can remain in portrait coordinates after rotation.
+        let image = XCTAttachment(screenshot: screen ? XCUIScreen.main.screenshot() : app.screenshot())
         image.name = name
         image.lifetime = .keepAlways
         add(image)
@@ -140,14 +141,14 @@ import XCTest
         ready(app.buttons[effect].firstMatch).tap()
     }
 
-    private func launchPageTurnReader(effect: String, mode: String = "Pages") {
+    private func launchPageTurnReader(effect: String, mode: String = "Pages", restored: Bool = false) {
         app.launchEnvironment["MOONREAD_READER_EVENTS"] = "1"
         let settings = [
             #"{"mode":"\#(mode)","page_turn_effect":"\#(effect)","font_size":20,"line_spacing":8,"font":"System","#,
             #""paragraph_spacing":7,"indent":"Smart","horizontal_margin":16,"maximum_line_width":680,"keep_awake":false,"#,
             #""brightness":null,"orientation":"System"}"#,
         ].joined()
-        launch(["--ui-test-reader-settings", settings])
+        launch(["--ui-test-reader-settings", settings] + (restored ? ["--ui-test-smoke-restored"] : []))
         shelf()
         ready(file(sample)).tap()
     }
@@ -877,6 +878,201 @@ import XCTest
         ready(app.staticTexts["暂无标注与批注"])
     }
 
+    func testReadingCanvasAcrossToolPresentation() {
+        for mode in ["Scroll", "Pages"] {
+            launchPageTurnReader(effect: "Slide", mode: mode, restored: true)
+            let text = ready(app.textViews[mode == "Scroll" ? "scrollText" : "pageText"].firstMatch)
+            let frame = text.frame
+            let position = anchor()
+            XCTAssertNotEqual(position, UInt64.max)
+            let settings = app.buttons["readingSettings"]
+            XCTAssertFalse(settings.exists)
+            let clock = ready(app.staticTexts["readingClock"])
+            let header = clock.frame
+            XCTAssertLessThanOrEqual(header.maxY, frame.minY)
+            snapshot(mode + "Reading")
+
+            // A leaf's center can be a page turn target in a spread.
+            let center = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42))
+            center.tap()
+            ready(settings)
+            XCTAssertEqual(anchor(), position)
+            XCTAssertEqual(text.frame, frame)
+            snapshot(mode + "Tools")
+            settings.tap()
+            ready(app.segmentedControls["quickReadingMode"])
+            if mode == "Pages" { ready(element("quickPageTurnEffect")) }
+            checkQuickToolLayout(settings: true)
+            let details = ready(app.buttons["readerBookDetails"])
+            XCTAssertTrue(details.isHittable)
+            XCTAssertLessThanOrEqual(details.frame.maxY, ready(element("readerBottomPanel")).frame.minY)
+            XCTAssertEqual(text.frame, frame)
+            snapshot(mode + "QuickSettings")
+            settings.tap()
+            XCTAssertTrue(app.segmentedControls["quickReadingMode"].waitForNonExistence(timeout: 8))
+            // The iPad form sheet can cover the center of the window.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.22)).tap()
+            XCTAssertTrue(settings.waitForNonExistence(timeout: 8))
+            XCTAssertEqual(anchor(), position)
+            XCTAssertEqual(text.frame, frame)
+            XCTAssertEqual(ready(clock).frame.midY, header.midY, accuracy: 1)
+            snapshot(mode + "ReadingRestored")
+            if app.textViews.matching(identifier: text.identifier).count == 1 {
+                XCTAssertEqual(frame.midX, app.frame.midX, accuracy: 1)
+            }
+            app.terminate()
+        }
+    }
+
+    func testLandscapeQuickToolsLeaveRoomToReturnToReading() {
+        defer { XCUIDevice.shared.orientation = .portrait }
+        for mode in ["Pages", "Scroll"] {
+            launchPageTurnReader(effect: "Slide", mode: mode, restored: true)
+            if mode == "Pages", app.buttons["coverBookDetails"].waitForExistence(timeout: 2) {
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.52)).tap()
+            }
+            let text = body()
+            XCUIDevice.shared.orientation = mode == "Pages" ? .landscapeRight : .landscapeLeft
+            let window = app.windows.firstMatch
+            waitUntil { window.frame.width > window.frame.height }
+            let clock = ready(app.staticTexts["readingClock"])
+            waitUntil { clock.frame.maxY <= text.frame.minY }
+            let frame = text.frame
+            let position = anchor()
+            XCTAssertNotEqual(position, UInt64.max)
+            snapshot(mode + "LandscapeReading", screen: true)
+
+            let panel = element("readerBottomPanel")
+            let settings = app.buttons["readingSettings"]
+            let more = app.buttons["readerMore"]
+            let details = app.buttons["readerBookDetails"]
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.41, dy: 0.32)).tap()
+            ready(app.sliders["readingPositionSlider"])
+            for page in ["Progress", "Settings", "More"] {
+                if page == "Settings" {
+                    ready(settings).tap()
+                    ready(app.segmentedControls["quickReadingMode"])
+                } else if page == "More" {
+                    ready(more).tap()
+                    ready(app.buttons["openNotes"])
+                }
+                XCTAssertTrue(ready(details).isHittable)
+                XCTAssertTrue(ready(settings).isHittable)
+                XCTAssertTrue(ready(more).isHittable)
+                XCTAssertGreaterThan(ready(panel).frame.minY, details.frame.maxY)
+                XCTAssertEqual(text.frame, frame)
+                XCTAssertEqual(anchor(), position)
+                snapshot(mode + "Landscape" + page, screen: true)
+            }
+            let y = (details.frame.maxY + panel.frame.minY) / 2
+            window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: window.frame.width * 0.41, dy: y)).tap()
+            XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
+            XCTAssertEqual(text.frame, frame)
+            XCTAssertEqual(anchor(), position)
+            snapshot(mode + "LandscapeRestored", screen: true)
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.41, dy: 0.32)).tap()
+            ready(app.navigationBars.buttons.firstMatch).tap()
+            ready(file(sample))
+            XCTAssertGreaterThan(window.frame.width, window.frame.height)
+            snapshot(mode + "LandscapeShelf", screen: true)
+            app.terminate()
+            XCUIDevice.shared.orientation = .portrait
+        }
+    }
+
+    // The runner specifies the expected pose independently of the app's
+    // layout. Only the closed cover run sets TEST_RUNNER_MOONREAD_TEST_COVER=1.
+    private var expectsCoverTools: Bool {
+        ProcessInfo.processInfo.environment["MOONREAD_TEST_COVER"] == "1"
+    }
+
+    private func checkQuickToolLayout(settings: Bool) {
+        for control in [
+            app.sliders["readingPositionSlider"], app.buttons["previousChapter"], app.buttons["nextChapter"],
+            app.buttons["editReadingPercentage"], element("readingChapterTitle"),
+        ] {
+            if expectsCoverTools {
+                ready(control)
+            } else {
+                XCTAssertTrue(control.waitForNonExistence(timeout: 5), "Unexpected progress control: \(control)")
+            }
+        }
+        if settings && !expectsCoverTools {
+            let full = ready(app.buttons["moreReadingSettings"])
+            let size = ready(element("quickFontSize"))
+            XCTAssertLessThan(full.frame.midY, size.frame.minY)
+            if element("quickPageTurnEffect").exists {
+                XCTAssertLessThan(app.segmentedControls["quickReadingMode"].frame.maxY, element("quickPageTurnEffect").frame.midY)
+            }
+        }
+    }
+
+    func testReaderPanelKeepsColumnsAndReadingPosition() {
+        launch(["--ui-test-smoke-restored"])
+        shelf()
+        open()
+        let original = anchor()
+        XCTAssertNotEqual(original, UInt64.max)
+        // The center of a partially open window can fall in the hinge.
+        let window = app.windows.firstMatch
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.41, dy: 0.23)).tap()
+        let previous = ready(app.buttons["previousChapter"])
+        let next = ready(app.buttons["nextChapter"])
+        XCTAssertEqual(previous.label, "上一章")
+        XCTAssertEqual(next.label, "下一章")
+        let slider = ready(app.sliders["readingPositionSlider"])
+        for button in [previous, next] {
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+        }
+        XCTAssertLessThanOrEqual(previous.frame.maxX, slider.frame.minX)
+        XCTAssertLessThanOrEqual(slider.frame.maxX, next.frame.minX)
+        XCTAssertTrue(slider.isHittable)
+        let buttons = ["showChapters", "showSearch", "readingSettings", "readerMore"].map { app.buttons[$0] }
+        let centers = buttons.map { ready($0).frame.midX }
+        func checkPanel(_ name: String) {
+            for (button, center) in zip(buttons, centers) {
+                XCTAssertTrue(button.isHittable)
+                XCTAssertEqual(button.frame.midX, center, accuracy: 1)
+            }
+            if expectsCoverTools && window.frame.width > window.frame.height {
+                let panel = ready(element("readerBottomPanel"))
+                let details = ready(app.buttons["readerBookDetails"])
+                XCTAssertTrue(details.isHittable)
+                XCTAssertLessThanOrEqual(details.frame.maxY, panel.frame.minY)
+                for control in [previous, next, ready(app.buttons["editReadingPercentage"]), ready(element("readingChapterTitle"))] {
+                    XCTAssertEqual(control.frame.midY, slider.frame.midY, accuracy: 2)
+                }
+                XCTAssertLessThanOrEqual(previous.frame.maxY, buttons[0].frame.minY)
+            }
+            XCTAssertEqual(anchor(), original)
+            snapshot(name)
+        }
+        checkPanel("ReaderProgress")
+        buttons[2].tap()
+        ready(app.segmentedControls["quickReadingMode"])
+        checkQuickToolLayout(settings: true)
+        checkPanel("ReaderSettings")
+        let details = ready(app.buttons["readerBookDetails"])
+        XCTAssertLessThanOrEqual(details.frame.maxY, ready(element("readerBottomPanel")).frame.minY)
+        buttons[3].tap()
+        ready(app.buttons["openBookmarks"])
+        checkQuickToolLayout(settings: false)
+        checkPanel("ReaderMore")
+        if expectsCoverTools {
+            XCTAssertTrue(slider.isHittable)
+            let chapter = next.isEnabled ? next : previous
+            ready(chapter).tap()
+            ready(app.buttons["returnFromBrowse"]).tap()
+            waitUntil { self.anchor() == original }
+            controls()
+        } else {
+            buttons[3].tap()
+        }
+        ready(app.buttons["editReadingPercentage"])
+        checkPanel("ReaderProgressRestored")
+    }
+
     func testBrowsePullUpHistoryReturnsToTools() {
         launch(["--ui-test-smoke-restored"])
         shelf()
@@ -939,16 +1135,48 @@ import XCTest
         ready(app.buttons["showReadingHistory"])
     }
 
+    func testLandscapeConversationKeepsDraftAndActionsAboveKeyboard() throws {
+        defer { XCUIDevice.shared.orientation = .portrait }
+        launch(["--ui-test-storefront", "USA"])
+        selectTab("对话")
+        ready(app.buttons["新对话"]).tap()
+        let input = ready(element("aiInput"))
+        input.tap()
+        let keyboard = app.keyboards.firstMatch
+        guard keyboard.waitForExistence(timeout: 4) else { throw XCTSkip("Requires the software keyboard") }
+        let draft = "171"
+        input.typeText(draft)
+        let send = ready(app.buttons["sendAI"])
+        let add = ready(app.buttons["addReadingAttachment"])
+        let window = app.windows.firstMatch
+        // A half turn can report the previous landscape bounds while both the
+        // keyboard and the app are still rotating. Wait for each actual resize.
+        for orientation in [UIDeviceOrientation.landscapeLeft, .portrait, .landscapeRight] {
+            XCUIDevice.shared.orientation = orientation
+            waitUntil {
+                let frame = window.frame
+                return (frame.width > frame.height) == orientation.isLandscape && keyboard.exists
+                    && send.isHittable && add.isHittable && max(send.frame.maxY, add.frame.maxY) <= keyboard.frame.minY
+            }
+            XCTAssertEqual(input.value as? String, draft)
+            XCTAssertTrue(input.isHittable)
+        }
+    }
+
     func testReaderOpensAIConversationInToolSheet() {
         launch(["--ui-test-storefront", "USA"])
         shelf()
         open()
-        controls()
-        ready(app.buttons["readerAIMoon"]).tap()
-        ready(element("aiInput"))
-        ready(app.buttons["closeAIChat"]).tap()
-        XCTAssertTrue(app.buttons["closeAIChat"].waitForNonExistence(timeout: 5))
-        readableBody()
+        // Reopen in the same reader after the first task sheet has gone.
+        for _ in 0..<2 {
+            controls()
+            ready(app.buttons["readerAIMoon"]).tap()
+            ready(element("aiInput"))
+            ready(app.buttons["closeAIChat"]).tap()
+            XCTAssertTrue(app.buttons["closeAIChat"].waitForNonExistence(timeout: 5))
+            XCTAssertTrue(element("readerBottomPanel").waitForNonExistence(timeout: 5))
+            readableBody()
+        }
     }
 
     func testU23ReturnToSpeechKeepsFooterInteractive() {

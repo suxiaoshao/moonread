@@ -135,11 +135,21 @@ public struct LibraryCollection: View {
     @Environment(\.theme) private var theme
     @State private var alphabet = LibraryCollectionAlphabet()
 
+    private func gridDivision(in geometry: GeometryProxy) -> CGRect? {
+        guard #available(iOS 27.1, *), layout == .grid else { return nil }
+        let bounds = CGRect(origin: .zero, size: geometry.size)
+        return geometry.reservedRegions(kind: .division).first {
+            $0.isActive && $0.frame.height > $0.frame.width && bounds.intersects($0.frame)
+        }?.frame
+    }
+
     public var body: some View {
         let letters = sections.compactMap(\.letter)
-        LibraryCollectionViewport(
-            content: self, theme: theme, layout: layout, alphabet: alphabet, letters: letters
-        )
+        GeometryReader { geometry in
+            LibraryCollectionViewport(
+                content: self, theme: theme, layout: layout, alphabet: alphabet, letters: letters,
+                gridDivision: gridDivision(in: geometry))
+        }
         .underNavigationBar(when: !hasTopAccessory, onEarlierSystems: hasSearchDrawer)
         .overlay(alignment: .trailing) {
             if layout == .grid && !letters.isEmpty {
@@ -165,6 +175,7 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
     let layout: LibraryLayout
     let alphabet: LibraryCollectionAlphabet
     let letters: [String]
+    let gridDivision: CGRect?
 
     func makeUIViewController(context: Context) -> Controller {
         let controller = Controller()
@@ -213,6 +224,7 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
         private var sectionsByID: [Section: LibraryCollectionSection] = [:]
         private var rowsByID: [Item: AnyView] = [:]
         private var source: DataSource!
+        private var gridAnchor: (item: Item, offset: CGFloat)?
         private var renderedEditing = false
         private var renderedSelection = Set<String>()
         private let refresh = UIRefreshControl()
@@ -251,6 +263,31 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
             refresh.addTarget(self, action: #selector(refreshFiles), for: .valueChanged)
         }
 
+        private func rememberVisibleFile() {
+            let top = collectionView.bounds.minY + collectionView.adjustedContentInset.top
+            if top > 0, gridAnchor == nil {
+                for path in collectionView.indexPathsForVisibleItems.sorted() {
+                    guard let item = source.itemIdentifier(for: path), case .file = item,
+                        let frame = collectionView.cellForItem(at: path)?.frame, frame.maxY > top
+                    else { continue }
+                    gridAnchor = (item, frame.minY - top)
+                    break
+                }
+            }
+        }
+
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            guard let anchor = gridAnchor else { return }
+            gridAnchor = nil
+            guard let path = source.indexPath(for: anchor.item),
+                let frame = collectionView.layoutAttributesForItem(at: path)?.frame
+            else { return }
+            let inset = collectionView.adjustedContentInset
+            let end = collectionView.contentSize.height - collectionView.bounds.height + inset.bottom
+            collectionView.contentOffset.y = max(-inset.top, min(end, frame.minY - anchor.offset - inset.top))
+        }
+
         func update(_ config: LibraryCollectionViewport) {
             loadViewIfNeeded()
             let old = configuration
@@ -259,6 +296,8 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
             let selection = folder?.selection ?? []
             let oldEntries = entriesByID
             let oldSections = sectionsByID
+            let divisionChanged = old?.gridDivision != config.gridDivision
+            if divisionChanged, old?.layout == .grid, config.layout == .grid { rememberVisibleFile() }
             let layoutChanged = old?.layout != config.layout || old?.theme != config.theme
             let editabilityChanged = renderedEditing != editing || old?.content.folder?.disabled != folder?.disabled
             let selectionChanges = renderedSelection.symmetricDifference(selection)
@@ -334,7 +373,7 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
             let headersChanged = newSections.values.contains { section in
                 (oldSections[section.id]?.header == nil) != (section.header == nil)
             }
-            if layoutChanged || indexChanged || headersChanged || oldSections.keys != newSections.keys {
+            if layoutChanged || divisionChanged || indexChanged || headersChanged || oldSections.keys != newSections.keys {
                 collectionView.collectionViewLayout.invalidateLayout()
             }
             sectionsByID = newSections
@@ -490,7 +529,7 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
             else { return nil }
             return LibraryCollectionLayout.section(
                 for: content, layout: config.layout, environment: environment,
-                canvas: config.theme.canvas, indexWidth: config.letters.isEmpty ? 0 : 20
+                canvas: config.theme.canvas, indexWidth: config.letters.isEmpty ? 0 : 20, division: config.gridDivision
             ) { [weak self] path in
                 self?.trailingSwipeActions(at: path)
             }

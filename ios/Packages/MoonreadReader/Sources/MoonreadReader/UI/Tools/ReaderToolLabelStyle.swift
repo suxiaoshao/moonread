@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 struct ReaderToolLabelStyle: LabelStyle {
+    var tight = false
     @ScaledMetric(relativeTo: .body) private var iconSize = 22.0
 
     func makeBody(configuration: Configuration) -> some View {
@@ -10,7 +11,7 @@ struct ReaderToolLabelStyle: LabelStyle {
                 .frame(maxWidth: iconSize + 4, minHeight: iconSize + 4)
             configuration.title.font(.caption).lineLimit(2).multilineTextAlignment(.center)
         }
-        .padding(4)
+        .padding(.horizontal, 4).padding(.vertical, tight ? 0 : 4)
     }
 }
 
@@ -33,6 +34,7 @@ struct ReaderRoundCloseAlignment: ViewModifier {
 
 /// Give the toolbar and each row in More the same column geometry.
 struct ReaderToolRow: Layout {
+    var tight = false
     private func columnProposal(_ width: CGFloat) -> ProposedViewSize {
         ProposedViewSize(width: width / 4, height: nil)
     }
@@ -41,7 +43,7 @@ struct ReaderToolRow: Layout {
         let width = proposal.width ?? 4 * (subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0)
         let column = columnProposal(width)
         let height = subviews.map { $0.sizeThatFits(column).height }.max() ?? 0
-        return CGSize(width: width, height: max(56, height))
+        return CGSize(width: width, height: max(tight ? 48 : 56, height))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

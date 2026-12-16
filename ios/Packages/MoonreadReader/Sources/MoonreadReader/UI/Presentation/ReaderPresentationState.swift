@@ -135,6 +135,8 @@ enum ReaderSurfaceIntent {
 
 enum ReaderCompactContent: String, Hashable {
     case none, progress, browse, search, listening, automatic, settings, more
+
+    var usesHorizontalTools: Bool { self == .progress || self == .settings || self == .more }
 }
 
 struct ReaderActionContext: Equatable {

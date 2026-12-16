@@ -1,4 +1,5 @@
 import MoonreadCoreBindings
+import MoonreadDesign
 import SwiftUI
 import UIKit
 
@@ -73,7 +74,7 @@ struct ReadingNavigation {
         if let restoring { return lineY + textInset - restoring.lineY }
         if placement == .context {
             if keepVisible && target.minY >= visible.minY + 8 && target.maxY <= visible.maxY - 8 { return nil }
-            return target.minY - ReadingTextMetrics.insets.top - visible.height / 3
+            return target.minY - textInset - visible.height / 3
         }
         return lineY
     }
@@ -170,9 +171,105 @@ struct ReadingFrontierAdmissions {
     }
 }
 
+/// The lens is in reading-surface coordinates. Only the fading edge may
+/// overlap it. Keep freshly opened lines below the translucent area.
+struct ReadingScrollFade: Equatable {
+    let height: CGFloat
+    let lens: CGRect?
+    var firstLineInset: CGFloat { height + 4 }
+}
+
 /// One local rectangle policy for both capacity prediction and native text.
 /// UIKit's reserved-region frame already contains its interactive margins.
 enum ReadingContainerRegions {
+    static func isSplitPhone(window: CGSize, display: CGSize) -> Bool {
+        max(window.width, window.height) < max(display.width, display.height)
+            || min(window.width, window.height) < min(display.width, display.height)
+    }
+
+    // A vertical bar hosts back and details in two rows, below the status
+    // corner on its side. Leave the rest of each text line visible.
+    @MainActor static func navigationCorner(in canvas: CGRect, bar: CGRect, onLeft: Bool, occlusions: [CGRect]) -> CGRect {
+        let status = occlusions.filter { isStatusCorner($0, in: canvas) && ($0.midX < canvas.midX) == onLeft }
+        let width = max(bar.height + LayoutTokens.page, status.map(\.width).max() ?? 0)
+        let start = max(bar.minY, status.map(\.maxY).max() ?? canvas.minY)
+        return CGRect(
+            x: onLeft ? canvas.minX : canvas.maxX - width, y: canvas.minY, width: width, height: start + 2 * bar.height - canvas.minY)
+    }
+
+    /// A horizontal fold creates a reading area above the control surface.
+    /// A vertical fold instead keeps the active column for single-flow reading.
+    static func preferred(
+        _ regions: [CGRect], previous: CGRect?, horizontalDivision: CGRect?, minimumHeight: CGFloat
+    ) -> CGRect? {
+        let usable = regions.filter { $0.width >= 80 && $0.height >= minimumHeight }
+        if let horizontalDivision, let upper = usable.first(where: { $0.maxY <= horizontalDivision.minY }) {
+            return upper
+        }
+        if let previous, let same = usable.first(where: { $0.contains(CGPoint(x: previous.midX, y: previous.midY)) }) {
+            return same
+        }
+        return usable.sorted {
+            let a = $0.width * $0.height, b = $1.width * $1.height
+            return a == b ? $0.minX < $1.minX : a > b
+        }.first
+    }
+
+    // The transient system status cluster occupies a top corner on the
+    // expanded display. Detached camera occlusions still constrain the text.
+    static func isStatusCorner(_ frame: CGRect, in canvas: CGRect) -> Bool {
+        let overlap = canvas.intersection(frame)
+        return !overlap.isEmpty && overlap.minY == canvas.minY && overlap.maxY < canvas.midY
+            && ((overlap.maxX == canvas.maxX && overlap.minX > canvas.midX)
+                || (overlap.minX == canvas.minX && overlap.maxX < canvas.midX))
+    }
+
+    /// A top corner can share its row with the quiet header. Only the rows
+    /// below it can use the full width. All rectangles use window coordinates.
+    static func topCorner(
+        in canvas: CGRect, safeArea: CGRect, occlusions: [CGRect], headerHeight: CGFloat, scrolling: Bool = false
+    ) -> (header: CGRect, body: CGRect, fade: ReadingScrollFade?)? {
+        let visible = occlusions.map { canvas.intersection($0) }.filter { !$0.isEmpty }
+            .sorted { $0.width * $0.height < $1.width * $1.height }
+        guard let inner = visible.first, let corner = visible.last,
+            zip(visible, visible.dropFirst()).allSatisfy({ $1.contains($0) }),
+            corner.maxY < canvas.midY, corner.minY <= safeArea.minY + headerHeight
+        else { return nil }
+
+        // Preserve any inset on the opposite side. A central cutout or a
+        // full-height rail does not establish that either edge is available.
+        let left: CGFloat
+        let right: CGFloat
+        if corner.minX > canvas.midX {
+            left = safeArea.minX
+            right = corner.maxX >= safeArea.maxX ? canvas.maxX : safeArea.maxX
+        } else if corner.maxX < canvas.midX {
+            left = corner.minX <= safeArea.minX ? canvas.minX : safeArea.minX
+            right = safeArea.maxX
+        } else {
+            return nil
+        }
+        let headerLeft = corner.midX < canvas.midX ? max(safeArea.minX, corner.maxX) : left
+        let headerRight = corner.midX < canvas.midX ? right : min(safeArea.maxX, corner.minX)
+        let header = CGRect(
+            x: headerLeft, y: max(canvas.minY, inner.midY - headerHeight / 2),
+            width: headerRight - headerLeft, height: headerHeight)
+        // Only a distinct camera inside the status region gives us a reliable
+        // center for a radial fade. Keep clear of a lone reservation.
+        let hasLens = scrolling && inner != corner && abs(inner.width - inner.height) < 1
+        let clearance = hasLens ? header.maxY : inner.maxY + (scrolling ? 8 : 0)
+        let top = max(header.maxY, safeArea.minY, clearance)
+        guard header.width >= canvas.width / 2, top < safeArea.maxY else { return nil }
+        let body = CGRect(x: left, y: top, width: right - left, height: safeArea.maxY - top)
+        let fade =
+            scrolling
+            ? ReadingScrollFade(
+                height: max(12, inner.maxY + 20 - top),
+                lens: hasLens ? inner.offsetBy(dx: -left, dy: -top) : nil)
+            : nil
+        return (header, body, fade)
+    }
+
     static func valid(_ surface: CGRect, inside canvas: CGRect, minimumHeight: CGFloat) -> Bool {
         [surface.minX, surface.minY, surface.width, surface.height].allSatisfy(\.isFinite)
             && surface.width >= 80 && surface.height >= minimumHeight && canvas.contains(surface)
@@ -196,6 +293,12 @@ enum ReadingContainerRegions {
         }
     }
     static func permitsSpread(in size: CGSize) -> Bool { size.width > size.height }
+}
+
+/// Keep the system status row and the chapter row in the same scene geometry.
+struct ReadingHeaderPlacement: Equatable {
+    var frame: CGRect?
+    var keepsStatusBar = false
 }
 
 /// Readiness of the local renderer, independent of tool presentation.

@@ -42,9 +42,9 @@ extension ReaderPage {
             }, stay: { readerSession.stayAtLocalPosition() })
     }
 
-    func bottomControls(_ snapshot: ReaderRenderSnapshot) -> some View {
+    func bottomControls(_ snapshot: ReaderRenderSnapshot, tight: Bool) -> some View {
         let context = snapshot.context
-        return ReaderToolRow {
+        return ReaderToolRow(tight: tight) {
             toolButton("目录", symbol: "list.bullet", id: "showChapters") {
                 sendTool(.open(.library(.listing(.chapters))), from: context)
             }
@@ -56,7 +56,7 @@ extension ReaderPage {
                 sendTool(.quick(.more), from: context)
             }
         }
-        .labelStyle(ReaderToolLabelStyle())
+        .labelStyle(ReaderToolLabelStyle(tight: tight))
         .buttonStyle(.plain)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("readerBottomControls")
@@ -68,17 +68,17 @@ extension ReaderPage {
         Button(action: action) {
             Label(title, systemImage: symbol)
                 .foregroundStyle(Color(uiColor: selected ? theme.accent : theme.ink))
-                .frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity).contentShape(.rect)
+                .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(.rect)
         }.accessibilityIdentifier(id).accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     /// 更多 replaces the dock content like quick settings. Its actions use the same
     /// label style, columns and targets as the tools below; at accessibility sizes the
     /// same labels stack as rows so they stay readable.
-    func moreContent(_ snapshot: ReaderRenderSnapshot) -> some View {
+    func moreContent(_ snapshot: ReaderRenderSnapshot, tight: Bool) -> some View {
         let context = snapshot.context
         return ReaderMoreContent(
-            session: readerSession,
+            tight: tight, session: readerSession,
             openList: { sendTool(.openMoreList($0), from: context) },
             showDetails: { openBookDetails(from: context) },
             automaticReading: { sendTool(.openAutomatic, from: context) },

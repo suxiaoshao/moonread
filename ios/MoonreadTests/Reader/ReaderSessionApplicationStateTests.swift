@@ -183,6 +183,23 @@ final class ReaderSessionApplicationStateTests: ApplicationStateFixture {
         XCTAssertTrue(ReadingContainerRegions.permitsSpread(in: CGSize(width: 1000, height: 900)))
     }
 
+    func testQuickToolsOnlyShareProgressWhenReturningToOrdinaryReading() {
+        for tool in [ReaderQuickTool.settings, .more] {
+            let tools = ReaderToolSession()
+            tools.send(.showChrome)
+            tools.send(.quick(tool))
+            XCTAssertTrue(tools.canShowProgressInQuickTools)
+            tools.send(.quick(tool))
+            XCTAssertEqual(tools.render.compact, .progress)
+            tools.send(.openSearch)
+            tools.send(.collapse)
+            tools.send(.quick(tool))
+            XCTAssertFalse(tools.canShowProgressInQuickTools)
+            tools.send(.quick(tool))
+            XCTAssertEqual(tools.render.compact, .search)
+        }
+    }
+
     func testNextInputAfterReturningFromMoreListsClosesTheShortcut() throws {
         for list in [ReaderMoreList.bookmarks, .notes, .history] {
             let tools = ReaderToolSession()

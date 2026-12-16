@@ -59,6 +59,8 @@ struct TextPage {
         view.showsVerticalScrollIndicator = false
         view.showsHorizontalScrollIndicator = false
         view.contentInsetAdjustmentBehavior = .never
+        // Match scrolling text so the navigation edge leaves the paper texture visible.
+        if #available(iOS 26, *) { view.topEdgeEffect.isHidden = true }
         view.textContainerInset = insets
         view.backgroundColor = .clear
         return view

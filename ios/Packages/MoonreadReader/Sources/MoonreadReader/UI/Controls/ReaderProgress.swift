@@ -4,7 +4,10 @@ import MoonreadDesign
 import SwiftUI
 
 struct ReaderProgressControls: View {
+    // The floating sheet scales its contents down. Leave room for a 44 pt hit target on screen.
+    private static let chapterHitSize: CGFloat = 48
     @Bindable var session: ReaderSession
+    let usesTightLayout: Bool
     let navigateTo: (UInt64) -> Void
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -22,8 +25,24 @@ struct ReaderProgressControls: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            progressHeading
-            chapterNavigation
+            if usesTightLayout && !dynamicTypeSize.isAccessibilitySize {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        chapterTitle.frame(minWidth: 96, idealWidth: 120, maxWidth: 156, alignment: .leading)
+                        previousChapter.font(.caption).fixedSize()
+                        if session.incomplete {
+                            Spacer()
+                        } else {
+                            progressSlider.frame(minWidth: 3 * Self.chapterHitSize, maxWidth: .infinity)
+                        }
+                        nextChapter.font(.caption).fixedSize()
+                        percentageControls
+                    }
+                    stackedProgress
+                }
+            } else {
+                stackedProgress
+            }
             if let error { Text(error).font(.caption).foregroundStyle(Color(uiColor: theme.destructive)) }
         }
         .padding(.horizontal, LayoutTokens.page)
@@ -52,6 +71,13 @@ struct ReaderProgressControls: View {
                 let target = try await session.service.location(id, percentage: percentage)
                 if !Task.isCancelled { preview = target }
             } catch is CancellationError {} catch { if !Task.isCancelled { self.error = ReaderMessages.error(error) } }
+        }
+    }
+
+    private var stackedProgress: some View {
+        VStack(spacing: 0) {
+            progressHeading
+            chapterNavigation
         }
     }
 
@@ -85,7 +111,8 @@ struct ReaderProgressControls: View {
             scrubbing
                 ? (preview?.chapter?.title ?? session.chapter?.title ?? "") : (session.chapter?.title ?? session.book?.title ?? "")
         )
-        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+        .font(.headline)
+        .lineLimit(2)
         .foregroundStyle(Color(uiColor: theme.ink))
         .accessibilityIdentifier("readingChapterTitle")
     }
@@ -113,11 +140,8 @@ struct ReaderProgressControls: View {
                         } label: {
                             Text(percentage / 100, format: .percent.precision(.fractionLength(1)))
                                 .monospacedDigit()
-                                .padding(.horizontal, LayoutTokens.compact).padding(.vertical, 4)
-                                .background(Color(uiColor: theme.input), in: .capsule)
-                                .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit, alignment: .trailing)
-                                .contentShape(.rect)
-                        }.buttonStyle(.plain).foregroundStyle(Color(uiColor: theme.ink))
+                        }.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
+                            .tint(Color(uiColor: theme.accent))
                             .keyboardInputRegion().accessibilityIdentifier("editReadingPercentage")
                     }
                 }
@@ -162,7 +186,9 @@ struct ReaderProgressControls: View {
         Button {
             if let previous { jump(previous.startUtf8) }
         } label: {
-            Text("上一章").frame(minWidth: 44, minHeight: 44, alignment: .leading).contentShape(.rect)
+            Text("上一章")
+                .frame(minWidth: Self.chapterHitSize, minHeight: Self.chapterHitSize, alignment: .leading)
+                .contentShape(.rect)
         }.disabled(previous == nil).accessibilityIdentifier("previousChapter")
     }
 
@@ -170,7 +196,9 @@ struct ReaderProgressControls: View {
         Button {
             if let next { jump(next.startUtf8) }
         } label: {
-            Text("下一章").frame(minWidth: 44, minHeight: 44, alignment: .trailing).contentShape(.rect)
+            Text("下一章")
+                .frame(minWidth: Self.chapterHitSize, minHeight: Self.chapterHitSize, alignment: .trailing)
+                .contentShape(.rect)
         }.disabled(next == nil).accessibilityIdentifier("nextChapter")
     }
 
