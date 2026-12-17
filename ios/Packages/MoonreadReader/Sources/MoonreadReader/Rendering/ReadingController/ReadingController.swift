@@ -475,9 +475,12 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             insetSize = viewport.size
             stableInsets = insets
         }
-        // On iPad showing the tools adds a status-bar inset to the same
-        // window. Do not make that temporary height part of the page layout.
-        if !expandedPhone && (contentGeometry == nil || !controlsVisible) {
+        // On a full-screen iPad the status bar can outlast the tools when
+        // dismissing the percentage editor. Keep the unobstructed extent
+        // for this window size even after controlsVisible becomes false.
+        if isPad && !windowedPad {
+            stableInsets.top = min(stableInsets.top, insets.top)
+        } else if !expandedPhone && (contentGeometry == nil || !controlsVisible) {
             stableInsets.top = max(stableInsets.top, insets.top)
         }
         stableInsets.bottom = max(stableInsets.bottom, insets.bottom)
