@@ -26,7 +26,7 @@ struct ReaderAnnotationDetails: View {
                                 VStack(alignment: .leading, spacing: LayoutTokens.content) {
                                     ForEach(marks, id: \.id) { mark in
                                         if mark.id != marks.first?.id { Divider() }
-                                        entry(mark, candidates: window.candidates)
+                                        entry(mark, candidates: window.candidates, isLast: marks.count == 1)
                                     }
                                 }
                             } else {
@@ -69,7 +69,7 @@ struct ReaderAnnotationDetails: View {
         return Text("批注")
     }
 
-    private func entry(_ mark: ReaderMark, candidates: NoteCandidates) -> some View {
+    private func entry(_ mark: ReaderMark, candidates: NoteCandidates, isLast: Bool) -> some View {
         VStack(alignment: .leading, spacing: LayoutTokens.control) {
             Text(verbatim: mark.excerpt)
                 .font(.subheadline)
@@ -92,8 +92,10 @@ struct ReaderAnnotationDetails: View {
                 Button(role: .destructive) {
                     deleting = true
                     Task {
-                        await tools.delete([mark.id], expected: candidates)
-                        if tools.error == nil { session.notesChanged() }
+                        if await tools.delete([mark.id], expected: candidates) {
+                            if isLast { close() }
+                            session.notesChanged()
+                        }
                         deleting = false
                     }
                 } label: {
@@ -110,4 +112,6 @@ struct ReaderAnnotationDetails: View {
 struct ReaderAnnotationPanelSize: Equatable, Sendable {
     let content: CGFloat
     let viewport: CGFloat
+
+    func fittingHeight(in panel: CGFloat) -> CGFloat { ceil(content + max(0, panel - viewport)) }
 }

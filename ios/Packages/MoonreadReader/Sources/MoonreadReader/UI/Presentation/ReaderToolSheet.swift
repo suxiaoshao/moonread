@@ -281,6 +281,7 @@ struct ReaderToolSheet: UIViewRepresentable {
         private var appeared = false
         private var freezingInput = false
         private var isUpdatingDetents = false
+        private var pendingAnnotationSize: ReaderAnnotationPanelSize?
         private var detailsVisible = false
         private var detailsReady = false
         private var retainedDetails = false
@@ -594,7 +595,11 @@ struct ReaderToolSheet: UIViewRepresentable {
                 // Lay out incoming controls at their natural height before UIKit
                 // animates the sheet. Otherwise the stepper and palette animate
                 // from the previous panel's shorter layout.
-                if switchingTools || (mode == .resizableTask && mode != previousMode) { view.layoutIfNeeded() }
+                // Replacing the annotation detail's NavigationStack with the
+                // editor retires its layout guides. Flush that change before
+                // UIKit starts resizing the same sheet for the new route.
+                let editingAnnotation = previousMode == .annotation && mode == .task
+                if switchingTools || editingAnnotation || (mode == .resizableTask && mode != previousMode) { view.layoutIfNeeded() }
                 sheet.animateChanges(changes)
             } else {
                 UIView.performWithoutAnimation(changes)
@@ -695,10 +700,20 @@ struct ReaderToolSheet: UIViewRepresentable {
             guard self.token == token, configuration.mode == .annotation, !freezingInput, size.content > 0, size.viewport > 0 else {
                 return
             }
-            let height = ceil(size.content + max(0, detailsHost.view.bounds.height - size.viewport))
-            guard detents.annotationHeight != height else { return }
-            detents.annotationHeight = height
-            resizeDetails()
+            // The native navigation stack can still be laying out its guides
+            // inside this SwiftUI geometry callback. Apply only the latest
+            // measurement after that pass, never resize the sheet recursively.
+            pendingAnnotationSize = size
+            Task { @MainActor [weak self] in
+                guard let self, self.token == token, self.configuration.mode == .annotation,
+                    !self.freezingInput, !self.configuration.dismissing, self.pendingAnnotationSize == size
+                else { return }
+                self.pendingAnnotationSize = nil
+                let height = size.fittingHeight(in: self.detailsHost.view.bounds.height)
+                if let current = self.detents.annotationHeight, abs(current - height) <= 1 { return }
+                self.detents.annotationHeight = height
+                self.resizeDetails()
+            }
         }
 
         private func nativeVoicePage(_ shown: Bool, token: ReaderHostToken) {

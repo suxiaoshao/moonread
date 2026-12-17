@@ -575,16 +575,21 @@ final class ReaderToolsModel {
     func delete(_ mark: ReaderMark) async {
         await delete([mark.id], removesBookmarks: mark.kind == .bookmark)
     }
-    func delete(_ ids: [String], expected: NoteCandidates? = nil, removesBookmarks: Bool = false) async {
-        guard !isLeaving, !ids.isEmpty else { return }
+    @discardableResult
+    func delete(_ ids: [String], expected: NoteCandidates? = nil, removesBookmarks: Bool = false) async -> Bool {
+        guard !isLeaving, !ids.isEmpty else { return false }
         error = nil
         do {
             try await service.deleteMarks(ids, deleted: true, expected: expected ?? noteSnapshot)
-            guard !isLeaving else { return }
+            guard !isLeaving else { return false }
             removedBookmarks = removesBookmarks
             deletedIDs = ids
             await loadNotes(reset: true)
-        } catch { if !isLeaving { self.error = ReaderMessages.error(error) } }
+            return !isLeaving
+        } catch {
+            if !isLeaving { self.error = ReaderMessages.error(error) }
+            return false
+        }
     }
     func undoDelete() async {
         guard !isLeaving, let ids = deletedIDs else { return }
