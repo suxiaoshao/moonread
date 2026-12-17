@@ -500,3 +500,140 @@ final class TextCoordinatesReaderIntegrationTests: ReaderRenderingFixture {
         assertCoverage(syntheticPages(first, preserving: forward), window: first)
     }
 }
+
+final class ChapterPaginationTests: ReaderRenderingFixture {
+    private let size = CGSize(width: 322, height: 314)
+    @MainActor private var settings: ReaderSettings { ReaderSettings(mode: .pages, fontSize: 20, lineSpacing: 6) }
+
+    private func window(_ rows: [(ParagraphKind, String)], at start: UInt64 = 0, continuing: Bool = false) -> ReadingWindow {
+        var cursor = start
+        var chunks: [TextChunk] = []
+        var blocks: [ReadingParagraph] = []
+        for (kind, text) in rows {
+            let end = cursor + UInt64(text.utf8.count)
+            blocks.append(.init(startUtf8: cursor, endUtf8: end, kind: kind, continuation: continuing && cursor == start, indented: false))
+            chunks.append(.init(index: UInt32(chunks.count), startUtf8: cursor, endUtf8: end, text: text))
+            cursor = end
+        }
+        return .preview(chunks: chunks, paragraphs: blocks)
+    }
+
+    @MainActor private func pages(_ window: ReadingWindow, keeping old: [TextPage] = [], size: CGSize? = nil) -> [TextPage] {
+        let size = size ?? self.size
+        let input = ReadingTypography.prepare(window, settings: settings, ink: .black)
+        let pages = TextPage.paginate(input, size: size, insets: ReadingTypography.insets(settings, width: size.width), preserving: old)
+        XCTAssertEqual(pages.map { $0.text.string }.joined(), input.readingText.text)
+        XCTAssertEqual(pages.first?.start, window.start)
+        XCTAssertEqual(pages.last?.end, window.end)
+        for (a, b) in zip(pages, pages.dropFirst()) { XCTAssertEqual(a.end, b.start) }
+        for page in pages {
+            XCTAssertFalse(page.text.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            let view = page.makeTextView(frame: CGRect(origin: .zero, size: size))
+            let manager = view.layoutManager
+            let glyphs = manager.glyphRange(for: view.textContainer)
+            let visible = manager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+            XCTAssertEqual(visible, NSRange(location: 0, length: page.text.length))
+            XCTAssertLessThanOrEqual(manager.usedRect(for: view.textContainer).maxY, size.height - page.insets.top - page.insets.bottom + 1)
+        }
+        return pages
+    }
+
+    @MainActor func testConfirmedGroupsOmitBlankLinesWithoutLosingSourceOffsets() throws {
+        let source = window([
+            (.body, "序\n"), (.volume, "卷\n"), (.blank, "\n\n"), (.heading, "甲\n"), (.body, "🌙e\u{301}\n"),
+            (.volume, "乙卷\n"), (.body, "卷前序\n"), (.heading, "乙\n"), (.list, "• 条目\n"), (.heading, "尾"),
+        ])
+        let result = pages(source)
+        XCTAssertEqual(result.map(\.start), [0, 1, 5, 7, 9].map { source.chunks[$0].startUtf8 })
+        XCTAssertEqual(result[1].text.string, "卷\n甲\n🌙e\u{301}\n")
+        let chapter = source.chunks[3].startUtf8
+        XCTAssertEqual(ReadingNavigation().pageIndex(in: result, anchor: chapter), 1)
+        XCTAssertEqual(ReadingNavigation().pageIndex(in: result, anchor: result[1].start - 1), 0)
+        let text = result[1].text
+        func spacing(_ index: Int) throws -> CGFloat {
+            try XCTUnwrap(text.attribute(.paragraphStyle, at: index, effectiveRange: nil) as? NSParagraphStyle).paragraphSpacingBefore
+        }
+        XCTAssertEqual(try spacing(0), 0)
+        XCTAssertGreaterThan(try spacing(2), 0)
+        XCTAssertTrue(ReadingTypography.prepare(source, settings: settings, ink: .black, preview: true).chapterStarts.isEmpty)
+        var scroll = settings
+        scroll.mode = .scroll
+        XCTAssertTrue(ReadingTypography.prepare(source, settings: scroll, ink: .black).chapterStarts.isEmpty)
+    }
+
+    @MainActor func testReverseLoadAndLateVolumeMatchForwardLayout() {
+        let long = String(repeating: "行🌗 e\u{301}。", count: 130) + "\n"
+        let rows: [(ParagraphKind, String)] = [(.volume, "卷\n"), (.heading, "甲\n"), (.body, long), (.heading, "乙\n"), (.body, "末行\n")]
+        let full = window(rows)
+        let early = pages(window(Array(rows.prefix(3))))
+        let later = pages(window(Array(rows.suffix(2)), at: full.chunks[3].startUtf8))
+        let direct = pages(window(Array(rows.dropFirst()), at: full.chunks[1].startUtf8))
+        let forward = pages(full)
+        XCTAssertGreaterThan(forward.count, 5)
+        XCTAssertEqual(forward.last?.start, full.chunks[3].startUtf8)
+        for partial in [early, later, direct] {
+            let restored = pages(full, keeping: partial)
+            XCTAssertEqual(restored.map(\.start), forward.map(\.start))
+            XCTAssertEqual(restored.map(\.lineCount), forward.map(\.lineCount))
+        }
+        XCTAssertEqual(
+            pages(full, keeping: forward, size: CGSize(width: 390, height: 440)).map(\.start),
+            pages(full, size: CGSize(width: 390, height: 440)).map(\.start))
+    }
+
+    @MainActor func testCorrectingHeadingsWithIdenticalTextCannotLeaveStaleInteriorPages() {
+        let a = window([(.heading, "甲\n"), (.body, "一\n"), (.heading, "乙\n"), (.body, "二\n"), (.heading, "丙\n"), (.body, "三\n")])
+        let b = window([(.heading, "甲\n"), (.body, "一\n"), (.body, "乙\n"), (.body, "二\n"), (.heading, "丙\n"), (.body, "三\n")])
+        let c = ReadingWindow.preview(chunks: a.chunks)
+        let first = pages(a)
+        XCTAssertEqual(first.count, 3)
+        let corrected = pages(b, keeping: first)
+        XCTAssertEqual(corrected.map(\.start), [0, a.chunks[4].startUtf8])
+        let none = pages(c, keeping: corrected)
+        XCTAssertEqual(none.count, 1)
+        XCTAssertEqual(pages(a, keeping: none).map(\.start), first.map(\.start))
+    }
+
+    @MainActor func testChapterStartsOnceAfterAFullLeafOrOneSpareLine() throws {
+        let lines: [(ParagraphKind, String)] = Array(repeating: (.body, "行\n"), count: 40)
+        let capacity = try XCTUnwrap(pages(window(lines)).first).lineCount
+        XCTAssertGreaterThan(capacity, 1)
+        for n in [capacity - 1, capacity] {
+            let source = window(Array(lines.prefix(n)) + [(.heading, "新章\n"), (.body, "第一行\n")])
+            let leaves = pages(source)
+            XCTAssertEqual(leaves.map(\.start), [0, source.chunks[n].startUtf8])
+            XCTAssertEqual(leaves.first?.lineCount, n)
+            XCTAssertEqual(leaves.last?.lineCount, 2)
+        }
+    }
+
+    @MainActor func testPartialLongChapterExtendsAndRejoinsAtKnownHeading() {
+        let rows: [(ParagraphKind, String)] =
+            [(.heading, "甲\n")]
+            + (0..<38).map { (.body, "段\($0) " + String(repeating: "文", count: 21) + "\n") }
+            + [(.heading, "乙\n"), (.body, "尾\n")]
+        let full = window(rows)
+        let forward = pages(full)
+        let mid = pages(window(Array(rows[17...]), at: full.chunks[17].startUtf8))
+        let earlier = pages(window(Array(rows[6...]), at: full.chunks[6].startUtf8), keeping: mid)
+        XCTAssertTrue(earlier.map(\.start).suffix(mid.count - 1).elementsEqual(mid.dropFirst().map(\.start)))
+        let partial = pages(window(Array(rows.prefix(12))))
+        for old in [earlier, partial] {
+            let completed = pages(full, keeping: old)
+            XCTAssertEqual(completed.map(\.start), forward.map(\.start))
+            XCTAssertEqual(completed.last?.start, full.chunks[39].startUtf8)
+        }
+    }
+
+    @MainActor func testOversizedHeadingAndPartialParagraphCanMakeProgress() {
+        let title = String(repeating: "卷🌙", count: 88) + "\n"
+        let source = window([(.body, "开头\n"), (.heading, title), (.body, "内容\n"), (.heading, "章末\n")])
+        let result = pages(source)
+        XCTAssertGreaterThan(result.count, 4)
+        XCTAssertEqual(result[1].start, source.chunks[1].startUtf8)
+        XCTAssertEqual(result.last?.start, source.chunks[3].startUtf8)
+        let tail = window([(.heading, "标题中段\n"), (.body, "续文\n"), (.heading, "新章\n")], at: 120, continuing: true)
+        XCTAssertEqual(ReadingTypography.prepare(tail, settings: settings, ink: .black).chapterStarts, ["标题中段\n续文\n".utf16.count])
+        XCTAssertEqual(pages(tail).count, 2)
+    }
+}

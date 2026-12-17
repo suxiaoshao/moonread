@@ -199,13 +199,14 @@ final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
                 lineY: 500, textInset: 16, target: .zero, visible: .zero, keepVisible: false), 500)
         let chunks = readingChunks()
         let window = ReadingWindow.preview(chunks: Array(chunks.prefix(3)))
-        let pages = syntheticPages(window)
+        let leafSize = CGSize(width: 320, height: 600)
+        let pages = syntheticPages(window, size: leafSize)
         let savedPage = pages[1]
         let pageRestore = ReadingViewport(
             offset: savedPage.start, lineY: 0, size: .zero, settings: settings, typeSize: .large,
             pages: pages
         )
-        let again = syntheticPages(window, preserving: pageRestore.pages, keeping: pageRestore.offset)
+        let again = syntheticPages(window, size: leafSize, preserving: pageRestore.pages, keeping: pageRestore.offset)
         XCTAssertEqual(
             ReadingNavigation().pageIndex(in: again, anchor: pageRestore.offset), 1,
             "temporary distant navigation must restore the source page")
@@ -214,7 +215,6 @@ final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
         // Synthetic spans exercise the native adapter without a window or UI flow.
         let controller = ReadingController()
         controller.loadViewIfNeeded()
-        let leafSize = CGSize(width: 320, height: 600)
         controller.contentGeometry = ReadingContentGeometry(size: size)
         controller.readingSurface.bounds.size = size
         controller.renderedSize = size

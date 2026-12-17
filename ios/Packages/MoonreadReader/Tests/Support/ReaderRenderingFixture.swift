@@ -12,12 +12,12 @@ import XCTest
 
 class ReaderRenderingFixture: XCTestCase {
     @MainActor func syntheticPages(
-        _ window: ReadingWindow, preserving: [TextPage] = [], keeping: UInt64? = nil
+        _ window: ReadingWindow, size: CGSize = .zero, preserving: [TextPage] = [], keeping: UInt64? = nil
     ) -> [TextPage] {
         var settings = defaultReaderSettings()
         settings.indent = .original
         return TextPage.paginate(
-            ReadingTypography.prepare(window, settings: settings, ink: .black), size: .zero, preserving: preserving, keeping: keeping
+            ReadingTypography.prepare(window, settings: settings, ink: .black), size: size, preserving: preserving, keeping: keeping
         ) { projection, backward in
             let text = projection.text as NSString
             var ranges: [NSRange] = []

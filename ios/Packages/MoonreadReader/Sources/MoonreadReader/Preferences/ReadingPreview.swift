@@ -214,7 +214,7 @@ final class ReadingPreviewTextView: UITextView {
             rendering = true
             let anchor = pendingAnchor ?? projectionAnchor()
             textContainerInset = ReadingTypography.insets(settings, width: bounds.width)
-            let prepared = ReadingTypography.prepare(source.window, settings: settings, ink: paint.dynamic)
+            let prepared = ReadingTypography.prepare(source.window, settings: settings, ink: paint.dynamic, preview: true)
             textStorage.setAttributedString(prepared.attributedText)
             readingText = prepared.readingText
             accessibilityLabel = readingText.text
