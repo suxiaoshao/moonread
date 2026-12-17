@@ -17,16 +17,8 @@ public enum LayoutTokens {
 public enum MotionTokens {
     public static func controls(reduced: Bool) -> Animation { .easeOut(duration: reduced ? 0.10 : 0.18) }
     public static func panel(reduced: Bool) -> Animation { .easeInOut(duration: reduced ? 0.10 : 0.24) }
-    public static func accessoryResize(reduced: Bool) -> Animation {
-        reduced ? .linear(duration: 0.12) : .easeInOut(duration: 0.24)
-    }
-    public static func accessoryContent(reduced: Bool) -> AnyTransition {
-        // Fade through within the resizing sheet, without moving or scaling
-        // the controls. SwiftUI owns interruption and reversal of transitions.
-        .asymmetric(
-            insertion: .opacity.animation(reduced ? .linear(duration: 0.12) : .easeInOut(duration: 0.18).delay(0.06)),
-            removal: .opacity.animation(reduced ? .linear(duration: 0.12) : .easeInOut(duration: 0.10))
-        )
+    public static func accessoryFade(reduced: Bool) -> (fadeOut: TimeInterval, delay: TimeInterval, fadeIn: TimeInterval) {
+        reduced ? (0.12, 0, 0.12) : (0.10, 0.06, 0.18)
     }
     public static let color = Animation.easeInOut(duration: 0.18)
 }

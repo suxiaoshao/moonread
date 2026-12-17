@@ -792,6 +792,7 @@ public struct ReaderPage: View {
         let browsing = snapshot.compact == .browse || snapshot.showsBrowseHistory
         let compactChrome = snapshot.visit?.resume.destination.chrome == .visible || snapshot.controls
         let pairedSearch = snapshot.compact == .search && session.browseOrigin != nil
+        let face = ReaderToolSheet.CompactFace(content: snapshot.compact, hasSearchPreview: pairedSearch)
         let showsFooterTools =
             session.book != nil
             && (compactChrome || snapshot.compact == .automatic || (snapshot.compact == .listening && !showsPlayback))
@@ -824,32 +825,34 @@ public struct ReaderPage: View {
                 transition: listeningTransition, completeStart: { toolSession.completeListeningStart($0) })
             : nil
         return .init(
-            token: token, scope: scope, compact: snapshot.compact, coverLimit: toolSheetPresenter.coverLimit, mode: mode,
+            token: token, scope: scope, face: face, coverLimit: toolSheetPresenter.coverLimit, mode: mode,
             expanded: snapshot.expanded, showsTools: showsFooterTools, reduceMotion: reduceMotion,
             content: { keepsStartControls, withFooter in
                 let tight = snapshot.compact.usesHorizontalTools && toolSheetPresenter.usesTightLayout
+                // The footer supplies the common gap. Only standalone settings need extra space.
+                let extraSettingsGap =
+                    snapshot.compact == .settings && !tight && !toolSheetPresenter.usesCoverQuickTools
+                    ? LayoutTokens.content - LayoutTokens.compact : 0
                 let content = VStack(spacing: 0) {
-                    compactDockContent(snapshot, listeningTransition: listeningTransition, keepsStartControls: keepsStartControls)
+                    bottomDock(snapshot, listeningTransition: listeningTransition, keepsStartControls: keepsStartControls)
+                        .transaction { $0.animation = nil }
+                        .id(face)
                     if withFooter, session.incomplete {
                         importStatus.padding(.horizontal, 24).padding(.top, LayoutTokens.compact).padding(.bottom, 18)
                     }
                 }
                 .padding(.top, tight ? 12 : withFooter && !pairedSearch ? LayoutTokens.content : 14)
-                .padding(.bottom, withFooter ? 0 : pairedSearch ? 2 : 10)
+                .padding(.bottom, withFooter ? extraSettingsGap : pairedSearch ? 2 : 10)
                 .frame(maxWidth: .infinity)
                 .fixedSize(horizontal: false, vertical: true)
                 return AnyView(toolEnvironment(content))
             },
             footer: { withTools in
                 let tight = snapshot.compact.usesHorizontalTools && toolSheetPresenter.usesTightLayout
-                let gap: CGFloat = tight ? 3 : LayoutTokens.compact
+                let gap: CGFloat = tight ? 4 : LayoutTokens.compact
                 let footer = VStack(spacing: 0) {
                     if withTools, session.book != nil {
-                        if snapshot.compact.usesHorizontalTools {
-                            Divider().padding(.horizontal, LayoutTokens.page).padding(.top, gap)
-                        }
                         bottomControls(snapshot, tight: tight)
-                            .padding(.horizontal, snapshot.compact.usesHorizontalTools ? LayoutTokens.compact : 0)
                             .padding(.top, pairedSearch ? 0 : gap)
                             .padding(.bottom, gap)
                     }
@@ -1155,21 +1158,6 @@ public struct ReaderPage: View {
             }
             if snapshot.compact != .settings, tools.deletedIDs != nil { undoCapsule }
         }
-    }
-
-    private func compactDockContent(
-        _ snapshot: ReaderRenderSnapshot, listeningTransition: ReaderListeningPanelTransition?, keepsStartControls: Bool
-    ) -> some View {
-        let face = ReaderCompactFace(
-            content: snapshot.compact, hasSearchPreview: snapshot.compact == .search && session.browseOrigin != nil)
-        return ReaderCompactLayout(selection: face) {
-            bottomDock(snapshot, listeningTransition: listeningTransition, keepsStartControls: keepsStartControls)
-                .transaction { $0.animation = nil }
-                .layoutValue(key: ReaderCompactIdentity.self, value: face)
-                .id(face)
-                .transition(MotionTokens.accessoryContent(reduced: reduceMotion))
-        }
-        .animation(MotionTokens.accessoryResize(reduced: reduceMotion), value: face)
     }
 
     @ViewBuilder private func listeningPositionActions(_ snapshot: ReaderRenderSnapshot, transition: ReaderListeningPanelTransition?)
