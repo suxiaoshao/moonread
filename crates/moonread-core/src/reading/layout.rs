@@ -77,6 +77,12 @@ pub struct ReaderSettings {
     pub maximum_line_width: f64,
     #[serde(default = "default_show_reading_info")]
     pub show_reading_info: bool,
+    #[serde(default = "default_page_top_with_info")]
+    pub page_top_with_info: f64,
+    #[serde(default)]
+    pub page_top_without_info: f64,
+    #[serde(default = "default_page_bottom")]
+    pub page_bottom: f64,
     pub keep_awake: bool,
     /// None leaves the system brightness alone. Values are normalized 0...1.
     pub brightness: Option<f64>,
@@ -160,6 +166,14 @@ fn default_show_reading_info() -> bool {
     true
 }
 
+fn default_page_top_with_info() -> f64 {
+    16.0
+}
+
+fn default_page_bottom() -> f64 {
+    4.0
+}
+
 #[uniffi::export]
 pub fn default_reader_settings() -> ReaderSettings {
     let controls = reader_typography_controls();
@@ -176,6 +190,9 @@ pub fn default_reader_settings() -> ReaderSettings {
         horizontal_margin: 16.0,
         maximum_line_width: 680.0,
         show_reading_info: default_show_reading_info(),
+        page_top_with_info: default_page_top_with_info(),
+        page_top_without_info: 0.0,
+        page_bottom: default_page_bottom(),
         keep_awake: false,
         brightness: None,
         orientation: ReadingOrientation::System,
@@ -206,6 +223,13 @@ pub(crate) fn valid(settings: &ReaderSettings) -> bool {
     .iter()
     .all(|&(value, min, max)| value.is_finite() && (min..=max).contains(&value))
         && valid_auto_reading_speed(settings.auto_reading_speed)
+        && [
+            settings.page_top_with_info,
+            settings.page_top_without_info,
+            settings.page_bottom,
+        ]
+        .into_iter()
+        .all(|v| (0.0..=48.0).contains(&v) && v % 2.0 == 0.0)
         && settings
             .imported_font
             .as_ref()

@@ -73,11 +73,21 @@ fn released_reader_settings_keep_their_values() {
     assert_eq!(value.horizontal_margin, 20.0);
     assert_eq!(value.maximum_line_width, 720.0);
     assert!(value.show_reading_info);
+    assert_eq!(value.page_top_with_info, 16.0);
+    assert_eq!(value.page_top_without_info, 0.0);
+    assert_eq!(value.page_bottom, 4.0);
     assert!(default_reader_settings().show_reading_info);
     let mut hidden = value.clone();
     hidden.show_reading_info = false;
+    hidden.page_top_with_info = 0.0;
+    hidden.page_top_without_info = 48.0;
+    hidden.page_bottom = 12.0;
     let encoded = encode_reader_settings(hidden.clone()).unwrap();
     assert_eq!(decode_reader_settings(encoded).unwrap(), hidden);
+    for bad in [-2.0, 1.0, 50.0] {
+        hidden.page_bottom = bad;
+        assert!(decode_reader_settings(encode_reader_settings(hidden.clone()).unwrap()).is_err());
+    }
     assert!(value.keep_awake);
     assert_eq!(value.brightness, Some(0.4));
     assert_eq!(value.orientation, ReadingOrientation::Portrait);
