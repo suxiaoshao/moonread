@@ -151,6 +151,32 @@ final class ReadingFoldLayoutTests: XCTestCase {
 }
 
 final class ReadingTopCornerTests: XCTestCase {
+    @MainActor func testWindowResolvesOnlyMissingPageMargins() {
+        for top in [false, true] {
+            for bottom in [false, true] {
+                let defaults = ReadingPageMargins(topReserved: top, bottomReserved: bottom)
+                var settings = defaultReaderSettings()
+                settings.mode = .pages
+                func margins() -> UIEdgeInsets { ReadingTypography.insets(settings, width: 390, defaults: defaults) }
+                XCTAssertEqual(margins(), UIEdgeInsets(top: 12, left: 16, bottom: bottom ? 0 : 12, right: 16))
+                settings.showReadingInfo = false
+                XCTAssertEqual(margins().top, top ? 0 : 12)
+                settings.pageTopWithoutInfo = 0
+                XCTAssertEqual(margins().top, 0)
+                XCTAssertEqual(margins().bottom, bottom ? 0 : 12)
+                settings.pageBottom = 4
+                settings.pageTopWithInfo = 16
+                settings.showReadingInfo = true
+                XCTAssertEqual(margins().top, 16)
+                XCTAssertEqual(margins().bottom, 4)
+                settings.mode = .scroll
+                settings.pageTopWithInfo = 0
+                settings.pageBottom = 0
+                XCTAssertEqual(margins().top, 16)
+                XCTAssertEqual(margins().bottom, 4)
+            }
+        }
+    }
     @MainActor func testReadingInfoLayoutAndSafeAreaFade() throws {
         for mode in [ReadingMode.scroll, .pages] {
             var shown = defaultReaderSettings()
@@ -160,8 +186,8 @@ final class ReadingTopCornerTests: XCTestCase {
             hidden.showReadingInfo = false
             XCTAssertFalse(shown.hasSameLayout(as: hidden))
             var expected = ReadingTypography.insets(shown, width: 390)
-            XCTAssertEqual(expected.top, 16)
-            expected.top = 0
+            XCTAssertEqual(expected.top, mode == .pages ? 12 : 16)
+            expected.top = mode == .pages ? 12 : 0
             XCTAssertEqual(ReadingTypography.insets(hidden, width: 390), expected)
         }
         XCTAssertNil(ReadingScrollFade.aboveText(safeTop: 0))

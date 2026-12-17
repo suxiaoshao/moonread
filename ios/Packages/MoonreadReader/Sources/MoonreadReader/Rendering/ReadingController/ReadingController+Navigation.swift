@@ -5,7 +5,7 @@ import UIKit
 
 extension ReadingController {
     var textInsets: UIEdgeInsets {
-        var insets = ReadingTypography.insets(settings ?? defaultReaderSettings(), width: pageSize.width)
+        var insets = ReadingTypography.insets(settings ?? defaultReaderSettings(), width: pageSize.width, defaults: pageDefaults)
         if let scrollFade { insets.top = max(insets.top, scrollFade.firstLineInset) }
         return insets
     }

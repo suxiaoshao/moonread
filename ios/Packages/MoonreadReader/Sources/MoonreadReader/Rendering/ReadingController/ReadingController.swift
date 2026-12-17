@@ -79,6 +79,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
     private(set) var scrollFade: ReadingScrollFade?
     let bottomFade = CAGradientLayer()
     var stableInsets = UIEdgeInsets.zero
+    private(set) var pageDefaults = ReadingPageMargins(topReserved: false, bottomReserved: false)
     private var insetSize = CGSize.zero
     /// Only an inline first-use guide reserves space. Sheets still keep the full reader viewport.
     var guideHeight: CGFloat = 0 {
@@ -459,13 +460,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         var barOnLeft: Bool?
         if #available(iOS 27.1, *) {
             let traits = window.traitCollection
-            // The inner screen in Split View also uses compact horizontal traits.
-            // The display stays larger than the scene, unlike the cover screen.
-            let split =
-                window.windowScene.map { scene in
-                    ReadingContainerRegions.isSplitPhone(window: viewport.size, display: scene.screen.bounds.size)
-                } == true && traits.verticalBarEdge != .unspecified
-            expandedPhone = traits.userInterfaceIdiom == .phone && traits.verticalSizeClass == .regular && (contentGeometry != nil || split)
+            expandedPhone = ReadingContainerRegions.isExpandedPhone(window, wide: contentGeometry != nil)
             if expandedPhone && traits.verticalBarEdge != .unspecified {
                 barOnLeft = (traits.verticalBarEdge == .leading) == (view.effectiveUserInterfaceLayoutDirection == .leftToRight)
             }
@@ -490,10 +485,23 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         // for this window size even after controlsVisible becomes false.
         if isPad && !windowedPad {
             stableInsets.top = min(stableInsets.top, insets.top)
+        } else if settings?.mode == .pages && !expandedPhone && !windowedPad {
+            // A transient status row must not move a settled page. Accept a
+            // late positive safe inset, but keep the smaller protected extent
+            // if the island expands. Never infer a cutout from device size.
+            if !controlsVisible {
+                if insets.bottom == 0 && stableInsets.bottom == 0 {
+                    stableInsets.top = min(stableInsets.top, insets.top)
+                } else if insets.top > 0 {
+                    stableInsets.top = stableInsets.top > 0 ? min(stableInsets.top, insets.top) : insets.top
+                }
+            }
         } else if !expandedPhone && (contentGeometry == nil || !controlsVisible) {
             stableInsets.top = max(stableInsets.top, insets.top)
         }
-        stableInsets.bottom = max(stableInsets.bottom, insets.bottom)
+        if settings?.mode != .pages || expandedPhone || windowedPad || !controlsVisible {
+            stableInsets.bottom = max(stableInsets.bottom, insets.bottom)
+        }
         // Entering the horizontal reader from a vertical navigation bar can
         // release a side inset without resizing the scene. Do not latch it.
         let hasVerticalBarEdge: Bool
@@ -523,11 +531,12 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             // In a floating scene the traffic lights can sit below the
             // status row even while UIKit reports a zero top safe inset.
             stableInsets.top = max(stableInsets.top, LayoutTokens.hit + compactHeaderHeight)
-        } else if viewport.height > viewport.width {
-            stableInsets.top = max(stableInsets.top, LayoutTokens.page)
         }
         contentInsets = stableInsets
-        if settings?.mode == .scroll { contentInsets.bottom = 0 }
+        if settings?.mode == .scroll {
+            if viewport.height > viewport.width { contentInsets.top = max(contentInsets.top, LayoutTokens.page) }
+            contentInsets.bottom = 0
+        }
         if guideHeight > 0 { contentInsets.bottom = max(contentInsets.bottom, guideHeight + insets.bottom) }
 
         if contentGeometry != nil || expandedPhone { hadWideLayout = true }
@@ -557,9 +566,13 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             surface.size.height += fade.height
             nextFade = fade
         }
+        // On a corner display the top clearance may come entirely from the
+        // local camera layout, with only a lateral inset on the window.
+        let defaults = ReadingPageMargins(topReserved: stableInsets.top > 0 || header != nil, bottomReserved: stableInsets.bottom > 0)
         let minimumHeight =
             settings.map { settings in
-                let margins = settings.mode == .pages ? settings.pageTop + settings.pageBottom : 20
+                let insets = ReadingTypography.insets(settings, width: surface.width, defaults: defaults)
+                let margins = settings.mode == .pages ? insets.top + insets.bottom : 20
                 return ReadingTypography.font(settings, heading: settings.mode == .pages && hasHeading).lineHeight + margins
             } ?? 0
         if contentGeometry != nil {
@@ -629,7 +642,8 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
                 return
             }
         }
-        let geometryChanged = renderedSize != nextSurface.size || leafFrames != nextFrames
+        let marginsChanged = settings?.mode == .pages && pageDefaults != defaults
+        let geometryChanged = renderedSize != nextSurface.size || leafFrames != nextFrames || marginsChanged
         // A system rotation can interrupt UIKit's curl before its completion
         // callback. Rebuild at the last committed location in that case.
         let savedViewport = pageTransitioning && geometryChanged ? nil : captureViewport()
@@ -645,7 +659,8 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
                 $0.contains(CGPoint(x: nextSurface.midX, y: nextSurface.midY))
             } ?? view.bounds
         (view as? ReadingPaperView)?.drawingBounds = paperCanvas
-        let pageLayoutChanged = leafFrames != nextFrames
+        let pageLayoutChanged = leafFrames != nextFrames || marginsChanged
+        pageDefaults = defaults
         if pageTransitioning && pendingNavigation == nil && needsRebuild && !geometryChanged {
             return
         }

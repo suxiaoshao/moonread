@@ -7475,9 +7475,9 @@ public struct ReaderSettings: Equatable, Hashable {
     public var horizontalMargin: Double
     public var maximumLineWidth: Double
     public var showReadingInfo: Bool
-    public var pageTopWithInfo: Double
-    public var pageTopWithoutInfo: Double
-    public var pageBottom: Double
+    public var pageTopWithInfo: Double?
+    public var pageTopWithoutInfo: Double?
+    public var pageBottom: Double?
     public var keepAwake: Bool
     /**
      * None leaves the system brightness alone. Values are normalized 0...1.
@@ -7487,7 +7487,7 @@ public struct ReaderSettings: Equatable, Hashable {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(mode: ReadingMode, pageTurnEffect: PageTurnEffect, fontSize: Double, lineSpacing: Double, autoReadingSpeed: Double, font: ReaderFont, importedFont: ImportedReaderFont?, paragraphSpacing: Double, indent: ReadingIndent, horizontalMargin: Double, maximumLineWidth: Double, showReadingInfo: Bool, pageTopWithInfo: Double, pageTopWithoutInfo: Double, pageBottom: Double, keepAwake: Bool, 
+    public init(mode: ReadingMode, pageTurnEffect: PageTurnEffect, fontSize: Double, lineSpacing: Double, autoReadingSpeed: Double, font: ReaderFont, importedFont: ImportedReaderFont?, paragraphSpacing: Double, indent: ReadingIndent, horizontalMargin: Double, maximumLineWidth: Double, showReadingInfo: Bool, pageTopWithInfo: Double?, pageTopWithoutInfo: Double?, pageBottom: Double?, keepAwake: Bool, 
         /**
          * None leaves the system brightness alone. Values are normalized 0...1.
          */brightness: Double?, orientation: ReadingOrientation) {
@@ -7539,9 +7539,9 @@ public struct FfiConverterTypeReaderSettings: FfiConverterRustBuffer {
                 horizontalMargin: FfiConverterDouble.read(from: &buf), 
                 maximumLineWidth: FfiConverterDouble.read(from: &buf), 
                 showReadingInfo: FfiConverterBool.read(from: &buf), 
-                pageTopWithInfo: FfiConverterDouble.read(from: &buf), 
-                pageTopWithoutInfo: FfiConverterDouble.read(from: &buf), 
-                pageBottom: FfiConverterDouble.read(from: &buf), 
+                pageTopWithInfo: FfiConverterOptionDouble.read(from: &buf), 
+                pageTopWithoutInfo: FfiConverterOptionDouble.read(from: &buf), 
+                pageBottom: FfiConverterOptionDouble.read(from: &buf), 
                 keepAwake: FfiConverterBool.read(from: &buf), 
                 brightness: FfiConverterOptionDouble.read(from: &buf), 
                 orientation: FfiConverterTypeReadingOrientation.read(from: &buf)
@@ -7561,9 +7561,9 @@ public struct FfiConverterTypeReaderSettings: FfiConverterRustBuffer {
         FfiConverterDouble.write(value.horizontalMargin, into: &buf)
         FfiConverterDouble.write(value.maximumLineWidth, into: &buf)
         FfiConverterBool.write(value.showReadingInfo, into: &buf)
-        FfiConverterDouble.write(value.pageTopWithInfo, into: &buf)
-        FfiConverterDouble.write(value.pageTopWithoutInfo, into: &buf)
-        FfiConverterDouble.write(value.pageBottom, into: &buf)
+        FfiConverterOptionDouble.write(value.pageTopWithInfo, into: &buf)
+        FfiConverterOptionDouble.write(value.pageTopWithoutInfo, into: &buf)
+        FfiConverterOptionDouble.write(value.pageBottom, into: &buf)
         FfiConverterBool.write(value.keepAwake, into: &buf)
         FfiConverterOptionDouble.write(value.brightness, into: &buf)
         FfiConverterTypeReadingOrientation.write(value.orientation, into: &buf)

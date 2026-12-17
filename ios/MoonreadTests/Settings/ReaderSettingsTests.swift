@@ -12,6 +12,34 @@ import XCTest
 @testable import MoonreadReader
 
 final class ReaderSettingsReaderIntegrationTests: ReaderIntegrationFixture {
+    func testReaderCacheKeepsMissingMarginsAcrossUnrelatedEditsAndPreservesExplicitOldValues() throws {
+        let suite = "MarginUpgrade.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let key = "Moonread.readerSettings"
+        // v1.13 fields, before the information row and page margins were introduced.
+        let old =
+            #"{"mode":"Pages","page_turn_effect":"Slide","font_size":24,"line_spacing":10,"auto_reading_speed":10,"font":"System","imported_font":null,"paragraph_spacing":9,"indent":"Original","horizontal_margin":20,"maximum_line_width":720,"keep_awake":true,"brightness":0.4,"orientation":"Portrait"}"#
+        defaults.set(old, forKey: key)
+        let cache = ReaderSettingsCache(defaults: defaults)
+        var settings = try cache.get()
+        XCTAssertTrue(settings.showReadingInfo)
+        XCTAssertEqual(settings.horizontalMargin, 20)
+        settings.fontSize = 26
+        try cache.persist(settings)
+        let upgraded = try ReaderSettingsCache(defaults: defaults).get()
+        XCTAssertEqual(upgraded.fontSize, 26)
+        XCTAssertNil(upgraded.pageTopWithInfo)
+        XCTAssertNil(upgraded.pageTopWithoutInfo)
+        XCTAssertNil(upgraded.pageBottom)
+        for (top, bottom) in [(16.0, 4.0), (0, 0)] {
+            settings.pageTopWithInfo = top
+            settings.pageTopWithoutInfo = 0
+            settings.pageBottom = bottom
+            try cache.persist(settings)
+            XCTAssertEqual(try ReaderSettingsCache(defaults: defaults).get(), settings)
+        }
+    }
     // S343: 书内和设置页共用当前偏好；交错与连续编辑保留最后一次，持久化仍经过 Rust 校验。
     @MainActor func testSettingsMemoryCopyTracksValidatedPersistence() async throws {
         let (root, service, _, _, _, _, suite) = try singleBookFixture()

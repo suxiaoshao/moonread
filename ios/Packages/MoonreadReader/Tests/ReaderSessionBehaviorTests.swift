@@ -283,6 +283,51 @@ final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
         XCTAssertTrue(moves.isEmpty)
     }
 
+    @MainActor func testUnobstructedPageHasNoArtificialMinimumAndToolsKeepTheViewport() throws {
+        final class TestWindow: UIWindow {
+            var simulated = UIEdgeInsets.zero
+            override var safeAreaInsets: UIEdgeInsets { simulated }
+        }
+        let host = TestWindow(frame: CGRect(x: 0, y: 0, width: 375, height: 667))
+        let reader = ReadingController()
+        host.addSubview(reader.view)
+        reader.view.frame = host.bounds
+        let source = ReadingWindow.preview(chunks: readingChunks())
+        var settings = defaultReaderSettings()
+        settings.mode = .pages
+        settings.showReadingInfo = false
+        func layout(tools: Bool = false) {
+            reader.configure(
+                window: source, settings: settings, anchor: 0, dark: false, typeSize: .large, compactHeaderHeight: 22,
+                controlsVisible: tools, toggleControls: {}, readingBegan: {}, changed: { _, _ in XCTFail("Layout changed saved progress") })
+            reader.viewDidLayoutSubviews()
+        }
+        layout()
+        XCTAssertEqual(reader.readingSurface.frame, host.bounds)
+        XCTAssertEqual(reader.textInsets.top, 12)
+        XCTAssertEqual(reader.textInsets.bottom, 12)
+        settings.pageTopWithoutInfo = 0
+        settings.pageBottom = 0
+        layout()
+        XCTAssertEqual(reader.textInsets.top, 0)
+        XCTAssertEqual(reader.textInsets.bottom, 0)
+        let starts = reader.pages.map(\.start)
+        host.simulated.top = 20
+        host.simulated.bottom = 34
+        layout(tools: true)
+        XCTAssertEqual(reader.readingSurface.frame, host.bounds)
+        XCTAssertEqual(reader.pages.map(\.start), starts)
+        host.simulated.bottom = 0
+        layout()
+        XCTAssertEqual(reader.readingSurface.frame, host.bounds)
+        host.simulated.top = 0
+        settings.showReadingInfo = true
+        settings.pageTopWithInfo = 0
+        layout()
+        XCTAssertEqual(reader.readingSurface.frame.minY, 22)
+        XCTAssertEqual(reader.textInsets.top, 0)
+    }
+
     @MainActor func testCustomMarginsKeepReadingAnchorAcrossNarrowAndWideWindows() throws {
         let controller = ReadingController()
         let host = UIWindow(frame: CGRect(x: 0, y: 0, width: 386, height: 570))

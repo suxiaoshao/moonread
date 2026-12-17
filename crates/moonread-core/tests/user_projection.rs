@@ -73,19 +73,32 @@ fn released_reader_settings_keep_their_values() {
     assert_eq!(value.horizontal_margin, 20.0);
     assert_eq!(value.maximum_line_width, 720.0);
     assert!(value.show_reading_info);
-    assert_eq!(value.page_top_with_info, 16.0);
-    assert_eq!(value.page_top_without_info, 0.0);
-    assert_eq!(value.page_bottom, 4.0);
+    assert_eq!(value.page_top_with_info, None);
+    assert_eq!(value.page_top_without_info, None);
+    assert_eq!(value.page_bottom, None);
     assert!(default_reader_settings().show_reading_info);
+    let mut legacy = serde_json::to_value(&value).unwrap();
+    assert!(legacy.get("page_bottom").is_none());
+    legacy["page_top_with_info"] = 16.0.into();
+    legacy["page_top_without_info"] = 0.0.into();
+    legacy["page_bottom"] = 4.0.into();
+    let explicit = decode_reader_settings(legacy.to_string()).unwrap();
+    assert_eq!(explicit.page_top_with_info, Some(16.0));
+    assert_eq!(explicit.page_top_without_info, Some(0.0));
+    assert_eq!(explicit.page_bottom, Some(4.0));
+    let mut sparse = value.clone();
+    sparse.page_top_without_info = Some(0.0);
+    let encoded = encode_reader_settings(sparse.clone()).unwrap();
+    assert_eq!(decode_reader_settings(encoded).unwrap(), sparse);
     let mut hidden = value.clone();
     hidden.show_reading_info = false;
-    hidden.page_top_with_info = 0.0;
-    hidden.page_top_without_info = 48.0;
-    hidden.page_bottom = 12.0;
+    hidden.page_top_with_info = Some(0.0);
+    hidden.page_top_without_info = Some(48.0);
+    hidden.page_bottom = Some(12.0);
     let encoded = encode_reader_settings(hidden.clone()).unwrap();
     assert_eq!(decode_reader_settings(encoded).unwrap(), hidden);
-    for bad in [-2.0, 1.0, 50.0] {
-        hidden.page_bottom = bad;
+    for bad in [-2.0, 1.0, 50.0, f64::NAN] {
+        hidden.page_bottom = Some(bad);
         assert!(decode_reader_settings(encode_reader_settings(hidden.clone()).unwrap()).is_err());
     }
     assert!(value.keep_awake);

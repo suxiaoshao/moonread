@@ -77,16 +77,36 @@ pub struct ReaderSettings {
     pub maximum_line_width: f64,
     #[serde(default = "default_show_reading_info")]
     pub show_reading_info: bool,
-    #[serde(default = "default_page_top_with_info")]
-    pub page_top_with_info: f64,
-    #[serde(default)]
-    pub page_top_without_info: f64,
-    #[serde(default = "default_page_bottom")]
-    pub page_bottom: f64,
+    // Absence follows the current reading window. Never serialize a resolved default.
+    #[serde(
+        default,
+        deserialize_with = "explicit_margin",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub page_top_with_info: Option<f64>,
+    #[serde(
+        default,
+        deserialize_with = "explicit_margin",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub page_top_without_info: Option<f64>,
+    #[serde(
+        default,
+        deserialize_with = "explicit_margin",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub page_bottom: Option<f64>,
     pub keep_awake: bool,
     /// None leaves the system brightness alone. Values are normalized 0...1.
     pub brightness: Option<f64>,
     pub orientation: ReadingOrientation,
+}
+
+// Only a missing key inherits the window default. A present key must still be numeric.
+fn explicit_margin<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> std::result::Result<Option<f64>, D::Error> {
+    f64::deserialize(d).map(Some)
 }
 
 /// Shared control metadata; native and web renderers still own font metrics.
@@ -166,14 +186,6 @@ fn default_show_reading_info() -> bool {
     true
 }
 
-fn default_page_top_with_info() -> f64 {
-    16.0
-}
-
-fn default_page_bottom() -> f64 {
-    4.0
-}
-
 #[uniffi::export]
 pub fn default_reader_settings() -> ReaderSettings {
     let controls = reader_typography_controls();
@@ -190,9 +202,9 @@ pub fn default_reader_settings() -> ReaderSettings {
         horizontal_margin: 16.0,
         maximum_line_width: 680.0,
         show_reading_info: default_show_reading_info(),
-        page_top_with_info: default_page_top_with_info(),
-        page_top_without_info: 0.0,
-        page_bottom: default_page_bottom(),
+        page_top_with_info: None,
+        page_top_without_info: None,
+        page_bottom: None,
         keep_awake: false,
         brightness: None,
         orientation: ReadingOrientation::System,
@@ -229,6 +241,7 @@ pub(crate) fn valid(settings: &ReaderSettings) -> bool {
             settings.page_bottom,
         ]
         .into_iter()
+        .flatten()
         .all(|v| (0.0..=48.0).contains(&v) && v % 2.0 == 0.0)
         && settings
             .imported_font

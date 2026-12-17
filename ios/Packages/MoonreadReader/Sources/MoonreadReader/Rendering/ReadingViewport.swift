@@ -5,6 +5,7 @@ import UIKit
 
 @MainActor
 enum ReadingTextMetrics {
+    static let compactHeaderHeight: CGFloat = 22
     // Pages stop above the home indicator; scrolling text extends behind its fade.
     static let insets = UIEdgeInsets(top: 16, left: 16, bottom: 4, right: 16)
 
@@ -196,6 +197,17 @@ struct ReadingScrollFade: Equatable {
 /// One local rectangle policy for both capacity prediction and native text.
 /// UIKit's reserved-region frame already contains its interactive margins.
 enum ReadingContainerRegions {
+    @available(iOS 27.1, *)
+    @MainActor static func isExpandedPhone(_ window: UIWindow, wide: Bool) -> Bool {
+        let traits = window.traitCollection
+        // Split View can be compact on the inner display. The display is
+        // still larger than the scene, unlike the cover screen.
+        let split =
+            window.windowScene.map { isSplitPhone(window: window.bounds.size, display: $0.screen.bounds.size) } == true
+            && traits.verticalBarEdge != .unspecified
+        return traits.userInterfaceIdiom == .phone && traits.verticalSizeClass == .regular && (wide || split)
+    }
+
     static func isSplitPhone(window: CGSize, display: CGSize) -> Bool {
         max(window.width, window.height) < max(display.width, display.height)
             || min(window.width, window.height) < min(display.width, display.height)

@@ -5,6 +5,7 @@ import MoonreadReader
 import SwiftUI
 
 struct ReaderSettingsView: View {
+    @State private var pageDefaults = ReadingPageMargins(topReserved: false, bottomReserved: false)
     @Environment(\.launchEnvironment) private var launchEnvironment
     @Binding var settings: ReaderSettings
     let preview: ReadingPreviewSource
@@ -97,6 +98,7 @@ struct ReaderSettingsView: View {
                 ReadingSettingsControls(
                     settings: $settings, tab: $tab, editedAppearance: $editing.editedAppearance, encoding: encoding,
                     isRestartingEncoding: isRestartingEncoding, changeEncoding: changeEncoding,
+                    pageDefaults: pageDefaults,
                     bottomContentInset: bottomContentInset,
                     editPalette: { value in
                         if compact && !wide && previewPresented { previewDetent = .large }
@@ -114,6 +116,7 @@ struct ReaderSettingsView: View {
                         .padding(LayoutTokens.content)
                 }
             }
+            .background { ReadingMarginWindow(defaults: $pageDefaults) }
             .safeAreaInset(edge: .bottom) {
                 if !wide && !compact {
                     VStack(spacing: 0) {
@@ -265,7 +268,12 @@ struct ReaderSettingsView: View {
         }
     }
     private var readingPreview: some View {
-        ReadingPreviewPane(source: preview, settings: settings, surface: previewTheme, position: previewPosition)
+        var previewSettings = settings
+        let margins = pageDefaults.resolving(settings)
+        previewSettings.pageTopWithInfo = margins.withInfo
+        previewSettings.pageTopWithoutInfo = margins.withoutInfo
+        previewSettings.pageBottom = margins.bottom
+        return ReadingPreviewPane(source: preview, settings: previewSettings, surface: previewTheme, position: previewPosition)
             .onDisappear { previewPosition.capture() }
     }
     private func paletteEditor(_ value: PaletteDraft) -> some View {
@@ -298,3 +306,29 @@ struct ReaderSettingsView: View {
         }
     }
 #endif
+
+/// The navigation form and its preview sheet have different local safe areas.
+private struct ReadingMarginWindow: UIViewRepresentable {
+    @Binding var defaults: ReadingPageMargins
+    final class Probe: UIView {
+        var publish: ((ReadingPageMargins) -> Void)?
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard let window else { return }
+            let next = ReadingPageMargins(window: window)
+            Task { @MainActor [weak self] in self?.publish?(next) }
+        }
+        override func safeAreaInsetsDidChange() {
+            super.safeAreaInsetsDidChange()
+            setNeedsLayout()
+        }
+    }
+    func makeUIView(context: Context) -> Probe {
+        let view = Probe()
+        view.isUserInteractionEnabled = false
+        return view
+    }
+    func updateUIView(_ view: Probe, context: Context) {
+        view.publish = { if defaults != $0 { defaults = $0 } }
+    }
+}

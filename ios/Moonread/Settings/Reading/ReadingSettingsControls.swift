@@ -11,6 +11,7 @@ struct ReadingSettingsControls: View {
     let encoding: String?
     let isRestartingEncoding: Bool
     let changeEncoding: ((String?) -> Void)?
+    let pageDefaults: ReadingPageMargins
     var bottomContentInset: CGFloat = 0
     let editPalette: (PaletteDraft) -> Void
     @Environment(ThemeStore.self) private var themes
@@ -119,11 +120,11 @@ struct ReadingSettingsControls: View {
             }.listRowBackground(Color(uiColor: theme.surface))
             if settings.mode == .pages {
                 Section("分页边距") {
-                    pageMargin("上边距（有顶部信息）", \.pageTopWithInfo, id: "pageTopWithInfo")
+                    pageMargin("上边距（有顶部信息）", \.pageTopWithInfo, pageDefaults.withInfo, id: "pageTopWithInfo")
                         .disabled(!settings.showReadingInfo)
-                    pageMargin("上边距（无顶部信息）", \.pageTopWithoutInfo, id: "pageTopWithoutInfo")
+                    pageMargin("上边距（无顶部信息）", \.pageTopWithoutInfo, pageDefaults.withoutInfo, id: "pageTopWithoutInfo")
                         .disabled(settings.showReadingInfo)
-                    pageMargin("下边距", \.pageBottom, id: "pageBottom")
+                    pageMargin("下边距", \.pageBottom, pageDefaults.bottom, id: "pageBottom")
                 }.listRowBackground(Color(uiColor: theme.surface))
             }
         }
@@ -131,8 +132,12 @@ struct ReadingSettingsControls: View {
         .contentMargins(.bottom, bottomContentInset, for: .scrollContent)
         .themedPage().accessibilityIdentifier("readerTypographyControls")
     }
-    private func pageMargin(_ title: LocalizedStringKey, _ key: WritableKeyPath<ReaderSettings, Double>, id: String) -> some View {
-        numberRow(title, value: binding(key), range: 0...48, step: 2, id: id, points: true)
+    private func pageMargin(_ title: LocalizedStringKey, _ key: WritableKeyPath<ReaderSettings, Double?>, _ fallback: Double, id: String)
+        -> some View
+    {
+        let item = binding(key)
+        let value = Binding(get: { item.wrappedValue ?? fallback }, set: { item.wrappedValue = $0 })
+        return numberRow(title, value: value, range: 0...48, step: 2, id: id, points: true)
     }
     private func numberRow(
         _ title: LocalizedStringKey, value: Binding<Double>, range: ClosedRange<Double>, step: Double, id: String, points: Bool = false

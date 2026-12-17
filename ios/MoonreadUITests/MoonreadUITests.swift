@@ -198,6 +198,11 @@ import XCTest
         right.tap()
         waitUntil { self.anchor() > initial && self.anchor() != UInt64.max }
         let position = anchor()
+        // Compare the form with the unobstructed reader, before presenting any sheet.
+        let page = body().frame
+        let window = app.windows.firstMatch.frame
+        let initialHidden = page.minY - window.minY > 22 ? 0 : 12
+        let initialBottom = window.maxY > page.maxY ? 0 : 12
         let shown = element("pageTopWithInfo")
         let hidden = element("pageTopWithoutInfo")
         let bottom = element("pageBottom")
@@ -229,7 +234,8 @@ import XCTest
         openMargins()
         XCTAssertTrue(ready(shown).isEnabled)
         XCTAssertFalse(ready(hidden).isEnabled)
-        expectMargins(["16", "0", "4"])
+        expectMargins(["12", String(initialHidden), String(initialBottom)])
+        let edited = ["14", String(initialHidden + 2), String(initialBottom + 2)]
         snapshot("d-margins")
         increment(shown)
         toggle.coordinate(withNormalizedOffset: .init(dx: 0.92, dy: 0.5)).tap()
@@ -237,10 +243,12 @@ import XCTest
         increment(hidden)
         increment(bottom)
         assertAboveReadingPreview(bottom)
-        expectMargins(["18", "2", "6"])
+        expectMargins(edited)
         snapshot("d-margins-off")
         let navigation = ready(app.navigationBars["阅读设置"])
-        ready(navigation.buttons.firstMatch).tap()
+        // The system back button can live in a vertical toolbar outside the title bar.
+        let back = app.buttons["BackButton"].firstMatch
+        ready(back).tap()
         XCTAssertTrue(navigation.waitForNonExistence(timeout: 5))
         if settings.exists { center.tap() }
         XCTAssertTrue(settings.waitForNonExistence(timeout: 5))
@@ -252,7 +260,7 @@ import XCTest
         let final = anchor()
         snapshot("d-turned-page")
         center.tap()
-        ready(app.navigationBars.buttons.firstMatch).tap()
+        ready(back).tap()
         ready(file(sample))
         app.terminate()
         app.launch()
@@ -263,7 +271,7 @@ import XCTest
         openMargins()
         XCTAssertFalse(shown.isEnabled)
         XCTAssertTrue(hidden.isEnabled)
-        expectMargins(["18", "2", "6"])
+        expectMargins(edited)
         snapshot("d-margins-reopened")
     }
 
