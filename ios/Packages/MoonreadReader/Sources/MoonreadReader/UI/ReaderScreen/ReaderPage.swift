@@ -832,17 +832,17 @@ public struct ReaderPage: View {
                 active: showsPlayback, standalone: showsPlayback && !showsFooterTools,
                 transition: listeningTransition, completeStart: { toolSession.completeListeningStart($0) })
             : nil
-        let standardSettings =
-            snapshot.compact == .settings && !toolSheetPresenter.usesTightLayout && !toolSheetPresenter.usesCoverQuickTools
+        let standardTools =
+            snapshot.compact.usesHorizontalTools && !toolSheetPresenter.usesTightLayout && !toolSheetPresenter.usesCoverQuickTools
         return .init(
             token: token, scope: scope, face: face, coverLimit: toolSheetPresenter.coverLimit, mode: mode,
-            showsGrabber: !(mode == .compact && standardSettings),
+            showsGrabber: !(mode == .compact && standardTools),
             expanded: snapshot.expanded, showsTools: showsFooterTools, reduceMotion: reduceMotion,
             content: { keepsStartControls, withFooter in
                 let tight = snapshot.compact.usesHorizontalTools && toolSheetPresenter.usesTightLayout
                 // The footer supplies the common gap. Only standalone settings need extra space.
                 let extraSettingsGap =
-                    standardSettings
+                    standardTools && snapshot.compact == .settings
                     ? LayoutTokens.content - LayoutTokens.compact : 0
                 let content = VStack(spacing: 0) {
                     bottomDock(snapshot, listeningTransition: listeningTransition, keepsStartControls: keepsStartControls)

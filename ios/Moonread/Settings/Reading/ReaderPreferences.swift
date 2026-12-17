@@ -188,38 +188,47 @@ struct ReaderSettingsView: View {
                 }
             ) {
                 VStack(spacing: 0) {
-                    Button {
-                        if verticalSizeClass == .compact {
-                            previewPresented = false
-                        } else {
-                            withAnimation(MotionTokens.panel(reduced: reduceMotion)) {
-                                previewDetent = previewCollapsed ? .medium : (previewDetent == .medium ? .large : collapsedDetent)
+                    if verticalSizeClass == .compact || previewDetent != .large {
+                        Button {
+                            if verticalSizeClass == .compact {
+                                previewPresented = false
+                            } else {
+                                withAnimation(MotionTokens.panel(reduced: reduceMotion)) {
+                                    previewDetent = previewCollapsed ? .medium : .large
+                                }
                             }
+                        } label: {
+                            HStack {
+                                Text("阅读预览 · \(Int(settings.fontSize))").font(.caption.weight(.medium))
+                                Spacer()
+                                Text(previewExpanded ? "收起" : "展开").font(.caption)
+                                Image(systemName: previewExpanded ? "chevron.down" : "chevron.up")
+                            }
+                            .frame(minHeight: LayoutTokens.hit).contentShape(.rect)
                         }
-                    } label: {
-                        HStack {
-                            Text("阅读预览 · \(Int(settings.fontSize))").font(.caption.weight(.medium))
-                            Spacer()
-                            Text(previewExpanded ? "收起" : "展开").font(.caption)
-                            Image(systemName: previewExpanded ? "chevron.down" : "chevron.up")
-                        }
-                        .frame(minHeight: LayoutTokens.hit).contentShape(.rect)
+                        .buttonStyle(.plain).padding(.horizontal, LayoutTokens.content)
+                        .foregroundStyle(Color(uiColor: previewTheme.secondary))
+                        .accessibilityIdentifier("toggleReadingPreview")
+                        .accessibilityLabel(previewExpanded ? "收起预览" : "展开预览")
+                        #if DEBUG
+                            .accessibilityValue(
+                                launchEnvironment.uiTesting
+                                    ? (previewExpanded ? "full" : previewDetent == .medium ? "half" : "compact") : "")
+                        #endif
                     }
-                    .buttonStyle(.plain).padding(.horizontal, LayoutTokens.content)
-                    .foregroundStyle(Color(uiColor: previewTheme.secondary))
-                    .accessibilityIdentifier("toggleReadingPreview")
-                    .accessibilityLabel(previewExpanded ? "收起预览" : "展开预览")
-                    #if DEBUG
-                        .accessibilityValue(
-                            launchEnvironment.uiTesting
-                                ? (previewExpanded ? "full" : previewDetent == .medium ? "half" : "compact") : "")
-                    #endif
                     readingPreview
                         .opacity(previewCollapsed ? 0 : 1)
                         .accessibilityHidden(previewCollapsed)
                         .allowsHitTesting(!previewCollapsed)
                 }
                 .clipped()
+                .accessibilityAction(.escape) {
+                    if verticalSizeClass == .compact {
+                        previewPresented = false
+                    } else {
+                        previewDetent = collapsedDetent
+                    }
+                }
                 .padding(.top, LayoutTokens.control)
                 .onGeometryChange(for: CGFloat.self) { proxy in
                     proxy.size.height + proxy.safeAreaInsets.bottom
