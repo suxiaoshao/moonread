@@ -151,6 +151,40 @@ final class ReadingFoldLayoutTests: XCTestCase {
 }
 
 final class ReadingTopCornerTests: XCTestCase {
+    @MainActor func testReadingInfoLayoutAndSafeAreaFade() throws {
+        for mode in [ReadingMode.scroll, .pages] {
+            var shown = defaultReaderSettings()
+            shown.mode = mode
+            XCTAssertTrue(shown.showReadingInfo)
+            var hidden = shown
+            hidden.showReadingInfo = false
+            XCTAssertFalse(shown.hasSameLayout(as: hidden))
+            var expected = ReadingTypography.insets(shown, width: 390)
+            XCTAssertEqual(expected.top, 16)
+            expected.top = 0
+            XCTAssertEqual(ReadingTypography.insets(hidden, width: 390), expected)
+        }
+        XCTAssertNil(ReadingScrollFade.aboveText(safeTop: 0, obstructionBottom: 0))
+        XCTAssertNil(ReadingScrollFade.aboveText(safeTop: 40, obstructionBottom: 42))
+        let fade = try XCTUnwrap(ReadingScrollFade.aboveText(safeTop: 60, obstructionBottom: 57))
+        XCTAssertEqual(fade.height, 3)
+        XCTAssertEqual(fade.firstLineInset, fade.height)
+        XCTAssertEqual(fade.anchorInset, fade.height)
+        XCTAssertNil(fade.lens)
+    }
+
+    @MainActor func testHiddenInfoDoesNotReintroduceHeadingSpacingAfterTheCover() throws {
+        let window = ReadingPreviewSource.sample.window
+        for visible in [true, false] {
+            var settings = defaultReaderSettings()
+            settings.showReadingInfo = visible
+            let text = ReadingTypography.prepare(window, settings: settings, ink: .black).attributedText
+            let style = try XCTUnwrap(text.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)
+            XCTAssertEqual(style.paragraphSpacingBefore > 0, visible)
+            XCTAssertGreaterThan(style.paragraphSpacing, 0)
+        }
+    }
+
     func testNestedCameraAndChangingStatusRegionKeepTheReadingSurfaceFixed() throws {
         let canvas = CGRect(x: 0, y: 0, width: 466, height: 678)
         let camera = CGRect(x: 399.6667, y: 29.3333, width: 37, height: 37)

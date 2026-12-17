@@ -21,6 +21,7 @@ struct ReaderToolSheet: UIViewRepresentable {
         var compact: ReaderCompactContent { face.content }
         let coverLimit: () -> CGFloat?
         let mode: ReaderToolDetents.Mode
+        let showsGrabber: Bool
         let expanded: Bool
         let showsTools: Bool
         let reduceMotion: Bool
@@ -301,7 +302,6 @@ struct ReaderToolSheet: UIViewRepresentable {
             modalPresentationStyle = .formSheet
             loadViewIfNeeded()
             if let sheet = sheetPresentationController {
-                sheet.prefersGrabberVisible = true
                 sheet.prefersScrollingExpandsWhenScrolledToEdge = false
                 sheet.delegate = self
             }
@@ -571,6 +571,9 @@ struct ReaderToolSheet: UIViewRepresentable {
             let previousMode = detents.mode
             isUpdatingDetents = true
             defer { isUpdatingDetents = false }
+            if sheet.prefersGrabberVisible != configuration.showsGrabber {
+                sheet.prefersGrabberVisible = configuration.showsGrabber
+            }
             let switchingTools = compactPageChanged && configuration.compact.usesHorizontalTools
             measureCompact(width)
             configureFaces()

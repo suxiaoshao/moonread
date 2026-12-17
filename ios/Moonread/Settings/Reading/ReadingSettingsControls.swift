@@ -111,6 +111,8 @@ struct ReadingSettingsControls: View {
             Section("页面") {
                 numberRow("左右边距", value: binding(\.horizontalMargin), range: 12...48, step: 2, id: "horizontalMargin")
                 numberRow("最大行宽", value: binding(\.maximumLineWidth), range: 320...1200, step: 40, id: "maximumLineWidth")
+                Toggle("显示顶部阅读信息", isOn: binding(\.showReadingInfo))
+                    .accessibilityIdentifier("showReadingInfo")
             }.listRowBackground(Color(uiColor: theme.surface))
         }
         .contentMargins(.top, LayoutTokens.compact, for: .scrollContent)

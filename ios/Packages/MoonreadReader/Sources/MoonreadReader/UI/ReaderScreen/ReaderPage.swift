@@ -99,7 +99,9 @@ public struct ReaderPage: View {
                 geometry: isWide ? ReadingContentGeometry(size: geometry.size) : nil
             )
             .overlay(alignment: .top) {
-                if let localHeader = headerPlacement.frame, !session.isLeaving, !readerNavigationVisible, let book = session.book {
+                if settings.showReadingInfo, let localHeader = headerPlacement.frame, !session.isLeaving, !readerNavigationVisible,
+                    let book = session.book
+                {
                     ReaderCompactHeader(
                         session: session, battery: battery, book: book, readerWidth: localHeader.width,
                         compactHeaderHeight: compactHeaderHeight, sharingExcerpt: sharingExcerpt,
@@ -300,9 +302,15 @@ public struct ReaderPage: View {
             // The reader fills the container independently of navigation visibility.
             // Only the quiet chapter/time header is an overlay; navigation is native.
             .overlay(alignment: .top) {
-                if !isWide, headerPlacement.frame == nil, !session.isLeaving, !readerNavigationVisible, let book = session.book {
+                if session.settings?.showReadingInfo != false, !isWide, headerPlacement.frame == nil, !session.isLeaving,
+                    !readerNavigationVisible, let book = session.book
+                {
                     compactHeader(book: book)
                         .opacity(navigationPresentation.isSuspended ? 0 : 1)
+                } else if session.settings?.showReadingInfo == false, sharingExcerpt, !readerNavigationVisible {
+                    InlineTaskProgress(title: Text("正在准备分享"))
+                        .font(.caption).padding(LayoutTokens.compact)
+                        .background(Color(uiColor: theme.paper), in: .capsule)
                 }
             }
             // The presentation has one identity. Routes change inside it, including
@@ -824,14 +832,17 @@ public struct ReaderPage: View {
                 active: showsPlayback, standalone: showsPlayback && !showsFooterTools,
                 transition: listeningTransition, completeStart: { toolSession.completeListeningStart($0) })
             : nil
+        let standardSettings =
+            snapshot.compact == .settings && !toolSheetPresenter.usesTightLayout && !toolSheetPresenter.usesCoverQuickTools
         return .init(
             token: token, scope: scope, face: face, coverLimit: toolSheetPresenter.coverLimit, mode: mode,
+            showsGrabber: !(mode == .compact && standardSettings),
             expanded: snapshot.expanded, showsTools: showsFooterTools, reduceMotion: reduceMotion,
             content: { keepsStartControls, withFooter in
                 let tight = snapshot.compact.usesHorizontalTools && toolSheetPresenter.usesTightLayout
                 // The footer supplies the common gap. Only standalone settings need extra space.
                 let extraSettingsGap =
-                    snapshot.compact == .settings && !tight && !toolSheetPresenter.usesCoverQuickTools
+                    standardSettings
                     ? LayoutTokens.content - LayoutTokens.compact : 0
                 let content = VStack(spacing: 0) {
                     bottomDock(snapshot, listeningTransition: listeningTransition, keepsStartControls: keepsStartControls)

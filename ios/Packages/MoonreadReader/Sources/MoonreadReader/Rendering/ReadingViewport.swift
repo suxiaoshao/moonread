@@ -176,7 +176,19 @@ struct ReadingFrontierAdmissions {
 struct ReadingScrollFade: Equatable {
     let height: CGFloat
     let lens: CGRect?
-    var firstLineInset: CGFloat { height + 4 }
+    var extendsIntoSafeArea = false
+    var firstLineInset: CGFloat { extendsIntoSafeArea ? height : height + 4 }
+    @MainActor var anchorInset: CGFloat {
+        extendsIntoSafeArea ? height : max(0, firstLineInset - ReadingTextMetrics.insets.top)
+    }
+
+    // Stay in the lower fringe of the inset on systems that don't expose
+    // individual cutouts. A reported obstruction can only shorten that fringe.
+    static func aboveText(safeTop: CGFloat, obstructionBottom: CGFloat) -> Self? {
+        let height = min(safeTop / 6, safeTop - obstructionBottom)
+        guard height > 0 else { return nil }
+        return Self(height: height, lens: nil, extendsIntoSafeArea: true)
+    }
 }
 
 /// One local rectangle policy for both capacity prediction and native text.

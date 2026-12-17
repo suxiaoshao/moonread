@@ -141,16 +141,138 @@ import XCTest
         ready(app.buttons[effect].firstMatch).tap()
     }
 
-    private func launchPageTurnReader(effect: String, mode: String = "Pages", restored: Bool = false) {
+    private func launchPageTurnReader(effect: String, mode: String = "Pages", restored: Bool = false, hideInfo: Bool = false) {
         app.launchEnvironment["MOONREAD_READER_EVENTS"] = "1"
         let settings = [
-            #"{"mode":"\#(mode)","page_turn_effect":"\#(effect)","font_size":20,"line_spacing":8,"font":"System","#,
+            hideInfo ? #"{"show_reading_info":false,"# : "{",
+            #""mode":"\#(mode)","page_turn_effect":"\#(effect)","font_size":20,"line_spacing":8,"font":"System","#,
             #""paragraph_spacing":7,"indent":"Smart","horizontal_margin":16,"maximum_line_width":680,"keep_awake":false,"#,
             #""brightness":null,"orientation":"System"}"#,
         ].joined()
         launch(["--ui-test-reader-settings", settings] + (restored ? ["--ui-test-smoke-restored"] : []))
         shelf()
         ready(file(sample)).tap()
+    }
+
+    func testHiddenReadingInfoKeepsFirstAndLastLinesAccessible() {
+        launchPageTurnReader(effect: "Slide", hideInfo: true)
+        ready(app.buttons["coverBookDetails"])
+        app.coordinate(withNormalizedOffset: .init(dx: 0.84, dy: 0.52)).tap()
+        let page = ready(app.textViews["pageText"].firstMatch)
+        let clock = app.staticTexts["readingClock"]
+        XCTAssertFalse(clock.exists)
+        let top = page.frame.minY
+        snapshot("d-first-page")
+        let center = app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.38))
+        center.tap()
+        let settings = ready(app.buttons["readingSettings"])
+        settings.tap()
+        ready(app.segmentedControls["quickReadingMode"].buttons["modeScroll"]).tap()
+        let text = ready(app.textViews["scrollText"].firstMatch)
+        app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.22)).tap()
+        XCTAssertTrue(settings.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(clock.exists)
+        XCTAssertLessThanOrEqual(text.frame.minY, top + 1)
+        let frame = text.frame
+        snapshot("d-first-scroll")
+        center.tap()
+        ready(app.buttons["editReadingPercentage"]).tap()
+        let input = ready(app.textFields["readingPercentageInput"])
+        input.coordinate(withNormalizedOffset: .init(dx: 0.98, dy: 0.5)).tap()
+        input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: (input.value as? String ?? "").count) + "100")
+        ready(app.buttons["confirmReadingPercentage"]).tap()
+        ready(app.buttons["continueFromHere"]).tap()
+        waitUntil { self.anchor() > 0 && self.anchor() != UInt64.max }
+        XCTAssertFalse(clock.exists)
+        XCTAssertEqual(text.frame.minY, frame.minY, accuracy: 0.01)
+        XCTAssertEqual(text.frame.maxY, frame.maxY, accuracy: 0.01)
+        XCTAssertEqual(text.frame.width, frame.width, accuracy: 0.01)
+        snapshot("d-last-scroll")
+    }
+
+    func testReadingInfoVisibilityPersistsAcrossReadingModes() {
+        launchPageTurnReader(effect: "Slide", mode: "Scroll", restored: true)
+        readableBody()
+        let clock = ready(app.staticTexts["readingClock"])
+        let originalFrame = body().frame
+        let center = app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.42))
+        let quick = app.segmentedControls["quickReadingMode"]
+        let settings = app.buttons["readingSettings"]
+        func quickSettings() {
+            if !settings.exists { center.tap() }
+            if !quick.exists { ready(settings).tap() }
+            ready(quick)
+        }
+        func dismissTools() {
+            center.tap()
+            XCTAssertTrue(settings.waitForNonExistence(timeout: 5))
+        }
+        snapshot("d-shown")
+        let initial = anchor()
+        body().swipeUp()
+        waitUntil { self.anchor() > initial && self.anchor() != UInt64.max }
+        snapshot("d-shown-scrolled")
+        quickSettings()
+        let settingsPosition = anchor()
+        snapshot("d-quick")
+        ready(app.buttons["moreReadingSettings"]).tap()
+        let nav = ready(app.navigationBars["阅读设置"])
+        ready(app.segmentedControls["readerThemeTabs"].buttons["排版"]).tap()
+        let toggle = app.switches["showReadingInfo"].firstMatch
+        let preview = ready(app.buttons["toggleReadingPreview"])
+        for _ in 0..<3 where !toggle.isHittable || toggle.frame.maxY > preview.frame.minY {
+            let start = app.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.73))
+            start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.32)))
+        }
+        XCTAssertEqual(ready(toggle).value as? String, "1")
+        XCTAssertLessThanOrEqual(toggle.frame.maxY, preview.frame.minY)
+        snapshot("d-form")
+        toggle.coordinate(withNormalizedOffset: .init(dx: 0.92, dy: 0.5)).tap()
+        waitUntil { toggle.value as? String == "0" }
+        snapshot("d-hidden-form")
+        preview.tap()
+        ready(element("readingPreviewText"))
+        XCTAssertFalse(element("readingPreviewInfo").exists)
+        snapshot("d-preview")
+        preview.tap()
+        waitUntil { preview.value as? String == "full" }
+        preview.tap()
+        waitUntil { preview.value as? String == "compact" }
+        ready(nav.buttons.firstMatch).tap()
+        XCTAssertTrue(nav.waitForNonExistence(timeout: 5))
+        quickSettings()
+        dismissTools()
+        XCTAssertFalse(clock.exists)
+        XCTAssertEqual(anchor(), settingsPosition)
+        let hiddenFrame = body().frame
+        XCTAssertLessThanOrEqual(hiddenFrame.minY, originalFrame.minY - 22)
+        XCTAssertEqual(hiddenFrame.maxY, originalFrame.maxY, accuracy: 1)
+        snapshot("d-hidden")
+        let before = anchor()
+        body().swipeUp()
+        waitUntil { self.anchor() > before && self.anchor() != UInt64.max }
+        controls()
+        let position = anchor()
+        snapshot("d-hidden-tools")
+        dismissTools()
+        XCTAssertEqual(anchor(), position)
+        snapshot("d-scrolled")
+        backFromReader()
+        ready(file(sample))
+        app.terminate()
+        app.launch()
+        let card = ready(file(sample))
+        card.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.95)).tap()
+        waitUntil { self.anchor() == position }
+        XCTAssertFalse(clock.exists)
+        snapshot("d-reopened")
+        quickSettings()
+        ready(quick.buttons["modePages"]).tap()
+        ready(element("quickPageTurnEffect"))
+        dismissTools()
+        ready(app.textViews["pageText"].firstMatch)
+        XCTAssertFalse(clock.exists)
+        snapshot("d-pages")
     }
 
     func testQuickSettingsPageTurnEffectAppliesAndSyncs() {
@@ -209,6 +331,13 @@ import XCTest
         ready(mode.buttons["modeScroll"]).tap()
         XCTAssertTrue(effect.waitForNonExistence(timeout: 8))
         XCTAssertEqual(settings.frame, footer)
+        // The single detent has no visible grabber but still supports native dismissal.
+        let panel = ready(element("readerBottomPanel"))
+        let top = panel.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0)).withOffset(.init(dx: 0, dy: 8))
+        top.press(forDuration: 0.05, thenDragTo: panel.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.95)))
+        XCTAssertTrue(mode.waitForNonExistence(timeout: 5))
+        ready(app.sliders["readingPositionSlider"])
+        XCTAssertTrue(settings.isHittable)
     }
 
     func testPageCurlKeepsCoverAndSpreadBoundaries() {

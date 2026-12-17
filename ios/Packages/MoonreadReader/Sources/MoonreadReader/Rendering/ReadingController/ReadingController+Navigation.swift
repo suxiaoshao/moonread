@@ -56,7 +56,7 @@ extension ReadingController {
         let visible = text.bounds.offsetBy(dx: -text.textContainerInset.left, dy: -text.textContainerInset.top)
         // Extending the fade into the header gap must not make the preceding
         // line the saved reading position. Keep lineY relative to the view.
-        let anchorTop = visible.minY + max(0, text.textContainerInset.top - ReadingTextMetrics.insets.top)
+        let anchorTop = visible.minY + (scrollFade?.anchorInset ?? 0)
         let manager = text.layoutManager
         let glyphs = manager.glyphRange(forBoundingRect: visible, in: text.textContainer)
         guard glyphs.length > 0 else { return nil }
