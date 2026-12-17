@@ -89,7 +89,16 @@ struct ReaderLibraryContent: View {
                 .lineLimit(1)
             }
         }
-        ToolbarItem(placement: .topBarTrailing) { closeButton }
+        if #available(iOS 26, *), model.tab == .chapters {
+            DefaultToolbarItem(kind: .search, placement: .topBarTrailing)
+            ToolbarItem(placement: .topBarTrailing) {
+                // The close role gets a separate background from the system search item.
+                Button("关闭", systemImage: "xmark", action: close)
+                    .toolbarGlyph().accessibilityIdentifier("closeReaderLibrary")
+            }
+        } else {
+            ToolbarItem(placement: .topBarTrailing) { closeButton }
+        }
     }
 
     private var preparedBookID: String? { session.opening.phase == .reading ? session.readingID : nil }
@@ -154,10 +163,10 @@ struct ReaderLibraryContent: View {
             var available = session.book?.byteCount
             var complete = !session.incomplete
             session.activity.breakVisit()
-            await model.prepare(bookID: id, currentChapter: session.chapter?.startUtf8 ?? 0, library: true, preservingPosition: true)
-            if !Task.isCancelled, model.tab == .chapters {
-                model.showChapter(session.chapter?.startUtf8 ?? 0)
-            }
+            let current = session.chapter?.startUtf8 ?? 0
+            // Position a cached outline before a refresh can race with browsing.
+            if model.tab == .chapters, !model.chapterSnapshot.isEmpty { model.showChapter(current) }
+            await model.prepare(bookID: id, currentChapter: current, library: true, preservingPosition: true)
             // While this sheet is open, publish newly parsed headings/counts
             // without scrolling the reader's current directory viewport.
             while !Task.isCancelled {
@@ -199,7 +208,10 @@ struct ReaderLibraryContent: View {
             model: model, session: session, navigate: navigate,
             visibleChapters: $editing.visibleChapters, chapterVisibilityKnown: $editing.chapterVisibilityKnown,
             editingOutline: $editing.editingOutline, editChapter: editing.beginChapter, removedChapter: $editing.removedChapter,
-            chapterFilterFocused: $chapterFilterFocused, refreshOutline: refreshOutline)
+            chapterFilterFocused: $chapterFilterFocused, refreshOutline: refreshOutline
+        )
+        .toolbarBackground(Color(uiColor: theme.surface), for: .navigationBar)
+        .toolbarBackgroundVisibility(.visible, for: .navigationBar)
     }
     private var notesList: some View {
         ReaderNotesList(model: model, session: session, navigate: navigate, edit: edit)

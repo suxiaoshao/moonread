@@ -12,6 +12,31 @@ import XCTest
 @testable import MoonreadReader
 
 final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
+    func testDirectoryKeepsEachPinnedVolumeAndLeavesInFlowHeadersAlone() throws {
+        let view = ChapterViewport()
+        view.viewport = CGRect(x: 0, y: 130, width: 400, height: 600)
+        func frame(_ y: CGFloat) -> CGRect { CGRect(x: 0, y: y, width: 400, height: 44) }
+        view.frames = [.volume(0): frame(174), .chapter(1, 0): frame(218)]
+        XCTAssertNil(view.toggle(0, expanding: false, revision: 1))
+        XCTAssertNil(view.toggle(0, expanding: true, revision: 1))
+
+        view.frames = [.volume(0): frame(130), .chapter(24, 0): frame(130), .chapter(28, 0): frame(405)]
+        XCTAssertEqual(view.toggle(0, expanding: false, revision: 1)?.fraction, 0)
+        view.frames = [.volume(40): frame(130), .chapter(60, 40): frame(432)]
+        XCTAssertEqual(view.toggle(40, expanding: false, revision: 1)?.offset, 40)
+        XCTAssertEqual(view.toggle(0, expanding: true, revision: 1)?.offset, 28)
+        XCTAssertEqual(view.toggle(40, expanding: true, revision: 1)?.offset, 60)
+        view.frames = [.volume(40): frame(130), .chapter(61, 40): frame(130)]
+        XCTAssertNil(view.nearest(in: 40, revision: 1), "A completely occluded chapter is not a reading anchor")
+        view.frames[.chapter(62, 40)] = frame(250)
+        view.beforeSearch = view.nearest(revision: 1)
+        XCTAssertEqual(view.beforeSearch?.offset, 62)
+        _ = view.toggle(40, expanding: false, revision: 1)
+        view.reset()
+        XCTAssertNil(view.beforeSearch)
+        XCTAssertNil(view.toggle(40, expanding: true, revision: 2))
+    }
+
     func testPreparationActionsDistinguishEncodingAndChangedSources() {
         func actions(_ failure: any Error, hasReading: Bool = true, sourceAvailable: Bool = true) -> ReaderPreparationActions {
             ReaderPreparationActions(failure: failure, hasReading: hasReading, sourceAvailable: sourceAvailable)

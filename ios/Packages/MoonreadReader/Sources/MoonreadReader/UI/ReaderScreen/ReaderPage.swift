@@ -577,7 +577,7 @@ public struct ReaderPage: View {
             .background(sourceObserver)
             .navigationTitle(session.book?.title ?? route.title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar(removing: navigationPresentation.revealsNavigation ? .title : nil)
+            .toolbar(removing: navigationPresentation.revealsNavigation || !render.controls ? .title : nil)
             .toolbar {
                 if sharingExcerpt && readerOwnsChrome && readerNavigationVisible && !navigationPresentation.revealsNavigation {
                     ToolbarItem(placement: .principal) {
@@ -924,6 +924,7 @@ public struct ReaderPage: View {
                 },
                 edit: { if toolSession.accepts(context) { editFromLibrary($0) } }, editorClosed: readerEditorClosed
             )
+            .environment(\.readerTaskReady, presentation.readyForInput)
             .id(taskID)
         } else if snapshot.compact == .listening, !snapshot.showsBrowseHistory, let player = listening {
             ReaderListeningDetails(

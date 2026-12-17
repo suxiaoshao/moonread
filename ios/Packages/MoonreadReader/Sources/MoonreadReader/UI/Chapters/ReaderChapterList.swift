@@ -3,6 +3,10 @@ import MoonreadDataTypes
 import MoonreadDesign
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry var readerTaskReady = true
+}
+
 struct ReaderChapterList: View {
     @Bindable var model: ReaderToolsModel
     let session: ReaderSession
@@ -17,6 +21,15 @@ struct ReaderChapterList: View {
     @Environment(\.theme) private var theme
     @Environment(\.moonreadReduceMotion) private var reduceMotion
     @State private var visibility = ChapterVisibility()
+    @State private var searching = false
+    @State private var restore: ChapterViewport.Anchor?
+    @Environment(\.readerTaskReady) private var taskReady
+    @State private var openingHeight: CGFloat = 0
+
+    private struct Placement: Equatable {
+        let height: CGFloat
+        let revision: Int
+    }
 
     var body: some View {
         let currentParent =
@@ -31,7 +44,7 @@ struct ReaderChapterList: View {
                         Button("刷新目录", systemImage: "arrow.clockwise") {
                             Task { await model.refreshChapters() }
                         }.labelStyle(.iconOnly)
-                    }.font(.caption).listRowBackground(Color(uiColor: theme.surface))
+                    }.font(.caption).frame(minHeight: LayoutTokens.hit).listRowBackground(Color(uiColor: theme.surface))
                 }
                 if model.chapterFilter.isEmpty {
                     let groups = outlineGroups
@@ -47,13 +60,20 @@ struct ReaderChapterList: View {
                             if group.volume == nil, group.id == firstGroup?.id {
                                 coverRow
                             }
+                            // A pinned Section header alone is not a List scroll target.
+                            // Leave a zero-height destination in an otherwise empty section.
+                            if !editingOutline, let volume = group.volume, group.chapters.isEmpty {
+                                Color.clear.frame(height: 0).listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
+                                    .accessibilityHidden(true).id("fold-\(volume.startUtf8)")
+                            }
                             if editingOutline, let volume = group.volume { chapterRow(volume) }
                             ForEach(group.chapters, id: \.startUtf8) { chapter in
                                 chapterRow(chapter, occludingParent: editingOutline ? nil : group.volume?.startUtf8)
                             }
                         } header: {
                             if !editingOutline, let volume = group.volume {
-                                volumeHeader(volume, occludesCurrent: volume.startUtf8 == currentParent)
+                                volumeHeader(
+                                    volume, firstChild: group.chapters.first?.startUtf8, occludesCurrent: volume.startUtf8 == currentParent)
                             }
                         }
                     }
@@ -64,22 +84,27 @@ struct ReaderChapterList: View {
                 }
             }
             .listStyle(.plain)
+            .environment(\.defaultMinListRowHeight, 0)
             .listSectionSpacing(.custom(LayoutTokens.compact))
             .scrollContentBackground(.hidden)
             .background(Color(uiColor: theme.surface))
-            .coordinateSpace(name: "chapterListViewport")
-            .onGeometryChange(for: CGFloat.self) {
-                $0.size.height
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                geometry.contentSize.height > 0 ? geometry.containerSize.height : 0
+            } action: { _, height in
+                if height > 0, openingHeight == 0 || !taskReady { openingHeight = height }
+            }
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .global)
             } action: {
-                visibility.viewportHeight = $0
-                chapterVisibilityKnown = $0 > 0
+                visibility.browse.viewport = $0
+                chapterVisibilityKnown = $0.height > 0
                 publishVisibility()
             }
             .scrollDismissesKeyboard(.interactively)
-            .searchable(
-                text: Binding(get: { model.chapterFilter }, set: model.filterChapters),
-                placement: .navigationBarDrawer(displayMode: .always), prompt: "查找章节"
-            )
+            .modifier(ChapterSearch(text: Binding(get: { model.chapterFilter }, set: filter), presented: $searching))
+            .onChange(of: searching) { _, active in
+                if !active { filter("") }
+            }
             .searchFocused($chapterFilterFocused)
             .autocorrectionDisabled().textInputAutocapitalization(.never)
             .onSubmit(of: .search) { chapterFilterFocused = false }
@@ -88,6 +113,9 @@ struct ReaderChapterList: View {
                 if let target = returnTarget {
                     Button {
                         chapterFilterFocused = false
+                        searching = false
+                        restore = nil
+                        visibility.browse.reset()
                         if model.chapterFilter.isEmpty, model.chapters.contains(where: { $0.startUtf8 == target }) {
                             withAnimation(reduceMotion ? nil : MotionTokens.panel(reduced: false)) {
                                 proxy.scrollTo(target, anchor: .center)
@@ -119,12 +147,35 @@ struct ReaderChapterList: View {
                 model.releaseCoverage()
                 if !editingOutline, let request = model.chapterCoverageRequest { await model.observeCoverage(request) }
             }
-            .onDisappear { model.releaseCoverage() }
-            .task(id: model.chapterJumpRevision) {
+            .onDisappear {
+                visibility.browse.reset()
+                restore = nil
+                model.releaseCoverage()
+            }
+            // A cached outline is first laid out at the quick panel's height.
+            // Follow the opening sheet only until it accepts input.
+            .onChange(of: Placement(height: openingHeight, revision: model.chapterJumpRevision)) {
+                guard openingHeight > 0 else { return }
+                visibility.browse.reset()
+                restore = nil
                 if session.showingCover && model.chapterFilter.isEmpty {
                     proxy.scrollTo("reader-cover", anchor: .top)
                 } else if let target = model.chapterTarget {
-                    proxy.scrollTo(target, anchor: model.chapterTargetCentered ? .center : .top)
+                    proxy.scrollTo(target, anchor: .center)
+                }
+            }
+            .onChange(of: restore) { _, target in
+                guard let target else { return }
+                restore = nil
+                guard target.revision == model.chapterJumpRevision else { return }
+                if let offset = target.offset {
+                    if model.collapsedVolumes.contains(offset), model.chapterFilter.isEmpty, !editingOutline {
+                        proxy.scrollTo("fold-\(offset)", anchor: UnitPoint(x: 0.5, y: target.fraction))
+                    } else {
+                        proxy.scrollTo(offset, anchor: UnitPoint(x: 0.5, y: target.fraction))
+                    }
+                } else {
+                    proxy.scrollTo("reader-cover", anchor: .top)
                 }
             }
             .overlay {
@@ -137,6 +188,36 @@ struct ReaderChapterList: View {
                 }
             }
         }
+    }
+
+    private func filter(_ value: String) {
+        guard value != model.chapterFilter else { return }
+        let browse = visibility.browse
+        if model.chapterFilter.isEmpty {
+            browse.beforeSearch = browse.nearest(revision: model.chapterJumpRevision)
+            browse.frames.removeAll(keepingCapacity: true)
+        }
+        model.filterChapters(value)
+        if value.isEmpty {
+            restore = browse.beforeSearch?.resolved(in: editingOutline ? model.chapterSnapshot : model.chapters)
+            browse.beforeSearch = nil
+        } else {
+            restore = model.chapters.first.map { .init(offset: $0.startUtf8, fraction: 0, revision: model.chapterJumpRevision) }
+        }
+    }
+
+    private func toggle(_ offset: UInt64, firstChild: UInt64?) {
+        let expanding = model.collapsedVolumes.contains(offset)
+        let browse = visibility.browse
+        let target = browse.toggle(
+            offset, expanding: expanding, revision: model.chapterJumpRevision, firstChild: firstChild)
+        model.toggleVolume(offset)
+        // An outline refresh can move or remove the saved chapter. Keep the
+        // volume in place instead of following a row now in another volume.
+        if let target, expanding, !model.chapters.contains(where: { $0.startUtf8 == target.offset && $0.parentUtf8 == offset }) {
+            return
+        }
+        restore = target
     }
 
     private var coverRow: some View {
@@ -161,6 +242,7 @@ struct ReaderChapterList: View {
         }
         .buttonStyle(.plain)
         .id("reader-cover")
+        .modifier(ReaderChapterFrame(tracked: true) { visibility.browse.frames[.cover] = $0 })
         .accessibilityIdentifier("showBookCover")
         .accessibilityAddTraits(current ? .isSelected : [])
         .listRowBackground(Color(uiColor: theme.surface))
@@ -188,7 +270,7 @@ struct ReaderChapterList: View {
         return groups
     }
     private var returnTarget: UInt64? {
-        guard !chapterFilterFocused, chapterVisibilityKnown, !session.showingCover,
+        guard taskReady, !chapterFilterFocused, chapterVisibilityKnown, !session.showingCover,
             let target = session.chapter?.startUtf8, model.containsChapter(target)
         else { return nil }
         return visibleChapters.contains(target) ? nil : target
@@ -215,6 +297,7 @@ struct ReaderChapterList: View {
     }
     private func chapterRow(_ chapter: ChapterEntry, occludingParent: UInt64? = nil) -> some View {
         let current = isCurrent(chapter)
+        let browsing = model.chapterFilter.isEmpty
         return ReaderChapterRow(
             chapter: model.chapterWithCoverage(chapter), current: current,
             showsCoverage: model.chapterCoverageReady
@@ -231,8 +314,11 @@ struct ReaderChapterList: View {
             chapterActions(chapter)
         }
         .modifier(
-            ReaderChapterFrame(tracked: current) { frame in
-                reportChapterFrame(frame, for: chapter, occludingParent: occludingParent)
+            ReaderChapterFrame(tracked: browsing || current) { frame in
+                if browsing {
+                    visibility.browse.frames[.chapter(chapter.startUtf8, occludingParent)] = frame
+                }
+                if current { reportChapterFrame(frame, for: chapter, occludingParent: occludingParent) }
             }
         )
         .listRowInsets(EdgeInsets())
@@ -244,11 +330,11 @@ struct ReaderChapterList: View {
         !session.showingCover && session.chapter?.startUtf8 == chapter.startUtf8
     }
 
-    private func volumeHeader(_ volume: ChapterEntry, occludesCurrent: Bool) -> some View {
+    private func volumeHeader(_ volume: ChapterEntry, firstChild: UInt64?, occludesCurrent: Bool) -> some View {
         let current = isCurrent(volume)
         let expanded = !model.collapsedVolumes.contains(volume.startUtf8)
         return Button {
-            model.toggleVolume(volume.startUtf8)
+            toggle(volume.startUtf8, firstChild: firstChild)
         } label: {
             HStack(spacing: LayoutTokens.control) {
                 ReaderChapterLabel(title: Text(verbatim: volume.title), titleFont: .headline, current: current)
@@ -263,6 +349,7 @@ struct ReaderChapterList: View {
         }
         .buttonStyle(.plain)
         .textCase(nil)
+        .background(Color(uiColor: theme.surface))
         .id(volume.startUtf8)
         .contextMenu { chapterActions(volume) }
         .accessibilityLabel(Text(verbatim: volume.title))
@@ -270,7 +357,8 @@ struct ReaderChapterList: View {
         .accessibilityAddTraits(current ? [.isHeader, .isSelected] : .isHeader)
         .accessibilityIdentifier("volume-\(volume.startUtf8)")
         .modifier(
-            ReaderChapterFrame(tracked: current || occludesCurrent) { frame in
+            ReaderChapterFrame(tracked: true) { frame in
+                visibility.browse.frames[.volume(volume.startUtf8)] = frame
                 if current { reportChapterFrame(frame, for: volume, occludingParent: nil) }
                 if occludesCurrent || visibility.header?.offset == volume.startUtf8 {
                     visibility.header = frame.map { .init(offset: volume.startUtf8, rect: $0) }
@@ -281,15 +369,14 @@ struct ReaderChapterList: View {
         .listRowInsets(EdgeInsets())
     }
 
-    // Only the current item and its own header report frames. Publish to the
-    // sheet only when the result changes, so scrolling does not rebuild the list.
+    // Publish only the current chapter’s visibility to the sheet.
     private final class ChapterVisibility {
         struct Frame {
             let offset: UInt64
             let rect: CGRect
         }
 
-        var viewportHeight: CGFloat = 0
+        let browse = ChapterViewport()
         var item: Frame?
         var parent: UInt64?
         var header: Frame?
@@ -309,8 +396,8 @@ struct ReaderChapterList: View {
     private func publishVisibility() {
         var next: Set<UInt64> = []
         if !session.showingCover, let item = visibility.item, item.offset == session.chapter?.startUtf8 {
-            let top = max(item.rect.minY, 0)
-            let bottom = min(item.rect.maxY, visibility.viewportHeight)
+            let top = max(item.rect.minY, visibility.browse.viewport.minY)
+            let bottom = min(item.rect.maxY, visibility.browse.viewport.maxY)
             let covered =
                 visibility.header.flatMap { header in
                     header.offset == visibility.parent
@@ -319,5 +406,88 @@ struct ReaderChapterList: View {
             if item.rect.height > 0, bottom - top - covered >= item.rect.height * 0.6 { next.insert(item.offset) }
         }
         if next != visibleChapters { visibleChapters = next }
+    }
+}
+
+private struct ChapterSearch: ViewModifier {
+    @Binding var text: String
+    @Binding var presented: Bool
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.searchable(text: $text, isPresented: $presented, prompt: "查找章节")
+                .searchToolbarBehavior(.minimize)
+        } else {
+            content.searchable(
+                text: $text, isPresented: $presented, placement: .navigationBarDrawer(displayMode: .always), prompt: "查找章节")
+        }
+    }
+}
+
+// Kept only while the directory is open. Geometry from mounted rows is not observable:
+// scrolling never invalidates the list to maintain a browsing position.
+final class ChapterViewport {
+    enum Item: Hashable {
+        case cover, volume(UInt64), chapter(UInt64, UInt64?)
+        var offset: UInt64? {
+            switch self {
+            case .cover: nil
+            case .volume(let offset), .chapter(let offset, _): offset
+            }
+        }
+    }
+    struct Anchor: Equatable {
+        var offset: UInt64?
+        var fraction: CGFloat
+        var revision: Int
+
+        func resolved(in entries: [ChapterEntry]) -> Self {
+            guard let offset else { return self }
+            func distance(_ entry: ChapterEntry) -> UInt64 {
+                let other = entry.startUtf8
+                return other > offset ? other - offset : offset - other
+            }
+            let closest = entries.min { distance($0) < distance($1) }
+            return Self(offset: closest?.startUtf8, fraction: fraction, revision: revision)
+        }
+    }
+    var frames: [Item: CGRect] = [:]
+    var viewport = CGRect.zero
+    var beforeSearch: Anchor?
+    private var volumes: [UInt64: Anchor] = [:]
+
+    func reset() {
+        beforeSearch = nil
+        volumes.removeAll()
+    }
+
+    func nearest(in volume: UInt64? = nil, revision: Int) -> Anchor? {
+        let rows = frames.filter { item, rect in
+            var top = viewport.minY
+            if case .chapter(_, let parent) = item {
+                if let volume, parent != volume { return false }
+                if let parent { top = max(top, frames[.volume(parent)]?.maxY ?? 0) }
+            } else if volume != nil {
+                return false
+            }
+            return rect.height > 0 && rect.midY > top && rect.midY < viewport.maxY
+        }
+        guard let row = rows.min(by: { abs($0.value.midY - viewport.midY) < abs($1.value.midY - viewport.midY) }) else { return nil }
+        return anchor(row.key, row.value, revision)
+    }
+
+    private func anchor(_ item: Item, _ rect: CGRect, _ revision: Int) -> Anchor {
+        let fraction = (rect.minY - viewport.minY) / max(1, viewport.height - rect.height)
+        return Anchor(offset: item.offset, fraction: max(0, min(1, fraction)), revision: revision)
+    }
+
+    func toggle(_ offset: UInt64, expanding: Bool, revision: Int, firstChild: UInt64? = nil) -> Anchor? {
+        if expanding, let previous = volumes.removeValue(forKey: offset) { return previous }
+        guard let rect = frames[.volume(offset)] else { return nil }
+        // In-flow headers already stay in place as their rows change below them.
+        guard !expanding, rect.minY <= viewport.minY + 1, let row = nearest(in: offset, revision: revision) else { return nil }
+        if let firstChild, let first = frames[.chapter(firstChild, offset)], first.minY >= rect.maxY - 1 { return nil }
+        volumes[offset] = row
+        return Anchor(offset: offset, fraction: 0, revision: revision)
     }
 }
