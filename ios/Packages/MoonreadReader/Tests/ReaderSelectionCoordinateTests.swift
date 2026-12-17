@@ -15,8 +15,10 @@ final class ReaderAnnotationPanelTests: XCTestCase {
         for height: CGFloat in [240, 360, 720] {
             let detail = ReaderAnnotationPanelSize(content: 140, viewport: height - 70)
             let undo = ReaderAnnotationPanelSize(content: 140, viewport: height - 122)
-            XCTAssertEqual(detail.fittingHeight(in: height), 210)
-            XCTAssertEqual(undo.fittingHeight(in: height), 262)
+            for bottom: CGFloat in [0, 34] {
+                XCTAssertEqual(detail.fittingHeight(in: height + bottom, bottomInset: bottom), 210)
+                XCTAssertEqual(undo.fittingHeight(in: height + bottom, bottomInset: bottom), 262)
+            }
         }
     }
 }

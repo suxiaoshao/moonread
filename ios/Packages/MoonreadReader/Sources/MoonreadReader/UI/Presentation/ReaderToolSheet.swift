@@ -709,7 +709,11 @@ struct ReaderToolSheet: UIViewRepresentable {
                     !self.freezingInput, !self.configuration.dismissing, self.pendingAnnotationSize == size
                 else { return }
                 self.pendingAnnotationSize = nil
-                let height = size.fittingHeight(in: self.detailsHost.view.bounds.height)
+                // A custom sheet detent already receives bottom safe-area
+                // space from UIKit. Only the intrinsic content and chrome
+                // above that space belong in its height.
+                guard let host = self.detailsHost.viewIfLoaded else { return }
+                let height = size.fittingHeight(in: host.bounds.height, bottomInset: host.safeAreaInsets.bottom)
                 if let current = self.detents.annotationHeight, abs(current - height) <= 1 { return }
                 self.detents.annotationHeight = height
                 self.resizeDetails()
