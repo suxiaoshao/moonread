@@ -581,6 +581,41 @@ import XCTest
         waitUntil { spread().map(\.label) == before }
     }
 
+    func testNewChapterStartsALeafAndTurningBackRestoresTheSameGroup() throws {
+        launchPageTurnReader(effect: "None")
+        ready(app.buttons["coverBookDetails"].firstMatch)
+        let forward = app.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: 0.39))
+        let back = app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.39))
+        forward.tap()
+        _ = body()
+        func visiblePages() -> [String] {
+            app.textViews.matching(identifier: "pageText").allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }.map(\.label)
+        }
+        let heading = "第2章 月光"
+        var previous: [String] = []
+        for _ in 0..<16 {
+            let group = visiblePages()
+            XCTAssertFalse(group.isEmpty)
+            if let leaf = group.first(where: { $0.contains(heading) }) {
+                XCTAssertTrue(leaf.hasPrefix(heading))
+                XCTAssertTrue(leaf.contains("第2章第1段"))
+                snapshot("d-chapter-start", screen: true)
+                if !previous.isEmpty {
+                    back.tap()
+                    waitUntil { visiblePages() == previous }
+                    snapshot("d-chapter-before", screen: true)
+                    forward.tap()
+                    waitUntil { visiblePages() == group }
+                }
+                return
+            }
+            previous = group
+            forward.tap()
+            waitUntil { visiblePages() != group }
+        }
+        XCTFail("Expected to reach the next chapter")
+    }
+
     func testSingleCurlTurnsBothWaysAndCancels() {
         launchPageTurnReader(effect: "Curl")
         ready(app.buttons["coverBookDetails"])
