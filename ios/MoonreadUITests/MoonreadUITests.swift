@@ -349,18 +349,43 @@ import XCTest
         waitUntil { self.anchor() == position }
     }
 
+    func testCurlDoubleTapOnTextTurnsWithoutSelecting() {
+        launchPageTurnReader(effect: "Curl")
+        ready(app.buttons["coverBookDetails"])
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.52)).tap()
+        let text = body()
+        XCTAssertTrue(app.buttons["coverBookDetails"].waitForNonExistence(timeout: 5))
+        // Use the same glyph as the long-press test. The first tap should return to the cover.
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0.21, dy: 0.14)).doubleTap()
+        ready(app.buttons["coverBookDetails"])
+        XCTAssertFalse(app.menuItems["标注"].exists)
+    }
+
     func testCurlPreservesTextSelectionAndAnnotationTapInThePageTurnArea() {
         launchPageTurnReader(effect: "Curl")
         ready(app.buttons["coverBookDetails"])
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.52)).tap()
         let text = body()
         let position = anchor()
-        let mark = text.coordinate(withNormalizedOffset: CGVector(dx: 0.23, dy: 0.16))
+        // Press and tap the same glyph inside the left page-turn zone.
+        let mark = text.coordinate(withNormalizedOffset: CGVector(dx: 0.21, dy: 0.14))
         mark.press(forDuration: 0.65)
-        let highlight = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "标注")).firstMatch
-        ready(highlight).tap()
+        // The menu item enters the accessibility tree while the menu is still moving.
+        let highlight = app.menuItems["标注"].firstMatch
+        var previousFrame = CGRect.null
+        waitUntil {
+            guard highlight.exists, highlight.isHittable else {
+                previousFrame = .null
+                return false
+            }
+            let frame = highlight.frame
+            defer { previousFrame = frame }
+            return !frame.isEmpty && frame == previousFrame
+        }
+        highlight.tap()
+        XCTAssertTrue(highlight.waitForNonExistence(timeout: 5))
         XCTAssertEqual(anchor(), position)
-        mark.withOffset(CGVector(dx: 8, dy: -9)).tap()
+        mark.tap()
         ready(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "删除标注")).firstMatch)
     }
 

@@ -4,7 +4,7 @@
 
 小说详情按钮和返回按钮随系统导航栏显隐，横排时分列两端，竖排时由系统沿侧边排列；“更多”第一行的“详情”是第二个入口。底部进度和快捷设置不放详情。原生导航和返回上下文见[小说详情](../library/book-details.md#阅读弹层中的信息按钮)。
 
-阅读页使用系统导航栏与 `toolbarVisibility`，不再绘制返回/标题覆盖层或给顶部单独设置 0.18 秒转场。工具状态同时驱动导航栏和底部 sheet；两种系统容器各自管理转场，不保证同一动画曲线。UIKit 本身也提供按空白处点击显隐栏的 [hidesBarsOnTap](https://developer.apple.com/documentation/uikit/uinavigationcontroller/hidesbarsontap)，月读保留现有正文点击判定，以避开选字、翻页和批注手势，再通过 SwiftUI 控制原生栏。
+阅读页使用系统导航栏与 `toolbarVisibility`，不再绘制返回/标题覆盖层或给顶部单独设置 0.18 秒转场。工具状态同时驱动导航栏和底部 sheet，两种系统容器各自管理转场，不保证同一动画曲线。系统面板从请求到呈现确认、从开始收起到关闭完成期间，忽略正文再次点按发出的显隐切换，完成后立即接受下一次切换。UIKit 本身也提供按空白处点击显隐栏的 [hidesBarsOnTap](https://developer.apple.com/documentation/uikit/uinavigationcontroller/hidesbarsontap)，月读保留现有正文点击判定，以避开选字、翻页和批注手势，再通过 SwiftUI 控制原生栏。
 
 ## 所有尺寸共同的工具 sheet
 

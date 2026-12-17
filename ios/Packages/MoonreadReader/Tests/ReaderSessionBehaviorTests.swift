@@ -258,6 +258,114 @@ final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
         XCTAssertTrue(moves.isEmpty)
     }
 
+    @MainActor func testBodyTapTakesPriorityOnlyOverTextMultiTapWhenReading() throws {
+        let controller = ReadingController()
+        controller.loadViewIfNeeded()
+        let taps = try XCTUnwrap(controller.readingSurface.gestureRecognizers?.compactMap { $0 as? UITapGestureRecognizer })
+        XCTAssertEqual(taps.map(\.numberOfTapsRequired), [1])
+        let single = try XCTUnwrap(taps.first)
+        let text = ScrollReadingTextView()
+        controller.scrollText = text
+        let other = UITapGestureRecognizer()
+        text.addGestureRecognizer(other)
+        XCTAssertFalse(controller.gestureRecognizer(single, shouldBeRequiredToFailBy: other))
+        XCTAssertTrue(controller.gestureRecognizer(single, shouldRecognizeSimultaneouslyWith: other))
+        other.numberOfTapsRequired = 2
+        XCTAssertFalse(controller.gestureRecognizer(single, shouldRequireFailureOf: other))
+        XCTAssertTrue(controller.gestureRecognizer(single, shouldBeRequiredToFailBy: other))
+        XCTAssertFalse(controller.gestureRecognizer(single, shouldRecognizeSimultaneouslyWith: other))
+        XCTAssertFalse(controller.gestureRecognizer(controller.unanimatedPagePan, shouldBeRequiredToFailBy: other))
+        XCTAssertTrue(controller.gestureRecognizer(single, shouldRequireFailureOf: UILongPressGestureRecognizer()))
+
+        controller.pageEditMenuVisible = true
+        XCTAssertFalse(controller.gestureRecognizer(single, shouldBeRequiredToFailBy: other))
+        controller.pageEditMenuVisible = false
+        text.text = "AB"
+        text.selectedRange = NSRange(location: 0, length: 1)
+        XCTAssertFalse(controller.gestureRecognizer(single, shouldBeRequiredToFailBy: other))
+        XCTAssertFalse(controller.acceptsBodyGesture(single, on: text))
+        text.selectedRange = NSRange(location: 0, length: 0)
+        XCTAssertTrue(controller.gestureRecognizer(single, shouldBeRequiredToFailBy: other))
+        controller.view.addGestureRecognizer(other)
+        XCTAssertFalse(controller.gestureRecognizer(single, shouldBeRequiredToFailBy: other))
+    }
+
+    @MainActor func testOnlyProgrammaticCurlAdmitsCompetingTapsDuringTransition() throws {
+        let controller = ReadingController()
+        controller.loadViewIfNeeded()
+        let surface = controller.readingSurface
+        let tap = try XCTUnwrap(surface.gestureRecognizers?.compactMap { $0 as? UITapGestureRecognizer }.first)
+        controller.isCoverVisible = true
+        controller.pageTransitioning = true
+        controller.installedPageTurnEffect = .curl
+        XCTAssertFalse(controller.acceptsBodyGesture(tap, on: surface))
+        controller.programmaticPageTransition = true
+        XCTAssertFalse(controller.acceptsBodyGesture(controller.unanimatedPagePan, on: surface))
+        XCTAssertTrue(controller.acceptsBodyGesture(tap, on: surface))
+        XCTAssertFalse(controller.acceptsBodyGesture(tap, on: UIButton()))
+        for effect in [PageTurnEffect.slide, .none] {
+            controller.installedPageTurnEffect = effect
+            XCTAssertFalse(controller.acceptsBodyGesture(tap, on: surface))
+        }
+    }
+
+    @MainActor func testCurlTapOnlyActsAfterLandingInTheSameLayoutAndNavigation() throws {
+        let controller = ReadingController()
+        let host = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+        host.addSubview(controller.view)
+        controller.view.frame = host.bounds
+        var settings = defaultReaderSettings()
+        settings.mode = .pages
+        settings.pageTurnEffect = .curl
+        let window = ReadingWindow.preview(chunks: readingChunks())
+        var actions = 0
+        func configure(_ revision: Int) {
+            controller.configure(
+                window: window, settings: settings, anchor: 0, dark: false, typeSize: .large, navigationRevision: revision,
+                compactHeaderHeight: 22, controlsVisible: true, toggleControls: { actions += 1 },
+                readingBegan: {}, changed: { _, _ in })
+            controller.viewDidLayoutSubviews()
+        }
+        configure(0)
+        let taps = controller.readingSurface.gestureRecognizers?.compactMap { $0 as? UITapGestureRecognizer }
+        let tap = try XCTUnwrap(taps?.first { $0.numberOfTapsRequired == 1 })
+        func beginTap() {
+            controller.pageTransitioning = true
+            controller.programmaticPageTransition = true
+            XCTAssertTrue(controller.acceptsBodyGesture(tap, on: controller.activeTextView))
+        }
+        beginTap()
+        controller.tappedBody(tap)
+        XCTAssertEqual(actions, 0)
+        beginTap()
+        controller.pageTransitioning = false
+        controller.programmaticPageTransition = false
+        controller.tappedBody(tap)
+        XCTAssertEqual(actions, 1)
+        beginTap()
+        controller.pageTransitioning = false
+        controller.programmaticPageTransition = false
+        controller.pageEditMenuVisible = true
+        controller.tappedBody(tap)
+        XCTAssertEqual(actions, 1)
+        controller.pageEditMenuVisible = false
+        beginTap()
+        configure(1)
+        XCTAssertFalse(controller.pageTransitioning)
+        controller.tappedBody(tap)
+        XCTAssertEqual(actions, 1)
+        beginTap()
+        host.frame.size = CGSize(width: 874, height: 402)
+        controller.view.frame = host.bounds
+        controller.viewDidLayoutSubviews()
+        XCTAssertFalse(controller.pageTransitioning)
+        controller.tappedBody(tap)
+        XCTAssertEqual(actions, 1)
+        XCTAssertTrue(controller.acceptsBodyGesture(tap, on: controller.activeTextView))
+        controller.tappedBody(tap)
+        XCTAssertEqual(actions, 2)
+    }
+
     @MainActor func testSingleCurlKeepsTextInsetsAndUsesItsOwnBack() throws {
         let controller = ReadingController()
         controller.loadViewIfNeeded()
