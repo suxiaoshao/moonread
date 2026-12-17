@@ -183,6 +183,35 @@ final class ReaderSessionApplicationStateTests: ApplicationStateFixture {
         XCTAssertTrue(ReadingContainerRegions.permitsSpread(in: CGSize(width: 1000, height: 900)))
     }
 
+    func testBodyTapCannotReverseAnUnfinishedToolPresentationOrDismissal() throws {
+        let tools = ReaderToolSession()
+        let host = tools.host
+        tools.send(.toggleChrome)
+        XCTAssertTrue(tools.render.controls)
+        host.update(tools.render)
+        let token = try XCTUnwrap(host.token)
+        let opening = tools.render.context
+        tools.send(.toggleChrome)
+        XCTAssertEqual(tools.render.context, opening)
+        XCTAssertEqual(tools.render.compact, .progress)
+        XCTAssertTrue(tools.render.controls)
+
+        tools.send(.nativeConfirmed(token))
+        tools.send(.toggleChrome)
+        XCTAssertFalse(tools.render.controls)
+        host.update(nil)
+        XCTAssertEqual(host.phase, .dismissing)
+        let closing = tools.render.context
+        tools.send(.toggleChrome)
+        XCTAssertEqual(tools.render.context, closing)
+        XCTAssertFalse(tools.render.controls)
+
+        tools.send(.nativeDismissed(token))
+        tools.send(.toggleChrome)
+        XCTAssertTrue(tools.render.controls)
+        XCTAssertEqual(tools.render.compact, .progress)
+    }
+
     func testQuickToolsOnlyShareProgressWhenReturningToOrdinaryReading() {
         for tool in [ReaderQuickTool.settings, .more] {
             let tools = ReaderToolSession()

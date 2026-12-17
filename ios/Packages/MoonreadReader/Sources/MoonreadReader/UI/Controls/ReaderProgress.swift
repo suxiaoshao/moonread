@@ -38,6 +38,7 @@ struct ReaderProgressControls: View {
                         nextChapter.font(.caption).fixedSize()
                         percentageControls
                     }
+                    .font(.subheadline)
                     stackedProgress
                 }
             } else {
@@ -111,8 +112,7 @@ struct ReaderProgressControls: View {
             scrubbing
                 ? (preview?.chapter?.title ?? session.chapter?.title ?? "") : (session.chapter?.title ?? session.book?.title ?? "")
         )
-        .font(.headline)
-        .lineLimit(2)
+        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
         .foregroundStyle(Color(uiColor: theme.ink))
         .accessibilityIdentifier("readingChapterTitle")
     }
@@ -140,8 +140,11 @@ struct ReaderProgressControls: View {
                         } label: {
                             Text(percentage / 100, format: .percent.precision(.fractionLength(1)))
                                 .monospacedDigit()
-                        }.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
-                            .tint(Color(uiColor: theme.accent))
+                                .padding(.horizontal, LayoutTokens.compact).padding(.vertical, 4)
+                                .background(Color(uiColor: theme.input), in: .capsule)
+                                .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit, alignment: .trailing)
+                                .contentShape(.rect)
+                        }.buttonStyle(.plain).foregroundStyle(Color(uiColor: theme.ink))
                             .keyboardInputRegion().accessibilityIdentifier("editReadingPercentage")
                     }
                 }

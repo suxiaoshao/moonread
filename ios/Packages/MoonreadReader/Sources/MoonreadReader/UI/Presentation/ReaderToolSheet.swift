@@ -1,3 +1,4 @@
+import MoonreadDesign
 import OSLog
 import SwiftUI
 import UIKit
@@ -8,10 +9,16 @@ struct ReaderToolSheet: UIViewRepresentable {
     let configuration: Configuration?
     let dismissed: (ReaderHostToken, Bool) -> Void
 
+    struct CompactFace: Hashable {
+        let content: ReaderCompactContent
+        let hasSearchPreview: Bool
+    }
+
     struct Configuration {
         let token: ReaderHostToken
         let scope: ReaderNativeToolScope
-        let compact: ReaderCompactContent
+        let face: CompactFace
+        var compact: ReaderCompactContent { face.content }
         let coverLimit: () -> CGFloat?
         let mode: ReaderToolDetents.Mode
         let expanded: Bool
@@ -251,6 +258,7 @@ struct ReaderToolSheet: UIViewRepresentable {
             private static let logger = Logger(subsystem: "dev.moonread.Moonread", category: "compactPrototype")
         #endif
         private let viewport = UIScrollView()
+        private weak var outgoingContent: UIView?
         private let detents = ReaderToolDetents()
         private let contentHost: UIHostingController<AnyView>
         private let footerHost: UIHostingController<AnyView>
@@ -450,6 +458,11 @@ struct ReaderToolSheet: UIViewRepresentable {
 
         func update(_ next: Configuration) {
             guard !freezingInput else { return }
+            if configuration.face != next.face, appeared, !detailsVisible, !next.expanded, !next.dismissing,
+                configuration.compact != .none, next.compact != .none
+            {
+                fadeCompactContent(reduced: next.reduceMotion)
+            }
             if configuration.compact != next.compact {
                 compactPageChanged = true
                 retainedDetails = false
@@ -472,6 +485,37 @@ struct ReaderToolSheet: UIViewRepresentable {
             }
             updateLayout(at: measuredWidth ?? initialWidth, animated: appeared)
             updateSampling()
+        }
+
+        // Keep the old face at its original size. Only the new SwiftUI content
+        // participates in measurement, input and accessibility during the resize.
+        private func fadeCompactContent(reduced: Bool) {
+            guard let content = contentHost.viewIfLoaded else { return }
+            let timing = MotionTokens.accessoryFade(reduced: reduced)
+            outgoingContent?.removeFromSuperview()
+            if let old = content.snapshotView(afterScreenUpdates: false) {
+                old.frame = content.frame
+                old.alpha = CGFloat(content.layer.presentation()?.opacity ?? 1)
+                old.isUserInteractionEnabled = false
+                old.accessibilityElementsHidden = true
+                viewport.addSubview(old)
+                outgoingContent = old
+                UIView.animate(withDuration: timing.fadeOut, delay: 0, options: reduced ? .curveLinear : .curveEaseInOut) {
+                    old.alpha = 0
+                } completion: { _ in
+                    old.removeFromSuperview()
+                }
+            }
+            // Start at transaction commit. An absolute beginTime would count
+            // the incoming SwiftUI measurement against the fade-out interval.
+            let fade = CAKeyframeAnimation(keyPath: "opacity")
+            fade.duration = timing.delay + timing.fadeIn
+            fade.values = reduced ? [0, 1] : [0, 0, 1]
+            if !reduced {
+                fade.keyTimes = [0, NSNumber(value: timing.delay / fade.duration), 1]
+                fade.timingFunctions = [.init(name: .linear), .init(name: .easeInEaseOut)]
+            }
+            content.layer.add(fade, forKey: "readerContentFade")
         }
 
         private func applyAppearance() {
@@ -527,6 +571,7 @@ struct ReaderToolSheet: UIViewRepresentable {
             let previousMode = detents.mode
             isUpdatingDetents = true
             defer { isUpdatingDetents = false }
+            let switchingTools = compactPageChanged && configuration.compact.usesHorizontalTools
             measureCompact(width)
             configureFaces()
             let mode =
@@ -543,9 +588,10 @@ struct ReaderToolSheet: UIViewRepresentable {
                 if changedHeights { sheet.invalidateDetents() }
             }
             if animated && !configuration.reduceMotion {
-                // Resolve the new conversation host's layout guides before
-                // UIKit starts resizing the sheet to its medium detent.
-                if mode == .resizableTask && mode != previousMode { view.layoutIfNeeded() }
+                // Lay out incoming controls at their natural height before UIKit
+                // animates the sheet. Otherwise the stepper and palette animate
+                // from the previous panel's shorter layout.
+                if switchingTools || (mode == .resizableTask && mode != previousMode) { view.layoutIfNeeded() }
                 sheet.animateChanges(changes)
             } else {
                 UIView.performWithoutAnimation(changes)

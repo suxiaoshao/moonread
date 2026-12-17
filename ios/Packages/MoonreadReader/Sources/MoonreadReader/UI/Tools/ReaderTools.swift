@@ -91,7 +91,6 @@ final class ReaderToolsModel {
     }
     var collapsedVolumes: Set<UInt64> = []
     var chapterTarget: UInt64?
-    var chapterTargetCentered = true
     var chapterJumpRevision = 0
     var loadingChapters: Bool { if case .loading = chapterStructure { true } else { false } }
     private struct SearchDraft {
@@ -321,7 +320,6 @@ final class ReaderToolsModel {
     }
     var error: String?
     private var bookID: String?
-    private var currentChapter: UInt64 = 0
     private var chapterGeneration = 0
     private var chapterTask: Task<ChapterOutline, Error>?
     private var notesGeneration = 0
@@ -396,6 +394,7 @@ final class ReaderToolsModel {
             self.bookID = bookID
             chapters = []
             chapterStructure = .idle
+            chapterTarget = nil
             releaseCoverage()
             collapsedVolumes = []
             chapterFilter = ""
@@ -405,7 +404,6 @@ final class ReaderToolsModel {
             searchState = searchActive ? .open(.init(), .finished(.editing)) : .closed(.init(), .editing)
         }
         guard library else { return }
-        self.currentChapter = currentChapter
         if preservingPosition && !changed {
             await refreshChapters(jumpTo: allChapters.isEmpty ? currentChapter : nil)
             guard !Task.isCancelled, !isLeaving, self.bookID == bookID else { return }
@@ -435,20 +433,19 @@ final class ReaderToolsModel {
 
     func showChapter(_ offset: UInt64) {
         guard !isLeaving else { return }
-        currentChapter = offset
         chapterFilter = ""
         if let parent = allChapters.last(where: { $0.startUtf8 <= offset })?.parentUtf8 {
             collapsedVolumes.remove(parent)
         }
         updateChapterRows()
-        jumpToChapter(offset)
+        chapterTarget = chapters.last(where: { $0.startUtf8 <= offset })?.startUtf8 ?? chapters.first?.startUtf8
+        chapterJumpRevision += 1
     }
 
     func filterChapters(_ value: String) {
         guard !isLeaving, value != chapterFilter else { return }
         chapterFilter = value
         updateChapterRows()
-        if value.isEmpty { showChapter(currentChapter) } else { jumpToChapter(nil) }
     }
 
     func toggleVolume(_ offset: UInt64) {
@@ -463,14 +460,6 @@ final class ReaderToolsModel {
             // Search the entire snapshot, including children of folded volumes.
             chapters = allChapters.filter { $0.title.localizedCaseInsensitiveContains(chapterFilter) }
         }
-    }
-
-    private func jumpToChapter(_ offset: UInt64?) {
-        chapterTarget =
-            offset.flatMap { target in chapters.last(where: { $0.startUtf8 <= target })?.startUtf8 }
-            ?? chapters.first?.startUtf8
-        chapterTargetCentered = offset != nil
-        chapterJumpRevision += 1
     }
 
     /// Cancel actual data work when its directory owner goes away. Keep the last
@@ -509,7 +498,11 @@ final class ReaderToolsModel {
             let current = if let previous, previous.outline == result { previous } else { ChapterStructure(outline: result) }
             if current.version != previous?.version { releaseCoverage() }
             chapterStructure = .ready(current)
-            if let offset { showChapter(offset) } else if current.version != previous?.version { updateChapterRows() }
+            if let offset, previous != nil || chapterFilter.isEmpty {
+                showChapter(offset)
+            } else if current.version != previous?.version {
+                updateChapterRows()
+            }
         } catch is CancellationError {} catch {
             guard !isLeaving, !Task.isCancelled, generation == chapterGeneration else { return }
             let message = ReaderMessages.error(error)

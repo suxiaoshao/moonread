@@ -349,18 +349,43 @@ import XCTest
         waitUntil { self.anchor() == position }
     }
 
+    func testCurlDoubleTapOnTextTurnsWithoutSelecting() {
+        launchPageTurnReader(effect: "Curl")
+        ready(app.buttons["coverBookDetails"])
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.52)).tap()
+        let text = body()
+        XCTAssertTrue(app.buttons["coverBookDetails"].waitForNonExistence(timeout: 5))
+        // Use the same glyph as the long-press test. The first tap should return to the cover.
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0.21, dy: 0.14)).doubleTap()
+        ready(app.buttons["coverBookDetails"])
+        XCTAssertFalse(app.menuItems["标注"].exists)
+    }
+
     func testCurlPreservesTextSelectionAndAnnotationTapInThePageTurnArea() {
         launchPageTurnReader(effect: "Curl")
         ready(app.buttons["coverBookDetails"])
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.84, dy: 0.52)).tap()
         let text = body()
         let position = anchor()
-        let mark = text.coordinate(withNormalizedOffset: CGVector(dx: 0.23, dy: 0.16))
+        // Press and tap the same glyph inside the left page-turn zone.
+        let mark = text.coordinate(withNormalizedOffset: CGVector(dx: 0.21, dy: 0.14))
         mark.press(forDuration: 0.65)
-        let highlight = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "标注")).firstMatch
-        ready(highlight).tap()
+        // The menu item enters the accessibility tree while the menu is still moving.
+        let highlight = app.menuItems["标注"].firstMatch
+        var previousFrame = CGRect.null
+        waitUntil {
+            guard highlight.exists, highlight.isHittable else {
+                previousFrame = .null
+                return false
+            }
+            let frame = highlight.frame
+            defer { previousFrame = frame }
+            return !frame.isEmpty && frame == previousFrame
+        }
+        highlight.tap()
+        XCTAssertTrue(highlight.waitForNonExistence(timeout: 5))
         XCTAssertEqual(anchor(), position)
-        mark.withOffset(CGVector(dx: 8, dy: -9)).tap()
+        mark.tap()
         ready(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "删除标注")).firstMatch)
     }
 
@@ -747,6 +772,173 @@ import XCTest
         _ = body()
         XCTAssertFalse(app.buttons["更换编码"].exists)
     }
+    private func openVolumeBook() {
+        launch(["--ui-test-chapter-volumes", "--ui-test-smoke-restored", "--ui-test-app-appearance", "dark"])
+        shelf()
+        ready(file(sample)).tap()
+        for _ in 0..<3 where body().label.hasPrefix("封面") { body().swipeUp() }
+        XCTAssertFalse(body().label.hasPrefix("封面"))
+    }
+
+    private func openVolumeDirectory() -> UInt64 {
+        openVolumeBook()
+        let position = anchor()
+        XCTAssertNotEqual(position, UInt64.max)
+        controls()
+        ready(app.buttons["showChapters"]).tap()
+        return position
+    }
+
+    func testChapterDirectoryReopensAtReadingChapter() {
+        openVolumeBook()
+        controls()
+        ready(app.buttons["editReadingPercentage"]).tap()
+        let input = ready(app.textFields["readingPercentageInput"])
+        input.coordinate(withNormalizedOffset: .init(dx: 0.98, dy: 0.5)).tap()
+        input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: (input.value as? String ?? "").count) + "16.7")
+        ready(app.buttons["confirmReadingPercentage"]).tap()
+        ready(app.buttons["continueFromHere"]).tap()
+        let position = anchor()
+        XCTAssertGreaterThan(position, 0)
+        XCTAssertNotEqual(position, UInt64.max)
+        for attempt in 1...3 {
+            controls()
+            XCTAssertTrue(ready(element("readingChapterTitle")).label.contains("第27章"))
+            ready(app.buttons["showChapters"]).tap()
+            let row = app.buttons["第27章 Section27"]
+            waitUntil { row.exists && row.isHittable && row.isSelected }
+            let list = app.collectionViews["chapterList"].firstMatch
+            XCTAssertEqual(row.frame.midY, list.frame.midY, accuracy: row.frame.height)
+            XCTAssertFalse(app.buttons["returnToCurrentChapter"].exists)
+            snapshot("d-open-\(attempt)")
+            ready(app.buttons["closeReaderLibrary"]).tap()
+            XCTAssertEqual(anchor(), position)
+        }
+    }
+
+    private func openChapterSearch() -> XCUIElement {
+        let field = app.searchFields.firstMatch
+        if #available(iOS 26, *), !field.exists {
+            ready(app.navigationBars.buttons["搜索"]).tap()
+        }
+        ready(field).tap()
+        return field
+    }
+
+    private func cancelChapterSearch() {
+        if #available(iOS 26, *) {
+            // A wide iPad sheet can use the field's clear control to end search.
+            if app.buttons["关闭"].firstMatch.exists {
+                app.buttons["关闭"].firstMatch.tap()
+            } else {
+                ready(app.searchFields.firstMatch.buttons.firstMatch).tap()
+            }
+        } else {
+            ready(app.buttons["取消"].firstMatch).tap()
+        }
+    }
+
+    func testChapterDirectory() {
+        var position = openVolumeDirectory()
+        let first = ready(app.buttons["volume-0"])
+        // A restored session can land on the pinned volume itself. Start in
+        // chapter 1 so scrolling within this volume can hide the current row.
+        if first.isSelected {
+            ready(app.buttons["第1章 Section1"]).tap()
+            ready(app.buttons["continueFromHere"]).tap()
+            waitUntil { self.anchor() > 0 && self.anchor() != UInt64.max }
+            position = anchor()
+            controls()
+            ready(app.buttons["showChapters"]).tap()
+        }
+        XCTAssertTrue(ready(app.buttons["第1章 Section1"]).isSelected)
+        let list = app.collectionViews["chapterList"].firstMatch
+        let second = app.buttons.matching(NSPredicate(format: "label == %@", "第2卷 分卷")).firstMatch
+        func chapter(_ n: Int) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "第\(n)章 ")).firstMatch
+        }
+        func toggle(_ button: XCUIElement, to value: String) {
+            let top = button.frame.minY
+            button.tap()
+            waitUntil { button.exists && button.value as? String == value }
+            XCTAssertEqual(button.frame.minY, top, accuracy: 2)
+        }
+        snapshot("d-start")
+        toggle(first, to: "已收起")
+        snapshot("d-home")
+        toggle(second, to: "已收起")
+        toggle(second, to: "已展开")
+        toggle(first, to: "已展开")
+        let start = list.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.80))
+        let end = start.withOffset(.init(dx: 0, dy: -min(440, list.frame.height * 0.66)))
+        for _ in 0..<2 {
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0.2)
+        }
+        let nearby = chapter(31)
+        snapshot("d-before")
+        XCTAssertTrue(nearby.isHittable)
+        let top = first.frame.minY
+        toggle(first, to: "已收起")
+        snapshot("d-fold")
+        XCTAssertTrue(second.isHittable)
+        XCTAssertFalse(nearby.exists)
+        first.tap()
+        waitUntil { nearby.exists && nearby.isHittable }
+        XCTAssertEqual(first.frame.minY, top, accuracy: 2)
+        snapshot("d-again")
+
+        let field = openChapterSearch()
+        field.typeText("Section125")
+        XCTAssertTrue(ready(chapter(125)).isHittable)
+        snapshot("d-result")
+        cancelChapterSearch()
+        waitUntil { nearby.exists && nearby.isHittable }
+        snapshot("d-cancel")
+        ready(app.buttons["returnToCurrentChapter"]).tap()
+        waitUntil { chapter(1).isHittable }
+        snapshot("d-return")
+        ready(app.buttons["closeReaderLibrary"]).tap()
+        XCTAssertEqual(anchor(), position)
+    }
+
+    func testChapterSearchIncludesFoldedRowsAndClearsWithoutJumping() {
+        let position = openVolumeDirectory()
+        let first = ready(app.buttons["volume-0"])
+        first.tap()
+        waitUntil { first.value as? String == "已收起" }
+        let field = openChapterSearch()
+        field.typeText("Section31")
+        let result = ready(app.buttons["第31章 Section31"])
+        XCTAssertTrue(result.isHittable)
+        field.typeText("z")
+        ready(app.staticTexts["没有找到章节"])
+        snapshot("d-empty")
+        ready(field.buttons.firstMatch).tap()
+        waitUntil { first.exists && first.value as? String == "已收起" }
+        XCTAssertFalse(result.exists)
+        snapshot("d-clear")
+        if app.searchFields.firstMatch.exists { cancelChapterSearch() }
+        waitUntil { first.exists && first.value as? String == "已收起" }
+        ready(app.buttons["returnToCurrentChapter"]).tap()
+        waitUntil { first.value as? String == "已展开" }
+        XCTAssertTrue(ready(app.buttons["第1章 Section1"]).isHittable)
+        ready(app.buttons["closeReaderLibrary"]).tap()
+        XCTAssertEqual(anchor(), position)
+    }
+
+    func testChapterSearchSubmissionKeepsResultsAndSelectionPreviews() {
+        let position = openVolumeDirectory()
+        _ = ready(app.buttons["volume-0"])
+        let field = openChapterSearch()
+        field.typeText("Section125\n")
+        let result = ready(app.buttons["第125章 Section125"])
+        ready(app.buttons["returnToCurrentChapter"])
+        XCTAssertFalse(app.buttons["第1章 Section1"].exists)
+        result.tap()
+        ready(app.buttons["returnFromBrowse"]).tap()
+        waitUntil { self.anchor() == position }
+    }
+
     func testU14CorrectChapterAndNavigate() {
         launch()
         shelf()

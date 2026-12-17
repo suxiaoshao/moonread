@@ -141,6 +141,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
     var reportGeneration = 0
     var pageTransitioning = false
     var programmaticPageTransition = false
+    var curlTapGeneration: Int?
     private var compactHeaderHeight: CGFloat = 0
     var preservePageBoundaries = false
     var pendingWindow: ReadingWindow?
@@ -177,17 +178,11 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         }
         readingSurface.addGestureRecognizer(observer)
         let singleTap = UITapGestureRecognizer(target: self, action: #selector(tappedBody(_:)))
-        let doubleTap = UITapGestureRecognizer(target: self, action: #selector(ignoredDoubleTap))
-        doubleTap.numberOfTapsRequired = 2
-        for recognizer in [singleTap, doubleTap] {
-            recognizer.cancelsTouchesInView = false
-            recognizer.delaysTouchesBegan = false
-            recognizer.delaysTouchesEnded = false
-            recognizer.delegate = self
-            readingSurface.addGestureRecognizer(recognizer)
-        }
-        // Wait for a possible second tap without stealing native word selection.
-        singleTap.require(toFail: doubleTap)
+        singleTap.cancelsTouchesInView = false
+        singleTap.delaysTouchesBegan = false
+        singleTap.delaysTouchesEnded = false
+        singleTap.delegate = self
+        readingSurface.addGestureRecognizer(singleTap)
         singleTap.require(toFail: unanimatedPagePan)
         backNavigation.canBegin = { [weak self] in
             guard let self, allowsBackGesture,

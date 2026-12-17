@@ -137,6 +137,9 @@ enum ReaderListeningPanelTransition {
         case .hideChrome:
             hideChrome()
         case .toggleChrome:
+            // A second body tap must not revoke a sheet that UIKit is still
+            // presenting, or reopen it before the dismissal callback.
+            guard host.phase == .released || host.phase == .confirmed else { return }
             if render.controls { hideChrome() } else { showChrome() }
         case .quick(let tool):
             if case .quick(let current) = intent, current == tool {
