@@ -220,16 +220,32 @@ import XCTest
         ready(app.segmentedControls["readerThemeTabs"].buttons["排版"]).tap()
         let toggle = app.switches["showReadingInfo"].firstMatch
         let preview = ready(app.buttons["toggleReadingPreview"])
-        for _ in 0..<3 where !toggle.isHittable || toggle.frame.maxY > preview.frame.minY {
+        func scrollToEnd() {
             let start = app.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.73))
             start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.32)))
         }
+        func assertLastRowVisible() {
+            // The preview button excludes the drag indicator. Compare the
+            // entire switch row with the enclosing sheet, even after a tap.
+            let containers = app.otherElements.containing(.button, identifier: "toggleReadingPreview")
+            guard let top = containers.allElementsBoundByAccessibilityElement.map(\.frame.minY).max() else {
+                return XCTFail("Missing reading preview container")
+            }
+            XCTAssertTrue(toggle.isHittable)
+            XCTAssertLessThanOrEqual(toggle.frame.maxY, top)
+        }
+        scrollToEnd()
+        for _ in 0..<2 where !toggle.isHittable || toggle.frame.maxY > preview.frame.minY { scrollToEnd() }
         XCTAssertEqual(ready(toggle).value as? String, "1")
-        XCTAssertLessThanOrEqual(toggle.frame.maxY, preview.frame.minY)
+        assertLastRowVisible()
         snapshot("d-form")
         toggle.coordinate(withNormalizedOffset: .init(dx: 0.92, dy: 0.5)).tap()
         waitUntil { toggle.value as? String == "0" }
+        assertLastRowVisible()
         snapshot("d-hidden-form")
+        scrollToEnd()
+        assertLastRowVisible()
+        snapshot("d-hidden-form-end")
         preview.tap()
         ready(element("readingPreviewText"))
         XCTAssertFalse(element("readingPreviewInfo").exists)
