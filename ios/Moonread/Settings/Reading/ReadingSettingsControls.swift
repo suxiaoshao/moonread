@@ -108,15 +108,14 @@ struct ReadingSettingsControls: View {
                     "段间距", value: binding(\.paragraphSpacing), range: typographyControls.paragraphSpacing.range,
                     step: typographyControls.paragraphSpacing.step, id: "paragraphSpacing")
             }.listRowBackground(Color(uiColor: theme.surface))
-            Section {
+            Section("页面") {
                 numberRow("左右边距", value: binding(\.horizontalMargin), range: 12...48, step: 2, id: "horizontalMargin")
                 numberRow("最大行宽", value: binding(\.maximumLineWidth), range: 320...1200, step: 40, id: "maximumLineWidth")
-                Toggle("显示顶部阅读信息", isOn: binding(\.showReadingInfo))
-                    .accessibilityIdentifier("showReadingInfo")
-            } header: {
-                Text("页面")
-            } footer: {
-                Text("在正文顶部显示章节、阅读进度、时间和电量。").accessibilityIdentifier("readingInfoExplanation")
+                Toggle(isOn: binding(\.showReadingInfo)) {
+                    Text("显示顶部阅读信息")
+                    Text("章节、阅读进度、时间和电量")
+                }
+                .accessibilityIdentifier("showReadingInfo")
             }.listRowBackground(Color(uiColor: theme.surface))
             if settings.mode == .pages {
                 Section("分页边距") {
