@@ -625,6 +625,91 @@ final class ChapterPaginationTests: ReaderRenderingFixture {
         }
     }
 
+    @MainActor func testActiveSentenceSurvivesCorrectionDuringTurnAndNarrowReflow() throws {
+        let source = window([(.heading, "甲\n"), (.body, "前\n"), (.heading, "乙\n"), (.body, "后\n"), (.heading, "丙\n"), (.body, "末段\n")])
+        let old = ReadingWindow.preview(chunks: source.chunks)
+        let host = UIWindow(frame: CGRect(x: 0, y: 0, width: 386, height: 660))
+        let reader = ReadingController()
+        host.addSubview(reader.view)
+        reader.view.frame = host.bounds
+        let target = source.chunks[5].startUtf8
+        var moves: [UInt64] = []
+        func display(_ window: ReadingWindow, _ style: ReaderSettings) {
+            reader.configure(
+                window: window, settings: style, anchor: target, dark: false, typeSize: .large, compactHeaderHeight: 22,
+                controlsVisible: false, toggleControls: {}, readingBegan: {}, changed: { p, _ in moves.append(p) })
+            reader.viewDidLayoutSubviews()
+        }
+        display(old, settings)
+        XCTAssertEqual(reader.currentLeaves.first?.page.start, 0)
+        XCTAssertEqual(reader.captureViewport()?.offset, target)
+        reader.pageTransitioning = true
+        display(source, settings)
+        XCTAssertNotNil(reader.pendingWindow)
+        XCTAssertEqual(reader.currentLeaves.first?.page.start, 0)
+        reader.pageTransitioning = false
+        reader.pagingInteractionEnded()
+        XCTAssertEqual(reader.currentLeaves.first?.page.start, source.chunks[4].startUtf8)
+        var bigger = settings
+        bigger.fontSize = 32
+        bigger.pageTopWithInfo = 4
+        bigger.pageBottom = 16
+        display(source, bigger)
+        XCTAssertEqual(reader.captureViewport()?.offset, target)
+        XCTAssertEqual(reader.anchor, target)
+        XCTAssertEqual(reader.anchorLeaf?.page.insets.top, 4)
+        XCTAssertEqual(reader.anchorLeaf?.page.insets.bottom, 16)
+        display(old, bigger)
+        XCTAssertEqual(reader.currentLeaves.first?.page.start, 0)
+        XCTAssertEqual(reader.captureViewport()?.offset, target)
+        XCTAssertTrue(moves.isEmpty)
+    }
+
+    @MainActor func testRightLeafSurvivesChapterSplitAndUnpairedReverseTurn() throws {
+        let source = window([(.heading, "甲\n"), (.body, "前\n"), (.heading, "乙\n"), (.body, "后\n"), (.heading, "丙\n"), (.body, "末段\n")])
+        let folded = window([(.heading, "甲\n"), (.body, "前\n"), (.heading, "乙\n"), (.body, "后\n"), (.body, "丙\n"), (.body, "末段\n")])
+        let host = UIWindow(frame: CGRect(x: 0, y: 0, width: 1024, height: 670))
+        let reader = ReadingController()
+        host.addSubview(reader.view)
+        reader.view.frame = host.bounds
+        reader.contentGeometry = ReadingContentGeometry(size: host.bounds.size)
+        var style = settings
+        style.pageTurnEffect = .none
+        var moves: [UInt64] = []
+        func display(_ window: ReadingWindow, _ anchor: UInt64, _ revision: Int, restoring: ReadingViewport? = nil) {
+            reader.configure(
+                window: window, settings: style, anchor: anchor, dark: false, typeSize: .large, navigationRevision: revision,
+                navigation: ReadingNavigation(restoring: restoring), compactHeaderHeight: 22, controlsVisible: false, toggleControls: {},
+                readingBegan: {}, changed: { p, _ in moves.append(p) })
+            reader.viewDidLayoutSubviews()
+        }
+        let target = source.chunks[5].startUtf8
+        display(folded, 0, 0)
+        display(folded, target, 1)
+        XCTAssertEqual(reader.currentLeaves.map(\.index), [0, 1])
+        XCTAssertEqual(reader.anchorLeaf?.index, 1)
+        let saved = try XCTUnwrap(reader.captureViewport())
+        XCTAssertEqual(saved.offset, target)
+        display(source, target, 1)
+        XCTAssertEqual(reader.anchorLeaf?.index, 2)
+        display(source, 0, 2)
+        display(source, target, 3, restoring: saved)
+        XCTAssertEqual(reader.anchorLeaf?.index, 2)
+        XCTAssertEqual(reader.captureViewport()?.offset, target)
+        XCTAssertTrue(moves.isEmpty)
+        display(source, source.chunks[2].startUtf8, 4)
+        XCTAssertEqual(reader.currentLeaves.map(\.index), [1, 2])
+        reader.movePage(-1)
+        XCTAssertEqual(reader.currentLeaves.map(\.index), [0])
+        let single = try XCTUnwrap(reader.captureViewport())
+        display(source, target, 5)
+        XCTAssertTrue(single.unpairedBeforeSpread)
+        display(source, single.offset, 6, restoring: single)
+        XCTAssertEqual(reader.currentLeaves.map(\.index), [0])
+        reader.movePage(1)
+        XCTAssertEqual(reader.currentLeaves.map(\.index), [1, 2])
+    }
+
     @MainActor func testOversizedHeadingAndPartialParagraphCanMakeProgress() {
         let title = String(repeating: "卷🌙", count: 88) + "\n"
         let source = window([(.body, "开头\n"), (.heading, title), (.body, "内容\n"), (.heading, "章末\n")])

@@ -102,7 +102,14 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
     }
     var toggleControls: (() -> Void)?
     var readingBegan: (() -> Void)?
-    var window: ReadingWindow?
+    var window: ReadingWindow? {
+        didSet {
+            if window?.paragraphs != oldValue?.paragraphs {
+                hasHeading = window?.paragraphs.contains { $0.kind == .heading || $0.kind == .volume } == true
+            }
+        }
+    }
+    private var hasHeading = false
     var didSelectText: () -> Void = {}
     var annotationWitness: String?
     var renderCover: ReaderCoverRenderer?
@@ -113,6 +120,9 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
     private var dark = false
     var theme = ThemeSurface.initial
     let ink = ReadingInk()
+    // Keep the same dynamic provider when projecting a new window. Creating
+    // another UIColor closure makes otherwise identical attributed runs differ.
+    private(set) lazy var bodyInk = ink.dynamic
     var reduceMotion = false
     var typeSize: DynamicTypeSize = .large
     var changed: ((UInt64, Bool) -> Void)?
@@ -241,7 +251,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         let navigating = self.navigationRevision != navigationRevision
         let layoutChanged =
             fontLayoutVersion != ReadingTypography.layoutVersion || !settings.hasSameLayout(as: self.settings) || self.typeSize != typeSize
-            || (self.window?.chunks == window.chunks && self.window?.paragraphs != window.paragraphs)
+            || (settings.mode == .scroll && self.window?.chunks == window.chunks && self.window?.paragraphs != window.paragraphs)
             || self.compactHeaderHeight != compactHeaderHeight
         if navigating || layoutChanged { autoReading?.pause() }
         if settings.mode != .scroll { autoReading?.end() }
@@ -550,7 +560,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         let minimumHeight =
             settings.map { settings in
                 let margins = settings.mode == .pages ? settings.pageTop + settings.pageBottom : 20
-                return ReadingTypography.font(settings).lineHeight + margins
+                return ReadingTypography.font(settings, heading: settings.mode == .pages && hasHeading).lineHeight + margins
             } ?? 0
         if contentGeometry != nil {
             guard ReadingContainerRegions.valid(surface, inside: view.bounds, minimumHeight: minimumHeight) else {
@@ -670,7 +680,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             autoReading?.pause()
             layoutEpoch &+= 1
             if pendingNavigation == nil, let savedViewport {
-                anchor = hadWideLayout ? (layoutAnchor ?? savedViewport.offset) : savedViewport.offset
+                anchor = hadWideLayout && savedViewport.pages.isEmpty ? (layoutAnchor ?? savedViewport.offset) : savedViewport.offset
                 isCoverVisible = savedViewport.isCover
             }
             retainedSelection = savedSelection

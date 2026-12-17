@@ -51,6 +51,9 @@ struct ReadingViewport {
     var pageSize: CGSize? = nil
     var leafCount = 1
     var groupStart: UInt64? = nil
+    // A reverse turn may stop just before an existing spread. This is
+    // different from a partial tail waiting for more text.
+    var unpairedBeforeSpread = false
 }
 
 @MainActor
