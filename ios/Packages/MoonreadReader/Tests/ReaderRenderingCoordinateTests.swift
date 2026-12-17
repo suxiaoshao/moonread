@@ -151,32 +151,70 @@ final class ReadingFoldLayoutTests: XCTestCase {
 }
 
 final class ReadingTopCornerTests: XCTestCase {
-    @MainActor func testWindowResolvesOnlyMissingPageMargins() {
-        for top in [false, true] {
-            for bottom in [false, true] {
-                let defaults = ReadingPageMargins(topReserved: top, bottomReserved: bottom)
-                var settings = defaultReaderSettings()
-                settings.mode = .pages
-                func margins() -> UIEdgeInsets { ReadingTypography.insets(settings, width: 390, defaults: defaults) }
-                XCTAssertEqual(margins(), UIEdgeInsets(top: 12, left: 16, bottom: bottom ? 0 : 12, right: 16))
-                settings.showReadingInfo = false
-                XCTAssertEqual(margins().top, top ? 0 : 12)
-                settings.pageTopWithoutInfo = 0
-                XCTAssertEqual(margins().top, 0)
-                XCTAssertEqual(margins().bottom, bottom ? 0 : 12)
-                settings.pageBottom = 4
-                settings.pageTopWithInfo = 16
-                settings.showReadingInfo = true
-                XCTAssertEqual(margins().top, 16)
-                XCTAssertEqual(margins().bottom, 4)
-                settings.mode = .scroll
-                settings.pageTopWithInfo = 0
-                settings.pageBottom = 0
-                XCTAssertEqual(margins().top, 16)
-                XCTAssertEqual(margins().bottom, 4)
-            }
+    @MainActor func testPreviewUsesHostWindowGroupEvenWhenItsOwnBoundsStayNarrow() {
+        let text = ReadingPreviewTextView()
+        text.frame = CGRect(x: 0, y: 0, width: 320, height: 360)
+        let portrait = ReadingPageMargins(group: .portrait, top: 62, bottom: 34)
+        let wide = ReadingPageMargins(group: .large, top: 0, bottom: 25)
+        var settings = defaultReaderSettings()
+        settings.mode = .pages
+        settings.showReadingInfo = false
+        func check(_ window: ReadingPageMargins, _ top: CGFloat, _ bottom: CGFloat) {
+            text.configure(source: .sample, settings: settings, surface: .initial, typeSize: .large, pageDefaults: window)
+            text.layoutIfNeeded()
+            XCTAssertEqual(text.textContainerInset.top, top)
+            XCTAssertEqual(text.textContainerInset.bottom, bottom)
         }
+        check(portrait, 62, 20)
+        settings = portrait.editing(settings, \.withoutInfo, to: 0)
+        settings = portrait.editing(settings, \.bottom, to: 0)
+        check(portrait, 0, 0)
+        check(wide, 16, 20)
+        check(portrait, 0, 0)
+        settings = portrait.resetting(settings)
+        check(portrait, 62, 20)
+        settings.showReadingInfo = true
+        check(portrait, 12, 20)
     }
+
+    @MainActor func testWindowResolvesOnlyMissingPageMargins() throws {
+        let phone = ReadingPageMargins(group: .portrait, top: 47, bottom: 34)
+        let island = ReadingPageMargins(group: .portrait, top: 62, bottom: 34)
+        let cover = ReadingPageMargins(group: .portrait, top: 66.33, bottom: 34, cover: true)
+        let landscape = ReadingPageMargins(group: .landscape, top: 0, bottom: 21)
+        let large = ReadingPageMargins(group: .large, top: 0, bottom: 25)
+        let folded = ReadingPageMargins(group: .large, top: 20, bottom: 0)
+        var settings = defaultReaderSettings()
+        settings.mode = .pages
+        func values(_ window: ReadingPageMargins) -> [Double] {
+            let margins = window.resolving(settings)
+            return [margins.withInfo, margins.withoutInfo, margins.bottom]
+        }
+        XCTAssertEqual(values(.unobstructed), [12, 12, 12])
+        XCTAssertEqual(values(phone), [12, 48, 20])
+        XCTAssertEqual(values(island), [12, 62, 20])
+        XCTAssertEqual(values(cover), [16, 74, 20])
+        XCTAssertEqual(values(landscape), [8, 8, 16])
+        XCTAssertEqual(values(large), [12, 16, 20])
+        XCTAssertEqual(values(folded), [12, 16, 12])
+        settings = phone.editing(settings, \.withoutInfo, to: 0)
+        settings = landscape.editing(settings, \.bottom, to: 0)
+        settings = large.editing(settings, \.withInfo, to: 48)
+        settings = try decodeReaderSettings(json: encodeReaderSettings(value: settings))
+        XCTAssertEqual(values(cover), [16, 0, 20])
+        XCTAssertEqual(values(landscape), [8, 8, 0])
+        XCTAssertEqual(values(folded), [48, 16, 12])
+        settings = cover.resetting(settings)
+        XCTAssertNil(settings.portraitMargins)
+        XCTAssertEqual(values(phone), [12, 48, 20])
+        XCTAssertEqual(values(cover), [16, 74, 20])
+        XCTAssertEqual(values(landscape), [8, 8, 0])
+        XCTAssertEqual(values(large), [48, 16, 20])
+        settings.mode = .scroll
+        let scrolling = ReadingTypography.insets(settings, width: 390, defaults: large)
+        XCTAssertEqual(scrolling, UIEdgeInsets(top: 16, left: 16, bottom: 4, right: 16))
+    }
+
     @MainActor func testReadingInfoLayoutAndSafeAreaFade() throws {
         for mode in [ReadingMode.scroll, .pages] {
             var shown = defaultReaderSettings()
@@ -445,10 +483,10 @@ final class TextCoordinatesReaderIntegrationTests: ReaderRenderingFixture {
         }
         let original = pages(settings)
         var wide = settings
-        wide.pageTopWithoutInfo = 2
+        wide.portraitMargins = PageMarginOverrides(withInfo: nil, withoutInfo: 2, bottom: nil)
         XCTAssertTrue(wide.hasSameLayout(as: settings))
-        wide.pageTopWithInfo = 48
-        wide.pageBottom = 48
+        wide.portraitMargins?.withInfo = 48
+        wide.portraitMargins?.bottom = 48
         XCTAssertFalse(wide.hasSameLayout(as: settings))
         let repaged = pages(wide, keeping: original)
         assertCoverage(repaged, window: window)
@@ -482,8 +520,7 @@ final class TextCoordinatesReaderIntegrationTests: ReaderRenderingFixture {
         var pages: [TextPage] = []
         for (shown, top, bottom) in [(true, 16.0, 4.0), (false, 0, 0), (false, 48, 48), (true, 16, 4)] {
             settings.showReadingInfo = shown
-            if shown { settings.pageTopWithInfo = top } else { settings.pageTopWithoutInfo = top }
-            settings.pageBottom = bottom
+            settings.portraitMargins = PageMarginOverrides(withInfo: shown ? top : nil, withoutInfo: shown ? nil : top, bottom: bottom)
             let insets = ReadingTypography.insets(settings, width: frame.width)
             pages = TextPage.paginate(prepared, size: frame.size, insets: insets, preserving: pages)
             assertCoverage(pages, window: window)
@@ -678,8 +715,7 @@ final class ChapterPaginationTests: ReaderRenderingFixture {
         XCTAssertEqual(reader.currentLeaves.first?.page.start, source.chunks[4].startUtf8)
         var bigger = settings
         bigger.fontSize = 32
-        bigger.pageTopWithInfo = 4
-        bigger.pageBottom = 16
+        bigger.portraitMargins = PageMarginOverrides(withInfo: 4, withoutInfo: nil, bottom: 16)
         display(source, bigger)
         XCTAssertEqual(reader.captureViewport()?.offset, target)
         XCTAssertEqual(reader.anchor, target)

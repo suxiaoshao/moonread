@@ -12,7 +12,7 @@ import XCTest
 @testable import MoonreadReader
 
 final class ReaderSettingsReaderIntegrationTests: ReaderIntegrationFixture {
-    func testReaderCacheKeepsMissingMarginsAcrossUnrelatedEditsAndPreservesExplicitOldValues() throws {
+    func testReaderCacheKeepsReleasedValuesAndPersistsOnlyEditedMarginGroups() throws {
         let suite = "MarginUpgrade.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -29,16 +29,20 @@ final class ReaderSettingsReaderIntegrationTests: ReaderIntegrationFixture {
         try cache.persist(settings)
         let upgraded = try ReaderSettingsCache(defaults: defaults).get()
         XCTAssertEqual(upgraded.fontSize, 26)
-        XCTAssertNil(upgraded.pageTopWithInfo)
-        XCTAssertNil(upgraded.pageTopWithoutInfo)
-        XCTAssertNil(upgraded.pageBottom)
-        for (top, bottom) in [(16.0, 4.0), (0, 0)] {
-            settings.pageTopWithInfo = top
-            settings.pageTopWithoutInfo = 0
-            settings.pageBottom = bottom
-            try cache.persist(settings)
-            XCTAssertEqual(try ReaderSettingsCache(defaults: defaults).get(), settings)
-        }
+        XCTAssertNil(upgraded.portraitMargins)
+        XCTAssertNil(upgraded.landscapeMargins)
+        XCTAssertNil(upgraded.largeMargins)
+        settings.portraitMargins = PageMarginOverrides(withInfo: nil, withoutInfo: 0, bottom: nil)
+        settings.landscapeMargins = PageMarginOverrides(withInfo: 0, withoutInfo: 96, bottom: 48)
+        settings.largeMargins = PageMarginOverrides(withInfo: 16, withoutInfo: 0, bottom: 4)
+        try cache.persist(settings)
+        XCTAssertEqual(try ReaderSettingsCache(defaults: defaults).get(), settings)
+        settings = ReadingPageMargins.unobstructed.resetting(settings)
+        XCTAssertNil(settings.portraitMargins)
+        XCTAssertEqual(settings.landscapeMargins?.withoutInfo, 96)
+        XCTAssertEqual(settings.largeMargins?.bottom, 4)
+        try cache.persist(settings)
+        XCTAssertEqual(try ReaderSettingsCache(defaults: defaults).get(), settings)
     }
     // S343: 书内和设置页共用当前偏好；交错与连续编辑保留最后一次，持久化仍经过 Rust 校验。
     @MainActor func testSettingsMemoryCopyTracksValidatedPersistence() async throws {

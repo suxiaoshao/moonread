@@ -79,7 +79,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
     private(set) var scrollFade: ReadingScrollFade?
     let bottomFade = CAGradientLayer()
     var stableInsets = UIEdgeInsets.zero
-    private(set) var pageDefaults = ReadingPageMargins(topReserved: false, bottomReserved: false)
+    private(set) var pageDefaults = ReadingPageMargins.unobstructed
     private var insetSize = CGSize.zero
     /// Only an inline first-use guide reserves space. Sheets still keep the full reader viewport.
     var guideHeight: CGFloat = 0 {
@@ -251,7 +251,8 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         let oldWindow = self.window
         let navigating = self.navigationRevision != navigationRevision
         let layoutChanged =
-            fontLayoutVersion != ReadingTypography.layoutVersion || !settings.hasSameLayout(as: self.settings) || self.typeSize != typeSize
+            fontLayoutVersion != ReadingTypography.layoutVersion || !settings.hasSameLayout(as: self.settings, defaults: pageDefaults)
+            || self.typeSize != typeSize
             || (settings.mode == .scroll && self.window?.chunks == window.chunks && self.window?.paragraphs != window.paragraphs)
             || self.compactHeaderHeight != compactHeaderHeight
         if navigating || layoutChanged { autoReading?.pause() }
@@ -493,7 +494,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
                 if insets.bottom == 0 && stableInsets.bottom == 0 {
                     stableInsets.top = min(stableInsets.top, insets.top)
                 } else if insets.top > 0 {
-                    stableInsets.top = stableInsets.top > 0 ? min(stableInsets.top, insets.top) : insets.top
+                    stableInsets.top = ReadingPageMargins.stableTop(stableInsets.top, sampling: insets.top)
                 }
             }
         } else if !expandedPhone && (contentGeometry == nil || !controlsVisible) {
@@ -536,6 +537,10 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         if settings?.mode == .scroll {
             if viewport.height > viewport.width { contentInsets.top = max(contentInsets.top, LayoutTokens.page) }
             contentInsets.bottom = 0
+        } else if settings?.mode == .pages {
+            // The page margin is measured from the window or fold, including
+            // the space normally reserved for the home indicator.
+            contentInsets.bottom = 0
         }
         if guideHeight > 0 { contentInsets.bottom = max(contentInsets.bottom, guideHeight + insets.bottom) }
 
@@ -566,9 +571,14 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             surface.size.height += fade.height
             nextFade = fade
         }
-        // On a corner display the top clearance may come entirely from the
-        // local camera layout, with only a lateral inset on the window.
-        let defaults = ReadingPageMargins(topReserved: stableInsets.top > 0 || header != nil, bottomReserved: stableInsets.bottom > 0)
+        if settings?.mode == .pages {
+            // Keep the header's original position and horizontal clearance.
+            // A hidden header releases the entire top, except window controls.
+            let start = showsInfo ? header?.maxY ?? surface.minY : windowedPad ? safeArea.minY : viewport.minY
+            surface.size.height = surface.maxY - start
+            surface.origin.y = start
+        }
+        let defaults = settings?.mode == .pages ? ReadingPageMargins(window: window, stableInsets: stableInsets) : .unobstructed
         let minimumHeight =
             settings.map { settings in
                 let insets = ReadingTypography.insets(settings, width: surface.width, defaults: defaults)

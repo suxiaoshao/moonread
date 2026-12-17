@@ -5,7 +5,7 @@ import MoonreadReader
 import SwiftUI
 
 struct ReaderSettingsView: View {
-    @State private var pageDefaults = ReadingPageMargins(topReserved: false, bottomReserved: false)
+    @State private var pageDefaults = ReadingPageMargins.unobstructed
     @Environment(\.launchEnvironment) private var launchEnvironment
     @Binding var settings: ReaderSettings
     let preview: ReadingPreviewSource
@@ -268,13 +268,10 @@ struct ReaderSettingsView: View {
         }
     }
     private var readingPreview: some View {
-        var previewSettings = settings
-        let margins = pageDefaults.resolving(settings)
-        previewSettings.pageTopWithInfo = margins.withInfo
-        previewSettings.pageTopWithoutInfo = margins.withoutInfo
-        previewSettings.pageBottom = margins.bottom
-        return ReadingPreviewPane(source: preview, settings: previewSettings, surface: previewTheme, position: previewPosition)
-            .onDisappear { previewPosition.capture() }
+        ReadingPreviewPane(
+            source: preview, settings: settings, surface: previewTheme, position: previewPosition, pageDefaults: pageDefaults
+        )
+        .onDisappear { previewPosition.capture() }
     }
     private func paletteEditor(_ value: PaletteDraft) -> some View {
         PaletteEditor(draft: value, showsAppPreview: false)
@@ -312,11 +309,29 @@ private struct ReadingMarginWindow: UIViewRepresentable {
     @Binding var defaults: ReadingPageMargins
     final class Probe: UIView {
         var publish: ((ReadingPageMargins) -> Void)?
+        private var sampledSize = CGSize.zero
+        private var stableTop: CGFloat = 0
+        private var last: ReadingPageMargins?
         override func layoutSubviews() {
             super.layoutSubviews()
             guard let window else { return }
-            let next = ReadingPageMargins(window: window)
-            Task { @MainActor [weak self] in self?.publish?(next) }
+            var area = window.safeAreaInsets
+            // Like the reading surface, don't adopt a temporarily taller
+            // status region as the new baseline for this window size.
+            if sampledSize != window.bounds.size {
+                sampledSize = window.bounds.size
+                stableTop = area.top
+            } else {
+                stableTop = ReadingPageMargins.stableTop(stableTop, sampling: area.top)
+            }
+            area.top = stableTop
+            let next = ReadingPageMargins(window: window, stableInsets: area)
+            guard next != last else { return }
+            last = next
+            Task { @MainActor [weak self] in
+                guard self?.last == next else { return }
+                self?.publish?(next)
+            }
         }
         override func safeAreaInsetsDidChange() {
             super.safeAreaInsetsDidChange()

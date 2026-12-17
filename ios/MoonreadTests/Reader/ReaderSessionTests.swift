@@ -64,7 +64,8 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
         reader.movePage(1)
         await awaitState { moves.count == 2 }
         XCTAssertEqual(moves, [0, last.start])
-        settings.pageTopWithInfo = 36
+        settings.portraitMargins = PageMarginOverrides(withInfo: 36, withoutInfo: nil, bottom: nil)
+        settings.largeMargins = settings.portraitMargins
         settings.fontSize = 32
         render(active)
         await active.leave().value

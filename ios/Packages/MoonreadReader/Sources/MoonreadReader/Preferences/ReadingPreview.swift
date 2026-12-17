@@ -80,12 +80,17 @@ public struct ReadingPreviewSource: Equatable {
 /// A preview uses the same fonts, paragraph semantics and TextKit drawing as
 /// the reader, without a ReaderSession, progress writes or device side effects.
 public struct ReadingPreviewPane: View {
+    let pageDefaults: ReadingPageMargins
     let source: ReadingPreviewSource
     let settings: ReaderSettings
     let surface: ThemeSurface
     var position: ReadingPreviewPosition?
 
-    public init(source: ReadingPreviewSource, settings: ReaderSettings, surface: ThemeSurface, position: ReadingPreviewPosition? = nil) {
+    public init(
+        source: ReadingPreviewSource, settings: ReaderSettings, surface: ThemeSurface, position: ReadingPreviewPosition? = nil,
+        pageDefaults: ReadingPageMargins = .unobstructed
+    ) {
+        self.pageDefaults = pageDefaults
         self.source = source
         self.settings = settings
         self.surface = surface
@@ -105,7 +110,7 @@ public struct ReadingPreviewPane: View {
                 .padding(.horizontal, LayoutTokens.content)
                 .accessibilityIdentifier("readingPreviewInfo")
             }
-            ReadingPreviewText(source: source, settings: settings, surface: surface, position: position)
+            ReadingPreviewText(source: source, settings: settings, surface: surface, position: position, pageDefaults: pageDefaults)
                 .accessibilityIdentifier("readingPreviewText")
         }
     }
@@ -116,6 +121,7 @@ struct ReadingPreviewText: UIViewRepresentable {
     let settings: ReaderSettings
     let surface: ThemeSurface
     var position: ReadingPreviewPosition?
+    var pageDefaults: ReadingPageMargins
     var fontRevision = ReadingTypography.layoutVersion
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.launchEnvironment) private var launchEnvironment
@@ -123,7 +129,8 @@ struct ReadingPreviewText: UIViewRepresentable {
     func updateUIView(_ view: ReadingPreviewTextView, context: Context) {
         position?.view = view
         view.uiTesting = launchEnvironment.uiTesting
-        view.configure(source: source, settings: settings, surface: surface, typeSize: typeSize, restored: position?.saved)
+        view.configure(
+            source: source, settings: settings, surface: surface, typeSize: typeSize, restored: position?.saved, pageDefaults: pageDefaults)
     }
 }
 
@@ -133,6 +140,7 @@ final class ReadingPreviewTextView: UITextView {
     private let paint = ReadingInk()
     private var source: ReadingPreviewSource?
     private var settings: ReaderSettings?
+    private var pageDefaults = ReadingPageMargins.unobstructed
     private var surface = ThemeSurface.initial
     private var typeSize: DynamicTypeSize?
     private var fontLayoutVersion = -1
@@ -170,21 +178,22 @@ final class ReadingPreviewTextView: UITextView {
 
     func configure(
         source: ReadingPreviewSource, settings: ReaderSettings, surface: ThemeSurface, typeSize: DynamicTypeSize,
-        restored: ReadingPreviewPosition.Saved? = nil
+        restored: ReadingPreviewPosition.Saved? = nil, pageDefaults: ReadingPageMargins = .unobstructed
     ) {
         if self.source != source {
             pendingAnchor = restored?.anchor ?? source.anchor
             pendingPosition = restored
             needsTextLayout = true
             accessibilityLabel = nil
-        } else if fontLayoutVersion != ReadingTypography.layoutVersion || !settings.hasSameLayout(as: self.settings)
-            || self.typeSize != typeSize
+        } else if fontLayoutVersion != ReadingTypography.layoutVersion || !settings.hasSameLayout(as: self.settings, defaults: pageDefaults)
+            || self.typeSize != typeSize || (settings.mode == .pages && self.pageDefaults != pageDefaults)
         {
             pendingAnchor = projectionAnchor()
             needsTextLayout = true
         }
         self.source = source
         self.settings = settings
+        self.pageDefaults = pageDefaults
         self.surface = surface
         self.typeSize = typeSize
         fontLayoutVersion = ReadingTypography.layoutVersion
@@ -213,7 +222,7 @@ final class ReadingPreviewTextView: UITextView {
         if bounds.width > 60, let source, let settings, needsTextLayout || layoutWidth != bounds.width {
             rendering = true
             let anchor = pendingAnchor ?? projectionAnchor()
-            textContainerInset = ReadingTypography.insets(settings, width: bounds.width)
+            textContainerInset = ReadingTypography.insets(settings, width: bounds.width, defaults: pageDefaults)
             let prepared = ReadingTypography.prepare(source.window, settings: settings, ink: paint.dynamic, preview: true)
             textStorage.setAttributedString(prepared.attributedText)
             readingText = prepared.readingText

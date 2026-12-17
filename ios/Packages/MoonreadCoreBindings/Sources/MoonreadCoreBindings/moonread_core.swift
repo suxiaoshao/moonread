@@ -7099,6 +7099,64 @@ public func FfiConverterTypeMetadataReference_lift(_ buf: RustBuffer) throws -> 
 }
 
 
+public struct PageMarginOverrides: Equatable, Hashable {
+    public var withInfo: Double?
+    public var withoutInfo: Double?
+    public var bottom: Double?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(withInfo: Double?, withoutInfo: Double?, bottom: Double?) {
+        self.withInfo = withInfo
+        self.withoutInfo = withoutInfo
+        self.bottom = bottom
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PageMarginOverrides: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePageMarginOverrides: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PageMarginOverrides {
+        return
+            try PageMarginOverrides(
+                withInfo: FfiConverterOptionDouble.read(from: &buf), 
+                withoutInfo: FfiConverterOptionDouble.read(from: &buf), 
+                bottom: FfiConverterOptionDouble.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PageMarginOverrides, into buf: inout [UInt8]) {
+        FfiConverterOptionDouble.write(value.withInfo, into: &buf)
+        FfiConverterOptionDouble.write(value.withoutInfo, into: &buf)
+        FfiConverterOptionDouble.write(value.bottom, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePageMarginOverrides_lift(_ buf: RustBuffer) throws -> PageMarginOverrides {
+    return try FfiConverterTypePageMarginOverrides.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypePageMarginOverrides_lower(_ value: PageMarginOverrides) -> RustBuffer {
+    return FfiConverterTypePageMarginOverrides.lower(value)
+}
+
+
 public struct RawHashStep {
     public var next: RawHashState?
     public var sha256: String?
@@ -7475,9 +7533,9 @@ public struct ReaderSettings: Equatable, Hashable {
     public var horizontalMargin: Double
     public var maximumLineWidth: Double
     public var showReadingInfo: Bool
-    public var pageTopWithInfo: Double?
-    public var pageTopWithoutInfo: Double?
-    public var pageBottom: Double?
+    public var portraitMargins: PageMarginOverrides?
+    public var landscapeMargins: PageMarginOverrides?
+    public var largeMargins: PageMarginOverrides?
     public var keepAwake: Bool
     /**
      * None leaves the system brightness alone. Values are normalized 0...1.
@@ -7487,7 +7545,7 @@ public struct ReaderSettings: Equatable, Hashable {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(mode: ReadingMode, pageTurnEffect: PageTurnEffect, fontSize: Double, lineSpacing: Double, autoReadingSpeed: Double, font: ReaderFont, importedFont: ImportedReaderFont?, paragraphSpacing: Double, indent: ReadingIndent, horizontalMargin: Double, maximumLineWidth: Double, showReadingInfo: Bool, pageTopWithInfo: Double?, pageTopWithoutInfo: Double?, pageBottom: Double?, keepAwake: Bool, 
+    public init(mode: ReadingMode, pageTurnEffect: PageTurnEffect, fontSize: Double, lineSpacing: Double, autoReadingSpeed: Double, font: ReaderFont, importedFont: ImportedReaderFont?, paragraphSpacing: Double, indent: ReadingIndent, horizontalMargin: Double, maximumLineWidth: Double, showReadingInfo: Bool, portraitMargins: PageMarginOverrides?, landscapeMargins: PageMarginOverrides?, largeMargins: PageMarginOverrides?, keepAwake: Bool, 
         /**
          * None leaves the system brightness alone. Values are normalized 0...1.
          */brightness: Double?, orientation: ReadingOrientation) {
@@ -7503,9 +7561,9 @@ public struct ReaderSettings: Equatable, Hashable {
         self.horizontalMargin = horizontalMargin
         self.maximumLineWidth = maximumLineWidth
         self.showReadingInfo = showReadingInfo
-        self.pageTopWithInfo = pageTopWithInfo
-        self.pageTopWithoutInfo = pageTopWithoutInfo
-        self.pageBottom = pageBottom
+        self.portraitMargins = portraitMargins
+        self.landscapeMargins = landscapeMargins
+        self.largeMargins = largeMargins
         self.keepAwake = keepAwake
         self.brightness = brightness
         self.orientation = orientation
@@ -7539,9 +7597,9 @@ public struct FfiConverterTypeReaderSettings: FfiConverterRustBuffer {
                 horizontalMargin: FfiConverterDouble.read(from: &buf), 
                 maximumLineWidth: FfiConverterDouble.read(from: &buf), 
                 showReadingInfo: FfiConverterBool.read(from: &buf), 
-                pageTopWithInfo: FfiConverterOptionDouble.read(from: &buf), 
-                pageTopWithoutInfo: FfiConverterOptionDouble.read(from: &buf), 
-                pageBottom: FfiConverterOptionDouble.read(from: &buf), 
+                portraitMargins: FfiConverterOptionTypePageMarginOverrides.read(from: &buf), 
+                landscapeMargins: FfiConverterOptionTypePageMarginOverrides.read(from: &buf), 
+                largeMargins: FfiConverterOptionTypePageMarginOverrides.read(from: &buf), 
                 keepAwake: FfiConverterBool.read(from: &buf), 
                 brightness: FfiConverterOptionDouble.read(from: &buf), 
                 orientation: FfiConverterTypeReadingOrientation.read(from: &buf)
@@ -7561,9 +7619,9 @@ public struct FfiConverterTypeReaderSettings: FfiConverterRustBuffer {
         FfiConverterDouble.write(value.horizontalMargin, into: &buf)
         FfiConverterDouble.write(value.maximumLineWidth, into: &buf)
         FfiConverterBool.write(value.showReadingInfo, into: &buf)
-        FfiConverterOptionDouble.write(value.pageTopWithInfo, into: &buf)
-        FfiConverterOptionDouble.write(value.pageTopWithoutInfo, into: &buf)
-        FfiConverterOptionDouble.write(value.pageBottom, into: &buf)
+        FfiConverterOptionTypePageMarginOverrides.write(value.portraitMargins, into: &buf)
+        FfiConverterOptionTypePageMarginOverrides.write(value.landscapeMargins, into: &buf)
+        FfiConverterOptionTypePageMarginOverrides.write(value.largeMargins, into: &buf)
         FfiConverterBool.write(value.keepAwake, into: &buf)
         FfiConverterOptionDouble.write(value.brightness, into: &buf)
         FfiConverterTypeReadingOrientation.write(value.orientation, into: &buf)
@@ -15692,6 +15750,30 @@ fileprivate struct FfiConverterOptionTypeMetadataReference: FfiConverterRustBuff
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeMetadataReference.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypePageMarginOverrides: FfiConverterRustBuffer {
+    typealias SwiftType = PageMarginOverrides?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypePageMarginOverrides.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypePageMarginOverrides.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }

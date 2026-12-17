@@ -3,52 +3,6 @@ import MoonreadDataTypes
 import SwiftUI
 import UIKit
 
-/// Defaults belong to the reading window, never to a presented settings sheet.
-/// An edit writes just the edited field, including an explicit zero.
-public struct ReadingPageMargins: Equatable {
-    public private(set) var withInfo: Double
-    public private(set) var withoutInfo: Double
-    public private(set) var bottom: Double
-
-    public init(topReserved: Bool, bottomReserved: Bool) {
-        withInfo = 12
-        withoutInfo = topReserved ? 0 : 12
-        bottom = bottomReserved ? 0 : 12
-    }
-
-    @MainActor public init(window: UIWindow) {
-        let area = window.safeAreaInsets
-        let size = window.bounds.size
-        let isPad = window.traitCollection.userInterfaceIdiom == .pad
-        let windowed = window.windowScene.map { size.width < $0.screen.bounds.width || size.height < $0.screen.bounds.height } == true
-        let status = window.windowScene?.statusBarManager?.statusBarFrame.height ?? 0
-        // A full-screen pad hides its status row for reading. A phone with
-        // only a temporary status row likewise has no permanent top reserve.
-        let statusOnly = area.bottom == 0 && area.top <= status
-        var top = isPad ? windowed : area.top > 0 && !statusOnly
-        if #available(iOS 27.1, *), !top, window.traitCollection.userInterfaceIdiom == .phone {
-            if ReadingContainerRegions.isExpandedPhone(window, wide: window.traitCollection.horizontalSizeClass == .regular) {
-                top = true
-            } else if size.height > size.width && window.reservedRegions(kind: .division).isEmpty {
-                top =
-                    ReadingContainerRegions.topCorner(
-                        in: window.bounds, safeArea: window.bounds.inset(by: area),
-                        occlusions: window.reservedRegions(kind: .occlusion).map(\.frame),
-                        headerHeight: ReadingTextMetrics.compactHeaderHeight) != nil
-            }
-        }
-        self.init(topReserved: top, bottomReserved: area.bottom > 0)
-    }
-
-    public func resolving(_ settings: ReaderSettings) -> Self {
-        var result = self
-        if let value = settings.pageTopWithInfo { result.withInfo = value }
-        if let value = settings.pageTopWithoutInfo { result.withoutInfo = value }
-        if let value = settings.pageBottom { result.bottom = value }
-        return result
-    }
-}
-
 extension ReaderSettings {
     /// Convenience for native layout fixtures and an explicitly chosen base style.
     init(mode: ReadingMode, fontSize: Double, lineSpacing: Double) {
@@ -71,15 +25,19 @@ extension ReaderSettings {
         }
     }
 
-    var pageTop: Double? { showReadingInfo ? pageTopWithInfo : pageTopWithoutInfo }
-
-    func hasSameLayout(as other: ReaderSettings?) -> Bool {
+    func hasSameLayout(as other: ReaderSettings?, defaults: ReadingPageMargins = .unobstructed) -> Bool {
         guard let other else { return false }
+        if mode == .pages {
+            let before = defaults.resolving(other)
+            let after = defaults.resolving(self)
+            guard before.bottom == after.bottom,
+                showReadingInfo ? before.withInfo == after.withInfo : before.withoutInfo == after.withoutInfo
+            else { return false }
+        }
         return mode == other.mode && fontSize == other.fontSize && lineSpacing == other.lineSpacing
             && fontChoice == other.fontChoice && paragraphSpacing == other.paragraphSpacing && indent == other.indent
             && horizontalMargin == other.horizontalMargin && maximumLineWidth == other.maximumLineWidth
             && showReadingInfo == other.showReadingInfo
-            && (mode != .pages || (pageTop == other.pageTop && pageBottom == other.pageBottom))
     }
 }
 
@@ -145,7 +103,7 @@ enum ReadingTypography {
 
     static func insets(
         _ settings: ReaderSettings, width: CGFloat,
-        defaults: ReadingPageMargins = .init(topReserved: false, bottomReserved: false)
+        defaults: ReadingPageMargins = .unobstructed
     ) -> UIEdgeInsets {
         let horizontal = min(max(settings.horizontalMargin, (width - settings.maximumLineWidth) / 2), max(12, (width - 80) / 2))
         let scrollingTop = settings.showReadingInfo ? ReadingTextMetrics.insets.top : 0

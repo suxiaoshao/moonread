@@ -201,8 +201,9 @@ import XCTest
         // Compare the form with the unobstructed reader, before presenting any sheet.
         let page = body().frame
         let window = app.windows.firstMatch.frame
-        let initialHidden = page.minY - window.minY > 22 ? 0 : 12
-        let initialBottom = window.maxY > page.maxY ? 0 : 12
+        let safeTop = page.minY - window.minY - 22
+        XCTAssertEqual(page.maxY, window.maxY, accuracy: 1)
+        let reset = app.buttons["resetPageMargins"]
         let shown = element("pageTopWithInfo")
         let hidden = element("pageTopWithoutInfo")
         let bottom = element("pageBottom")
@@ -217,13 +218,14 @@ import XCTest
             ready(app.segmentedControls["readerThemeTabs"].buttons["排版"]).tap()
             ready(preview)
             let start = app.coordinate(withNormalizedOffset: .init(dx: 0.31, dy: 0.73))
-            for _ in 0..<3 where !bottom.isHittable || bottom.frame.maxY > preview.frame.minY {
+            for _ in 0..<3 where !reset.exists || reset.frame.maxY > preview.frame.minY || reset.frame.isEmpty {
                 start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.31, dy: 0.27)))
             }
             ready(bottom)
             assertAboveReadingPreview(ready(toggle))
             XCTAssertTrue(bottom.isEnabled)
             assertAboveReadingPreview(bottom)
+            assertAboveReadingPreview(reset)
         }
         func expectMargins(_ values: [String]) {
             XCTAssertEqual([shown, hidden, bottom].compactMap { $0.value as? String }, values)
@@ -234,8 +236,11 @@ import XCTest
         openMargins()
         XCTAssertTrue(ready(shown).isEnabled)
         XCTAssertFalse(ready(hidden).isEnabled)
-        expectMargins(["12", String(initialHidden), String(initialBottom)])
-        let edited = ["14", String(initialHidden + 2), String(initialBottom + 2)]
+        let standard = [12, safeTop > 0 ? Int(ceil(safeTop / 2)) * 2 : 12, safeTop > 0 ? 20 : 12]
+        let initialValues = shown.value as? String == "16" ? [16, 74, 20] : standard
+        expectMargins(initialValues.map(String.init))
+        XCTAssertFalse(reset.isEnabled)
+        let edited = initialValues.map { String($0 + 2) }
         snapshot("d-margins")
         increment(shown)
         toggle.coordinate(withNormalizedOffset: .init(dx: 0.92, dy: 0.5)).tap()
@@ -273,6 +278,19 @@ import XCTest
         XCTAssertTrue(hidden.isEnabled)
         expectMargins(edited)
         snapshot("d-margins-reopened")
+        XCTAssertTrue(reset.isEnabled)
+        reset.tap()
+        expectMargins(initialValues.map(String.init))
+        XCTAssertFalse(reset.isEnabled)
+        XCTAssertTrue(hidden.isEnabled)
+        snapshot("d-margins-reset")
+        ready(back).tap()
+        XCTAssertTrue(navigation.waitForNonExistence(timeout: 5))
+        if settings.exists { center.tap() }
+        XCTAssertTrue(settings.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(body().frame.minY, window.minY, accuracy: 1)
+        XCTAssertEqual(anchor(), final)
+        snapshot("d-reset-page")
     }
 
     private func assertAboveReadingPreview(_ row: XCUIElement) {

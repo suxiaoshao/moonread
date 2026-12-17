@@ -120,11 +120,15 @@ struct ReadingSettingsControls: View {
             }.listRowBackground(Color(uiColor: theme.surface))
             if settings.mode == .pages {
                 Section("分页边距") {
-                    pageMargin("上边距（有顶部信息）", \.pageTopWithInfo, pageDefaults.withInfo, id: "pageTopWithInfo")
+                    pageMargin("上边距（有顶部信息）", \.withInfo, \.withInfo, id: "pageTopWithInfo")
                         .disabled(!settings.showReadingInfo)
-                    pageMargin("上边距（无顶部信息）", \.pageTopWithoutInfo, pageDefaults.withoutInfo, id: "pageTopWithoutInfo")
+                    pageMargin("上边距（无顶部信息）", \.withoutInfo, \.withoutInfo, maximum: 96, id: "pageTopWithoutInfo")
                         .disabled(settings.showReadingInfo)
-                    pageMargin("下边距", \.pageBottom, pageDefaults.bottom, id: "pageBottom")
+                    pageMargin("下边距", \.bottom, \.bottom, id: "pageBottom")
+                    Button("恢复默认") { settings = pageDefaults.resetting(settings) }
+                        .disabled(pageDefaults.resetting(settings) == settings)
+                        .accessibilityLabel("恢复当前分页边距默认值")
+                        .accessibilityIdentifier("resetPageMargins")
                 }.listRowBackground(Color(uiColor: theme.surface))
             }
         }
@@ -132,12 +136,15 @@ struct ReadingSettingsControls: View {
         .contentMargins(.bottom, bottomContentInset, for: .scrollContent)
         .themedPage().accessibilityIdentifier("readerTypographyControls")
     }
-    private func pageMargin(_ title: LocalizedStringKey, _ key: WritableKeyPath<ReaderSettings, Double?>, _ fallback: Double, id: String)
+    private func pageMargin(
+        _ title: LocalizedStringKey, _ key: WritableKeyPath<PageMarginOverrides, Double?>, _ resolved: KeyPath<ReadingPageMargins, Double>,
+        maximum: Double = 48, id: String
+    )
         -> some View
     {
-        let item = binding(key)
-        let value = Binding(get: { item.wrappedValue ?? fallback }, set: { item.wrappedValue = $0 })
-        return numberRow(title, value: value, range: 0...48, step: 2, id: id, points: true)
+        let value = Binding(
+            get: { pageDefaults.resolving(settings)[keyPath: resolved] }, set: { settings = pageDefaults.editing(settings, key, to: $0) })
+        return numberRow(title, value: value, range: 0...maximum, step: 2, id: id, points: true)
     }
     private func numberRow(
         _ title: LocalizedStringKey, value: Binding<Double>, range: ClosedRange<Double>, step: Double, id: String, points: Bool = false
