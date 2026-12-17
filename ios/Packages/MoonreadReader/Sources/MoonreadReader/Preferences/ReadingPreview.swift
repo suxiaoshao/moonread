@@ -94,14 +94,17 @@ public struct ReadingPreviewPane: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text(verbatim: source.title).font(.caption).lineLimit(1)
-                Spacer()
-                Text(settings.fontSize, format: .number.precision(.fractionLength(0))).font(.caption).monospacedDigit()
+            if settings.showReadingInfo {
+                HStack {
+                    Text(verbatim: source.title).font(.caption).lineLimit(1)
+                    Spacer()
+                    Text(settings.fontSize, format: .number.precision(.fractionLength(0))).font(.caption).monospacedDigit()
+                }
+                .padding(.vertical, 12)
+                .foregroundStyle(Color(uiColor: surface.secondary))
+                .padding(.horizontal, LayoutTokens.content)
+                .accessibilityIdentifier("readingPreviewInfo")
             }
-            .padding(.vertical, 12)
-            .foregroundStyle(Color(uiColor: surface.secondary))
-            .padding(.horizontal, LayoutTokens.content)
             ReadingPreviewText(source: source, settings: settings, surface: surface, position: position)
                 .accessibilityIdentifier("readingPreviewText")
         }

@@ -283,6 +283,42 @@ final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
         XCTAssertTrue(moves.isEmpty)
     }
 
+    @MainActor func testCustomMarginsKeepReadingAnchorAcrossNarrowAndWideWindows() throws {
+        let controller = ReadingController()
+        let host = UIWindow(frame: CGRect(x: 0, y: 0, width: 386, height: 570))
+        host.addSubview(controller.view)
+        controller.view.frame = host.bounds
+        let chunks = readingChunks()
+        let offset = chunks[3].startUtf8
+        var settings = defaultReaderSettings()
+        settings.mode = .pages
+        settings.showReadingInfo = false
+        settings.fontSize = 28
+        settings.pageTopWithoutInfo = 26
+        settings.pageBottom = 18
+        var moves: [UInt64] = []
+        controller.configure(
+            window: .preview(chunks: chunks), settings: settings, anchor: offset, dark: false, typeSize: .large,
+            compactHeaderHeight: 22, controlsVisible: false, toggleControls: {}, readingBegan: {},
+            changed: { position, _ in moves.append(position) })
+        // The intermediate landscape window is still too narrow for two readable columns.
+        for (width, count) in [(386.0, 1), (633, 1), (1120, 2), (633, 1), (387, 1)] {
+            host.frame.size.width = width
+            controller.view.frame = host.bounds
+            controller.contentGeometry = ReadingContentGeometry(size: host.bounds.size)
+            controller.viewDidLayoutSubviews()
+            XCTAssertEqual(controller.currentLeaves.count, count)
+            let leaf = try XCTUnwrap(controller.anchorLeaf)
+            XCTAssertTrue((leaf.page.start..<leaf.page.end).contains(offset))
+            let view = try XCTUnwrap(leaf.view as? UITextView)
+            XCTAssertEqual(view.textContainerInset.top, 26)
+            XCTAssertEqual(view.textContainerInset.bottom, 18)
+            XCTAssertEqual(controller.anchor, offset)
+            XCTAssertEqual(controller.layoutAnchor, offset)
+        }
+        XCTAssertTrue(moves.isEmpty)
+    }
+
     @MainActor func testBodyTapTakesPriorityOnlyOverTextMultiTapWhenReading() throws {
         let controller = ReadingController()
         controller.loadViewIfNeeded()

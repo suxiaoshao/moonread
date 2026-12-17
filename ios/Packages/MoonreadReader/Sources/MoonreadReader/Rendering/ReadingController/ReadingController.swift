@@ -475,9 +475,12 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             insetSize = viewport.size
             stableInsets = insets
         }
-        // On iPad showing the tools adds a status-bar inset to the same
-        // window. Do not make that temporary height part of the page layout.
-        if !expandedPhone && (contentGeometry == nil || !controlsVisible) {
+        // On a full-screen iPad the status bar can outlast the tools when
+        // dismissing the percentage editor. Keep the unobstructed extent
+        // for this window size even after controlsVisible becomes false.
+        if isPad && !windowedPad {
+            stableInsets.top = min(stableInsets.top, insets.top)
+        } else if !expandedPhone && (contentGeometry == nil || !controlsVisible) {
             stableInsets.top = max(stableInsets.top, insets.top)
         }
         stableInsets.bottom = max(stableInsets.bottom, insets.bottom)
@@ -519,7 +522,9 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
 
         if contentGeometry != nil || expandedPhone { hadWideLayout = true }
         let safeArea = viewport.inset(by: contentInsets)
-        var surface = safeArea.inset(by: UIEdgeInsets(top: compactHeaderHeight, left: 0, bottom: 0, right: 0))
+        let showsInfo = settings?.showReadingInfo != false
+        let infoHeight = showsInfo ? compactHeaderHeight : 0
+        var surface = safeArea.inset(by: UIEdgeInsets(top: infoHeight, left: 0, bottom: 0, right: 0))
         var header: CGRect?
         var nextFade: ReadingScrollFade?
         // A horizontal toolbar can still leave a camera reservation in the window.
@@ -534,9 +539,21 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             header = corner.header
             nextFade = corner.fade
         }
+        if !showsInfo, settings?.mode == .scroll, nextFade == nil, !expandedPhone,
+            !isPad, viewport.height > viewport.width, contentGeometry == nil,
+            let fade = ReadingScrollFade.aboveText(safeTop: min(surface.minY, insets.top))
+        {
+            surface.origin.y -= fade.height
+            surface.size.height += fade.height
+            nextFade = fade
+        }
+        let minimumHeight =
+            settings.map { settings in
+                let margins = settings.mode == .pages ? settings.pageTop + settings.pageBottom : 20
+                return ReadingTypography.font(settings).lineHeight + margins
+            } ?? 0
         if contentGeometry != nil {
-            let font = settings.map { ReadingTypography.font($0) } ?? UIFont.preferredFont(forTextStyle: .body)
-            guard ReadingContainerRegions.valid(surface, inside: view.bounds, minimumHeight: font.lineHeight + 20) else {
+            guard ReadingContainerRegions.valid(surface, inside: view.bounds, minimumHeight: minimumHeight) else {
                 recordLayout("layout.rejected", proposed: surface)
                 return
             }
@@ -579,25 +596,23 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             }
         }
         if nextFrames.count == 1 {
-            let minimum = settings.map { ReadingTypography.font($0).lineHeight + 20 } ?? 0
             guard
                 let region = ReadingContainerRegions.preferred(
                     regions, previous: readingRegion, horizontalDivision: divisions.first { $0.width > $0.height },
-                    minimumHeight: minimum)
+                    minimumHeight: minimumHeight)
             else { return }
             nextSurface = region
             if region.minY > surface.minY {
-                nextSurface.origin.y += compactHeaderHeight
-                nextSurface.size.height = max(1, nextSurface.height - compactHeaderHeight)
+                nextSurface.origin.y += infoHeight
+                nextSurface.size.height = max(1, nextSurface.height - infoHeight)
             }
             nextFrames = [CGRect(origin: .zero, size: nextSurface.size)]
         }
         if contentGeometry != nil {
-            let font = settings.map { ReadingTypography.font($0) } ?? UIFont.preferredFont(forTextStyle: .body)
-            guard ReadingContainerRegions.valid(nextSurface, inside: view.bounds, minimumHeight: font.lineHeight + 20),
+            guard ReadingContainerRegions.valid(nextSurface, inside: view.bounds, minimumHeight: minimumHeight),
                 nextFrames.allSatisfy({
                     ReadingContainerRegions.valid(
-                        $0, inside: CGRect(origin: .zero, size: nextSurface.size), minimumHeight: font.lineHeight + 20)
+                        $0, inside: CGRect(origin: .zero, size: nextSurface.size), minimumHeight: minimumHeight)
                 })
             else {
                 recordLayout("layout.rejectedRegion", proposed: nextSurface)
@@ -625,8 +640,11 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             return
         }
         readingSurface.frame = nextSurface
-        let fadeHeightChanged = scrollFade?.height != nextFade?.height
-        var avoidsTitle = isPad || expandedPhone || contentGeometry != nil || window.traitCollection.verticalSizeClass == .compact
+        let fadeHeightChanged = scrollFade?.firstLineInset != nextFade?.firstLineInset
+        // A hidden header leaves the first line beneath the navigation title.
+        // Mask only the actual toolbar overlap while tools are visible.
+        var avoidsTitle =
+            !showsInfo || isPad || expandedPhone || contentGeometry != nil || window.traitCollection.verticalSizeClass == .compact
         if #available(iOS 27.1, *), !expandedPhone, hasVerticalBarEdge, viewport.width > viewport.height {
             avoidsTitle = ReaderToolSheet.usesCoverQuickTools(in: window)
         }
@@ -637,7 +655,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
                 x: nextSurface.minX, y: max(0, nextSurface.minY - compactHeaderHeight),
                 width: nextSurface.width, height: compactHeaderHeight)
         }
-        let placement = ReadingHeaderPlacement(frame: header, keepsStatusBar: windowedPad)
+        let placement = ReadingHeaderPlacement(frame: showsInfo ? header : nil, keepsStatusBar: windowedPad)
         if reportedHeader != placement {
             reportedHeader = placement
             Task { @MainActor [weak self] in

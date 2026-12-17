@@ -111,20 +111,40 @@ struct ReadingSettingsControls: View {
             Section("页面") {
                 numberRow("左右边距", value: binding(\.horizontalMargin), range: 12...48, step: 2, id: "horizontalMargin")
                 numberRow("最大行宽", value: binding(\.maximumLineWidth), range: 320...1200, step: 40, id: "maximumLineWidth")
+                Toggle(isOn: binding(\.showReadingInfo)) {
+                    Text("显示顶部阅读信息")
+                    Text("章节、阅读进度、时间和电量")
+                }
+                .accessibilityIdentifier("showReadingInfo")
             }.listRowBackground(Color(uiColor: theme.surface))
+            if settings.mode == .pages {
+                Section("分页边距") {
+                    pageMargin("上边距（有顶部信息）", \.pageTopWithInfo, id: "pageTopWithInfo")
+                        .disabled(!settings.showReadingInfo)
+                    pageMargin("上边距（无顶部信息）", \.pageTopWithoutInfo, id: "pageTopWithoutInfo")
+                        .disabled(settings.showReadingInfo)
+                    pageMargin("下边距", \.pageBottom, id: "pageBottom")
+                }.listRowBackground(Color(uiColor: theme.surface))
+            }
         }
         .contentMargins(.top, LayoutTokens.compact, for: .scrollContent)
         .contentMargins(.bottom, bottomContentInset, for: .scrollContent)
         .themedPage().accessibilityIdentifier("readerTypographyControls")
     }
-    private func numberRow(_ title: LocalizedStringKey, value: Binding<Double>, range: ClosedRange<Double>, step: Double, id: String)
+    private func pageMargin(_ title: LocalizedStringKey, _ key: WritableKeyPath<ReaderSettings, Double>, id: String) -> some View {
+        numberRow(title, value: binding(key), range: 0...48, step: 2, id: id, points: true)
+    }
+    private func numberRow(
+        _ title: LocalizedStringKey, value: Binding<Double>, range: ClosedRange<Double>, step: Double, id: String, points: Bool = false
+    )
         -> some View
     {
         Stepper(value: value, in: range, step: step) {
             HStack {
                 Text(title)
                 Spacer()
-                Text(value.wrappedValue, format: .number.precision(.fractionLength(0)))
+                let number = value.wrappedValue.formatted(.number.precision(.fractionLength(0)))
+                Text(verbatim: points ? "\(number) pt" : number)
             }
         }.accessibilityIdentifier(id)
     }

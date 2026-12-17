@@ -79,7 +79,7 @@ import XCTest
                 let toggle = app.buttons["toggleReadingPreview"]
                 if toggle.waitForExistence(timeout: 3) {
                     toggle.tap()
-                    settled(toggle)
+                    settled(ready(element("readingPreviewText")))
                 }
             case .statistics: settled(ready(element("statisticsRhythmChart"), timeout: 40))
             case .shelf:

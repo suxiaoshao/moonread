@@ -21,6 +21,7 @@ struct ReaderToolSheet: UIViewRepresentable {
         var compact: ReaderCompactContent { face.content }
         let coverLimit: () -> CGFloat?
         let mode: ReaderToolDetents.Mode
+        let showsGrabber: Bool
         let expanded: Bool
         let showsTools: Bool
         let reduceMotion: Bool
@@ -280,6 +281,7 @@ struct ReaderToolSheet: UIViewRepresentable {
         private var appeared = false
         private var freezingInput = false
         private var isUpdatingDetents = false
+        private var pendingAnnotationSize: ReaderAnnotationPanelSize?
         private var detailsVisible = false
         private var detailsReady = false
         private var retainedDetails = false
@@ -301,7 +303,6 @@ struct ReaderToolSheet: UIViewRepresentable {
             modalPresentationStyle = .formSheet
             loadViewIfNeeded()
             if let sheet = sheetPresentationController {
-                sheet.prefersGrabberVisible = true
                 sheet.prefersScrollingExpandsWhenScrolledToEdge = false
                 sheet.delegate = self
             }
@@ -571,6 +572,9 @@ struct ReaderToolSheet: UIViewRepresentable {
             let previousMode = detents.mode
             isUpdatingDetents = true
             defer { isUpdatingDetents = false }
+            if sheet.prefersGrabberVisible != configuration.showsGrabber {
+                sheet.prefersGrabberVisible = configuration.showsGrabber
+            }
             let switchingTools = compactPageChanged && configuration.compact.usesHorizontalTools
             measureCompact(width)
             configureFaces()
@@ -591,7 +595,11 @@ struct ReaderToolSheet: UIViewRepresentable {
                 // Lay out incoming controls at their natural height before UIKit
                 // animates the sheet. Otherwise the stepper and palette animate
                 // from the previous panel's shorter layout.
-                if switchingTools || (mode == .resizableTask && mode != previousMode) { view.layoutIfNeeded() }
+                // Replacing the annotation detail's NavigationStack with the
+                // editor retires its layout guides. Flush that change before
+                // UIKit starts resizing the same sheet for the new route.
+                let editingAnnotation = previousMode == .annotation && mode == .task
+                if switchingTools || editingAnnotation || (mode == .resizableTask && mode != previousMode) { view.layoutIfNeeded() }
                 sheet.animateChanges(changes)
             } else {
                 UIView.performWithoutAnimation(changes)
@@ -692,10 +700,24 @@ struct ReaderToolSheet: UIViewRepresentable {
             guard self.token == token, configuration.mode == .annotation, !freezingInput, size.content > 0, size.viewport > 0 else {
                 return
             }
-            let height = ceil(size.content + max(0, detailsHost.view.bounds.height - size.viewport))
-            guard detents.annotationHeight != height else { return }
-            detents.annotationHeight = height
-            resizeDetails()
+            // The native navigation stack can still be laying out its guides
+            // inside this SwiftUI geometry callback. Apply only the latest
+            // measurement after that pass, never resize the sheet recursively.
+            pendingAnnotationSize = size
+            Task { @MainActor [weak self] in
+                guard let self, self.token == token, self.configuration.mode == .annotation,
+                    !self.freezingInput, !self.configuration.dismissing, self.pendingAnnotationSize == size
+                else { return }
+                self.pendingAnnotationSize = nil
+                // A custom sheet detent already receives bottom safe-area
+                // space from UIKit. Only the intrinsic content and chrome
+                // above that space belong in its height.
+                guard let host = self.detailsHost.viewIfLoaded else { return }
+                let height = size.fittingHeight(in: host.bounds.height, bottomInset: host.safeAreaInsets.bottom)
+                if let current = self.detents.annotationHeight, abs(current - height) <= 1 { return }
+                self.detents.annotationHeight = height
+                self.resizeDetails()
+            }
         }
 
         private func nativeVoicePage(_ shown: Bool, token: ReaderHostToken) {

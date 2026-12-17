@@ -151,6 +151,39 @@ final class ReadingFoldLayoutTests: XCTestCase {
 }
 
 final class ReadingTopCornerTests: XCTestCase {
+    @MainActor func testReadingInfoLayoutAndSafeAreaFade() throws {
+        for mode in [ReadingMode.scroll, .pages] {
+            var shown = defaultReaderSettings()
+            shown.mode = mode
+            XCTAssertTrue(shown.showReadingInfo)
+            var hidden = shown
+            hidden.showReadingInfo = false
+            XCTAssertFalse(shown.hasSameLayout(as: hidden))
+            var expected = ReadingTypography.insets(shown, width: 390)
+            XCTAssertEqual(expected.top, 16)
+            expected.top = 0
+            XCTAssertEqual(ReadingTypography.insets(hidden, width: 390), expected)
+        }
+        XCTAssertNil(ReadingScrollFade.aboveText(safeTop: 0))
+        let fade = try XCTUnwrap(ReadingScrollFade.aboveText(safeTop: 62))
+        XCTAssertEqual(fade.height, 62)
+        XCTAssertEqual(fade.firstLineInset, fade.height)
+        XCTAssertEqual(fade.anchorInset, fade.height)
+        XCTAssertNil(fade.lens)
+    }
+
+    @MainActor func testHiddenInfoDoesNotReintroduceHeadingSpacingAfterTheCover() throws {
+        let window = ReadingPreviewSource.sample.window
+        for visible in [true, false] {
+            var settings = defaultReaderSettings()
+            settings.showReadingInfo = visible
+            let text = ReadingTypography.prepare(window, settings: settings, ink: .black).attributedText
+            let style = try XCTUnwrap(text.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)
+            XCTAssertEqual(style.paragraphSpacingBefore > 0, visible)
+            XCTAssertGreaterThan(style.paragraphSpacing, 0)
+        }
+    }
+
     func testNestedCameraAndChangingStatusRegionKeepTheReadingSurfaceFixed() throws {
         let canvas = CGRect(x: 0, y: 0, width: 466, height: 678)
         let camera = CGRect(x: 399.6667, y: 29.3333, width: 37, height: 37)
@@ -209,7 +242,7 @@ final class ReadingTopCornerTests: XCTestCase {
 
     @MainActor func testScrollMaskFadesOnlyTheLineEndNearTheLensEarlier() throws {
         let fade = ReadingScrollFade(height: 27.5, lens: CGRect(x: 61.5, y: -29.5, width: 37, height: 37))
-        let image = try XCTUnwrap(fade.maskImage(size: CGSize(width: 100, height: 50)))
+        var image = try XCTUnwrap(fade.maskImage(size: CGSize(width: 100, height: 50)))
         func alpha(_ x: Int, _ y: Int) throws -> UInt8 {
             let pixel = try XCTUnwrap(image.cropping(to: CGRect(x: x, y: y, width: 1, height: 1)))
             let context = try XCTUnwrap(
@@ -225,6 +258,13 @@ final class ReadingTopCornerTests: XCTestCase {
         XCTAssertGreaterThan(try alpha(80, 15), 0)
         XCTAssertLessThan(try alpha(80, 15), try alpha(10, 15))
         XCTAssertEqual(try alpha(80, 28), 255)
+        let top = try XCTUnwrap(ReadingScrollFade.aboveText(safeTop: 40))
+        image = try XCTUnwrap(top.maskImage(size: CGSize(width: 100, height: 50)))
+        XCTAssertLessThan(try alpha(50, 0), 10)
+        XCTAssertEqual(Double(try alpha(50, 20)), 128, accuracy: 5)
+        XCTAssertEqual(try alpha(50, 20), try alpha(5, 20))
+        XCTAssertEqual(try alpha(50, 40), 255)
+        XCTAssertEqual(try alpha(50, 49), 255)
     }
 
     func testSeparateOcclusionsDoNotOpenTheSideOfThePage() {
@@ -367,6 +407,76 @@ final class TextCoordinatesReaderIntegrationTests: ReaderRenderingFixture {
     }
 
     // S423: 合成 page spans 跨窗口拼接无丢字/重复，重叠窗口保留正确边界；一个前移和一个回移，不测 TextKit。
+    @MainActor func testPaginationReservesOnlyTheActiveMarginsAndReflowsCachedPages() {
+        var settings = defaultReaderSettings()
+        settings.mode = .pages
+        let window = ReadingWindow.preview(chunks: readingChunks())
+        let frame = CGRect(x: 0, y: 0, width: 320, height: 360)
+        let prepared = ReadingTypography.prepare(window, settings: settings, ink: .black)
+        func pages(_ settings: ReaderSettings, keeping old: [TextPage] = []) -> [TextPage] {
+            TextPage.paginate(
+                prepared, size: frame.size, insets: ReadingTypography.insets(settings, width: frame.width), preserving: old)
+        }
+        let original = pages(settings)
+        var wide = settings
+        wide.pageTopWithoutInfo = 2
+        XCTAssertTrue(wide.hasSameLayout(as: settings))
+        wide.pageTopWithInfo = 48
+        wide.pageBottom = 48
+        XCTAssertFalse(wide.hasSameLayout(as: settings))
+        let repaged = pages(wide, keeping: original)
+        assertCoverage(repaged, window: window)
+        XCTAssertGreaterThan(repaged.count, original.count)
+        XCTAssertEqual(repaged.map(\.start), pages(wide).map(\.start))
+        for page in repaged {
+            let view = page.makeTextView(frame: frame)
+            XCTAssertEqual(view.textContainerInset.top, 48)
+            XCTAssertEqual(view.textContainerInset.bottom, 48)
+            view.layoutManager.ensureLayout(for: view.textContainer)
+            XCTAssertLessThanOrEqual(view.layoutManager.usedRect(for: view.textContainer).maxY, frame.height - 96 + 1)
+        }
+        wide.showReadingInfo = false
+        let hidden = ReadingTypography.insets(wide, width: frame.width)
+        XCTAssertEqual(hidden.top, 2)
+        XCTAssertEqual(hidden.bottom, 48)
+        wide.mode = .scroll
+        settings.mode = .scroll
+        settings.showReadingInfo = false
+        XCTAssertTrue(wide.hasSameLayout(as: settings))
+        XCTAssertEqual(ReadingTypography.insets(wide, width: frame.width), ReadingTypography.insets(settings, width: frame.width))
+    }
+
+    @MainActor func testLargeTypeInNarrowPageKeepsWholeLinesAcrossMarginChanges() {
+        let window = ReadingWindow.preview(chunks: readingChunks())
+        var settings = defaultReaderSettings()
+        settings.mode = .pages
+        settings.fontSize = 48
+        let prepared = ReadingTypography.prepare(window, settings: settings, ink: .black)
+        let frame = CGRect(x: 0, y: 0, width: 320, height: 320)
+        var pages: [TextPage] = []
+        for (shown, top, bottom) in [(true, 16.0, 4.0), (false, 0, 0), (false, 48, 48), (true, 16, 4)] {
+            settings.showReadingInfo = shown
+            if shown { settings.pageTopWithInfo = top } else { settings.pageTopWithoutInfo = top }
+            settings.pageBottom = bottom
+            let insets = ReadingTypography.insets(settings, width: frame.width)
+            pages = TextPage.paginate(prepared, size: frame.size, insets: insets, preserving: pages)
+            assertCoverage(pages, window: window)
+            for page in pages {
+                XCTAssertGreaterThan(page.lineCount, 0)
+                XCTAssertFalse(page.text.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                let view = page.makeTextView(frame: frame)
+                let manager = view.layoutManager
+                let range = manager.glyphRange(for: view.textContainer)
+                let visible = manager.characterRange(forGlyphRange: range, actualGlyphRange: nil)
+                XCTAssertEqual(visible.location, 0)
+                XCTAssertEqual(NSMaxRange(visible), page.text.length)
+                let used = manager.usedRect(for: view.textContainer)
+                XCTAssertGreaterThanOrEqual(used.minY, 0)
+                XCTAssertLessThanOrEqual(used.maxY, frame.height - top - bottom + 1)
+            }
+        }
+    }
+
     @MainActor func testPaginationCoversChunkWithoutMissingOrRepeatedBytes() {
         let text = String(repeating: "月🌙👨‍👩‍👧‍👦e\u{301}。\n", count: 5)
         let window = ReadingWindow.preview(chunks: [

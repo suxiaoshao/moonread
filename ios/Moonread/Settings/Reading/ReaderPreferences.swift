@@ -50,10 +50,6 @@ struct ReaderSettingsView: View {
         get { editor.previewVisible }
         nonmutating set { editor.previewVisible = newValue }
     }
-    private var appeared: Bool {
-        get { editor.appeared }
-        nonmutating set { editor.appeared = newValue }
-    }
 
     init(
         settings: Binding<ReaderSettings>, preview: ReadingPreviewSource = .sample, encoding: String? = nil,
@@ -69,8 +65,9 @@ struct ReaderSettingsView: View {
         self.editorClosed = editorClosed
     }
     private var appearance: ThemeAppearance { editedAppearance ?? themes.reader.plan.appearance }
-    private var previewExpanded: Bool { verticalSizeClass == .compact || previewDetent == .large }
-    private var previewCollapsed: Bool { verticalSizeClass != .compact && previewDetent == .height(60) }
+    private let collapsedDetent = PresentationDetent.height(ReadingSettingsEditing.collapsedPreviewHeight)
+    private var fullScreenPreview: Bool { verticalSizeClass == .compact }
+    private var previewCollapsed: Bool { !fullScreenPreview && previewDetent == collapsedDetent }
     private var previewTheme: ThemeSurface {
         if let draft {
             return ThemeSurface(
@@ -91,11 +88,11 @@ struct ReaderSettingsView: View {
             // Keep enough room for both native controls and readable text.
             let wide = geometry.size.width >= 760
             let compact = horizontalSizeClass == .compact
-            // The system sheet covers a full-height control viewport. Only the
-            // scrollable content needs room to move its last row above it.
-            let bottomContentInset =
-                compact && !wide && previewVisible
-                ? min(geometry.size.height, max(0, previewHeight - geometry.safeAreaInsets.bottom)) : 0
+            // The sheet's measured height can include or exclude the home
+            // indicator inset as its content changes. Never subtract that
+            // inset from the space reserved for the collapsed controls.
+            let previewInset = max(ReadingSettingsEditing.collapsedPreviewHeight, previewHeight - geometry.safeAreaInsets.bottom)
+            let bottomContentInset = compact && !wide && previewVisible ? min(geometry.size.height, previewInset) : 0
             HStack(spacing: 0) {
                 ReadingSettingsControls(
                     settings: $settings, tab: $tab, editedAppearance: $editing.editedAppearance, encoding: encoding,
@@ -122,29 +119,29 @@ struct ReaderSettingsView: View {
                     VStack(spacing: 0) {
                         Button {
                             withAnimation(MotionTokens.panel(reduced: reduceMotion)) {
-                                previewDetent = previewDetent == .height(60) ? .medium : .height(60)
+                                previewDetent = previewDetent == collapsedDetent ? .medium : collapsedDetent
                             }
                         } label: {
                             HStack {
                                 Text("阅读预览 · \(Int(settings.fontSize))").font(.caption.weight(.medium))
                                 Spacer()
-                                Image(systemName: previewDetent == .height(60) ? "chevron.up" : "chevron.down")
+                                Image(systemName: previewDetent == collapsedDetent ? "chevron.up" : "chevron.down")
                             }.frame(minHeight: LayoutTokens.hit).contentShape(.rect)
                         }
                         .buttonStyle(.plain)
                         .foregroundStyle(Color(uiColor: previewTheme.secondary))
                         .padding(.horizontal, LayoutTokens.content)
                         .accessibilityIdentifier("toggleReadingPreview")
-                        if previewDetent != .height(60) {
+                        if previewDetent != collapsedDetent {
                             readingPreview.frame(height: min(300, geometry.size.height * 0.4))
                         }
                     }
                     .background {
                         ReadingPreviewBackdrop(surface: previewTheme)
                     }
-                } else if compact && !wide && !previewPresented {
+                } else if compact && !wide && fullScreenPreview && !previewPresented {
                     Button("阅读预览", systemImage: "doc.text.magnifyingglass") {
-                        previewDetent = verticalSizeClass == .compact ? .large : .height(60)
+                        previewDetent = .large
                         previewPresented = true
                     }
                     .frame(maxWidth: .infinity, minHeight: LayoutTokens.hit)
@@ -164,12 +161,16 @@ struct ReaderSettingsView: View {
                         navigation.begin(hasPresentation: previewVisible)
                     }, completed: { _, cancelled in navigation.finish(cancelled: cancelled) })
             }
-            .onAppear {
-                navigation.appear()
-                if !appeared {
-                    appeared = true
-                    previewPresented = verticalSizeClass != .compact
-                }
+            .onAppear { navigation.appear() }
+            // A new reader visit and a rotation back from a dismissed landscape
+            // preview both need a sheet. Leave an active detent alone.
+            .onChange(
+                of: compact && !wide && !fullScreenPreview && !navigation.isSuspended && !previewPresented && draft == nil,
+                initial: true
+            ) { _, needsPreview in
+                guard needsPreview else { return }
+                previewDetent = collapsedDetent
+                previewPresented = true
             }
             .sheet(item: editor.paletteBinding(.settings), onDismiss: editorClosed) { value in
                 paletteEditor(value)
@@ -187,34 +188,47 @@ struct ReaderSettingsView: View {
                 }
             ) {
                 VStack(spacing: 0) {
-                    Button {
-                        if verticalSizeClass == .compact {
-                            previewPresented = false
-                        } else {
-                            withAnimation(MotionTokens.panel(reduced: reduceMotion)) {
-                                previewDetent = previewCollapsed ? .medium : (previewDetent == .medium ? .large : .height(60))
+                    if fullScreenPreview || previewCollapsed {
+                        Button {
+                            if fullScreenPreview {
+                                previewPresented = false
+                            } else {
+                                withAnimation(MotionTokens.panel(reduced: reduceMotion)) {
+                                    previewDetent = .medium
+                                }
+                            }
+                        } label: {
+                            HStack {
+                                Text("阅读预览 · \(Int(settings.fontSize))").font(.caption.weight(.medium))
+                                Spacer()
+                                Text(fullScreenPreview ? "收起" : "展开").font(.caption)
+                                Image(systemName: fullScreenPreview ? "chevron.down" : "chevron.up")
+                            }
+                            .frame(minHeight: LayoutTokens.hit).contentShape(.rect)
+                        }
+                        .buttonStyle(.plain).padding(.horizontal, LayoutTokens.content)
+                        .foregroundStyle(Color(uiColor: previewTheme.secondary))
+                        .accessibilityIdentifier("toggleReadingPreview")
+                        .accessibilityLabel(fullScreenPreview ? "收起预览" : "展开预览")
+                        #if DEBUG
+                            .accessibilityValue(
+                                launchEnvironment.uiTesting
+                                    ? (fullScreenPreview ? "full" : "compact") : "")
+                        #endif
+                    }
+                    // Keep the text view and its position, without letting the
+                    // hidden chapter header compress the collapsed button.
+                    readingPreview
+                        .frame(height: previewCollapsed ? 0 : nil)
+                        .opacity(previewCollapsed ? 0 : 1)
+                        .accessibilityElement(children: previewCollapsed ? .ignore : .contain)
+                        .accessibilityAction(.escape) {
+                            if fullScreenPreview {
+                                previewPresented = false
+                            } else {
+                                previewDetent = collapsedDetent
                             }
                         }
-                    } label: {
-                        HStack {
-                            Text("阅读预览 · \(Int(settings.fontSize))").font(.caption.weight(.medium))
-                            Spacer()
-                            Text(previewExpanded ? "收起" : "展开").font(.caption)
-                            Image(systemName: previewExpanded ? "chevron.down" : "chevron.up")
-                        }
-                        .frame(minHeight: LayoutTokens.hit).contentShape(.rect)
-                    }
-                    .buttonStyle(.plain).padding(.horizontal, LayoutTokens.content)
-                    .foregroundStyle(Color(uiColor: previewTheme.secondary))
-                    .accessibilityIdentifier("toggleReadingPreview")
-                    .accessibilityLabel(previewExpanded ? "收起预览" : "展开预览")
-                    #if DEBUG
-                        .accessibilityValue(
-                            launchEnvironment.uiTesting
-                                ? (previewExpanded ? "full" : previewDetent == .medium ? "half" : "compact") : "")
-                    #endif
-                    readingPreview
-                        .opacity(previewCollapsed ? 0 : 1)
                         .accessibilityHidden(previewCollapsed)
                         .allowsHitTesting(!previewCollapsed)
                 }
@@ -226,7 +240,7 @@ struct ReaderSettingsView: View {
                     if previewHeight != height { previewHeight = height }
                 }
                 .presentationSizing(.page)
-                .presentationDetents([.height(60), .medium, .large], selection: $editing.previewDetent)
+                .presentationDetents([collapsedDetent, .medium, .large], selection: $editing.previewDetent)
                 .presentationDragIndicator(.visible)
                 .presentationContentInteraction(.resizes)
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
@@ -240,7 +254,7 @@ struct ReaderSettingsView: View {
                 .sheet(
                     item: editor.paletteBinding(.preview),
                     onDismiss: {
-                        if verticalSizeClass != .compact { previewDetent = .height(60) }
+                        if verticalSizeClass != .compact { previewDetent = collapsedDetent }
                         editorClosed()
                     }
                 ) { value in

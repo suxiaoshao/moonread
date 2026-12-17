@@ -25,11 +25,15 @@ extension ReaderSettings {
         }
     }
 
+    var pageTop: Double { showReadingInfo ? pageTopWithInfo : pageTopWithoutInfo }
+
     func hasSameLayout(as other: ReaderSettings?) -> Bool {
         guard let other else { return false }
         return mode == other.mode && fontSize == other.fontSize && lineSpacing == other.lineSpacing
             && fontChoice == other.fontChoice && paragraphSpacing == other.paragraphSpacing && indent == other.indent
             && horizontalMargin == other.horizontalMargin && maximumLineWidth == other.maximumLineWidth
+            && showReadingInfo == other.showReadingInfo
+            && (mode != .pages || (pageTop == other.pageTop && pageBottom == other.pageBottom))
     }
 }
 
@@ -92,7 +96,10 @@ enum ReadingTypography {
 
     static func insets(_ settings: ReaderSettings, width: CGFloat) -> UIEdgeInsets {
         let horizontal = min(max(settings.horizontalMargin, (width - settings.maximumLineWidth) / 2), max(12, (width - 80) / 2))
-        return UIEdgeInsets(top: 16, left: horizontal, bottom: 4, right: horizontal)
+        let scrollingTop = settings.showReadingInfo ? ReadingTextMetrics.insets.top : 0
+        return UIEdgeInsets(
+            top: settings.mode == .pages ? settings.pageTop : scrollingTop, left: horizontal,
+            bottom: settings.mode == .pages ? settings.pageBottom : ReadingTextMetrics.insets.bottom, right: horizontal)
     }
 
     static func attributes(_ settings: ReaderSettings, ink: UIColor) -> [NSAttributedString.Key: Any] {
@@ -121,7 +128,10 @@ enum ReadingTypography {
             paragraph.lineSpacing = settings.lineSpacing
             let continues = block.continuation || block.startUtf8 < window.start
             if heading {
-                paragraph.paragraphSpacingBefore = continues ? 0 : font.pointSize * 0.65
+                // The scrolling cover is a preceding attachment. Do not let
+                // that paragraph add a second top margin at the book start.
+                let startsAtTop = !settings.showReadingInfo && window.isStartOfBook && range.location == 0
+                paragraph.paragraphSpacingBefore = continues || startsAtTop ? 0 : font.pointSize * 0.65
                 paragraph.paragraphSpacing = font.pointSize * 0.45
             } else if block.kind == .body || block.kind == .list {
                 paragraph.paragraphSpacing = settings.paragraphSpacing

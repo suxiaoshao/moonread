@@ -7,6 +7,11 @@ import UIKit
 extension ReaderPage {
     var undoCapsule: some View {
         ReaderUndoAction(session: readerSession, tools: readerTools)
+            .alert("阅读遇到问题", isPresented: Binding(get: { readerTools.error != nil }, set: { if !$0 { readerTools.error = nil } })) {
+                Button("知道了", role: .cancel) { readerTools.error = nil }
+            } message: {
+                Text(readerTools.error ?? "")
+            }
     }
 
     func browsePanel(_ snapshot: ReaderRenderSnapshot) -> some View {

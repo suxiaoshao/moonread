@@ -13,6 +13,9 @@ struct ReaderAnnotationDetails: View {
     @Environment(\.theme) private var theme
     @State private var deleting = false
 
+    // Leave room for the floating sheet's scale without shrinking the hit target.
+    private let actionHeight: CGFloat = 48
+
     var body: some View {
         let window = session.annotationWindow
         let marks = ids.compactMap { id in window?.marks.first { $0.id == id } }
@@ -26,7 +29,7 @@ struct ReaderAnnotationDetails: View {
                                 VStack(alignment: .leading, spacing: LayoutTokens.content) {
                                     ForEach(marks, id: \.id) { mark in
                                         if mark.id != marks.first?.id { Divider() }
-                                        entry(mark, candidates: window.candidates)
+                                        entry(mark, candidates: window.candidates, isLast: marks.count == 1)
                                     }
                                 }
                             } else {
@@ -34,7 +37,8 @@ struct ReaderAnnotationDetails: View {
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(LayoutTokens.page)
+                        .padding([.horizontal, .top], LayoutTokens.page)
+                        .padding(.bottom, 4)
                         .onGeometryChange(for: ReaderAnnotationPanelSize.self) { content in
                             .init(content: content.size.height, viewport: viewportHeight)
                         } action: {
@@ -69,8 +73,8 @@ struct ReaderAnnotationDetails: View {
         return Text("批注")
     }
 
-    private func entry(_ mark: ReaderMark, candidates: NoteCandidates) -> some View {
-        VStack(alignment: .leading, spacing: LayoutTokens.control) {
+    private func entry(_ mark: ReaderMark, candidates: NoteCandidates, isLast: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
             Text(verbatim: mark.excerpt)
                 .font(.subheadline)
                 .foregroundStyle(Color(uiColor: theme.secondary))
@@ -79,25 +83,29 @@ struct ReaderAnnotationDetails: View {
                     Rectangle().fill(Color(uiColor: theme.annotation)).frame(width: 3)
                 }
             if !mark.note.isEmpty {
-                Text(verbatim: mark.note).font(.body)
+                Text(verbatim: mark.note).font(.body).padding(.top, LayoutTokens.control)
             }
             HStack {
                 Button {
                     do { try session.openAnnotation(mark, shown: candidates) } catch { tools.error = ReaderMessages.error(error) }
                 } label: {
                     Text(mark.note.isEmpty ? "写批注" : "编辑批注")
+                        .frame(minWidth: actionHeight, minHeight: actionHeight).contentShape(.rect)
                 }
                 .foregroundStyle(Color(uiColor: theme.accent))
                 Spacer(minLength: LayoutTokens.control)
                 Button(role: .destructive) {
                     deleting = true
                     Task {
-                        await tools.delete([mark.id], expected: candidates)
-                        if tools.error == nil { session.notesChanged() }
+                        if await tools.delete([mark.id], expected: candidates) {
+                            if isLast { close() }
+                            session.notesChanged()
+                        }
                         deleting = false
                     }
                 } label: {
                     Label(mark.note.isEmpty ? "删除标注" : "删除批注", systemImage: "trash")
+                        .frame(minWidth: actionHeight, minHeight: actionHeight).contentShape(.rect)
                 }
                 .foregroundStyle(Color(uiColor: theme.destructive))
             }
@@ -110,4 +118,8 @@ struct ReaderAnnotationDetails: View {
 struct ReaderAnnotationPanelSize: Equatable, Sendable {
     let content: CGFloat
     let viewport: CGFloat
+
+    func fittingHeight(in panel: CGFloat, bottomInset: CGFloat) -> CGFloat {
+        ceil(content + max(0, panel - viewport - bottomInset))
+    }
 }

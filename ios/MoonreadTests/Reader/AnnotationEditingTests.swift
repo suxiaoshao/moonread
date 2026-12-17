@@ -64,7 +64,15 @@ final class AnnotationEditingReaderIntegrationTests: ReaderIntegrationFixture {
 
         let updated = try await service.reader.annotationWindow(book.id, start: offset(4), end: offset(5))
         let tools = session.toolsSession.tools
-        await tools.delete([left.id], expected: updated.candidates)
+        var unreadable = updated.candidates
+        unreadable.unknownMarks = true
+        let rejected = await tools.delete([left.id], expected: unreadable)
+        XCTAssertFalse(rejected)
+        XCTAssertNotNil(tools.error)
+        XCTAssertNil(tools.deletedIDs)
+        let deleted = await tools.delete([left.id], expected: updated.candidates)
+        XCTAssertTrue(deleted)
+        XCTAssertNil(tools.error)
         XCTAssertEqual(tools.deletedIDs, [left.id])
         let remaining = try await service.reader.marks(book.id, kind: .annotation, offset: 0).items
         XCTAssertEqual(Set(remaining.map(\.note)), ["Second comment", "Exact selection"])

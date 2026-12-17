@@ -176,7 +176,18 @@ struct ReadingFrontierAdmissions {
 struct ReadingScrollFade: Equatable {
     let height: CGFloat
     let lens: CGRect?
-    var firstLineInset: CGFloat { height + 4 }
+    var extendsIntoSafeArea = false
+    var firstLineInset: CGFloat { extendsIntoSafeArea ? height : height + 4 }
+    @MainActor var anchorInset: CGFloat {
+        extendsIntoSafeArea ? height : max(0, firstLineInset - ReadingTextMetrics.insets.top)
+    }
+
+    // The ordinary phone fade occupies only the area above the first
+    // readable line. Corner cameras use their own mask and placement.
+    static func aboveText(safeTop: CGFloat) -> Self? {
+        guard safeTop > 0 else { return nil }
+        return Self(height: safeTop, lens: nil, extendsIntoSafeArea: true)
+    }
 }
 
 /// One local rectangle policy for both capacity prediction and native text.
