@@ -7474,6 +7474,7 @@ public struct ReaderSettings: Equatable, Hashable {
     public var indent: ReadingIndent
     public var horizontalMargin: Double
     public var maximumLineWidth: Double
+    public var showReadingInfo: Bool
     public var keepAwake: Bool
     /**
      * None leaves the system brightness alone. Values are normalized 0...1.
@@ -7483,7 +7484,7 @@ public struct ReaderSettings: Equatable, Hashable {
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(mode: ReadingMode, pageTurnEffect: PageTurnEffect, fontSize: Double, lineSpacing: Double, autoReadingSpeed: Double, font: ReaderFont, importedFont: ImportedReaderFont?, paragraphSpacing: Double, indent: ReadingIndent, horizontalMargin: Double, maximumLineWidth: Double, keepAwake: Bool, 
+    public init(mode: ReadingMode, pageTurnEffect: PageTurnEffect, fontSize: Double, lineSpacing: Double, autoReadingSpeed: Double, font: ReaderFont, importedFont: ImportedReaderFont?, paragraphSpacing: Double, indent: ReadingIndent, horizontalMargin: Double, maximumLineWidth: Double, showReadingInfo: Bool, keepAwake: Bool, 
         /**
          * None leaves the system brightness alone. Values are normalized 0...1.
          */brightness: Double?, orientation: ReadingOrientation) {
@@ -7498,6 +7499,7 @@ public struct ReaderSettings: Equatable, Hashable {
         self.indent = indent
         self.horizontalMargin = horizontalMargin
         self.maximumLineWidth = maximumLineWidth
+        self.showReadingInfo = showReadingInfo
         self.keepAwake = keepAwake
         self.brightness = brightness
         self.orientation = orientation
@@ -7530,6 +7532,7 @@ public struct FfiConverterTypeReaderSettings: FfiConverterRustBuffer {
                 indent: FfiConverterTypeReadingIndent.read(from: &buf), 
                 horizontalMargin: FfiConverterDouble.read(from: &buf), 
                 maximumLineWidth: FfiConverterDouble.read(from: &buf), 
+                showReadingInfo: FfiConverterBool.read(from: &buf), 
                 keepAwake: FfiConverterBool.read(from: &buf), 
                 brightness: FfiConverterOptionDouble.read(from: &buf), 
                 orientation: FfiConverterTypeReadingOrientation.read(from: &buf)
@@ -7548,6 +7551,7 @@ public struct FfiConverterTypeReaderSettings: FfiConverterRustBuffer {
         FfiConverterTypeReadingIndent.write(value.indent, into: &buf)
         FfiConverterDouble.write(value.horizontalMargin, into: &buf)
         FfiConverterDouble.write(value.maximumLineWidth, into: &buf)
+        FfiConverterBool.write(value.showReadingInfo, into: &buf)
         FfiConverterBool.write(value.keepAwake, into: &buf)
         FfiConverterOptionDouble.write(value.brightness, into: &buf)
         FfiConverterTypeReadingOrientation.write(value.orientation, into: &buf)

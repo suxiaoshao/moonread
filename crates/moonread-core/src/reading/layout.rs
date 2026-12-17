@@ -75,6 +75,8 @@ pub struct ReaderSettings {
     pub indent: ReadingIndent,
     pub horizontal_margin: f64,
     pub maximum_line_width: f64,
+    #[serde(default = "default_show_reading_info")]
+    pub show_reading_info: bool,
     pub keep_awake: bool,
     /// None leaves the system brightness alone. Values are normalized 0...1.
     pub brightness: Option<f64>,
@@ -154,6 +156,10 @@ pub fn auto_reading_em_per_minute(speed: f64) -> Result<f64> {
     Ok(150.0 * 1.16_f64.powf(speed - 1.0))
 }
 
+fn default_show_reading_info() -> bool {
+    true
+}
+
 #[uniffi::export]
 pub fn default_reader_settings() -> ReaderSettings {
     let controls = reader_typography_controls();
@@ -169,6 +175,7 @@ pub fn default_reader_settings() -> ReaderSettings {
         indent: ReadingIndent::Smart,
         horizontal_margin: 16.0,
         maximum_line_width: 680.0,
+        show_reading_info: default_show_reading_info(),
         keep_awake: false,
         brightness: None,
         orientation: ReadingOrientation::System,

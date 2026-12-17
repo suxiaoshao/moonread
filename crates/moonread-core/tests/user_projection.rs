@@ -72,6 +72,12 @@ fn released_reader_settings_keep_their_values() {
     assert_eq!(value.indent, ReadingIndent::Original);
     assert_eq!(value.horizontal_margin, 20.0);
     assert_eq!(value.maximum_line_width, 720.0);
+    assert!(value.show_reading_info);
+    assert!(default_reader_settings().show_reading_info);
+    let mut hidden = value.clone();
+    hidden.show_reading_info = false;
+    let encoded = encode_reader_settings(hidden.clone()).unwrap();
+    assert_eq!(decode_reader_settings(encoded).unwrap(), hidden);
     assert!(value.keep_awake);
     assert_eq!(value.brightness, Some(0.4));
     assert_eq!(value.orientation, ReadingOrientation::Portrait);
