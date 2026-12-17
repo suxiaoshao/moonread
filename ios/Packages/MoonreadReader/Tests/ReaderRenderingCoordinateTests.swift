@@ -446,6 +446,37 @@ final class TextCoordinatesReaderIntegrationTests: ReaderRenderingFixture {
         XCTAssertEqual(ReadingTypography.insets(wide, width: frame.width), ReadingTypography.insets(settings, width: frame.width))
     }
 
+    @MainActor func testLargeTypeInNarrowPageKeepsWholeLinesAcrossMarginChanges() {
+        let window = ReadingWindow.preview(chunks: readingChunks())
+        var settings = defaultReaderSettings()
+        settings.mode = .pages
+        settings.fontSize = 48
+        let prepared = ReadingTypography.prepare(window, settings: settings, ink: .black)
+        let frame = CGRect(x: 0, y: 0, width: 320, height: 320)
+        var pages: [TextPage] = []
+        for (shown, top, bottom) in [(true, 16.0, 4.0), (false, 0, 0), (false, 48, 48), (true, 16, 4)] {
+            settings.showReadingInfo = shown
+            if shown { settings.pageTopWithInfo = top } else { settings.pageTopWithoutInfo = top }
+            settings.pageBottom = bottom
+            let insets = ReadingTypography.insets(settings, width: frame.width)
+            pages = TextPage.paginate(prepared, size: frame.size, insets: insets, preserving: pages)
+            assertCoverage(pages, window: window)
+            for page in pages {
+                XCTAssertGreaterThan(page.lineCount, 0)
+                XCTAssertFalse(page.text.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                let view = page.makeTextView(frame: frame)
+                let manager = view.layoutManager
+                let range = manager.glyphRange(for: view.textContainer)
+                let visible = manager.characterRange(forGlyphRange: range, actualGlyphRange: nil)
+                XCTAssertEqual(visible.location, 0)
+                XCTAssertEqual(NSMaxRange(visible), page.text.length)
+                let used = manager.usedRect(for: view.textContainer)
+                XCTAssertGreaterThanOrEqual(used.minY, 0)
+                XCTAssertLessThanOrEqual(used.maxY, frame.height - top - bottom + 1)
+            }
+        }
+    }
+
     @MainActor func testPaginationCoversChunkWithoutMissingOrRepeatedBytes() {
         let text = String(repeating: "月🌙👨‍👩‍👧‍👦e\u{301}。\n", count: 5)
         let window = ReadingWindow.preview(chunks: [
