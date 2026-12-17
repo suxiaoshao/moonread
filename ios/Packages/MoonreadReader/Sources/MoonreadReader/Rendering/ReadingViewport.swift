@@ -182,12 +182,11 @@ struct ReadingScrollFade: Equatable {
         extendsIntoSafeArea ? height : max(0, firstLineInset - ReadingTextMetrics.insets.top)
     }
 
-    // Stay in the lower fringe of the inset on systems that don't expose
-    // individual cutouts. A reported obstruction can only shorten that fringe.
-    static func aboveText(safeTop: CGFloat, obstructionBottom: CGFloat) -> Self? {
-        let height = min(safeTop / 6, safeTop - obstructionBottom)
-        guard height > 0 else { return nil }
-        return Self(height: height, lens: nil, extendsIntoSafeArea: true)
+    // The ordinary phone fade occupies only the area above the first
+    // readable line. Corner cameras use their own mask and placement.
+    static func aboveText(safeTop: CGFloat) -> Self? {
+        guard safeTop > 0 else { return nil }
+        return Self(height: safeTop, lens: nil, extendsIntoSafeArea: true)
     }
 }
 

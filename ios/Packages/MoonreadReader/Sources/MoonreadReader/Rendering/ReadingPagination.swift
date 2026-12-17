@@ -83,7 +83,8 @@ struct TextPage {
             return prepared.slice(range)
         }
         var retained = previous.filter {
-            $0.layoutVersion == prepared.layoutVersion && $0.start >= projection.sourceStart && $0.end <= projection.sourceEnd
+            $0.layoutVersion == prepared.layoutVersion && $0.insets == insets
+                && $0.start >= projection.sourceStart && $0.end <= projection.sourceEnd
                 && slice(from: $0.start, to: $0.end).readingText == $0.readingText
         }
         if let oldStart = previous.first?.start, projection.sourceStart < oldStart,

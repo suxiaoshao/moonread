@@ -540,23 +540,20 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             nextFade = corner.fade
         }
         if !showsInfo, settings?.mode == .scroll, nextFade == nil, !expandedPhone,
-            !isPad, insets.top > 0
+            !isPad, viewport.height > viewport.width, contentGeometry == nil,
+            let fade = ReadingScrollFade.aboveText(safeTop: min(surface.minY, insets.top))
         {
-            var obstruction: CGFloat = 0
-            if #available(iOS 27.1, *) {
-                obstruction =
-                    window.reservedRegions(kind: .occlusion).filter { $0.isActive && $0.frame.minY < surface.minY }
-                    .map(\.frame.maxY).max() ?? 0
-            }
-            if let fade = ReadingScrollFade.aboveText(safeTop: min(surface.minY, insets.top), obstructionBottom: obstruction) {
-                surface.origin.y -= fade.height
-                surface.size.height += fade.height
-                nextFade = fade
-            }
+            surface.origin.y -= fade.height
+            surface.size.height += fade.height
+            nextFade = fade
         }
+        let minimumHeight =
+            settings.map { settings in
+                let margins = settings.mode == .pages ? settings.pageTop + settings.pageBottom : 20
+                return ReadingTypography.font(settings).lineHeight + margins
+            } ?? 0
         if contentGeometry != nil {
-            let font = settings.map { ReadingTypography.font($0) } ?? UIFont.preferredFont(forTextStyle: .body)
-            guard ReadingContainerRegions.valid(surface, inside: view.bounds, minimumHeight: font.lineHeight + 20) else {
+            guard ReadingContainerRegions.valid(surface, inside: view.bounds, minimumHeight: minimumHeight) else {
                 recordLayout("layout.rejected", proposed: surface)
                 return
             }
@@ -599,11 +596,10 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             }
         }
         if nextFrames.count == 1 {
-            let minimum = settings.map { ReadingTypography.font($0).lineHeight + 20 } ?? 0
             guard
                 let region = ReadingContainerRegions.preferred(
                     regions, previous: readingRegion, horizontalDivision: divisions.first { $0.width > $0.height },
-                    minimumHeight: minimum)
+                    minimumHeight: minimumHeight)
             else { return }
             nextSurface = region
             if region.minY > surface.minY {
@@ -613,11 +609,10 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             nextFrames = [CGRect(origin: .zero, size: nextSurface.size)]
         }
         if contentGeometry != nil {
-            let font = settings.map { ReadingTypography.font($0) } ?? UIFont.preferredFont(forTextStyle: .body)
-            guard ReadingContainerRegions.valid(nextSurface, inside: view.bounds, minimumHeight: font.lineHeight + 20),
+            guard ReadingContainerRegions.valid(nextSurface, inside: view.bounds, minimumHeight: minimumHeight),
                 nextFrames.allSatisfy({
                     ReadingContainerRegions.valid(
-                        $0, inside: CGRect(origin: .zero, size: nextSurface.size), minimumHeight: font.lineHeight + 20)
+                        $0, inside: CGRect(origin: .zero, size: nextSurface.size), minimumHeight: minimumHeight)
                 })
             else {
                 recordLayout("layout.rejectedRegion", proposed: nextSurface)
