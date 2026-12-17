@@ -216,7 +216,7 @@ import XCTest
                 start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.31, dy: 0.27)))
             }
             ready(bottom)
-            XCTAssertTrue(ready(element("readingInfoExplanation")).isHittable)
+            assertAboveReadingPreview(ready(toggle))
             XCTAssertTrue(bottom.isEnabled)
             assertAboveReadingPreview(bottom)
         }
@@ -278,6 +278,95 @@ import XCTest
         XCTAssertLessThanOrEqual(row.frame.maxY, top)
     }
 
+    func testReadingPreviewAfterRotation() {
+        defer { XCUIDevice.shared.orientation = .portrait }
+        launchPageTurnReader(effect: "Slide", mode: "Scroll", restored: true)
+        readableBody()
+        controls()
+        let settings = app.buttons["readingSettings"]
+        let more = app.buttons["moreReadingSettings"]
+        ready(settings).tap()
+        ready(more).tap()
+        let nav = ready(app.navigationBars["阅读设置"])
+        let preview = app.buttons["toggleReadingPreview"]
+        let show = app.buttons["showReadingPreview"]
+        func expectCollapsed() {
+            waitUntil { preview.exists && preview.label == "展开预览" && preview.isHittable }
+            XCTAssertFalse(show.exists)
+            let text = element("readingPreviewText")
+            waitUntil { !text.exists || text.frame.isEmpty }
+            if text.exists { XCTAssertFalse(text.isHittable) }
+        }
+        expectCollapsed()
+        ready(app.segmentedControls["readerThemeTabs"].buttons["排版"]).tap()
+        let toggle = app.switches["showReadingInfo"].firstMatch
+        func checkEndOfForm() {
+            let start = app.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.73))
+            start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.28)))
+            assertAboveReadingPreview(ready(toggle))
+        }
+        checkEndOfForm()
+        let bar = preview.frame
+        for index in 0...3 {
+            if index > 0 { toggle.coordinate(withNormalizedOffset: .init(dx: 0.92, dy: 0.5)).tap() }
+            waitUntil { toggle.value as? String == (index.isMultiple(of: 2) ? "1" : "0") }
+            assertAboveReadingPreview(toggle)
+            XCTAssertTrue(toggle.label.contains("章节、阅读进度、时间和电量"))
+            let current = preview.frame
+            XCTAssertEqual(current.minX, bar.minX, accuracy: 1)
+            XCTAssertEqual(current.minY, bar.minY, accuracy: 1)
+            XCTAssertEqual(current.width, bar.width, accuracy: 1)
+            XCTAssertEqual(current.height, bar.height, accuracy: 1)
+            snapshot("d-switch-\(index)")
+        }
+        XCUIDevice.shared.orientation = .landscapeRight
+        waitUntil { preview.exists && preview.label == "收起预览" }
+        snapshot("d-landscape-open")
+        preview.tap()
+        ready(show)
+        snapshot("d-closed")
+        show.tap()
+        ready(preview).tap()
+        ready(show)
+        XCUIDevice.shared.orientation = .portrait
+        waitUntil { self.app.windows.firstMatch.frame.height > self.app.windows.firstMatch.frame.width }
+        expectCollapsed()
+        checkEndOfForm()
+        snapshot("d-portrait")
+        ready(nav.buttons.firstMatch).tap()
+        XCTAssertTrue(nav.waitForNonExistence(timeout: 5))
+        if !settings.exists { controls() }
+        if !more.exists { settings.tap() }
+        ready(more).tap()
+        ready(nav)
+        expectCollapsed()
+        checkEndOfForm()
+        snapshot("d-reenter")
+    }
+
+    func testReadingPreviewFromSettings() {
+        launch()
+        screenSettings()
+        let preview = ready(app.buttons["toggleReadingPreview"])
+        let nav = app.navigationBars["阅读设置"]
+        XCTAssertFalse(app.buttons["showReadingPreview"].exists)
+        preview.tap()
+        ready(element("readingPreviewText"))
+        XCTAssertTrue(preview.waitForNonExistence(timeout: 5))
+        ready(app.segmentedControls["readerThemeTabs"].buttons["排版"]).tap()
+        ready(element("readingPreviewInfo"))
+        snapshot("d-settings-half")
+        ready(nav.buttons.firstMatch).tap()
+        XCTAssertTrue(nav.waitForNonExistence(timeout: 5))
+        ready(element("readerThemeSettings")).tap()
+        ready(nav)
+        snapshot("d-settings-back")
+        XCTAssertFalse(app.buttons["showReadingPreview"].exists)
+        let text = ready(element("readingPreviewText"))
+        XCTAssertFalse(preview.exists)
+        XCTAssertTrue(text.isHittable)
+    }
+
     func testReadingInfoVisibilityPersistsAcrossReadingModes() {
         launchPageTurnReader(effect: "Slide", mode: "Scroll", restored: true)
         readableBody()
@@ -314,7 +403,6 @@ import XCTest
         }
         func assertLastRowVisible() {
             assertAboveReadingPreview(toggle)
-            assertAboveReadingPreview(ready(element("readingInfoExplanation")))
             XCTAssertFalse(element("pageBottom").exists)
         }
         scrollToEnd()
@@ -330,23 +418,27 @@ import XCTest
         assertLastRowVisible()
         snapshot("d-hidden-form-end")
         preview.tap()
-        ready(element("readingPreviewText"))
+        let text = ready(element("readingPreviewText"))
+        XCTAssertTrue(preview.waitForNonExistence(timeout: 5))
         XCTAssertFalse(element("readingPreviewInfo").exists)
         snapshot("d-preview")
-        preview.tap()
-        XCTAssertTrue(preview.waitForNonExistence(timeout: 5))
-        let text = ready(element("readingPreviewText"))
-        snapshot("d-large")
         func pull(_ top: CGFloat, to y: CGFloat) {
             let origin = app.coordinate(withNormalizedOffset: .zero)
             let x = app.frame.midX
             origin.withOffset(.init(dx: x, dy: top)).press(
                 forDuration: 0.1, thenDragTo: origin.withOffset(.init(dx: x, dy: y)), withVelocity: .slow, thenHoldForDuration: 0.2)
         }
+        let halfY = text.frame.minY
+        pull(halfY - 6, to: app.frame.height * 0.1)
+        waitUntil { text.frame.minY < halfY * 0.5 }
+        XCTAssertFalse(preview.exists)
+        snapshot("d-large")
         pull(text.frame.minY - 6, to: app.frame.midY)
-        ready(preview)
+        waitUntil { abs(text.frame.minY - halfY) < 4 }
+        XCTAssertFalse(preview.exists)
         snapshot("d-pulled")
-        if preview.value as? String == "half" { pull(preview.frame.minY - 6, to: app.frame.maxY - 65) }
+        pull(text.frame.minY - 6, to: app.frame.maxY - 65)
+        ready(preview)
         waitUntil { preview.value as? String == "compact" }
         ready(nav.buttons.firstMatch).tap()
         XCTAssertTrue(nav.waitForNonExistence(timeout: 5))

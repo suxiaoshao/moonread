@@ -67,5 +67,4 @@ public enum ReadingSettingsTab: String, CaseIterable {
     public var navigation = NavigationPresentationState()
     public var previewPosition = ReadingPreviewPosition()
     public var previewVisible = false
-    public var appeared = false
 }

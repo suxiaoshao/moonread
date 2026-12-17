@@ -50,10 +50,6 @@ struct ReaderSettingsView: View {
         get { editor.previewVisible }
         nonmutating set { editor.previewVisible = newValue }
     }
-    private var appeared: Bool {
-        get { editor.appeared }
-        nonmutating set { editor.appeared = newValue }
-    }
 
     init(
         settings: Binding<ReaderSettings>, preview: ReadingPreviewSource = .sample, encoding: String? = nil,
@@ -70,8 +66,8 @@ struct ReaderSettingsView: View {
     }
     private var appearance: ThemeAppearance { editedAppearance ?? themes.reader.plan.appearance }
     private let collapsedDetent = PresentationDetent.height(ReadingSettingsEditing.collapsedPreviewHeight)
-    private var previewExpanded: Bool { verticalSizeClass == .compact || previewDetent == .large }
-    private var previewCollapsed: Bool { verticalSizeClass != .compact && previewDetent == collapsedDetent }
+    private var fullScreenPreview: Bool { verticalSizeClass == .compact }
+    private var previewCollapsed: Bool { !fullScreenPreview && previewDetent == collapsedDetent }
     private var previewTheme: ThemeSurface {
         if let draft {
             return ThemeSurface(
@@ -143,9 +139,9 @@ struct ReaderSettingsView: View {
                     .background {
                         ReadingPreviewBackdrop(surface: previewTheme)
                     }
-                } else if compact && !wide && !previewPresented {
+                } else if compact && !wide && fullScreenPreview && !previewPresented {
                     Button("阅读预览", systemImage: "doc.text.magnifyingglass") {
-                        previewDetent = verticalSizeClass == .compact ? .large : collapsedDetent
+                        previewDetent = .large
                         previewPresented = true
                     }
                     .frame(maxWidth: .infinity, minHeight: LayoutTokens.hit)
@@ -165,12 +161,16 @@ struct ReaderSettingsView: View {
                         navigation.begin(hasPresentation: previewVisible)
                     }, completed: { _, cancelled in navigation.finish(cancelled: cancelled) })
             }
-            .onAppear {
-                navigation.appear()
-                if !appeared {
-                    appeared = true
-                    previewPresented = verticalSizeClass != .compact
-                }
+            .onAppear { navigation.appear() }
+            // A new reader visit and a rotation back from a dismissed landscape
+            // preview both need a sheet. Leave an active detent alone.
+            .onChange(
+                of: compact && !wide && !fullScreenPreview && !navigation.isSuspended && !previewPresented && draft == nil,
+                initial: true
+            ) { _, needsPreview in
+                guard needsPreview else { return }
+                previewDetent = collapsedDetent
+                previewPresented = true
             }
             .sheet(item: editor.paletteBinding(.settings), onDismiss: editorClosed) { value in
                 paletteEditor(value)
@@ -188,47 +188,51 @@ struct ReaderSettingsView: View {
                 }
             ) {
                 VStack(spacing: 0) {
-                    if verticalSizeClass == .compact || previewDetent != .large {
+                    if fullScreenPreview || previewCollapsed {
                         Button {
-                            if verticalSizeClass == .compact {
+                            if fullScreenPreview {
                                 previewPresented = false
                             } else {
                                 withAnimation(MotionTokens.panel(reduced: reduceMotion)) {
-                                    previewDetent = previewCollapsed ? .medium : .large
+                                    previewDetent = .medium
                                 }
                             }
                         } label: {
                             HStack {
                                 Text("阅读预览 · \(Int(settings.fontSize))").font(.caption.weight(.medium))
                                 Spacer()
-                                Text(previewExpanded ? "收起" : "展开").font(.caption)
-                                Image(systemName: previewExpanded ? "chevron.down" : "chevron.up")
+                                Text(fullScreenPreview ? "收起" : "展开").font(.caption)
+                                Image(systemName: fullScreenPreview ? "chevron.down" : "chevron.up")
                             }
                             .frame(minHeight: LayoutTokens.hit).contentShape(.rect)
                         }
                         .buttonStyle(.plain).padding(.horizontal, LayoutTokens.content)
                         .foregroundStyle(Color(uiColor: previewTheme.secondary))
                         .accessibilityIdentifier("toggleReadingPreview")
-                        .accessibilityLabel(previewExpanded ? "收起预览" : "展开预览")
+                        .accessibilityLabel(fullScreenPreview ? "收起预览" : "展开预览")
                         #if DEBUG
                             .accessibilityValue(
                                 launchEnvironment.uiTesting
-                                    ? (previewExpanded ? "full" : previewDetent == .medium ? "half" : "compact") : "")
+                                    ? (fullScreenPreview ? "full" : "compact") : "")
                         #endif
                     }
+                    // Keep the text view and its position, without letting the
+                    // hidden chapter header compress the collapsed button.
                     readingPreview
+                        .frame(height: previewCollapsed ? 0 : nil)
                         .opacity(previewCollapsed ? 0 : 1)
+                        .accessibilityElement(children: previewCollapsed ? .ignore : .contain)
+                        .accessibilityAction(.escape) {
+                            if fullScreenPreview {
+                                previewPresented = false
+                            } else {
+                                previewDetent = collapsedDetent
+                            }
+                        }
                         .accessibilityHidden(previewCollapsed)
                         .allowsHitTesting(!previewCollapsed)
                 }
                 .clipped()
-                .accessibilityAction(.escape) {
-                    if verticalSizeClass == .compact {
-                        previewPresented = false
-                    } else {
-                        previewDetent = collapsedDetent
-                    }
-                }
                 .padding(.top, LayoutTokens.control)
                 .onGeometryChange(for: CGFloat.self) { proxy in
                     proxy.size.height + proxy.safeAreaInsets.bottom
