@@ -40,7 +40,7 @@ Nix 不替代 Xcode。Apple SDK、Swift 编译器、模拟器和签名由 Xcode 
 
 `Detect changes` 同时检查[架构文档](architecture.md)的本地链接目标是否存在。`Secret scan` 对任何改动都运行：gitleaks 扫描当前 HEAD 可达的已提交历史并遮盖密钥。已确认的误报写在根目录 `.gitleaks.toml`，按规则、文件和匹配内容限定范围，不按提交 SHA 忽略，因此格式化或改动同一行不会再次误报。`Workflow syntax`、`Swift format` 和网站生成检查均在 Linux 运行。这些轻量作业不保存 Actions 缓存。
 
-`Rust and iOS tests` 是唯一 macOS 执行作业，使用 `xcode-27` arm64 镜像，固定 Xcode 27.2（27B52）与镜像已有的 iOS 27.2 iPhone 18 Pro。缺失时失败，不新建模拟器或替换工具链。先要求密钥及适用的工作流检查成功，再恢复缓存、实现当前 Nix 环境、按 Rust 范围串行运行 fmt/nixfmt、工作区全 target/feature Clippy 和 Rust 测试，随后 build-for-testing 并运行六个单元测试 target（App 宿主和 Data、AI、Reader、Library、Settings）。纯 Swift PR 跳过 Rust 规则检查，Xcode 仍调用 Cargo 构建静态库。Cargo 使用 `--locked`，测试关闭并行、固定简中、ad-hoc 签名以保留真实 Keychain 接线，每项最多五分钟。
+`Rust and iOS tests` 是唯一 macOS 执行作业，使用 `xcode-27` arm64 镜像，固定 Xcode 27.3（27C47）与 27.3 SDK，优先选镜像已有的 iOS 27.3 iPhone 18 Pro。镜像缺少该设备时显式记录 27.2 为临时降档，这种运行未达到全面升级的运行时基准。两个版本均缺设备时失败。先要求密钥及适用的工作流检查成功，再恢复缓存、实现当前 Nix 环境、按 Rust 范围串行运行 fmt/nixfmt、工作区全 target/feature Clippy 和 Rust 测试，随后 build-for-testing 并运行六个单元测试 target（App 宿主和 Data、AI、Reader、Library、Settings）。纯 Swift PR 跳过 Rust 规则检查，Xcode 仍调用 Cargo 构建静态库。Cargo 使用 `--locked`，测试关闭并行、固定简中、ad-hoc 签名以保留真实 Keychain 接线，每项最多五分钟。
 
 范围判断失败回退全检查。PR 无相关改动时，`Rust and iOS tests` 可按范围跳过。分支 push 的 [TestFlight 来源检查](release.md)仍要求该作业明确成功。同一 PR 的新提交取消旧运行。
 
@@ -58,7 +58,7 @@ SwiftPM 的共享仓库缓存放在 `build/DerivedData/SwiftPMPackageCache`，�
 
 只有范围判断成功且没有 Rust 改动的 PR 可以复用 UniFFI 核对结果，并要求当前 Rust 输入、绑定文件和构建配置与同一环境下已核对的缓存记录匹配。其余情况仍构建生成器、在临时目录生成并逐文件比对 Swift 接口、C 头与 module map，缺失或不一致时失败。本机、分支 push、手动 CI 和 TestFlight 都保留完整核对。
 
-每次 iOS 检查均运行当前 Cargo 和 Xcode build-for-testing。先移除缓存中的旧 xctestrun，再用 `generic/platform=iOS Simulator` 和 `ARCHS=arm64` 预编译并生成唯一的当前 manifest。预编译完成后用 `simctl bootstatus -b` 启动选定设备并等待就绪。针对[托管镜像的模拟器故障](https://github.com/actions/runner-images/issues/15553)，暂按[维护者建议](https://github.com/actions/runner-images/issues/15374#issuecomment-7806374344)使用 27.2 运行时。启动和单测步骤分别限时 5 分钟和 20 分钟，超时仍判失败，后续步骤可收集已生成的日志。`test-without-building` 接收本次生成的 manifest 和该设备的 UDID。
+每次 iOS 检查均运行当前 Cargo 和 Xcode build-for-testing。先移除缓存中的旧 xctestrun，再用 `generic/platform=iOS Simulator` 和 `ARCHS=arm64` 预编译并生成唯一的当前 manifest。预编译完成后用 `simctl bootstatus -b` 启动选定设备并等待就绪。针对[托管镜像的模拟器故障](https://github.com/actions/runner-images/issues/15553)，优先使用预装设备，避免额外下载和加入设备，27.2 亦受故障影响。启动、Xcode 发现选中 UDID、单测分别限时 5、4、20 分钟。启动成功而 Xcode 找不到 UDID 单独报错，后续步骤收集原始设备、负载、日志和退出证据。`test-without-building` 接收本次生成的 manifest 和该设备的 UDID。
 
 阶段耗时、源码与环境身份、展开尺寸（CAS 与 SwiftPM 单列但不重复计入 DerivedData）、缓存命中、SwiftPM 解析日志、编译缓存诊断、Xcode build timing、Rust/Swift 测试日志和 xcresult 保留七天；restore/save 耗时以 Actions 步骤为准，压缩包大小以 API 为准。冷缓存 PR 只读，热缓存及 Swift/Rust 源码负向对照等待 release push 生成首个种子后执行。本工作流没有打包上传逻辑，不能将性能检查当发布或真实环境验收。
 

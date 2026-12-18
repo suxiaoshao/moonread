@@ -1,4 +1,5 @@
-# GitHub-hosted preview label, not yet known by every actionlint release.
+# GitHub-hosted labels not yet recognized by this actionlint release.
 self-hosted-runner:
   labels:
+    - ubuntu-26.04
     - xcode-27
