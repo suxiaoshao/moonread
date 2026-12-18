@@ -175,7 +175,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Require Xcode 27.2 and the existing iOS 27 simulator
+      - name: Require Xcode 27.2 and the existing iOS 27.2 simulator
         id: simulator
         run: |
           mkdir -p build/CI
@@ -190,11 +190,12 @@ jobs:
           import json, os
           with open(os.environ['RUNNER_TEMP'] + '/simulators.json') as source:
               devices = json.load(source)['devices']
+          # Work around simulator stalls on xcode-27 (actions/runner-images#15553).
           matches = [device['udid'] for runtime, entries in devices.items()
-                     if runtime.endswith('.iOS-27-0')
+                     if runtime.endswith('.iOS-27-2')
                      for device in entries if device['name'] == 'iPhone 18 Pro' and device['isAvailable']]
           if len(matches) != 1:
-              raise SystemExit('Exactly one existing iOS 27.0 iPhone 18 Pro is required; no fallback is allowed.')
+              raise SystemExit('Exactly one existing iOS 27.2 iPhone 18 Pro is required; no fallback is allowed.')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write('udid=' + matches[0] + '\n')
           PY
@@ -391,10 +392,12 @@ jobs:
         env:
           CACHE_KEY: ${{ steps.cache-key.outputs.key }}
       - name: Boot the selected simulator and wait until ready
+        timeout-minutes: 5
         env:
           SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
         run: xcrun simctl bootstatus "$SIMULATOR_UDID" -b 2>&1 | tee build/CI/simulator-boot.log
       - name: Run all current iOS unit tests
+        timeout-minutes: 20
         env:
           SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
           CURRENT_XCTESTRUN: ${{ steps.ios-build.outputs.xctestrun }}
