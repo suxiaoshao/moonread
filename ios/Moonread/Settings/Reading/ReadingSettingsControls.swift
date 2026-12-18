@@ -15,6 +15,7 @@ struct ReadingSettingsControls: View {
     var bottomContentInset: CGFloat = 0
     var focusedNumber: FocusState<String?>.Binding
     @State private var editedNumber: String?
+    @State private var drafts: [String: ReadingNumberDraft] = [:]
     let editPalette: (PaletteDraft) -> Void
     @Environment(ThemeStore.self) private var themes
     @Environment(\.theme) private var theme
@@ -174,11 +175,14 @@ struct ReadingSettingsControls: View {
             }
         }
         .contentMargins(.top, LayoutTokens.compact, for: .scrollContent)
-        // When the preview yields to the keyboard, the keyboard's accessory buttons
-        // can float over the last row. Leave room to scroll that row above them.
-        .contentMargins(.bottom, bottomContentInset + (focusedNumber.wrappedValue == nil ? 0 : LayoutTokens.hit), for: .scrollContent)
-        .scrollDismissesKeyboard(.immediately)
+        .contentMargins(.bottom, focusedNumber.wrappedValue == nil ? bottomContentInset : LayoutTokens.section, for: .scrollContent)
         .themedPage().accessibilityIdentifier("readerTypographyControls")
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let id = focusedNumber.wrappedValue {
+                numberActions(id)
+            }
+        }
+        .scrollDismissesKeyboard(.immediately)
     }
     private func resetHeader(
         _ title: LocalizedStringKey, label: LocalizedStringKey, id: String, edited: Bool, reset: @escaping () -> Void
@@ -212,6 +216,33 @@ struct ReadingSettingsControls: View {
             }
         }
     }
+    private func numberActions(_ id: String) -> some View {
+        let cancel = Button("取消", systemImage: "xmark", role: .cancel) {
+            drafts[id] = nil
+            focusedNumber.wrappedValue = nil
+        }.accessibilityIdentifier("cancelNumber")
+        let done = Button("完成", systemImage: "checkmark") { focusedNumber.wrappedValue = nil }
+            .foregroundStyle(Color(uiColor: theme.onAccent))
+            .disabled(drafts[id].map { $0.value == nil } ?? false)
+            .accessibilityIdentifier("finishNumber")
+        return HStack {
+            if #available(iOS 26.0, *) {
+                cancel.buttonStyle(.glass)
+                Spacer()
+                done.buttonStyle(.glassProminent)
+            } else {
+                cancel.buttonStyle(.bordered)
+                Spacer()
+                done.buttonStyle(.borderedProminent)
+            }
+        }
+        .labelStyle(.iconOnly)
+        .buttonBorderShape(.circle)
+        .controlSize(.large)
+        .tint(Color(uiColor: theme.accent))
+        .padding(.horizontal, LayoutTokens.page)
+        .padding(.vertical, LayoutTokens.content)
+    }
     private func pageMargin(
         _ title: LocalizedStringKey, _ key: WritableKeyPath<PageMarginOverrides, Double?>, _ resolved: KeyPath<ReadingPageMargins, Double>,
         maximum: Double = 48, id: String
@@ -227,9 +258,14 @@ struct ReadingSettingsControls: View {
     )
         -> some View
     {
-        ReadingNumberRow(title: title, value: value, range: range, step: step, id: id, focus: focusedNumber)
+        ReadingNumberRow(title: title, value: value, range: range, step: step, id: id, focus: focusedNumber, draft: $drafts[id])
             .id(id)
     }
+}
+
+private struct ReadingNumberDraft {
+    let text: String
+    let value: Double?
 }
 
 private struct ReadingNumberRow: View {
@@ -242,11 +278,10 @@ private struct ReadingNumberRow: View {
     @Environment(\.theme) private var theme
     var focus: FocusState<String?>.Binding
     private var focused: Bool { focus.wrappedValue == id }
-    @State private var draft: String?
+    @Binding var draft: ReadingNumberDraft?
     @State private var selection: TextSelection?
 
-    private var parsed: Double? {
-        guard let draft else { return value }
+    private func parse(_ draft: String) -> Double? {
         guard let number = Int(draft), range.contains(Double(number)) else { return nil }
         let proposed = Double(number)
         return (proposed - range.lowerBound).truncatingRemainder(dividingBy: step) == 0 ? proposed : nil
@@ -254,7 +289,7 @@ private struct ReadingNumberRow: View {
 
     private var stepperValue: Binding<Double> {
         Binding(
-            get: { parsed ?? value },
+            get: { draft?.value ?? value },
             set: { next in
                 draft = nil
                 focus.wrappedValue = nil
@@ -264,7 +299,7 @@ private struct ReadingNumberRow: View {
 
     var body: some View {
         let current = value.formatted(.number.grouping(.never).precision(.fractionLength(0)))
-        let text = Binding(get: { draft ?? current }, set: { draft = $0 })
+        let text = Binding(get: { draft?.text ?? current }, set: { draft = ReadingNumberDraft(text: $0, value: parse($0)) })
         HStack(spacing: 0) {
             Button {
                 focus.wrappedValue = focused ? nil : id
@@ -287,7 +322,7 @@ private struct ReadingNumberRow: View {
                     if active {
                         selection = TextSelection(range: current.startIndex..<current.endIndex)
                     } else {
-                        if draft != nil, let parsed, parsed != value { value = parsed }
+                        if let parsed = draft?.value, parsed != value { value = parsed }
                         draft = nil
                         selection = nil
                     }
@@ -305,26 +340,11 @@ private struct ReadingNumberRow: View {
             Stepper(title, value: stepperValue, in: range, step: step, format: .number.precision(.fractionLength(0)))
                 .labelsHidden()
                 .fixedSize()
-                .disabled(focused && parsed == nil)
+                .disabled(focused && draft != nil && draft?.value == nil)
                 .accessibilityIdentifier(id)
-                .padding(.leading, LayoutTokens.compact)
+                .padding(.leading, LayoutTokens.content)
         }
         .listRowInsets(EdgeInsets(top: 4, leading: LayoutTokens.content, bottom: 4, trailing: LayoutTokens.content))
-        .toolbar {
-            if focused {
-                ToolbarItemGroup(placement: .keyboard) {
-                    SystemToolbarButton("取消", role: .cancel) {
-                        draft = nil
-                        focus.wrappedValue = nil
-                    }.accessibilityIdentifier("cancelNumber")
-                    Spacer()
-                    SystemToolbarButton("完成", role: .confirm) { focus.wrappedValue = nil }
-                        .tint(Color(uiColor: theme.accent))
-                        .disabled(parsed == nil)
-                        .accessibilityIdentifier("finishNumber")
-                }
-            }
-        }
     }
 }
 
