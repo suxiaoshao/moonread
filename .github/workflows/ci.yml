@@ -27,7 +27,7 @@ env:
 jobs:
   changes:
     name: Detect changes
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       rust: ${{ steps.scope.outputs.rust }}
       cache-writer: ${{ steps.scope.outputs.cache-writer }}
@@ -96,14 +96,16 @@ jobs:
 
   secrets:
     name: Secret scan
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Verify installed Nix
+        run: test "$(nix --version | tee /dev/stderr)" = 'nix (Nix) 2.36.1'
       - name: Scan committed history for secrets
         run: nix develop --no-update-lock-file -c gitleaks git --redact --no-banner --log-opts=HEAD .
 
@@ -111,13 +113,15 @@ jobs:
     name: Workflow syntax
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.workflows == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Verify installed Nix
+        run: test "$(nix --version | tee /dev/stderr)" = 'nix (Nix) 2.36.1'
       - name: Check workflow syntax
         run: nix develop --no-update-lock-file -c actionlint
 
@@ -125,13 +129,15 @@ jobs:
     name: Website checks
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.site == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Verify installed Nix
+        run: test "$(nix --version | tee /dev/stderr)" = 'nix (Nix) 2.36.1'
       - name: Check generated reader preview data
         run: nix develop --no-update-lock-file -c cargo run --locked -p moonread-core --bin site-theme-data -- --check
       - name: Build site
@@ -142,13 +148,15 @@ jobs:
     name: Swift format
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.swift == 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Verify installed Nix
+        run: test "$(nix --version | tee /dev/stderr)" = 'nix (Nix) 2.36.1'
       - name: Check Swift formatting
         run: nix develop --no-update-lock-file -c bash .github/scripts/swift-format.sh lint --strict
 
@@ -160,7 +168,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 60
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
       SWIFTPM_CACHE: build/DerivedData/SwiftPMPackageCache
       SWIFTPM_WORKSPACE: build/SwiftPM/SourcePackages
       SWIFTPM_LOCK: ios/Moonread.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
@@ -175,30 +183,43 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Require Xcode 27.2 and the existing iOS 27 simulator
+      - name: Require Xcode 27.3 and select a preinstalled iPhone 18 Pro
         id: simulator
         run: |
           mkdir -p build/CI
           git rev-parse HEAD | tee build/CI/checkout-sha.txt
           xcodebuild -version | tee build/CI/xcode.txt
-          test "$(head -n 1 build/CI/xcode.txt)" = 'Xcode 27.2'
-          test "$(sed -n '2p' build/CI/xcode.txt)" = 'Build version 27B52'
+          test "$(head -n 1 build/CI/xcode.txt)" = 'Xcode 27.3'
+          test "$(sed -n '2p' build/CI/xcode.txt)" = 'Build version 27C47'
           xcrun --sdk iphonesimulator --show-sdk-version > build/CI/sdk.txt
           xcrun --sdk iphonesimulator --show-sdk-build-version >> build/CI/sdk.txt
-          xcrun simctl list devices available --json > "$RUNNER_TEMP/simulators.json"
+          test "$(head -n 1 build/CI/sdk.txt)" = '27.3'
+          xcrun simctl list devices available --json > build/CI/simulators.json
           python3 - <<'PY'
           import json, os
-          with open(os.environ['RUNNER_TEMP'] + '/simulators.json') as source:
+          with open('build/CI/simulators.json') as source:
               devices = json.load(source)['devices']
-          matches = [device['udid'] for runtime, entries in devices.items()
-                     if runtime.endswith('.iOS-27-0')
-                     for device in entries if device['name'] == 'iPhone 18 Pro' and device['isAvailable']]
+          # The image's simulator SDK and bootable runtimes are separate.
+          # Keep the documented 27.2 bridge until the image has a 27.3 device.
+          prefix = 'com.apple.CoreSimulator.SimRuntime.iOS-'
+          for version in ('27-3', '27-2'):
+              matches = [d for d in devices.get(prefix + version, [])
+                         if d['name'] == 'iPhone 18 Pro' and d['isAvailable']]
+              if matches:
+                  break
           if len(matches) != 1:
-              raise SystemExit('Exactly one existing iOS 27.0 iPhone 18 Pro is required; no fallback is allowed.')
+              raise SystemExit('Require one preinstalled iPhone 18 Pro on iOS 27.3 or 27.2.')
+          selected = matches[0]
+          with open('build/CI/simulator-selected.json', 'w') as receipt:
+              json.dump({'runtime': prefix + version, 'device': selected}, receipt, indent=2)
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
-              output.write('udid=' + matches[0] + '\n')
+              output.write('udid=' + selected['udid'] + '\n')
+          if version == '27-2':
+              print('::warning::Image has no iOS 27.3 iPhone 18 Pro; using its preinstalled iOS 27.2 device (runner-images#15553).')
           PY
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Verify installed Nix
+        run: test "$(nix --version | tee /dev/stderr)" = 'nix (Nix) 2.36.1'
       - name: Identify the single cache environment and current inputs
         id: cache-key
         env:
@@ -391,15 +412,22 @@ jobs:
         env:
           CACHE_KEY: ${{ steps.cache-key.outputs.key }}
       - name: Boot the selected simulator and wait until ready
+        timeout-minutes: 5
         env:
           SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
-        run: xcrun simctl bootstatus "$SIMULATOR_UDID" -b 2>&1 | tee build/CI/simulator-boot.log
+        run: |
+          start=$SECONDS
+          xcrun simctl bootstatus "$SIMULATOR_UDID" -b 2>&1 | tee build/CI/simulator-boot.log
+          printf 'simulator_boot\t%s\n' "$((SECONDS - start))" >> build/CI/timings.tsv
       - name: Run all current iOS unit tests
+        timeout-minutes: 20
         env:
           SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
           CURRENT_XCTESTRUN: ${{ steps.ios-build.outputs.xctestrun }}
         run: |
           start=$SECONDS
+          uptime | tee build/CI/runner-load-before-tests.txt
+          rc=0
           export TEST_RUNNER_CI="${CI:-false}"
           nix develop --no-update-lock-file -c xcodebuild \
             -xctestrun "$CURRENT_XCTESTRUN" \
@@ -412,8 +440,10 @@ jobs:
             -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
             -maximum-test-execution-time-allowance 300 \
             -collect-test-diagnostics never test-without-building \
-            2>&1 | tee build/CI/MoonreadTests.log
+            2>&1 | tee build/CI/MoonreadTests.log || rc=$?
           printf 'swift_tests\t%s\n' "$((SECONDS - start))" >> build/CI/timings.tsv
+          printf '%s\n' "$rc" > build/CI/swift-exit.txt
+          exit "$rc"
       - name: Summarize measured stages
         if: always()
         run: |
@@ -454,7 +484,7 @@ jobs:
     name: Retain one verified release cache
     needs: [changes, macos]
     if: ${{ !cancelled() && github.event_name == 'push' && needs.changes.outputs.cache-writer == 'true' && needs.macos.outputs.cache-key != '' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: read

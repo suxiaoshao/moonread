@@ -6,7 +6,23 @@
 
 保留 `flake.nix` 和 `flake.lock`：前者声明 Rust、iOS targets、Clippy、rustfmt、swift-format、nixfmt、actionlint、gitleaks 与 Zola，后者锁定实际版本。本机与 CI 都通过 `nix develop --no-update-lock-file` 进入同一环境，Cargo 命令使用 `--locked`。不再维护第二份 Rust 工具链配置，也不新增安装或构建脚本。
 
-Nix 不替代 Xcode。Apple SDK、Swift 编译器、模拟器和签名由 Xcode 管理；iOS 全量单元测试在 GitHub 托管 macOS CI 运行，UI 与真机试用仍由本地按范围验证。工具链版本固定不等于整个 iOS 构建完全可复现。
+Nix 不替代 Xcode。Apple SDK、Swift 编译器、模拟器和签名由 Xcode 管理；iOS 全量单元测试在 GitHub 托管 macOS CI 运行，UI 与真机试用仍由本地按范围验证。
+
+## 全面升级
+
+以验收日各上游最新正式稳定版为最低目标，覆盖补丁、小版本和跨大版本更新。排除预发布和已撤回版本。没有正式版本的滚动输入按所选渠道最新可用修订核对。**只要还有落后、未核实或未验证的项目，就不能标记为全面升级完成。**
+
+| 范围 | 逐项核对 |
+| --- | --- |
+| Apple 与托管环境 | 分别查本机、CI、TestFlight 的执行机镜像、Xcode 构建号、SDK、实际可用及选中的模拟器运行时。切换 Xcode 不会更新工作流中的设备筛选条件。最低部署目标按 [iOS 支持策略](ios-support.md)单独管理。 |
+| 开发与构建 | 查 Nix 本身、两个 flake 输入、Rust 工具链和目标、格式化、检查、安全扫描及官网工具。核对进入开发环境后的实际版本。 |
+| 依赖 | 查 Cargo 工作区、独立示例、Swift 包及工程的直接、开发、构建和传递依赖。对照声明、锁文件和上游稳定版，逐条检查重复版本和精确锁定。 |
+| 自维护库与 fork | 从消费端的清单、镜像配置和锁文件追到实际提交。独立库查正式发布和所用分支，fork 另查原上游稳定版、补丁基线及上游是否已吸收补丁。需要迁移时先验证库，再更新月读引用并核对最终包中的资源与隐私清单。 |
+| Git 引入的源码 | 递归查子模块的固定提交，核对 subtree 和直接复制源码的来源、版本与本地改动。区分实际参与构建的代码、可选模块和仅供调研的副本。 |
+| 技能 | 清点开发技能、官网分发技能和共享入口。外部技能核对正式标签、仓内副本、脚本、引用和本地补丁。自维护技能核对当前产品、示例、工具命令和发布内容。 |
+| 自动化和随仓内容 | 查全部工作流的 Actions 标签与提交、执行机和安装器实际提供的版本，以及官网、随包资源和生成物。同步核对许可与隐私声明。 |
+
+升级事项逐项记录当前值、目标值、上游依据和实测结果。超出解析器允许范围时，先处理上级约束或迁移。托管环境尚未提供、上游限制或兼容性阻塞的项目列为未完成，写清影响和解除条件。合入前复核最终差异、实际构建与受影响场景，保留已发布数据、正文身份和最低系统兼容性。
 
 ## 自动检查
 
@@ -24,7 +40,7 @@ Nix 不替代 Xcode。Apple SDK、Swift 编译器、模拟器和签名由 Xcode 
 
 `Detect changes` 同时检查[架构文档](architecture.md)的本地链接目标是否存在。`Secret scan` 对任何改动都运行：gitleaks 扫描当前 HEAD 可达的已提交历史并遮盖密钥。已确认的误报写在根目录 `.gitleaks.toml`，按规则、文件和匹配内容限定范围，不按提交 SHA 忽略，因此格式化或改动同一行不会再次误报。`Workflow syntax`、`Swift format` 和网站生成检查均在 Linux 运行。这些轻量作业不保存 Actions 缓存。
 
-`Rust and iOS tests` 是唯一 macOS 执行作业，使用 `xcode-27` arm64 镜像，固定 Xcode 27.2（27B52） 与镜像已有的 iOS 27.0 iPhone 18 Pro；缺失时失败，不新建模拟器或替换工具链。先要求密钥及适用的工作流检查成功，再恢复缓存、实现当前 Nix 环境、按 Rust 范围串行运行 fmt/nixfmt、工作区全 target/feature Clippy 和 Rust 测试，随后 build-for-testing 并运行六个单元测试 target（App 宿主和 Data、AI、Reader、Library、Settings）。纯 Swift PR 跳过 Rust 规则检查，Xcode 仍调用 Cargo 构建静态库。Cargo 使用 `--locked`，测试关闭并行、固定简中、ad-hoc 签名以保留真实 Keychain 接线，每项最多五分钟。
+`Rust and iOS tests` 是唯一 macOS 执行作业，使用 `xcode-27` arm64 镜像，固定 Xcode 27.3（27C47）与 27.3 SDK，优先选镜像已有的 iOS 27.3 iPhone 18 Pro。镜像缺少该设备时显式记录 27.2 为临时降档，这种运行未达到全面升级的运行时基准。两个版本均缺设备时失败。先要求密钥及适用的工作流检查成功，再恢复缓存、实现当前 Nix 环境、按 Rust 范围串行运行 fmt/nixfmt、工作区全 target/feature Clippy 和 Rust 测试，随后 build-for-testing 并运行六个单元测试 target（App 宿主和 Data、AI、Reader、Library、Settings）。纯 Swift PR 跳过 Rust 规则检查，Xcode 仍调用 Cargo 构建静态库。Cargo 使用 `--locked`，测试关闭并行、固定简中、ad-hoc 签名以保留真实 Keychain 接线，每项最多五分钟。
 
 范围判断失败回退全检查。PR 无相关改动时，`Rust and iOS tests` 可按范围跳过。分支 push 的 [TestFlight 来源检查](release.md)仍要求该作业明确成功。同一 PR 的新提交取消旧运行。
 
@@ -42,7 +58,7 @@ SwiftPM 的共享仓库缓存放在 `build/DerivedData/SwiftPMPackageCache`，�
 
 只有范围判断成功且没有 Rust 改动的 PR 可以复用 UniFFI 核对结果，并要求当前 Rust 输入、绑定文件和构建配置与同一环境下已核对的缓存记录匹配。其余情况仍构建生成器、在临时目录生成并逐文件比对 Swift 接口、C 头与 module map，缺失或不一致时失败。本机、分支 push、手动 CI 和 TestFlight 都保留完整核对。
 
-每次 iOS 检查均运行当前 Cargo 和 Xcode build-for-testing。先移除缓存中的旧 xctestrun，再用 `generic/platform=iOS Simulator` 和 `ARCHS=arm64` 预编译并生成唯一的当前 manifest。选定的模拟器在预编译期间于后台启动，单测执行前用 `simctl bootstatus -b` 等待同一台设备就绪。`test-without-building` 接收本次生成的 manifest 和该设备的 UDID。
+每次 iOS 检查均运行当前 Cargo 和 Xcode build-for-testing。先移除缓存中的旧 xctestrun，再用 `generic/platform=iOS Simulator` 和 `ARCHS=arm64` 预编译并生成唯一的当前 manifest。预编译完成后用 `simctl bootstatus -b` 启动选定设备并等待就绪。启动限时 5 分钟，单测限时 20 分钟。保留设备、启动日志、测试前系统负载和单测退出记录，供排查[托管镜像的模拟器故障](https://github.com/actions/runner-images/issues/15553)。`test-without-building` 接收本次生成的 manifest 和该设备的 UDID。
 
 阶段耗时、源码与环境身份、展开尺寸（CAS 与 SwiftPM 单列但不重复计入 DerivedData）、缓存命中、SwiftPM 解析日志、编译缓存诊断、Xcode build timing、Rust/Swift 测试日志和 xcresult 保留七天；restore/save 耗时以 Actions 步骤为准，压缩包大小以 API 为准。冷缓存 PR 只读，热缓存及 Swift/Rust 源码负向对照等待 release push 生成首个种子后执行。本工作流没有打包上传逻辑，不能将性能检查当发布或真实环境验收。
 

@@ -7,6 +7,7 @@
 | 要做的事 | 操作指南 |
 | --- | --- |
 | 讨论 Issue、提交 PR 或处理评审 | [协作](../../.agents/skills/moonread-collaboration/SKILL.md) |
+| 全面升级依赖、工具链和执行环境 | [范围与验收标准](engineering/repository.md#全面升级) |
 | 构建、选设备或预览设计稿 | [开发环境](../../.agents/skills/moonread-dev-env/SKILL.md) |
 | 选定向回归、查性能或验证真机 | [验证](../../.agents/skills/moonread-verification/SKILL.md) |
 | 提出界面方案、做交互原型或适配宽屏 | [界面设计](../../.agents/skills/moonread-ui-design/SKILL.md) |

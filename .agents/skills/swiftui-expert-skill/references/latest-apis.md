@@ -2,7 +2,7 @@
 
 > Based on a comparison of Apple's documentation using the Sosumi MCP, we found the latest recommended APIs to use.
 
-> This file lists *what* the modern replacements are. For *how to behave* when you find a soft-deprecated API — when to migrate, when to leave it alone, and the scoping rule for unrelated edits — see `references/soft-deprecation.md`. To refresh this list after a new SDK release, run [the upstream maintenance skill](https://github.com/AvdLee/SwiftUI-Agent-Skill/blob/5.3.0/.agents/skills/update-swiftui-apis/SKILL.md).
+> This file lists *what* the modern replacements are. For *how to behave* when you find a soft-deprecated API — when to migrate, when to leave it alone, and the scoping rule for unrelated edits — see `references/soft-deprecation.md`. To refresh this list after a new SDK release, run [the upstream maintenance skill](https://github.com/AvdLee/SwiftUI-Agent-Skill/blob/5.3.1/.agents/skills/update-swiftui-apis/SKILL.md).
 
 ## Table of Contents
 - [Always Use (iOS 15+)](#always-use-ios-15)
