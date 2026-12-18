@@ -211,21 +211,13 @@ import XCTest
         let settings = app.buttons["readingSettings"]
         let preview = app.buttons["toggleReadingPreview"]
         let center = app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.4))
+        let tabs = app.segmentedControls["readerThemeTabs"]
         func openMargins() {
             center.tap()
             ready(settings).tap()
             ready(app.buttons["moreReadingSettings"]).tap()
-            ready(app.segmentedControls["readerThemeTabs"].buttons["排版"]).tap()
+            ready(tabs.buttons["排版"]).tap()
             ready(preview)
-            let start = app.coordinate(withNormalizedOffset: .init(dx: 0.31, dy: 0.73))
-            for _ in 0..<3 where !reset.exists || reset.frame.maxY > preview.frame.minY || reset.frame.isEmpty {
-                start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.31, dy: 0.27)))
-            }
-            ready(bottom)
-            assertAboveReadingPreview(ready(toggle))
-            XCTAssertTrue(bottom.isEnabled)
-            assertAboveReadingPreview(bottom)
-            assertAboveReadingPreview(reset)
         }
         func expectMargins(_ values: [String]) {
             XCTAssertEqual([shown, hidden, bottom].compactMap { $0.value as? String }, values)
@@ -234,16 +226,19 @@ import XCTest
             control.coordinate(withNormalizedOffset: .init(dx: 0.94, dy: 0.5)).tap()
         }
         openMargins()
+        revealReadingSetting(bottom)
         XCTAssertTrue(ready(shown).isEnabled)
         XCTAssertFalse(ready(hidden).isEnabled)
         let standard = [12, safeTop > 0 ? Int(ceil(safeTop / 2)) * 2 : 12, safeTop > 0 ? 20 : 12]
         let initialValues = shown.value as? String == "16" ? [16, 74, 20] : standard
         expectMargins(initialValues.map(String.init))
-        XCTAssertFalse(reset.isEnabled)
+        XCTAssertFalse(reset.exists)
         let edited = initialValues.map { String($0 + 2) }
         snapshot("d-margins")
         increment(shown)
+        revealReadingSetting(toggle, towardTop: true)
         toggle.coordinate(withNormalizedOffset: .init(dx: 0.92, dy: 0.5)).tap()
+        revealReadingSetting(bottom)
         waitUntil { !shown.isEnabled && hidden.isEnabled }
         increment(hidden)
         increment(bottom)
@@ -253,6 +248,7 @@ import XCTest
         let navigation = ready(app.navigationBars["阅读设置"])
         // The system back button can live in a vertical toolbar outside the title bar.
         let back = app.buttons["BackButton"].firstMatch
+        snapshot("d-before-bottom-back", screen: true)
         ready(back).tap()
         XCTAssertTrue(navigation.waitForNonExistence(timeout: 5))
         if settings.exists { center.tap() }
@@ -274,6 +270,7 @@ import XCTest
         waitUntil { self.anchor() == final }
         snapshot("d-reopened-page")
         openMargins()
+        revealReadingSetting(bottom)
         XCTAssertFalse(shown.isEnabled)
         XCTAssertTrue(hidden.isEnabled)
         expectMargins(edited)
@@ -281,7 +278,7 @@ import XCTest
         XCTAssertTrue(reset.isEnabled)
         reset.tap()
         expectMargins(initialValues.map(String.init))
-        XCTAssertFalse(reset.isEnabled)
+        waitUntil { !reset.exists }
         XCTAssertTrue(hidden.isEnabled)
         snapshot("d-margins-reset")
         ready(back).tap()
@@ -291,6 +288,159 @@ import XCTest
         XCTAssertEqual(body().frame.minY, window.minY, accuracy: 1)
         XCTAssertEqual(anchor(), final)
         snapshot("d-reset-page")
+    }
+
+    private func revealReadingSetting(_ row: XCUIElement, towardTop: Bool = false) {
+        let tabs = app.segmentedControls["readerThemeTabs"]
+        let preview = app.buttons["toggleReadingPreview"]
+        let upper = app.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.29))
+        let lower = app.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.76))
+        for _ in 0..<5 {
+            if row.exists, !row.frame.isEmpty {
+                if row.frame.minY < tabs.frame.maxY {
+                    upper.press(forDuration: 0.05, thenDragTo: lower)
+                    continue
+                }
+                if row.isHittable, !preview.exists || row.frame.maxY <= preview.frame.minY { return }
+            } else if towardTop {
+                upper.press(forDuration: 0.05, thenDragTo: lower)
+                continue
+            }
+            lower.press(forDuration: 0.05, thenDragTo: upper)
+        }
+        if preview.exists {
+            assertAboveReadingPreview(ready(row))
+        } else {
+            XCTAssertTrue(ready(row).isHittable)
+        }
+    }
+
+    func testTypographyGroupResetsKeepOtherSettings() {
+        launchPageTurnReader(effect: "Slide", mode: "Scroll", restored: true)
+        readableBody()
+        controls()
+        ready(app.buttons["readingSettings"]).tap()
+        ready(app.buttons["moreReadingSettings"]).tap()
+        ready(app.segmentedControls["readerThemeTabs"].buttons["排版"]).tap()
+        let toggle = app.switches["showReadingInfo"].firstMatch
+        let typeReset = app.buttons["resetTypography"]
+        let widthReset = app.buttons["resetPageWidth"]
+        let size = element("fontSize")
+        let line = element("lineSpacing")
+        let paragraph = element("paragraphSpacing")
+        let margin = element("horizontalMargin")
+        let width = element("maximumLineWidth")
+        XCTAssertFalse(typeReset.exists)
+        XCTAssertFalse(widthReset.exists)
+        for control in [toggle, size, line, paragraph, margin, width] {
+            revealReadingSetting(control)
+            control.coordinate(withNormalizedOffset: .init(dx: 0.94, dy: 0.5)).tap()
+        }
+        revealReadingSetting(typeReset, towardTop: true)
+        XCTAssertEqual(typeReset.label, "恢复字号与间距默认值")
+        snapshot("d-typography-edited", screen: true)
+        let typeFrame = size.frame
+        typeReset.tap()
+        waitUntil { !typeReset.exists }
+        XCTAssertEqual(size.frame, typeFrame)
+        XCTAssertEqual([size, line, paragraph, margin, width].compactMap { $0.value as? String }, ["20", "8", "7", "18", "720"])
+        revealReadingSetting(widthReset)
+        XCTAssertEqual(widthReset.label, "恢复页面宽度默认值")
+        snapshot("d-width-edited", screen: true)
+        widthReset.tap()
+        waitUntil { !widthReset.exists }
+        XCTAssertEqual([margin, width].compactMap { $0.value as? String }, ["16", "680"])
+        revealReadingSetting(toggle, towardTop: true)
+        XCTAssertEqual(toggle.value as? String, "0")
+        XCTAssertFalse(element("pageBottom").exists)
+        snapshot("d-typography-reset", screen: true)
+    }
+
+    func testAutoReadingSpeedResetSurvivesReopen() {
+        launchPageTurnReader(effect: "Slide", mode: "Scroll", restored: true)
+        let speed = element("autoReadingSpeed")
+        let reset = app.buttons["resetAutoReadingSpeed"]
+        func openPanel() {
+            readableBody()
+            controls()
+            ready(app.buttons["readerMore"]).tap()
+            ready(app.buttons["openAutoReading"]).tap()
+            ready(reset)
+        }
+        func reopenApp() {
+            ready(app.buttons["closeAutoReading"]).tap()
+            backFromReader()
+            ready(file(sample))
+            app.terminate()
+            app.launch()
+            ready(file(sample)).coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.95)).tap()
+            openPanel()
+        }
+        openPanel()
+        let start = ready(app.buttons["startAutoReading"])
+        let defaultSpeedLabel = speed.label
+        let initialHeight = element("autoReadingPanel").frame.height
+        XCTAssertTrue(defaultSpeedLabel.contains("10"))
+        XCTAssertFalse(reset.isEnabled)
+        speed.coordinate(withNormalizedOffset: .init(dx: 0.94, dy: 0.5)).tap()
+        waitUntil { reset.isEnabled }
+        let edited = speed.label
+        XCTAssertTrue(edited.contains("11"))
+        XCTAssertEqual(element("autoReadingPanel").frame.height, initialHeight, accuracy: 1)
+        snapshot("d-speed-edited", screen: true)
+        reopenApp()
+        XCTAssertEqual(speed.label, edited)
+        reset.tap()
+        waitUntil { !reset.isEnabled }
+        XCTAssertEqual(speed.label, defaultSpeedLabel)
+        XCTAssertEqual(start.label, "开始自动阅读")
+        snapshot("d-speed-reset", screen: true)
+        reopenApp()
+        XCTAssertEqual(speed.label, defaultSpeedLabel)
+        XCTAssertFalse(reset.isEnabled)
+    }
+
+    func testReadingSettingsReturnFromBottom() {
+        launchPageTurnReader(effect: "Slide", restored: true, hideInfo: true)
+        if app.buttons["coverBookDetails"].waitForExistence(timeout: 1) {
+            app.coordinate(withNormalizedOffset: .init(dx: 0.84, dy: 0.52)).tap()
+        }
+        let position = anchor()
+        let settings = app.buttons["readingSettings"]
+        if !settings.exists { app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.4)).tap() }
+        ready(settings).tap()
+        ready(app.buttons["moreReadingSettings"]).tap()
+        let nav = ready(app.navigationBars["阅读设置"])
+        let tabs = ready(app.segmentedControls["readerThemeTabs"])
+        ready(tabs.buttons["配色与纹理"]).tap()
+        let createPalette = app.buttons.containing(.staticText, identifier: "新建配色").firstMatch
+        revealReadingSetting(createPalette.exists ? createPalette : app.staticTexts["新建配色"])
+        snapshot("d-colors-bottom", screen: true)
+        ready(tabs.buttons["屏幕"]).tap()
+        revealReadingSetting(ready(app.switches["brightnessFollowsSystem"].firstMatch))
+        snapshot("d-screen-bottom", screen: true)
+        ready(tabs.buttons["排版"]).tap()
+        let bottom = element("pageBottom")
+        revealReadingSetting(bottom)
+        let start = app.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.76))
+        start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.28)))
+        assertAboveReadingPreview(bottom)
+        let settled = bottom.frame
+        snapshot("d-bottom-before-swipe", screen: true)
+        let edge = app.coordinate(withNormalizedOffset: .init(dx: 0.006, dy: 0.46))
+        edge.press(
+            forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.19, dy: 0.46)),
+            withVelocity: .slow, thenHoldForDuration: 0.25)
+        XCTAssertTrue(nav.exists)
+        assertAboveReadingPreview(bottom)
+        XCTAssertEqual(bottom.frame.minY, settled.minY, accuracy: 1)
+        snapshot("d-bottom-after-short-swipe", screen: true)
+        edge.press(
+            forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.85, dy: 0.46)),
+            withVelocity: .slow, thenHoldForDuration: 0.25)
+        XCTAssertTrue(nav.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(anchor(), position)
+        snapshot("d-body-after-swipe", screen: true)
     }
 
     private func assertAboveReadingPreview(_ row: XCUIElement) {
@@ -327,8 +477,9 @@ import XCTest
         ready(app.segmentedControls["readerThemeTabs"].buttons["排版"]).tap()
         let toggle = app.switches["showReadingInfo"].firstMatch
         func checkEndOfForm() {
-            let start = app.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.73))
-            start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.28)))
+            revealReadingSetting(element("maximumLineWidth"))
+            assertAboveReadingPreview(element("maximumLineWidth"))
+            revealReadingSetting(toggle, towardTop: true)
             assertAboveReadingPreview(ready(toggle))
         }
         checkEndOfForm()

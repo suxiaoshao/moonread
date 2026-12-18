@@ -36,6 +36,7 @@ struct ReaderSettingsView: View {
         nonmutating set { editor.previewDetent = newValue }
     }
     @State private var previewHeight: CGFloat = 0
+    @State private var departingPreviewInset: CGFloat?
     private var draft: PaletteDraft? {
         get { editor.draft }
     }
@@ -92,8 +93,17 @@ struct ReaderSettingsView: View {
             // The sheet's measured height can include or exclude the home
             // indicator inset as its content changes. Never subtract that
             // inset from the space reserved for the collapsed controls.
-            let previewInset = max(ReadingSettingsEditing.collapsedPreviewHeight, previewHeight - geometry.safeAreaInsets.bottom)
-            let bottomContentInset = compact && !wide && previewVisible ? min(geometry.size.height, previewInset) : 0
+            let minimumInset = ReadingSettingsEditing.collapsedPreviewHeight
+            let previewInset = previewCollapsed ? minimumInset : max(minimumInset, previewHeight - geometry.safeAreaInsets.bottom)
+            let floatingPreview = compact && !wide && !fullScreenPreview
+            let bottomContentInset =
+                if floatingPreview {
+                    navigation.isSuspended
+                        ? departingPreviewInset ?? min(geometry.size.height, previewInset)
+                        : min(geometry.size.height, previewInset)
+                } else {
+                    CGFloat.zero
+                }
             HStack(spacing: 0) {
                 ReadingSettingsControls(
                     settings: $settings, tab: $tab, editedAppearance: $editing.editedAppearance, encoding: encoding,
@@ -160,6 +170,7 @@ struct ReaderSettingsView: View {
             .background {
                 readerNavigationObserver(
                     willLeave: { _ in
+                        if !navigation.isSuspended { departingPreviewInset = bottomContentInset }
                         previewPosition.capture()
                         navigation.begin(hasPresentation: previewVisible)
                     }, completed: { _, cancelled in navigation.finish(cancelled: cancelled) })

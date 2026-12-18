@@ -78,14 +78,15 @@ struct ReadingSettingsControls: View {
         }
     }
     private var typography: some View {
-        Form {
+        let defaults = defaultReaderSettings()
+        return Form {
             if let encoding, let changeEncoding {
                 Section("本书") {
                     ReaderEncodingMenu(title: "文字编码", value: encoding, isRestarting: isRestartingEncoding, select: changeEncoding)
                         .accessibilityIdentifier("bookTextEncoding")
                 }.listRowBackground(Color(uiColor: theme.surface))
             }
-            Section("文字") {
+            Section("基本设置") {
                 NavigationLink {
                     ReaderFontPicker()
                 } label: {
@@ -93,48 +94,99 @@ struct ReadingSettingsControls: View {
                         Text(verbatim: fontName).foregroundStyle(Color(uiColor: theme.secondary))
                     }
                 }.accessibilityIdentifier("readingFont")
-                numberRow(
-                    "字号", value: binding(\.fontSize), range: typographyControls.fontSize.range, step: typographyControls.fontSize.step,
-                    id: "fontSize")
-                numberRow(
-                    "行距", value: binding(\.lineSpacing), range: typographyControls.lineSpacing.range,
-                    step: typographyControls.lineSpacing.step, id: "lineSpacing")
-            }.listRowBackground(Color(uiColor: theme.surface))
-            Section("段落") {
                 Picker("首行缩进", selection: binding(\.indent)) {
                     Text("按原文").tag(ReadingIndent.original)
                     Text("智能两字").tag(ReadingIndent.smart)
                 }.accessibilityIdentifier("readingIndent")
-                numberRow(
-                    "段间距", value: binding(\.paragraphSpacing), range: typographyControls.paragraphSpacing.range,
-                    step: typographyControls.paragraphSpacing.step, id: "paragraphSpacing")
-            }.listRowBackground(Color(uiColor: theme.surface))
-            Section("页面") {
-                numberRow("左右边距", value: binding(\.horizontalMargin), range: 12...48, step: 2, id: "horizontalMargin")
-                numberRow("最大行宽", value: binding(\.maximumLineWidth), range: 320...1200, step: 40, id: "maximumLineWidth")
                 Toggle(isOn: binding(\.showReadingInfo)) {
                     Text("显示顶部阅读信息")
                     Text("章节、阅读进度、时间和电量")
                 }
                 .accessibilityIdentifier("showReadingInfo")
             }.listRowBackground(Color(uiColor: theme.surface))
+            Section {
+                numberRow(
+                    "字号", value: binding(\.fontSize), range: typographyControls.fontSize.range, step: typographyControls.fontSize.step,
+                    id: "fontSize")
+                numberRow(
+                    "行距", value: binding(\.lineSpacing), range: typographyControls.lineSpacing.range,
+                    step: typographyControls.lineSpacing.step, id: "lineSpacing")
+                numberRow(
+                    "段间距", value: binding(\.paragraphSpacing), range: typographyControls.paragraphSpacing.range,
+                    step: typographyControls.paragraphSpacing.step, id: "paragraphSpacing")
+            } header: {
+                resetHeader(
+                    "字号与间距", label: "恢复字号与间距默认值", id: "resetTypography",
+                    edited: settings.fontSize != defaults.fontSize || settings.lineSpacing != defaults.lineSpacing
+                        || settings.paragraphSpacing != defaults.paragraphSpacing
+                ) {
+                    var next = settings
+                    next.fontSize = defaults.fontSize
+                    next.lineSpacing = defaults.lineSpacing
+                    next.paragraphSpacing = defaults.paragraphSpacing
+                    settings = next
+                }
+            }.listRowBackground(Color(uiColor: theme.surface))
+            Section {
+                numberRow("左右边距", value: binding(\.horizontalMargin), range: 12...48, step: 2, id: "horizontalMargin")
+                numberRow("最大行宽", value: binding(\.maximumLineWidth), range: 320...1200, step: 40, id: "maximumLineWidth")
+            } header: {
+                resetHeader(
+                    "页面宽度", label: "恢复页面宽度默认值", id: "resetPageWidth",
+                    edited: settings.horizontalMargin != defaults.horizontalMargin || settings.maximumLineWidth != defaults.maximumLineWidth
+                ) {
+                    var next = settings
+                    next.horizontalMargin = defaults.horizontalMargin
+                    next.maximumLineWidth = defaults.maximumLineWidth
+                    settings = next
+                }
+            }.listRowBackground(Color(uiColor: theme.surface))
             if settings.mode == .pages {
-                Section("分页边距") {
+                Section {
                     pageMargin("上边距（有顶部信息）", \.withInfo, \.withInfo, id: "pageTopWithInfo")
                         .disabled(!settings.showReadingInfo)
                     pageMargin("上边距（无顶部信息）", \.withoutInfo, \.withoutInfo, maximum: 96, id: "pageTopWithoutInfo")
                         .disabled(settings.showReadingInfo)
                     pageMargin("下边距", \.bottom, \.bottom, id: "pageBottom")
-                    Button("恢复默认") { settings = pageDefaults.resetting(settings) }
-                        .disabled(pageDefaults.resetting(settings) == settings)
-                        .accessibilityLabel("恢复当前分页边距默认值")
-                        .accessibilityIdentifier("resetPageMargins")
+                } header: {
+                    resetHeader(
+                        "上下边距（左右分页）", label: "恢复当前分页边距默认值", id: "resetPageMargins",
+                        edited: pageDefaults.resetting(settings) != settings
+                    ) { settings = pageDefaults.resetting(settings) }
                 }.listRowBackground(Color(uiColor: theme.surface))
             }
         }
         .contentMargins(.top, LayoutTokens.compact, for: .scrollContent)
         .contentMargins(.bottom, bottomContentInset, for: .scrollContent)
         .themedPage().accessibilityIdentifier("readerTypographyControls")
+    }
+    private func resetHeader(
+        _ title: LocalizedStringKey, label: LocalizedStringKey, id: String, edited: Bool, reset: @escaping () -> Void
+    ) -> some View {
+        let labelView = Text("恢复默认").font(.subheadline)
+            .textCase(nil)
+            .frame(minHeight: LayoutTokens.hit)
+        let action = ZStack {
+            labelView.hidden().accessibilityHidden(true)
+            if edited {
+                Button(action: reset) { labelView.contentShape(.rect) }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(Text(label))
+                    .accessibilityIdentifier(id)
+            }
+        }
+        // Keep the same section geometry when the action appears or disappears.
+        return ViewThatFits(in: .horizontal) {
+            HStack {
+                Text(title).fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: LayoutTokens.compact)
+                action.fixedSize(horizontal: true, vertical: false)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title)
+                action.frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
     }
     private func pageMargin(
         _ title: LocalizedStringKey, _ key: WritableKeyPath<PageMarginOverrides, Double?>, _ resolved: KeyPath<ReadingPageMargins, Double>,
