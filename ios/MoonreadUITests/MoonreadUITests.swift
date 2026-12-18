@@ -350,24 +350,31 @@ import XCTest
         revealReadingSetting(bottom)
         let saved = element("pageBottom").value as? String ?? ""
         let originalY = bottom.frame.midY
+        let sideBySide = pane.exists && pane.frame.minX > bottom.frame.maxX
+        let previewFrame = sideBySide ? pane.frame : preview.frame
+        func waitForReturn() {
+            waitUntil { !alert.exists && bottom.isHittable && (sideBySide ? pane.exists : preview.isHittable) }
+            XCTAssertEqual(sideBySide ? pane.frame : preview.frame, previewFrame)
+            XCTAssertEqual(bottom.frame.midY, originalY, accuracy: 1)
+        }
         snapshot("before", screen: true)
         beginEditing(at: 0.12, expected: saved)
         snapshot("selected", screen: true)
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: saved.count) + "23")
         waitUntil { field.value as? String == "23" && !done.isEnabled }
         alert.buttons["取消"].tap()
-        waitUntil { !alert.exists && preview.isHittable }
+        waitForReturn()
         XCTAssertEqual(element("pageBottom").value as? String, saved)
-        XCTAssertEqual(bottom.frame.midY, originalY, accuracy: 1)
         beginEditing(at: 0.56, expected: saved)
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: saved.count) + "24")
         snapshot("typed", screen: true)
         done.tap()
-        waitUntil { !alert.exists && preview.isHittable }
+        waitForReturn()
         XCTAssertEqual(element("pageBottom").value as? String, "24")
         snapshot("after", screen: true)
         ready(app.buttons["pageBottom-Increment"]).tap()
         XCTAssertEqual(element("pageBottom").value as? String, "26")
+        if sideBySide { return }
 
         preview.tap()
         waitUntil { pane.exists && !pane.frame.isEmpty }
