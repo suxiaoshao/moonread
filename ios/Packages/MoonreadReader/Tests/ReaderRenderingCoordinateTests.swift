@@ -718,7 +718,7 @@ final class ChapterPaginationTests: ReaderRenderingFixture {
     @MainActor func testActiveSentenceSurvivesCorrectionDuringTurnAndNarrowReflow() throws {
         let source = window([(.heading, "甲\n"), (.body, "前\n"), (.heading, "乙\n"), (.body, "后\n"), (.heading, "丙\n"), (.body, "末段\n")])
         let old = ReadingWindow.preview(chunks: source.chunks)
-        let host = UIWindow(frame: CGRect(x: 0, y: 0, width: 386, height: 660))
+        let host = PortraitPhoneTestWindow(size: CGSize(width: 386, height: 660))
         let reader = ReadingController()
         host.addSubview(reader.view)
         reader.view.frame = host.bounds
@@ -731,6 +731,8 @@ final class ChapterPaginationTests: ReaderRenderingFixture {
             reader.viewDidLayoutSubviews()
         }
         display(old, settings)
+        XCTAssertNil(host.windowScene)
+        XCTAssertEqual(reader.pageDefaults.group, .portrait)
         XCTAssertEqual(reader.currentLeaves.first?.page.start, 0)
         XCTAssertEqual(reader.captureViewport()?.offset, target)
         reader.pageTransitioning = true

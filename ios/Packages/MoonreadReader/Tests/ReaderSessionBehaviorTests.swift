@@ -416,13 +416,7 @@ final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
     }
 
     @MainActor func testUnobstructedPageHasNoArtificialMinimumAndToolsKeepTheViewport() throws {
-        final class TestWindow: UIWindow {
-            var simulated = UIEdgeInsets.zero
-            override var safeAreaInsets: UIEdgeInsets { simulated }
-        }
-        let host = TestWindow(frame: CGRect(x: 0, y: 0, width: 375, height: 667))
-        host.traitOverrides.userInterfaceIdiom = .phone
-        host.traitOverrides.horizontalSizeClass = .compact
+        let host = PortraitPhoneTestWindow(size: CGSize(width: 375, height: 667))
         let reader = ReadingController()
         host.addSubview(reader.view)
         reader.view.frame = host.bounds
@@ -437,31 +431,32 @@ final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
             reader.viewDidLayoutSubviews()
         }
         layout()
+        XCTAssertNil(host.windowScene)
+        XCTAssertEqual(reader.pageDefaults.group, .portrait)
         XCTAssertEqual(reader.readingSurface.frame, host.bounds)
         XCTAssertEqual(reader.textInsets.top, 12)
         XCTAssertEqual(reader.textInsets.bottom, 12)
         settings.portraitMargins = PageMarginOverrides(withInfo: 0, withoutInfo: 0, bottom: 0)
-        settings.largeMargins = settings.portraitMargins
         layout()
         XCTAssertEqual(reader.textInsets.top, 0)
         XCTAssertEqual(reader.textInsets.bottom, 0)
         let starts = reader.pages.map(\.start)
-        host.simulated.top = 20
-        host.simulated.bottom = 34
+        host.simulatedSafeArea.top = 20
+        host.simulatedSafeArea.bottom = 34
         layout(tools: true)
         XCTAssertEqual(reader.readingSurface.frame, host.bounds)
         XCTAssertEqual(reader.pages.map(\.start), starts)
-        host.simulated.bottom = 0
+        host.simulatedSafeArea.bottom = 0
         layout()
         XCTAssertEqual(reader.readingSurface.frame, host.bounds)
-        host.simulated.top = 0
+        host.simulatedSafeArea.top = 0
         settings.showReadingInfo = true
         layout()
         XCTAssertEqual(reader.readingSurface.frame.minY, 22)
         XCTAssertEqual(reader.textInsets.top, 0)
         host.frame.size = CGSize(width: 390, height: 844)
         reader.view.frame = host.bounds
-        host.simulated = UIEdgeInsets(top: 47, left: 0, bottom: 34, right: 0)
+        host.simulatedSafeArea = UIEdgeInsets(top: 47, left: 0, bottom: 34, right: 0)
         layout()
         XCTAssertEqual(reader.readingSurface.frame.minY, 69)
         XCTAssertEqual(reader.readingSurface.frame.maxY, 844)
@@ -474,7 +469,7 @@ final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
         layout()
         XCTAssertEqual(reader.textInsets.top, 48)
         XCTAssertEqual(reader.textInsets.bottom, 20)
-        host.simulated.top = 72
+        host.simulatedSafeArea.top = 72
         layout(tools: true)
         XCTAssertEqual(reader.textInsets.top, 48)
         XCTAssertEqual(reader.readingSurface.frame, host.bounds)
