@@ -16,6 +16,7 @@ struct ReaderReadingTarget {
     var bottomObstruction: CGFloat = 0
     var restoring: ReadingViewport?
     var historyID: String?
+    var focusAccessibility = false
 }
 
 enum ReaderNavigationIntent {
@@ -93,6 +94,7 @@ extension ReaderSession {
     func executeBrowse(_ target: ReaderReadingTarget, intent: ReaderNavigationIntent) {
         guard !isLeaving, let id = readingID else { return }
         let start = target.start, end = target.end, placement = target.placement
+        let targetFocusAccessibility = target.focusAccessibility
         let restoring = target.restoring, historyID = target.historyID, bottomObstruction = target.bottomObstruction
         activity.breakVisit()
         let firstPreview = browseOrigin == nil
@@ -143,7 +145,9 @@ extension ReaderSession {
                     .init(
                         origin: origin, viewport: originalViewport, target: target,
                         focus: end.map { TextRange(startUtf8: start, endUtf8: $0, text: "") }, history: history))
-                navigation = ReadingNavigation(placement: placement, bottomObstruction: bottomObstruction, restoring: restoring)
+                navigation = ReadingNavigation(
+                    placement: placement, bottomObstruction: bottomObstruction, restoring: restoring,
+                    accessibilityTarget: targetFocusAccessibility ? target : nil)
                 navigationRevision += 1
                 chapter = heading
                 refreshAnnotations()

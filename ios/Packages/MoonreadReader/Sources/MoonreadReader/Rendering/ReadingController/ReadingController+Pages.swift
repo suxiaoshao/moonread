@@ -155,6 +155,7 @@ extension ReadingController {
     func reportCover(_ visible: Bool) {
         if !visible { Task { @MainActor [weak self] in self?.awaitBodyDisplay() } }
         guard isCoverVisible != visible else { return }
+        if visible { lastRotorPosition = nil }
         isCoverVisible = visible
         visibleTextViews.forEach(configureAccessibility)
         let generation = reportGeneration

@@ -183,6 +183,10 @@ extension ReadingController {
             decorateVisibleText()
             updateBottomFade()
             visibleTextViews.forEach(configureAccessibility)
+            if let target = pending.request.accessibilityTarget {
+                lastRotorPosition = target
+                refocusAccessibleBody()
+            }
         }
         if let text = scrollText {
             if hasCover && (pending.request.placement == .cover || pending.request.restoring?.isCover == true) {

@@ -12,6 +12,21 @@ import XCTest
 @testable import MoonreadReader
 
 final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
+    func testRotorVisitsDistinctSourceStopsWithoutWrapping() {
+        let stops = ReaderRotorStops(chapters: [240, 0, 90, 90], bookmarks: [320, 12])
+        XCTAssertEqual(stops.chapters, [0, 90, 240])
+        XCTAssertEqual(ReaderRotorStops.next(in: stops.chapters, from: nil, forward: true), 0)
+        XCTAssertNil(ReaderRotorStops.next(in: stops.chapters, from: nil, forward: false))
+        XCTAssertEqual(ReaderRotorStops.next(in: stops.chapters, from: 90, forward: true), 240)
+        XCTAssertEqual(ReaderRotorStops.next(in: stops.chapters, from: 100, forward: false), 90)
+        XCTAssertEqual(ReaderRotorStops.next(in: stops.chapters, from: 90, forward: false), 0)
+        XCTAssertNil(ReaderRotorStops.next(in: stops.chapters, from: 240, forward: true))
+        XCTAssertNil(ReaderRotorStops.next(in: stops.chapters, from: 0, forward: false))
+        XCTAssertEqual(ReaderRotorStops.next(in: stops.bookmarks, from: 90, forward: true), 320)
+        XCTAssertEqual(ReaderRotorStops.next(in: stops.bookmarks, from: 90, forward: false), 12)
+        XCTAssertNil(ReaderRotorStops.next(in: [], from: 90, forward: true))
+    }
+
     @MainActor func testScrollAccessibilityKeepsOnlyTheVisibleBodyAndRestoresTheCover() throws {
         let controller = ReadingController()
         controller.loadViewIfNeeded()

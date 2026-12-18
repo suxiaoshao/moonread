@@ -7,6 +7,13 @@ import UIKit
 
 private enum ReaderExitPhase { case reading, saving, ready, returned }
 
+private struct ReaderRotorRequest: Equatable {
+    let book: String
+    let bytes: UInt64
+    let revision: UInt64
+    let marks: Int
+}
+
 public struct ReaderPage: View {
     let route: ReaderRoute
     let host: ReaderPageHost
@@ -32,6 +39,7 @@ public struct ReaderPage: View {
     @State private var storageExit: CheckedContinuation<Bool, Never>?
     @State private var navigationPresentation = NavigationPresentationState()
     @State private var toolSheetPresenter = ReaderToolSheet.Presenter()
+    @State private var rotorStops = ReaderRotorStops()
     // Same View-owned storage; extensions only read the existing owner/binding values.
     var readerSession: ReaderSession { session }
     var readerTools: ReaderToolsModel { tools }
@@ -71,6 +79,7 @@ public struct ReaderPage: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Environment(\.moonreadReduceMotion) var reduceMotion
     @Environment(\.theme) var theme
 
@@ -148,7 +157,8 @@ public struct ReaderPage: View {
             didSelectText: host.didSelectText, annotationWitness: host.annotationWitness,
             readingSelectionChanged: { if $0 { sendTool(.selectionChanged) } },
             listening: listening, listeningUIActive: listeningBodyVisible, autoReading: automatic, viewportAccess: session.viewportAccess,
-            annotations: session.annotations, bookmarkPositions: session.bookmarkPositions, focusRange: session.focusRange,
+            annotations: session.annotations, bookmarkPositions: session.bookmarkPositions,
+            rotorStops: rotorStops, navigateFromRotor: navigateFromRotor, focusRange: session.focusRange,
             selectionStart: session.selectionStart, selection: selectText,
             annotationsTapped: { sendTool(.open(.annotations($0))) },
             allowsBackGesture: allowsReaderBack,
@@ -219,6 +229,31 @@ public struct ReaderPage: View {
             && (taskID == nil && rendered.sourcePage == nil) && !rendered.expanded
             && !nativeHost.dismissing
             && session.editor == nil && session.error == nil && !session.navigating
+    }
+
+    private var rotorRequest: ReaderRotorRequest? {
+        guard voiceOverEnabled, let id = session.readingID, let book = session.book, let window = session.window else { return nil }
+        return ReaderRotorRequest(book: id, bytes: book.byteCount, revision: window.revision, marks: session.marksRevision)
+    }
+
+    private func loadRotorStops(_ request: ReaderRotorRequest?) async {
+        guard let request else {
+            rotorStops = ReaderRotorStops()
+            return
+        }
+        async let chapters = try? session.service.chapterStructure(request.book)
+        async let bookmarks = try? session.service.bookmarkPositions(request.book, start: 0, end: request.bytes)
+        let stops = await ReaderRotorStops(
+            chapters: chapters?.items.filter { $0.level > 0 }.map(\.startUtf8) ?? [],
+            bookmarks: bookmarks ?? [])
+        guard !Task.isCancelled, rotorRequest == request, !session.isLeaving else { return }
+        rotorStops = stops
+    }
+
+    private func navigateFromRotor(_ offset: UInt64) -> Bool {
+        guard allowsReaderBack, readerNativeReady, scenePhase == .active else { return false }
+        sendTool(.navigate(.userJump(.init(start: offset, placement: .start, focusAccessibility: true))))
+        return true
     }
 
     private var navigableReader: some View {
@@ -393,6 +428,7 @@ public struct ReaderPage: View {
                 await loadCoverInformation()
                 if statisticsReadable { session.systemReadingBecameReadable() }
             }
+            .task(id: rotorRequest) { [request = rotorRequest] in await loadRotorStops(request) }
             .onReceive(NotificationCenter.default.publisher(for: .bookMetadataChanged).receive(on: DispatchQueue.main)) { _ in
                 Task { await loadCoverInformation() }
             }

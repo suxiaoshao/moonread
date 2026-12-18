@@ -35,6 +35,8 @@ struct ReadingView: UIViewControllerRepresentable {
     var viewportAccess: ReadingViewportAccess?
     var annotations: [ReaderMark] = []
     var bookmarkPositions: [UInt64] = []
+    var rotorStops = ReaderRotorStops()
+    var navigateFromRotor: (UInt64) -> Bool = { _ in false }
     var focusRange: TextRange?
     var selectionStart: UInt64?
     var selection: (UInt64, UInt64, ReaderSelectionAction) -> Void = { _, _, _ in }
@@ -89,6 +91,8 @@ struct ReadingView: UIViewControllerRepresentable {
         controller.layoutStatus = layoutStatus
         controller.guideHeight = guideHeight
         controller.requestWindow = requestWindow
+        controller.navigateFromRotor = navigateFromRotor
+        controller.updateAccessibilityRotors(rotorStops)
         controller.openingID = openingID
         controller.allowsBackGesture = allowsBackGesture
         controller.backNavigation.prepareInteractivePop = prepareInteractivePop

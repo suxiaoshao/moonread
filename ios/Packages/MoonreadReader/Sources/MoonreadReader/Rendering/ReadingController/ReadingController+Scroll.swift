@@ -185,6 +185,7 @@ extension ReadingController {
 
     func report(_ offset: UInt64, settled: Bool) {
         awaitBodyDisplay()
+        lastRotorPosition = nil
         anchor = offset
         layoutAnchor = offset
         #if DEBUG
