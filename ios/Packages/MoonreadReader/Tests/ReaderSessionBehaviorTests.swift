@@ -27,6 +27,38 @@ final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
         XCTAssertNil(ReaderRotorStops.next(in: [], from: 90, forward: true))
     }
 
+    @MainActor func testNativeRotorsRouteToSourceDestinationsOutsideTheVisibleWindow() throws {
+        let controller = ReadingController()
+        controller.loadViewIfNeeded()
+        controller.readingSurface.frame = CGRect(x: 0, y: 0, width: 390, height: 420)
+        let window = ReadingWindow.preview(chunks: Array(readingChunks().prefix(2)))
+        var settings = defaultReaderSettings()
+        settings.mode = .scroll
+        controller.configure(
+            window: window, settings: settings, anchor: 0, dark: false, typeSize: .large,
+            compactHeaderHeight: 22, controlsVisible: false, toggleControls: {},
+            readingBegan: {}, changed: { _, _ in })
+        controller.rebuild()
+        let text = try XCTUnwrap(controller.scrollText)
+        let chapter = window.end + 100, bookmark = chapter + 100
+        controller.updateAccessibilityRotors(ReaderRotorStops(chapters: [0, chapter], bookmarks: [bookmark]))
+        var positions: [UInt64] = []
+        controller.navigateFromRotor = {
+            positions.append($0)
+            return true
+        }
+        let predicate = UIAccessibilityCustomRotorSearchPredicate()
+        predicate.currentItem = UIAccessibilityCustomRotorItemResult(targetElement: text, targetRange: nil)
+        predicate.searchDirection = .next
+        let rotors = try XCTUnwrap(controller.view.accessibilityCustomRotors)
+        XCTAssertEqual(rotors.count, 2)
+        for rotor in rotors { XCTAssertNotNil(rotor.itemSearchBlock(predicate)) }
+        XCTAssertEqual(positions, [chapter, bookmark])
+        XCTAssertEqual(controller.window, window)
+        controller.updateAccessibilityRotors(ReaderRotorStops())
+        XCTAssertTrue(controller.view.accessibilityCustomRotors?.isEmpty == true)
+    }
+
     @MainActor func testScrollAccessibilityKeepsOnlyTheVisibleBodyAndRestoresTheCover() throws {
         let controller = ReadingController()
         controller.loadViewIfNeeded()
@@ -54,6 +86,62 @@ final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
         for _ in 0..<3 where controller.scrollReadingPage(forward: false) {}
         XCTAssertTrue(controller.isCoverVisible)
         XCTAssertFalse(cover.accessibilityElementsHidden)
+    }
+
+    @MainActor func testAccessibilityScrollKeepsItsVisibleLineAcrossBoundedWindows() throws {
+        let controller = ReadingController()
+        controller.loadViewIfNeeded()
+        let host = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 420))
+        host.addSubview(controller.view)
+        controller.view.frame = host.bounds
+        controller.readingSurface.frame = host.bounds
+        var settings = defaultReaderSettings()
+        settings.mode = .scroll
+        var end: UInt64 = 0
+        let chunks = (0..<3).map { block in
+            let body = (1...24).map { "Block \(block) line \($0) carries the story forward.\n" }.joined()
+            let start = end
+            end += UInt64(body.utf8.count)
+            return TextChunk(index: UInt32(block), startUtf8: start, endUtf8: end, text: body)
+        }
+        let first = ReadingWindow.preview(chunks: Array(chunks.prefix(2)), trailing: .more(chunks[2].startUtf8))
+        var requests: [SourceSpan] = []
+        controller.requestWindow = { direction, keep in
+            guard direction == .forward else { return false }
+            requests.append(keep)
+            return true
+        }
+        func configure(_ window: ReadingWindow, at anchor: UInt64) {
+            controller.configure(
+                window: window, settings: settings, anchor: anchor, dark: false, typeSize: .large,
+                coverTitle: "Test cover", compactHeaderHeight: 22, controlsVisible: false, toggleControls: {},
+                readingBegan: {}, changed: { _, _ in })
+        }
+        configure(first, at: chunks[1].startUtf8)
+        controller.rebuild()
+        let text = try XCTUnwrap(controller.scrollText)
+        let oldAnchor = controller.anchor
+        XCTAssertTrue(text.accessibilityScroll(.down))
+        XCTAssertGreaterThan(controller.anchor, oldAnchor)
+        for _ in 0..<4 where requests.isEmpty {
+            XCTAssertTrue(text.accessibilityScroll(.down))
+        }
+        let requested = try XCTUnwrap(requests.first)
+        XCTAssertGreaterThanOrEqual(requested.startUtf8, chunks[1].startUtf8)
+        XCTAssertLessThanOrEqual(requested.endUtf8, chunks[2].startUtf8)
+        let visible = try XCTUnwrap(controller.captureViewport())
+
+        configure(.preview(chunks: Array(chunks.suffix(2)), trailing: .end), at: controller.anchor)
+        XCTAssertTrue(controller.scrollText === text)
+        XCTAssertNil(controller.scrollCover)
+        let restored = try XCTUnwrap(controller.captureViewport())
+        XCTAssertEqual(restored.offset, visible.offset)
+        XCTAssertEqual(restored.lineY, visible.lineY, accuracy: 1)
+        for _ in 0..<4 where controller.anchor < chunks[2].startUtf8 {
+            XCTAssertTrue(text.accessibilityScroll(.down))
+        }
+        XCTAssertGreaterThanOrEqual(controller.anchor, chunks[2].startUtf8)
+        XCTAssertTrue(text.accessibilityLabel?.contains("Block 2") == true)
     }
 
     func testDirectoryKeepsEachPinnedVolumeAndLeavesInFlowHeadersAlone() throws {

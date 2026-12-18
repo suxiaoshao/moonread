@@ -11,6 +11,7 @@ extension ReadingController {
 
     func textViewDidChangeSelection(_ textView: UITextView) {
         guard textView === scrollText || currentLeaves.contains(where: { $0.viewIfLoaded === textView }) else { return }
+        if textView === scrollText { updateScrollAccessibilityElement() }
         if !rebuilding {
             readingSelectionChanged(textView.selectedRange.length > 0)
             if let selected = retainedSelection {

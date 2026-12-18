@@ -387,6 +387,7 @@ extension ReadingController {
         removeScrollCover()
         scrollText?.removeFromSuperview()
         scrollText = nil
+        updateScrollAccessibilityElement()
         detachPager()
         let previousPages = preservePageBoundaries ? pages : []
         pages = []

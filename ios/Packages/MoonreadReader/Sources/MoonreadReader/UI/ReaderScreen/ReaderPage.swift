@@ -80,6 +80,7 @@ public struct ReaderPage: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @Environment(\.dismiss) private var dismissReader
     @Environment(\.moonreadReduceMotion) var reduceMotion
     @Environment(\.theme) var theme
 
@@ -158,7 +159,9 @@ public struct ReaderPage: View {
             readingSelectionChanged: { if $0 { sendTool(.selectionChanged) } },
             listening: listening, listeningUIActive: listeningBodyVisible, autoReading: automatic, viewportAccess: session.viewportAccess,
             annotations: session.annotations, bookmarkPositions: session.bookmarkPositions,
-            rotorStops: rotorStops, navigateFromRotor: navigateFromRotor, focusRange: session.focusRange,
+            rotorStops: rotorStops, navigateFromRotor: navigateFromRotor,
+            keyboardNavigationEnabled: allowsKeyboardNavigation, openKeyboardTool: openKeyboardTool,
+            focusRange: session.focusRange,
             selectionStart: session.selectionStart, selection: selectText,
             annotationsTapped: { sendTool(.open(.annotations($0))) },
             allowsBackGesture: allowsReaderBack,
@@ -254,6 +257,21 @@ public struct ReaderPage: View {
         guard allowsReaderBack, readerNativeReady, scenePhase == .active else { return false }
         sendTool(.navigate(.userJump(.init(start: offset, placement: .start, focusAccessibility: true))))
         return true
+    }
+
+    private var allowsKeyboardNavigation: Bool {
+        allowsReaderBack && readerNativeReady && scenePhase == .active && rendered.compact != .search
+            && toolSession.editor == nil && session.noteEditorModel == nil && excerptShare == nil
+            && !session.viewportAccess.hasBlockingPresentation(allowingReaderAccessory: sheetPresented)
+    }
+
+    private func openKeyboardTool(_ tool: ReaderKeyboardTool) {
+        guard allowsKeyboardNavigation else { return }
+        switch tool {
+        case .directory: sendTool(.open(.library(.listing(.chapters))))
+        case .search: sendTool(.openSearch)
+        case .back: dismissReader()
+        }
     }
 
     private var navigableReader: some View {

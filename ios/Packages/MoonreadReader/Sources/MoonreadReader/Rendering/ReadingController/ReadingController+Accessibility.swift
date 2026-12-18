@@ -1,5 +1,41 @@
 import UIKit
 
+/// Keep VoiceOver on the current viewport. Focusing UITextView itself can
+/// reveal its document origin, even when the cover's children are hidden.
+@MainActor
+final class ScrollReadingAccessibilityElement: UIAccessibilityElement {
+    weak var text: ScrollReadingTextView?
+
+    init(text: ScrollReadingTextView, surface: UIView) {
+        self.text = text
+        super.init(accessibilityContainer: surface)
+        accessibilityIdentifier = "scrollReadingViewport"
+        accessibilityTraits = .staticText
+    }
+
+    override var accessibilityLabel: String? {
+        get { text?.accessibilityLabel }
+        set {}
+    }
+
+    override var accessibilityFrame: CGRect {
+        get {
+            guard let text else { return .zero }
+            return UIAccessibility.convertToScreenCoordinates(text.bounds, in: text)
+        }
+        set {}
+    }
+
+    override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
+        get { text?.accessibilityCustomActions }
+        set {}
+    }
+
+    override func accessibilityScroll(_ direction: UIAccessibilityScrollDirection) -> Bool {
+        text?.accessibilityScroll(direction) ?? false
+    }
+}
+
 /// These are rendezvous points in the source, independent of the loaded text
 /// window and of how many pages fit in the current reading surface.
 struct ReaderRotorStops: Equatable {
@@ -25,6 +61,24 @@ struct ReaderRotorStops: Equatable {
 }
 
 extension ReadingController {
+    func updateScrollAccessibilityElement() {
+        if let text = scrollText, voiceOverEnabled, !isCoverVisible, text.selectedRange.length == 0 {
+            guard scrollAccessibilityElement?.text !== text else { return }
+            let element = ScrollReadingAccessibilityElement(text: text, surface: readingSurface)
+            scrollAccessibilityElement = element
+            readingSurface.accessibilityElements = [element]
+            text.isAccessibilityElement = false
+        } else if let element = scrollAccessibilityElement {
+            element.text?.isAccessibilityElement = true
+            scrollAccessibilityElement = nil
+            readingSurface.accessibilityElements = nil
+        }
+    }
+
+    private var accessibleReadingBody: (any NSObjectProtocol)? {
+        (scrollAccessibilityElement as (any NSObjectProtocol)?) ?? activeTextView
+    }
+
     func updateAccessibilityRotors(_ stops: ReaderRotorStops) {
         guard rotorStops != stops else { return }
         rotorStops = stops
@@ -38,9 +92,10 @@ extension ReadingController {
         UIAccessibilityCustomRotor(name: name) { [weak self] predicate in
             guard let self, !isInteracting, !rebuilding, !needsRebuild, pendingNavigation == nil else { return nil }
             let forward = predicate.searchDirection == .next
-            let current = isCoverVisible ? nil : rotorPosition(from: predicate.currentItem)
+            let item: UIAccessibilityCustomRotorItemResult? = predicate.currentItem
+            let current = isCoverVisible ? nil : rotorPosition(from: item)
             guard let target = ReaderRotorStops.next(in: rotorStops[keyPath: stops], from: current, forward: forward),
-                let element = activeTextView ?? (predicate.currentItem.targetElement as? UIView),
+                let element = accessibleReadingBody ?? item?.targetElement,
                 navigateFromRotor(target)
             else { return nil }
             // The renderer moves the VoiceOver focus to the actual destination
@@ -49,8 +104,8 @@ extension ReadingController {
         }
     }
 
-    private func rotorPosition(from item: UIAccessibilityCustomRotorItemResult) -> UInt64? {
-        if let text = item.targetElement as? ReadingTextView, visibleTextViews.contains(where: { $0 === text }) {
+    private func rotorPosition(from item: UIAccessibilityCustomRotorItemResult?) -> UInt64? {
+        if let item, let text = item.targetElement as? ReadingTextView, visibleTextViews.contains(where: { $0 === text }) {
             if let range = item.targetRange,
                 let point = text.readingText.coordinates.sourcePoint(text.offset(from: text.beginningOfDocument, to: range.start))
             {
@@ -67,8 +122,10 @@ extension ReadingController {
         guard UIAccessibility.isVoiceOverRunning else { return }
         let generation = reportGeneration
         DispatchQueue.main.async { [weak self] in
-            guard let self, generation == reportGeneration, let text = activeTextView, text.window != nil else { return }
-            UIAccessibility.post(notification: .layoutChanged, argument: text)
+            guard let self, generation == reportGeneration, activeTextView?.window != nil, let element = accessibleReadingBody else {
+                return
+            }
+            UIAccessibility.post(notification: .layoutChanged, argument: element)
         }
     }
 }

@@ -120,6 +120,7 @@ final class ScrollReadingTextView: ReadingTextView {
     var onLayout: (() -> Void)?
     var bodyStart = 0
     var accessibilityPage: ((Bool) -> Bool)?
+    var accessibilityDidScroll: (() -> Void)?
     var speaksVisibleText = false
 
     override var accessibilityLabel: String? {
@@ -141,7 +142,7 @@ final class ScrollReadingTextView: ReadingTextView {
             return super.accessibilityScroll(direction)
         }
         guard accessibilityPage(direction == .down) else { return false }
-        UIAccessibility.post(notification: .layoutChanged, argument: self)
+        accessibilityDidScroll?()
         return true
     }
 

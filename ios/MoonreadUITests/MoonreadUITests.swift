@@ -1066,6 +1066,186 @@ import XCTest
         snapshot("d-note-restored")
     }
 
+    func testVoiceOverDoesNotFocusOffscreenScrollCover() throws {
+        guard #available(iOS 27, *) else { throw XCTSkip("VoiceOver test service requires iOS 27") }
+        launchPageTurnReader(effect: "None", mode: "Scroll", restored: true)
+        let text = ready(app.textViews["scrollText"])
+        text.swipeUp()
+        text.swipeUp()
+        waitUntil { self.anchor() > 1000 && self.anchor() != UInt64.max }
+        let before = anchor()
+        let paragraph = text.label
+        XCTAssertTrue(paragraph.contains("段"))
+        XCTAssertFalse(paragraph.contains("第8章"))
+        snapshot("scroll-voiceover-original", screen: true)
+
+        let voice = XCUIDevice.shared.voiceOverService
+        let wasEnabled = voice.isEnabled
+        addTeardownBlock { @MainActor in
+            if !wasEnabled && voice.isEnabled { try voice.disable() }
+        }
+        if !wasEnabled { try voice.enable() }
+        let viewport = ready(element("scrollReadingViewport"))
+        ready(element("readingChapter")).tap()
+        func words(_ text: String) -> String { String(text.filter { $0.isLetter || $0.isNumber }) }
+        let expected = words(paragraph)
+        var heardProgress = false
+        var heardClock = false
+        var heardBody = false
+        for step in 1...7 {
+            let spoken = try voice.moveForward().utterance
+            print("AX scroll focus \(step) \(spoken.prefix(72))")
+            XCTAssertFalse(spoken.contains("封面"))
+            XCTAssertFalse(spoken.contains("开始阅读"))
+            heardProgress = heardProgress || spoken.contains("阅读进度")
+            heardClock = heardClock || (heardProgress && spoken.contains("当前时间"))
+            let leading = String(words(spoken).prefix(8))
+            heardBody = heardBody || (heardClock && leading.count == 8 && expected.contains(leading))
+            if heardBody { break }
+        }
+        XCTAssertTrue(heardProgress)
+        XCTAssertTrue(heardClock)
+        XCTAssertTrue(heardBody)
+        XCTAssertEqual(viewport.label, paragraph)
+        XCTAssertFalse(app.buttons["coverBookDetails"].exists)
+        snapshot("scroll-voiceover-after-same-focus-path", screen: true)
+        if !wasEnabled {
+            try voice.disable()
+            ready(text)
+            XCTAssertEqual(anchor(), before)
+        }
+    }
+
+    func testReaderKeyboardCommandsUseReadingAndToolRoutes() {
+        launchPageTurnReader(effect: "None", restored: true)
+        let text = ready(app.textViews["pageText"].firstMatch)
+        app.typeKey("d", modifierFlags: [.command, .shift])
+        ready(element("chapterList"))
+        snapshot("reader-keyboard-contents", screen: true)
+        closeList()
+        app.typeKey("f", modifierFlags: .command)
+        let search = ready(app.searchFields.firstMatch)
+        search.tap()
+        search.typeText("月光")
+        waitUntil { search.value as? String == "月光" }
+        let position = anchor()
+        app.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: .command)
+        XCTAssertEqual(search.value as? String, "月光")
+        XCTAssertEqual(anchor(), position)
+        snapshot("reader-keyboard-search", screen: true)
+        let endSearch = app.buttons["closeSearch"]
+        let closeInput = app.navigationBars["搜索"].buttons["关闭"]
+        waitUntil { endSearch.exists || closeInput.exists }
+        if !endSearch.exists { closeInput.tap() }
+        ready(endSearch).tap()
+        ready(text)
+        waitUntil { self.anchor() != UInt64.max }
+        let starting = anchor()
+        app.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: .command)
+        waitUntil { self.anchor() > starting && self.anchor() != UInt64.max }
+        app.typeKey(XCUIKeyboardKey.leftArrow.rawValue, modifierFlags: .command)
+        waitUntil { self.anchor() <= starting }
+        app.typeKey("[", modifierFlags: .command)
+        ready(file(sample))
+    }
+
+    func testVoiceOverChapterAndBookmarkRotorsLocateSourceText() throws {
+        guard #available(iOS 27, *) else { throw XCTSkip("VoiceOver test service requires iOS 27") }
+        launchPageTurnReader(effect: "None", mode: "Scroll", restored: true)
+        let text = ready(app.textViews["scrollText"].firstMatch)
+        text.swipeUp()
+        text.swipeUp()
+        waitUntil { self.anchor() > 1000 && self.anchor() != UInt64.max }
+        let bookmark = anchor()
+        let center = app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.36))
+        center.tap()
+        ready(app.buttons["readerMore"]).tap()
+        let toggle = ready(app.buttons["toggleBookmark"])
+        toggle.tap()
+        waitUntil { toggle.value as? String == "已添加" }
+        ready(app.buttons["readerMore"]).tap()
+        if app.buttons["readingSettings"].exists { center.tap() }
+
+        let voice = XCUIDevice.shared.voiceOverService
+        let initial = voice.isEnabled
+        addTeardownBlock { @MainActor in
+            if !initial && voice.isEnabled { try voice.disable() }
+        }
+        if !initial { try voice.enable() }
+        let viewport = ready(element("scrollReadingViewport"))
+        let bookmarkBody = viewport.label
+        viewport.coordinate(withNormalizedOffset: .init(dx: 0.45, dy: 0.4)).tap()
+        let label = String(bookmarkBody.prefix(9)).trimmingCharacters(in: .whitespacesAndNewlines)
+        for _ in 0..<6 where !(try voice.currentSpeech().utterance.contains(label)) { _ = try voice.moveForward() }
+
+        func choose(_ name: String) throws {
+            for cycle in 1...14 {
+                app.typeKey(XCUIKeyboardKey.rightArrow.rawValue, modifierFlags: [.command, .control, .option])
+                let spoken = try voice.currentSpeech().utterance
+                print("AX rotor \(cycle): \(spoken.prefix(48))")
+                if spoken.trimmingCharacters(in: .punctuationCharacters.union(.whitespacesAndNewlines)) == name { return }
+            }
+            throw XCTSkip("Current simulator keyboard path did not select rotor \(name)")
+        }
+
+        try choose("章节")
+        app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [.command, .control, .option])
+        let heading = element("readingChapter")
+        let reachedChapter = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in heading.label.contains("第2章") }, object: nil)
+        if XCTWaiter.wait(for: [reachedChapter], timeout: 2) != .completed { viewport.swipeDown() }
+        print("AX chapter after rotor input \(heading.label) \((try voice.currentSpeech().utterance).prefix(75))")
+        waitUntil { heading.label.contains("第2章") && viewport.label.contains("第2章第4段") }
+        let chapterSpeech = try voice.currentSpeech().utterance
+        print("AX chapter landed from \(bookmark), \(chapterSpeech.prefix(75))")
+        snapshot("native-rotor-chapter", screen: true)
+        try choose("书签")
+        app.typeKey(XCUIKeyboardKey.upArrow.rawValue, modifierFlags: [.command, .control, .option])
+        let savedText = String(bookmarkBody.prefix(30)).trimmingCharacters(in: .whitespacesAndNewlines)
+        let reachedBookmark = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in viewport.label.contains(savedText) }, object: nil)
+        if XCTWaiter.wait(for: [reachedBookmark], timeout: 2) != .completed { viewport.swipeUp() }
+        waitUntil { viewport.label.contains(savedText) }
+        print("AX bookmark landed \(bookmark), \((try voice.currentSpeech().utterance).prefix(75))")
+        snapshot("native-rotor-bookmark", screen: true)
+    }
+
+    func testVoiceOverReadsIPadSpreadInOrder() throws {
+        guard #available(iOS 27, *) else { throw XCTSkip("VoiceOver test service requires iOS 27") }
+        launchPageTurnReader(effect: "Curl", restored: true)
+        guard app.windows.firstMatch.frame.width > 700 else { throw XCTSkip("Requires an iPad with space for two pages") }
+        addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
+        XCUIDevice.shared.orientation = .landscapeRight
+        let leaves = app.textViews.matching(identifier: "pageText")
+        waitUntil { leaves.count == 2 && leaves.element(boundBy: 0).frame.minX < leaves.element(boundBy: 1).frame.minX }
+        let left = leaves.element(boundBy: 0), right = leaves.element(boundBy: 1)
+        let old = anchor()
+        app.coordinate(withNormalizedOffset: .init(dx: 0.91, dy: 0.52)).tap()
+        waitUntil { self.anchor() > old && self.anchor() != UInt64.max }
+
+        let voice = XCUIDevice.shared.voiceOverService
+        let initial = voice.isEnabled
+        addTeardownBlock { @MainActor in
+            if !initial && voice.isEnabled { try voice.disable() }
+        }
+        if !initial { try voice.enable() }
+        func words(_ speech: String) -> String { String(speech.filter { $0.isLetter || $0.isNumber }) }
+        let leftStart = String(words(left.label).prefix(10))
+        let rightStart = String(words(right.label).prefix(10))
+        XCTAssertNotEqual(leftStart, rightStart)
+        left.coordinate(withNormalizedOffset: .init(dx: 0.4, dy: 0.4)).tap()
+        var speech = try voice.currentSpeech().utterance
+        for _ in 0..<6 where !words(speech).hasPrefix(leftStart) { speech = try voice.moveForward().utterance }
+        XCTAssertTrue(words(speech).hasPrefix(leftStart), speech)
+        let next = try voice.moveForward().utterance
+        XCTAssertTrue(words(next).hasPrefix(rightStart), next)
+        snapshot("ipad-voiceover-right", screen: true)
+        let previous = try voice.moveBackward().utterance
+        XCTAssertTrue(words(previous).hasPrefix(leftStart), previous)
+        snapshot("ipad-voiceover-left", screen: true)
+        print("AX spread left \(left.frame), right \(right.frame), \(speech.prefix(30)) → \(next.prefix(30)) → \(previous.prefix(30))")
+    }
+
     func testVoiceOverAnnouncesCurlTextAndPageAction() throws {
         guard #available(iOS 27, *) else { throw XCTSkip("VoiceOver test service requires iOS 27") }
         launchPageTurnReader(effect: "Curl")

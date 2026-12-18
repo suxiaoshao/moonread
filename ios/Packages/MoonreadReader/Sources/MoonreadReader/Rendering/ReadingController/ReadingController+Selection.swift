@@ -196,6 +196,8 @@ extension ReadingController {
         (text as? ScrollReadingTextView)?.accessibilityPage = { [weak self] forward in
             self?.scrollReadingPage(forward: forward) ?? false
         }
+        (text as? ScrollReadingTextView)?.accessibilityDidScroll = { [weak self] in self?.refocusAccessibleBody() }
+        if text === scrollText { updateScrollAccessibilityElement() }
         (text as? ReadingTextView)?.accessibilityNavigation = { [weak self] in
             self?.statisticsInteraction()
             self?.readingBegan?()
