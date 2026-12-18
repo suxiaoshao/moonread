@@ -338,6 +338,7 @@ import XCTest
         }
         revealReadingSetting(typeReset, towardTop: true)
         XCTAssertEqual(typeReset.label, "恢复字号与间距默认值")
+        XCTAssertGreaterThanOrEqual(typeReset.frame.height, 44)
         snapshot("d-typography-edited", screen: true)
         let typeFrame = size.frame
         typeReset.tap()

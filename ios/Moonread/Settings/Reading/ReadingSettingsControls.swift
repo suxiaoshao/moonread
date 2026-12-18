@@ -163,16 +163,20 @@ struct ReadingSettingsControls: View {
     private func resetHeader(
         _ title: LocalizedStringKey, label: LocalizedStringKey, id: String, edited: Bool, reset: @escaping () -> Void
     ) -> some View {
-        let labelView = Text("恢复默认").font(.subheadline)
+        let labelView = Label("恢复默认", systemImage: "arrow.counterclockwise")
+            .labelStyle(.titleAndIcon)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(Color(uiColor: theme.accent))
             .textCase(nil)
-            .frame(minHeight: LayoutTokens.hit)
-        let action = ZStack {
-            labelView.hidden().accessibilityHidden(true)
+        // Let the label size the header. Only the button needs the larger hit area.
+        let action = labelView.hidden().accessibilityHidden(true).overlay {
             if edited {
-                Button(action: reset) { labelView.contentShape(.rect) }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(Text(label))
-                    .accessibilityIdentifier(id)
+                Button(action: reset) {
+                    labelView.frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit).contentShape(.rect)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text(label))
+                .accessibilityIdentifier(id)
             }
         }
         // Keep the same section geometry when the action appears or disappears.
