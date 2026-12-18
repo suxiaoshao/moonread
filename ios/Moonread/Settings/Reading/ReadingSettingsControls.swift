@@ -174,7 +174,9 @@ struct ReadingSettingsControls: View {
             }
         }
         .contentMargins(.top, LayoutTokens.compact, for: .scrollContent)
-        .contentMargins(.bottom, bottomContentInset, for: .scrollContent)
+        // When the preview yields to the keyboard, the keyboard's accessory buttons
+        // can float over the last row. Leave room to scroll that row above them.
+        .contentMargins(.bottom, bottomContentInset + (focusedNumber.wrappedValue == nil ? 0 : LayoutTokens.hit), for: .scrollContent)
         .scrollDismissesKeyboard(.immediately)
         .themedPage().accessibilityIdentifier("readerTypographyControls")
     }
@@ -218,14 +220,14 @@ struct ReadingSettingsControls: View {
     {
         let value = Binding(
             get: { pageDefaults.resolving(settings)[keyPath: resolved] }, set: { settings = pageDefaults.editing(settings, key, to: $0) })
-        return numberRow(title, value: value, range: 0...maximum, step: 2, id: id, points: true)
+        return numberRow(title, value: value, range: 0...maximum, step: 2, id: id)
     }
     private func numberRow(
-        _ title: LocalizedStringKey, value: Binding<Double>, range: ClosedRange<Double>, step: Double, id: String, points: Bool = false
+        _ title: LocalizedStringKey, value: Binding<Double>, range: ClosedRange<Double>, step: Double, id: String
     )
         -> some View
     {
-        ReadingNumberRow(title: title, value: value, range: range, step: step, id: id, points: points, focus: focusedNumber)
+        ReadingNumberRow(title: title, value: value, range: range, step: step, id: id, focus: focusedNumber)
             .id(id)
     }
 }
@@ -236,62 +238,93 @@ private struct ReadingNumberRow: View {
     let range: ClosedRange<Double>
     let step: Double
     let id: String
-    let points: Bool
 
     @Environment(\.theme) private var theme
     var focus: FocusState<String?>.Binding
     private var focused: Bool { focus.wrappedValue == id }
-    @State private var draft = ""
+    @State private var draft: String?
+    @State private var selection: TextSelection?
 
     private var parsed: Double? {
+        guard let draft else { return value }
         guard let number = Int(draft), range.contains(Double(number)) else { return nil }
         let proposed = Double(number)
         return (proposed - range.lowerBound).truncatingRemainder(dividingBy: step) == 0 ? proposed : nil
     }
 
+    private var stepperValue: Binding<Double> {
+        Binding(
+            get: { parsed ?? value },
+            set: { next in
+                draft = nil
+                focus.wrappedValue = nil
+                value = next
+            })
+    }
+
     var body: some View {
         let current = value.formatted(.number.grouping(.never).precision(.fractionLength(0)))
-        let text = Binding(get: { focused ? draft : current }, set: { draft = $0 })
-        HStack {
-            Text(title)
-                .frame(maxWidth: .infinity, minHeight: LayoutTokens.hit, alignment: .leading)
-                .contentShape(.rect)
-                .onTapGesture { focus.wrappedValue = nil }
-                .accessibilityHidden(true)
-            HStack(spacing: 3) {
-                TextField(title, text: text, prompt: Text(verbatim: current))
-                    .textFieldStyle(.plain)
-                    .multilineTextAlignment(.trailing)
-                    .foregroundStyle(Color(uiColor: theme.accent))
-                    .keyboardType(.numberPad)
-                    .submitLabel(.done)
-                    .accessibilityLabel(Text(title))
-                    .focused(focus, equals: id)
-                    .onSubmit { focus.wrappedValue = nil }
-                    .onChange(of: focused) { _, active in
-                        if !active, let parsed { value = parsed }
-                        draft = ""
-                    }
-                    .frame(width: 52, height: LayoutTokens.hit)
-                    .accessibilityIdentifier(id + "-input")
-                if points { Text(verbatim: "pt").foregroundStyle(Color(uiColor: theme.secondary)) }
+        let text = Binding(get: { draft ?? current }, set: { draft = $0 })
+        HStack(spacing: 0) {
+            Button {
+                focus.wrappedValue = focused ? nil : id
+            } label: {
+                Text(title)
+                    .frame(maxWidth: .infinity, minHeight: LayoutTokens.hit, alignment: .leading)
+                    .contentShape(.rect)
             }
-            Stepper(
-                title,
-                value: Binding(
-                    get: { value },
-                    set: { next in
-                        draft = ""
-                        focus.wrappedValue = nil
-                        value = next
-                    }), in: range, step: step, format: .number.precision(.fractionLength(0))
-            )
-            .labelsHidden()
-            .fixedSize()
-            .accessibilityIdentifier(id)
+            .buttonStyle(.plain)
+            .accessibilityHidden(true)
+            TextField(title, text: text, selection: $selection)
+                .textFieldStyle(.plain)
+                .multilineTextAlignment(.trailing)
+                .foregroundStyle(Color(uiColor: focused ? theme.ink : theme.accent))
+                .keyboardType(.numberPad)
+                .accessibilityLabel(Text(title))
+                .focused(focus, equals: id)
+                .onSubmit { focus.wrappedValue = nil }
+                .onChange(of: focused) { _, active in
+                    if active {
+                        selection = TextSelection(range: current.startIndex..<current.endIndex)
+                    } else {
+                        if draft != nil, let parsed, parsed != value { value = parsed }
+                        draft = nil
+                        selection = nil
+                    }
+                }
+                .frame(width: 46, height: 34)
+                .padding(.horizontal, 6)
+                .background {
+                    if focused {
+                        RoundedRectangle(cornerRadius: 11)
+                            .fill(Color(uiColor: theme.input))
+                            .stroke(Color(uiColor: theme.focus), lineWidth: 1)
+                    }
+                }
+                .accessibilityIdentifier(id + "-input")
+            Stepper(title, value: stepperValue, in: range, step: step, format: .number.precision(.fractionLength(0)))
+                .labelsHidden()
+                .fixedSize()
+                .disabled(focused && parsed == nil)
+                .accessibilityIdentifier(id)
+                .padding(.leading, LayoutTokens.compact)
         }
         .listRowInsets(EdgeInsets(top: 4, leading: LayoutTokens.content, bottom: 4, trailing: LayoutTokens.content))
-
+        .toolbar {
+            if focused {
+                ToolbarItemGroup(placement: .keyboard) {
+                    SystemToolbarButton("取消", role: .cancel) {
+                        draft = nil
+                        focus.wrappedValue = nil
+                    }.accessibilityIdentifier("cancelNumber")
+                    Spacer()
+                    SystemToolbarButton("完成", role: .confirm) { focus.wrappedValue = nil }
+                        .tint(Color(uiColor: theme.accent))
+                        .disabled(parsed == nil)
+                        .accessibilityIdentifier("finishNumber")
+                }
+            }
+        }
     }
 }
 

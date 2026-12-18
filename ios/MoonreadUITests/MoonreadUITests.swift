@@ -340,25 +340,49 @@ import XCTest
         let pane = element("readingPreviewText")
         let keyboard = app.keyboards.firstMatch
         let tabs = app.segmentedControls["readerThemeTabs"]
-        func edit(_ text: String) {
-            bottom.tap()
-            waitUntil { keyboard.exists && !preview.exists && !pane.exists }
-            bottom.typeText(text)
+        let cancel = app.buttons["cancelNumber"]
+        let done = app.buttons["finishNumber"]
+        func beginEditing(at position: CGFloat? = nil) {
+            if let position {
+                app.coordinate(withNormalizedOffset: .zero)
+                    .withOffset(.init(dx: app.frame.width * position, dy: bottom.frame.midY)).tap()
+            } else {
+                bottom.tap()
+            }
+            waitUntil { keyboard.exists && cancel.exists && done.exists && !preview.exists && !pane.exists }
             XCTAssertGreaterThan(bottom.frame.minY, tabs.frame.maxY)
-            XCTAssertLessThan(bottom.frame.maxY, keyboard.frame.minY)
+            XCTAssertLessThan(bottom.frame.maxY, min(keyboard.frame.minY, done.frame.minY))
+            XCTAssertTrue(cancel.isHittable)
         }
 
         revealReadingSetting(bottom)
         let saved = element("pageBottom").value as? String
         snapshot("before", screen: true)
-        edit("23")
-        let start = app.coordinate(withNormalizedOffset: .init(dx: 0.25, dy: 0.35))
-        start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.25, dy: 0.29)))
+        beginEditing(at: 0.14)
+        snapshot("selected", screen: true)
+        XCTAssertEqual(bottom.value as? String, saved)
+        bottom.typeText("28")
+        XCTAssertEqual(bottom.value as? String, "28")
+        cancel.tap()
         ready(preview)
         XCTAssertEqual(element("pageBottom").value as? String, saved)
-        edit("24")
+        beginEditing(at: 0.41)
+        bottom.typeText("23")
+        XCTAssertFalse(done.isEnabled)
+        if keyboard.frame.minY < app.frame.maxY {
+            let start = app.coordinate(withNormalizedOffset: .init(dx: 0.25, dy: 0.35))
+            start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.25, dy: 0.29)))
+        } else {
+            // A hardware keyboard leaves only its accessory buttons on screen.
+            cancel.tap()
+        }
+        ready(preview)
+        XCTAssertEqual(element("pageBottom").value as? String, saved)
+        beginEditing()
+        bottom.typeText("24")
         snapshot("typed", screen: true)
-        bottom.coordinate(withNormalizedOffset: .zero).withOffset(.init(dx: -115, dy: 11)).tap()
+        XCTAssertEqual(bottom.value as? String, "24")
+        done.tap()
         ready(preview)
         XCTAssertEqual(element("pageBottom").value as? String, "24")
         snapshot("after", screen: true)
@@ -374,9 +398,11 @@ import XCTest
             lower.press(forDuration: 0.05, thenDragTo: upper)
         }
         snapshot("half", screen: true)
-        edit("0")
+        beginEditing()
+        XCTAssertEqual(bottom.value as? String, "26")
+        bottom.typeText("0")
         snapshot("halfTyped", screen: true)
-        bottom.coordinate(withNormalizedOffset: .zero).withOffset(.init(dx: -115, dy: 11)).tap()
+        done.tap()
         waitUntil { pane.exists && abs(pane.frame.minY - paneTop) <= 1 }
         XCTAssertEqual(element("pageBottom").value as? String, "0")
         XCTAssertLessThan(bottom.frame.maxY, pane.frame.minY - 36)
