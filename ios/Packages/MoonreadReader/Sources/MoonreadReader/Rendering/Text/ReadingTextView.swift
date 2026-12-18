@@ -119,6 +119,32 @@ class ReadingTextView: UITextView {
 final class ScrollReadingTextView: ReadingTextView {
     var onLayout: (() -> Void)?
     var bodyStart = 0
+    var accessibilityPage: ((Bool) -> Bool)?
+    var accessibilityDidScroll: (() -> Void)?
+    var speaksVisibleText = false
+
+    override var accessibilityLabel: String? {
+        get {
+            guard speaksVisibleText else { return super.accessibilityLabel }
+            let insets = textContainerInset
+            let visible = bounds.inset(by: UIEdgeInsets(top: 0, left: 0, bottom: contentInset.bottom, right: 0))
+                .offsetBy(dx: -insets.left, dy: -insets.top)
+            let glyphs = layoutManager.glyphRange(forBoundingRect: visible, in: textContainer)
+            let characters = layoutManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+            let range = NSIntersectionRange(characters, readingText.selectableRange)
+            return range.length == 0 ? nil : (textStorage.string as NSString).substring(with: range)
+        }
+        set { super.accessibilityLabel = newValue }
+    }
+
+    override func accessibilityScroll(_ direction: UIAccessibilityScrollDirection) -> Bool {
+        guard let accessibilityPage, direction == .up || direction == .down else {
+            return super.accessibilityScroll(direction)
+        }
+        guard accessibilityPage(direction == .down) else { return false }
+        accessibilityDidScroll?()
+        return true
+    }
 
     override func selectAll(_ sender: Any?) {
         selectedRange = NSRange(location: bodyStart, length: max(0, textStorage.length - bodyStart))

@@ -4950,6 +4950,29 @@
   },
   "comment": "Bookmark action or list label in the reader; a saved reading location."
 },
+    "reader.rotor.bookmarks": {
+      "comment": "VoiceOver rotor for navigating between saved reading locations.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bookmarks"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "书签"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "書籤"
+          }
+        }
+      }
+    },
     "已添加": {
       "localizations": {
         "en": {

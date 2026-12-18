@@ -12,6 +12,138 @@ import XCTest
 @testable import MoonreadReader
 
 final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
+    func testRotorVisitsDistinctSourceStopsWithoutWrapping() {
+        let stops = ReaderRotorStops(chapters: [240, 0, 90, 90], bookmarks: [320, 12])
+        XCTAssertEqual(stops.chapters, [0, 90, 240])
+        XCTAssertEqual(ReaderRotorStops.next(in: stops.chapters, from: nil, forward: true), 0)
+        XCTAssertNil(ReaderRotorStops.next(in: stops.chapters, from: nil, forward: false))
+        XCTAssertEqual(ReaderRotorStops.next(in: stops.chapters, from: 90, forward: true), 240)
+        XCTAssertEqual(ReaderRotorStops.next(in: stops.chapters, from: 100, forward: false), 90)
+        XCTAssertEqual(ReaderRotorStops.next(in: stops.chapters, from: 90, forward: false), 0)
+        XCTAssertNil(ReaderRotorStops.next(in: stops.chapters, from: 240, forward: true))
+        XCTAssertNil(ReaderRotorStops.next(in: stops.chapters, from: 0, forward: false))
+        XCTAssertEqual(ReaderRotorStops.next(in: stops.bookmarks, from: 90, forward: true), 320)
+        XCTAssertEqual(ReaderRotorStops.next(in: stops.bookmarks, from: 90, forward: false), 12)
+        XCTAssertNil(ReaderRotorStops.next(in: [], from: 90, forward: true))
+    }
+
+    @MainActor func testNativeRotorsRouteToSourceDestinationsOutsideTheVisibleWindow() throws {
+        let controller = ReadingController()
+        controller.loadViewIfNeeded()
+        controller.readingSurface.frame = CGRect(x: 0, y: 0, width: 390, height: 420)
+        let window = ReadingWindow.preview(chunks: Array(readingChunks().prefix(2)))
+        var settings = defaultReaderSettings()
+        settings.mode = .scroll
+        controller.configure(
+            window: window, settings: settings, anchor: 0, dark: false, typeSize: .large,
+            compactHeaderHeight: 22, controlsVisible: false, toggleControls: {},
+            readingBegan: {}, changed: { _, _ in })
+        controller.rebuild()
+        let text = try XCTUnwrap(controller.scrollText)
+        let chapter = window.end + 100, bookmark = chapter + 100
+        controller.updateAccessibilityRotors(ReaderRotorStops(chapters: [0, chapter], bookmarks: [bookmark]))
+        var positions: [UInt64] = []
+        controller.navigateFromRotor = {
+            positions.append($0)
+            return true
+        }
+        let predicate = UIAccessibilityCustomRotorSearchPredicate()
+        predicate.currentItem = UIAccessibilityCustomRotorItemResult(targetElement: text, targetRange: nil)
+        predicate.searchDirection = .next
+        let rotors = try XCTUnwrap(controller.view.accessibilityCustomRotors)
+        XCTAssertEqual(rotors.count, 2)
+        for rotor in rotors { XCTAssertNotNil(rotor.itemSearchBlock(predicate)) }
+        XCTAssertEqual(positions, [chapter, bookmark])
+        XCTAssertEqual(controller.window, window)
+        controller.updateAccessibilityRotors(ReaderRotorStops())
+        XCTAssertTrue(controller.view.accessibilityCustomRotors?.isEmpty == true)
+    }
+
+    @MainActor func testScrollAccessibilityKeepsOnlyTheVisibleBodyAndRestoresTheCover() throws {
+        let controller = ReadingController()
+        controller.loadViewIfNeeded()
+        controller.readingSurface.frame = CGRect(x: 0, y: 0, width: 390, height: 420)
+        let body = (1...100).map { "Line \($0) carries the story forward.\n" }.joined()
+        let window = ReadingWindow.preview(chunks: [.init(index: 0, startUtf8: 0, endUtf8: UInt64(body.utf8.count), text: body)])
+        var settings = defaultReaderSettings()
+        settings.mode = .scroll
+        controller.configure(
+            window: window, settings: settings, anchor: 0, dark: false, typeSize: .large,
+            coverTitle: "Test cover", showingCover: true, compactHeaderHeight: 22,
+            controlsVisible: false, toggleControls: {}, readingBegan: {}, changed: { _, _ in })
+        controller.rebuild()
+        let text = try XCTUnwrap(controller.scrollText)
+        let cover = try XCTUnwrap(controller.scrollCover?.view)
+        XCTAssertFalse(cover.accessibilityElementsHidden)
+        XCTAssertTrue(text.accessibilityScroll(.down))
+        XCTAssertTrue(cover.accessibilityElementsHidden)
+        let first = try XCTUnwrap(text.accessibilityLabel)
+        XCTAssertTrue(first.contains("Line 1 "))
+        XCTAssertFalse(first.contains("Line 100 "))
+        XCTAssertTrue(text.accessibilityScroll(.down))
+        XCTAssertGreaterThan(controller.anchor, 0)
+        XCTAssertNotEqual(text.accessibilityLabel, first)
+        for _ in 0..<3 where controller.scrollReadingPage(forward: false) {}
+        XCTAssertTrue(controller.isCoverVisible)
+        XCTAssertFalse(cover.accessibilityElementsHidden)
+    }
+
+    @MainActor func testAccessibilityScrollKeepsItsVisibleLineAcrossBoundedWindows() throws {
+        let controller = ReadingController()
+        controller.loadViewIfNeeded()
+        let host = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 420))
+        host.addSubview(controller.view)
+        controller.view.frame = host.bounds
+        controller.readingSurface.frame = host.bounds
+        var settings = defaultReaderSettings()
+        settings.mode = .scroll
+        var end: UInt64 = 0
+        let chunks = (0..<3).map { block in
+            let body = (1...24).map { "Block \(block) line \($0) carries the story forward.\n" }.joined()
+            let start = end
+            end += UInt64(body.utf8.count)
+            return TextChunk(index: UInt32(block), startUtf8: start, endUtf8: end, text: body)
+        }
+        let first = ReadingWindow.preview(chunks: Array(chunks.prefix(2)), trailing: .more(chunks[2].startUtf8))
+        var requests: [SourceSpan] = []
+        controller.requestWindow = { direction, keep in
+            guard direction == .forward else { return false }
+            requests.append(keep)
+            return true
+        }
+        func configure(_ window: ReadingWindow, at anchor: UInt64) {
+            controller.configure(
+                window: window, settings: settings, anchor: anchor, dark: false, typeSize: .large,
+                coverTitle: "Test cover", compactHeaderHeight: 22, controlsVisible: false, toggleControls: {},
+                readingBegan: {}, changed: { _, _ in })
+        }
+        configure(first, at: chunks[1].startUtf8)
+        controller.rebuild()
+        let text = try XCTUnwrap(controller.scrollText)
+        let oldAnchor = controller.anchor
+        XCTAssertTrue(text.accessibilityScroll(.down))
+        XCTAssertGreaterThan(controller.anchor, oldAnchor)
+        for _ in 0..<4 where requests.isEmpty {
+            XCTAssertTrue(text.accessibilityScroll(.down))
+        }
+        let requested = try XCTUnwrap(requests.first)
+        XCTAssertGreaterThanOrEqual(requested.startUtf8, chunks[1].startUtf8)
+        XCTAssertLessThanOrEqual(requested.endUtf8, chunks[2].startUtf8)
+        let visible = try XCTUnwrap(controller.captureViewport())
+
+        configure(.preview(chunks: Array(chunks.suffix(2)), trailing: .end), at: controller.anchor)
+        XCTAssertTrue(controller.scrollText === text)
+        XCTAssertNil(controller.scrollCover)
+        let restored = try XCTUnwrap(controller.captureViewport())
+        XCTAssertEqual(restored.offset, visible.offset)
+        XCTAssertEqual(restored.lineY, visible.lineY, accuracy: 1)
+        for _ in 0..<4 where controller.anchor < chunks[2].startUtf8 {
+            XCTAssertTrue(text.accessibilityScroll(.down))
+        }
+        XCTAssertGreaterThanOrEqual(controller.anchor, chunks[2].startUtf8)
+        XCTAssertTrue(text.accessibilityLabel?.contains("Block 2") == true)
+    }
+
     func testDirectoryKeepsEachPinnedVolumeAndLeavesInFlowHeadersAlone() throws {
         let view = ChapterViewport()
         view.viewport = CGRect(x: 0, y: 130, width: 400, height: 600)
@@ -284,13 +416,7 @@ final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
     }
 
     @MainActor func testUnobstructedPageHasNoArtificialMinimumAndToolsKeepTheViewport() throws {
-        final class TestWindow: UIWindow {
-            var simulated = UIEdgeInsets.zero
-            override var safeAreaInsets: UIEdgeInsets { simulated }
-        }
-        let host = TestWindow(frame: CGRect(x: 0, y: 0, width: 375, height: 667))
-        host.traitOverrides.userInterfaceIdiom = .phone
-        host.traitOverrides.horizontalSizeClass = .compact
+        let host = PortraitPhoneTestWindow(size: CGSize(width: 375, height: 667))
         let reader = ReadingController()
         host.addSubview(reader.view)
         reader.view.frame = host.bounds
@@ -305,31 +431,32 @@ final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
             reader.viewDidLayoutSubviews()
         }
         layout()
+        XCTAssertNil(host.windowScene)
+        XCTAssertEqual(reader.pageDefaults.group, .portrait)
         XCTAssertEqual(reader.readingSurface.frame, host.bounds)
         XCTAssertEqual(reader.textInsets.top, 12)
         XCTAssertEqual(reader.textInsets.bottom, 12)
         settings.portraitMargins = PageMarginOverrides(withInfo: 0, withoutInfo: 0, bottom: 0)
-        settings.largeMargins = settings.portraitMargins
         layout()
         XCTAssertEqual(reader.textInsets.top, 0)
         XCTAssertEqual(reader.textInsets.bottom, 0)
         let starts = reader.pages.map(\.start)
-        host.simulated.top = 20
-        host.simulated.bottom = 34
+        host.simulatedSafeArea.top = 20
+        host.simulatedSafeArea.bottom = 34
         layout(tools: true)
         XCTAssertEqual(reader.readingSurface.frame, host.bounds)
         XCTAssertEqual(reader.pages.map(\.start), starts)
-        host.simulated.bottom = 0
+        host.simulatedSafeArea.bottom = 0
         layout()
         XCTAssertEqual(reader.readingSurface.frame, host.bounds)
-        host.simulated.top = 0
+        host.simulatedSafeArea.top = 0
         settings.showReadingInfo = true
         layout()
         XCTAssertEqual(reader.readingSurface.frame.minY, 22)
         XCTAssertEqual(reader.textInsets.top, 0)
         host.frame.size = CGSize(width: 390, height: 844)
         reader.view.frame = host.bounds
-        host.simulated = UIEdgeInsets(top: 47, left: 0, bottom: 34, right: 0)
+        host.simulatedSafeArea = UIEdgeInsets(top: 47, left: 0, bottom: 34, right: 0)
         layout()
         XCTAssertEqual(reader.readingSurface.frame.minY, 69)
         XCTAssertEqual(reader.readingSurface.frame.maxY, 844)
@@ -342,7 +469,7 @@ final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
         layout()
         XCTAssertEqual(reader.textInsets.top, 48)
         XCTAssertEqual(reader.textInsets.bottom, 20)
-        host.simulated.top = 72
+        host.simulatedSafeArea.top = 72
         layout(tools: true)
         XCTAssertEqual(reader.textInsets.top, 48)
         XCTAssertEqual(reader.readingSurface.frame, host.bounds)

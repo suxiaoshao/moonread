@@ -183,6 +183,10 @@ extension ReadingController {
             decorateVisibleText()
             updateBottomFade()
             visibleTextViews.forEach(configureAccessibility)
+            if let target = pending.request.accessibilityTarget {
+                lastRotorPosition = target
+                refocusAccessibleBody()
+            }
         }
         if let text = scrollText {
             if hasCover && (pending.request.placement == .cover || pending.request.restoring?.isCover == true) {
@@ -383,6 +387,7 @@ extension ReadingController {
         removeScrollCover()
         scrollText?.removeFromSuperview()
         scrollText = nil
+        updateScrollAccessibilityElement()
         detachPager()
         let previousPages = preservePageBoundaries ? pages : []
         pages = []
@@ -437,6 +442,7 @@ extension ReadingController {
             }
             if hasCover && isCoverVisible { text.setContentOffset(.zero, animated: false) }
             scrollText = text
+            updateScrollCoverAccessibility(in: text)
             text.onLayout = { [weak self] in self?.updateBottomFade() }
             text.delegate = self
             configureAccessibility(text)

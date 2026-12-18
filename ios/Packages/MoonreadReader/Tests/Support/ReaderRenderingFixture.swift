@@ -10,6 +10,22 @@ import XCTest
 @testable import MoonreadData
 @testable import MoonreadReader
 
+final class PortraitPhoneTestWindow: UIWindow {
+    var simulatedSafeArea = UIEdgeInsets.zero
+    override var safeAreaInsets: UIEdgeInsets { simulatedSafeArea }
+
+    init(size: CGSize) {
+        super.init(frame: CGRect(origin: .zero, size: size))
+        // A synthetic frame has no corresponding host display or split scene.
+        windowScene = nil
+        traitOverrides.userInterfaceIdiom = .phone
+        traitOverrides.horizontalSizeClass = .compact
+        traitOverrides.verticalSizeClass = .regular
+    }
+
+    required init?(coder: NSCoder) { fatalError("Use init(size:)") }
+}
+
 class ReaderRenderingFixture: XCTestCase {
     @MainActor func syntheticPages(
         _ window: ReadingWindow, size: CGSize = .zero, preserving: [TextPage] = [], keeping: UInt64? = nil

@@ -162,6 +162,17 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
     var reportedEdge = false
     var annotations: [ReaderMark] = []
     var bookmarkPositions: [UInt64] = []
+    var rotorStops = ReaderRotorStops()
+    var voiceOverEnabled = false
+    var scrollAccessibilityElement: ScrollReadingAccessibilityElement?
+    var lastRotorPosition: UInt64?
+    var navigateFromRotor: (UInt64) -> Bool = { _ in false }
+    var keyboardNavigationEnabled = false
+    var openKeyboardTool: (ReaderKeyboardTool) -> Void = { _ in }
+    private lazy var readingKeyCommands = Self.makeReaderKeyCommands()
+    lazy var chapterRotor = makeReaderRotor(name: String(localized: "章节"), stops: \.chapters)
+    lazy var bookmarkRotor = makeReaderRotor(
+        name: String(localized: "reader.rotor.bookmarks", defaultValue: "书签"), stops: \.bookmarks)
     var focusRange: TextRange?
     var selectionStart: UInt64?
     var selection: ((UInt64, UInt64, ReaderSelectionAction) -> Void)?
@@ -219,6 +230,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         deviceControls.start(in: view.window?.windowScene)
         statisticsPresentationChanged()
         awaitBodyDisplay()
+        claimReaderKeyboardFocus()
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -229,6 +241,14 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         autoReading?.pause()
         backNavigation.uninstall()
         deviceControls.stop()
+        if isFirstResponder { resignFirstResponder() }
+    }
+
+    override var canBecomeFirstResponder: Bool { keyboardNavigationEnabled }
+
+    override var keyCommands: [UIKeyCommand]? {
+        guard canUseReaderKeyCommands else { return super.keyCommands }
+        return (super.keyCommands ?? []) + readingKeyCommands
     }
 
     private var fontLayoutVersion = -1
@@ -258,6 +278,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         if navigating || layoutChanged { autoReading?.pause() }
         if settings.mode != .scroll { autoReading?.end() }
         if navigating {
+            lastRotorPosition = nil
             layoutAnchor = anchor
             retainedSelection = nil
             reportGeneration += 1  // Ignore movement callbacks queued before the jump.

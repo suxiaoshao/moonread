@@ -193,6 +193,11 @@ extension ReadingController {
 
     static var pageActionNames: [String] { [String(localized: "上一页"), String(localized: "下一页")] }
     func configureAccessibility(_ text: UITextView) {
+        (text as? ScrollReadingTextView)?.accessibilityPage = { [weak self] forward in
+            self?.scrollReadingPage(forward: forward) ?? false
+        }
+        (text as? ScrollReadingTextView)?.accessibilityDidScroll = { [weak self] in self?.refocusAccessibleBody() }
+        if text === scrollText { updateScrollAccessibilityElement() }
         (text as? ReadingTextView)?.accessibilityNavigation = { [weak self] in
             self?.statisticsInteraction()
             self?.readingBegan?()
@@ -203,8 +208,8 @@ extension ReadingController {
             selection?(full.0, full.1, .copy)
         }
         text.isSelectable = allowsSelection && !isCoverVisible
-        text.accessibilityLabel =
-            isCoverVisible ? String(localized: "封面，\(coverTitle ?? "")") : (text as? ReadingTextView)?.readingText.text
+        (text as? ScrollReadingTextView)?.speaksVisibleText = !isCoverVisible
+        text.accessibilityLabel = isCoverVisible ? String(localized: "封面，\(coverTitle ?? "")") : nil
         text.accessibilityValue = isCoverVisible ? "" : nil
         text.accessibilityCustomActions = [
             UIAccessibilityCustomAction(name: controlsVisible ? String(localized: "隐藏阅读工具") : String(localized: "显示阅读工具")) {
@@ -245,16 +250,17 @@ extension ReadingController {
             if let page = currentLeaves.first(where: { $0.viewIfLoaded === text }) {
                 text.accessibilityLabel = page.page.text.string
             }
-            text.accessibilityCustomActions?.append(contentsOf: [
-                UIAccessibilityCustomAction(name: Self.pageActionNames[0]) { [weak self] _ in
-                    self?.movePage(-1)
-                    return true
-                },
-                UIAccessibilityCustomAction(name: Self.pageActionNames[1]) { [weak self] _ in
-                    self?.movePage(1)
-                    return true
-                },
-            ])
+        }
+        for (forward, name) in zip([false, true], Self.pageActionNames) {
+            text.accessibilityCustomActions?.append(
+                UIAccessibilityCustomAction(name: name) { [weak self, weak text] _ in
+                    guard let self, let text else { return false }
+                    if settings?.mode == .pages {
+                        movePage(forward ? 1 : -1)
+                        return true
+                    }
+                    return text.accessibilityScroll(forward ? .down : .up)
+                })
         }
         if !annotations.isEmpty {
             text.accessibilityCustomActions?.append(
