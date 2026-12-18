@@ -151,6 +151,33 @@ final class ReadingFoldLayoutTests: XCTestCase {
 }
 
 final class ReadingTopCornerTests: XCTestCase {
+    func testReturningToRecommendedMarginClearsOnlyThatFieldAndFollowsWindowAgain() throws {
+        let phone = ReadingPageMargins(group: .portrait, top: 47, bottom: 34)
+        let island = ReadingPageMargins(group: .portrait, top: 62, bottom: 34)
+        let landscape = ReadingPageMargins(group: .landscape, top: 0, bottom: 21)
+        let large = ReadingPageMargins(group: .large, top: 0, bottom: 25)
+        let folded = ReadingPageMargins(group: .large, top: 20, bottom: 0)
+        var settings = landscape.editing(defaultReaderSettings(), \.bottom, to: 0)
+        settings = large.editing(settings, \.bottom, to: 22)
+        let original = settings
+        settings = phone.editing(settings, \.withInfo, to: 14)
+        settings = phone.editing(settings, \.withoutInfo, to: 0)
+        settings = phone.editing(settings, \.bottom, to: 22)
+        settings = phone.editing(settings, \.bottom, to: 20)
+        XCTAssertEqual(settings.portraitMargins, PageMarginOverrides(withInfo: 14, withoutInfo: 0, bottom: nil))
+        settings = phone.editing(settings, \.withInfo, to: 12)
+        XCTAssertNotEqual(phone.resolving(settings), phone)
+        settings = phone.editing(settings, \.withoutInfo, to: 48)
+        XCTAssertEqual(settings, original)
+        settings = large.editing(settings, \.bottom, to: 20)
+        settings = try decodeReaderSettings(json: encodeReaderSettings(value: settings))
+        XCTAssertNil(settings.portraitMargins)
+        XCTAssertNil(settings.largeMargins)
+        XCTAssertEqual(island.resolving(settings).withoutInfo, 62)
+        XCTAssertEqual(folded.resolving(settings).bottom, 12)
+        XCTAssertEqual(landscape.resolving(settings).bottom, 0)
+    }
+
     @MainActor func testPreviewUsesHostWindowGroupEvenWhenItsOwnBoundsStayNarrow() {
         let text = ReadingPreviewTextView()
         text.frame = CGRect(x: 0, y: 0, width: 320, height: 360)

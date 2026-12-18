@@ -86,9 +86,11 @@ public struct ReadingPageMargins: Equatable, Sendable {
         -> ReaderSettings
     {
         var next = settings
-        var edits = next[keyPath: key] ?? PageMarginOverrides(withInfo: nil, withoutInfo: nil, bottom: nil)
-        edits[keyPath: field] = value
-        next[keyPath: key] = edits
+        let defaults = PageMarginOverrides(withInfo: withInfo, withoutInfo: withoutInfo, bottom: bottom)
+        let empty = PageMarginOverrides(withInfo: nil, withoutInfo: nil, bottom: nil)
+        var edits = next[keyPath: key] ?? empty
+        edits[keyPath: field] = value == defaults[keyPath: field] ? nil : value
+        next[keyPath: key] = edits == empty ? nil : edits
         return next
     }
 

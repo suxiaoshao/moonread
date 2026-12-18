@@ -151,7 +151,7 @@ struct ReadingSettingsControls: View {
                 } header: {
                     resetHeader(
                         "上下边距（左右分页）", label: "恢复当前分页边距默认值", id: "resetPageMargins",
-                        edited: pageDefaults.resetting(settings) != settings
+                        edited: pageDefaults.resolving(settings) != pageDefaults
                     ) { settings = pageDefaults.resetting(settings) }
                 }.listRowBackground(Color(uiColor: theme.surface))
             }
