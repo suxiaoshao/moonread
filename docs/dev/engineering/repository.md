@@ -6,7 +6,9 @@
 
 保留 `flake.nix` 和 `flake.lock`：前者声明 Rust、iOS targets、Clippy、rustfmt、swift-format、nixfmt、actionlint、gitleaks 与 Zola，后者锁定实际版本。本机与 CI 都通过 `nix develop --no-update-lock-file` 进入同一环境，Cargo 命令使用 `--locked`。不再维护第二份 Rust 工具链配置，也不新增安装或构建脚本。
 
-Nix 不替代 Xcode。Apple SDK、Swift 编译器、模拟器和签名由 Xcode 管理；iOS 全量单元测试在 GitHub 托管 macOS CI 运行，UI 与真机试用仍由本地按范围验证。工具链版本固定不等于整个 iOS 构建完全可复现。
+Nix 不替代 Xcode。Apple SDK、Swift 编译器、模拟器和签名由 Xcode 管理；iOS 全量单元测试在 GitHub 托管 macOS CI 运行，UI 与真机试用仍由本地按范围验证。
+
+升级工具链时分别核对托管镜像版本、Xcode 与 SDK、CI 实际选中的模拟器运行时和最低部署目标，记录升级或保留的依据。工作流按运行时版本单独筛选设备，切换 Xcode 不会更新该条件。工具链版本固定不等于整个 iOS 构建完全可复现。
 
 ## 自动检查
 
