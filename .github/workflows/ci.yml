@@ -419,28 +419,6 @@ jobs:
           start=$SECONDS
           xcrun simctl bootstatus "$SIMULATOR_UDID" -b 2>&1 | tee build/CI/simulator-boot.log
           printf 'simulator_boot\t%s\n' "$((SECONDS - start))" >> build/CI/timings.tsv
-      - name: Verify Xcode can discover the booted simulator
-        timeout-minutes: 4
-        env:
-          SIMULATOR_UDID: ${{ steps.simulator.outputs.udid }}
-        run: |
-          start=$SECONDS
-          uptime | tee build/CI/runner-load-before-tests.txt
-          python3 - <<'PY'
-          import json, os, subprocess
-          with open('build/CI/xcdevice.json', 'w') as devices, open('build/CI/xcdevice.stderr.log', 'w') as stderr:
-              try:
-                  subprocess.run(['xcrun', 'xcdevice', 'list', '--timeout', '60'],
-                                 check=True, timeout=180, stdout=devices, stderr=stderr)
-              except subprocess.TimeoutExpired:
-                  raise SystemExit('CoreSimulator booted but xcdevice discovery exceeded 180 seconds (runner-images#15553).')
-          with open('build/CI/xcdevice.json') as source:
-              devices = json.load(source)
-          udid = os.environ['SIMULATOR_UDID'].lower()
-          if not any(d.get('identifier', '').lower() == udid and d.get('simulator') and d.get('available') for d in devices):
-              raise SystemExit('CoreSimulator booted but the selected UDID is unavailable to Xcode (runner-images#15553).')
-          PY
-          printf 'xcode_discovery\t%s\n' "$((SECONDS - start))" >> build/CI/timings.tsv
       - name: Run all current iOS unit tests
         timeout-minutes: 20
         env:
@@ -448,6 +426,7 @@ jobs:
           CURRENT_XCTESTRUN: ${{ steps.ios-build.outputs.xctestrun }}
         run: |
           start=$SECONDS
+          uptime | tee build/CI/runner-load-before-tests.txt
           rc=0
           export TEST_RUNNER_CI="${CI:-false}"
           nix develop --no-update-lock-file -c xcodebuild \

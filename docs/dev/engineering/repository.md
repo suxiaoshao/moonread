@@ -58,7 +58,7 @@ SwiftPM 的共享仓库缓存放在 `build/DerivedData/SwiftPMPackageCache`，�
 
 只有范围判断成功且没有 Rust 改动的 PR 可以复用 UniFFI 核对结果，并要求当前 Rust 输入、绑定文件和构建配置与同一环境下已核对的缓存记录匹配。其余情况仍构建生成器、在临时目录生成并逐文件比对 Swift 接口、C 头与 module map，缺失或不一致时失败。本机、分支 push、手动 CI 和 TestFlight 都保留完整核对。
 
-每次 iOS 检查均运行当前 Cargo 和 Xcode build-for-testing。先移除缓存中的旧 xctestrun，再用 `generic/platform=iOS Simulator` 和 `ARCHS=arm64` 预编译并生成唯一的当前 manifest。预编译完成后用 `simctl bootstatus -b` 启动选定设备并等待就绪。针对[托管镜像的模拟器故障](https://github.com/actions/runner-images/issues/15553)，优先使用预装设备，避免额外下载和加入设备，27.2 亦受故障影响。启动、Xcode 发现选中 UDID、单测分别限时 5、4、20 分钟。启动成功而 Xcode 找不到 UDID 单独报错，后续步骤收集原始设备、负载、日志和退出证据。`test-without-building` 接收本次生成的 manifest 和该设备的 UDID。
+每次 iOS 检查均运行当前 Cargo 和 Xcode build-for-testing。先移除缓存中的旧 xctestrun，再用 `generic/platform=iOS Simulator` 和 `ARCHS=arm64` 预编译并生成唯一的当前 manifest。预编译完成后用 `simctl bootstatus -b` 启动选定设备并等待就绪。启动限时 5 分钟，单测限时 20 分钟。保留设备、启动日志、测试前系统负载和单测退出记录，供排查[托管镜像的模拟器故障](https://github.com/actions/runner-images/issues/15553)。`test-without-building` 接收本次生成的 manifest 和该设备的 UDID。
 
 阶段耗时、源码与环境身份、展开尺寸（CAS 与 SwiftPM 单列但不重复计入 DerivedData）、缓存命中、SwiftPM 解析日志、编译缓存诊断、Xcode build timing、Rust/Swift 测试日志和 xcresult 保留七天；restore/save 耗时以 Actions 步骤为准，压缩包大小以 API 为准。冷缓存 PR 只读，热缓存及 Swift/Rust 源码负向对照等待 release push 生成首个种子后执行。本工作流没有打包上传逻辑，不能将性能检查当发布或真实环境验收。
 
