@@ -272,7 +272,7 @@ struct ReaderSettingsView: View {
                 .readerToolPresentation()
                 .interactiveDismissDisabled()
                 .onAppear { previewVisible = true }
-                .background { ReadingNumberAlert(edit: $numberEdit) }
+                .modifier(ReadingNumberAlert(edit: $numberEdit, active: true))
                 .sheet(
                     item: editor.paletteBinding(.preview),
                     onDismiss: {
@@ -284,7 +284,7 @@ struct ReaderSettingsView: View {
                 }
             }
             // The preview sheet owns presentation while it is visible, even at its smallest detent.
-            .background { if !previewVisible { ReadingNumberAlert(edit: $numberEdit) } }
+            .modifier(ReadingNumberAlert(edit: $numberEdit, active: !previewVisible))
             .onChange(of: themes.snapshot.preferences.readerMode) { _, _ in editedAppearance = nil }
         }
         // Only the modal number field needs to follow the keyboard. Keep the

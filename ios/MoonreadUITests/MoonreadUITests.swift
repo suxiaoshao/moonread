@@ -353,14 +353,14 @@ import XCTest
         snapshot("before", screen: true)
         beginEditing(at: 0.12, expected: saved)
         snapshot("selected", screen: true)
-        field.typeText("23")
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: saved.count) + "23")
         waitUntil { field.value as? String == "23" && !done.isEnabled }
         alert.buttons["取消"].tap()
         waitUntil { !alert.exists && preview.isHittable }
         XCTAssertEqual(element("pageBottom").value as? String, saved)
         XCTAssertEqual(bottom.frame.midY, originalY, accuracy: 1)
         beginEditing(at: 0.56, expected: saved)
-        field.typeText("24")
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: saved.count) + "24")
         snapshot("typed", screen: true)
         done.tap()
         waitUntil { !alert.exists && preview.isHittable }
@@ -380,7 +380,7 @@ import XCTest
         snapshot("half", screen: true)
         let halfY = bottom.frame.midY
         beginEditing(at: 0.96, expected: "26")
-        field.typeText("0")
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2) + "0")
         snapshot("halfTyped", screen: true)
         done.tap()
         waitUntil { !alert.exists && pane.exists && abs(pane.frame.minY - paneTop) <= 1 }

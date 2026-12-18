@@ -2,7 +2,6 @@ import MoonreadCoreBindings
 import MoonreadDesign
 import MoonreadReader
 import SwiftUI
-import UIKit
 
 /// Settings retain their own scroll and focus state while the preview covers them.
 struct ReadingSettingsControls: View {
@@ -234,54 +233,47 @@ struct ReadingSettingsControls: View {
     }
 }
 
-struct ReadingNumberEdit {
+@Observable final class ReadingNumberEdit {
     let title: LocalizedStringResource
-    let value: Binding<Double>
-    let range: ClosedRange<Double>
-    let step: Double
+    private let value: Binding<Double>
+    private let range: ClosedRange<Double>
+    private let step: Double
+    var text: String
 
-    func proposed(_ text: String?) -> Double? {
-        guard let text, let number = Int(text) else { return nil }
+    init(title: LocalizedStringResource, value: Binding<Double>, range: ClosedRange<Double>, step: Double) {
+        self.title = title
+        self.value = value
+        self.range = range
+        self.step = step
+        text = String(Int(value.wrappedValue))
+    }
+
+    var proposed: Double? {
+        guard let number = Int(text) else { return nil }
         let candidate = Double(number)
         guard range.contains(candidate), (candidate - range.lowerBound).truncatingRemainder(dividingBy: step) == 0 else { return nil }
         return candidate
     }
+
+    func confirm() {
+        if let proposed, proposed != value.wrappedValue { value.wrappedValue = proposed }
+    }
 }
 
-// UIAlertController lets us select the initial value and validate each keystroke
-// on the alert's own field, without observing the keyboard or scrolling the form.
-struct ReadingNumberAlert: UIViewControllerRepresentable {
+struct ReadingNumberAlert: ViewModifier {
     @Binding var edit: ReadingNumberEdit?
-    @Environment(\.theme) private var theme
+    let active: Bool
 
-    func makeUIViewController(context: Context) -> UIViewController {
-        let controller = UIViewController()
-        controller.view.isUserInteractionEnabled = false
-        return controller
-    }
-
-    func updateUIViewController(_ controller: UIViewController, context: Context) {
-        guard let item = edit, controller.view.window != nil, controller.presentedViewController == nil else { return }
-        let alert = UIAlertController(title: String(localized: item.title), message: nil, preferredStyle: .alert)
-        alert.view.tintColor = theme.accent
-        alert.addTextField { field in
-            field.keyboardType = .numberPad
-            field.text = String(Int(item.value.wrappedValue))
-            field.accessibilityLabel = alert.title
+    func body(content: Content) -> some View {
+        let presented = Binding(get: { active && edit != nil }, set: { if !$0 { edit = nil } })
+        let valid = edit?.proposed != nil
+        content.alert(Text(edit?.title ?? ""), isPresented: presented, presenting: edit) { item in
+            @Bindable var item = item
+            TextField(text: $item.text) { Text(item.title) }
+                .keyboardType(.numberPad)
+            Button("取消", role: .cancel) {}
+            Button("完成") { item.confirm() }.disabled(!valid)
         }
-        guard let field = alert.textFields?.first else { return }
-        let done = UIAlertAction(title: String(localized: "完成"), style: .default) { [weak field] _ in
-            edit = nil
-            if let value = item.proposed(field?.text), value != item.value.wrappedValue { item.value.wrappedValue = value }
-        }
-        field.addAction(
-            UIAction { [weak field, weak done] _ in
-                done?.isEnabled = item.proposed(field?.text) != nil
-            }, for: .editingChanged)
-        alert.addAction(UIAlertAction(title: String(localized: "取消"), style: .cancel) { _ in edit = nil })
-        alert.addAction(done)
-        alert.preferredAction = done
-        controller.present(alert, animated: true) { field.selectAll(nil) }
     }
 }
 
