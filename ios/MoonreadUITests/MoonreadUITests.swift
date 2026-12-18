@@ -323,6 +323,72 @@ import XCTest
         }
     }
 
+    func testInlineNumberInput() {
+        launchPageTurnReader(effect: "Slide", restored: true)
+        let right = app.coordinate(withNormalizedOffset: .init(dx: 0.84, dy: 0.52))
+        if app.buttons["coverBookDetails"].waitForExistence(timeout: 1) { right.tap() }
+        let initial = anchor()
+        right.tap()
+        waitUntil { self.anchor() > initial && self.anchor() != UInt64.max }
+        let center = app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.4))
+        center.tap()
+        ready(app.buttons["readingSettings"]).tap()
+        ready(app.buttons["moreReadingSettings"]).tap()
+        ready(app.segmentedControls["readerThemeTabs"].buttons["排版"]).tap()
+        let bottom = app.textFields["pageBottom-input"]
+        let preview = app.buttons["toggleReadingPreview"]
+        let pane = element("readingPreviewText")
+        let keyboard = app.keyboards.firstMatch
+        let tabs = app.segmentedControls["readerThemeTabs"]
+        func edit(_ text: String) {
+            bottom.tap()
+            waitUntil { keyboard.exists && !preview.exists && !pane.exists }
+            bottom.typeText(text)
+            XCTAssertGreaterThan(bottom.frame.minY, tabs.frame.maxY)
+            XCTAssertLessThan(bottom.frame.maxY, keyboard.frame.minY)
+        }
+
+        revealReadingSetting(bottom)
+        let saved = element("pageBottom").value as? String
+        snapshot("before", screen: true)
+        edit("23")
+        let start = app.coordinate(withNormalizedOffset: .init(dx: 0.25, dy: 0.35))
+        start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.25, dy: 0.29)))
+        ready(preview)
+        XCTAssertEqual(element("pageBottom").value as? String, saved)
+        edit("24")
+        snapshot("typed", screen: true)
+        bottom.coordinate(withNormalizedOffset: .zero).withOffset(.init(dx: -115, dy: 11)).tap()
+        ready(preview)
+        XCTAssertEqual(element("pageBottom").value as? String, "24")
+        snapshot("after", screen: true)
+        ready(app.buttons["pageBottom-Increment"]).tap()
+        XCTAssertEqual(element("pageBottom").value as? String, "26")
+
+        preview.tap()
+        waitUntil { pane.exists && !pane.frame.isEmpty }
+        let paneTop = pane.frame.minY
+        let lower = app.coordinate(withNormalizedOffset: .init(dx: 0.28, dy: 0.44))
+        let upper = app.coordinate(withNormalizedOffset: .init(dx: 0.28, dy: 0.22))
+        for _ in 0..<3 where bottom.frame.maxY > paneTop - 36 {
+            lower.press(forDuration: 0.05, thenDragTo: upper)
+        }
+        snapshot("half", screen: true)
+        edit("0")
+        snapshot("halfTyped", screen: true)
+        bottom.coordinate(withNormalizedOffset: .zero).withOffset(.init(dx: -115, dy: 11)).tap()
+        waitUntil { pane.exists && abs(pane.frame.minY - paneTop) <= 1 }
+        XCTAssertEqual(element("pageBottom").value as? String, "0")
+        XCTAssertLessThan(bottom.frame.maxY, pane.frame.minY - 36)
+        XCTAssertTrue(bottom.isHittable)
+        let increment = app.buttons["pageBottom-Increment"]
+        waitUntil { increment.isHittable && increment.frame.maxY < pane.frame.minY - 36 }
+        snapshot("halfAfter", screen: true)
+        increment.tap()
+        XCTAssertEqual(element("pageBottom").value as? String, "2")
+        snapshot("halfStep", screen: true)
+    }
+
     func testTypographyGroupResetsKeepOtherSettings() {
         launchPageTurnReader(effect: "Slide", mode: "Scroll", restored: true)
         readableBody()

@@ -13,6 +13,8 @@ struct ReadingSettingsControls: View {
     let changeEncoding: ((String?) -> Void)?
     let pageDefaults: ReadingPageMargins
     var bottomContentInset: CGFloat = 0
+    var focusedNumber: FocusState<String?>.Binding
+    @State private var editedNumber: String?
     let editPalette: (PaletteDraft) -> Void
     @Environment(ThemeStore.self) private var themes
     @Environment(\.theme) private var theme
@@ -27,7 +29,22 @@ struct ReadingSettingsControls: View {
                 .accessibilityIdentifier("readerThemeTabs")
             switch tab {
             case .colors: colors
-            case .typography: typography
+            case .typography:
+                ScrollViewReader { proxy in
+                    typography
+                        .onChange(of: focusedNumber.wrappedValue) { _, id in
+                            if let id { editedNumber = id }
+                        }
+                        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                            if let id = focusedNumber.wrappedValue { proxy.scrollTo(id, anchor: .center) }
+                        }
+                        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
+                            defer { editedNumber = nil }
+                            if let editedNumber, bottomContentInset > ReadingSettingsEditing.collapsedPreviewHeight {
+                                proxy.scrollTo(editedNumber, anchor: .top)
+                            }
+                        }
+                }
             case .controls: ReaderControlsForm(settings: $settings, bottomContentInset: bottomContentInset)
             }
         }
@@ -158,6 +175,7 @@ struct ReadingSettingsControls: View {
         }
         .contentMargins(.top, LayoutTokens.compact, for: .scrollContent)
         .contentMargins(.bottom, bottomContentInset, for: .scrollContent)
+        .scrollDismissesKeyboard(.immediately)
         .themedPage().accessibilityIdentifier("readerTypographyControls")
     }
     private func resetHeader(
@@ -207,16 +225,74 @@ struct ReadingSettingsControls: View {
     )
         -> some View
     {
-        Stepper(value: value, in: range, step: step) {
-            HStack {
-                Text(title)
-                Spacer()
-                let number = value.wrappedValue.formatted(.number.precision(.fractionLength(0)))
-                Text(verbatim: points ? "\(number) pt" : number)
-            }
-        }.accessibilityIdentifier(id)
+        ReadingNumberRow(title: title, value: value, range: range, step: step, id: id, points: points, focus: focusedNumber)
+            .id(id)
+    }
+}
+
+private struct ReadingNumberRow: View {
+    let title: LocalizedStringKey
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let step: Double
+    let id: String
+    let points: Bool
+
+    @Environment(\.theme) private var theme
+    var focus: FocusState<String?>.Binding
+    private var focused: Bool { focus.wrappedValue == id }
+    @State private var draft = ""
+
+    private var parsed: Double? {
+        guard let number = Int(draft), range.contains(Double(number)) else { return nil }
+        let proposed = Double(number)
+        return (proposed - range.lowerBound).truncatingRemainder(dividingBy: step) == 0 ? proposed : nil
     }
 
+    var body: some View {
+        let current = value.formatted(.number.grouping(.never).precision(.fractionLength(0)))
+        let text = Binding(get: { focused ? draft : current }, set: { draft = $0 })
+        HStack {
+            Text(title)
+                .frame(maxWidth: .infinity, minHeight: LayoutTokens.hit, alignment: .leading)
+                .contentShape(.rect)
+                .onTapGesture { focus.wrappedValue = nil }
+                .accessibilityHidden(true)
+            HStack(spacing: 3) {
+                TextField(title, text: text, prompt: Text(verbatim: current))
+                    .textFieldStyle(.plain)
+                    .multilineTextAlignment(.trailing)
+                    .foregroundStyle(Color(uiColor: theme.accent))
+                    .keyboardType(.numberPad)
+                    .submitLabel(.done)
+                    .accessibilityLabel(Text(title))
+                    .focused(focus, equals: id)
+                    .onSubmit { focus.wrappedValue = nil }
+                    .onChange(of: focused) { _, active in
+                        if !active, let parsed { value = parsed }
+                        draft = ""
+                    }
+                    .frame(width: 52, height: LayoutTokens.hit)
+                    .accessibilityIdentifier(id + "-input")
+                if points { Text(verbatim: "pt").foregroundStyle(Color(uiColor: theme.secondary)) }
+            }
+            Stepper(
+                title,
+                value: Binding(
+                    get: { value },
+                    set: { next in
+                        draft = ""
+                        focus.wrappedValue = nil
+                        value = next
+                    }), in: range, step: step, format: .number.precision(.fractionLength(0))
+            )
+            .labelsHidden()
+            .fixedSize()
+            .accessibilityIdentifier(id)
+        }
+        .listRowInsets(EdgeInsets(top: 4, leading: LayoutTokens.content, bottom: 4, trailing: LayoutTokens.content))
+
+    }
 }
 
 private struct ReaderControlsForm: View {

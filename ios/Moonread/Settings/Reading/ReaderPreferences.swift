@@ -5,6 +5,7 @@ import MoonreadReader
 import SwiftUI
 
 struct ReaderSettingsView: View {
+    @FocusState private var focusedNumber: String?
     @State private var pageDefaults = ReadingPageMargins.unobstructed
     @Environment(\.launchEnvironment) private var launchEnvironment
     @Binding var settings: ReaderSettings
@@ -94,7 +95,8 @@ struct ReaderSettingsView: View {
             // indicator inset as its content changes. Never subtract that
             // inset from the space reserved for the collapsed controls.
             let minimumInset = ReadingSettingsEditing.collapsedPreviewHeight
-            let previewInset = previewCollapsed ? minimumInset : max(minimumInset, previewHeight - geometry.safeAreaInsets.bottom)
+            let previewInset =
+                previewCollapsed || focusedNumber != nil ? minimumInset : max(minimumInset, previewHeight - geometry.safeAreaInsets.bottom)
             let floatingPreview = compact && !wide && !fullScreenPreview
             let bottomContentInset =
                 if floatingPreview {
@@ -110,6 +112,7 @@ struct ReaderSettingsView: View {
                     isRestartingEncoding: isRestartingEncoding, changeEncoding: changeEncoding,
                     pageDefaults: pageDefaults,
                     bottomContentInset: bottomContentInset,
+                    focusedNumber: $focusedNumber,
                     editPalette: { value in
                         if compact && !wide && previewPresented { previewDetent = .large }
                         editor.beginPalette(value, presenter: previewVisible ? .preview : .settings)
@@ -191,9 +194,13 @@ struct ReaderSettingsView: View {
             }
             .sheet(
                 isPresented: Binding(
-                    get: { editor.previewPalettePresented || (compact && !wide && previewPresented && !navigation.isSuspended) },
+                    // Keep the detent while the keyboard temporarily occupies the preview's space.
+                    get: {
+                        editor.previewPalettePresented
+                            || (compact && !wide && previewPresented && !navigation.isSuspended && focusedNumber == nil)
+                    },
                     set: {
-                        guard !editor.previewPalettePresented else { return }
+                        guard !editor.previewPalettePresented, focusedNumber == nil else { return }
                         if compact && !wide && !navigation.isSuspended { previewPresented = $0 }
                     }),
                 onDismiss: {
