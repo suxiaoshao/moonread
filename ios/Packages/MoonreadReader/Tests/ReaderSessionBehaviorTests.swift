@@ -12,6 +12,35 @@ import XCTest
 @testable import MoonreadReader
 
 final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
+    @MainActor func testScrollAccessibilityKeepsOnlyTheVisibleBodyAndRestoresTheCover() throws {
+        let controller = ReadingController()
+        controller.loadViewIfNeeded()
+        controller.readingSurface.frame = CGRect(x: 0, y: 0, width: 390, height: 420)
+        let body = (1...100).map { "Line \($0) carries the story forward.\n" }.joined()
+        let window = ReadingWindow.preview(chunks: [.init(index: 0, startUtf8: 0, endUtf8: UInt64(body.utf8.count), text: body)])
+        var settings = defaultReaderSettings()
+        settings.mode = .scroll
+        controller.configure(
+            window: window, settings: settings, anchor: 0, dark: false, typeSize: .large,
+            coverTitle: "Test cover", showingCover: true, compactHeaderHeight: 22,
+            controlsVisible: false, toggleControls: {}, readingBegan: {}, changed: { _, _ in })
+        controller.rebuild()
+        let text = try XCTUnwrap(controller.scrollText)
+        let cover = try XCTUnwrap(controller.scrollCover?.view)
+        XCTAssertFalse(cover.accessibilityElementsHidden)
+        XCTAssertTrue(text.accessibilityScroll(.down))
+        XCTAssertTrue(cover.accessibilityElementsHidden)
+        let first = try XCTUnwrap(text.accessibilityLabel)
+        XCTAssertTrue(first.contains("Line 1 "))
+        XCTAssertFalse(first.contains("Line 100 "))
+        XCTAssertTrue(text.accessibilityScroll(.down))
+        XCTAssertGreaterThan(controller.anchor, 0)
+        XCTAssertNotEqual(text.accessibilityLabel, first)
+        for _ in 0..<3 where controller.scrollReadingPage(forward: false) {}
+        XCTAssertTrue(controller.isCoverVisible)
+        XCTAssertFalse(cover.accessibilityElementsHidden)
+    }
+
     func testDirectoryKeepsEachPinnedVolumeAndLeavesInFlowHeadersAlone() throws {
         let view = ChapterViewport()
         view.viewport = CGRect(x: 0, y: 130, width: 400, height: 600)

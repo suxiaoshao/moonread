@@ -52,6 +52,7 @@ extension ReadingController {
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        if let text = scrollText, scrollView === text { updateScrollCoverAccessibility(in: text) }
         if scrollView.isDragging { statisticsInteraction() }
         updateBottomFade()
         guard !rebuilding, scrollView.isDragging || scrollView.isDecelerating else { return }
@@ -74,7 +75,7 @@ extension ReadingController {
 
     func reportScroll(settled: Bool) {
         guard let text = scrollText, window != nil, text.textStorage.length > 0 else { return }
-        let cover = hasCover && text.contentOffset.y < scrollCoverHeight / 2
+        let cover = showsScrollCover(in: text)
         reportCover(cover)
         if cover { return }
         guard let line = scrollLineGeometry(text) else { return }
@@ -82,6 +83,35 @@ extension ReadingController {
         let height = max(1, text.bounds.height)
         if text.contentOffset.y + height * 2 >= text.contentSize.height { requestMore(.forward) }
         if text.contentOffset.y < height { requestMore(.backward) }
+    }
+
+    /// A page of keyboard or assistive scrolling is a settled reader move.
+    /// UIKit's native accessibility scroll does not enter the drag callbacks.
+    @discardableResult
+    func scrollReadingPage(forward: Bool) -> Bool {
+        guard let text = scrollText, let settings, !rebuilding, !needsRebuild, !isInteracting,
+            pendingNavigation == nil, text.bounds.height > 0
+        else { return false }
+        let maximum = max(0, text.contentSize.height + text.contentInset.bottom - text.bounds.height)
+        let start = text.contentOffset.y
+        let lineHeight = ReadingTypography.bodyMetrics(settings).lineAdvance
+        let step = max(lineHeight, text.bounds.height - text.contentInset.bottom - lineHeight)
+        let target =
+            if showsScrollCover(in: text) && forward {
+                min(maximum, scrollCoverHeight)
+            } else {
+                min(maximum, max(0, start + (forward ? step : -step)))
+            }
+        guard abs(target - start) > 0.5 else {
+            requestMore(forward ? .forward : .backward)
+            return false
+        }
+        statisticsInteraction()
+        readingBegan?()
+        text.setContentOffset(CGPoint(x: text.contentOffset.x, y: target), animated: false)
+        updateScrollCoverAccessibility(in: text)
+        reportScroll(settled: true)
+        return true
     }
 
     func automaticLayoutAvailable() -> Bool {

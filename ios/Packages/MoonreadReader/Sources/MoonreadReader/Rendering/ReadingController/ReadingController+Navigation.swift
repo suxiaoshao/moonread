@@ -437,6 +437,7 @@ extension ReadingController {
             }
             if hasCover && isCoverVisible { text.setContentOffset(.zero, animated: false) }
             scrollText = text
+            updateScrollCoverAccessibility(in: text)
             text.onLayout = { [weak self] in self?.updateBottomFade() }
             text.delegate = self
             configureAccessibility(text)

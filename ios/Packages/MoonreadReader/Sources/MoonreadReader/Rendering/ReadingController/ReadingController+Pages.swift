@@ -130,10 +130,19 @@ extension ReadingController {
             let height = readingSurface.bounds.height
             if text.textContainerInset != textInsets { text.textContainerInset = textInsets }
             scrollCover?.view.frame = CGRect(x: 0, y: 0, width: text.bounds.width, height: height)
+            updateScrollCoverAccessibility(in: text)
         } else {
             removeScrollCover()
             if text.textContainerInset != textInsets { text.textContainerInset = textInsets }
         }
+    }
+
+    func updateScrollCoverAccessibility(in text: UITextView) {
+        scrollCover?.view.accessibilityElementsHidden = !showsScrollCover(in: text)
+    }
+
+    func showsScrollCover(in text: UITextView) -> Bool {
+        hasCover && text.contentOffset.y < scrollCoverHeight / 2
     }
 
     func removeScrollCover() {
