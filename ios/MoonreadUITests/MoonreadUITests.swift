@@ -323,7 +323,7 @@ import XCTest
         }
     }
 
-    func testInlineNumberInput() {
+    func testReadingNumberDialog() {
         launchPageTurnReader(effect: "Slide", restored: true)
         let right = app.coordinate(withNormalizedOffset: .init(dx: 0.84, dy: 0.52))
         if app.buttons["coverBookDetails"].waitForExistence(timeout: 1) { right.tap() }
@@ -335,55 +335,35 @@ import XCTest
         ready(app.buttons["readingSettings"]).tap()
         ready(app.buttons["moreReadingSettings"]).tap()
         ready(app.segmentedControls["readerThemeTabs"].buttons["排版"]).tap()
-        let bottom = app.textFields["pageBottom-input"]
+        let bottom = app.buttons["pageBottom-input"]
         let preview = app.buttons["toggleReadingPreview"]
         let pane = element("readingPreviewText")
-        let keyboard = app.keyboards.firstMatch
-        let tabs = app.segmentedControls["readerThemeTabs"]
-        let cancel = app.buttons["cancelNumber"]
-        let done = app.buttons["finishNumber"]
-        func beginEditing(at position: CGFloat? = nil) {
-            if let position {
-                app.coordinate(withNormalizedOffset: .zero)
-                    .withOffset(.init(dx: app.frame.width * position, dy: bottom.frame.midY)).tap()
-            } else {
-                bottom.tap()
-            }
-            waitUntil { keyboard.exists && cancel.exists && done.exists && !preview.exists && !pane.exists }
-            XCTAssertGreaterThan(bottom.frame.minY, tabs.frame.maxY)
-            XCTAssertLessThan(bottom.frame.maxY, min(keyboard.frame.minY, done.frame.minY))
-            XCTAssertTrue(cancel.isHittable)
+        let alert = app.alerts.firstMatch
+        let field = alert.textFields.firstMatch
+        let done = alert.buttons["完成"]
+        func beginEditing(at position: CGFloat, expected: String) {
+            bottom.coordinate(withNormalizedOffset: .init(dx: position, dy: 0.5)).tap()
+            XCTAssertTrue(ready(field).isHittable)
+            XCTAssertEqual(field.value as? String, expected)
         }
 
         revealReadingSetting(bottom)
-        let saved = element("pageBottom").value as? String
+        let saved = element("pageBottom").value as? String ?? ""
+        let originalY = bottom.frame.midY
         snapshot("before", screen: true)
-        beginEditing(at: 0.14)
+        beginEditing(at: 0.12, expected: saved)
         snapshot("selected", screen: true)
-        XCTAssertEqual(bottom.value as? String, saved)
-        bottom.typeText("28")
-        XCTAssertEqual(bottom.value as? String, "28")
-        cancel.tap()
-        ready(preview)
+        field.typeText("23")
+        waitUntil { field.value as? String == "23" && !done.isEnabled }
+        alert.buttons["取消"].tap()
+        waitUntil { !alert.exists && preview.isHittable }
         XCTAssertEqual(element("pageBottom").value as? String, saved)
-        beginEditing(at: 0.41)
-        bottom.typeText("23")
-        XCTAssertFalse(done.isEnabled)
-        if keyboard.frame.minY < app.frame.maxY {
-            let start = app.coordinate(withNormalizedOffset: .init(dx: 0.25, dy: 0.35))
-            start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .init(dx: 0.25, dy: 0.29)))
-        } else {
-            // A hardware keyboard leaves only its accessory buttons on screen.
-            cancel.tap()
-        }
-        ready(preview)
-        XCTAssertEqual(element("pageBottom").value as? String, saved)
-        beginEditing()
-        bottom.typeText("24")
+        XCTAssertEqual(bottom.frame.midY, originalY, accuracy: 1)
+        beginEditing(at: 0.56, expected: saved)
+        field.typeText("24")
         snapshot("typed", screen: true)
-        XCTAssertEqual(bottom.value as? String, "24")
         done.tap()
-        ready(preview)
+        waitUntil { !alert.exists && preview.isHittable }
         XCTAssertEqual(element("pageBottom").value as? String, "24")
         snapshot("after", screen: true)
         ready(app.buttons["pageBottom-Increment"]).tap()
@@ -398,12 +378,13 @@ import XCTest
             lower.press(forDuration: 0.05, thenDragTo: upper)
         }
         snapshot("half", screen: true)
-        beginEditing()
-        XCTAssertEqual(bottom.value as? String, "26")
-        bottom.typeText("0")
+        let halfY = bottom.frame.midY
+        beginEditing(at: 0.96, expected: "26")
+        field.typeText("0")
         snapshot("halfTyped", screen: true)
         done.tap()
-        waitUntil { pane.exists && abs(pane.frame.minY - paneTop) <= 1 }
+        waitUntil { !alert.exists && pane.exists && abs(pane.frame.minY - paneTop) <= 1 }
+        XCTAssertEqual(bottom.frame.midY, halfY, accuracy: 1)
         XCTAssertEqual(element("pageBottom").value as? String, "0")
         XCTAssertLessThan(bottom.frame.maxY, pane.frame.minY - 36)
         XCTAssertTrue(bottom.isHittable)

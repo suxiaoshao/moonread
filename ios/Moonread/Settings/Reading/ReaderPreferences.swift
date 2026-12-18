@@ -5,7 +5,7 @@ import MoonreadReader
 import SwiftUI
 
 struct ReaderSettingsView: View {
-    @FocusState private var focusedNumber: String?
+    @State private var numberEdit: ReadingNumberEdit?
     @State private var pageDefaults = ReadingPageMargins.unobstructed
     @Environment(\.launchEnvironment) private var launchEnvironment
     @Binding var settings: ReaderSettings
@@ -96,7 +96,7 @@ struct ReaderSettingsView: View {
             // inset from the space reserved for the collapsed controls.
             let minimumInset = ReadingSettingsEditing.collapsedPreviewHeight
             let previewInset =
-                previewCollapsed || focusedNumber != nil ? minimumInset : max(minimumInset, previewHeight - geometry.safeAreaInsets.bottom)
+                previewCollapsed ? minimumInset : max(minimumInset, previewHeight - geometry.safeAreaInsets.bottom)
             let floatingPreview = compact && !wide && !fullScreenPreview
             let bottomContentInset =
                 if floatingPreview {
@@ -112,7 +112,7 @@ struct ReaderSettingsView: View {
                     isRestartingEncoding: isRestartingEncoding, changeEncoding: changeEncoding,
                     pageDefaults: pageDefaults,
                     bottomContentInset: bottomContentInset,
-                    focusedNumber: $focusedNumber,
+                    numberEdit: $numberEdit,
                     editPalette: { value in
                         if compact && !wide && previewPresented { previewDetent = .large }
                         editor.beginPalette(value, presenter: previewVisible ? .preview : .settings)
@@ -194,13 +194,12 @@ struct ReaderSettingsView: View {
             }
             .sheet(
                 isPresented: Binding(
-                    // Keep the detent while the keyboard temporarily occupies the preview's space.
                     get: {
                         editor.previewPalettePresented
-                            || (compact && !wide && previewPresented && !navigation.isSuspended && focusedNumber == nil)
+                            || (compact && !wide && previewPresented && !navigation.isSuspended)
                     },
                     set: {
-                        guard !editor.previewPalettePresented, focusedNumber == nil else { return }
+                        guard !editor.previewPalettePresented else { return }
                         if compact && !wide && !navigation.isSuspended { previewPresented = $0 }
                     }),
                 onDismiss: {
@@ -260,6 +259,7 @@ struct ReaderSettingsView: View {
                 } action: { height in
                     if previewHeight != height { previewHeight = height }
                 }
+                .ignoresSafeArea(.keyboard, edges: .bottom)
                 .presentationSizing(.page)
                 .presentationDetents([collapsedDetent, .medium, .large], selection: $editing.previewDetent)
                 .presentationDragIndicator(.visible)
@@ -272,6 +272,7 @@ struct ReaderSettingsView: View {
                 .readerToolPresentation()
                 .interactiveDismissDisabled()
                 .onAppear { previewVisible = true }
+                .background { ReadingNumberAlert(edit: $numberEdit) }
                 .sheet(
                     item: editor.paletteBinding(.preview),
                     onDismiss: {
@@ -282,8 +283,13 @@ struct ReaderSettingsView: View {
                     paletteEditor(value)
                 }
             }
+            // The preview sheet owns presentation while it is visible, even at its smallest detent.
+            .background { if !previewVisible { ReadingNumberAlert(edit: $numberEdit) } }
             .onChange(of: themes.snapshot.preferences.readerMode) { _, _ in editedAppearance = nil }
         }
+        // Only the modal number field needs to follow the keyboard. Keep the
+        // list viewport and the preview's measured clearance unchanged.
+        .ignoresSafeArea(.keyboard, edges: tab == .typography ? .bottom : [])
     }
     private var readingPreview: some View {
         ReadingPreviewPane(

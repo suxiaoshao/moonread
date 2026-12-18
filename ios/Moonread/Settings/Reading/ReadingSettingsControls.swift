@@ -2,6 +2,7 @@ import MoonreadCoreBindings
 import MoonreadDesign
 import MoonreadReader
 import SwiftUI
+import UIKit
 
 /// Settings retain their own scroll and focus state while the preview covers them.
 struct ReadingSettingsControls: View {
@@ -13,9 +14,7 @@ struct ReadingSettingsControls: View {
     let changeEncoding: ((String?) -> Void)?
     let pageDefaults: ReadingPageMargins
     var bottomContentInset: CGFloat = 0
-    var focusedNumber: FocusState<String?>.Binding
-    @State private var editedNumber: String?
-    @State private var drafts: [String: ReadingNumberDraft] = [:]
+    @Binding var numberEdit: ReadingNumberEdit?
     let editPalette: (PaletteDraft) -> Void
     @Environment(ThemeStore.self) private var themes
     @Environment(\.theme) private var theme
@@ -30,22 +29,7 @@ struct ReadingSettingsControls: View {
                 .accessibilityIdentifier("readerThemeTabs")
             switch tab {
             case .colors: colors
-            case .typography:
-                ScrollViewReader { proxy in
-                    typography
-                        .onChange(of: focusedNumber.wrappedValue) { _, id in
-                            if let id { editedNumber = id }
-                        }
-                        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
-                            if let id = focusedNumber.wrappedValue { proxy.scrollTo(id, anchor: .center) }
-                        }
-                        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
-                            defer { editedNumber = nil }
-                            if let editedNumber, bottomContentInset > ReadingSettingsEditing.collapsedPreviewHeight {
-                                proxy.scrollTo(editedNumber, anchor: .top)
-                            }
-                        }
-                }
+            case .typography: typography
             case .controls: ReaderControlsForm(settings: $settings, bottomContentInset: bottomContentInset)
             }
         }
@@ -175,14 +159,8 @@ struct ReadingSettingsControls: View {
             }
         }
         .contentMargins(.top, LayoutTokens.compact, for: .scrollContent)
-        .contentMargins(.bottom, focusedNumber.wrappedValue == nil ? bottomContentInset : LayoutTokens.section, for: .scrollContent)
+        .contentMargins(.bottom, bottomContentInset, for: .scrollContent)
         .themedPage().accessibilityIdentifier("readerTypographyControls")
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let id = focusedNumber.wrappedValue {
-                numberActions(id)
-            }
-        }
-        .scrollDismissesKeyboard(.immediately)
     }
     private func resetHeader(
         _ title: LocalizedStringKey, label: LocalizedStringKey, id: String, edited: Bool, reset: @escaping () -> Void
@@ -216,35 +194,9 @@ struct ReadingSettingsControls: View {
             }
         }
     }
-    private func numberActions(_ id: String) -> some View {
-        let cancel = Button("取消", systemImage: "xmark", role: .cancel) {
-            drafts[id] = nil
-            focusedNumber.wrappedValue = nil
-        }.accessibilityIdentifier("cancelNumber")
-        let done = Button("完成", systemImage: "checkmark") { focusedNumber.wrappedValue = nil }
-            .foregroundStyle(Color(uiColor: theme.onAccent))
-            .disabled(drafts[id].map { $0.value == nil } ?? false)
-            .accessibilityIdentifier("finishNumber")
-        return HStack {
-            if #available(iOS 26.0, *) {
-                cancel.buttonStyle(.glass)
-                Spacer()
-                done.buttonStyle(.glassProminent)
-            } else {
-                cancel.buttonStyle(.bordered)
-                Spacer()
-                done.buttonStyle(.borderedProminent)
-            }
-        }
-        .labelStyle(.iconOnly)
-        .buttonBorderShape(.circle)
-        .controlSize(.large)
-        .tint(Color(uiColor: theme.accent))
-        .padding(.horizontal, LayoutTokens.page)
-        .padding(.vertical, LayoutTokens.content)
-    }
     private func pageMargin(
-        _ title: LocalizedStringKey, _ key: WritableKeyPath<PageMarginOverrides, Double?>, _ resolved: KeyPath<ReadingPageMargins, Double>,
+        _ title: LocalizedStringResource, _ key: WritableKeyPath<PageMarginOverrides, Double?>,
+        _ resolved: KeyPath<ReadingPageMargins, Double>,
         maximum: Double = 48, id: String
     )
         -> some View
@@ -254,97 +206,82 @@ struct ReadingSettingsControls: View {
         return numberRow(title, value: value, range: 0...maximum, step: 2, id: id)
     }
     private func numberRow(
-        _ title: LocalizedStringKey, value: Binding<Double>, range: ClosedRange<Double>, step: Double, id: String
+        _ title: LocalizedStringResource, value: Binding<Double>, range: ClosedRange<Double>, step: Double, id: String
     )
         -> some View
     {
-        ReadingNumberRow(title: title, value: value, range: range, step: step, id: id, focus: focusedNumber, draft: $drafts[id])
-            .id(id)
-    }
-}
-
-private struct ReadingNumberDraft {
-    let text: String
-    let value: Double?
-}
-
-private struct ReadingNumberRow: View {
-    let title: LocalizedStringKey
-    @Binding var value: Double
-    let range: ClosedRange<Double>
-    let step: Double
-    let id: String
-
-    @Environment(\.theme) private var theme
-    var focus: FocusState<String?>.Binding
-    private var focused: Bool { focus.wrappedValue == id }
-    @Binding var draft: ReadingNumberDraft?
-    @State private var selection: TextSelection?
-
-    private func parse(_ draft: String) -> Double? {
-        guard let number = Int(draft), range.contains(Double(number)) else { return nil }
-        let proposed = Double(number)
-        return (proposed - range.lowerBound).truncatingRemainder(dividingBy: step) == 0 ? proposed : nil
-    }
-
-    private var stepperValue: Binding<Double> {
-        Binding(
-            get: { draft?.value ?? value },
-            set: { next in
-                draft = nil
-                focus.wrappedValue = nil
-                value = next
-            })
-    }
-
-    var body: some View {
-        let current = value.formatted(.number.grouping(.never).precision(.fractionLength(0)))
-        let text = Binding(get: { draft?.text ?? current }, set: { draft = ReadingNumberDraft(text: $0, value: parse($0)) })
-        HStack(spacing: 0) {
+        HStack(spacing: LayoutTokens.compact) {
             Button {
-                focus.wrappedValue = focused ? nil : id
+                numberEdit = ReadingNumberEdit(title: title, value: value, range: range, step: step)
             } label: {
-                Text(title)
-                    .frame(maxWidth: .infinity, minHeight: LayoutTokens.hit, alignment: .leading)
-                    .contentShape(.rect)
+                HStack {
+                    Text(title)
+                    Spacer(minLength: LayoutTokens.compact)
+                    Text(value.wrappedValue, format: .number.grouping(.never).precision(.fractionLength(0)))
+                        .foregroundStyle(Color(uiColor: theme.accent))
+                }
+                .frame(maxWidth: .infinity, minHeight: LayoutTokens.hit)
+                .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityHidden(true)
-            TextField(title, text: text, selection: $selection)
-                .textFieldStyle(.plain)
-                .multilineTextAlignment(.trailing)
-                .foregroundStyle(Color(uiColor: focused ? theme.ink : theme.accent))
-                .keyboardType(.numberPad)
-                .accessibilityLabel(Text(title))
-                .focused(focus, equals: id)
-                .onSubmit { focus.wrappedValue = nil }
-                .onChange(of: focused) { _, active in
-                    if active {
-                        selection = TextSelection(range: current.startIndex..<current.endIndex)
-                    } else {
-                        if let parsed = draft?.value, parsed != value { value = parsed }
-                        draft = nil
-                        selection = nil
-                    }
-                }
-                .frame(width: 46, height: 34)
-                .padding(.horizontal, 6)
-                .background {
-                    if focused {
-                        RoundedRectangle(cornerRadius: 11)
-                            .fill(Color(uiColor: theme.input))
-                            .stroke(Color(uiColor: theme.focus), lineWidth: 1)
-                    }
-                }
-                .accessibilityIdentifier(id + "-input")
-            Stepper(title, value: stepperValue, in: range, step: step, format: .number.precision(.fractionLength(0)))
+            .accessibilityIdentifier(id + "-input")
+            Stepper(value: value, in: range, step: step, format: .number.precision(.fractionLength(0))) { Text(title) }
                 .labelsHidden()
                 .fixedSize()
-                .disabled(focused && draft != nil && draft?.value == nil)
                 .accessibilityIdentifier(id)
-                .padding(.leading, LayoutTokens.content)
         }
         .listRowInsets(EdgeInsets(top: 4, leading: LayoutTokens.content, bottom: 4, trailing: LayoutTokens.content))
+    }
+}
+
+struct ReadingNumberEdit {
+    let title: LocalizedStringResource
+    let value: Binding<Double>
+    let range: ClosedRange<Double>
+    let step: Double
+
+    func proposed(_ text: String?) -> Double? {
+        guard let text, let number = Int(text) else { return nil }
+        let candidate = Double(number)
+        guard range.contains(candidate), (candidate - range.lowerBound).truncatingRemainder(dividingBy: step) == 0 else { return nil }
+        return candidate
+    }
+}
+
+// UIAlertController lets us select the initial value and validate each keystroke
+// on the alert's own field, without observing the keyboard or scrolling the form.
+struct ReadingNumberAlert: UIViewControllerRepresentable {
+    @Binding var edit: ReadingNumberEdit?
+    @Environment(\.theme) private var theme
+
+    func makeUIViewController(context: Context) -> UIViewController {
+        let controller = UIViewController()
+        controller.view.isUserInteractionEnabled = false
+        return controller
+    }
+
+    func updateUIViewController(_ controller: UIViewController, context: Context) {
+        guard let item = edit, controller.view.window != nil, controller.presentedViewController == nil else { return }
+        let alert = UIAlertController(title: String(localized: item.title), message: nil, preferredStyle: .alert)
+        alert.view.tintColor = theme.accent
+        alert.addTextField { field in
+            field.keyboardType = .numberPad
+            field.text = String(Int(item.value.wrappedValue))
+            field.accessibilityLabel = alert.title
+        }
+        guard let field = alert.textFields?.first else { return }
+        let done = UIAlertAction(title: String(localized: "完成"), style: .default) { [weak field] _ in
+            edit = nil
+            if let value = item.proposed(field?.text), value != item.value.wrappedValue { item.value.wrappedValue = value }
+        }
+        field.addAction(
+            UIAction { [weak field, weak done] _ in
+                done?.isEnabled = item.proposed(field?.text) != nil
+            }, for: .editingChanged)
+        alert.addAction(UIAlertAction(title: String(localized: "取消"), style: .cancel) { _ in edit = nil })
+        alert.addAction(done)
+        alert.preferredAction = done
+        controller.present(alert, animated: true) { field.selectAll(nil) }
     }
 }
 
