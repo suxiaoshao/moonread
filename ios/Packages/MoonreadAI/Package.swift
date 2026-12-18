@@ -15,8 +15,8 @@ let package = Package(
         .package(path: "../MoonreadCoreBindings"),
         .package(url: "https://github.com/groue/GRDB.swift", exact: "7.12.1"),
         .package(url: "https://github.com/suxiaoshao/swift-ai-sdk", revision: "91a91744dfb6067815b09b2abba83948dedf351d"),
-        .package(url: "https://github.com/Lakr233/Litext", revision: "a3fc77c1d124d973eca12050fc7d64ae0a92687c"),
-        .package(url: "https://github.com/Lakr233/MarkdownView", exact: "4.9.1"),
+        .package(url: "https://github.com/Lakr233/Litext", revision: "5297803c10a3daf567beed0ec54c663485176367"),
+        .package(url: "https://github.com/Lakr233/MarkdownView", exact: "4.9.4"),
     ],
     targets: [
         .target(
