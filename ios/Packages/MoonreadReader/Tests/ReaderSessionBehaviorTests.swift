@@ -199,13 +199,14 @@ final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
                 lineY: 500, textInset: 16, target: .zero, visible: .zero, keepVisible: false), 500)
         let chunks = readingChunks()
         let window = ReadingWindow.preview(chunks: Array(chunks.prefix(3)))
-        let pages = syntheticPages(window)
+        let leafSize = CGSize(width: 320, height: 600)
+        let pages = syntheticPages(window, size: leafSize)
         let savedPage = pages[1]
         let pageRestore = ReadingViewport(
             offset: savedPage.start, lineY: 0, size: .zero, settings: settings, typeSize: .large,
             pages: pages
         )
-        let again = syntheticPages(window, preserving: pageRestore.pages, keeping: pageRestore.offset)
+        let again = syntheticPages(window, size: leafSize, preserving: pageRestore.pages, keeping: pageRestore.offset)
         XCTAssertEqual(
             ReadingNavigation().pageIndex(in: again, anchor: pageRestore.offset), 1,
             "temporary distant navigation must restore the source page")
@@ -214,7 +215,6 @@ final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
         // Synthetic spans exercise the native adapter without a window or UI flow.
         let controller = ReadingController()
         controller.loadViewIfNeeded()
-        let leafSize = CGSize(width: 320, height: 600)
         controller.contentGeometry = ReadingContentGeometry(size: size)
         controller.readingSurface.bounds.size = size
         controller.renderedSize = size
@@ -283,9 +283,75 @@ final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
         XCTAssertTrue(moves.isEmpty)
     }
 
+    @MainActor func testUnobstructedPageHasNoArtificialMinimumAndToolsKeepTheViewport() throws {
+        final class TestWindow: UIWindow {
+            var simulated = UIEdgeInsets.zero
+            override var safeAreaInsets: UIEdgeInsets { simulated }
+        }
+        let host = TestWindow(frame: CGRect(x: 0, y: 0, width: 375, height: 667))
+        host.traitOverrides.userInterfaceIdiom = .phone
+        host.traitOverrides.horizontalSizeClass = .compact
+        let reader = ReadingController()
+        host.addSubview(reader.view)
+        reader.view.frame = host.bounds
+        let source = ReadingWindow.preview(chunks: readingChunks())
+        var settings = defaultReaderSettings()
+        settings.mode = .pages
+        settings.showReadingInfo = false
+        func layout(tools: Bool = false) {
+            reader.configure(
+                window: source, settings: settings, anchor: 0, dark: false, typeSize: .large, compactHeaderHeight: 22,
+                controlsVisible: tools, toggleControls: {}, readingBegan: {}, changed: { _, _ in XCTFail("Layout changed saved progress") })
+            reader.viewDidLayoutSubviews()
+        }
+        layout()
+        XCTAssertEqual(reader.readingSurface.frame, host.bounds)
+        XCTAssertEqual(reader.textInsets.top, 12)
+        XCTAssertEqual(reader.textInsets.bottom, 12)
+        settings.portraitMargins = PageMarginOverrides(withInfo: 0, withoutInfo: 0, bottom: 0)
+        settings.largeMargins = settings.portraitMargins
+        layout()
+        XCTAssertEqual(reader.textInsets.top, 0)
+        XCTAssertEqual(reader.textInsets.bottom, 0)
+        let starts = reader.pages.map(\.start)
+        host.simulated.top = 20
+        host.simulated.bottom = 34
+        layout(tools: true)
+        XCTAssertEqual(reader.readingSurface.frame, host.bounds)
+        XCTAssertEqual(reader.pages.map(\.start), starts)
+        host.simulated.bottom = 0
+        layout()
+        XCTAssertEqual(reader.readingSurface.frame, host.bounds)
+        host.simulated.top = 0
+        settings.showReadingInfo = true
+        layout()
+        XCTAssertEqual(reader.readingSurface.frame.minY, 22)
+        XCTAssertEqual(reader.textInsets.top, 0)
+        host.frame.size = CGSize(width: 390, height: 844)
+        reader.view.frame = host.bounds
+        host.simulated = UIEdgeInsets(top: 47, left: 0, bottom: 34, right: 0)
+        layout()
+        XCTAssertEqual(reader.readingSurface.frame.minY, 69)
+        XCTAssertEqual(reader.readingSurface.frame.maxY, 844)
+        settings.showReadingInfo = false
+        layout()
+        XCTAssertEqual(reader.readingSurface.frame, host.bounds)
+        XCTAssertEqual(reader.textInsets.top, 0)
+        XCTAssertEqual(reader.textInsets.bottom, 0)
+        settings = reader.pageDefaults.resetting(settings)
+        layout()
+        XCTAssertEqual(reader.textInsets.top, 48)
+        XCTAssertEqual(reader.textInsets.bottom, 20)
+        host.simulated.top = 72
+        layout(tools: true)
+        XCTAssertEqual(reader.textInsets.top, 48)
+        XCTAssertEqual(reader.readingSurface.frame, host.bounds)
+    }
+
     @MainActor func testCustomMarginsKeepReadingAnchorAcrossNarrowAndWideWindows() throws {
         let controller = ReadingController()
         let host = UIWindow(frame: CGRect(x: 0, y: 0, width: 386, height: 570))
+        host.traitOverrides.userInterfaceIdiom = .pad
         host.addSubview(controller.view)
         controller.view.frame = host.bounds
         let chunks = readingChunks()
@@ -294,8 +360,9 @@ final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
         settings.mode = .pages
         settings.showReadingInfo = false
         settings.fontSize = 28
-        settings.pageTopWithoutInfo = 26
-        settings.pageBottom = 18
+        settings.largeMargins = PageMarginOverrides(withInfo: nil, withoutInfo: 26, bottom: 18)
+        settings.portraitMargins = PageMarginOverrides(withInfo: nil, withoutInfo: 0, bottom: 0)
+        settings.landscapeMargins = PageMarginOverrides(withInfo: nil, withoutInfo: 96, bottom: 48)
         var moves: [UInt64] = []
         controller.configure(
             window: .preview(chunks: chunks), settings: settings, anchor: offset, dark: false, typeSize: .large,
@@ -308,6 +375,8 @@ final class ReaderSessionReaderIntegrationTests: ReaderRenderingFixture {
             controller.contentGeometry = ReadingContentGeometry(size: host.bounds.size)
             controller.viewDidLayoutSubviews()
             XCTAssertEqual(controller.currentLeaves.count, count)
+            XCTAssertEqual(controller.textInsets.top, 26)
+            XCTAssertEqual(controller.textInsets.bottom, 18)
             let leaf = try XCTUnwrap(controller.anchorLeaf)
             XCTAssertTrue((leaf.page.start..<leaf.page.end).contains(offset))
             let view = try XCTUnwrap(leaf.view as? UITextView)

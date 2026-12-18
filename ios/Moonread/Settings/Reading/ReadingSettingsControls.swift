@@ -11,7 +11,9 @@ struct ReadingSettingsControls: View {
     let encoding: String?
     let isRestartingEncoding: Bool
     let changeEncoding: ((String?) -> Void)?
+    let pageDefaults: ReadingPageMargins
     var bottomContentInset: CGFloat = 0
+    @Binding var numberEdit: ReadingNumberEdit?
     let editPalette: (PaletteDraft) -> Void
     @Environment(ThemeStore.self) private var themes
     @Environment(\.theme) private var theme
@@ -77,14 +79,15 @@ struct ReadingSettingsControls: View {
         }
     }
     private var typography: some View {
-        Form {
+        let defaults = defaultReaderSettings()
+        return Form {
             if let encoding, let changeEncoding {
                 Section("本书") {
                     ReaderEncodingMenu(title: "文字编码", value: encoding, isRestarting: isRestartingEncoding, select: changeEncoding)
                         .accessibilityIdentifier("bookTextEncoding")
                 }.listRowBackground(Color(uiColor: theme.surface))
             }
-            Section("文字") {
+            Section("基本设置") {
                 NavigationLink {
                     ReaderFontPicker()
                 } label: {
@@ -92,38 +95,65 @@ struct ReadingSettingsControls: View {
                         Text(verbatim: fontName).foregroundStyle(Color(uiColor: theme.secondary))
                     }
                 }.accessibilityIdentifier("readingFont")
-                numberRow(
-                    "字号", value: binding(\.fontSize), range: typographyControls.fontSize.range, step: typographyControls.fontSize.step,
-                    id: "fontSize")
-                numberRow(
-                    "行距", value: binding(\.lineSpacing), range: typographyControls.lineSpacing.range,
-                    step: typographyControls.lineSpacing.step, id: "lineSpacing")
-            }.listRowBackground(Color(uiColor: theme.surface))
-            Section("段落") {
                 Picker("首行缩进", selection: binding(\.indent)) {
                     Text("按原文").tag(ReadingIndent.original)
                     Text("智能两字").tag(ReadingIndent.smart)
                 }.accessibilityIdentifier("readingIndent")
-                numberRow(
-                    "段间距", value: binding(\.paragraphSpacing), range: typographyControls.paragraphSpacing.range,
-                    step: typographyControls.paragraphSpacing.step, id: "paragraphSpacing")
-            }.listRowBackground(Color(uiColor: theme.surface))
-            Section("页面") {
-                numberRow("左右边距", value: binding(\.horizontalMargin), range: 12...48, step: 2, id: "horizontalMargin")
-                numberRow("最大行宽", value: binding(\.maximumLineWidth), range: 320...1200, step: 40, id: "maximumLineWidth")
                 Toggle(isOn: binding(\.showReadingInfo)) {
                     Text("显示顶部阅读信息")
                     Text("章节、阅读进度、时间和电量")
                 }
                 .accessibilityIdentifier("showReadingInfo")
             }.listRowBackground(Color(uiColor: theme.surface))
+            Section {
+                numberRow(
+                    "字号", value: binding(\.fontSize), range: typographyControls.fontSize.range, step: typographyControls.fontSize.step,
+                    id: "fontSize")
+                numberRow(
+                    "行距", value: binding(\.lineSpacing), range: typographyControls.lineSpacing.range,
+                    step: typographyControls.lineSpacing.step, id: "lineSpacing")
+                numberRow(
+                    "段间距", value: binding(\.paragraphSpacing), range: typographyControls.paragraphSpacing.range,
+                    step: typographyControls.paragraphSpacing.step, id: "paragraphSpacing")
+            } header: {
+                resetHeader(
+                    "字号与间距", label: "恢复字号与间距默认值", id: "resetTypography",
+                    edited: settings.fontSize != defaults.fontSize || settings.lineSpacing != defaults.lineSpacing
+                        || settings.paragraphSpacing != defaults.paragraphSpacing
+                ) {
+                    var next = settings
+                    next.fontSize = defaults.fontSize
+                    next.lineSpacing = defaults.lineSpacing
+                    next.paragraphSpacing = defaults.paragraphSpacing
+                    settings = next
+                }
+            }.listRowBackground(Color(uiColor: theme.surface))
+            Section {
+                numberRow("左右边距", value: binding(\.horizontalMargin), range: 12...48, step: 2, id: "horizontalMargin")
+                numberRow("最大行宽", value: binding(\.maximumLineWidth), range: 320...1200, step: 40, id: "maximumLineWidth")
+            } header: {
+                resetHeader(
+                    "页面宽度", label: "恢复页面宽度默认值", id: "resetPageWidth",
+                    edited: settings.horizontalMargin != defaults.horizontalMargin || settings.maximumLineWidth != defaults.maximumLineWidth
+                ) {
+                    var next = settings
+                    next.horizontalMargin = defaults.horizontalMargin
+                    next.maximumLineWidth = defaults.maximumLineWidth
+                    settings = next
+                }
+            }.listRowBackground(Color(uiColor: theme.surface))
             if settings.mode == .pages {
-                Section("分页边距") {
-                    pageMargin("上边距（有顶部信息）", \.pageTopWithInfo, id: "pageTopWithInfo")
+                Section {
+                    pageMargin("上边距（有顶部信息）", \.withInfo, \.withInfo, id: "pageTopWithInfo")
                         .disabled(!settings.showReadingInfo)
-                    pageMargin("上边距（无顶部信息）", \.pageTopWithoutInfo, id: "pageTopWithoutInfo")
+                    pageMargin("上边距（无顶部信息）", \.withoutInfo, \.withoutInfo, maximum: 96, id: "pageTopWithoutInfo")
                         .disabled(settings.showReadingInfo)
-                    pageMargin("下边距", \.pageBottom, id: "pageBottom")
+                    pageMargin("下边距", \.bottom, \.bottom, id: "pageBottom")
+                } header: {
+                    resetHeader(
+                        "上下边距（左右分页）", label: "恢复当前分页边距默认值", id: "resetPageMargins",
+                        edited: pageDefaults.resolving(settings) != pageDefaults
+                    ) { settings = pageDefaults.resetting(settings) }
                 }.listRowBackground(Color(uiColor: theme.surface))
             }
         }
@@ -131,24 +161,120 @@ struct ReadingSettingsControls: View {
         .contentMargins(.bottom, bottomContentInset, for: .scrollContent)
         .themedPage().accessibilityIdentifier("readerTypographyControls")
     }
-    private func pageMargin(_ title: LocalizedStringKey, _ key: WritableKeyPath<ReaderSettings, Double>, id: String) -> some View {
-        numberRow(title, value: binding(key), range: 0...48, step: 2, id: id, points: true)
+    private func resetHeader(
+        _ title: LocalizedStringKey, label: LocalizedStringKey, id: String, edited: Bool, reset: @escaping () -> Void
+    ) -> some View {
+        let labelView = Label("恢复默认", systemImage: "arrow.counterclockwise")
+            .labelStyle(.titleAndIcon)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(Color(uiColor: theme.accent))
+            .textCase(nil)
+        // Let the label size the header. Only the button needs the larger hit area.
+        let action = labelView.hidden().accessibilityHidden(true).overlay {
+            if edited {
+                Button(action: reset) {
+                    labelView.frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit).contentShape(.rect)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text(label))
+                .accessibilityIdentifier(id)
+            }
+        }
+        // Keep the same section geometry when the action appears or disappears.
+        return ViewThatFits(in: .horizontal) {
+            HStack {
+                Text(title).fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: LayoutTokens.compact)
+                action.fixedSize(horizontal: true, vertical: false)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title)
+                action.frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
     }
-    private func numberRow(
-        _ title: LocalizedStringKey, value: Binding<Double>, range: ClosedRange<Double>, step: Double, id: String, points: Bool = false
+    private func pageMargin(
+        _ title: LocalizedStringResource, _ key: WritableKeyPath<PageMarginOverrides, Double?>,
+        _ resolved: KeyPath<ReadingPageMargins, Double>,
+        maximum: Double = 48, id: String
     )
         -> some View
     {
-        Stepper(value: value, in: range, step: step) {
-            HStack {
-                Text(title)
-                Spacer()
-                let number = value.wrappedValue.formatted(.number.precision(.fractionLength(0)))
-                Text(verbatim: points ? "\(number) pt" : number)
+        let value = Binding(
+            get: { pageDefaults.resolving(settings)[keyPath: resolved] }, set: { settings = pageDefaults.editing(settings, key, to: $0) })
+        return numberRow(title, value: value, range: 0...maximum, step: 2, id: id)
+    }
+    private func numberRow(
+        _ title: LocalizedStringResource, value: Binding<Double>, range: ClosedRange<Double>, step: Double, id: String
+    )
+        -> some View
+    {
+        HStack(spacing: LayoutTokens.compact) {
+            Button {
+                numberEdit = ReadingNumberEdit(title: title, value: value, range: range, step: step)
+            } label: {
+                HStack {
+                    Text(title)
+                    Spacer(minLength: LayoutTokens.compact)
+                    Text(value.wrappedValue, format: .number.grouping(.never).precision(.fractionLength(0)))
+                        .foregroundStyle(Color(uiColor: theme.accent))
+                }
+                .frame(maxWidth: .infinity, minHeight: LayoutTokens.hit)
+                .contentShape(.rect)
             }
-        }.accessibilityIdentifier(id)
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(id + "-input")
+            Stepper(value: value, in: range, step: step, format: .number.precision(.fractionLength(0))) { Text(title) }
+                .labelsHidden()
+                .fixedSize()
+                .accessibilityIdentifier(id)
+        }
+        .listRowInsets(EdgeInsets(top: 4, leading: LayoutTokens.content, bottom: 4, trailing: LayoutTokens.content))
+    }
+}
+
+@Observable final class ReadingNumberEdit {
+    let title: LocalizedStringResource
+    private let value: Binding<Double>
+    private let range: ClosedRange<Double>
+    private let step: Double
+    var text: String
+
+    init(title: LocalizedStringResource, value: Binding<Double>, range: ClosedRange<Double>, step: Double) {
+        self.title = title
+        self.value = value
+        self.range = range
+        self.step = step
+        text = String(Int(value.wrappedValue))
     }
 
+    var proposed: Double? {
+        guard let number = Int(text) else { return nil }
+        let candidate = Double(number)
+        guard range.contains(candidate), (candidate - range.lowerBound).truncatingRemainder(dividingBy: step) == 0 else { return nil }
+        return candidate
+    }
+
+    func confirm() {
+        if let proposed, proposed != value.wrappedValue { value.wrappedValue = proposed }
+    }
+}
+
+struct ReadingNumberAlert: ViewModifier {
+    @Binding var edit: ReadingNumberEdit?
+    let active: Bool
+
+    func body(content: Content) -> some View {
+        let presented = Binding(get: { active && edit != nil }, set: { if !$0 { edit = nil } })
+        let valid = edit?.proposed != nil
+        content.alert(Text(edit?.title ?? ""), isPresented: presented, presenting: edit) { item in
+            @Bindable var item = item
+            TextField(text: $item.text) { Text(item.title) }
+                .keyboardType(.numberPad)
+            Button("取消", role: .cancel) {}
+            Button("完成") { item.confirm() }.disabled(!valid)
+        }
+    }
 }
 
 private struct ReaderControlsForm: View {

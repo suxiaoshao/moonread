@@ -79,6 +79,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
     private(set) var scrollFade: ReadingScrollFade?
     let bottomFade = CAGradientLayer()
     var stableInsets = UIEdgeInsets.zero
+    private(set) var pageDefaults = ReadingPageMargins.unobstructed
     private var insetSize = CGSize.zero
     /// Only an inline first-use guide reserves space. Sheets still keep the full reader viewport.
     var guideHeight: CGFloat = 0 {
@@ -102,7 +103,14 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
     }
     var toggleControls: (() -> Void)?
     var readingBegan: (() -> Void)?
-    var window: ReadingWindow?
+    var window: ReadingWindow? {
+        didSet {
+            if window?.paragraphs != oldValue?.paragraphs {
+                hasHeading = window?.paragraphs.contains { $0.kind == .heading || $0.kind == .volume } == true
+            }
+        }
+    }
+    private var hasHeading = false
     var didSelectText: () -> Void = {}
     var annotationWitness: String?
     var renderCover: ReaderCoverRenderer?
@@ -113,6 +121,9 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
     private var dark = false
     var theme = ThemeSurface.initial
     let ink = ReadingInk()
+    // Keep the same dynamic provider when projecting a new window. Creating
+    // another UIColor closure makes otherwise identical attributed runs differ.
+    private(set) lazy var bodyInk = ink.dynamic
     var reduceMotion = false
     var typeSize: DynamicTypeSize = .large
     var changed: ((UInt64, Bool) -> Void)?
@@ -240,8 +251,9 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         let oldWindow = self.window
         let navigating = self.navigationRevision != navigationRevision
         let layoutChanged =
-            fontLayoutVersion != ReadingTypography.layoutVersion || !settings.hasSameLayout(as: self.settings) || self.typeSize != typeSize
-            || (self.window?.chunks == window.chunks && self.window?.paragraphs != window.paragraphs)
+            fontLayoutVersion != ReadingTypography.layoutVersion || !settings.hasSameLayout(as: self.settings, defaults: pageDefaults)
+            || self.typeSize != typeSize
+            || (settings.mode == .scroll && self.window?.chunks == window.chunks && self.window?.paragraphs != window.paragraphs)
             || self.compactHeaderHeight != compactHeaderHeight
         if navigating || layoutChanged { autoReading?.pause() }
         if settings.mode != .scroll { autoReading?.end() }
@@ -449,13 +461,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         var barOnLeft: Bool?
         if #available(iOS 27.1, *) {
             let traits = window.traitCollection
-            // The inner screen in Split View also uses compact horizontal traits.
-            // The display stays larger than the scene, unlike the cover screen.
-            let split =
-                window.windowScene.map { scene in
-                    ReadingContainerRegions.isSplitPhone(window: viewport.size, display: scene.screen.bounds.size)
-                } == true && traits.verticalBarEdge != .unspecified
-            expandedPhone = traits.userInterfaceIdiom == .phone && traits.verticalSizeClass == .regular && (contentGeometry != nil || split)
+            expandedPhone = ReadingContainerRegions.isExpandedPhone(window, wide: contentGeometry != nil)
             if expandedPhone && traits.verticalBarEdge != .unspecified {
                 barOnLeft = (traits.verticalBarEdge == .leading) == (view.effectiveUserInterfaceLayoutDirection == .leftToRight)
             }
@@ -480,10 +486,23 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
         // for this window size even after controlsVisible becomes false.
         if isPad && !windowedPad {
             stableInsets.top = min(stableInsets.top, insets.top)
+        } else if settings?.mode == .pages && !expandedPhone && !windowedPad {
+            // A transient status row must not move a settled page. Accept a
+            // late positive safe inset, but keep the smaller protected extent
+            // if the island expands. Never infer a cutout from device size.
+            if !controlsVisible {
+                if insets.bottom == 0 && stableInsets.bottom == 0 {
+                    stableInsets.top = min(stableInsets.top, insets.top)
+                } else if insets.top > 0 {
+                    stableInsets.top = ReadingPageMargins.stableTop(stableInsets.top, sampling: insets.top)
+                }
+            }
         } else if !expandedPhone && (contentGeometry == nil || !controlsVisible) {
             stableInsets.top = max(stableInsets.top, insets.top)
         }
-        stableInsets.bottom = max(stableInsets.bottom, insets.bottom)
+        if settings?.mode != .pages || expandedPhone || windowedPad || !controlsVisible {
+            stableInsets.bottom = max(stableInsets.bottom, insets.bottom)
+        }
         // Entering the horizontal reader from a vertical navigation bar can
         // release a side inset without resizing the scene. Do not latch it.
         let hasVerticalBarEdge: Bool
@@ -513,11 +532,16 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             // In a floating scene the traffic lights can sit below the
             // status row even while UIKit reports a zero top safe inset.
             stableInsets.top = max(stableInsets.top, LayoutTokens.hit + compactHeaderHeight)
-        } else if viewport.height > viewport.width {
-            stableInsets.top = max(stableInsets.top, LayoutTokens.page)
         }
         contentInsets = stableInsets
-        if settings?.mode == .scroll { contentInsets.bottom = 0 }
+        if settings?.mode == .scroll {
+            if viewport.height > viewport.width { contentInsets.top = max(contentInsets.top, LayoutTokens.page) }
+            contentInsets.bottom = 0
+        } else if settings?.mode == .pages {
+            // The page margin is measured from the window or fold, including
+            // the space normally reserved for the home indicator.
+            contentInsets.bottom = 0
+        }
         if guideHeight > 0 { contentInsets.bottom = max(contentInsets.bottom, guideHeight + insets.bottom) }
 
         if contentGeometry != nil || expandedPhone { hadWideLayout = true }
@@ -547,10 +571,19 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             surface.size.height += fade.height
             nextFade = fade
         }
+        if settings?.mode == .pages {
+            // Keep the header's original position and horizontal clearance.
+            // A hidden header releases the entire top, except window controls.
+            let start = showsInfo ? header?.maxY ?? surface.minY : windowedPad ? safeArea.minY : viewport.minY
+            surface.size.height = surface.maxY - start
+            surface.origin.y = start
+        }
+        let defaults = settings?.mode == .pages ? ReadingPageMargins(window: window, stableInsets: stableInsets) : .unobstructed
         let minimumHeight =
             settings.map { settings in
-                let margins = settings.mode == .pages ? settings.pageTop + settings.pageBottom : 20
-                return ReadingTypography.font(settings).lineHeight + margins
+                let insets = ReadingTypography.insets(settings, width: surface.width, defaults: defaults)
+                let margins = settings.mode == .pages ? insets.top + insets.bottom : 20
+                return ReadingTypography.font(settings, heading: settings.mode == .pages && hasHeading).lineHeight + margins
             } ?? 0
         if contentGeometry != nil {
             guard ReadingContainerRegions.valid(surface, inside: view.bounds, minimumHeight: minimumHeight) else {
@@ -619,7 +652,8 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
                 return
             }
         }
-        let geometryChanged = renderedSize != nextSurface.size || leafFrames != nextFrames
+        let marginsChanged = settings?.mode == .pages && pageDefaults != defaults
+        let geometryChanged = renderedSize != nextSurface.size || leafFrames != nextFrames || marginsChanged
         // A system rotation can interrupt UIKit's curl before its completion
         // callback. Rebuild at the last committed location in that case.
         let savedViewport = pageTransitioning && geometryChanged ? nil : captureViewport()
@@ -635,7 +669,8 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
                 $0.contains(CGPoint(x: nextSurface.midX, y: nextSurface.midY))
             } ?? view.bounds
         (view as? ReadingPaperView)?.drawingBounds = paperCanvas
-        let pageLayoutChanged = leafFrames != nextFrames
+        let pageLayoutChanged = leafFrames != nextFrames || marginsChanged
+        pageDefaults = defaults
         if pageTransitioning && pendingNavigation == nil && needsRebuild && !geometryChanged {
             return
         }
@@ -670,7 +705,7 @@ final class ReadingController: UIViewController, UITextViewDelegate, UIPageViewC
             autoReading?.pause()
             layoutEpoch &+= 1
             if pendingNavigation == nil, let savedViewport {
-                anchor = hadWideLayout ? (layoutAnchor ?? savedViewport.offset) : savedViewport.offset
+                anchor = hadWideLayout && savedViewport.pages.isEmpty ? (layoutAnchor ?? savedViewport.offset) : savedViewport.offset
                 isCoverVisible = savedViewport.isCover
             }
             retainedSelection = savedSelection

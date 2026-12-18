@@ -26,12 +26,13 @@ final class PageController: UIViewController {
         let changed =
             self.page.start != page.start || self.page.end != page.end || self.page.continuation != page.continuation
             || self.page.text != page.text || self.page.lineCount != page.lineCount || self.page.readingText != page.readingText
-            || self.page.layoutVersion != page.layoutVersion
+            || self.page.layoutVersion != page.layoutVersion || self.page.insets != page.insets
         self.page = page
         self.index = index
         if changed, let text = view as? PageReadingTextView {
             text.readingText = page.readingText
             text.visibleLength = page.text.length
+            text.textContainerInset = page.insets
             text.textContainer.maximumNumberOfLines = page.lineCount
             text.textStorage.setAttributedString(page.layoutText)
             text.accessibilityLabel = page.text.string

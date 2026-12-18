@@ -21,6 +21,10 @@ struct TextPage {
     }
     var insets = ReadingTextMetrics.insets
     var continuation = NSAttributedString(string: "")
+    // Only the first leaf of a known chapter owns its layout input. A later
+    // window may add a volume, edit a heading or extend the unfinished tail.
+    private var chapterInput: PreparedReadingText?
+    private var pageSize: CGSize = .zero
 
     var layoutText: NSAttributedString {
         let result = NSMutableAttributedString(attributedString: text)
@@ -72,6 +76,49 @@ struct TextPage {
         preserving previous: [TextPage] = [], keeping anchor: UInt64? = nil,
         layout: ((ReadingText, Bool) -> [NSRange])? = nil
     ) -> [TextPage] {
+        let starts = prepared.chapterStarts
+        let length = prepared.attributedText.length
+        guard length > 0 else { return [] }
+        let previous = previous.first?.pageSize == size ? previous : []
+        var result: [TextPage] = []
+        let prefix = starts.first ?? length
+        if prefix > 0 {
+            // Only a prefix with no known start may be filled backwards.
+            let input = prefix == length ? prepared : prepared.slice(NSRange(location: 0, length: prefix))
+            let overlap = previous.filter { $0.start < input.readingText.sourceEnd && $0.end > input.readingText.sourceStart }
+            let old = overlap.contains { $0.chapterInput != nil } ? [] : overlap
+            result = paginateContinuous(input, size: size, insets: insets, preserving: old, keeping: anchor, layout: layout)
+            guard result.last?.end == input.readingText.sourceEnd else { return [] }
+        }
+        var cursor = 0
+        for index in starts.indices {
+            let start = starts[index], end = index + 1 < starts.count ? starts[index + 1] : length
+            let chapter = prepared.slice(NSRange(location: start, length: end - start))
+            let source = chapter.readingText
+            while cursor < previous.count && previous[cursor].start < source.sourceStart { cursor += 1 }
+            let first = cursor
+            while cursor < previous.count && previous[cursor].end <= source.sourceEnd { cursor += 1 }
+            if first < cursor, previous[first].start == source.sourceStart, previous[cursor - 1].end == source.sourceEnd,
+                previous[first].insets == insets, let cached = previous[first].chapterInput,
+                cached.layoutVersion == chapter.layoutVersion, cached.readingText == source,
+                cached.attributedText.isEqual(to: chapter.attributedText)
+            {
+                result.append(contentsOf: previous[first..<cursor])
+            } else {
+                var leaves = paginateForward(chapter, size: size, insets: insets, layout: layout)
+                guard leaves.last?.end == source.sourceEnd else { return [] }
+                leaves[0].chapterInput = chapter
+                result.append(contentsOf: leaves)
+            }
+        }
+        for index in result.indices { result[index].pageSize = size }
+        return result
+    }
+
+    private static func paginateContinuous(
+        _ prepared: PreparedReadingText, size: CGSize, insets: UIEdgeInsets, preserving previous: [TextPage],
+        keeping anchor: UInt64?, layout: ((ReadingText, Bool) -> [NSRange])?
+    ) -> [TextPage] {
         let projection = prepared.readingText
         let coordinates = projection.coordinates
         func slice(from start: UInt64, to end: UInt64) -> PreparedReadingText {
@@ -99,7 +146,9 @@ struct TextPage {
         {
             retained.removeLast()
         }
-        guard let first = retained.first, let last = retained.last else {
+        guard let first = retained.first, let last = retained.last,
+            zip(retained, retained.dropFirst()).allSatisfy({ $0.end == $1.start })
+        else {
             return paginateForward(prepared, size: size, insets: insets, layout: layout)
         }
         let earlier = slice(from: projection.sourceStart, to: first.start), later = slice(from: last.end, to: projection.sourceEnd)
@@ -132,7 +181,7 @@ struct TextPage {
             manager.ensureLayout(for: container)
             let glyphRange = manager.glyphRange(for: container)
             let range = manager.characterRange(forGlyphRange: glyphRange, actualGlyphRange: nil)
-            guard range.length > 0, NSMaxRange(range) > consumed else { break }
+            guard range.length > 0, range.location == consumed else { return [] }
             var lineCount = 0
             manager.enumerateLineFragments(forGlyphRange: glyphRange) { _, _, _, _, _ in lineCount += 1 }
             result.append(page(laidOut, range: range, lines: lineCount, insets: insets))

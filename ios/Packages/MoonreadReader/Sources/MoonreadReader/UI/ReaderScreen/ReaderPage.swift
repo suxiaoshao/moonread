@@ -66,7 +66,7 @@ public struct ReaderPage: View {
     @State private var aiConversationID: String?
     @State private var aiMoonPosition: CGPoint?
     @State private var aiPresence = AIMoonPresence()
-    private let compactHeaderHeight: CGFloat = 22
+    private let compactHeaderHeight = ReadingTextMetrics.compactHeaderHeight
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
