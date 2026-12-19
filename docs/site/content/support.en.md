@@ -9,6 +9,22 @@ kind = "support"
 
 Moonread reads TXT files you provide, detecting common encodings and chapters automatically; it does not offer an online bookstore. Use Import in Library to choose TXT files from Files, or add a folder you authorize. Tap the reading page to show controls, then use chapters, search, bookmarks, highlights, and notes to navigate. Renaming, moving, and deleting affect real files.
 
+## Why is there space at the end of a chapter?
+
+In Horizontal pages, each chapter in Contents starts on a fresh page. In a two-page spread, the new chapter can start on the right. To read straight through chapter breaks, choose Continuous scroll under Reading Settings → Screen.
+
+## Why do my margins change when I rotate my phone?
+
+Under Reading Settings → Typography, you can hide the chapter, progress, time and battery. In paged mode, you can set separate top margins for when this information is visible or hidden. Both use the same bottom margin. Tap a value to type a number, or use the plus and minus buttons.
+
+Moonread remembers separate margins for phone portrait, phone landscape and large screens. The Duo cover display follows phone orientation. The inner display uses the large-screen settings, as does iPad. Restore Defaults in this section resets only the current group. At zero, text can overlap the camera or home indicator. Moonread only fits whole lines on a page, so a small gap may remain below the last line.
+
+## Reading with VoiceOver and a keyboard {#reader-navigation}
+
+With VoiceOver on, use the rotor to choose chapters or bookmarks, then swipe up or down to move between them. Each option appears when there are items to visit. Choose “Back to original spot” to return or “Read from here” to keep reading at the new location.
+
+With an external keyboard, press ⌘← or ⌘→ in the book to turn a page or scroll one screen. Press ⌘⇧D for Contents, ⌘F to search the book and ⌘[ to go back.
+
 ## iCloud or unavailable files
 
 Check in the system Files app that the source is accessible and the file is downloaded. Check your connection, iCloud status, and available storage. Reconnect an external shelf if its permission has expired. Reading-data sync is a separate setting from file sync and is scheduled by the system, not instantaneous. Do not start troubleshooting by uninstalling the app or deleting cloud files.

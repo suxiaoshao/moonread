@@ -25,9 +25,10 @@
 
 ## Features
 
-- [Typography](https://suxiaoshao.github.io/moonread/en/#features) · Adjust fonts, spacing, and paper textures. Turn pages or let the text scroll.
+- [Typography](https://suxiaoshao.github.io/moonread/en/#features) · Choose fonts, spacing and paper textures. Start each chapter on a fresh page or scroll continuously, by hand or automatically.
+- [Reading navigation](https://suxiaoshao.github.io/moonread/en/support/#reader-navigation) · Move between chapters or bookmarks with the VoiceOver rotor. Use a keyboard to turn pages, open Contents and search the book.
 - [Read aloud](https://suxiaoshao.github.io/moonread/en/features/#listening) · Follow the highlighted text, replay a sentence from the player, or keep listening with the screen locked.
-- [Highlights & Notes](https://suxiaoshao.github.io/moonread/en/features/#notes) · Highlight passages and add notes, export a book’s notes as Markdown, or share a cited excerpt.
+- [Highlights & Notes](https://suxiaoshao.github.io/moonread/en/features/#notes) · Highlight passages and add notes, export notes as Markdown or plain text, or share a cited excerpt.
 - [Continue reading](https://suxiaoshao.github.io/moonread/en/#continue) · Sync your position with iCloud and return from a widget, Control Center, Spotlight, Shortcuts, or Siri. If you left while reading, reopening Moonread takes you back to that book.
 - [Import](https://suxiaoshao.github.io/moonread/en/#import) · Open TXT files from Files or the share sheet, or add an entire folder as a shelf.
 - [Library](https://suxiaoshao.github.io/moonread/en/features/#library) · Browse by cover or list, and save tag and reading-status filters as virtual shelves.
