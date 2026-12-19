@@ -55,6 +55,7 @@ import MoonreadCoreBindings
         var paged: Bool { ["R01", "R12", "R13", "reader"].contains(scene) }
         var fixtureVersion: String {
             switch StoreShotScene.scene(for: self) {
+            case .typography: "StoreShotFixture/1.14-reader-settings"
             case .listening: "StoreShotFixture/1.6-r15"
             case .shelf, .resumeHome, .storageOverview, .author: "StoreShotFixture/1.9-expanded-library"
             case .homeEditor: "StoreShotFixture/1.9-scenes"

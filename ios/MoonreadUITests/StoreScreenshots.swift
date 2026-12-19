@@ -71,16 +71,7 @@ import XCTest
                     }
                 }
             case .typography:
-                readableBody()
-                controls()
-                ready(app.buttons["readingSettings"]).tap()
-                ready(app.buttons["moreReadingSettings"]).tap()
-                settled(ready(element("readerTypographyControls"), timeout: 30))
-                let toggle = app.buttons["toggleReadingPreview"]
-                if toggle.waitForExistence(timeout: 3) {
-                    toggle.tap()
-                    settled(ready(element("readingPreviewText")))
-                }
+                settled(ready(element("readerTypographyControls"), timeout: 40))
             case .statistics: settled(ready(element("statisticsRhythmChart"), timeout: 40))
             case .shelf:
                 ready(element("libraryGrid"), timeout: 40)
