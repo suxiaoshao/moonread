@@ -6561,25 +6561,25 @@
       }
     }
   },
-    "在阅读设置里调整字号、行距、段距和配色，上方会预览排版效果。": {
+    "在“阅读设置”的“排版”中调整字号、间距和顶部阅读信息，边调边看预览。左右分页时，手机竖屏、手机横屏和大屏分别记住上下边距。点数值可直接输入，点该组的“恢复默认”可还原当前布局的边距。": {
     "extractionState": "manual",
     "localizations": {
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "在阅读设置里调整字号、行距、段距和配色，上方会预览排版效果。"
+          "value": "在“阅读设置”的“排版”中调整字号、间距和顶部阅读信息，边调边看预览。左右分页时，手机竖屏、手机横屏和大屏分别记住上下边距。点数值可直接输入，点该组的“恢复默认”可还原当前布局的边距。"
         }
       },
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Adjust text size, line spacing, paragraph spacing and colors in reading settings. The preview above shows the result."
+          "value": "In Reading Settings, open Typography to preview changes to text size, spacing and reading info. Paged mode remembers separate margins for phone portrait, phone landscape and large screens. Tap a value to enter a number. Restore Defaults in the margins section resets only the current layout."
         }
       },
       "zh-Hant": {
         "stringUnit": {
           "state": "translated",
-          "value": "在閱讀設定裡調整字號、行距、段距和配色，上方會預覽排版效果。"
+          "value": "在「閱讀設定」的「排版」中調整字號、間距和頂部閱讀資訊，邊調邊看預覽。左右分頁時，手機直向、手機橫向和大螢幕分別記住上下邊距。點數值可直接輸入，點該組的「恢復預設值」可還原目前版面的邊距。"
         }
       }
     }
@@ -6722,25 +6722,25 @@
       }
     }
   },
-    "显示阅读工具后，可以打开目录和全文搜索；书签与标注与批注在“更多”中。退出阅读时会自动保存位置。" : {
+    "在阅读工具中打开目录或搜索全文。轻点卷名可收起或展开章节。书签、标注与批注在“更多”中。退出阅读时会自动保存位置。" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "显示阅读工具后，可以打开目录和全文搜索；书签与标注与批注在“更多”中。退出阅读时会自动保存位置。"
+            "value": "在阅读工具中打开目录或搜索全文。轻点卷名可收起或展开章节。书签、标注与批注在“更多”中。退出阅读时会自动保存位置。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show reading controls to open contents or search the book. Bookmarks and highlights and notes are under More. Your position is saved automatically when you leave the reader."
+            "value": "Open Contents or search the book from the reading controls. Tap a volume title to collapse or expand its chapters. Find bookmarks, highlights and notes under More. Your position is saved when you leave the reader."
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "顯示閱讀工具後，可以開啟目錄和全文搜尋；書籤、標註與批註在“更多”中。退出閱讀時會自動儲存位置。"
+            "value": "在閱讀工具中開啟目錄或搜尋全文。輕點卷名可收合或展開章節。書籤、標註與批註在「更多」中。退出閱讀時會自動儲存位置。"
           }
         }
       }
@@ -6887,25 +6887,25 @@
       }
     }
   },
-    "轻点屏幕中间，显示或隐藏阅读工具。分页模式下，点左右两侧或左右滑动翻页；滚动模式下，上下滑动即可。": {
+    "轻点屏幕中间显示或隐藏阅读工具。左右分页时，轻点两侧或左右滑动翻页，新章另起一页。上下滚动时，章节之间可以连续阅读。": {
     "extractionState": "manual",
     "localizations": {
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "轻点屏幕中间，显示或隐藏阅读工具。分页模式下，点左右两侧或左右滑动翻页；滚动模式下，上下滑动即可。"
+          "value": "轻点屏幕中间显示或隐藏阅读工具。左右分页时，轻点两侧或左右滑动翻页，新章另起一页。上下滚动时，章节之间可以连续阅读。"
         }
       },
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Tap the middle of the screen to show or hide reading controls. In paged mode, tap either side or swipe horizontally to turn pages. In scrolling mode, swipe vertically."
+          "value": "Tap the middle of the screen to show or hide reading controls. In paged mode, tap either side or swipe to turn pages. Each chapter starts on a fresh page. In continuous scroll, read straight through chapter breaks."
         }
       },
       "zh-Hant": {
         "stringUnit": {
           "state": "translated",
-          "value": "輕點螢幕中間，顯示或隱藏閱讀工具。分頁模式下，點左右兩側或左右滑動翻頁；滾動模式下，上下滑動即可。"
+          "value": "輕點螢幕中間顯示或隱藏閱讀工具。左右分頁時，輕點兩側或左右滑動翻頁，新章另起一頁。上下滾動時，章節之間可以連續閱讀。"
         }
       }
     }
