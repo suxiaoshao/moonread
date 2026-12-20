@@ -1,7 +1,7 @@
 import MoonreadDesign
 import SwiftUI
 
-public enum LibraryHomeSection: String, CaseIterable, Identifiable {
+public enum LibraryHomeSection: String, CaseIterable, Identifiable, Sendable {
     case resume, shelves, saved, recent
 
     public var id: Self { self }

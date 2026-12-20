@@ -161,19 +161,22 @@ public struct StatisticsPage<Route: Hashable>: View {
 
     private var contentList: some View {
         GeometryReader { geometry in
-            let wide = geometry.size.width >= 760
             ScrollView {
-                let layout =
-                    wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 28)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 28))
-                layout {
-                    contextSections
-                        .frame(width: wide ? min(380, (geometry.size.width - 60) * 0.43) : nil)
-                        .frame(maxWidth: wide ? nil : .infinity, alignment: .leading)
+                StatisticsColumns(geometry, day: false) {
+                    VStack(alignment: .leading, spacing: 0) { contextSections }
+                    statisticsSections
                     VStack(alignment: .leading, spacing: 24) {
-                        statisticsSections
+                        if let overview = statisticsState.overview {
+                            VStack(alignment: .leading, spacing: 16) {
+                                if !overview.books.isEmpty {
+                                    if target == nil { bookSection } else { sessionsSection }
+                                }
+                                if target != nil { cumulativeSummary }
+                            }
+                        }
                         bookFooter()
-                    }.frame(maxWidth: .infinity, alignment: .leading)
-                }.padding([.horizontal, .top], 20).padding(.bottom).frame(maxWidth: 1200).frame(maxWidth: .infinity)
+                    }
+                }.padding(.top, 20).padding(.bottom)
             }
         }
         .modifier(theme.page)
@@ -258,10 +261,6 @@ public struct StatisticsPage<Route: Hashable>: View {
                 } else {
                     periodSummary(overview)
                 }
-                if !overview.books.isEmpty {
-                    if target == nil { bookSection } else { sessionsSection }
-                }
-                if target != nil { cumulativeSummary }
             } else if let error = statisticsState.error {
                 ContentUnavailableView {
                     Label("暂时无法读取统计", systemImage: "exclamationmark.circle")
@@ -516,6 +515,80 @@ public struct StatisticsPage<Route: Hashable>: View {
                 }
             }.background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 18))
                 .accessibilityIdentifier("bookReadingSessions")
+        }
+    }
+}
+
+/// Keep the three children mounted as the window changes. The same chart
+/// owns its selection whether it follows the range or precedes the records.
+struct StatisticsColumns: Layout {
+    let width: CGFloat
+    let day: Bool
+    let division: CGRect?
+
+    init(_ geometry: GeometryProxy, day: Bool) {
+        var divider: CGRect?
+        if #available(iOS 27.1, *) {
+            let bounds = CGRect(origin: .zero, size: geometry.size)
+            divider =
+                geometry.reservedRegions(kind: .division).first {
+                    $0.isActive && $0.frame.height > $0.frame.width && bounds.intersects($0.frame)
+                }?.frame
+        }
+        self.init(width: geometry.size.width, day: day, division: divider)
+    }
+
+    init(width: CGFloat, day: Bool, division: CGRect?) {
+        self.width = width
+        self.day = day
+        self.division = division
+    }
+
+    // Context, chart, records. The calendar needs seven day targets and
+    // its card padding. Records need room for a cover, text and disclosure.
+    func frames(measure: (Int, CGFloat) -> CGFloat) -> [CGRect] {
+        let inset: CGFloat = 20
+        let outer = max(inset, (width - 1200) / 2 + inset)
+        let available = max(1, width - 2 * outer)
+        let contextGap: CGFloat = day ? 24 : 28
+        let recordGap: CGFloat = day ? 24 : 16
+        func box(_ index: Int, _ x: CGFloat, _ y: CGFloat, _ span: CGFloat) -> CGRect {
+            CGRect(x: x, y: y, width: span, height: measure(index, span))
+        }
+        func stacked(_ x: CGFloat, _ span: CGFloat) -> [CGRect] {
+            let context = box(0, x, 0, span)
+            let chart = box(1, x, context.maxY + contextGap, span)
+            return [context, chart, box(2, x, chart.maxY + recordGap, span)]
+        }
+        if let division {
+            let left = max(0, division.minX - inset)
+            let right = max(0, width - division.maxX - inset)
+            guard left >= 7 * ControlMetrics.hitSize + 36, right >= 2 * ControlMetrics.hitSize + 32 + 10 * 17 else {
+                return stacked(left >= right ? inset : division.maxX, max(1, left, right))
+            }
+            let context = box(0, inset, 0, left)
+            return [context, box(1, inset, context.maxY + contextGap, left), box(2, division.maxX, 0, right)]
+        }
+        guard width >= 760 else { return stacked(outer, available) }
+        let leading = day ? min(360, width * 0.4) : min(380, (width - 60) * 0.43)
+        let trailing = available - leading - 28
+        let chart = box(1, outer + leading + 28, 0, trailing)
+        return [box(0, outer, 0, leading), chart, box(2, chart.minX, chart.maxY + recordGap, trailing)]
+    }
+
+    private func frames(_ children: Subviews) -> [CGRect] {
+        frames { index, span in children[index].sizeThatFits(.init(width: span, height: nil)).height }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        CGSize(width: width, height: frames(subviews).filter { $0.height > 0 }.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (child, frame) in zip(subviews, frames(subviews)) {
+            child.place(
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                anchor: .topLeading, proposal: ProposedViewSize(frame.size))
         }
     }
 }

@@ -44,7 +44,7 @@ ChatGPT 账户目录保持独立 SIWC：slug、visibility=list、服务器顺序
 
 目录回归场景见[模型目录验证](../../../.agents/skills/moonread-verification/references/system-ai-ui.md#模型目录消息呈现与主题)。
 
-资料：[models.dev](https://models.dev)、[最终模型 schema](https://github.com/anomalyco/models.dev/blob/dev/packages/core/src/schema.ts)。内置快照为当天 models.dev 数据的所需字段投影，位于 `ios/Packages/MoonreadAI/Sources/MoonreadAI/Resources/AIModelCatalog.json`，从包资源读取。完整类型、解析与刷新在包的 `Providers/AIModelCatalog.swift`。公开资料获取不包含凭证；A 目录只使用相应连接的已有凭据。公开目录不证明当前账户有权限；实际调用失败照常展示服务错误。官方模型链接无可靠数据源时省略。测试证据见[验证历史](../../history/verification-history.md)。
+资料：[models.dev](https://models.dev)、[最终模型 schema](https://github.com/anomalyco/models.dev/blob/dev/packages/core/src/schema.ts)。内置快照取自 2026-12-18 的公开目录，保留提供方、模型 ID、展示名称、路由、容量和能力所需字段，位于 `ios/Packages/MoonreadAI/Sources/MoonreadAI/Resources/AIModelCatalog.json`。完整类型、解析与刷新在包的 `Providers/AIModelCatalog.swift`。公开资料获取不包含凭证；A 目录只使用相应连接的已有凭据。公开目录不证明当前账户有权限；实际调用失败照常展示服务错误。官方模型链接无可靠数据源时省略。测试证据见[验证历史](../../history/verification-history.md)。
 
 多协议预设在目录中额外保留模型名称和 `provider.npm`，后者仅用于 OpenCode 网关的单模型路由。区域及套餐使用各自目录键；不借用相近区域的数据。
 

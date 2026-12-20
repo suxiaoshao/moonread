@@ -10,25 +10,25 @@
           "path": "images/screenshots/zh/F/R01-light-480.webp",
           "width": 480,
           "height": 981,
-          "bytes": 55118
+          "bytes": 68346
         },
         {
           "path": "images/screenshots/zh/F/R01-light-960.webp",
           "width": 960,
           "height": 1963,
-          "bytes": 146232
+          "bytes": 178254
         },
         {
           "path": "images/screenshots/zh/F/R01-light-1350.webp",
           "width": 1350,
           "height": 2760,
-          "bytes": 271636
+          "bytes": 321194
         }
       ],
       "source": {
         "id": "R01-F-zh-Hans-light",
-        "origin": "1.4",
-        "sha256": "53b932fe54779c14bd6f2ce078a55226266f877bd4e73fe8377ec18ab4496152",
+        "origin": "1.14",
+        "sha256": "71389b6853f88dc777cb028387f1299027ac9aecebfa767237fa0ba3744266d0",
         "frame": {
           "file": "iphone18pro.png",
           "sha256": "cb7b20a551c4fd63e794e1dd08ab0096816a12e72d38503f36a242550f07264c",
@@ -54,25 +54,25 @@
           "path": "images/screenshots/zh/F/R01-dark-480.webp",
           "width": 480,
           "height": 981,
-          "bytes": 59030
+          "bytes": 70804
         },
         {
           "path": "images/screenshots/zh/F/R01-dark-960.webp",
           "width": 960,
           "height": 1963,
-          "bytes": 166414
+          "bytes": 203130
         },
         {
           "path": "images/screenshots/zh/F/R01-dark-1350.webp",
           "width": 1350,
           "height": 2760,
-          "bytes": 320516
+          "bytes": 377160
         }
       ],
       "source": {
         "id": "R01-F-zh-Hans-dark",
-        "origin": "1.4",
-        "sha256": "284db462dbe4b9c71ef0c2a398cd54e5258c1e2e6679069ac6601c7bb85931a2",
+        "origin": "1.14",
+        "sha256": "f4a3a98be4f1fe14997903221844a083749ee31087aafc59b382a428ceb640bd",
         "frame": {
           "file": "iphone18pro.png",
           "sha256": "cb7b20a551c4fd63e794e1dd08ab0096816a12e72d38503f36a242550f07264c",
@@ -98,25 +98,25 @@
           "path": "images/screenshots/en/F/R01-light-480.webp",
           "width": 480,
           "height": 981,
-          "bytes": 52756
+          "bytes": 59944
         },
         {
           "path": "images/screenshots/en/F/R01-light-960.webp",
           "width": 960,
           "height": 1963,
-          "bytes": 141604
+          "bytes": 162634
         },
         {
           "path": "images/screenshots/en/F/R01-light-1350.webp",
           "width": 1350,
           "height": 2760,
-          "bytes": 263014
+          "bytes": 302300
         }
       ],
       "source": {
         "id": "R01-F-en-light",
-        "origin": "1.4",
-        "sha256": "71637452aaccf311dff096077749294181bd60a4decd5dd00cfc629d88951f1c",
+        "origin": "1.14",
+        "sha256": "256d26cf2c804db0cc7a0f23b9fdc8777e5c186661607da9dd34c302bd35bcb2",
         "frame": {
           "file": "iphone18pro.png",
           "sha256": "cb7b20a551c4fd63e794e1dd08ab0096816a12e72d38503f36a242550f07264c",
@@ -142,25 +142,25 @@
           "path": "images/screenshots/en/F/R01-dark-480.webp",
           "width": 480,
           "height": 981,
-          "bytes": 56176
+          "bytes": 64782
         },
         {
           "path": "images/screenshots/en/F/R01-dark-960.webp",
           "width": 960,
           "height": 1963,
-          "bytes": 162750
+          "bytes": 187636
         },
         {
           "path": "images/screenshots/en/F/R01-dark-1350.webp",
           "width": 1350,
           "height": 2760,
-          "bytes": 311558
+          "bytes": 357782
         }
       ],
       "source": {
         "id": "R01-F-en-dark",
-        "origin": "1.4",
-        "sha256": "64a7ceb29dfd8db2c497b8a4a4b78d943f393c36cdb06a790b0bd9e8f86171dc",
+        "origin": "1.14",
+        "sha256": "8c783be857b9fc4afbf72e90c2b51ecfd4edae293ebf375b36b73cd593895e20",
         "frame": {
           "file": "iphone18pro.png",
           "sha256": "cb7b20a551c4fd63e794e1dd08ab0096816a12e72d38503f36a242550f07264c",
@@ -186,25 +186,25 @@
           "path": "images/screenshots/zh/O/R01-light-480.webp",
           "width": 480,
           "height": 669,
-          "bytes": 35940
+          "bytes": 43022
         },
         {
           "path": "images/screenshots/zh/O/R01-light-960.webp",
           "width": 960,
           "height": 1338,
-          "bytes": 96076
+          "bytes": 114420
         },
         {
           "path": "images/screenshots/zh/O/R01-light-1574.webp",
           "width": 1574,
           "height": 2194,
-          "bytes": 201368
+          "bytes": 238334
         }
       ],
       "source": {
         "id": "R01-O-zh-Hans-light",
-        "origin": "1.4",
-        "sha256": "a24bc7d0e0760395c4bffd2461881ce055dcf2603b3ae3b3d91cdcc2f9c960a1",
+        "origin": "1.14",
+        "sha256": "70be018af137d4200669a66d1ba8025d9e8ca96015b9451b9abc0a4f8ab4e413",
         "frame": {
           "file": "duo-outer.png",
           "sha256": "f972a6062a0ca2bef2186d61366beaf746a7725a34a4bfa1dabc4410d7c0dbdf",
@@ -230,25 +230,25 @@
           "path": "images/screenshots/zh/O/R01-dark-480.webp",
           "width": 480,
           "height": 669,
-          "bytes": 38264
+          "bytes": 46096
         },
         {
           "path": "images/screenshots/zh/O/R01-dark-960.webp",
           "width": 960,
           "height": 1338,
-          "bytes": 108202
+          "bytes": 129322
         },
         {
           "path": "images/screenshots/zh/O/R01-dark-1574.webp",
           "width": 1574,
           "height": 2194,
-          "bytes": 236290
+          "bytes": 275934
         }
       ],
       "source": {
         "id": "R01-O-zh-Hans-dark",
-        "origin": "1.4",
-        "sha256": "240fda73f672fc5a9056b75f4b4ae3b84875e4ec95275a2db3f7d49fd21d96c4",
+        "origin": "1.14",
+        "sha256": "669f44210ced16e1788e9e493fa3a65465f639a81c4f3b1b33f85744b0e43242",
         "frame": {
           "file": "duo-outer.png",
           "sha256": "f972a6062a0ca2bef2186d61366beaf746a7725a34a4bfa1dabc4410d7c0dbdf",
@@ -274,25 +274,25 @@
           "path": "images/screenshots/en/O/R01-light-480.webp",
           "width": 480,
           "height": 669,
-          "bytes": 34992
+          "bytes": 42152
         },
         {
           "path": "images/screenshots/en/O/R01-light-960.webp",
           "width": 960,
           "height": 1338,
-          "bytes": 92026
+          "bytes": 107010
         },
         {
           "path": "images/screenshots/en/O/R01-light-1574.webp",
           "width": 1574,
           "height": 2194,
-          "bytes": 197040
+          "bytes": 223848
         }
       ],
       "source": {
         "id": "R01-O-en-light",
-        "origin": "1.4",
-        "sha256": "dfe31fd9aa27f7ecd9cbb6a97b9bbc4f80c888397ef4c412802c93c5e1a3ff4b",
+        "origin": "1.14",
+        "sha256": "72034f1c716b4ec50a430f5e5bfd52905adb7e5a9acb91d053eab294149a83c5",
         "frame": {
           "file": "duo-outer.png",
           "sha256": "f972a6062a0ca2bef2186d61366beaf746a7725a34a4bfa1dabc4410d7c0dbdf",
@@ -318,25 +318,25 @@
           "path": "images/screenshots/en/O/R01-dark-480.webp",
           "width": 480,
           "height": 669,
-          "bytes": 37408
+          "bytes": 45432
         },
         {
           "path": "images/screenshots/en/O/R01-dark-960.webp",
           "width": 960,
           "height": 1338,
-          "bytes": 104274
+          "bytes": 122688
         },
         {
           "path": "images/screenshots/en/O/R01-dark-1574.webp",
           "width": 1574,
           "height": 2194,
-          "bytes": 232202
+          "bytes": 261568
         }
       ],
       "source": {
         "id": "R01-O-en-dark",
-        "origin": "1.4",
-        "sha256": "a35ee228846fdfc3b8f63526bfca5356960d621d84c1f554307fd4ae2dc5bfca",
+        "origin": "1.14",
+        "sha256": "f87af0b636cd3c6d4ea1d9261927aa68b71d198cae200e48aceee59ca4852875",
         "frame": {
           "file": "duo-outer.png",
           "sha256": "f972a6062a0ca2bef2186d61366beaf746a7725a34a4bfa1dabc4410d7c0dbdf",
@@ -362,25 +362,25 @@
           "path": "images/screenshots/zh/I/R01-light-480.webp",
           "width": 480,
           "height": 349,
-          "bytes": 25364
+          "bytes": 28530
         },
         {
           "path": "images/screenshots/zh/I/R01-light-960.webp",
           "width": 960,
           "height": 697,
-          "bytes": 78828
+          "bytes": 89206
         },
         {
           "path": "images/screenshots/zh/I/R01-light-1600.webp",
           "width": 1600,
           "height": 1162,
-          "bytes": 156382
+          "bytes": 179760
         }
       ],
       "source": {
         "id": "R01-I-zh-Hans-light",
-        "origin": "1.4",
-        "sha256": "f2a9d1785922afe104070e69adb48030f3b44ed8c78be1577c4c5b167637bda5",
+        "origin": "1.14",
+        "sha256": "25c827b4f592886249a97daa94ba8f94ed719b832b0922336dbe772b967f5b48",
         "frame": {
           "file": "duo-inner.png",
           "sha256": "bd684d4cd2b68756ca008c158b9c0cbfeeb134bf3b5e481b3d0dd02d783211f1",
@@ -406,25 +406,25 @@
           "path": "images/screenshots/zh/I/R01-dark-480.webp",
           "width": 480,
           "height": 349,
-          "bytes": 26502
+          "bytes": 30364
         },
         {
           "path": "images/screenshots/zh/I/R01-dark-960.webp",
           "width": 960,
           "height": 697,
-          "bytes": 84800
+          "bytes": 95318
         },
         {
           "path": "images/screenshots/zh/I/R01-dark-1600.webp",
           "width": 1600,
           "height": 1162,
-          "bytes": 171770
+          "bytes": 197158
         }
       ],
       "source": {
         "id": "R01-I-zh-Hans-dark",
-        "origin": "1.4",
-        "sha256": "c82c8a8fec0b79bd80421685a463e9e0e9e2f344fddd99a8b013abc0acc4c02b",
+        "origin": "1.14",
+        "sha256": "dc8b0b508ae5f3df64687d864849b3ea50ea2ac124ab7877a87fee8c2e3f282c",
         "frame": {
           "file": "duo-inner.png",
           "sha256": "bd684d4cd2b68756ca008c158b9c0cbfeeb134bf3b5e481b3d0dd02d783211f1",
@@ -450,25 +450,25 @@
           "path": "images/screenshots/en/I/R01-light-480.webp",
           "width": 480,
           "height": 349,
-          "bytes": 25728
+          "bytes": 29056
         },
         {
           "path": "images/screenshots/en/I/R01-light-960.webp",
           "width": 960,
           "height": 697,
-          "bytes": 76094
+          "bytes": 85906
         },
         {
           "path": "images/screenshots/en/I/R01-light-1600.webp",
           "width": 1600,
           "height": 1162,
-          "bytes": 151262
+          "bytes": 167464
         }
       ],
       "source": {
         "id": "R01-I-en-light",
-        "origin": "1.4",
-        "sha256": "9abe6991e01257d77bf20e8ea410a99200bb70e74f77c991e2e6f5b3662041f9",
+        "origin": "1.14",
+        "sha256": "2b01a7c8a2da44f0d68567ed47fefad592e52c243864dbdfc66948a3acb173e1",
         "frame": {
           "file": "duo-inner.png",
           "sha256": "bd684d4cd2b68756ca008c158b9c0cbfeeb134bf3b5e481b3d0dd02d783211f1",
@@ -494,25 +494,25 @@
           "path": "images/screenshots/en/I/R01-dark-480.webp",
           "width": 480,
           "height": 349,
-          "bytes": 27472
+          "bytes": 30300
         },
         {
           "path": "images/screenshots/en/I/R01-dark-960.webp",
           "width": 960,
           "height": 697,
-          "bytes": 81164
+          "bytes": 91606
         },
         {
           "path": "images/screenshots/en/I/R01-dark-1600.webp",
           "width": 1600,
           "height": 1162,
-          "bytes": 165552
+          "bytes": 184796
         }
       ],
       "source": {
         "id": "R01-I-en-dark",
-        "origin": "1.4",
-        "sha256": "1e03d7d6ea196f186a958118ad4cc101476cf1c00a6f73bb0d8d0940de192b57",
+        "origin": "1.14",
+        "sha256": "698ff457ea451a66558f12c7e0af273730bc86da1de8244bead71965d70efed2",
         "frame": {
           "file": "duo-inner.png",
           "sha256": "bd684d4cd2b68756ca008c158b9c0cbfeeb134bf3b5e481b3d0dd02d783211f1",
@@ -538,25 +538,25 @@
           "path": "images/screenshots/zh/L/R01-light-480.webp",
           "width": 480,
           "height": 368,
-          "bytes": 28006
+          "bytes": 20792
         },
         {
           "path": "images/screenshots/zh/L/R01-light-960.webp",
           "width": 960,
           "height": 736,
-          "bytes": 96152
+          "bytes": 70310
         },
         {
           "path": "images/screenshots/zh/L/R01-light-1600.webp",
           "width": 1600,
           "height": 1227,
-          "bytes": 200648
+          "bytes": 152970
         }
       ],
       "source": {
         "id": "R01-L-zh-Hans-light",
-        "origin": "1.4",
-        "sha256": "9dcfd0de19821d0ee898bd11c8c073d569016c9b9468c25340e0021197b94e1f",
+        "origin": "1.14",
+        "sha256": "c3d8496a73418218e4e539226be280bf760b3c3586cd89d2f3e6d98c251b1062",
         "frame": {
           "file": "ipad-landscape.png",
           "sha256": "1baa558379ab9e0d7e43089927fe9c7f4a16cc020d0675bc21a8c1c898ca619e",
@@ -582,25 +582,25 @@
           "path": "images/screenshots/zh/L/R01-dark-480.webp",
           "width": 480,
           "height": 368,
-          "bytes": 29268
+          "bytes": 22252
         },
         {
           "path": "images/screenshots/zh/L/R01-dark-960.webp",
           "width": 960,
           "height": 736,
-          "bytes": 101672
+          "bytes": 78496
         },
         {
           "path": "images/screenshots/zh/L/R01-dark-1600.webp",
           "width": 1600,
           "height": 1227,
-          "bytes": 217132
+          "bytes": 172394
         }
       ],
       "source": {
         "id": "R01-L-zh-Hans-dark",
-        "origin": "1.4",
-        "sha256": "d9076dbfd52f49562d8adb9b1c534c5458d53c7a4740af5faa863cedd5b815f2",
+        "origin": "1.14",
+        "sha256": "e550b4ce6e802783749319038611539972c689af3bf15e3ea3502a0a1cc04ee0",
         "frame": {
           "file": "ipad-landscape.png",
           "sha256": "1baa558379ab9e0d7e43089927fe9c7f4a16cc020d0675bc21a8c1c898ca619e",
@@ -626,25 +626,25 @@
           "path": "images/screenshots/en/L/R01-light-480.webp",
           "width": 480,
           "height": 368,
-          "bytes": 28394
+          "bytes": 29008
         },
         {
           "path": "images/screenshots/en/L/R01-light-960.webp",
           "width": 960,
           "height": 736,
-          "bytes": 90814
+          "bytes": 92064
         },
         {
           "path": "images/screenshots/en/L/R01-light-1600.webp",
           "width": 1600,
           "height": 1227,
-          "bytes": 184748
+          "bytes": 188544
         }
       ],
       "source": {
         "id": "R01-L-en-light",
-        "origin": "1.4",
-        "sha256": "5c81befa6657fb8bb590cf8e263a7b8d1ebb8e20407cf5a1746526d17b00c098",
+        "origin": "1.14",
+        "sha256": "d402140a8bb01356115c438500305c2fc3777364a984cc1836d7368ad5e93004",
         "frame": {
           "file": "ipad-landscape.png",
           "sha256": "1baa558379ab9e0d7e43089927fe9c7f4a16cc020d0675bc21a8c1c898ca619e",
@@ -670,25 +670,25 @@
           "path": "images/screenshots/en/L/R01-dark-480.webp",
           "width": 480,
           "height": 368,
-          "bytes": 29540
+          "bytes": 30172
         },
         {
           "path": "images/screenshots/en/L/R01-dark-960.webp",
           "width": 960,
           "height": 736,
-          "bytes": 97438
+          "bytes": 100648
         },
         {
           "path": "images/screenshots/en/L/R01-dark-1600.webp",
           "width": 1600,
           "height": 1227,
-          "bytes": 200240
+          "bytes": 206686
         }
       ],
       "source": {
         "id": "R01-L-en-dark",
-        "origin": "1.4",
-        "sha256": "335bfc8e527e802c54bfcbd4acd9f3bbc5fe90153c7d340dd3e6ad2de7667ca8",
+        "origin": "1.14",
+        "sha256": "1a144af1c9290908ff1d72b1d9819727eca7a99bed46ad86bd86bcc341c64483",
         "frame": {
           "file": "ipad-landscape.png",
           "sha256": "1baa558379ab9e0d7e43089927fe9c7f4a16cc020d0675bc21a8c1c898ca619e",
@@ -714,25 +714,25 @@
           "path": "images/screenshots/zh/F/R02-light-480.webp",
           "width": 480,
           "height": 981,
-          "bytes": 34032
+          "bytes": 26048
         },
         {
           "path": "images/screenshots/zh/F/R02-light-960.webp",
           "width": 960,
           "height": 1963,
-          "bytes": 88696
+          "bytes": 61332
         },
         {
           "path": "images/screenshots/zh/F/R02-light-1350.webp",
           "width": 1350,
           "height": 2760,
-          "bytes": 156820
+          "bytes": 101344
         }
       ],
       "source": {
         "id": "R02-F-zh-Hans-light",
-        "origin": "1.4",
-        "sha256": "a250143ccfe5f33aacf3c5b081b15f860eab40a0dca1e1ea1805ccfb8f227ccc",
+        "origin": "1.14",
+        "sha256": "64193885820ca60fa2594f289daa6b4579a39a208a401f4ba9c66fa435ae62b9",
         "frame": {
           "file": "iphone18pro.png",
           "sha256": "cb7b20a551c4fd63e794e1dd08ab0096816a12e72d38503f36a242550f07264c",
@@ -758,25 +758,25 @@
           "path": "images/screenshots/zh/F/R02-dark-480.webp",
           "width": 480,
           "height": 981,
-          "bytes": 34688
+          "bytes": 24644
         },
         {
           "path": "images/screenshots/zh/F/R02-dark-960.webp",
           "width": 960,
           "height": 1963,
-          "bytes": 95574
+          "bytes": 58248
         },
         {
           "path": "images/screenshots/zh/F/R02-dark-1350.webp",
           "width": 1350,
           "height": 2760,
-          "bytes": 172898
+          "bytes": 98232
         }
       ],
       "source": {
         "id": "R02-F-zh-Hans-dark",
-        "origin": "1.4",
-        "sha256": "6622f095c53de3761f23e41fa1e9a90d13c3dc093a3745867e47be081882e704",
+        "origin": "1.14",
+        "sha256": "3841718e39efd320831c01dc3d04091c6500ad9ba68edfae47aef7ae5aa4d8ae",
         "frame": {
           "file": "iphone18pro.png",
           "sha256": "cb7b20a551c4fd63e794e1dd08ab0096816a12e72d38503f36a242550f07264c",
@@ -802,25 +802,25 @@
           "path": "images/screenshots/en/F/R02-light-480.webp",
           "width": 480,
           "height": 981,
-          "bytes": 36588
+          "bytes": 31466
         },
         {
           "path": "images/screenshots/en/F/R02-light-960.webp",
           "width": 960,
           "height": 1963,
-          "bytes": 91692
+          "bytes": 73894
         },
         {
           "path": "images/screenshots/en/F/R02-light-1350.webp",
           "width": 1350,
           "height": 2760,
-          "bytes": 166564
+          "bytes": 118716
         }
       ],
       "source": {
         "id": "R02-F-en-light",
-        "origin": "1.4",
-        "sha256": "97da2885b10cba87cecb66ea6e0e5dd044c0a10d75a44ed101f49878aed1faea",
+        "origin": "1.14",
+        "sha256": "1cf850a9901f4e6029229431893bde4f4dfa719f5495016bd0d1e86f4d3e9dae",
         "frame": {
           "file": "iphone18pro.png",
           "sha256": "cb7b20a551c4fd63e794e1dd08ab0096816a12e72d38503f36a242550f07264c",
@@ -846,25 +846,25 @@
           "path": "images/screenshots/en/F/R02-dark-480.webp",
           "width": 480,
           "height": 981,
-          "bytes": 36648
+          "bytes": 29918
         },
         {
           "path": "images/screenshots/en/F/R02-dark-960.webp",
           "width": 960,
           "height": 1963,
-          "bytes": 99046
+          "bytes": 70316
         },
         {
           "path": "images/screenshots/en/F/R02-dark-1350.webp",
           "width": 1350,
           "height": 2760,
-          "bytes": 177020
+          "bytes": 116174
         }
       ],
       "source": {
         "id": "R02-F-en-dark",
-        "origin": "1.4",
-        "sha256": "ff640fc50f85994dd7d856a1dafeb45e9d8c282fbbc3c3528f7a109254e77b83",
+        "origin": "1.14",
+        "sha256": "be81930443f95c2602406200c66fbc89a2a762ebfbca5224479a1a5b2cd837f3",
         "frame": {
           "file": "iphone18pro.png",
           "sha256": "cb7b20a551c4fd63e794e1dd08ab0096816a12e72d38503f36a242550f07264c",
@@ -890,25 +890,25 @@
           "path": "images/screenshots/zh/O/R02-light-480.webp",
           "width": 480,
           "height": 669,
-          "bytes": 23874
+          "bytes": 18966
         },
         {
           "path": "images/screenshots/zh/O/R02-light-960.webp",
           "width": 960,
           "height": 1338,
-          "bytes": 64258
+          "bytes": 45620
         },
         {
           "path": "images/screenshots/zh/O/R02-light-1574.webp",
           "width": 1574,
           "height": 2194,
-          "bytes": 130660
+          "bytes": 86102
         }
       ],
       "source": {
         "id": "R02-O-zh-Hans-light",
-        "origin": "1.4",
-        "sha256": "8fdcb96cf4b081ce5ad73a58a820679024870d0e42d6c77a8f1909501404e710",
+        "origin": "1.14",
+        "sha256": "39bd03493b880b7190503161bbd3986a235400fec3336edb6f2a8040389c5d27",
         "frame": {
           "file": "duo-outer.png",
           "sha256": "f972a6062a0ca2bef2186d61366beaf746a7725a34a4bfa1dabc4410d7c0dbdf",
@@ -934,25 +934,25 @@
           "path": "images/screenshots/zh/O/R02-dark-480.webp",
           "width": 480,
           "height": 669,
-          "bytes": 24236
+          "bytes": 17966
         },
         {
           "path": "images/screenshots/zh/O/R02-dark-960.webp",
           "width": 960,
           "height": 1338,
-          "bytes": 67886
+          "bytes": 43490
         },
         {
           "path": "images/screenshots/zh/O/R02-dark-1574.webp",
           "width": 1574,
           "height": 2194,
-          "bytes": 147680
+          "bytes": 82542
         }
       ],
       "source": {
         "id": "R02-O-zh-Hans-dark",
-        "origin": "1.4",
-        "sha256": "7ac90293c3e5774a81e074be3c8d1685998b2016ec861e3f0c1be1d5821e214c",
+        "origin": "1.14",
+        "sha256": "b266372cb3ed2b5197b501def6d48d6bfbd54f39d572e8d29f625cd3fabd62e4",
         "frame": {
           "file": "duo-outer.png",
           "sha256": "f972a6062a0ca2bef2186d61366beaf746a7725a34a4bfa1dabc4410d7c0dbdf",
@@ -978,25 +978,25 @@
           "path": "images/screenshots/en/O/R02-light-480.webp",
           "width": 480,
           "height": 669,
-          "bytes": 23820
+          "bytes": 22888
         },
         {
           "path": "images/screenshots/en/O/R02-light-960.webp",
           "width": 960,
           "height": 1338,
-          "bytes": 62800
+          "bytes": 53198
         },
         {
           "path": "images/screenshots/en/O/R02-light-1574.webp",
           "width": 1574,
           "height": 2194,
-          "bytes": 129538
+          "bytes": 99642
         }
       ],
       "source": {
         "id": "R02-O-en-light",
-        "origin": "1.4",
-        "sha256": "6bdf07aaa9d1aa263340be1d32870342401bdc001eee667ccd2cee21f1063486",
+        "origin": "1.14",
+        "sha256": "58ed6e5df5e8693151f80b187cd301452772a0e4edf1f421ab60ef5bb09427c7",
         "frame": {
           "file": "duo-outer.png",
           "sha256": "f972a6062a0ca2bef2186d61366beaf746a7725a34a4bfa1dabc4410d7c0dbdf",
@@ -1022,25 +1022,25 @@
           "path": "images/screenshots/en/O/R02-dark-480.webp",
           "width": 480,
           "height": 669,
-          "bytes": 24306
+          "bytes": 21786
         },
         {
           "path": "images/screenshots/en/O/R02-dark-960.webp",
           "width": 960,
           "height": 1338,
-          "bytes": 68384
+          "bytes": 51126
         },
         {
           "path": "images/screenshots/en/O/R02-dark-1574.webp",
           "width": 1574,
           "height": 2194,
-          "bytes": 145858
+          "bytes": 97194
         }
       ],
       "source": {
         "id": "R02-O-en-dark",
-        "origin": "1.4",
-        "sha256": "28a01f93e2cd5217ccccd328a6ef6b36ee2836ebb1daec5064ff7e7c12f2503f",
+        "origin": "1.14",
+        "sha256": "ff77877628f9e466696d41ae867a8bf65a5726662f02d57957ae37d11d1f0e0a",
         "frame": {
           "file": "duo-outer.png",
           "sha256": "f972a6062a0ca2bef2186d61366beaf746a7725a34a4bfa1dabc4410d7c0dbdf",
@@ -1066,25 +1066,25 @@
           "path": "images/screenshots/zh/I/R02-light-480.webp",
           "width": 480,
           "height": 349,
-          "bytes": 14940
+          "bytes": 18768
         },
         {
           "path": "images/screenshots/zh/I/R02-light-960.webp",
           "width": 960,
           "height": 697,
-          "bytes": 43386
+          "bytes": 51638
         },
         {
           "path": "images/screenshots/zh/I/R02-light-1600.webp",
           "width": 1600,
           "height": 1162,
-          "bytes": 87138
+          "bytes": 98188
         }
       ],
       "source": {
         "id": "R02-I-zh-Hans-light",
-        "origin": "1.4",
-        "sha256": "6d364a6b649b95a6718266e278c2907d7895aa9dfe158908de10faaa9a71268b",
+        "origin": "1.14",
+        "sha256": "18c76fe1b76bd5551bba1d7d429782d69f803cc09bb25bd6e2364d7f78ec2678",
         "frame": {
           "file": "duo-inner.png",
           "sha256": "bd684d4cd2b68756ca008c158b9c0cbfeeb134bf3b5e481b3d0dd02d783211f1",
@@ -1110,25 +1110,25 @@
           "path": "images/screenshots/zh/I/R02-dark-480.webp",
           "width": 480,
           "height": 349,
-          "bytes": 15000
+          "bytes": 18220
         },
         {
           "path": "images/screenshots/zh/I/R02-dark-960.webp",
           "width": 960,
           "height": 697,
-          "bytes": 44384
+          "bytes": 50166
         },
         {
           "path": "images/screenshots/zh/I/R02-dark-1600.webp",
           "width": 1600,
           "height": 1162,
-          "bytes": 90810
+          "bytes": 96032
         }
       ],
       "source": {
         "id": "R02-I-zh-Hans-dark",
-        "origin": "1.4",
-        "sha256": "e468e0e2ffdf8969a309125a852d13c44d754cf4f25ed620c78ad194143155d8",
+        "origin": "1.14",
+        "sha256": "54093d36c64e077202d296034ac4317e8c2ba6678dd8652f0236e4923c861c4c",
         "frame": {
           "file": "duo-inner.png",
           "sha256": "bd684d4cd2b68756ca008c158b9c0cbfeeb134bf3b5e481b3d0dd02d783211f1",
@@ -1154,25 +1154,25 @@
           "path": "images/screenshots/en/I/R02-light-480.webp",
           "width": 480,
           "height": 349,
-          "bytes": 15712
+          "bytes": 20142
         },
         {
           "path": "images/screenshots/en/I/R02-light-960.webp",
           "width": 960,
           "height": 697,
-          "bytes": 43256
+          "bytes": 52802
         },
         {
           "path": "images/screenshots/en/I/R02-light-1600.webp",
           "width": 1600,
           "height": 1162,
-          "bytes": 85756
+          "bytes": 98892
         }
       ],
       "source": {
         "id": "R02-I-en-light",
-        "origin": "1.4",
-        "sha256": "4aead79f9d46e324412be2df6e39b1314e8e273ba329dcbefd7fbe63701a9ad8",
+        "origin": "1.14",
+        "sha256": "ee0b5eb73c01f989fcf23882be854efeb295d0d62282246825ab7d053e0e0655",
         "frame": {
           "file": "duo-inner.png",
           "sha256": "bd684d4cd2b68756ca008c158b9c0cbfeeb134bf3b5e481b3d0dd02d783211f1",
@@ -1198,25 +1198,25 @@
           "path": "images/screenshots/en/I/R02-dark-480.webp",
           "width": 480,
           "height": 349,
-          "bytes": 15450
+          "bytes": 19230
         },
         {
           "path": "images/screenshots/en/I/R02-dark-960.webp",
           "width": 960,
           "height": 697,
-          "bytes": 44218
+          "bytes": 50824
         },
         {
           "path": "images/screenshots/en/I/R02-dark-1600.webp",
           "width": 1600,
           "height": 1162,
-          "bytes": 91038
+          "bytes": 96236
         }
       ],
       "source": {
         "id": "R02-I-en-dark",
-        "origin": "1.4",
-        "sha256": "3feabc71c11c818a2a453d139ae959d8de6175b35513152d6f75264254a5ad97",
+        "origin": "1.14",
+        "sha256": "434c52a0848eab1eed364923631475d46e0d3193fed2379daaafbdb39f0042c7",
         "frame": {
           "file": "duo-inner.png",
           "sha256": "bd684d4cd2b68756ca008c158b9c0cbfeeb134bf3b5e481b3d0dd02d783211f1",
@@ -1242,25 +1242,25 @@
           "path": "images/screenshots/zh/L/R02-light-480.webp",
           "width": 480,
           "height": 368,
-          "bytes": 14978
+          "bytes": 16140
         },
         {
           "path": "images/screenshots/zh/L/R02-light-960.webp",
           "width": 960,
           "height": 736,
-          "bytes": 50854
+          "bytes": 49586
         },
         {
           "path": "images/screenshots/zh/L/R02-light-1600.webp",
           "width": 1600,
           "height": 1227,
-          "bytes": 110064
+          "bytes": 99860
         }
       ],
       "source": {
         "id": "R02-L-zh-Hans-light",
-        "origin": "1.4",
-        "sha256": "7643c3885eab47bc0b3237b714d479f42d1896df238e65d41ed35f7a89a7eb9b",
+        "origin": "1.14",
+        "sha256": "bdb412ad9e447ef1376fb7d9270f611ff2356b7160021f1c2a59a8cd19a8ec72",
         "frame": {
           "file": "ipad-landscape.png",
           "sha256": "1baa558379ab9e0d7e43089927fe9c7f4a16cc020d0675bc21a8c1c898ca619e",
@@ -1286,25 +1286,25 @@
           "path": "images/screenshots/zh/L/R02-dark-480.webp",
           "width": 480,
           "height": 368,
-          "bytes": 15312
+          "bytes": 15348
         },
         {
           "path": "images/screenshots/zh/L/R02-dark-960.webp",
           "width": 960,
           "height": 736,
-          "bytes": 53632
+          "bytes": 48250
         },
         {
           "path": "images/screenshots/zh/L/R02-dark-1600.webp",
           "width": 1600,
           "height": 1227,
-          "bytes": 120608
+          "bytes": 97590
         }
       ],
       "source": {
         "id": "R02-L-zh-Hans-dark",
-        "origin": "1.4",
-        "sha256": "6594bc5ddf43d8d73b1c7c4e9f6b66ea8de226532b1add98771e8534efcb7b53",
+        "origin": "1.14",
+        "sha256": "ecb27bb4255cd19ea9adfddc375be922a6ab194889a50bb3a317729e739b545f",
         "frame": {
           "file": "ipad-landscape.png",
           "sha256": "1baa558379ab9e0d7e43089927fe9c7f4a16cc020d0675bc21a8c1c898ca619e",
@@ -1330,25 +1330,25 @@
           "path": "images/screenshots/en/L/R02-light-480.webp",
           "width": 480,
           "height": 368,
-          "bytes": 15424
+          "bytes": 20342
         },
         {
           "path": "images/screenshots/en/L/R02-light-960.webp",
           "width": 960,
           "height": 736,
-          "bytes": 49558
+          "bytes": 58880
         },
         {
           "path": "images/screenshots/en/L/R02-light-1600.webp",
           "width": 1600,
           "height": 1227,
-          "bytes": 104820
+          "bytes": 116900
         }
       ],
       "source": {
         "id": "R02-L-en-light",
-        "origin": "1.4",
-        "sha256": "94c385033ec91b4ac7988e1685666223576368e9be4f8caa3750d65d19db993a",
+        "origin": "1.14",
+        "sha256": "0844b7a0ae3ea3c1b896bdd7c110c8546a596d60cea52809b22e6ded71ab280a",
         "frame": {
           "file": "ipad-landscape.png",
           "sha256": "1baa558379ab9e0d7e43089927fe9c7f4a16cc020d0675bc21a8c1c898ca619e",
@@ -1374,25 +1374,25 @@
           "path": "images/screenshots/en/L/R02-dark-480.webp",
           "width": 480,
           "height": 368,
-          "bytes": 16008
+          "bytes": 19696
         },
         {
           "path": "images/screenshots/en/L/R02-dark-960.webp",
           "width": 960,
           "height": 736,
-          "bytes": 52810
+          "bytes": 57544
         },
         {
           "path": "images/screenshots/en/L/R02-dark-1600.webp",
           "width": 1600,
           "height": 1227,
-          "bytes": 112898
+          "bytes": 114920
         }
       ],
       "source": {
         "id": "R02-L-en-dark",
-        "origin": "1.4",
-        "sha256": "51c604011febf8152cc232346b96b16eac4316931e7968ce7af599c57d2cbe88",
+        "origin": "1.14",
+        "sha256": "0753cbb615ebefa89283ed94d48c97be02d801d19a9f71f429ba3340a71a70fd",
         "frame": {
           "file": "ipad-landscape.png",
           "sha256": "1baa558379ab9e0d7e43089927fe9c7f4a16cc020d0675bc21a8c1c898ca619e",
@@ -1594,25 +1594,25 @@
           "path": "images/screenshots/zh/O/R03-light-480.webp",
           "width": 480,
           "height": 669,
-          "bytes": 35248
+          "bytes": 38110
         },
         {
           "path": "images/screenshots/zh/O/R03-light-960.webp",
           "width": 960,
           "height": 1338,
-          "bytes": 78230
+          "bytes": 86226
         },
         {
           "path": "images/screenshots/zh/O/R03-light-1574.webp",
           "width": 1574,
           "height": 2194,
-          "bytes": 136278
+          "bytes": 151762
         }
       ],
       "source": {
         "id": "R03-O-zh-Hans-light",
-        "origin": "1.4",
-        "sha256": "d8594ca951fb8b07a11c93ebf4e7d7fe4dfb0a2c5626bd1c27a1c93b686a9318",
+        "origin": "1.14",
+        "sha256": "86b916d06230551d2db1be125b19e0fb0235a1cc749d70f0bbb0b75bdce41193",
         "frame": {
           "file": "duo-outer.png",
           "sha256": "f972a6062a0ca2bef2186d61366beaf746a7725a34a4bfa1dabc4410d7c0dbdf",
@@ -1638,25 +1638,25 @@
           "path": "images/screenshots/zh/O/R03-dark-480.webp",
           "width": 480,
           "height": 669,
-          "bytes": 33176
+          "bytes": 35960
         },
         {
           "path": "images/screenshots/zh/O/R03-dark-960.webp",
           "width": 960,
           "height": 1338,
-          "bytes": 73822
+          "bytes": 80690
         },
         {
           "path": "images/screenshots/zh/O/R03-dark-1574.webp",
           "width": 1574,
           "height": 2194,
-          "bytes": 129656
+          "bytes": 141880
         }
       ],
       "source": {
         "id": "R03-O-zh-Hans-dark",
-        "origin": "1.4",
-        "sha256": "19f7c59a3f893a911c1f5f4d21993673a42c8d0a2caab707fb586b951ffee9af",
+        "origin": "1.14",
+        "sha256": "f0268df67d79c4db9cacf6d64917c9eaee08d1e38343353cb27846d01a90d2f3",
         "frame": {
           "file": "duo-outer.png",
           "sha256": "f972a6062a0ca2bef2186d61366beaf746a7725a34a4bfa1dabc4410d7c0dbdf",
@@ -1682,25 +1682,25 @@
           "path": "images/screenshots/en/O/R03-light-480.webp",
           "width": 480,
           "height": 669,
-          "bytes": 33924
+          "bytes": 38782
         },
         {
           "path": "images/screenshots/en/O/R03-light-960.webp",
           "width": 960,
           "height": 1338,
-          "bytes": 75448
+          "bytes": 85634
         },
         {
           "path": "images/screenshots/en/O/R03-light-1574.webp",
           "width": 1574,
           "height": 2194,
-          "bytes": 134214
+          "bytes": 149490
         }
       ],
       "source": {
         "id": "R03-O-en-light",
-        "origin": "1.4",
-        "sha256": "f7472eab6d32e2725c38f78ae9995820d7e6712dadbac422355ee7bc8effad76",
+        "origin": "1.14",
+        "sha256": "f4de048db78752d78c72a29304f7074467a30e0b63bf9e84a1a2ceb00f8f95a4",
         "frame": {
           "file": "duo-outer.png",
           "sha256": "f972a6062a0ca2bef2186d61366beaf746a7725a34a4bfa1dabc4410d7c0dbdf",
@@ -1726,25 +1726,25 @@
           "path": "images/screenshots/en/O/R03-dark-480.webp",
           "width": 480,
           "height": 669,
-          "bytes": 31864
+          "bytes": 36672
         },
         {
           "path": "images/screenshots/en/O/R03-dark-960.webp",
           "width": 960,
           "height": 1338,
-          "bytes": 69510
+          "bytes": 80554
         },
         {
           "path": "images/screenshots/en/O/R03-dark-1574.webp",
           "width": 1574,
           "height": 2194,
-          "bytes": 125986
+          "bytes": 140248
         }
       ],
       "source": {
         "id": "R03-O-en-dark",
-        "origin": "1.4",
-        "sha256": "afe10ce202efd150fe94efe4fcef439c69e5f6ecced597b6c25d316850ac2c73",
+        "origin": "1.14",
+        "sha256": "d78bbb5ae13e7cb73cd4761e523d1848a32a4f96f04e2692e18c009b2e0a80ff",
         "frame": {
           "file": "duo-outer.png",
           "sha256": "f972a6062a0ca2bef2186d61366beaf746a7725a34a4bfa1dabc4410d7c0dbdf",
@@ -1770,25 +1770,25 @@
           "path": "images/screenshots/zh/I/R03-light-480.webp",
           "width": 480,
           "height": 349,
-          "bytes": 24446
+          "bytes": 17220
         },
         {
           "path": "images/screenshots/zh/I/R03-light-960.webp",
           "width": 960,
           "height": 697,
-          "bytes": 69860
+          "bytes": 49692
         },
         {
           "path": "images/screenshots/zh/I/R03-light-1600.webp",
           "width": 1600,
           "height": 1162,
-          "bytes": 127814
+          "bytes": 93892
         }
       ],
       "source": {
         "id": "R03-I-zh-Hans-light",
-        "origin": "1.3",
-        "sha256": "578248285a7f3fbda36fe1ac101fc6ca7bdae6cc7ef7987da90f939ff7d0b823",
+        "origin": "1.14",
+        "sha256": "3a1d8d5524aa145dc9573365ac8184f6d7522ddeb377a3dc1d6f36d0e60c87cd",
         "frame": {
           "file": "duo-inner.png",
           "sha256": "bd684d4cd2b68756ca008c158b9c0cbfeeb134bf3b5e481b3d0dd02d783211f1",
@@ -1814,25 +1814,25 @@
           "path": "images/screenshots/zh/I/R03-dark-480.webp",
           "width": 480,
           "height": 349,
-          "bytes": 16448
+          "bytes": 16348
         },
         {
           "path": "images/screenshots/zh/I/R03-dark-960.webp",
           "width": 960,
           "height": 697,
-          "bytes": 49320
+          "bytes": 47412
         },
         {
           "path": "images/screenshots/zh/I/R03-dark-1600.webp",
           "width": 1600,
           "height": 1162,
-          "bytes": 90780
+          "bytes": 89688
         }
       ],
       "source": {
         "id": "R03-I-zh-Hans-dark",
-        "origin": "1.4",
-        "sha256": "1b8a831234952526e556a401c5b18e45a26efaf1fde98b836a9c2047b5b80638",
+        "origin": "1.14",
+        "sha256": "7c6a0ee855a3e1bbf6bf85dfce1ecc9c07711a8c48bec5e4c2d4b589ed72e591",
         "frame": {
           "file": "duo-inner.png",
           "sha256": "bd684d4cd2b68756ca008c158b9c0cbfeeb134bf3b5e481b3d0dd02d783211f1",
@@ -1858,25 +1858,25 @@
           "path": "images/screenshots/en/I/R03-light-480.webp",
           "width": 480,
           "height": 349,
-          "bytes": 23476
+          "bytes": 19072
         },
         {
           "path": "images/screenshots/en/I/R03-light-960.webp",
           "width": 960,
           "height": 697,
-          "bytes": 63338
+          "bytes": 51400
         },
         {
           "path": "images/screenshots/en/I/R03-light-1600.webp",
           "width": 1600,
           "height": 1162,
-          "bytes": 119856
+          "bytes": 94744
         }
       ],
       "source": {
         "id": "R03-I-en-light",
-        "origin": "1.3",
-        "sha256": "00397dbcdcdf0c322074f9a3b29873108f3b626e4b905b329ae9c92370f64188",
+        "origin": "1.14",
+        "sha256": "b6947d2962dc5efba24e5169598fa28030f1bb71cdc7a3ed7eef9860e097b7c8",
         "frame": {
           "file": "duo-inner.png",
           "sha256": "bd684d4cd2b68756ca008c158b9c0cbfeeb134bf3b5e481b3d0dd02d783211f1",
@@ -1902,25 +1902,25 @@
           "path": "images/screenshots/en/I/R03-dark-480.webp",
           "width": 480,
           "height": 349,
-          "bytes": 18602
+          "bytes": 18058
         },
         {
           "path": "images/screenshots/en/I/R03-dark-960.webp",
           "width": 960,
           "height": 697,
-          "bytes": 50850
+          "bytes": 48954
         },
         {
           "path": "images/screenshots/en/I/R03-dark-1600.webp",
           "width": 1600,
           "height": 1162,
-          "bytes": 91722
+          "bytes": 90110
         }
       ],
       "source": {
         "id": "R03-I-en-dark",
-        "origin": "1.4",
-        "sha256": "46c4981336411f28f477706ad1fda571667545ca9dcf508f600c8dc1a0ee8290",
+        "origin": "1.14",
+        "sha256": "cb7e724d6ba611df1b54bcf431b0ad3fe4c1c57cc254230a909f0bd46d0d81eb",
         "frame": {
           "file": "duo-inner.png",
           "sha256": "bd684d4cd2b68756ca008c158b9c0cbfeeb134bf3b5e481b3d0dd02d783211f1",
@@ -1939,44 +1939,44 @@
     },
     "zh/L/R03/light": {
       "cropped": false,
-      "width": 2300,
-      "height": 3000,
+      "width": 3000,
+      "height": 2300,
       "variants": [
         {
           "path": "images/screenshots/zh/L/R03-light-480.webp",
           "width": 480,
-          "height": 626,
-          "bytes": 28104
+          "height": 368,
+          "bytes": 15264
         },
         {
           "path": "images/screenshots/zh/L/R03-light-960.webp",
           "width": 960,
-          "height": 1252,
-          "bytes": 82556
+          "height": 736,
+          "bytes": 46528
         },
         {
           "path": "images/screenshots/zh/L/R03-light-1600.webp",
           "width": 1600,
-          "height": 2087,
-          "bytes": 153178
+          "height": 1227,
+          "bytes": 92274
         }
       ],
       "source": {
         "id": "R03-L-zh-Hans-light",
-        "origin": "1.3",
-        "sha256": "b44c7fd86e2352a23349105df9df0e071bc8b54feac9d0410c6ff025a23fa0c0",
+        "origin": "1.14",
+        "sha256": "418838341dca36556368a878592e7ee9d4b4bfa0353c2f389dc294d686ab28d3",
         "frame": {
-          "file": "ipad13.png",
-          "sha256": "0f995b4f4f48ea4f50f4da416eb18979ca4b0987a653158730a3b272901c2cc6",
+          "file": "ipad-landscape.png",
+          "sha256": "1baa558379ab9e0d7e43089927fe9c7f4a16cc020d0675bc21a8c1c898ca619e",
           "screen": [
-            118,
             124,
-            2064,
-            2752
+            118,
+            2752,
+            2064
           ],
           "canvas": [
-            2300,
-            3000
+            3000,
+            2300
           ]
         }
       }
@@ -1990,25 +1990,25 @@
           "path": "images/screenshots/zh/L/R03-dark-480.webp",
           "width": 480,
           "height": 368,
-          "bytes": 13174
+          "bytes": 14148
         },
         {
           "path": "images/screenshots/zh/L/R03-dark-960.webp",
           "width": 960,
           "height": 736,
-          "bytes": 41756
+          "bytes": 44132
         },
         {
           "path": "images/screenshots/zh/L/R03-dark-1600.webp",
           "width": 1600,
           "height": 1227,
-          "bytes": 83620
+          "bytes": 88268
         }
       ],
       "source": {
         "id": "R03-L-zh-Hans-dark",
-        "origin": "1.4",
-        "sha256": "6650d1736862e02209d3f530b663c323b49a67f2aec5aac4233310da0c67bda1",
+        "origin": "1.14",
+        "sha256": "e0125702fc0bba3081797e63094bb3f9f4ca27096a9d02502aa8ac9ae665d4b4",
         "frame": {
           "file": "ipad-landscape.png",
           "sha256": "1baa558379ab9e0d7e43089927fe9c7f4a16cc020d0675bc21a8c1c898ca619e",
@@ -2027,44 +2027,44 @@
     },
     "en/L/R03/light": {
       "cropped": false,
-      "width": 2300,
-      "height": 3000,
+      "width": 3000,
+      "height": 2300,
       "variants": [
         {
           "path": "images/screenshots/en/L/R03-light-480.webp",
           "width": 480,
-          "height": 626,
-          "bytes": 31638
+          "height": 368,
+          "bytes": 14552
         },
         {
           "path": "images/screenshots/en/L/R03-light-960.webp",
           "width": 960,
-          "height": 1252,
-          "bytes": 87518
+          "height": 736,
+          "bytes": 43072
         },
         {
           "path": "images/screenshots/en/L/R03-light-1600.webp",
           "width": 1600,
-          "height": 2087,
-          "bytes": 162704
+          "height": 1227,
+          "bytes": 83028
         }
       ],
       "source": {
         "id": "R03-L-en-light",
-        "origin": "1.3",
-        "sha256": "17bd900ea4b03500b36574239c63dda9e54eb780391e9ae8ff7b75d38a2d6f67",
+        "origin": "1.14",
+        "sha256": "7e07111200f70d8a6a12b2b416b88685ffcbe5bfbee1741917e398851dfbe62c",
         "frame": {
-          "file": "ipad13.png",
-          "sha256": "0f995b4f4f48ea4f50f4da416eb18979ca4b0987a653158730a3b272901c2cc6",
+          "file": "ipad-landscape.png",
+          "sha256": "1baa558379ab9e0d7e43089927fe9c7f4a16cc020d0675bc21a8c1c898ca619e",
           "screen": [
-            118,
             124,
-            2064,
-            2752
+            118,
+            2752,
+            2064
           ],
           "canvas": [
-            2300,
-            3000
+            3000,
+            2300
           ]
         }
       }
@@ -2078,25 +2078,25 @@
           "path": "images/screenshots/en/L/R03-dark-480.webp",
           "width": 480,
           "height": 368,
-          "bytes": 12568
+          "bytes": 13620
         },
         {
           "path": "images/screenshots/en/L/R03-dark-960.webp",
           "width": 960,
           "height": 736,
-          "bytes": 38328
+          "bytes": 40388
         },
         {
           "path": "images/screenshots/en/L/R03-dark-1600.webp",
           "width": 1600,
           "height": 1227,
-          "bytes": 73700
+          "bytes": 79224
         }
       ],
       "source": {
         "id": "R03-L-en-dark",
-        "origin": "1.4",
-        "sha256": "c8e6d3d2f73459ef445192dec0675c548ebe0910a093126542b7cbb25fec5056",
+        "origin": "1.14",
+        "sha256": "92f66be75507ff53c6e66f2bd09638d1cd3ab24140158cd00bea5ba2489abede",
         "frame": {
           "file": "ipad-landscape.png",
           "sha256": "1baa558379ab9e0d7e43089927fe9c7f4a16cc020d0675bc21a8c1c898ca619e",
@@ -3530,25 +3530,25 @@
           "path": "images/screenshots/zh/F/R06-light-480.webp",
           "width": 480,
           "height": 981,
-          "bytes": 25950
+          "bytes": 29046
         },
         {
           "path": "images/screenshots/zh/F/R06-light-960.webp",
           "width": 960,
           "height": 1963,
-          "bytes": 60532
+          "bytes": 68314
         },
         {
           "path": "images/screenshots/zh/F/R06-light-1350.webp",
           "width": 1350,
           "height": 2760,
-          "bytes": 106420
+          "bytes": 111862
         }
       ],
       "source": {
         "id": "R06-F-zh-Hans-light",
-        "origin": "1.4",
-        "sha256": "fce8ea0b9dc541bd0dfec511832a12e80fa5d6081c080a6ed18564712ef5162d",
+        "origin": "1.14",
+        "sha256": "ecb3927f9174df09406d57ecb8ceb8b929bca244d8c88abe4a068de4b4b2d2e9",
         "frame": {
           "file": "iphone18pro.png",
           "sha256": "cb7b20a551c4fd63e794e1dd08ab0096816a12e72d38503f36a242550f07264c",
@@ -3574,25 +3574,25 @@
           "path": "images/screenshots/zh/F/R06-dark-480.webp",
           "width": 480,
           "height": 981,
-          "bytes": 23902
+          "bytes": 27284
         },
         {
           "path": "images/screenshots/zh/F/R06-dark-960.webp",
           "width": 960,
           "height": 1963,
-          "bytes": 56738
+          "bytes": 65334
         },
         {
           "path": "images/screenshots/zh/F/R06-dark-1350.webp",
           "width": 1350,
           "height": 2760,
-          "bytes": 100190
+          "bytes": 109714
         }
       ],
       "source": {
         "id": "R06-F-zh-Hans-dark",
-        "origin": "1.4",
-        "sha256": "54973eaecca56c6550b6c3e55263ccb33ef49dbfa88e75f7ad6f92c882049e36",
+        "origin": "1.14",
+        "sha256": "9b3f7e25785a22843055f44c51803d809f100902d74c814386874c5233584922",
         "frame": {
           "file": "iphone18pro.png",
           "sha256": "cb7b20a551c4fd63e794e1dd08ab0096816a12e72d38503f36a242550f07264c",
@@ -3618,25 +3618,25 @@
           "path": "images/screenshots/en/F/R06-light-480.webp",
           "width": 480,
           "height": 981,
-          "bytes": 30848
+          "bytes": 34490
         },
         {
           "path": "images/screenshots/en/F/R06-light-960.webp",
           "width": 960,
           "height": 1963,
-          "bytes": 72096
+          "bytes": 81016
         },
         {
           "path": "images/screenshots/en/F/R06-light-1350.webp",
           "width": 1350,
           "height": 2760,
-          "bytes": 126062
+          "bytes": 132348
         }
       ],
       "source": {
         "id": "R06-F-en-light",
-        "origin": "1.4",
-        "sha256": "fb93a37b141b23d14bde40ddc7fa237783eb0f7eabb4b62856621b2e63d0d3aa",
+        "origin": "1.14",
+        "sha256": "88cec5edf0c43b779fb8f85eb55969ebfe84f646251d42448fdfbcdc8dcff5bd",
         "frame": {
           "file": "iphone18pro.png",
           "sha256": "cb7b20a551c4fd63e794e1dd08ab0096816a12e72d38503f36a242550f07264c",
@@ -3662,25 +3662,25 @@
           "path": "images/screenshots/en/F/R06-dark-480.webp",
           "width": 480,
           "height": 981,
-          "bytes": 28884
+          "bytes": 32354
         },
         {
           "path": "images/screenshots/en/F/R06-dark-960.webp",
           "width": 960,
           "height": 1963,
-          "bytes": 68186
+          "bytes": 77990
         },
         {
           "path": "images/screenshots/en/F/R06-dark-1350.webp",
           "width": 1350,
           "height": 2760,
-          "bytes": 120430
+          "bytes": 130066
         }
       ],
       "source": {
         "id": "R06-F-en-dark",
-        "origin": "1.4",
-        "sha256": "8584ce9b5f511e7dd1ed2b0d82d31a42b93ff11333772e3e3e868f2eb1458768",
+        "origin": "1.14",
+        "sha256": "f4d656368e0ecc76e6257902c19c2943eb8884ecfb9d650687ef10132a8e2d8e",
         "frame": {
           "file": "iphone18pro.png",
           "sha256": "cb7b20a551c4fd63e794e1dd08ab0096816a12e72d38503f36a242550f07264c",
@@ -3706,25 +3706,25 @@
           "path": "images/screenshots/zh/O/R06-light-480.webp",
           "width": 480,
           "height": 669,
-          "bytes": 21598
+          "bytes": 24410
         },
         {
           "path": "images/screenshots/zh/O/R06-light-960.webp",
           "width": 960,
           "height": 1338,
-          "bytes": 51822
+          "bytes": 58540
         },
         {
           "path": "images/screenshots/zh/O/R06-light-1574.webp",
           "width": 1574,
           "height": 2194,
-          "bytes": 95266
+          "bytes": 110956
         }
       ],
       "source": {
         "id": "R06-O-zh-Hans-light",
-        "origin": "1.4",
-        "sha256": "d2953c10c7a7d1d80421cbb325fa5550022eb17570bc306efa2b860ee88e3fea",
+        "origin": "1.14",
+        "sha256": "8dd5dfd1eb06a0aaf4ea1513a4955eeb86e75527414f0305ed30c0de7937feac",
         "frame": {
           "file": "duo-outer.png",
           "sha256": "f972a6062a0ca2bef2186d61366beaf746a7725a34a4bfa1dabc4410d7c0dbdf",
@@ -3750,25 +3750,25 @@
           "path": "images/screenshots/zh/O/R06-dark-480.webp",
           "width": 480,
           "height": 669,
-          "bytes": 20194
+          "bytes": 22890
         },
         {
           "path": "images/screenshots/zh/O/R06-dark-960.webp",
           "width": 960,
           "height": 1338,
-          "bytes": 48588
+          "bytes": 55880
         },
         {
           "path": "images/screenshots/zh/O/R06-dark-1574.webp",
           "width": 1574,
           "height": 2194,
-          "bytes": 92742
+          "bytes": 105662
         }
       ],
       "source": {
         "id": "R06-O-zh-Hans-dark",
-        "origin": "1.4",
-        "sha256": "ab335067d724f09b0fccfc73804cf736474f7cee5cdc9c237e0d4dfcc4ee8009",
+        "origin": "1.14",
+        "sha256": "f51456999bbf26ec783fff23ace39f6bb2ad2d79421b9275d96063cda56223b4",
         "frame": {
           "file": "duo-outer.png",
           "sha256": "f972a6062a0ca2bef2186d61366beaf746a7725a34a4bfa1dabc4410d7c0dbdf",
@@ -3794,25 +3794,25 @@
           "path": "images/screenshots/en/O/R06-light-480.webp",
           "width": 480,
           "height": 669,
-          "bytes": 26338
+          "bytes": 28870
         },
         {
           "path": "images/screenshots/en/O/R06-light-960.webp",
           "width": 960,
           "height": 1338,
-          "bytes": 61776
+          "bytes": 68638
         },
         {
           "path": "images/screenshots/en/O/R06-light-1574.webp",
           "width": 1574,
           "height": 2194,
-          "bytes": 114752
+          "bytes": 130876
         }
       ],
       "source": {
         "id": "R06-O-en-light",
-        "origin": "1.4",
-        "sha256": "41d413ff83992d90477af644f477416344662c2914153c8d2d3155c62521745b",
+        "origin": "1.14",
+        "sha256": "800ae08c33ae06b4a199269d7af624833eba83c00c8b0c6778a61dbe71f26138",
         "frame": {
           "file": "duo-outer.png",
           "sha256": "f972a6062a0ca2bef2186d61366beaf746a7725a34a4bfa1dabc4410d7c0dbdf",
@@ -3838,25 +3838,25 @@
           "path": "images/screenshots/en/O/R06-dark-480.webp",
           "width": 480,
           "height": 669,
-          "bytes": 24522
+          "bytes": 27206
         },
         {
           "path": "images/screenshots/en/O/R06-dark-960.webp",
           "width": 960,
           "height": 1338,
-          "bytes": 58494
+          "bytes": 66246
         },
         {
           "path": "images/screenshots/en/O/R06-dark-1574.webp",
           "width": 1574,
           "height": 2194,
-          "bytes": 112510
+          "bytes": 125944
         }
       ],
       "source": {
         "id": "R06-O-en-dark",
-        "origin": "1.4",
-        "sha256": "0e168a92f54c591cfe37b3cfa2a200c33c44804e3667ddbd1fb2a933e3a3eba0",
+        "origin": "1.14",
+        "sha256": "6ff5039a0ee287fb65f6130ea6d821bbb50ac7fca4b797a0660ba36103c30fab",
         "frame": {
           "file": "duo-outer.png",
           "sha256": "f972a6062a0ca2bef2186d61366beaf746a7725a34a4bfa1dabc4410d7c0dbdf",
@@ -3882,25 +3882,25 @@
           "path": "images/screenshots/zh/I/R06-light-480.webp",
           "width": 480,
           "height": 349,
-          "bytes": 10230
+          "bytes": 10214
         },
         {
           "path": "images/screenshots/zh/I/R06-light-960.webp",
           "width": 960,
           "height": 697,
-          "bytes": 29520
+          "bytes": 27672
         },
         {
           "path": "images/screenshots/zh/I/R06-light-1600.webp",
           "width": 1600,
           "height": 1162,
-          "bytes": 59698
+          "bytes": 54136
         }
       ],
       "source": {
         "id": "R06-I-zh-Hans-light",
-        "origin": "1.4",
-        "sha256": "d1d9facb7cbde17a65e44976da210fbc342413302f6078c59c45ae05f8d71d1e",
+        "origin": "1.14",
+        "sha256": "391bc4decbfacede2e995e3977c4ca24bb8a1cf4deb9dd325f9e6d2dbdb0299a",
         "frame": {
           "file": "duo-inner.png",
           "sha256": "bd684d4cd2b68756ca008c158b9c0cbfeeb134bf3b5e481b3d0dd02d783211f1",
@@ -3926,25 +3926,25 @@
           "path": "images/screenshots/zh/I/R06-dark-480.webp",
           "width": 480,
           "height": 349,
-          "bytes": 9222
+          "bytes": 9606
         },
         {
           "path": "images/screenshots/zh/I/R06-dark-960.webp",
           "width": 960,
           "height": 697,
-          "bytes": 26294
+          "bytes": 25856
         },
         {
           "path": "images/screenshots/zh/I/R06-dark-1600.webp",
           "width": 1600,
           "height": 1162,
-          "bytes": 53406
+          "bytes": 51464
         }
       ],
       "source": {
         "id": "R06-I-zh-Hans-dark",
-        "origin": "1.4",
-        "sha256": "2f6e80fc21e07cf07e3a9121cb32618f40e83a6fb9d392586757e2c9959a1f0f",
+        "origin": "1.14",
+        "sha256": "28af4cfc361b5835e14ee31a1b7885ebcdf478ff8463775f6ddf254015be6709",
         "frame": {
           "file": "duo-inner.png",
           "sha256": "bd684d4cd2b68756ca008c158b9c0cbfeeb134bf3b5e481b3d0dd02d783211f1",
@@ -3970,25 +3970,25 @@
           "path": "images/screenshots/en/I/R06-light-480.webp",
           "width": 480,
           "height": 349,
-          "bytes": 12410
+          "bytes": 12068
         },
         {
           "path": "images/screenshots/en/I/R06-light-960.webp",
           "width": 960,
           "height": 697,
-          "bytes": 34318
+          "bytes": 31990
         },
         {
           "path": "images/screenshots/en/I/R06-light-1600.webp",
           "width": 1600,
           "height": 1162,
-          "bytes": 69390
+          "bytes": 62718
         }
       ],
       "source": {
         "id": "R06-I-en-light",
-        "origin": "1.4",
-        "sha256": "ca81aa2127522fbb5fe3df86dde58b1b0fc6a98418ab2863a53af210a3d08c39",
+        "origin": "1.14",
+        "sha256": "50f47aa5f970bbe7a9dede60f402d686575bb89daf25718f75245f213a350657",
         "frame": {
           "file": "duo-inner.png",
           "sha256": "bd684d4cd2b68756ca008c158b9c0cbfeeb134bf3b5e481b3d0dd02d783211f1",
@@ -4014,25 +4014,25 @@
           "path": "images/screenshots/en/I/R06-dark-480.webp",
           "width": 480,
           "height": 349,
-          "bytes": 11076
+          "bytes": 11374
         },
         {
           "path": "images/screenshots/en/I/R06-dark-960.webp",
           "width": 960,
           "height": 697,
-          "bytes": 30944
+          "bytes": 30588
         },
         {
           "path": "images/screenshots/en/I/R06-dark-1600.webp",
           "width": 1600,
           "height": 1162,
-          "bytes": 62048
+          "bytes": 60938
         }
       ],
       "source": {
         "id": "R06-I-en-dark",
-        "origin": "1.4",
-        "sha256": "08131a573760c5612057f4c042167062094454a8ce2cfe76ae7610c45010941d",
+        "origin": "1.14",
+        "sha256": "22ac9d307480cd232bd9095820c3da7321ff7a9c8bdcd5fb6a25f26fdb931ae1",
         "frame": {
           "file": "duo-inner.png",
           "sha256": "bd684d4cd2b68756ca008c158b9c0cbfeeb134bf3b5e481b3d0dd02d783211f1",
@@ -4058,25 +4058,25 @@
           "path": "images/screenshots/zh/L/R06-light-480.webp",
           "width": 480,
           "height": 368,
-          "bytes": 6866
+          "bytes": 6340
         },
         {
           "path": "images/screenshots/zh/L/R06-light-960.webp",
           "width": 960,
           "height": 736,
-          "bytes": 23024
+          "bytes": 17918
         },
         {
           "path": "images/screenshots/zh/L/R06-light-1600.webp",
           "width": 1600,
           "height": 1227,
-          "bytes": 51966
+          "bytes": 38486
         }
       ],
       "source": {
         "id": "R06-L-zh-Hans-light",
-        "origin": "1.4",
-        "sha256": "556e16b931b96ae4341117df978c33f3c83f58a30c40e7ac30578ec6aec7d729",
+        "origin": "1.14",
+        "sha256": "686c74ed6db3eb5091d8a5b83033b723aae1823c22c686900bcd1041de7bb11f",
         "frame": {
           "file": "ipad-landscape.png",
           "sha256": "1baa558379ab9e0d7e43089927fe9c7f4a16cc020d0675bc21a8c1c898ca619e",
@@ -4102,25 +4102,25 @@
           "path": "images/screenshots/zh/L/R06-dark-480.webp",
           "width": 480,
           "height": 368,
-          "bytes": 5530
+          "bytes": 5522
         },
         {
           "path": "images/screenshots/zh/L/R06-dark-960.webp",
           "width": 960,
           "height": 736,
-          "bytes": 17880
+          "bytes": 16046
         },
         {
           "path": "images/screenshots/zh/L/R06-dark-1600.webp",
           "width": 1600,
           "height": 1227,
-          "bytes": 42110
+          "bytes": 34412
         }
       ],
       "source": {
         "id": "R06-L-zh-Hans-dark",
-        "origin": "1.4",
-        "sha256": "9e19033952502dd6b695de5f91ff2fdc7614ea0b1722c2bf765a312869d94b5d",
+        "origin": "1.14",
+        "sha256": "3a6cb950fc6022724097f96d432175e6c6a03c75cf5b1d7d5d59ed54357253a2",
         "frame": {
           "file": "ipad-landscape.png",
           "sha256": "1baa558379ab9e0d7e43089927fe9c7f4a16cc020d0675bc21a8c1c898ca619e",
@@ -4146,25 +4146,25 @@
           "path": "images/screenshots/en/L/R06-light-480.webp",
           "width": 480,
           "height": 368,
-          "bytes": 8040
+          "bytes": 7682
         },
         {
           "path": "images/screenshots/en/L/R06-light-960.webp",
           "width": 960,
           "height": 736,
-          "bytes": 27042
+          "bytes": 22822
         },
         {
           "path": "images/screenshots/en/L/R06-light-1600.webp",
           "width": 1600,
           "height": 1227,
-          "bytes": 58902
+          "bytes": 46470
         }
       ],
       "source": {
         "id": "R06-L-en-light",
-        "origin": "1.4",
-        "sha256": "4717cc8681bbcec1b8ae46559e26148ae42336813a5ce08f13c505722aa07711",
+        "origin": "1.14",
+        "sha256": "9a57fda55c83cf765e8eb37445382ffd45b90f5c7e81f4fa8b5112e72a22a919",
         "frame": {
           "file": "ipad-landscape.png",
           "sha256": "1baa558379ab9e0d7e43089927fe9c7f4a16cc020d0675bc21a8c1c898ca619e",
@@ -4190,25 +4190,25 @@
           "path": "images/screenshots/en/L/R06-dark-480.webp",
           "width": 480,
           "height": 368,
-          "bytes": 6594
+          "bytes": 6648
         },
         {
           "path": "images/screenshots/en/L/R06-dark-960.webp",
           "width": 960,
           "height": 736,
-          "bytes": 22208
+          "bytes": 20410
         },
         {
           "path": "images/screenshots/en/L/R06-dark-1600.webp",
           "width": 1600,
           "height": 1227,
-          "bytes": 48364
+          "bytes": 42066
         }
       ],
       "source": {
         "id": "R06-L-en-dark",
-        "origin": "1.4",
-        "sha256": "fd07d3951dc9b21b27c395691ebc89d6c2865b9b83c4f7a5f2db23d8d5f9ec31",
+        "origin": "1.14",
+        "sha256": "7170d3069408d2303d8005bddaceea33748e8fd9738946cb5e548bc48039226e",
         "frame": {
           "file": "ipad-landscape.png",
           "sha256": "1baa558379ab9e0d7e43089927fe9c7f4a16cc020d0675bc21a8c1c898ca619e",
@@ -5642,25 +5642,25 @@
           "path": "images/screenshots/zh/F/R15-light-480.webp",
           "width": 480,
           "height": 981,
-          "bytes": 54982
+          "bytes": 55370
         },
         {
           "path": "images/screenshots/zh/F/R15-light-960.webp",
           "width": 960,
           "height": 1963,
-          "bytes": 122662
+          "bytes": 123880
         },
         {
           "path": "images/screenshots/zh/F/R15-light-1350.webp",
           "width": 1350,
           "height": 2760,
-          "bytes": 192606
+          "bytes": 194838
         }
       ],
       "source": {
         "id": "R15-F-zh-Hans-light",
-        "origin": "1.11",
-        "sha256": "83f688e212ef6f3c0a1b33b3d71d45fe4607c7cdcce68c985cf15a092538772d",
+        "origin": "1.13",
+        "sha256": "633a25ac11ea968283ff39d04cfb0b59a4ac04d14472e18ef76c6daab07aa7e8",
         "frame": {
           "file": "iphone18pro.png",
           "sha256": "cb7b20a551c4fd63e794e1dd08ab0096816a12e72d38503f36a242550f07264c",
@@ -5686,25 +5686,25 @@
           "path": "images/screenshots/zh/F/R15-dark-480.webp",
           "width": 480,
           "height": 981,
-          "bytes": 52710
+          "bytes": 53796
         },
         {
           "path": "images/screenshots/zh/F/R15-dark-960.webp",
           "width": 960,
           "height": 1963,
-          "bytes": 119944
+          "bytes": 120696
         },
         {
           "path": "images/screenshots/zh/F/R15-dark-1350.webp",
           "width": 1350,
           "height": 2760,
-          "bytes": 190646
+          "bytes": 192242
         }
       ],
       "source": {
         "id": "R15-F-zh-Hans-dark",
-        "origin": "1.11",
-        "sha256": "f516ad445092d5a596360e92d3f4886605ca721e52a580df505b40067090a038",
+        "origin": "1.14",
+        "sha256": "bc90b9315e2a402f96deb5fb132f41a4f04e713b308fce38b7f018515f1cdcbd",
         "frame": {
           "file": "iphone18pro.png",
           "sha256": "cb7b20a551c4fd63e794e1dd08ab0096816a12e72d38503f36a242550f07264c",
@@ -5730,25 +5730,25 @@
           "path": "images/screenshots/en/F/R15-light-480.webp",
           "width": 480,
           "height": 981,
-          "bytes": 55100
+          "bytes": 55320
         },
         {
           "path": "images/screenshots/en/F/R15-light-960.webp",
           "width": 960,
           "height": 1963,
-          "bytes": 122292
+          "bytes": 123370
         },
         {
           "path": "images/screenshots/en/F/R15-light-1350.webp",
           "width": 1350,
           "height": 2760,
-          "bytes": 195590
+          "bytes": 200462
         }
       ],
       "source": {
         "id": "R15-F-en-light",
-        "origin": "1.11",
-        "sha256": "86844c00614953b3dfe3b8e012982d2780e05894cb7978e659e0527556df25d5",
+        "origin": "1.13",
+        "sha256": "a8ac0d8027a60303adeef72d0da3ad4b2503054637cb320f3a517cca2f1ec04f",
         "frame": {
           "file": "iphone18pro.png",
           "sha256": "cb7b20a551c4fd63e794e1dd08ab0096816a12e72d38503f36a242550f07264c",
@@ -5774,25 +5774,25 @@
           "path": "images/screenshots/en/F/R15-dark-480.webp",
           "width": 480,
           "height": 981,
-          "bytes": 53448
+          "bytes": 53660
         },
         {
           "path": "images/screenshots/en/F/R15-dark-960.webp",
           "width": 960,
           "height": 1963,
-          "bytes": 119158
+          "bytes": 120002
         },
         {
           "path": "images/screenshots/en/F/R15-dark-1350.webp",
           "width": 1350,
           "height": 2760,
-          "bytes": 193074
+          "bytes": 194356
         }
       ],
       "source": {
         "id": "R15-F-en-dark",
-        "origin": "1.11",
-        "sha256": "c2472b266c9fd358ad42645750c2f3685b97b8f9432746b92e11ce33fcbcbca8",
+        "origin": "1.14",
+        "sha256": "c0c1cb55936cc260183fdfa1db9b3f9c0ab1023b8eeec5b205fa61d76f595961",
         "frame": {
           "file": "iphone18pro.png",
           "sha256": "cb7b20a551c4fd63e794e1dd08ab0096816a12e72d38503f36a242550f07264c",
@@ -5818,25 +5818,25 @@
           "path": "images/screenshots/zh/P/R15-light-480.webp",
           "width": 480,
           "height": 626,
-          "bytes": 31324
+          "bytes": 31390
         },
         {
           "path": "images/screenshots/zh/P/R15-light-960.webp",
           "width": 960,
           "height": 1252,
-          "bytes": 90482
+          "bytes": 90800
         },
         {
           "path": "images/screenshots/zh/P/R15-light-1600.webp",
           "width": 1600,
           "height": 2087,
-          "bytes": 169216
+          "bytes": 170150
         }
       ],
       "source": {
         "id": "R15-P-zh-Hans-light",
-        "origin": "1.11",
-        "sha256": "478bf04a7be402183e36e523e92e3f86d4fa857226eb970dbe7662af53851559",
+        "origin": "1.13",
+        "sha256": "a1ad6bed822865d5f51a9c0b89b605a70668fb50d017218906aed80491e7c1ff",
         "frame": {
           "file": "ipad-portrait.png",
           "sha256": "0f995b4f4f48ea4f50f4da416eb18979ca4b0987a653158730a3b272901c2cc6",
@@ -5862,25 +5862,25 @@
           "path": "images/screenshots/zh/P/R15-dark-480.webp",
           "width": 480,
           "height": 626,
-          "bytes": 30362
+          "bytes": 30634
         },
         {
           "path": "images/screenshots/zh/P/R15-dark-960.webp",
           "width": 960,
           "height": 1252,
-          "bytes": 89148
+          "bytes": 89636
         },
         {
           "path": "images/screenshots/zh/P/R15-dark-1600.webp",
           "width": 1600,
           "height": 2087,
-          "bytes": 166580
+          "bytes": 167174
         }
       ],
       "source": {
         "id": "R15-P-zh-Hans-dark",
-        "origin": "1.11",
-        "sha256": "5c99f493c88107be4bcd7af8be756bb3e98bb956890273e029bae1e32c04628d",
+        "origin": "1.14",
+        "sha256": "ba760633792fa0c35fa610e58abeaac20d0458371a350951b50f4d9e6a06043b",
         "frame": {
           "file": "ipad-portrait.png",
           "sha256": "0f995b4f4f48ea4f50f4da416eb18979ca4b0987a653158730a3b272901c2cc6",
@@ -5906,25 +5906,25 @@
           "path": "images/screenshots/en/P/R15-light-480.webp",
           "width": 480,
           "height": 626,
-          "bytes": 30840
+          "bytes": 31148
         },
         {
           "path": "images/screenshots/en/P/R15-light-960.webp",
           "width": 960,
           "height": 1252,
-          "bytes": 84852
+          "bytes": 85072
         },
         {
           "path": "images/screenshots/en/P/R15-light-1600.webp",
           "width": 1600,
           "height": 2087,
-          "bytes": 157892
+          "bytes": 159106
         }
       ],
       "source": {
         "id": "R15-P-en-light",
-        "origin": "1.11",
-        "sha256": "58249981e3ba54b92bc63348a1358934c39c657bac8485e8e50f006b2d84bdd4",
+        "origin": "1.13",
+        "sha256": "8887639ddd4263b2dd34fbe65b0be6e784b4917c0a30107f870b8503ea991d83",
         "frame": {
           "file": "ipad-portrait.png",
           "sha256": "0f995b4f4f48ea4f50f4da416eb18979ca4b0987a653158730a3b272901c2cc6",
@@ -5950,25 +5950,25 @@
           "path": "images/screenshots/en/P/R15-dark-480.webp",
           "width": 480,
           "height": 626,
-          "bytes": 29810
+          "bytes": 30232
         },
         {
           "path": "images/screenshots/en/P/R15-dark-960.webp",
           "width": 960,
           "height": 1252,
-          "bytes": 83774
+          "bytes": 84062
         },
         {
           "path": "images/screenshots/en/P/R15-dark-1600.webp",
           "width": 1600,
           "height": 2087,
-          "bytes": 152762
+          "bytes": 157220
         }
       ],
       "source": {
         "id": "R15-P-en-dark",
-        "origin": "1.11",
-        "sha256": "f48eade21b270f095ad992515ea22a746fb3cfefa68aa15230b7a989ee5ec083",
+        "origin": "1.14",
+        "sha256": "881bda4303c5c79adc5563aa47878725e4773bcb1671dd0805ad14b79dd99006",
         "frame": {
           "file": "ipad-portrait.png",
           "sha256": "0f995b4f4f48ea4f50f4da416eb18979ca4b0987a653158730a3b272901c2cc6",
@@ -5994,25 +5994,25 @@
           "path": "images/screenshots/zh/L/R15-light-480.webp",
           "width": 480,
           "height": 368,
-          "bytes": 14960
+          "bytes": 14930
         },
         {
           "path": "images/screenshots/zh/L/R15-light-960.webp",
           "width": 960,
           "height": 736,
-          "bytes": 46202
+          "bytes": 47834
         },
         {
           "path": "images/screenshots/zh/L/R15-light-1600.webp",
           "width": 1600,
           "height": 1227,
-          "bytes": 92472
+          "bytes": 96188
         }
       ],
       "source": {
         "id": "R15-L-zh-Hans-light",
-        "origin": "1.11",
-        "sha256": "08cf65b556b319081c53d1103e00605e7640b98d03663a60824ae6dfe1aec508",
+        "origin": "1.14",
+        "sha256": "3c082a2e8ae49d7dbea6e88b6b285a3ab2fd0ab404d32a2e22ceb38ac2b81d3e",
         "frame": {
           "file": "ipad-landscape.png",
           "sha256": "1baa558379ab9e0d7e43089927fe9c7f4a16cc020d0675bc21a8c1c898ca619e",
@@ -6038,25 +6038,25 @@
           "path": "images/screenshots/zh/L/R15-dark-480.webp",
           "width": 480,
           "height": 368,
-          "bytes": 14454
+          "bytes": 14302
         },
         {
           "path": "images/screenshots/zh/L/R15-dark-960.webp",
           "width": 960,
           "height": 736,
-          "bytes": 46820
+          "bytes": 47138
         },
         {
           "path": "images/screenshots/zh/L/R15-dark-1600.webp",
           "width": 1600,
           "height": 1227,
-          "bytes": 93744
+          "bytes": 94210
         }
       ],
       "source": {
         "id": "R15-L-zh-Hans-dark",
-        "origin": "1.11",
-        "sha256": "d507a79269607632c408aaf4326db28c2f32864ca71a3a910334fd1ff49b3fac",
+        "origin": "1.14",
+        "sha256": "6c408cd3dd0807fe971d29fecf2bb246f5c3b085cf4da5b3a033dc1556bdd020",
         "frame": {
           "file": "ipad-landscape.png",
           "sha256": "1baa558379ab9e0d7e43089927fe9c7f4a16cc020d0675bc21a8c1c898ca619e",
@@ -6082,25 +6082,25 @@
           "path": "images/screenshots/en/L/R15-light-480.webp",
           "width": 480,
           "height": 368,
-          "bytes": 16036
+          "bytes": 16012
         },
         {
           "path": "images/screenshots/en/L/R15-light-960.webp",
           "width": 960,
           "height": 736,
-          "bytes": 46580
+          "bytes": 46878
         },
         {
           "path": "images/screenshots/en/L/R15-light-1600.webp",
           "width": 1600,
           "height": 1227,
-          "bytes": 91718
+          "bytes": 92406
         }
       ],
       "source": {
         "id": "R15-L-en-light",
-        "origin": "1.11",
-        "sha256": "83ca40c840dc4a68c0d0a75f9d9d42dd741b6710ec5c99ff0a94fe28001f13a2",
+        "origin": "1.14",
+        "sha256": "db9a5a763f172c025d52be732f5ea8f1154c0a7b588d9e29ce3dbe460c3782fd",
         "frame": {
           "file": "ipad-landscape.png",
           "sha256": "1baa558379ab9e0d7e43089927fe9c7f4a16cc020d0675bc21a8c1c898ca619e",
@@ -6126,25 +6126,25 @@
           "path": "images/screenshots/en/L/R15-dark-480.webp",
           "width": 480,
           "height": 368,
-          "bytes": 15398
+          "bytes": 15506
         },
         {
           "path": "images/screenshots/en/L/R15-dark-960.webp",
           "width": 960,
           "height": 736,
-          "bytes": 45450
+          "bytes": 46122
         },
         {
           "path": "images/screenshots/en/L/R15-dark-1600.webp",
           "width": 1600,
           "height": 1227,
-          "bytes": 89942
+          "bytes": 90324
         }
       ],
       "source": {
         "id": "R15-L-en-dark",
-        "origin": "1.11",
-        "sha256": "d5fb063687a794eb49307579f9fe904ac4ecebc5a04434ed4f7f50c3a3ff66b1",
+        "origin": "1.14",
+        "sha256": "cc990eda10e16a1c13dced9e220243d06096931d5aeeaf7d10d8eaa78b4b81b4",
         "frame": {
           "file": "ipad-landscape.png",
           "sha256": "1baa558379ab9e0d7e43089927fe9c7f4a16cc020d0675bc21a8c1c898ca619e",
@@ -6170,25 +6170,25 @@
           "path": "images/screenshots/zh/O/R15-light-480.webp",
           "width": 480,
           "height": 669,
-          "bytes": 31322
+          "bytes": 39740
         },
         {
           "path": "images/screenshots/zh/O/R15-light-960.webp",
           "width": 960,
           "height": 1338,
-          "bytes": 71948
+          "bytes": 89972
         },
         {
           "path": "images/screenshots/zh/O/R15-light-1574.webp",
           "width": 1574,
           "height": 2194,
-          "bytes": 127160
+          "bytes": 160028
         }
       ],
       "source": {
         "id": "R15-O-zh-Hans-light",
-        "origin": "1.11",
-        "sha256": "fd11153006c9d87d2a4e12d035b218f7caaaa4a38b1a56cfc414ec2dc0647489",
+        "origin": "1.14",
+        "sha256": "f121262bdbd12166029a57c97bf5373a3166857044ba9921a7648adf5d2f5203",
         "frame": {
           "file": "duo-outer.png",
           "sha256": "f972a6062a0ca2bef2186d61366beaf746a7725a34a4bfa1dabc4410d7c0dbdf",
@@ -6214,25 +6214,25 @@
           "path": "images/screenshots/zh/O/R15-dark-480.webp",
           "width": 480,
           "height": 669,
-          "bytes": 30442
+          "bytes": 38566
         },
         {
           "path": "images/screenshots/zh/O/R15-dark-960.webp",
           "width": 960,
           "height": 1338,
-          "bytes": 69994
+          "bytes": 87546
         },
         {
           "path": "images/screenshots/zh/O/R15-dark-1574.webp",
           "width": 1574,
           "height": 2194,
-          "bytes": 125146
+          "bytes": 157608
         }
       ],
       "source": {
         "id": "R15-O-zh-Hans-dark",
-        "origin": "1.11",
-        "sha256": "13cd8f421182d41f60d1354444bff367c805c36c19cbc334def617911044a672",
+        "origin": "1.14",
+        "sha256": "5d082a88e9110686b87a01d41e2a7ac318e2262089acef98b64623d7393eff70",
         "frame": {
           "file": "duo-outer.png",
           "sha256": "f972a6062a0ca2bef2186d61366beaf746a7725a34a4bfa1dabc4410d7c0dbdf",
@@ -6258,25 +6258,25 @@
           "path": "images/screenshots/en/O/R15-light-480.webp",
           "width": 480,
           "height": 669,
-          "bytes": 31326
+          "bytes": 40092
         },
         {
           "path": "images/screenshots/en/O/R15-light-960.webp",
           "width": 960,
           "height": 1338,
-          "bytes": 72166
+          "bytes": 88858
         },
         {
           "path": "images/screenshots/en/O/R15-light-1574.webp",
           "width": 1574,
           "height": 2194,
-          "bytes": 132666
+          "bytes": 156414
         }
       ],
       "source": {
         "id": "R15-O-en-light",
-        "origin": "1.11",
-        "sha256": "fd3621ec8ae0f8bc39ae498fa49be2c09d059bfd89a3b5a30f0112cf19a50cbe",
+        "origin": "1.14",
+        "sha256": "b0e67da8886508f2ea1e3bf9e9097fd418e2e43ffdcb7837eb32a8742524a973",
         "frame": {
           "file": "duo-outer.png",
           "sha256": "f972a6062a0ca2bef2186d61366beaf746a7725a34a4bfa1dabc4410d7c0dbdf",
@@ -6302,25 +6302,25 @@
           "path": "images/screenshots/en/O/R15-dark-480.webp",
           "width": 480,
           "height": 669,
-          "bytes": 30300
+          "bytes": 39142
         },
         {
           "path": "images/screenshots/en/O/R15-dark-960.webp",
           "width": 960,
           "height": 1338,
-          "bytes": 70190
+          "bytes": 86656
         },
         {
           "path": "images/screenshots/en/O/R15-dark-1574.webp",
           "width": 1574,
           "height": 2194,
-          "bytes": 129916
+          "bytes": 153094
         }
       ],
       "source": {
         "id": "R15-O-en-dark",
-        "origin": "1.11",
-        "sha256": "bd856ee0c548c69bd7687fb39723f760a9129440ceec763da31f56e995a0786b",
+        "origin": "1.14",
+        "sha256": "45b3aa1b89ab00911064d47e7e9a77a752d43a0bea51c730577fb524ef13146c",
         "frame": {
           "file": "duo-outer.png",
           "sha256": "f972a6062a0ca2bef2186d61366beaf746a7725a34a4bfa1dabc4410d7c0dbdf",
@@ -6346,25 +6346,25 @@
           "path": "images/screenshots/zh/I/R15-light-480.webp",
           "width": 480,
           "height": 349,
-          "bytes": 18610
+          "bytes": 17574
         },
         {
           "path": "images/screenshots/zh/I/R15-light-960.webp",
           "width": 960,
           "height": 697,
-          "bytes": 53328
+          "bytes": 49876
         },
         {
           "path": "images/screenshots/zh/I/R15-light-1600.webp",
           "width": 1600,
           "height": 1162,
-          "bytes": 101440
+          "bytes": 95244
         }
       ],
       "source": {
         "id": "R15-I-zh-Hans-light",
-        "origin": "1.11",
-        "sha256": "740c0810bb8edf03d6489b074e45342035561d1734c18ec59127ec5d4657f20a",
+        "origin": "1.14",
+        "sha256": "71d80aa6066461dc0f8615fe313184f0dc3624e31a724ef894a2cd4e40c14468",
         "frame": {
           "file": "duo-inner.png",
           "sha256": "bd684d4cd2b68756ca008c158b9c0cbfeeb134bf3b5e481b3d0dd02d783211f1",
@@ -6390,25 +6390,25 @@
           "path": "images/screenshots/zh/I/R15-dark-480.webp",
           "width": 480,
           "height": 349,
-          "bytes": 17708
+          "bytes": 16940
         },
         {
           "path": "images/screenshots/zh/I/R15-dark-960.webp",
           "width": 960,
           "height": 697,
-          "bytes": 52118
+          "bytes": 48740
         },
         {
           "path": "images/screenshots/zh/I/R15-dark-1600.webp",
           "width": 1600,
           "height": 1162,
-          "bytes": 99048
+          "bytes": 92564
         }
       ],
       "source": {
         "id": "R15-I-zh-Hans-dark",
-        "origin": "1.11",
-        "sha256": "4c302af22fe862f8c3ce10a7da5b003bb65d134087fb5e8a05ca47f568989b83",
+        "origin": "1.14",
+        "sha256": "11188727e7dadb199127fa2e8c10d9bcbea3a1d6d6c5854722ac72ddbdc6faa5",
         "frame": {
           "file": "duo-inner.png",
           "sha256": "bd684d4cd2b68756ca008c158b9c0cbfeeb134bf3b5e481b3d0dd02d783211f1",
@@ -6434,25 +6434,25 @@
           "path": "images/screenshots/en/I/R15-light-480.webp",
           "width": 480,
           "height": 349,
-          "bytes": 20212
+          "bytes": 20464
         },
         {
           "path": "images/screenshots/en/I/R15-light-960.webp",
           "width": 960,
           "height": 697,
-          "bytes": 54244
+          "bytes": 55812
         },
         {
           "path": "images/screenshots/en/I/R15-light-1600.webp",
           "width": 1600,
           "height": 1162,
-          "bytes": 103592
+          "bytes": 103670
         }
       ],
       "source": {
         "id": "R15-I-en-light",
-        "origin": "1.11",
-        "sha256": "2d851c90c191631581eea8156c7728122f4b49fb74367f6348615c5db5b040d5",
+        "origin": "1.14",
+        "sha256": "a0014b2aef03ca62e5fc2193268000ebda3467c74a0b1a69da0ce528f1fce0a1",
         "frame": {
           "file": "duo-inner.png",
           "sha256": "bd684d4cd2b68756ca008c158b9c0cbfeeb134bf3b5e481b3d0dd02d783211f1",
@@ -6478,25 +6478,25 @@
           "path": "images/screenshots/en/I/R15-dark-480.webp",
           "width": 480,
           "height": 349,
-          "bytes": 19388
+          "bytes": 19808
         },
         {
           "path": "images/screenshots/en/I/R15-dark-960.webp",
           "width": 960,
           "height": 697,
-          "bytes": 52586
+          "bytes": 54242
         },
         {
           "path": "images/screenshots/en/I/R15-dark-1600.webp",
           "width": 1600,
           "height": 1162,
-          "bytes": 101556
+          "bytes": 100914
         }
       ],
       "source": {
         "id": "R15-I-en-dark",
-        "origin": "1.11",
-        "sha256": "a59e78ac827ce592ab9a0fcf00434843a85a202d0121a4bc799f3be6e5d26047",
+        "origin": "1.14",
+        "sha256": "5ba92dcca95fe48da1b6e477e2b8e793cb9b2f2d5b42e0eef972d56b322de7c2",
         "frame": {
           "file": "duo-inner.png",
           "sha256": "bd684d4cd2b68756ca008c158b9c0cbfeeb134bf3b5e481b3d0dd02d783211f1",

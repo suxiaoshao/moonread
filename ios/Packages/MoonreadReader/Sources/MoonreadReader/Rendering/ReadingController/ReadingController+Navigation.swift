@@ -5,11 +5,13 @@ import UIKit
 
 extension ReadingController {
     var textInsets: UIEdgeInsets {
-        ReadingTypography.insets(settings ?? defaultReaderSettings(), width: pageSize.width)
+        var insets = ReadingTypography.insets(settings ?? defaultReaderSettings(), width: pageSize.width, defaults: pageDefaults)
+        if let scrollFade { insets.top = max(insets.top, scrollFade.firstLineInset) }
+        return insets
     }
 
     private func prepareBody(_ window: ReadingWindow) -> PreparedReadingText {
-        ReadingTypography.prepare(window, settings: settings ?? defaultReaderSettings(), ink: ink.dynamic)
+        ReadingTypography.prepare(window, settings: settings ?? defaultReaderSettings(), ink: bodyInk)
     }
 
     private func prepareScrollText(_ window: ReadingWindow) -> PreparedReadingText {
@@ -52,6 +54,9 @@ extension ReadingController {
     /// point in the indentation or paragraph spacing. Keep source and Y paired.
     func scrollLineGeometry(_ text: ReadingTextView) -> ScrollLineGeometry? {
         let visible = text.bounds.offsetBy(dx: -text.textContainerInset.left, dy: -text.textContainerInset.top)
+        // Extending the fade into the header gap must not make the preceding
+        // line the saved reading position. Keep lineY relative to the view.
+        let anchorTop = visible.minY + (scrollFade?.anchorInset ?? 0)
         let manager = text.layoutManager
         let glyphs = manager.glyphRange(forBoundingRect: visible, in: text.textContainer)
         guard glyphs.length > 0 else { return nil }
@@ -65,7 +70,7 @@ extension ReadingController {
             guard body.length > 0, let source = text.readingText.coordinates.sourcePoint(body.location) else { return }
             let line = ScrollLineGeometry(offset: text.readingText.sourceStart + UInt64(source), lineY: fragment.minY - visible.minY)
             if partial == nil { partial = line }
-            if used.minY >= visible.minY && used.maxY <= visible.maxY {
+            if used.minY >= anchorTop && used.maxY <= visible.maxY {
                 full = line
                 stop.pointee = true
             }
@@ -87,14 +92,21 @@ extension ReadingController {
                 size: renderedSize, settings: settings, typeSize: typeSize, pages: [])
         }
         guard let current = anchorLeaf else { return nil }
+        // The visible page can start in an earlier chapter before a correction,
+        // or well before a saved sentence. Keep the precise point on this leaf.
+        let point = layoutAnchor ?? anchor
+        let visible = (current.page.start..<current.page.end).contains(point) ? point : current.page.firstVisibleOffset
+        let leaves = currentLeaves
+        let unpaired = leafFrames.count > 1 && leaves.count == 1 && current.index + 1 < pages.count
         return ReadingViewport(
-            offset: current.page.firstVisibleOffset, lineY: 0, size: renderedSize,
+            offset: visible, lineY: 0, size: renderedSize,
             settings: settings, typeSize: typeSize, pages: pages, pageSize: contentGeometry == nil ? nil : pageSize,
-            leafCount: leafFrames.count, groupStart: currentLeaves.count > 1 ? currentLeaves.first?.page.start : nil)
+            leafCount: leafFrames.count, groupStart: leaves.count > 1 || unpaired ? leaves.first?.page.start : nil,
+            unpairedBeforeSpread: unpaired)
     }
 
     private var matchingRestoration: ReadingViewport? {
-        if contentGeometry != nil, let saved = pendingNavigation?.request.restoring, let window {
+        if let saved = pendingNavigation?.request.restoring, let window {
             // A former group start is valid only for the same projection and
             // typography. Repagination must otherwise follow the source target.
             guard
@@ -145,9 +157,9 @@ extension ReadingController {
             max(bottomObstruction, UIFontMetrics(forTextStyle: .subheadline).scaledValue(for: 60))
             + stableInsets.bottom + 12
         return CGRect(
-            x: 0, y: text.contentOffset.y + ReadingTextMetrics.insets.top,
+            x: 0, y: text.contentOffset.y + text.textContainerInset.top,
             width: text.bounds.width,
-            height: max(44, text.bounds.height - ReadingTextMetrics.insets.top - obstruction))
+            height: max(44, text.bounds.height - text.textContainerInset.top - obstruction))
     }
 
     func visibleWindow(containing offset: UInt64, end: UInt64?, bottomObstruction: CGFloat) -> ReadingWindow? {
@@ -171,6 +183,10 @@ extension ReadingController {
             decorateVisibleText()
             updateBottomFade()
             visibleTextViews.forEach(configureAccessibility)
+            if let target = pending.request.accessibilityTarget {
+                lastRotorPosition = target
+                refocusAccessibleBody()
+            }
         }
         if let text = scrollText {
             if hasCover && (pending.request.placement == .cover || pending.request.restoring?.isCover == true) {
@@ -221,10 +237,13 @@ extension ReadingController {
             }
             guard !pages.isEmpty else { return }
             let target = restoration?.offset ?? anchor
-            let index = pending.request.pageIndex(in: pages, anchor: restoration?.groupStart ?? target)
-            if !reuseCurrentPageGroup(containing: index, startingAt: restoration?.groupStart == nil ? nil : index) {
+            let index = pending.request.pageIndex(in: pages, anchor: target)
+            let group = restoration.flatMap { restoredGroup($0, containing: index) }
+            if !reuseCurrentPageGroup(containing: index, matching: group) {
                 let current = renderedPage(paging.viewControllers?.first)?.bodyIndex ?? index
-                showPage(.body(PageIndex(index)), direction: index >= current ? .forward : .reverse)
+                showPage(
+                    .body(PageIndex(group?.lowerBound ?? index)), endingBefore: group?.upperBound,
+                    direction: index >= current ? .forward : .reverse)
             }
             if let leaf = currentLeaves.first(where: { target >= $0.page.start && target < $0.page.end }),
                 let text = leaf.view as? UITextView
@@ -233,6 +252,20 @@ extension ReadingController {
             }
             updateEdge(lastPageIndex(paging.viewControllers?.first) == pages.count - 1)
         }
+    }
+
+    private func restoredGroup(_ saved: ReadingViewport, containing target: Int) -> Range<Int>? {
+        let count = saved.unpairedBeforeSpread ? 1 : saved.leafCount
+        guard let offset = saved.groupStart, let old = saved.pages.firstIndex(where: { $0.start == offset }),
+            let start = pages.firstIndex(where: { $0.start == offset }),
+            start + count <= pages.count, old + count <= saved.pages.count,
+            (start..<(start + count)).contains(target)
+        else { return nil }
+        for i in 0..<count {
+            let a = saved.pages[old + i], b = pages[start + i]
+            guard a.readingText == b.readingText, a.insets == b.insets, a.text == b.text else { return nil }
+        }
+        return start..<(start + count)
     }
 
     func applyPendingWindow() {
@@ -307,24 +340,28 @@ extension ReadingController {
             let rect = text.layoutManager.lineFragmentRect(forGlyphAt: newGlyph, effectiveRange: nil)
             text.setContentOffset(CGPoint(x: 0, y: max(0, rect.minY + text.textContainerInset.top - line.lineY)), animated: false)
         } else if settings.mode == .pages, let paging = pageController,
-            let current = currentLeaves.first
+            let visible = captureViewport(), !visible.isCover
         {
-            guard current.page.start >= window.start, currentLeaves.last!.page.end <= window.end else {
+            let target = visible.offset
+            guard target >= window.start, target < window.end else {
                 self.window = previous
-                requestMore(current.page.firstVisibleOffset < window.start ? .backward : .forward)
+                requestMore(target < window.start ? .backward : .forward)
                 return
             }
-            let visible = current.page.firstVisibleOffset
-            pages = paginate(window, preserving: pages, keeping: visible)
-            guard !pages.isEmpty else { return }
-            let index = ReadingNavigation().pageIndex(in: pages, anchor: visible)
-            let active = anchorLeaf?.page.firstVisibleOffset
-            if !reuseCurrentPageGroup(containing: index) {
+            let next = paginate(window, preserving: pages, keeping: target)
+            guard !next.isEmpty else {
+                self.window = previous
+                return
+            }
+            pages = next
+            let index = ReadingNavigation().pageIndex(in: pages, anchor: target)
+            let group = visible.unpairedBeforeSpread ? restoredGroup(visible, containing: index) : nil
+            if !reuseCurrentPageGroup(containing: index, matching: group) {
                 showPage(.body(PageIndex(index)))
             } else {
                 refreshVisiblePages(in: paging)
             }
-            if let active, let leaf = currentLeaves.first(where: { $0.page.start <= active && $0.page.end > active }),
+            if let leaf = currentLeaves.first(where: { $0.page.start <= target && $0.page.end > target }),
                 let text = leaf.view as? UITextView
             {
                 activateLeaf(text)
@@ -350,6 +387,7 @@ extension ReadingController {
         removeScrollCover()
         scrollText?.removeFromSuperview()
         scrollText = nil
+        updateScrollAccessibilityElement()
         detachPager()
         let previousPages = preservePageBoundaries ? pages : []
         pages = []
@@ -404,6 +442,7 @@ extension ReadingController {
             }
             if hasCover && isCoverVisible { text.setContentOffset(.zero, animated: false) }
             scrollText = text
+            updateScrollCoverAccessibility(in: text)
             text.onLayout = { [weak self] in self?.updateBottomFade() }
             text.delegate = self
             configureAccessibility(text)

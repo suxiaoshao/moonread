@@ -22,7 +22,8 @@ public enum ReadingSettingsTab: String, CaseIterable {
             if let readerTools { readerTools.setSettingsPreview(newValue) } else { localPreviewPresented = newValue }
         }
     }
-    public var previewDetent = PresentationDetent.height(60)
+    public static let collapsedPreviewHeight: CGFloat = 60
+    public var previewDetent = PresentationDetent.height(ReadingSettingsEditing.collapsedPreviewHeight)
     public init() {}
 
     @ObservationIgnored weak var readerTools: ReaderToolSession?
@@ -66,5 +67,4 @@ public enum ReadingSettingsTab: String, CaseIterable {
     public var navigation = NavigationPresentationState()
     public var previewPosition = ReadingPreviewPosition()
     public var previewVisible = false
-    public var appeared = false
 }

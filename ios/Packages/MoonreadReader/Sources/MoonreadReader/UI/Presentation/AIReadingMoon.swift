@@ -116,13 +116,14 @@ struct AIReadingMoon: View {
     let action: () -> Void
     @Environment(\.moonreadReduceMotion) private var appReduceMotion
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
-    @State private var dragOrigin: CGPoint?
+    @GestureState private var drag: CGSize = .zero
     private var reduced: Bool { appReduceMotion || systemReduceMotion }
 
     var body: some View {
         GeometryReader { geometry in
             let initial = CGPoint(x: geometry.size.width - 44, y: geometry.size.height - reservedBottom - 60)
-            let point = clamp(position ?? initial, size: geometry.size)
+            let placement = MoonPlacement(geometry, reservedBottom: reservedBottom)
+            let point = placement.nearest(position ?? initial, from: position ?? initial)
             ZStack {
                 if visible {
                     Button(action: action) { AIMoonMark(pose: pose) }
@@ -130,23 +131,68 @@ struct AIReadingMoon: View {
                         .accessibilityLabel("月读助手").accessibilityHint("打开对话").accessibilityValue(label)
                         .accessibilityIdentifier("readerAIMoon")
                         .transition(.opacity)
-                        .position(point)
-                        .simultaneousGesture(
-                            DragGesture(minimumDistance: 10).onChanged { value in
-                                if dragOrigin == nil { dragOrigin = point }
-                                if let origin = dragOrigin {
-                                    position = clamp(
-                                        CGPoint(x: origin.x + value.translation.width, y: origin.y + value.translation.height),
-                                        size: geometry.size)
+                        .highPriorityGesture(
+                            DragGesture(minimumDistance: 10, coordinateSpace: .global)
+                                .updating($drag) { value, translation, _ in translation = value.translation }
+                                .onEnded { value in
+                                    let target = CGPoint(x: point.x + value.translation.width, y: point.y + value.translation.height)
+                                    position = placement.nearest(target, from: point)
                                 }
-                            }.onEnded { _ in dragOrigin = nil })
+                        )
+                        .position(placement.clamp(CGPoint(x: point.x + drag.width, y: point.y + drag.height)))
                 }
             }
             .animation(.easeInOut(duration: reduced ? 0.15 : 0.3), value: visible)
         }
     }
-    private func clamp(_ point: CGPoint, size: CGSize) -> CGPoint {
-        CGPoint(x: min(max(34, point.x), max(34, size.width - 34)), y: min(max(100, point.y), max(100, size.height - reservedBottom - 44)))
+}
+
+/// Work in the overlay's coordinates. Inflate exclusions by half the hit
+/// canvas, so the closest allowed center leaves the whole button accessible.
+struct MoonPlacement {
+    let limits: CGRect
+    let blocked: [CGRect]
+
+    init(_ geometry: GeometryProxy, reservedBottom: CGFloat) {
+        var obstacles: [CGRect] = []
+        if #available(iOS 27.1, *) {
+            for kind in [ReservedRegion.Kind.division, .occlusion] {
+                obstacles += geometry.reservedRegions(kind: kind).filter(\.isActive).map(\.frame)
+            }
+        }
+        self.init(size: geometry.size, reservedBottom: reservedBottom, obstacles: obstacles)
+    }
+
+    init(size: CGSize, reservedBottom: CGFloat, obstacles: [CGRect]) {
+        let limits = CGRect(x: 34, y: 100, width: max(0, size.width - 68), height: max(0, size.height - reservedBottom - 144))
+        self.limits = limits
+        let radius = MoonCharacter.frame(disc: 40) / 2
+        blocked = obstacles.filter { !$0.isEmpty }.map { $0.integral.insetBy(dx: -radius, dy: -radius) }
+    }
+
+    func clamp(_ point: CGPoint) -> CGPoint {
+        CGPoint(x: min(max(limits.minX, point.x), limits.maxX), y: min(max(limits.minY, point.y), limits.maxY))
+    }
+
+    func nearest(_ target: CGPoint, from origin: CGPoint) -> CGPoint {
+        let point = clamp(target)
+        func available(_ p: CGPoint) -> Bool {
+            !blocked.contains { p.x > $0.minX && p.x < $0.maxX && p.y > $0.minY && p.y < $0.maxY }
+        }
+        guard !available(point) else { return point }
+        let xs = [point.x] + blocked.flatMap { [$0.minX, $0.maxX] }
+        let ys = [point.y] + blocked.flatMap { [$0.minY, $0.maxY] }
+        // The drag and the division may be rounded to opposite pixels.
+        // Resolve a subpoint tie in favor of the side we started from.
+        let candidates = xs.flatMap { x in ys.map { clamp(CGPoint(x: x, y: $0)) } }.filter(available)
+        func distance(_ point: CGPoint, to other: CGPoint) -> CGFloat {
+            hypot(point.x - other.x, point.y - other.y)
+        }
+        // Half a point of input rounding can change the difference between
+        // the two distances by a whole point.
+        let closest = candidates.map { distance($0, to: target) }.min() ?? 0
+        return candidates.filter { distance($0, to: target) <= closest + 1 }
+            .min { distance($0, to: origin) < distance($1, to: origin) } ?? point
     }
 }
 

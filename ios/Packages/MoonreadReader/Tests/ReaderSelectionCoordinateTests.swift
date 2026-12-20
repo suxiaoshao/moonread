@@ -10,6 +10,19 @@ import XCTest
 @testable import MoonreadData
 @testable import MoonreadReader
 
+final class ReaderAnnotationPanelTests: XCTestCase {
+    func testDetailHeightStaysStableWhileResizingAndIncludesUndoWhenVisible() {
+        for height: CGFloat in [240, 360, 720] {
+            let detail = ReaderAnnotationPanelSize(content: 140, viewport: height - 70)
+            let undo = ReaderAnnotationPanelSize(content: 140, viewport: height - 122)
+            for bottom: CGFloat in [0, 34] {
+                XCTAssertEqual(detail.fittingHeight(in: height + bottom, bottomInset: bottom), 210)
+                XCTAssertEqual(undo.fittingHeight(in: height + bottom, bottomInset: bottom), 262)
+            }
+        }
+    }
+}
+
 final class TextCoordinatesReaderSelectionTests: ReaderSelectionFixture {
     func testSmartIndentProjectionAndGeometryPreserveSourceCoordinates() throws {
         let raw = "    甲段 内 空格。\n\u{3000}\u{3000}乙段。\n\t\u{a0}丙段。\n  - 列表\n"

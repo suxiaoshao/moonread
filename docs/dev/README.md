@@ -1,12 +1,13 @@
 # 开发文档
 
-月读以舒服、连续的本地小说阅读为目标。产品介绍见[项目 README](../../README.md)，开发起步见[CONTRIBUTING](../../CONTRIBUTING.md)，取舍见[产品方向](product.md)，工作规则见[AGENTS.md](../../AGENTS.md)。`main` 对应线上 [1.13](https://github.com/suxiaoshao/moonread/releases/tag/v1.13)，当前开发分支为 [`release/1.15`](https://github.com/suxiaoshao/moonread/tree/release/1.15)。已实现行为以专题与源码为准，已确认但未实现的范围见[后续安排](../roadmap.md)。发布不等于所有设备、云端和长时场景已验收，具体证据见[验证记录](engineering/verification.md)。
+月读以舒服、连续的本地小说阅读为目标。产品介绍见[项目 README](../../README.md)，开发起步见[CONTRIBUTING](../../CONTRIBUTING.md)，取舍见[产品方向](product.md)，工作规则见[AGENTS.md](../../AGENTS.md)。`main` 对应线上 [1.14](https://github.com/suxiaoshao/moonread/releases/tag/v1.14)，当前开发分支为 [`release/1.15`](https://github.com/suxiaoshao/moonread/tree/release/1.15)。已实现行为以专题与源码为准，已确认但未实现的范围见[后续安排](../roadmap.md)。发布不等于所有设备、云端和长时场景已验收，具体证据见[验证记录](engineering/verification.md)。
 
 ## 按任务开始
 
 | 要做的事 | 操作指南 |
 | --- | --- |
 | 讨论 Issue、提交 PR 或处理评审 | [协作](../../.agents/skills/moonread-collaboration/SKILL.md) |
+| 全面升级依赖、工具链和执行环境 | [范围与验收标准](engineering/repository.md#全面升级) |
 | 构建、选设备或预览设计稿 | [开发环境](../../.agents/skills/moonread-dev-env/SKILL.md) |
 | 选定向回归、查性能或验证真机 | [验证](../../.agents/skills/moonread-verification/SKILL.md) |
 | 提出界面方案、做交互原型或适配宽屏 | [界面设计](../../.agents/skills/moonread-ui-design/SKILL.md) |

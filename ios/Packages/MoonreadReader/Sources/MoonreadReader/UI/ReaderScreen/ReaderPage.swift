@@ -7,6 +7,13 @@ import UIKit
 
 private enum ReaderExitPhase { case reading, saving, ready, returned }
 
+private struct ReaderRotorRequest: Equatable {
+    let book: String
+    let bytes: UInt64
+    let revision: UInt64
+    let marks: Int
+}
+
 public struct ReaderPage: View {
     let route: ReaderRoute
     let host: ReaderPageHost
@@ -26,12 +33,13 @@ public struct ReaderPage: View {
     @State private var dockHeight: CGFloat = 220
     @State private var settingsPreview = ReadingPreviewSource.sample
     @State private var readerWidth: CGFloat = 390
-    @State private var localHeaderTop: CGFloat = 0
+    @State private var headerPlacement = ReadingHeaderPlacement()
     @State private var battery = ReaderBattery()
     @State private var exitPhase = ReaderExitPhase.reading
     @State private var storageExit: CheckedContinuation<Bool, Never>?
     @State private var navigationPresentation = NavigationPresentationState()
     @State private var toolSheetPresenter = ReaderToolSheet.Presenter()
+    @State private var rotorStops = ReaderRotorStops()
     // Same View-owned storage; extensions only read the existing owner/binding values.
     var readerSession: ReaderSession { session }
     var readerTools: ReaderToolsModel { tools }
@@ -66,11 +74,13 @@ public struct ReaderPage: View {
     @State private var aiConversationID: String?
     @State private var aiMoonPosition: CGPoint?
     @State private var aiPresence = AIMoonPresence()
-    private let compactHeaderHeight: CGFloat = 22
+    private let compactHeaderHeight = ReadingTextMetrics.compactHeaderHeight
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @Environment(\.dismiss) private var dismissReader
     @Environment(\.moonreadReduceMotion) var reduceMotion
     @Environment(\.theme) var theme
 
@@ -99,13 +109,16 @@ public struct ReaderPage: View {
                 geometry: isWide ? ReadingContentGeometry(size: geometry.size) : nil
             )
             .overlay(alignment: .top) {
-                if isWide, !session.isLeaving, !readerNavigationVisible, let book = session.book {
+                if settings.showReadingInfo, let localHeader = headerPlacement.frame, !session.isLeaving, !readerNavigationVisible,
+                    let book = session.book
+                {
                     ReaderCompactHeader(
-                        session: session, battery: battery, book: book, readerWidth: geometry.size.width,
+                        session: session, battery: battery, book: book, readerWidth: localHeader.width,
                         compactHeaderHeight: compactHeaderHeight, sharingExcerpt: sharingExcerpt,
                         showControls: { sendTool(.showChrome) }
                     )
-                    .padding(.top, localHeaderTop)
+                    .frame(width: localHeader.width, height: localHeader.height)
+                    .position(x: localHeader.midX, y: localHeader.midY)
                     .opacity(navigationPresentation.isSuspended ? 0 : 1)
                 }
             }
@@ -145,7 +158,10 @@ public struct ReaderPage: View {
             didSelectText: host.didSelectText, annotationWitness: host.annotationWitness,
             readingSelectionChanged: { if $0 { sendTool(.selectionChanged) } },
             listening: listening, listeningUIActive: listeningBodyVisible, autoReading: automatic, viewportAccess: session.viewportAccess,
-            annotations: session.annotations, bookmarkPositions: session.bookmarkPositions, focusRange: session.focusRange,
+            annotations: session.annotations, bookmarkPositions: session.bookmarkPositions,
+            rotorStops: rotorStops, navigateFromRotor: navigateFromRotor,
+            keyboardNavigationEnabled: allowsKeyboardNavigation, openKeyboardTool: openKeyboardTool,
+            focusRange: session.focusRange,
             selectionStart: session.selectionStart, selection: selectText,
             annotationsTapped: { sendTool(.open(.annotations($0))) },
             allowsBackGesture: allowsReaderBack,
@@ -186,7 +202,7 @@ public struct ReaderPage: View {
             compactHeaderHeight: compactHeaderHeight,
             guideHeight: host.showsControlsTip && !controlsVisible ? controlsTipHeight : 0,
             contentGeometry: geometry, layoutStatus: layoutStatus,
-            headerPositionChanged: { localHeaderTop = $0 },
+            headerPositionChanged: { headerPlacement = $0 },
             controlsVisible: controlsVisible,
             toggleControls: toggleReadingControls,
             readingBegan: {
@@ -216,6 +232,46 @@ public struct ReaderPage: View {
             && (taskID == nil && rendered.sourcePage == nil) && !rendered.expanded
             && !nativeHost.dismissing
             && session.editor == nil && session.error == nil && !session.navigating
+    }
+
+    private var rotorRequest: ReaderRotorRequest? {
+        guard voiceOverEnabled, let id = session.readingID, let book = session.book, let window = session.window else { return nil }
+        return ReaderRotorRequest(book: id, bytes: book.byteCount, revision: window.revision, marks: session.marksRevision)
+    }
+
+    private func loadRotorStops(_ request: ReaderRotorRequest?) async {
+        guard let request else {
+            rotorStops = ReaderRotorStops()
+            return
+        }
+        async let chapters = try? session.service.chapterStructure(request.book)
+        async let bookmarks = try? session.service.bookmarkPositions(request.book, start: 0, end: request.bytes)
+        let stops = await ReaderRotorStops(
+            chapters: chapters?.items.filter { $0.level > 0 }.map(\.startUtf8) ?? [],
+            bookmarks: bookmarks ?? [])
+        guard !Task.isCancelled, rotorRequest == request, !session.isLeaving else { return }
+        rotorStops = stops
+    }
+
+    private func navigateFromRotor(_ offset: UInt64) -> Bool {
+        guard allowsReaderBack, readerNativeReady, scenePhase == .active else { return false }
+        sendTool(.navigate(.userJump(.init(start: offset, placement: .start, focusAccessibility: true))))
+        return true
+    }
+
+    private var allowsKeyboardNavigation: Bool {
+        allowsReaderBack && readerNativeReady && scenePhase == .active && rendered.compact != .search
+            && toolSession.editor == nil && session.noteEditorModel == nil && excerptShare == nil
+            && !session.viewportAccess.hasBlockingPresentation(allowingReaderAccessory: sheetPresented)
+    }
+
+    private func openKeyboardTool(_ tool: ReaderKeyboardTool) {
+        guard allowsKeyboardNavigation else { return }
+        switch tool {
+        case .directory: sendTool(.open(.library(.listing(.chapters))))
+        case .search: sendTool(.openSearch)
+        case .back: dismissReader()
+        }
     }
 
     private var navigableReader: some View {
@@ -265,7 +321,7 @@ public struct ReaderPage: View {
             .overlay { aiMoon }
             #if DEBUG
                 .overlay(alignment: .bottomTrailing) {
-                    if host.smokeEnabled {
+                    if host.smokeEnabled, session.launchEnvironment.readerSettingsFixture == nil {
                         Button("测试批注") { selectText(start: 0, end: 3, action: .comment) }
                         .accessibilityIdentifier("smokeAddNote")
                     }
@@ -280,7 +336,9 @@ public struct ReaderPage: View {
             .ignoresSafeArea(.keyboard)
             .background(Color(uiColor: theme.paper))
             .toolbarVisibility(.hidden, for: .tabBar)
-            .statusBarHidden(!(render.controls || navigationPresentation.revealsNavigation))
+            // In an iPad window, hiding the status bar moves the traffic lights
+            // into the desktop's still-visible clock and application name.
+            .statusBarHidden(!readerNavigationVisible && !headerPlacement.keepsStatusBar)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if host.showsControlsTip, !controlsVisible,
                     session.opening.phase == .reading, !session.isLeaving
@@ -297,9 +355,15 @@ public struct ReaderPage: View {
             // The reader fills the container independently of navigation visibility.
             // Only the quiet chapter/time header is an overlay; navigation is native.
             .overlay(alignment: .top) {
-                if !isWide, !session.isLeaving, !readerNavigationVisible, let book = session.book {
+                if session.settings?.showReadingInfo != false, !isWide, headerPlacement.frame == nil, !session.isLeaving,
+                    !readerNavigationVisible, let book = session.book
+                {
                     compactHeader(book: book)
                         .opacity(navigationPresentation.isSuspended ? 0 : 1)
+                } else if session.settings?.showReadingInfo == false, sharingExcerpt, !readerNavigationVisible {
+                    InlineTaskProgress(title: Text("正在准备分享"))
+                        .font(.caption).padding(LayoutTokens.compact)
+                        .background(Color(uiColor: theme.paper), in: .capsule)
                 }
             }
             // The presentation has one identity. Routes change inside it, including
@@ -382,6 +446,7 @@ public struct ReaderPage: View {
                 await loadCoverInformation()
                 if statisticsReadable { session.systemReadingBecameReadable() }
             }
+            .task(id: rotorRequest) { [request = rotorRequest] in await loadRotorStops(request) }
             .onReceive(NotificationCenter.default.publisher(for: .bookMetadataChanged).receive(on: DispatchQueue.main)) { _ in
                 Task { await loadCoverInformation() }
             }
@@ -574,9 +639,7 @@ public struct ReaderPage: View {
             .background(sourceObserver)
             .navigationTitle(session.book?.title ?? route.title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar(removing: navigationPresentation.revealsNavigation ? .title : nil)
-            .toolbarBackground(Color(uiColor: theme.paper), for: .navigationBar)
-            .toolbarBackground(readerOwnsChrome ? .visible : .automatic, for: .navigationBar)
+            .toolbar(removing: navigationPresentation.revealsNavigation || !render.controls ? .title : nil)
             .toolbar {
                 if sharingExcerpt && readerOwnsChrome && readerNavigationVisible && !navigationPresentation.revealsNavigation {
                     ToolbarItem(placement: .principal) {
@@ -791,6 +854,7 @@ public struct ReaderPage: View {
         let browsing = snapshot.compact == .browse || snapshot.showsBrowseHistory
         let compactChrome = snapshot.visit?.resume.destination.chrome == .visible || snapshot.controls
         let pairedSearch = snapshot.compact == .search && session.browseOrigin != nil
+        let face = ReaderToolSheet.CompactFace(content: snapshot.compact, hasSearchPreview: pairedSearch)
         let showsFooterTools =
             session.book != nil
             && (compactChrome || snapshot.compact == .automatic || (snapshot.compact == .listening && !showsPlayback))
@@ -822,30 +886,40 @@ public struct ReaderPage: View {
                 active: showsPlayback, standalone: showsPlayback && !showsFooterTools,
                 transition: listeningTransition, completeStart: { toolSession.completeListeningStart($0) })
             : nil
+        let standardTools =
+            snapshot.compact.usesHorizontalTools && !toolSheetPresenter.usesTightLayout && !toolSheetPresenter.usesCoverQuickTools
         return .init(
-            token: token, scope: scope, compact: snapshot.compact, mode: mode,
+            token: token, scope: scope, face: face, coverLimit: toolSheetPresenter.coverLimit, mode: mode,
+            showsGrabber: !(mode == .compact && standardTools),
             expanded: snapshot.expanded, showsTools: showsFooterTools, reduceMotion: reduceMotion,
             content: { keepsStartControls, withFooter in
-                // The footer already supplies the common gap. Measure the extra space with settings content.
-                let extraSettingsGap = snapshot.compact == .settings ? LayoutTokens.content - LayoutTokens.compact : 0
+                let tight = snapshot.compact.usesHorizontalTools && toolSheetPresenter.usesTightLayout
+                // The footer supplies the common gap. Only standalone settings need extra space.
+                let extraSettingsGap =
+                    standardTools && snapshot.compact == .settings
+                    ? LayoutTokens.content - LayoutTokens.compact : 0
                 let content = VStack(spacing: 0) {
-                    compactDockContent(snapshot, listeningTransition: listeningTransition, keepsStartControls: keepsStartControls)
+                    bottomDock(snapshot, listeningTransition: listeningTransition, keepsStartControls: keepsStartControls)
+                        .transaction { $0.animation = nil }
+                        .id(face)
                     if withFooter, session.incomplete {
                         importStatus.padding(.horizontal, 24).padding(.top, LayoutTokens.compact).padding(.bottom, 18)
                     }
                 }
-                .padding(.top, withFooter && !pairedSearch ? LayoutTokens.content : 14)
+                .padding(.top, tight ? 12 : withFooter && !pairedSearch ? LayoutTokens.content : 14)
                 .padding(.bottom, withFooter ? extraSettingsGap : pairedSearch ? 2 : 10)
                 .frame(maxWidth: .infinity)
                 .fixedSize(horizontal: false, vertical: true)
                 return AnyView(toolEnvironment(content))
             },
             footer: { withTools in
+                let tight = snapshot.compact.usesHorizontalTools && toolSheetPresenter.usesTightLayout
+                let gap: CGFloat = tight ? 4 : LayoutTokens.compact
                 let footer = VStack(spacing: 0) {
                     if withTools, session.book != nil {
-                        bottomControls(snapshot)
-                            .padding(.top, pairedSearch ? 0 : LayoutTokens.compact)
-                            .padding(.bottom, LayoutTokens.compact)
+                        bottomControls(snapshot, tight: tight)
+                            .padding(.top, pairedSearch ? 0 : gap)
+                            .padding(.bottom, gap)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -915,6 +989,7 @@ public struct ReaderPage: View {
                 },
                 edit: { if toolSession.accepts(context) { editFromLibrary($0) } }, editorClosed: readerEditorClosed
             )
+            .environment(\.readerTaskReady, presentation.readyForInput)
             .id(taskID)
         } else if snapshot.compact == .listening, !snapshot.showsBrowseHistory, let player = listening {
             ReaderListeningDetails(
@@ -1096,7 +1171,10 @@ public struct ReaderPage: View {
         keepsStartControls: Bool
     ) -> some View {
         let context = snapshot.context
-        return VStack(spacing: LayoutTokens.compact) {
+        let keepsProgress =
+            (snapshot.compact == .settings || snapshot.compact == .more)
+            && toolSheetPresenter.usesCoverQuickTools && toolSession.canShowProgressInQuickTools
+        return VStack(spacing: keepsProgress && toolSheetPresenter.usesTightLayout ? 4 : LayoutTokens.compact) {
             if host.showsSelectionTip, snapshot.controls {
                 host.selectionTip().accessibilityIdentifier("readerSelectionTip")
             }
@@ -1124,40 +1202,28 @@ public struct ReaderPage: View {
                 if let automatic { automaticContent(automatic, snapshot: snapshot, expanded: false) }
             case .settings:
                 ReaderQuickSettings(
-                    settings: readingSettings, showMore: { openFullSettings(from: context) }, paletteChoices: host.quickPaletteChoices())
+                    settings: readingSettings, showMore: { openFullSettings(from: context) },
+                    paletteChoices: host.quickPaletteChoices(), keepsProgress: keepsProgress,
+                    usesTightLayout: toolSheetPresenter.usesTightLayout)
             case .more:
-                moreContent(snapshot)
+                moreContent(snapshot, tight: toolSheetPresenter.usesTightLayout)
             case .search:
                 searchContent(snapshot, details: false)
             case .browse:
                 browsePanel(snapshot)
-            case .progress:
-                if snapshot.controls, !session.isLeaving, let message = session.continuationMessage {
-                    continuationContent(message, from: context)
-                        .padding(.horizontal, LayoutTokens.page)
-                } else {
-                    ReaderProgressControls(session: session) { offset in navigate(offset, from: context) }
-                }
-            case .none:
+            case .progress, .none:
                 EmptyView()
+            }
+            if snapshot.compact == .progress, snapshot.controls, !session.isLeaving, let message = session.continuationMessage {
+                continuationContent(message, from: context)
+                    .padding(.horizontal, LayoutTokens.page)
+            } else if snapshot.compact == .progress || keepsProgress {
+                ReaderProgressControls(session: session, usesTightLayout: toolSheetPresenter.usesTightLayout) { offset in
+                    navigate(offset, from: context)
+                }
             }
             if snapshot.compact != .settings, tools.deletedIDs != nil { undoCapsule }
         }
-    }
-
-    private func compactDockContent(
-        _ snapshot: ReaderRenderSnapshot, listeningTransition: ReaderListeningPanelTransition?, keepsStartControls: Bool
-    ) -> some View {
-        let face = ReaderCompactFace(
-            content: snapshot.compact, hasSearchPreview: snapshot.compact == .search && session.browseOrigin != nil)
-        return ReaderCompactLayout(selection: face) {
-            bottomDock(snapshot, listeningTransition: listeningTransition, keepsStartControls: keepsStartControls)
-                .transaction { $0.animation = nil }
-                .layoutValue(key: ReaderCompactIdentity.self, value: face)
-                .id(face)
-                .transition(MotionTokens.accessoryContent(reduced: reduceMotion))
-        }
-        .animation(MotionTokens.accessoryResize(reduced: reduceMotion), value: face)
     }
 
     @ViewBuilder private func listeningPositionActions(_ snapshot: ReaderRenderSnapshot, transition: ReaderListeningPanelTransition?)

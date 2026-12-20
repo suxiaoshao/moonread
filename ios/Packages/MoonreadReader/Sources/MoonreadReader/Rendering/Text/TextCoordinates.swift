@@ -244,7 +244,20 @@ struct ReadingText: Equatable, Sendable {
             NSMaxRange(range) == coordinates.length
             ? coordinates.byteCount : (coordinates.sourcePoint(NSMaxRange(range)) ?? coordinates.byteCount)
         var values: [TextCoordinates.Segment] = []
-        for segment in coordinates.segments {
+        // Seek by source, not just display. A zero-width omission on the
+        // trailing boundary belongs to this slice; one before it does not.
+        let segments = coordinates.segments
+        var low = 0, high = segments.count
+        while low < high {
+            let mid = (low + high) / 2
+            if segments[mid].source.upperBound <= start && NSMaxRange(segments[mid].display) <= range.location {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+        for segment in segments[low...] {
+            if segment.source.lowerBound >= end && segment.display.location >= NSMaxRange(range) { break }
             let overlap = NSIntersectionRange(segment.display, range)
             if segment.retained && overlap.length > 0 {
                 let local = overlap.location - segment.display.location

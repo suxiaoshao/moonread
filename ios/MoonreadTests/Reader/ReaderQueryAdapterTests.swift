@@ -183,6 +183,46 @@ private extension SystemPublicationCoordinator {
 }
 
 final class ReaderQueryAdapterReaderIntegrationTests: ReaderIntegrationFixture {
+    @MainActor func testClearingChapterSearchPreservesFoldsUntilExplicitJump() async throws {
+        let (root, service, core, suite) = try introductionFixture()
+        defer {
+            try? core.session.close()
+            UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let source = root.appendingPathComponent("outline.txt")
+        try "第一卷 起\n第一章 起点\n正文\n第二卷 终\n第二章 终点\n正文\n".write(to: source, atomically: true, encoding: .utf8)
+        let book = try importBookFixture(core, filePath: source.path, title: "Directory fixture")
+        let model = ReaderToolsModel(service: service.reader)
+        await model.prepare(bookID: book.id, currentChapter: 0, library: true)
+        let first = try XCTUnwrap(model.chapterSnapshot.first { $0.title.contains("起点") })
+        let parent = try XCTUnwrap(first.parentUtf8)
+        let second = try XCTUnwrap(model.chapterSnapshot.last?.parentUtf8)
+        XCTAssertNotEqual(parent, second)
+        model.showChapter(first.startUtf8)
+        let revision = model.chapterJumpRevision
+        model.toggleVolume(parent)
+        model.toggleVolume(second)
+        let folded = model.chapters
+        model.filterChapters("起点")
+        XCTAssertEqual(model.chapters, [first])
+        await model.refreshChapters()
+        XCTAssertEqual(model.chapters, [first])
+        model.filterChapters("不存在")
+        XCTAssertTrue(model.chapters.isEmpty)
+        model.filterChapters("")
+        model.filterChapters("")
+        XCTAssertEqual(model.chapters, folded)
+        XCTAssertEqual(model.collapsedVolumes, [parent, second])
+        XCTAssertEqual(model.chapterJumpRevision, revision)
+        model.filterChapters("终点")
+        model.showChapter(first.startUtf8)
+        XCTAssertTrue(model.chapterFilter.isEmpty)
+        XCTAssertEqual(model.collapsedVolumes, [second])
+        XCTAssertEqual(model.chapterTarget, first.startUtf8)
+        XCTAssertEqual(model.chapterJumpRevision, revision + 1)
+    }
+
     @MainActor func testSearchUsesEffectiveChapterHeadings() async throws {
         let (root, service, core, suite) = try introductionFixture()
         defer {

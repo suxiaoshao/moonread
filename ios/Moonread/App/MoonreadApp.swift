@@ -345,6 +345,7 @@ struct MoonreadApp: App {
             if let scene = capture.selectedScene {
                 do {
                     switch scene {
+                    case .typography: library.shell.libraryPath = [.screenshotReaderSettings]
                     case .shelf: library.shell.libraryPath = [.folder(LibraryLocation(shelfID: "builtin"))]
                     case .backup: library.shell.openSettings(target: .data)
                     case .resumeHome:

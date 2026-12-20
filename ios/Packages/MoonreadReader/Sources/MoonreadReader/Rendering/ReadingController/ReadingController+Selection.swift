@@ -4,6 +4,11 @@ import UIKit
 
 extension ReadingController {
     @objc func tappedBody(_ gesture: UITapGestureRecognizer) {
+        if let generation = curlTapGeneration {
+            curlTapGeneration = nil
+            // A jump or a reflow invalidates the original hit. Never queue a turn.
+            guard generation == reportGeneration, !pageTransitioning, !pageTurnBlocked else { return }
+        }
         let fraction = gesture.location(in: readingSurface).x / max(1, readingSurface.bounds.width)
         if launchEnvironment.readerEvents {
             ReaderSceneDiagnostics.record(
@@ -27,10 +32,6 @@ extension ReadingController {
             return
         }
         if fraction < 0.28 { movePage(-1) } else if fraction > 0.72 { movePage(1) } else { toggleControls?() }
-    }
-    @objc func ignoredDoubleTap() {
-        autoReading?.end()
-        statisticsInteraction()
     }
 
     // Glyph hit testing rejects the blank margin and line spacing. A tap on
@@ -138,17 +139,28 @@ extension ReadingController {
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        guard !UIAccessibility.isVoiceOverRunning, !pageTransitioning else { return false }
+        acceptsBodyGesture(gestureRecognizer, on: touch.view)
+    }
+
+    func acceptsBodyGesture(_ gesture: UIGestureRecognizer, on target: UIView?) -> Bool {
+        guard !UIAccessibility.isVoiceOverRunning else { return false }
+        // Recognition can overlap a programmatic curl, but two turns cannot.
+        if pageTransitioning {
+            guard programmaticPageTransition, installedPageTurnEffect == .curl, gesture is UITapGestureRecognizer else { return false }
+        }
         if let text = activeTextView {
             guard text.selectedRange.length == 0, !text.isDragging, !text.isDecelerating else { return false }
         } else if !isCoverVisible {
             return false
         }
-        var touchedView = touch.view
+        var touchedView = target
         while let candidate = touchedView {
             if candidate is UIControl { return false }
             if candidate === readingSurface { break }
             touchedView = candidate.superview
+        }
+        if let tap = gesture as? UITapGestureRecognizer, tap.numberOfTapsRequired == 1 {
+            curlTapGeneration = pageTransitioning ? reportGeneration : nil
         }
         return true
     }
@@ -157,24 +169,35 @@ extension ReadingController {
         _ gestureRecognizer: UIGestureRecognizer,
         shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
     ) -> Bool {
-        // Native multi-tap selection must still receive the same touches.
-        gestureRecognizer !== unanimatedPagePan && otherGestureRecognizer is UITapGestureRecognizer
+        gestureRecognizer !== unanimatedPagePan && (otherGestureRecognizer as? UITapGestureRecognizer)?.numberOfTapsRequired == 1
     }
 
     func gestureRecognizer(
         _ gestureRecognizer: UIGestureRecognizer,
         shouldRequireFailureOf otherGestureRecognizer: UIGestureRecognizer
     ) -> Bool {
-        if gestureRecognizer === unanimatedPagePan { return otherGestureRecognizer is UILongPressGestureRecognizer }
-        guard let tap = gestureRecognizer as? UITapGestureRecognizer, tap.numberOfTapsRequired == 1 else { return false }
-        if let otherTap = otherGestureRecognizer as? UITapGestureRecognizer {
-            return otherTap.numberOfTapsRequired > 1
-        }
-        return otherGestureRecognizer is UILongPressGestureRecognizer
+        otherGestureRecognizer is UILongPressGestureRecognizer
+    }
+
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+        // Give ordinary body taps priority over UITextView's multi-tap selection.
+        // Long presses and adjustments to an existing selection stay native.
+        guard gestureRecognizer is UITapGestureRecognizer, let other = otherGestureRecognizer as? UITapGestureRecognizer,
+            other.numberOfTapsRequired > 1, other.view is ReadingTextView
+        else { return false }
+        return !UIAccessibility.isVoiceOverRunning && !pageTurnBlocked
     }
 
     static var pageActionNames: [String] { [String(localized: "上一页"), String(localized: "下一页")] }
     func configureAccessibility(_ text: UITextView) {
+        (text as? ScrollReadingTextView)?.accessibilityPage = { [weak self] forward in
+            self?.scrollReadingPage(forward: forward) ?? false
+        }
+        (text as? ScrollReadingTextView)?.accessibilityDidScroll = { [weak self] in self?.refocusAccessibleBody() }
+        if text === scrollText { updateScrollAccessibilityElement() }
         (text as? ReadingTextView)?.accessibilityNavigation = { [weak self] in
             self?.statisticsInteraction()
             self?.readingBegan?()
@@ -185,8 +208,8 @@ extension ReadingController {
             selection?(full.0, full.1, .copy)
         }
         text.isSelectable = allowsSelection && !isCoverVisible
-        text.accessibilityLabel =
-            isCoverVisible ? String(localized: "封面，\(coverTitle ?? "")") : (text as? ReadingTextView)?.readingText.text
+        (text as? ScrollReadingTextView)?.speaksVisibleText = !isCoverVisible
+        text.accessibilityLabel = isCoverVisible ? String(localized: "封面，\(coverTitle ?? "")") : nil
         text.accessibilityValue = isCoverVisible ? "" : nil
         text.accessibilityCustomActions = [
             UIAccessibilityCustomAction(name: controlsVisible ? String(localized: "隐藏阅读工具") : String(localized: "显示阅读工具")) {
@@ -227,16 +250,17 @@ extension ReadingController {
             if let page = currentLeaves.first(where: { $0.viewIfLoaded === text }) {
                 text.accessibilityLabel = page.page.text.string
             }
-            text.accessibilityCustomActions?.append(contentsOf: [
-                UIAccessibilityCustomAction(name: Self.pageActionNames[0]) { [weak self] _ in
-                    self?.movePage(-1)
-                    return true
-                },
-                UIAccessibilityCustomAction(name: Self.pageActionNames[1]) { [weak self] _ in
-                    self?.movePage(1)
-                    return true
-                },
-            ])
+        }
+        for (forward, name) in zip([false, true], Self.pageActionNames) {
+            text.accessibilityCustomActions?.append(
+                UIAccessibilityCustomAction(name: name) { [weak self, weak text] _ in
+                    guard let self, let text else { return false }
+                    if settings?.mode == .pages {
+                        movePage(forward ? 1 : -1)
+                        return true
+                    }
+                    return text.accessibilityScroll(forward ? .down : .up)
+                })
         }
         if !annotations.isEmpty {
             text.accessibilityCustomActions?.append(

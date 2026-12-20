@@ -63,6 +63,10 @@ enum ReaderListeningPanelTransition {
             hasUndo: tools.deletedIDs != nil)
     }
     var editor: ReaderEditSession? { render.editor }
+    var canShowProgressInQuickTools: Bool {
+        guard case .quick = intent, case .accessory(.progress, _) = resolveResume(.reader(.visible)) else { return false }
+        return reader?.continuationMessage == nil
+    }
     var settingsPreviewPresented: Bool {
         switch render.visit?.route {
         case .settings(.preview), .settings(.palette(_, fromPreview: true)): true
@@ -133,6 +137,9 @@ enum ReaderListeningPanelTransition {
         case .hideChrome:
             hideChrome()
         case .toggleChrome:
+            // A second body tap must not revoke a sheet that UIKit is still
+            // presenting, or reopen it before the dismissal callback.
+            guard host.phase == .released || host.phase == .confirmed else { return }
             if render.controls { hideChrome() } else { showChrome() }
         case .quick(let tool):
             if case .quick(let current) = intent, current == tool {
@@ -423,6 +430,8 @@ enum ReaderListeningPanelTransition {
                 if render.expanded { collapse(to: .hidden) }
             } else if render.compact == .progress {
                 publish(resolveResume(.reader(.hidden)))
+            } else if case .quick = self.intent {
+                closeQuick(chrome: .hidden)
             }
         }
     }
