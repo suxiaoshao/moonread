@@ -9,13 +9,15 @@
 
 使用独立的 `StoreScreenshots` scheme，不进入日常关键 UI 测试。拍摄参数、原创样书与处理入口都只存在于 DEBUG（#83）；每次启动使用随机 UUID 的临时书库，拒绝用户 iCloud / Downloads 路径。不能用用户小说或真实 AI 网络请求作夹具。
 
-先对比上一版原图，只拍有变化或旧图里没有的页面。官网和商店共用一份原图，不能按用途重复拍。源码或构建参数变化后先重新编译；同一源码、SDK 和架构下，后续批次复用同一份测试产物。进入一次 Nix shell，在仓库根目录运行：
+按[本版材料清单](../SKILL.md#材料与原图)选择场景，官网和商店共用合适的原图。源码或构建参数变化后先重新编译；同一源码、SDK 和架构下，后续批次复用同一份测试产物。进入一次 Nix shell，在仓库根目录运行：
 
 ```sh
 nix develop --no-update-lock-file
+xcrun simctl list devices available
+# 按版本、设备组与拍摄环境选择已有模拟器，将下方占位符换成对应 UDID。
 common=(
   -project ios/Moonread.xcodeproj -scheme StoreScreenshots -configuration Debug
-  -destination 'platform=iOS Simulator,id=FFA6F448-E09C-4885-B59C-53C5E07185F5'
+  -destination 'platform=iOS Simulator,id=<SIMULATOR_UUID>'
   -derivedDataPath build/DerivedData -parallel-testing-enabled NO
   -onlyUsePackageVersionsFromResolvedFile -collect-test-diagnostics never
   CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=YES
@@ -32,12 +34,12 @@ xcodebuild "${common[@]}" STORE_SCREENSHOT_DEVICE=iphone-medium \
 
 | 设备组 | 已有模拟器 | 原生 PNG 尺寸与准备 |
 | --- | --- | --- |
-| `iphone-medium` | iPhone 18 Pro，`FFA6F448-E09C-4885-B59C-53C5E07185F5` | 1206×2622，20 pt |
-| `ipad-portrait` / `ipad-landscape` | iPad Pro 13-inch (M5)，`0F4A5FC1-EA80-4A88-81C2-D1650CFCA791` | 2064×2752 / 2752×2064，24 pt；系统设为全屏 App。`ipad-13` 可一次选中矩阵 P/L 两种方向 |
-| `duo-outer` | iPhone Duo，`6E42EBA5-DA26-4E2C-BF50-0CA9DC193893` | 1398×2034，20 pt；DeviceHub Closed |
+| `iphone-medium` | iPhone 18 Pro | 1206×2622，20 pt |
+| `ipad-portrait` / `ipad-landscape` | iPad Pro 13-inch (M5) | 2064×2752 / 2752×2064，24 pt；系统设为全屏 App。`ipad-13` 可一次选中矩阵 P/L 两种方向 |
+| `duo-outer` | iPhone Duo | 1398×2034，20 pt；DeviceHub Closed |
 | `duo-inner` | 同一台 Duo | 2853×2007，20 pt；先在 DeviceHub Open。方向参数不能代替真实展开，不自动折叠 |
 
-Duo 必须在 DeviceHub 选择 Closed / Open，再核对 App 布局。Xcode 27.2、iOS 27.1 实测：Closed 时用 `simctl io … screenConfig` 打开内屏 `primary-1`、关闭外屏 `primary`，DeviceHub 姿态仍是 Closed，内屏只输出 2007×2853 的纯黑画面。恢复两块屏幕供电后仍是黑画面；重启同一台模拟器后，用 DeviceHub Open 才得到 2853×2007 的内屏 App 布局，再选 Closed 恢复 1398×2034 的外屏。因此导出器只读取当前姿态对应的屏幕，不通过电源命令切换姿态。
+用 Device Hub 切换 Duo 开合并核对 App 布局。屏幕供电命令不会切换折叠姿态。
 
 | 场景 | 实际内容 |
 | --- | --- |
@@ -71,7 +73,7 @@ R15 使用隔离合成书库，在正文就绪后以生产播放条和高亮显�
 
 ## 单页对照
 
-沿用独立的 `StoreScreenshots` scheme，通过 DEBUG 夹具直接打开指定页面。先对比已有页面图，只补需核对的页面，不增加日常 UI 用例。拍 iPad 浅色横屏详情时，在批量示例的 Nix shell 中把 `common` 的 destination 改为 `platform=iOS Simulator,id=0F4A5FC1-EA80-4A88-81C2-D1650CFCA791`。当前源码还没有测试产物时先执行一次 `xcodebuild "${common[@]}" build-for-testing`，然后：
+沿用 `StoreScreenshots` scheme 的 DEBUG 夹具直接打开目标页面。以下以 iPad 横屏为例，用对应 iPad 的 UDID 设置上文 `common` 的 destination。当前源码还没有测试产物时先执行一次 `xcodebuild "${common[@]}" build-for-testing`，然后：
 
 ```sh
 xcodebuild "${common[@]}" STORE_SCREENSHOT_DEVICE=ipad-13 \

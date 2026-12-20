@@ -8,7 +8,7 @@ description: 在月读中准备版本亮点、商店和官网素材、TestFlight
 ## 材料与原图
 
 - 先列本版用户可见亮点、实际变化与排序，确认后作为商店、官网和其他公开渠道的同一份事实依据。面向新用户先写主要阅读价值，顺序可随渠道调整。每版复核商店描述；简体中文图文不宣传 AI，繁中、英文按实际能力写。三语新增内容取当版 CHANGELOG，商店描述定稿留仓库外。公开文案只写读者需要的事实，政策及商店表单按实际情况披露。
-- 只重拍改动影响的场景。批量使用 [StoreScreenshots](../../../ios/MoonreadUITests/StoreScreenshots.swift) 与 [导出脚本](../../../ios/StoreScreenshots/export.py)，官网与商店共用原图。[截图参考](references/screenshots.md)包含构建、语言、姿态、凭证及验图。画面以功能清楚、文字可读、裁切合适为准；系统 sheet 的正常遮暗、合理稀疏结果和设备比例可保留。
+- 按本版目标审视整组截图，复用合适的原图，补拍缺失、过时或表达不清的场景。批量使用 [StoreScreenshots](../../../ios/MoonreadUITests/StoreScreenshots.swift) 与 [导出脚本](../../../ios/StoreScreenshots/export.py)，官网与商店共用原图。[截图参考](references/screenshots.md)包含构建、语言、姿态、凭证及验图。画面以功能清楚、文字可读、裁切合适为准；系统 sheet 的正常遮暗、合理稀疏结果和设备比例可保留。
 - 在本版材料更新议题中对照[原素材目录](references/screenshots.md#原素材目录)，列清复用、补拍和替换项。提审前从成品回查来源、版本、语言、设备及复核结果。
 
 ## 官网
