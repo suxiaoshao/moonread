@@ -3,6 +3,7 @@ import XCTest
 /// Small, isolated user paths. Rules and state-machine permutations live below UI.
 @MainActor final class MoonreadUITests: XCTestCase {
     private let app = XCUIApplication()
+    private let testData = UITestDataCleanup()
     private let sample = "月读 · 排版示例.txt"
     override func setUp() {
         continueAfterFailure = false
@@ -10,23 +11,36 @@ import XCTest
     }
     override func tearDown() {
         if (testRun?.failureCount ?? 0) > 0 {
-            let hierarchy = XCTAttachment(string: app.debugDescription)
+            let (description, png) = MainActor.assumeIsolated { [app] in
+                (app.debugDescription, app.screenshot().pngRepresentation)
+            }
+            let hierarchy = XCTAttachment(string: description)
             hierarchy.name = "Failure UI hierarchy"
             hierarchy.lifetime = .keepAlways
             add(hierarchy)
-            let attachment = XCTAttachment(screenshot: app.screenshot())
+            let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+            attachment.name = "Failure screenshot"
             attachment.lifetime = .keepAlways
             add(attachment)
         }
-        app.terminate()
+        MainActor.assumeIsolated { [app, testData] in
+            app.terminate()
+            do { try testData.finish(in: app) } catch {
+                XCTFail("Could not clean isolated UI test data (\(UITestDataCleanup.diagnostic(error)))")
+            }
+        }
     }
-    private func launch(_ extra: [String] = []) {
+    private func launch(_ extra: [String] = [], smoke: Bool = true) {
+        let session: String
+        do { session = try testData.prepare(in: app) } catch {
+            XCTFail("Could not reserve isolated UI test data (\(UITestDataCleanup.diagnostic(error)))")
+            return
+        }
         app.launchArguments =
             [
-                "--ui-testing", "--ui-test-session", UUID().uuidString,
-                "--ui-test-smoke", "--ui-test-library-trash", "--disable-tips",
+                "--ui-testing", "--ui-test-session", session, "--disable-tips",
                 "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
-            ] + extra
+            ] + (smoke ? ["--ui-test-smoke", "--ui-test-library-trash"] : []) + extra
         app.launchEnvironment["MOONREAD_TEST_CREDENTIALS"] = "memory"
         app.launch()
     }
@@ -1598,14 +1612,11 @@ import XCTest
     }
 
     func testV2StatisticsReadsRecordedHistoryAndBookDetails() {
-        app.launchArguments = [
-            "--ui-testing", "--ui-test-session", UUID().uuidString, "--disable-tips",
-            "--ui-test-reader-fixture", "--ui-test-statistics-fixture",
-            "-Moonread.statisticsEnabled", "YES",
-            "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
-        ]
-        app.launchEnvironment["MOONREAD_TEST_CREDENTIALS"] = "memory"
-        app.launch()
+        launch(
+            [
+                "--ui-test-reader-fixture", "--ui-test-statistics-fixture",
+                "-Moonread.statisticsEnabled", "YES",
+            ], smoke: false)
         ready(app.tabBars.buttons["统计"]).tap()
         let book = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'statistics-book-'")).firstMatch
         ready(book, timeout: 20)

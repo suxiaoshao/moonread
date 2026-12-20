@@ -71,6 +71,8 @@ Nix 管理开发依赖；本机 Xcode 提供 Apple SDK、Clang、链接器、资
 
 `StoreScreenshots` 是独立 scheme。拍摄参数、原创样书和入口使用 DEBUG 隔离夹具，拒绝用户 iCloud／Downloads 路径，不访问真实 AI 服务。场景及输出由 [StoreScreenshots.swift](../../../ios/MoonreadUITests/StoreScreenshots.swift) 和 [export.py](../../../ios/StoreScreenshots/export.py) 定义，批次、单页对照和来源核验见[截图参考](../../../.agents/skills/moonread-release/references/screenshots.md)。
 
+模拟器上的 [UI runner](../../../ios/MoonreadUITests/UITestDataCleanup.swift) 在普通用例保存失败附件后、截图批次完成导出后回收隔离资料、临时书架和系统阅读夹具。同一用例中的 App 重开继续使用同一 UUID。归属记录放在夹具之外，中断后下次测试只补清已登记且已释放会话锁的目录。普通 App 资料、Documents、未登记的旧目录、系统桌面和导出成品保留。
+
 ### 云能力与 Personal Team
 
 主 App 的 Info.plist 与默认 entitlements 共用 `MOONREAD_READING_CLOUD_ENVIRONMENT`。本机 Debug 和 Release 默认使用 Development，关系库在 `Data/v3/development`。App Store 工作流归档时指定 Production，审计导出 IPA 中主 App 的 `MoonreadReadingCloudEnvironment` 和实际签名的 CloudKit 环境都为 Production，关系库在 `Data/v3/production`。真机试用包沿用同一环境一致性要求。[旧库来源与数据环境](../data/sync.md)。
