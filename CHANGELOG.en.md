@@ -4,6 +4,13 @@
 
 Starting with 1.0.1, entries use the finalized App Store “What’s New” notes.
 
+## 1.14
+
+- In paged mode, each chapter starts on a fresh page. Hide the chapter, progress, time and battery at the top, or adjust the top and bottom margins separately for portrait, landscape and larger displays.
+- Taps turn pages and bring up reading controls faster. Touch and hold to select text. Collapse and reopen a volume without losing your place in Contents.
+- Text reflows as you resize a window on iPad or fold and unfold iPhone Duo.
+- VoiceOver stays with the text on screen. Use the rotor to move between chapters or bookmarks. With a keyboard, you can turn pages, open Contents and search the book.
+
 ## 1.13
 
 - Choose between Slide, Page Curl, and None for page turns in paged mode. Switch anytime from quick settings inside a book; page curl follows your current paper color and texture.

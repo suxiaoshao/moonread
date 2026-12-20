@@ -13,6 +13,66 @@ import XCTest
 @testable import MoonreadReader
 
 final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
+    @MainActor func testChapterReflowNeverSavesThePageStartOverTheReadingPosition() async throws {
+        let (root, service, _, rows, book, _, suite) = try singleBookFixture()
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+        }
+        let offset = book.byteCount - UInt64("正文。\n".utf8.count)
+        try await service.reader.savePosition(bookID: book.id, offset: offset)
+        let token = try XCTUnwrap(rows.positionToken(book.fixtureSHA256))
+        let session = ReaderSession(service: service)
+        await session.open(.book(book.id))
+        await awaitState { session.window != nil }
+        let window = try XCTUnwrap(session.window)
+        let host = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 690))
+        let reader = ReadingController()
+        host.addSubview(reader.view)
+        reader.view.frame = host.bounds
+        var settings = ReaderSettings(mode: .pages, fontSize: 20, lineSpacing: 8)
+        settings.pageTurnEffect = .none
+        var moves: [UInt64] = []
+        func render(_ session: ReaderSession) {
+            reader.configure(
+                window: window, settings: settings, anchor: session.anchor, dark: false, typeSize: .large, compactHeaderHeight: 22,
+                controlsVisible: false, toggleControls: {}, readingBegan: {},
+                changed: { point, settled in
+                    moves.append(point)
+                    session.moved(to: point, settled: settled)
+                })
+            reader.viewDidLayoutSubviews()
+        }
+        render(session)
+        let last = try XCTUnwrap(reader.anchorLeaf?.page)
+        XCTAssertGreaterThan(last.start, 0)
+        XCTAssertLessThan(last.start, offset)
+        settings.fontSize = 26
+        render(session)
+        XCTAssertEqual(reader.captureViewport()?.offset, offset)
+        await session.leave().value
+        XCTAssertTrue(moves.isEmpty)
+        XCTAssertEqual(try rows.positionToken(book.fixtureSHA256), token)
+
+        let active = ReaderSession(service: service)
+        await active.open(.book(book.id))
+        await awaitState { active.window != nil }
+        XCTAssertEqual(active.anchor, offset)
+        render(active)
+        reader.movePage(-1)
+        await awaitState { moves.count == 1 }
+        reader.movePage(1)
+        await awaitState { moves.count == 2 }
+        XCTAssertEqual(moves, [0, last.start])
+        settings.portraitMargins = PageMarginOverrides(withInfo: 36, withoutInfo: nil, bottom: nil)
+        settings.largeMargins = settings.portraitMargins
+        settings.fontSize = 32
+        render(active)
+        await active.leave().value
+        XCTAssertEqual(moves, [0, last.start])
+        let saved = try await service.reader.snapshot(book.id)
+        XCTAssertEqual(saved.book.positionUtf8, last.start)
+    }
 
     @MainActor func testSyncedContinuationSurvivesLocalSaveButExpiresAtTarget() async throws {
         let (root, service, index, rows, book, _, suite) = try singleBookFixture()

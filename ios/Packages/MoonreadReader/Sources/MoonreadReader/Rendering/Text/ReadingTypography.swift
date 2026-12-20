@@ -25,11 +25,19 @@ extension ReaderSettings {
         }
     }
 
-    func hasSameLayout(as other: ReaderSettings?) -> Bool {
+    func hasSameLayout(as other: ReaderSettings?, defaults: ReadingPageMargins = .unobstructed) -> Bool {
         guard let other else { return false }
+        if mode == .pages {
+            let before = defaults.resolving(other)
+            let after = defaults.resolving(self)
+            guard before.bottom == after.bottom,
+                showReadingInfo ? before.withInfo == after.withInfo : before.withoutInfo == after.withoutInfo
+            else { return false }
+        }
         return mode == other.mode && fontSize == other.fontSize && lineSpacing == other.lineSpacing
             && fontChoice == other.fontChoice && paragraphSpacing == other.paragraphSpacing && indent == other.indent
             && horizontalMargin == other.horizontalMargin && maximumLineWidth == other.maximumLineWidth
+            && showReadingInfo == other.showReadingInfo
     }
 }
 
@@ -42,11 +50,14 @@ struct PreparedReadingText {
     let readingText: ReadingText
     let attributedText: NSAttributedString
     let layoutVersion: Int
-    fileprivate init(readingText: ReadingText, attributedText: NSAttributedString, layoutVersion: Int) {
+    /// UTF-16 boundaries of confirmed heading groups in this window only.
+    let chapterStarts: [Int]
+    fileprivate init(readingText: ReadingText, attributedText: NSAttributedString, layoutVersion: Int, chapterStarts: [Int] = []) {
         precondition(readingText.text.utf16.elementsEqual(attributedText.string.utf16))
         self.readingText = readingText
         self.attributedText = NSAttributedString(attributedString: attributedText)
         self.layoutVersion = layoutVersion
+        self.chapterStarts = chapterStarts
     }
     func slice(_ range: NSRange) -> Self {
         Self(
@@ -90,9 +101,17 @@ enum ReadingTypography {
         return (body.pointSize, body.lineHeight + settings.lineSpacing)
     }
 
-    static func insets(_ settings: ReaderSettings, width: CGFloat) -> UIEdgeInsets {
+    static func insets(
+        _ settings: ReaderSettings, width: CGFloat,
+        defaults: ReadingPageMargins = .unobstructed
+    ) -> UIEdgeInsets {
         let horizontal = min(max(settings.horizontalMargin, (width - settings.maximumLineWidth) / 2), max(12, (width - 80) / 2))
-        return UIEdgeInsets(top: 16, left: horizontal, bottom: 4, right: horizontal)
+        let scrollingTop = settings.showReadingInfo ? ReadingTextMetrics.insets.top : 0
+        let margins = defaults.resolving(settings)
+        return UIEdgeInsets(
+            top: settings.mode == .pages ? (settings.showReadingInfo ? margins.withInfo : margins.withoutInfo) : scrollingTop,
+            left: horizontal,
+            bottom: settings.mode == .pages ? margins.bottom : ReadingTextMetrics.insets.bottom, right: horizontal)
     }
 
     static func attributes(_ settings: ReaderSettings, ink: UIColor) -> [NSAttributedString.Key: Any] {
@@ -103,12 +122,14 @@ enum ReadingTypography {
         return [.font: font(settings), .foregroundColor: ink, .paragraphStyle: paragraph.copy() as! NSParagraphStyle]
     }
 
-    static func prepare(_ window: ReadingWindow, settings: ReaderSettings, ink: UIColor) -> PreparedReadingText {
+    static func prepare(_ window: ReadingWindow, settings: ReaderSettings, ink: UIColor, preview: Bool = false) -> PreparedReadingText {
         let version = layoutVersion
         let projection = ReadingText(window, indent: settings.indent)
         let text = projection.text
         let source = NSMutableAttributedString(string: text, attributes: attributes(settings, ink: ink))
         let coordinates = projection.coordinates
+        var chapterStarts: [Int] = []
+        var previousHeadingEnd: Int?
         for block in window.paragraphs {
             let start = max(window.start, block.startUtf8), end = min(window.end, block.endUtf8)
             guard start < end else { continue }
@@ -121,7 +142,15 @@ enum ReadingTypography {
             paragraph.lineSpacing = settings.lineSpacing
             let continues = block.continuation || block.startUtf8 < window.start
             if heading {
-                paragraph.paragraphSpacingBefore = continues ? 0 : font.pointSize * 0.65
+                // Only confirmed blanks collapse out of the visible projection.
+                // A volume and the immediately following titles share a start.
+                let startsGroup = settings.mode == .pages && !preview && !continues && previousHeadingEnd != range.location
+                if startsGroup { chapterStarts.append(range.location) }
+                previousHeadingEnd = NSMaxRange(range)
+                // The scrolling cover is a preceding attachment. Do not let
+                // that paragraph add a second top margin at the book start.
+                let startsAtTop = !settings.showReadingInfo && window.isStartOfBook && range.location == 0
+                paragraph.paragraphSpacingBefore = continues || startsAtTop || startsGroup ? 0 : font.pointSize * 0.65
                 paragraph.paragraphSpacing = font.pointSize * 0.45
             } else if block.kind == .body || block.kind == .list {
                 paragraph.paragraphSpacing = settings.paragraphSpacing
@@ -136,7 +165,7 @@ enum ReadingTypography {
                             : window.start + UInt64(coordinates.sourcePoint(range.location) ?? Int(start - window.start))),
                 ], range: range)
         }
-        return PreparedReadingText(readingText: projection, attributedText: source, layoutVersion: version)
+        return PreparedReadingText(readingText: projection, attributedText: source, layoutVersion: version, chapterStarts: chapterStarts)
     }
 }
 

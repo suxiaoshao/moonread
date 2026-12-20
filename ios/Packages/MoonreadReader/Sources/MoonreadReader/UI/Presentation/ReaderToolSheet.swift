@@ -1,3 +1,4 @@
+import MoonreadDesign
 import OSLog
 import SwiftUI
 import UIKit
@@ -8,11 +9,19 @@ struct ReaderToolSheet: UIViewRepresentable {
     let configuration: Configuration?
     let dismissed: (ReaderHostToken, Bool) -> Void
 
+    struct CompactFace: Hashable {
+        let content: ReaderCompactContent
+        let hasSearchPreview: Bool
+    }
+
     struct Configuration {
         let token: ReaderHostToken
         let scope: ReaderNativeToolScope
-        let compact: ReaderCompactContent
+        let face: CompactFace
+        var compact: ReaderCompactContent { face.content }
+        let coverLimit: () -> CGFloat?
         let mode: ReaderToolDetents.Mode
+        let showsGrabber: Bool
         let expanded: Bool
         let showsTools: Bool
         let reduceMotion: Bool
@@ -47,10 +56,78 @@ struct ReaderToolSheet: UIViewRepresentable {
         let measureAnnotations: (ReaderAnnotationPanelSize) -> Void
     }
 
+    // Observe the reader window, not the sheet (which requests horizontal bars).
+    // UIKit tracks reserved-region changes in layoutSubviews, including a fold
+    // that leaves the sheet's own width and size class unchanged.
+    private final class ReaderWindowProbe: UIView {
+        weak var presenter: Presenter?
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard let window else { return }
+            let cover: Bool
+            if #available(iOS 27.1, *) {
+                cover = ReaderToolSheet.usesCoverQuickTools(in: window)
+            } else {
+                cover = false
+            }
+            let traits = window.traitCollection
+            let shortPhone = traits.userInterfaceIdiom == .phone && traits.verticalSizeClass == .compact
+            presenter?.setQuickTools(cover: cover, tight: shortPhone || (cover && window.bounds.width > window.bounds.height))
+        }
+    }
+
+    @available(iOS 27.1, *)
+    static func usesCoverQuickTools(in window: UIWindow) -> Bool {
+        let traits = window.traitCollection
+        return usesCoverQuickTools(
+            in: window.bounds, idiom: traits.userInterfaceIdiom,
+            verticalBar: traits.verticalBarEdge != .unspecified,
+            divided: !window.reservedRegions(kind: .division).isEmpty,
+            occlusions: window.reservedRegions(kind: .occlusion).map(\.frame))
+    }
+
+    // With a vertical bar the native back and details controls occupy two
+    // rows. A camera above those controls shifts the whole stack down.
+    static func coverHeightLimit(in bounds: CGRect, bar: CGRect, bottom: CGFloat, corners: [CGRect]) -> CGFloat {
+        let start = corners.contains { $0.minY <= bounds.minY } ? bar.maxY : bar.minY
+        let controlsBottom = start + 2 * bar.height
+        let bottomInset = corners.filter { $0.maxY >= bounds.maxY }.reduce(bottom) { max($0, bounds.maxY - $1.minY) }
+        return max(0, bounds.maxY - controlsBottom - bottomInset - 8)
+    }
+
+    // A horizontal sheet can reserve a bottom camera corner that the
+    // source window reserves along its side. Use the actual detent remainder
+    // once, rejecting stale values while UIKit is changing the root frame.
+    static func footerInset(reserve: CGFloat, windowBottom: CGFloat, sheetBottom: CGFloat) -> CGFloat? {
+        guard reserve >= -0.5, reserve <= max(windowBottom, sheetBottom) + 0.5 else { return nil }
+        return max(0, reserve)
+    }
+
+    // The inner display can also show a vertical status cluster, even in a
+    // compact window. Require a separate lens inside a corner reservation.
+    static func usesCoverQuickTools(
+        in bounds: CGRect, idiom: UIUserInterfaceIdiom, verticalBar: Bool, divided: Bool, occlusions: [CGRect]
+    ) -> Bool {
+        guard idiom == .phone, verticalBar, !divided else { return false }
+        return occlusions.contains { corner in
+            let horizontal = corner.minX <= bounds.minX || corner.maxX >= bounds.maxX
+            let vertical = corner.minY <= bounds.minY || corner.maxY >= bounds.maxY
+            guard horizontal && vertical else { return false }
+            return occlusions.contains { lens in
+                lens != corner && !lens.isEmpty && abs(lens.width - lens.height) < 1
+                    && bounds.contains(lens) && corner.contains(lens)
+                    && (lens.maxX < bounds.midX || lens.minX > bounds.midX)
+                    && (lens.maxY < bounds.midY || lens.minY > bounds.midY)
+            }
+        }
+    }
+
     func makeCoordinator() -> Presenter { presenter }
 
     func makeUIView(context: Context) -> UIView {
-        let view = UIView()
+        let view = ReaderWindowProbe()
+        view.presenter = presenter
         view.isUserInteractionEnabled = false
         return view
     }
@@ -71,6 +148,28 @@ struct ReaderToolSheet: UIViewRepresentable {
         private weak var source: UIViewController?
         private var panel: Panel?
         private var waitingForPresentation = false
+
+        private(set) var usesCoverQuickTools = false
+
+        private(set) var usesTightLayout = false
+
+        func coverLimit() -> CGFloat? {
+            guard #available(iOS 27.1, *), usesCoverQuickTools, usesTightLayout, let window = bridgeView?.window,
+                let bar = source?.navigationController?.navigationBar
+            else { return nil }
+            let frame = bar.convert(bar.bounds, to: window)
+            guard frame.height > 0, frame.minY >= 0 else { return nil }
+            return ReaderToolSheet.coverHeightLimit(
+                in: window.bounds, bar: frame, bottom: window.safeAreaInsets.bottom,
+                corners: window.reservedRegions(kind: .occlusion).map(\.frame))
+        }
+
+        fileprivate func setQuickTools(cover: Bool, tight: Bool) {
+            guard cover != usesCoverQuickTools || tight != usesTightLayout else { return }
+            usesTightLayout = tight
+            usesCoverQuickTools = cover
+            Task { @MainActor [weak self] in self?.synchronize() }
+        }
 
         func setSource(_ source: UIViewController?) {
             self.source = source
@@ -129,6 +228,8 @@ struct ReaderToolSheet: UIViewRepresentable {
                 return
             }
             let panel = Panel(configuration, initialWidth: window.bounds.width)
+            // In compact height, a full-screen sheet hides the reader's tap-to-dismiss area.
+            panel.sheetPresentationController?.prefersEdgeAttachedInCompactHeight = window.traitCollection.userInterfaceIdiom == .phone
             self.panel = panel
             panel.interactivelyDismissed = { [weak self, weak panel] in
                 guard let panel else { return }
@@ -158,11 +259,18 @@ struct ReaderToolSheet: UIViewRepresentable {
             private static let logger = Logger(subsystem: "dev.moonread.Moonread", category: "compactPrototype")
         #endif
         private let viewport = UIScrollView()
+        private weak var outgoingContent: UIView?
         private let detents = ReaderToolDetents()
         private let contentHost: UIHostingController<AnyView>
         private let footerHost: UIHostingController<AnyView>
         private let detailsHost = UIHostingController(rootView: AnyView(EmptyView()))
         private let initialWidth: CGFloat
+        // Keep the system bar policy stable when the same sheet moves between tools and tasks.
+        private let horizontalTools: Bool
+        @available(iOS 27.1, *)
+        override var preferredVerticalBarBehavior: UIVerticalBarBehavior {
+            horizontalTools ? .disabled : .automatic
+        }
         private var configuration: Configuration
         private var contentHeight: NSLayoutConstraint?
         private var footerHeight: NSLayoutConstraint?
@@ -173,6 +281,7 @@ struct ReaderToolSheet: UIViewRepresentable {
         private var appeared = false
         private var freezingInput = false
         private var isUpdatingDetents = false
+        private var pendingAnnotationSize: ReaderAnnotationPanelSize?
         private var detailsVisible = false
         private var detailsReady = false
         private var retainedDetails = false
@@ -187,13 +296,13 @@ struct ReaderToolSheet: UIViewRepresentable {
         init(_ configuration: Configuration, initialWidth: CGFloat) {
             self.configuration = configuration
             self.initialWidth = initialWidth
+            horizontalTools = configuration.compact.usesHorizontalTools
             contentHost = UIHostingController(rootView: configuration.content(false, configuration.showsTools))
             footerHost = UIHostingController(rootView: configuration.footer(configuration.showsTools))
             super.init(nibName: nil, bundle: nil)
             modalPresentationStyle = .formSheet
             loadViewIfNeeded()
             if let sheet = sheetPresentationController {
-                sheet.prefersGrabberVisible = true
                 sheet.prefersScrollingExpandsWhenScrolledToEdge = false
                 sheet.delegate = self
             }
@@ -226,13 +335,13 @@ struct ReaderToolSheet: UIViewRepresentable {
                 details.trailingAnchor.constraint(equalTo: view.trailingAnchor),
                 details.topAnchor.constraint(equalTo: view.topAnchor),
                 details.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-                footer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-                footer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                footer.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+                footer.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
                 footerBottom,
                 footerHeight,
                 viewportTop,
-                viewport.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-                viewport.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                viewport.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+                viewport.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
                 viewport.bottomAnchor.constraint(equalTo: footer.topAnchor),
                 content.leadingAnchor.constraint(equalTo: viewport.contentLayoutGuide.leadingAnchor),
                 content.trailingAnchor.constraint(equalTo: viewport.contentLayoutGuide.trailingAnchor),
@@ -258,8 +367,9 @@ struct ReaderToolSheet: UIViewRepresentable {
         override func viewWillLayoutSubviews() {
             super.viewWillLayoutSubviews()
             // UIKit supplies the actual floating or edge-attached width during its first layout.
-            if !freezingInput, view.bounds.width > 0, measuredWidth != view.bounds.width {
-                updateLayout(at: view.bounds.width, animated: appeared)
+            let width = view.safeAreaLayoutGuide.layoutFrame.width
+            if !freezingInput, width > 0, measuredWidth != width {
+                updateLayout(at: width, animated: appeared)
             }
             layoutFooterBottom()
         }
@@ -277,9 +387,11 @@ struct ReaderToolSheet: UIViewRepresentable {
             // The detent is the height above the bottom reserve of the
             // actual presented root. UIKit may temporarily report a smaller
             // safe area while the form sheet is sliding into its window.
-            let reserve = view.bounds.height - min(requested, maximum)
-            guard reserve >= -0.5, reserve <= window.safeAreaInsets.bottom + 0.5 else { return }
-            let inset = max(0, reserve)
+            guard
+                let inset = ReaderToolSheet.footerInset(
+                    reserve: view.bounds.height - min(requested, maximum),
+                    windowBottom: window.safeAreaInsets.bottom, sheetBottom: view.safeAreaInsets.bottom)
+            else { return }
             if footerBottom?.constant != -inset { footerBottom?.constant = -inset }
         }
 
@@ -347,6 +459,11 @@ struct ReaderToolSheet: UIViewRepresentable {
 
         func update(_ next: Configuration) {
             guard !freezingInput else { return }
+            if configuration.face != next.face, appeared, !detailsVisible, !next.expanded, !next.dismissing,
+                configuration.compact != .none, next.compact != .none
+            {
+                fadeCompactContent(reduced: next.reduceMotion)
+            }
             if configuration.compact != next.compact {
                 compactPageChanged = true
                 retainedDetails = false
@@ -369,6 +486,37 @@ struct ReaderToolSheet: UIViewRepresentable {
             }
             updateLayout(at: measuredWidth ?? initialWidth, animated: appeared)
             updateSampling()
+        }
+
+        // Keep the old face at its original size. Only the new SwiftUI content
+        // participates in measurement, input and accessibility during the resize.
+        private func fadeCompactContent(reduced: Bool) {
+            guard let content = contentHost.viewIfLoaded else { return }
+            let timing = MotionTokens.accessoryFade(reduced: reduced)
+            outgoingContent?.removeFromSuperview()
+            if let old = content.snapshotView(afterScreenUpdates: false) {
+                old.frame = content.frame
+                old.alpha = CGFloat(content.layer.presentation()?.opacity ?? 1)
+                old.isUserInteractionEnabled = false
+                old.accessibilityElementsHidden = true
+                viewport.addSubview(old)
+                outgoingContent = old
+                UIView.animate(withDuration: timing.fadeOut, delay: 0, options: reduced ? .curveLinear : .curveEaseInOut) {
+                    old.alpha = 0
+                } completion: { _ in
+                    old.removeFromSuperview()
+                }
+            }
+            // Start at transaction commit. An absolute beginTime would count
+            // the incoming SwiftUI measurement against the fade-out interval.
+            let fade = CAKeyframeAnimation(keyPath: "opacity")
+            fade.duration = timing.delay + timing.fadeIn
+            fade.values = reduced ? [0, 1] : [0, 0, 1]
+            if !reduced {
+                fade.keyTimes = [0, NSNumber(value: timing.delay / fade.duration), 1]
+                fade.timingFunctions = [.init(name: .linear), .init(name: .easeInEaseOut)]
+            }
+            content.layer.add(fade, forKey: "readerContentFade")
         }
 
         private func applyAppearance() {
@@ -424,6 +572,10 @@ struct ReaderToolSheet: UIViewRepresentable {
             let previousMode = detents.mode
             isUpdatingDetents = true
             defer { isUpdatingDetents = false }
+            if sheet.prefersGrabberVisible != configuration.showsGrabber {
+                sheet.prefersGrabberVisible = configuration.showsGrabber
+            }
+            let switchingTools = compactPageChanged && configuration.compact.usesHorizontalTools
             measureCompact(width)
             configureFaces()
             let mode =
@@ -440,6 +592,14 @@ struct ReaderToolSheet: UIViewRepresentable {
                 if changedHeights { sheet.invalidateDetents() }
             }
             if animated && !configuration.reduceMotion {
+                // Lay out incoming controls at their natural height before UIKit
+                // animates the sheet. Otherwise the stepper and palette animate
+                // from the previous panel's shorter layout.
+                // Replacing the annotation detail's NavigationStack with the
+                // editor retires its layout guides. Flush that change before
+                // UIKit starts resizing the same sheet for the new route.
+                let editingAnnotation = previousMode == .annotation && mode == .task
+                if switchingTools || editingAnnotation || (mode == .resizableTask && mode != previousMode) { view.layoutIfNeeded() }
                 sheet.animateChanges(changes)
             } else {
                 UIView.performWithoutAnimation(changes)
@@ -459,7 +619,8 @@ struct ReaderToolSheet: UIViewRepresentable {
             let footer = ceil(footerHost.sizeThatFits(in: size).height)
             contentHeight?.constant = top
             footerHeight?.constant = footer
-            let target = max(60, top + footer)
+            let limit = configuration.compact.usesHorizontalTools ? configuration.coverLimit() : nil
+            let target = max(60, min(top + footer, limit ?? .infinity))
             if keepsStart {
                 if startHeight == nil { startHeight = height(withTools: false, size: size) }
                 detents.compactHeight = startHeight ?? target
@@ -539,10 +700,24 @@ struct ReaderToolSheet: UIViewRepresentable {
             guard self.token == token, configuration.mode == .annotation, !freezingInput, size.content > 0, size.viewport > 0 else {
                 return
             }
-            let height = ceil(size.content + max(0, detailsHost.view.bounds.height - size.viewport))
-            guard detents.annotationHeight != height else { return }
-            detents.annotationHeight = height
-            resizeDetails()
+            // The native navigation stack can still be laying out its guides
+            // inside this SwiftUI geometry callback. Apply only the latest
+            // measurement after that pass, never resize the sheet recursively.
+            pendingAnnotationSize = size
+            Task { @MainActor [weak self] in
+                guard let self, self.token == token, self.configuration.mode == .annotation,
+                    !self.freezingInput, !self.configuration.dismissing, self.pendingAnnotationSize == size
+                else { return }
+                self.pendingAnnotationSize = nil
+                // A custom sheet detent already receives bottom safe-area
+                // space from UIKit. Only the intrinsic content and chrome
+                // above that space belong in its height.
+                guard let host = self.detailsHost.viewIfLoaded else { return }
+                let height = size.fittingHeight(in: host.bounds.height, bottomInset: host.safeAreaInsets.bottom)
+                if let current = self.detents.annotationHeight, abs(current - height) <= 1 { return }
+                self.detents.annotationHeight = height
+                self.resizeDetails()
+            }
         }
 
         private func nativeVoicePage(_ shown: Bool, token: ReaderHostToken) {

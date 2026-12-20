@@ -1,6 +1,37 @@
 use moonread_core::*;
 
 #[test]
+fn grouped_page_margins_are_sparse_and_validated_independently() {
+    let mut settings = default_reader_settings();
+    let encode = |s: &ReaderSettings| encode_reader_settings(s.clone()).unwrap();
+    assert!(!encode(&settings).contains("_margins"));
+    settings.portrait_margins = Some(PageMarginOverrides {
+        without_info: Some(96.0),
+        ..Default::default()
+    });
+    settings.landscape_margins = Some(PageMarginOverrides {
+        bottom: Some(0.0),
+        ..Default::default()
+    });
+    settings.large_margins = Some(PageMarginOverrides {
+        with_info: Some(48.0),
+        ..Default::default()
+    });
+    assert_eq!(decode_reader_settings(encode(&settings)).unwrap(), settings);
+    for (group, field, value) in [
+        ("portrait_margins", "without_info", 98.0),
+        ("large_margins", "with_info", 50.0),
+        ("landscape_margins", "bottom", 50.0),
+        ("portrait_margins", "without_info", 47.0),
+        ("landscape_margins", "bottom", -2.0),
+    ] {
+        let mut json = serde_json::to_value(&settings).unwrap();
+        json[group][field] = value.into();
+        assert!(decode_reader_settings(json.to_string()).is_err());
+    }
+}
+
+#[test]
 fn settings_codec_preserves_device_preferences_and_validates_ranges() {
     let mut value = default_reader_settings();
     let controls = reader_typography_controls();
@@ -72,6 +103,29 @@ fn released_reader_settings_keep_their_values() {
     assert_eq!(value.indent, ReadingIndent::Original);
     assert_eq!(value.horizontal_margin, 20.0);
     assert_eq!(value.maximum_line_width, 720.0);
+    assert!(value.show_reading_info);
+    assert!(value.portrait_margins.is_none());
+    assert!(value.landscape_margins.is_none());
+    assert!(value.large_margins.is_none());
+    assert!(default_reader_settings().show_reading_info);
+    let mut trial = serde_json::to_value(&value).unwrap();
+    trial["page_top_with_info"] = 16.0.into();
+    trial["page_top_without_info"] = 0.0.into();
+    trial["page_bottom"] = 4.0.into();
+    assert_eq!(decode_reader_settings(trial.to_string()).unwrap(), value);
+    let mut hidden = value.clone();
+    hidden.show_reading_info = false;
+    hidden.portrait_margins = Some(PageMarginOverrides {
+        with_info: Some(0.0),
+        without_info: Some(96.0),
+        bottom: Some(12.0),
+    });
+    let encoded = encode_reader_settings(hidden.clone()).unwrap();
+    assert_eq!(decode_reader_settings(encoded).unwrap(), hidden);
+    for bad in [-2.0, 1.0, 50.0, f64::NAN] {
+        hidden.portrait_margins.as_mut().unwrap().bottom = Some(bad);
+        assert!(decode_reader_settings(encode_reader_settings(hidden.clone()).unwrap()).is_err());
+    }
     assert!(value.keep_awake);
     assert_eq!(value.brightness, Some(0.4));
     assert_eq!(value.orientation, ReadingOrientation::Portrait);

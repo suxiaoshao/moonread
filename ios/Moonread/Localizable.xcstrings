@@ -4950,6 +4950,29 @@
   },
   "comment": "Bookmark action or list label in the reader; a saved reading location."
 },
+    "reader.rotor.bookmarks": {
+      "comment": "VoiceOver rotor for navigating between saved reading locations.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bookmarks"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "书签"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "書籤"
+          }
+        }
+      }
+    },
     "已添加": {
       "localizations": {
         "en": {
@@ -6538,25 +6561,25 @@
       }
     }
   },
-    "在阅读设置里调整字号、行距、段距和配色，上方会预览排版效果。": {
+    "在“阅读设置”的“排版”中调整字号、间距和顶部阅读信息，边调边看预览。左右分页时，手机竖屏、手机横屏和大屏分别记住上下边距。点数值可直接输入，点该组的“恢复默认”可还原当前布局的边距。": {
     "extractionState": "manual",
     "localizations": {
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "在阅读设置里调整字号、行距、段距和配色，上方会预览排版效果。"
+          "value": "在“阅读设置”的“排版”中调整字号、间距和顶部阅读信息，边调边看预览。左右分页时，手机竖屏、手机横屏和大屏分别记住上下边距。点数值可直接输入，点该组的“恢复默认”可还原当前布局的边距。"
         }
       },
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Adjust text size, line spacing, paragraph spacing and colors in reading settings. The preview above shows the result."
+          "value": "In Reading Settings, open Typography to preview changes to text size, spacing and reading info. Paged mode remembers separate margins for phone portrait, phone landscape and large screens. Tap a value to enter a number. Restore Defaults in the margins section resets only the current layout."
         }
       },
       "zh-Hant": {
         "stringUnit": {
           "state": "translated",
-          "value": "在閱讀設定裡調整字號、行距、段距和配色，上方會預覽排版效果。"
+          "value": "在「閱讀設定」的「排版」中調整字號、間距和頂部閱讀資訊，邊調邊看預覽。左右分頁時，手機直向、手機橫向和大螢幕分別記住上下邊距。點數值可直接輸入，點該組的「恢復預設值」可還原目前版面的邊距。"
         }
       }
     }
@@ -6699,25 +6722,25 @@
       }
     }
   },
-    "显示阅读工具后，可以打开目录和全文搜索；书签与标注与批注在“更多”中。退出阅读时会自动保存位置。" : {
+    "在阅读工具中打开目录或搜索全文。轻点卷名可收起或展开章节。书签、标注与批注在“更多”中。退出阅读时会自动保存位置。" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "显示阅读工具后，可以打开目录和全文搜索；书签与标注与批注在“更多”中。退出阅读时会自动保存位置。"
+            "value": "在阅读工具中打开目录或搜索全文。轻点卷名可收起或展开章节。书签、标注与批注在“更多”中。退出阅读时会自动保存位置。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show reading controls to open contents or search the book. Bookmarks and highlights and notes are under More. Your position is saved automatically when you leave the reader."
+            "value": "Open Contents or search the book from the reading controls. Tap a volume title to collapse or expand its chapters. Find bookmarks, highlights and notes under More. Your position is saved when you leave the reader."
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "顯示閱讀工具後，可以開啟目錄和全文搜尋；書籤、標註與批註在“更多”中。退出閱讀時會自動儲存位置。"
+            "value": "在閱讀工具中開啟目錄或搜尋全文。輕點卷名可收合或展開章節。書籤、標註與批註在「更多」中。退出閱讀時會自動儲存位置。"
           }
         }
       }
@@ -6864,25 +6887,25 @@
       }
     }
   },
-    "轻点屏幕中间，显示或隐藏阅读工具。分页模式下，点左右两侧或左右滑动翻页；滚动模式下，上下滑动即可。": {
+    "轻点屏幕中间显示或隐藏阅读工具。左右分页时，轻点两侧或左右滑动翻页，新章另起一页。上下滚动时，章节之间可以连续阅读。": {
     "extractionState": "manual",
     "localizations": {
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "轻点屏幕中间，显示或隐藏阅读工具。分页模式下，点左右两侧或左右滑动翻页；滚动模式下，上下滑动即可。"
+          "value": "轻点屏幕中间显示或隐藏阅读工具。左右分页时，轻点两侧或左右滑动翻页，新章另起一页。上下滚动时，章节之间可以连续阅读。"
         }
       },
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Tap the middle of the screen to show or hide reading controls. In paged mode, tap either side or swipe horizontally to turn pages. In scrolling mode, swipe vertically."
+          "value": "Tap the middle of the screen to show or hide reading controls. In paged mode, tap either side or swipe to turn pages. Each chapter starts on a fresh page. In continuous scroll, read straight through chapter breaks."
         }
       },
       "zh-Hant": {
         "stringUnit": {
           "state": "translated",
-          "value": "輕點螢幕中間，顯示或隱藏閱讀工具。分頁模式下，點左右兩側或左右滑動翻頁；滾動模式下，上下滑動即可。"
+          "value": "輕點螢幕中間顯示或隱藏閱讀工具。左右分頁時，輕點兩側或左右滑動翻頁，新章另起一頁。上下滾動時，章節之間可以連續閱讀。"
         }
       }
     }
@@ -8690,6 +8713,20 @@
     "行距": {"extractionState": "manual", "localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "行距"}}, "en": {"stringUnit": {"state": "translated", "value": "Line Spacing"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "行距"}}}},
     "段间距": {"extractionState": "manual", "localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "段间距"}}, "en": {"stringUnit": {"state": "translated", "value": "Paragraph Spacing"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "段落間距"}}}},
     "左右边距": {"extractionState": "manual", "localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "左右边距"}}, "en": {"stringUnit": {"state": "translated", "value": "Side Margins"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "左右邊界"}}}},
+    "显示顶部阅读信息": {"extractionState": "manual", "localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "显示顶部阅读信息"}}, "en": {"stringUnit": {"state": "translated", "value": "Show Reading Info at the Top"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "顯示頂部閱讀資訊"}}}},
+    "章节、阅读进度、时间和电量": {"extractionState": "manual", "localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "章节、阅读进度、时间和电量"}}, "en": {"stringUnit": {"state": "translated", "value": "Chapter, reading progress, time, and battery level"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "章節、閱讀進度、時間和電量"}}}},
+    "恢复默认": {"extractionState": "manual", "localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "恢复默认"}}, "en": {"stringUnit": {"state": "translated", "value": "Restore Defaults"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "恢復預設值"}}}},
+    "恢复当前分页边距默认值": {"extractionState": "manual", "localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "恢复当前分页边距默认值"}}, "en": {"stringUnit": {"state": "translated", "value": "Restore Default Margins for This Layout"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "恢復目前分頁邊距預設值"}}}},
+    "基本设置": {"extractionState": "manual", "localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "基本设置"}}, "en": {"stringUnit": {"state": "translated", "value": "Basic Settings"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "基本設定"}}}},
+    "字号与间距": {"extractionState": "manual", "localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "字号与间距"}}, "en": {"stringUnit": {"state": "translated", "value": "Text Size and Spacing"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "字級與間距"}}}},
+    "页面宽度": {"extractionState": "manual", "localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "页面宽度"}}, "en": {"stringUnit": {"state": "translated", "value": "Page Width"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "頁面寬度"}}}},
+    "上下边距（左右分页）": {"extractionState": "manual", "localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "上下边距（左右分页）"}}, "en": {"stringUnit": {"state": "translated", "value": "Top and Bottom Margins (Pages)"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "上下邊距（左右分頁）"}}}},
+    "恢复字号与间距默认值": {"extractionState": "manual", "localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "恢复字号与间距默认值"}}, "en": {"stringUnit": {"state": "translated", "value": "Restore Default Text Size and Spacing"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "恢復字級與間距預設值"}}}},
+    "恢复页面宽度默认值": {"extractionState": "manual", "localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "恢复页面宽度默认值"}}, "en": {"stringUnit": {"state": "translated", "value": "Restore Default Page Width"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "恢復頁面寬度預設值"}}}},
+    "恢复自动阅读默认速度": {"extractionState": "manual", "localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "恢复自动阅读默认速度"}}, "en": {"stringUnit": {"state": "translated", "value": "Restore Default Auto-Scroll Speed"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "恢復自動閱讀預設速度"}}}},
+    "上边距（有顶部信息）": {"extractionState": "manual", "localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "上边距（有顶部信息）"}}, "en": {"stringUnit": {"state": "translated", "value": "Top (Info On)"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "上邊距（有頂部資訊）"}}}},
+    "上边距（无顶部信息）": {"extractionState": "manual", "localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "上边距（无顶部信息）"}}, "en": {"stringUnit": {"state": "translated", "value": "Top (Info Off)"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "上邊距（無頂部資訊）"}}}},
+    "下边距": {"extractionState": "manual", "localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "下边距"}}, "en": {"stringUnit": {"state": "translated", "value": "Bottom"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "下邊距"}}}},
     "最大行宽": {"extractionState": "manual", "localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "最大行宽"}}, "en": {"stringUnit": {"state": "translated", "value": "Maximum Line Width"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "最大行寬"}}}},
     "打开 ${target}": {"extractionState": "manual", "localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "打开 ${target}"}}, "en": {"stringUnit": {"state": "translated", "value": "Open ${target}"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "開啟 ${target}"}}}},
     "显示 ${book}": {"extractionState": "manual", "localizations": {"zh-Hans": {"stringUnit": {"state": "translated", "value": "显示 ${book}"}}, "en": {"stringUnit": {"state": "translated", "value": "Show ${book}"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "顯示 ${book}"}}}},

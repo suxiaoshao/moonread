@@ -13,6 +13,7 @@ struct ReadingView: UIViewControllerRepresentable {
     @Environment(\.launchEnvironment) private var launchEnvironment
     @Environment(\.theme) private var theme
     @Environment(\.moonreadReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     let window: ReadingWindow
     let settings: ReaderSettings
     let anchor: UInt64
@@ -35,6 +36,10 @@ struct ReadingView: UIViewControllerRepresentable {
     var viewportAccess: ReadingViewportAccess?
     var annotations: [ReaderMark] = []
     var bookmarkPositions: [UInt64] = []
+    var rotorStops = ReaderRotorStops()
+    var navigateFromRotor: (UInt64) -> Bool = { _ in false }
+    var keyboardNavigationEnabled = false
+    var openKeyboardTool: (ReaderKeyboardTool) -> Void = { _ in }
     var focusRange: TextRange?
     var selectionStart: UInt64?
     var selection: (UInt64, UInt64, ReaderSelectionAction) -> Void = { _, _, _ in }
@@ -61,7 +66,7 @@ struct ReadingView: UIViewControllerRepresentable {
     var guideHeight: CGFloat = 0
     var contentGeometry: ReadingContentGeometry? = nil
     var layoutStatus: ReadingLayoutStatus? = nil
-    var headerPositionChanged: (CGFloat) -> Void = { _ in }
+    var headerPositionChanged: (ReadingHeaderPlacement) -> Void = { _ in }
     let controlsVisible: Bool
     let toggleControls: () -> Void
     let readingBegan: () -> Void
@@ -89,6 +94,11 @@ struct ReadingView: UIViewControllerRepresentable {
         controller.layoutStatus = layoutStatus
         controller.guideHeight = guideHeight
         controller.requestWindow = requestWindow
+        controller.voiceOverEnabled = voiceOverEnabled
+        controller.navigateFromRotor = navigateFromRotor
+        controller.updateAccessibilityRotors(rotorStops)
+        controller.openKeyboardTool = openKeyboardTool
+        controller.updateKeyboardNavigation(keyboardNavigationEnabled)
         controller.openingID = openingID
         controller.allowsBackGesture = allowsBackGesture
         controller.backNavigation.prepareInteractivePop = prepareInteractivePop

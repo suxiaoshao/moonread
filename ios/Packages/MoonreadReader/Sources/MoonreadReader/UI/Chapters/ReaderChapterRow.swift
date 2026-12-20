@@ -87,7 +87,7 @@ struct ReaderChapterFrame: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onGeometryChange(for: CGRect?.self) { geometry in
-                tracked ? geometry.frame(in: .named("chapterListViewport")) : nil
+                tracked ? geometry.frame(in: .global) : nil
             } action: {
                 changed($0)
             }

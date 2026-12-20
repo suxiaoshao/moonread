@@ -56,10 +56,12 @@ extension ReadingController {
         return currentLeaves.first { $0 === activeCurlLeaf } ?? currentLeaves.first
     }
     func activateLeaf(_ text: UITextView, userInitiated: Bool = false) {
-        (pageController?.viewControllers?.first as? ReadingPageGroupController)?.activate(text)
         guard let leaf = currentLeaves.first(where: { $0.viewIfLoaded === text }) else { return }
+        let changedLeaf = leaf !== anchorLeaf
+        (pageController?.viewControllers?.first as? ReadingPageGroupController)?.activate(text)
         if pageController?.transitionStyle == .pageCurl { activeCurlLeaf = leaf }
-        if userInitiated { layoutAnchor = leaf.page.firstVisibleOffset }
+        // Opening a tool on the current page is not a new reading position.
+        if userInitiated && changedLeaf { layoutAnchor = leaf.page.firstVisibleOffset }
     }
     func lastPageIndex(_ controller: UIViewController?) -> Int? {
         if let last = (controller as? ReadingPageGroupController)?.leaves.last { return sourceIndex(of: last.page) }
@@ -75,12 +77,12 @@ extension ReadingController {
 
     /// A single page is a one-leaf group. Check the whole group before updating
     /// any indices; an adjacent spread sharing just one leaf cannot be reused.
-    func reuseCurrentPageGroup(containing index: Int, startingAt requiredStart: Int? = nil) -> Bool {
+    func reuseCurrentPageGroup(containing index: Int, matching saved: Range<Int>? = nil) -> Bool {
         let leaves = currentLeaves
-        guard let first = leaves.first, let start = requiredStart ?? sourceIndex(of: first.page),
+        guard let first = leaves.first, let start = saved?.lowerBound ?? sourceIndex(of: first.page),
             pages.indices.contains(start)
         else { return false }
-        let range = bodyPageRange(start: start, endingBefore: nil)
+        let range = saved ?? bodyPageRange(start: start, endingBefore: nil)
         guard range.contains(index), leaves.count == range.count,
             zip(leaves, range).allSatisfy({ $0.page.start == pages[$1].start && $0.page.end == pages[$1].end })
         else { return false }
@@ -128,10 +130,19 @@ extension ReadingController {
             let height = readingSurface.bounds.height
             if text.textContainerInset != textInsets { text.textContainerInset = textInsets }
             scrollCover?.view.frame = CGRect(x: 0, y: 0, width: text.bounds.width, height: height)
+            updateScrollCoverAccessibility(in: text)
         } else {
             removeScrollCover()
             if text.textContainerInset != textInsets { text.textContainerInset = textInsets }
         }
+    }
+
+    func updateScrollCoverAccessibility(in text: UITextView) {
+        scrollCover?.view.accessibilityElementsHidden = !showsScrollCover(in: text)
+    }
+
+    func showsScrollCover(in text: UITextView) -> Bool {
+        hasCover && text.contentOffset.y < scrollCoverHeight / 2
     }
 
     func removeScrollCover() {
@@ -144,6 +155,7 @@ extension ReadingController {
     func reportCover(_ visible: Bool) {
         if !visible { Task { @MainActor [weak self] in self?.awaitBodyDisplay() } }
         guard isCoverVisible != visible else { return }
+        if visible { lastRotorPosition = nil }
         isCoverVisible = visible
         visibleTextViews.forEach(configureAccessibility)
         let generation = reportGeneration

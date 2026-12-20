@@ -135,6 +135,8 @@ enum ReaderSurfaceIntent {
 
 enum ReaderCompactContent: String, Hashable {
     case none, progress, browse, search, listening, automatic, settings, more
+
+    var usesHorizontalTools: Bool { self == .progress || self == .settings || self == .more }
 }
 
 struct ReaderActionContext: Equatable {
@@ -268,7 +270,6 @@ enum ReaderInputAdmission: Equatable {
     }
     var dismissing: Bool { phase == .dismissing }
     var showing: ReaderPresentationTarget { token == nil || dismissing ? .none : .dock }
-    var presentsChapterList: Bool { showing == .dock && node?.taskID == "library" && node?.editor == nil }
 
     func update(_ snapshot: ReaderRenderSnapshot?, cause: ReaderDismissCause = .replaceContainer, force: Bool = false) {
         guard let snapshot else {

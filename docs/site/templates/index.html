@@ -33,7 +33,8 @@
 {% set more = get_url(path='@/features/_index.md', lang=section.lang) %}
 <section class="section story" id="features" data-gallery>
 <div class="story-copy"><h2 class="section-title">{% if zh %}一页，调成喜欢的样子。{% else %}Make the page feel right.{% endif %}</h2>
-<p>{% if zh %}字体、字号、行距和段距都能调，也可以用自己的字体。挑一套配色和它的纸纹，翻页慢读，或者滚动着读。{% else %}Set the font, text size, line spacing, and paragraph spacing, or bring your own font. Pick a palette with its paper texture, then turn pages or let the text scroll.{% endif %}</p>
+<p>{% if zh %}选一套喜欢的配色和纸纹，换上自己的字体，调好字号、行距和段距。想让正文更清爽，还可以隐藏顶部的阅读信息。{% else %}Pick a palette and a paper texture, bring your own font, and adjust text size and spacing. Hide the reading info at the top for a quieter page.{% endif %}</p>
+<p>{% if zh %}逐页翻读时，新的一章从新的一页开始。手机竖着读、横着读，或换到大屏，都能分别调好上下边距。喜欢一口气往下读，就切到上下滚动。{% else %}In paged mode, each chapter starts on a fresh page. Set different top and bottom margins for portrait, landscape and larger screens. Prefer to read straight through? Switch to continuous scrolling.{% endif %}</p>
 <div class="scene-choice" hidden role="group" aria-label="{% if zh %}阅读画面{% else %}Reading screenshots{% endif %}"><button type="button" data-scene="R02" aria-pressed="true">{% if zh %}阅读设置{% else %}Typography{% endif %}</button><button type="button" data-scene="R01" aria-pressed="false">{% if zh %}正文{% else %}Reading{% endif %}</button></div></div>
 {{ <screenshot scene="R02" lang={section.lang} label={section.extra.typography_alt} /> }}
 </section>
@@ -53,7 +54,7 @@
 <h2 class="section-title" id="more-title">{% if zh %}读得久了，还用得上这些。{% else %}More for the long read.{% endif %}</h2>
 <div class="features">
 <a class="feature" href="{{ more }}#listening"><h3>{% if zh %}听书{% else %}Read aloud{% endif %}</h3><p>{% if zh %}锁屏也能继续听。读到的句子会高亮，没听清就退回上一句。{% else %}Keep listening with the screen locked. Follow the highlighted sentence, and go back one when you miss a line.{% endif %}</p></a>
-<a class="feature" href="{{ more }}#notes"><h3>{% if zh %}标注与批注{% else %}Highlights & Notes{% endif %}</h3><p>{% if zh %}按书汇总标注与批注，可作为笔记导出成 Markdown。{% else %}Keep highlights and notes by book, then export them as Markdown notes.{% endif %}</p></a>
+<a class="feature" href="{{ more }}#notes"><h3>{% if zh %}标注与批注{% else %}Highlights & Notes{% endif %}</h3><p>{% if zh %}按书汇总标注与批注，导出为 Markdown 或纯文本。{% else %}Export a book’s highlights and notes as Markdown or plain text.{% endif %}</p></a>
 <a class="feature" href="{{ more }}#library"><h3>{% if zh %}书架{% else %}Library{% endif %}</h3><p>{% if zh %}按封面浏览，用标签和阅读状态整理成虚拟书架。{% else %}Browse by cover, and organize books into virtual shelves by tag and reading status.{% endif %}</p></a>
 <a class="feature" href="{{ more }}#data"><h3>{% if zh %}统计与备份{% else %}Stats and backups{% endif %}</h3><p>{% if zh %}回看读了多久，把阅读记录备份到自己选的地方。{% else %}See how much you’ve read, and back up your reading records wherever you choose.{% endif %}</p></a>
 </div>

@@ -59,6 +59,40 @@ pub enum ReadingOrientation {
     Landscape,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct PageMarginOverrides {
+    #[serde(
+        default,
+        deserialize_with = "explicit_margin",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub with_info: Option<f64>,
+    #[serde(
+        default,
+        deserialize_with = "explicit_margin",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub without_info: Option<f64>,
+    #[serde(
+        default,
+        deserialize_with = "explicit_margin",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub bottom: Option<f64>,
+}
+
+impl PageMarginOverrides {
+    fn valid(&self) -> bool {
+        valid_margin(self.with_info, 48.0)
+            && valid_margin(self.without_info, 96.0)
+            && valid_margin(self.bottom, 48.0)
+    }
+}
+
+fn valid_margin(value: Option<f64>, maximum: f64) -> bool {
+    value.is_none_or(|v| (0.0..=maximum).contains(&v) && v % 2.0 == 0.0)
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, uniffi::Record)]
 pub struct ReaderSettings {
     pub mode: ReadingMode,
@@ -75,10 +109,25 @@ pub struct ReaderSettings {
     pub indent: ReadingIndent,
     pub horizontal_margin: f64,
     pub maximum_line_width: f64,
+    #[serde(default = "default_show_reading_info")]
+    pub show_reading_info: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub portrait_margins: Option<PageMarginOverrides>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub landscape_margins: Option<PageMarginOverrides>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub large_margins: Option<PageMarginOverrides>,
     pub keep_awake: bool,
     /// None leaves the system brightness alone. Values are normalized 0...1.
     pub brightness: Option<f64>,
     pub orientation: ReadingOrientation,
+}
+
+// Only a missing key inherits the window default. A present key must still be numeric.
+fn explicit_margin<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> std::result::Result<Option<f64>, D::Error> {
+    f64::deserialize(d).map(Some)
 }
 
 /// Shared control metadata; native and web renderers still own font metrics.
@@ -154,6 +203,10 @@ pub fn auto_reading_em_per_minute(speed: f64) -> Result<f64> {
     Ok(150.0 * 1.16_f64.powf(speed - 1.0))
 }
 
+fn default_show_reading_info() -> bool {
+    true
+}
+
 #[uniffi::export]
 pub fn default_reader_settings() -> ReaderSettings {
     let controls = reader_typography_controls();
@@ -169,6 +222,10 @@ pub fn default_reader_settings() -> ReaderSettings {
         indent: ReadingIndent::Smart,
         horizontal_margin: 16.0,
         maximum_line_width: 680.0,
+        show_reading_info: default_show_reading_info(),
+        portrait_margins: None,
+        landscape_margins: None,
+        large_margins: None,
         keep_awake: false,
         brightness: None,
         orientation: ReadingOrientation::System,
@@ -199,6 +256,14 @@ pub(crate) fn valid(settings: &ReaderSettings) -> bool {
     .iter()
     .all(|&(value, min, max)| value.is_finite() && (min..=max).contains(&value))
         && valid_auto_reading_speed(settings.auto_reading_speed)
+        && [
+            &settings.portrait_margins,
+            &settings.landscape_margins,
+            &settings.large_margins,
+        ]
+        .into_iter()
+        .flatten()
+        .all(PageMarginOverrides::valid)
         && settings
             .imported_font
             .as_ref()

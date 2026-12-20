@@ -41,9 +41,21 @@ struct ReaderAutoReadingContent: View {
                 }.buttonStyle(ThemedSecondaryButtonStyle()).controlSize(.large)
             } else {
                 if speedVisible {
-                    Stepper(value: $speed, in: control.minimum...control.maximum, step: control.step) {
-                        Text("速度 \(Int(speed))").monospacedDigit()
-                    }.accessibilityIdentifier("autoReadingSpeed")
+                    HStack(spacing: LayoutTokens.compact) {
+                        Stepper(value: $speed, in: control.minimum...control.maximum, step: control.step) {
+                            Text("速度 \(Int(speed))").monospacedDigit()
+                        }.accessibilityIdentifier("autoReadingSpeed")
+                        Button {
+                            speed = control.defaultValue
+                        } label: {
+                            Text("恢复默认").font(.subheadline)
+                                .foregroundStyle(Color(uiColor: speed == control.defaultValue ? theme.secondary : theme.accent))
+                                .frame(minHeight: LayoutTokens.hit).contentShape(.rect)
+                        }
+                        .disabled(speed == control.defaultValue)
+                        .accessibilityLabel("恢复自动阅读默认速度")
+                        .accessibilityIdentifier("resetAutoReadingSpeed")
+                    }
                     Text("数字越大越快。点正文暂停，再点继续。")
                         .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
                 }
