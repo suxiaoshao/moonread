@@ -127,6 +127,7 @@ C21000000000000000000001 = {isa = PBXBuildFile; fileRef = C220000000000000000000
 		A10000000000000000000004 /* ReaderScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000004 /* ReaderScreen.swift */; };
 		A10000000000000000000008 /* ../assets/icon/Moonread.icon in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000008 /* ../assets/icon/Moonread.icon */; };
 		A10000000000000000000009 /* MoonreadUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000009 /* MoonreadUITests.swift */; };
+		D56C7BA318DF4B57BEF0AF27 /* UITestDataCleanup.swift in Sources */ = {isa = PBXBuildFile; fileRef = D56C7BA318DF4B57BEF0AF28 /* UITestDataCleanup.swift */; };
 		A1000000000000000000000A /* ReaderTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000C /* ReaderTestFixtures.swift */; };
         AB1000000000000000000002 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = AB2000000000000000000002; };
 
@@ -492,6 +493,7 @@ D31000000000000000000005 = {isa = PBXBuildFile; fileRef = D320000000000000000000
 
 		CD0200000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StoreScreenshotFixture.swift; path = "StoreScreenshotFixture.swift"; sourceTree = "<group>"; };
 		CD0200000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreScreenshots.swift; sourceTree = "<group>"; };
+		D56C7BA318DF4B57BEF0AF28 /* UITestDataCleanup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UITestDataCleanup.swift; sourceTree = "<group>"; };
 		660000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../crates/moonread-core/tests/fixtures/library-input-contract-v1.json"; sourceTree = SOURCE_ROOT; };
 		660000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryQueryRulesTests.swift"; sourceTree = "<group>"; };
 		F02200000000000000000002 /* TestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MoonreadTests/TestSupport.swift"; sourceTree = SOURCE_ROOT; };
@@ -968,6 +970,7 @@ D32000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourceco
 				10332C17C92A416A96E3B55A /* ReadingReview.swift */,
 				CD0200000000000000000002 /* StoreScreenshots.swift */,
 				A20000000000000000000009 /* MoonreadUITests.swift */,
+				D56C7BA318DF4B57BEF0AF28 /* UITestDataCleanup.swift */,
 			);
 			path = "MoonreadUITests";
 			sourceTree = "<group>";
@@ -2290,6 +2293,7 @@ F01900000000000000000001,
 				CD0100000000000000000001,
                 CD0100000000000000000002,
 				A10000000000000000000009 /* MoonreadUITests.swift in Sources */,
+				D56C7BA318DF4B57BEF0AF27 /* UITestDataCleanup.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

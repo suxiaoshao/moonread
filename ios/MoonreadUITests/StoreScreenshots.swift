@@ -4,14 +4,23 @@ import XCTest
 /// Opt-in synthetic photography; never part of the critical UI test plan.
 @MainActor final class StoreScreenshots: XCTestCase {
     private let app = XCUIApplication()
+    private let testData = UITestDataCleanup()
     private let environment = ProcessInfo.processInfo.environment
     private var language = "zh-Hans"
     private func option(_ name: String) -> String? {
         guard let value = environment[name], !value.isEmpty, !value.hasPrefix("$(") else { return nil }
         return value
     }
+    override func tearDown() {
+        guard environment["STORE_SCREENSHOTS"] == "1" else { return }
+        MainActor.assumeIsolated { [app, testData] in
+            app.terminate()
+            do { try testData.finish(in: app) } catch {
+                XCTFail("Could not clean isolated screenshot data (\(UITestDataCleanup.diagnostic(error)))")
+            }
+        }
+    }
     func testCapture() throws {
-        defer { app.terminate() }
         continueAfterFailure = false
         guard environment["STORE_SCREENSHOTS"] == "1" else { throw XCTSkip("Use the StoreScreenshots scheme") }
         // The host exporter owns matrix expansion/deduplication. The runner only
@@ -34,8 +43,9 @@ import XCTest
             if XCUIDevice.shared.orientation != target { XCUIDevice.shared.orientation = target }
         }
         let json = String(decoding: try JSONEncoder().encode(capture), as: UTF8.self)
+        let session = try testData.prepare(in: app, screenshot: true)
         app.launchArguments = [
-            "--ui-testing", "--ui-test-session", UUID().uuidString,
+            "--ui-testing", "--ui-test-session", session,
             "--ui-test-reader-fixture", "--ui-test-store-screenshots", "--ui-test-store-capture", json,
             "--disable-tips", "--ui-test-storefront", capture.storefront,
             "-AppleLanguages", "(\(language))", "-AppleLocale", capture.locale,
