@@ -2,6 +2,10 @@
 
 本项目使用公开 GitHub 仓库。分支约定见[仓库设置](#仓库设置)；CI 和模板放在 [`.github/`](../../../.github)。
 
+## 版本收尾
+
+长期有效的设计取舍和验证结论写入 Git 管理的 `docs/dev` 对应专题。`build/` 是本机工作目录，每版按[任务收尾](../../../.agents/skills/moonread-collaboration/SKILL.md#任务收尾)清理。留下的文件须能指出当前依赖它的任务、脚本或交付物。
+
 ## 工具链分工
 
 保留 `flake.nix` 和 `flake.lock`：前者声明 Rust、iOS targets、Clippy、rustfmt、swift-format、nixfmt、actionlint、gitleaks 与 Zola，后者锁定实际版本。本机与 CI 都通过 `nix develop --no-update-lock-file` 进入同一环境，Cargo 命令使用 `--locked`。不再维护第二份 Rust 工具链配置，也不新增安装或构建脚本。

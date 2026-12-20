@@ -2,10 +2,8 @@
 
 ## 原素材目录
 
-- 拍摄前先查本机 `build/Release/media-library/index.html`。按功能、采集版本、设备、语言和明暗找可复用原件。跨版本原件沿用 `build/Release/1.4-screenshots/`，以 `sources.json` 的用途 ID 和 `origin` 确认来源。换版前将原 `library.json` 留作 `media-library/history-<版本>.json`，已有快照不覆盖。
-- 原图核对总清单和分批采集回执，原始录屏保留录制回执与摘要。商店、官网及渠道成品记录原件 ID、输出和校验依据。验收资料留在对应任务目录，单独分类。未经审图或缺回执的素材标待核，不能因入库直接发布。
-- 成稿后和上架收尾时刷新索引。本机有 #487 工具时从仓库根目录执行 `python3 -B build/Release/media-library/refresh.py`，检查 `report.md`、`audit.tsv` 与 `candidates.tsv`。工具或本机资料缺失时，按上述清单逐项核对并注明范围，不用空索引覆盖既有记录。原件、工作稿和本机索引不提交。
-- 按 SHA-256 合并展示相同内容，保留全部路径、用途及回执。逐项核对报告、脚本、软链接和硬链接。单列候选路径、保留副本、逻辑大小及依据。未引用、同名、旧版、提交别名和清单附件都不足以判定可删。删除前重新核验授权范围及副本，删除后重建索引、复查链接并记录实际回收量。
+- 拍摄前按场景、版本、设备、语言和明暗查找在用原件。跨版本原件入口为 `build/Release/1.4-screenshots/`，按 `sources.json` 中的用途 ID 和 `origin` 核对来源。原图和录屏按采集清单核对摘要及审图状态，成品记录用到的源 ID。
+- 成稿和上架后按[任务收尾](../../moonread-collaboration/SKILL.md#任务收尾)处理临时资料。有本机素材库时运行 `python3 -B build/Release/media-library/refresh.py`，按 SHA-256 合并展示，核对在用脚本、软链接和成品来源。
 
 ## 批量采集
 
@@ -69,7 +67,7 @@ R15 使用隔离合成书库，在正文就绪后以生产播放条和高亮显�
 
 [导出脚本](../../../../ios/StoreScreenshots/export.py)的 `VERSIONED_GALLERY_SCENES` 表列出各版本直写长期集的场景。命中表的原图写入长期集 `build/Release/1.4-screenshots/raw/<版本>/<语言>/<设备组>/<light|dark>/<场景>.png`，本批凭证写入对应版本的 `capture-manifest.json`。凭证记录来源提交与差异摘要、设备和运行时、像素、方向、App 实际应用的配置及 PNG SHA。逐张核对后再更新长期集的 `sources.json` 和 `raw/manifest.json`，旧图留在原版本目录。其余商店场景写入 `build/Release/<工程MARKETING_VERSION>-screenshots/raw/` 下对应设备、语言和明暗的目录。
 
-只导出原生 PNG，不缩放、不叠标题；按 RGB 排除黑图，去掉误导方向的 EXIF，核对尺寸/姿态。manifest 的像素检查不代替人工审图，默认 `review=pending-visual-review`。错误写入 `build/StoreScreenshots/export.log` 并使当前用例失败。中断后保留已有原图与证据，继续时只补缺项，不要求清理模拟器或重拍已完成且画面未变的页面。
+只导出原生 PNG，不缩放、不叠标题；按 RGB 排除黑图，去掉误导方向的 EXIF，核对尺寸/姿态。manifest 的像素检查不代替人工审图，默认 `review=pending-visual-review`。错误写入 `build/StoreScreenshots/export.log` 并使当前用例失败。拍摄中断后按本批清单核对进度，续拍缺失或不合格的画面。
 
 ## 单页对照
 
