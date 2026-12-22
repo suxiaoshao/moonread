@@ -16,7 +16,9 @@
 | 搜索 | find_books | 查找小说 | magnifyingglass | 查询词、筛选条件、总命中数与资料不足数 |
 | 书库与资料 | get_book_info | 查看小说信息 | book.closed | 书名 |
 | 搜索 | list_filter_values | 查找标签、作者或书架名 | magnifyingglass | 候选字段与查询词 |
-| 书库与资料 | show_books | 展示书单 | books.vertical | 书名或实际本数与首项 |
+| 按需加载 | discover | 不显示为过程行 | — | 下一步工具定义生效 |
+| 交互 | interactive_guide | 准备交互回答 | rectangle.and.hand.point.up.left | 组件指南 |
+| 书库与资料（历史） | show_books | 展示书单 | books.vertical | 书名或实际本数与首项 |
 | 正文与目录 | list_chapters | 查看目录 | list.bullet | 书名 |
 | 正文与目录 | read_text | 阅读正文 | book | 书名与章节 |
 | 搜索 | search_text | 搜索正文 | doc.text.magnifyingglass | 查询词；小说数量 |
