@@ -145,6 +145,14 @@ public struct AIConversationView: View {
         .task(id: opening) {
             guard positionedFor != opening else { return }
             highlightedTurn = nil
+            if let saved = conversation.messagePresentation.returnAnchor {
+                conversation.messagePresentation.returnAnchor = nil
+                if indexed[saved.id] != nil {
+                    positionedFor = opening
+                    listRequest = .init(target: saved.offset.map { .returning(saved.id, $0) } ?? .bottom)
+                    return
+                }
+            }
             guard let anchor else {
                 await returnToLatest(conversationID)
                 if !Task.isCancelled { positionedFor = opening }

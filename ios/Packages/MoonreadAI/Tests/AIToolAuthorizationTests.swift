@@ -121,12 +121,19 @@ extension AIToolAuthorizationTests {
             return try XCTUnwrap(result.output.object["instructions"]?.string)
         }
         let mixed = try await guide(["kind": "graph", "also": "layout"])
-        for tag in ["<Graph ", "<Card ", "<Grid>", "<Source "] { XCTAssertTrue(mixed.contains(tag)) }
+        for tag in ["<Drawing ", "<Point ", "<Link ", "<Label ", "<Path ", "<Card ", "<Grid>", "<Source "] {
+            XCTAssertTrue(mixed.contains(tag))
+        }
+        XCTAssertFalse(mixed.contains("<Graph "))
+        XCTAssertTrue(mixed.contains("<Chapter "))
+        XCTAssertTrue(mixed.contains("<Book "))
+        let diagram = try await guide(["kind": "drawing", "also": "layout"])
+        XCTAssertEqual(mixed, diagram)
         XCTAssertFalse(mixed.contains("<Flashcard "))
         XCTAssertFalse(mixed.contains("<Chart "))
         let practice = try await guide(["kind": "practice"])
         XCTAssertTrue(practice.contains("<Flashcard "))
-        XCTAssertFalse(practice.contains("<Graph "))
+        XCTAssertFalse(practice.contains("<Drawing "))
         let repeated = try await guide(["kind": "practice", "also": "practice"])
         XCTAssertEqual(practice, repeated)
     }
@@ -208,5 +215,58 @@ extension AIToolAuthorizationTests {
         XCTAssertNil(AIInteractiveBlock.split(noGuide, active: true))
         let calls = await model.count
         XCTAssertEqual(calls, 2)
+    }
+}
+
+extension AIToolAuthorizationTests {
+    @MainActor func testDrawingKeepsThreeCharacterNamesInsidePhoneAndUsesStableKeysForCurveAndLabel() throws {
+        let names = ["林遥", "陆星禾", "余青", "方明舟", "莫清秋", "顾若云", "林沐风", "刘山"]
+        let positions: [[Double]] = [[180, 163], [37, 163], [72, 279], [72, 47], [180, 316], [323, 163], [288, 279], [288, 47]]
+        let points = positions.enumerated().map { i, p in mark("Point", ["key": "p\(i)", "text": names[i], "at": p]) }
+        let pairs = [(1, 0), (1, 2), (1, 3), (2, 0), (3, 0), (4, 0), (0, 5), (5, 7), (7, 0), (6, 0), (6, 5)]
+        let bends: [Int: [Double]] = [1: [31.5, 229], 2: [31.5, 97], 7: [328.5, 97], 10: [328.5, 229]]
+        let links = pairs.enumerated().map { i, pair in
+            var props: [String: Any] = ["key": "r\(i)", "from": "p\(pair.0)", "to": "p\(pair.1)", "text": "同行"]
+            props["via"] = bends[i]
+            if i == 2 { props["at"] = [43.0, 101.0] }
+            return mark("Link", props)
+        }
+        let drawing = try diagram(points + links)
+        XCTAssertEqual(drawing.items.count, 19)
+        XCTAssertFalse(drawing.related(to: "p2").contains("p3"))
+        for width: CGFloat in [278, 300, 324, 350] {
+            for labels in [true, false] {
+                let layout = AIDrawingLayout(drawing, width: width, font: 13, labels: labels, selected: "r2")
+                XCTAssertTrue(layout.fits, "width \(width)")
+                XCTAssertEqual(layout.strokes.count, 11)
+                XCTAssertEqual(layout.dots.map(\.text), names)
+                for dot in layout.dots {
+                    XCTAssertTrue(CGRect(origin: .zero, size: layout.size).contains(dot.hit))
+                    XCTAssertEqual(layout.targets(at: .init(x: dot.frame.midX, y: dot.frame.midY)), [dot.key])
+                }
+                XCTAssertEqual(layout.targets(at: .init(x: 43 * width / 360, y: 101 * width / 360)), ["r2"])
+            }
+        }
+    }
+    @MainActor func testDrawingDefersMissingEndpointsRejectsOccludedEdgesAndDisambiguatesCrossings() throws {
+        let a = mark("Point", ["key": "a", "text": "甲", "at": [40.0, 175]])
+        let b = mark("Point", ["key": "b", "text": "乙", "at": [320.0, 175]])
+        let link = mark("Link", ["key": "l", "from": "a", "to": "b"])
+        XCTAssertEqual(try diagram([link, a]).items.map(\.id), ["a"])
+        let middle = mark("Point", ["key": "c", "text": "丙", "at": [180.0, 175]])
+        let crowded = AIDrawingLayout(try diagram([link, a, b, middle]), width: 360, font: 13, labels: true, selected: "c")
+        XCTAssertFalse(crowded.fits)
+        let path = mark("Path", ["key": "m", "d": [["M", 180, 40], ["L", 180, 320]] as [[Any]]])
+        let crossing = AIDrawingLayout(try diagram([link, a, b, path]), width: 360, font: 13, labels: true, selected: "a")
+        XCTAssertTrue(crossing.fits)
+        XCTAssertEqual(crossing.targets(at: .init(x: 180, y: 175)), ["l", "m"])
+        XCTAssertEqual(crossing.targets(at: .init(x: 50, y: 175)), ["a"])
+    }
+    private func mark(_ tag: String, _ props: [String: Any]) -> [String: Any] {
+        ["tag": tag, "props": props, "children": [] as [[String: Any]]]
+    }
+    private func diagram(_ children: [[String: Any]]) throws -> AIDrawing {
+        let raw: [String: Any] = ["tag": "Drawing", "props": ["size": [360.0, 350]], "children": children]
+        return try AIDrawing(AIWidgetNode(raw))
     }
 }

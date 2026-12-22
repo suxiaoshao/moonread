@@ -1,6 +1,12 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
+    "选择要查看的项目": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Choose an Item"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"选择要查看的项目"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"選擇要檢視的項目"}}}},
+    "隐藏标注": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Hide Labels"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"隐藏标注"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"隱藏標註"}}}},
+    "显示标注": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Show Labels"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"显示标注"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"顯示標註"}}}},
+    "全部项目（%lld）": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"All Items (%lld)"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"全部项目（%lld）"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"全部項目（%lld）"}}}},
+    "定位到原文": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Go to Passage"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"定位到原文"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"定位到原文"}}}},
+    "来源已失效": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Source No Longer Available"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"来源已失效"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"來源已失效"}}}},
     "问题": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Question"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"问题"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"問題"}}}},
     "答案": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Answer"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"答案"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"答案"}}}},
     "轻点翻面": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Tap to flip"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"轻点翻面"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"輕點翻面"}}}},

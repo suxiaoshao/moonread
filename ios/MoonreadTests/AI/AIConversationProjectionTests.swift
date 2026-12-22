@@ -179,3 +179,31 @@ extension AIConversationProjectionConversationTests {
         XCTAssertFalse(invalid.error.isEmpty)
     }
 }
+
+extension AIConversationProjectionConversationTests {
+    func testLiveDrawingKeepsSelectionThroughNewPointsAndInterruptedGeneration() async throws {
+        guard AIInteractiveHost.make != nil else { throw XCTSkip("Local interactive runtime only") }
+        let prefix = """
+            function update(state,event){const s=state||{pick:"p"}; if(event.id==="d"){s.pick=event.value;}return s;}
+            <VStack><Drawing id="d" label="选择" size={[300,240]} initial={s.pick}><Point at={[50,50]} key="p" text="甲"/><Point at={[180,60]} key="q" text="乙"/>
+            """
+        let extra = #"<Link key="join" from="p" to="r" text="同行"/><Point at={[120,170]} key="r" text="丙"/>"#
+        let session = AIInteractiveSession()
+        func receive(_ body: String, interrupted: Bool = false) async {
+            session.receive(.init(source: body, complete: false, live: true, interrupted: interrupted, excerpts: [:]))
+            let done = XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in MainActor.assumeIsolated { !session.evaluating } }, object: nil)
+            await fulfillment(of: [done], timeout: 5)
+        }
+        await receive(prefix)
+        XCTAssertEqual(session.element?.control("d")?.children.count, 2)
+        session.press("d", "q")
+        await receive(prefix + extra)
+        XCTAssertEqual(session.element?.control("d")?.string("initial"), "q")
+        XCTAssertEqual(session.element?.control("d")?.children.count, 4)
+        XCTAssertTrue(session.editError.isEmpty)
+        await receive("", interrupted: true)
+        XCTAssertFalse(session.error.isEmpty)
+        XCTAssertEqual(session.element?.control("d")?.string("initial"), "q")
+    }
+}

@@ -9,6 +9,15 @@ public typealias AIProcessExpansionHandler = @MainActor @Sendable (AIProcessExpa
     let nativeMarkdown = AINativeMarkdownCache()
     var messageHeights: [AIMessageHeightKey: CGFloat] = [:]
 
+    weak var visibleList: AIMessageListController?
+    var returnAnchor: (id: String, offset: CGFloat?)?
+    func remember(_ id: String) {
+        // At the bottom the verified book buttons can still be loading on return.
+        // Follow the bottom through that resize. A scrolled-up row keeps its offset.
+        guard let list = visibleList else { return }
+        returnAnchor = (id, list.followingBottom ? nil : list.visibleOffset(id))
+    }
+
     private var sessions: [String: AIInteractiveSession] = [:]
     private var order: [String] = []
 

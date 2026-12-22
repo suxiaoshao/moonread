@@ -541,6 +541,7 @@ struct AIMessageRowView: View {
             case .image(let image): AIGeneratedImageView(owner: conversationID, attachment: image)
             case .interactive(let block):
                 AIInteractiveAnswer(block: block, session: presentation.session(for: row.id))
+                    .environment(\.interactiveLinks, AIInteractiveLinks(host: host, returnToRow: { presentation.remember(row.id) }))
             case .result(let result, _):
                 switch result.body {
                 case .bookFilter(let suggestion, let summary):

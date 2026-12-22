@@ -579,3 +579,59 @@ extension AIReadingToolsTests {
         XCTAssertEqual(filtered.object["data"]?.object["items"]?.array?.first?.object["title"]?.string, "第260章 合成")
     }
 }
+
+extension AIReadingToolsTests {
+    func testDrawingDestinationsRequireCommittedReferencesAndRevalidateCurrentBookAndRange() async throws {
+        let (root, reader, book, store, tools) = try await fixture()
+        defer {
+            try? store.index.session.close()
+            try? FileManager.default.removeItem(at: root)
+        }
+        let access = reader.aiReadingAccess
+        let ref = AIReadingTools.bookRef(book.fixtureSHA256)
+        let outline = try await invoke(tools, "list_chapters", ["bookRef": .string(ref)])
+        let chapter = try XCTUnwrap(outline.object["data"]?.object["items"]?.array?.last?.object["chapterRef"]?.string)
+        let read = try await invoke(tools, "read_text", ["bookRef": .string(ref), "chapterRef": .string(chapter), "maxBytes": .number(32)])
+        let handle = try XCTUnwrap(read.object["data"]?.object["sourceRef"]?.string)
+        var turn = AIConversationTurn(id: "test")
+        turn.process = [
+            .init(
+                id: "guide", kind: .tool, name: AIInteractiveGuide.name, output: .object(["version": .string(AIInteractiveGuide.version)]),
+                resultID: "one"),
+            .init(id: "chapters", kind: .tool, name: "list_chapters", output: outline, resultID: "two"),
+            .init(id: "read", kind: .tool, name: "read_text", output: read, resultID: "three"),
+            .init(id: "answer", kind: .text, text: "\u{60}\u{60}\u{60}moonui\n<VStack/>\n\u{60}\u{60}\u{60}"),
+        ]
+        let block = try XCTUnwrap(AIInteractiveBlock.split(turn, active: true)?.block)
+        let item = try XCTUnwrap(block.excerpts[handle])
+        let target = try XCTUnwrap(item.target)
+        let destination = try await target.resolve(access, excerpt: item.text)
+        XCTAssertGreaterThan(destination.start, 0)
+        XCTAssertEqual(destination.end, destination.start + UInt64(item.text.utf8.count))
+        let chapterRef = try XCTUnwrap(block.destinations[chapter]?.target)
+        let section = try await chapterRef.resolve(access, excerpt: "")
+        XCTAssertEqual(section.start, destination.start)
+        XCTAssertNil(section.end)
+        let entry = try await XCTUnwrap(block.destinations[ref]?.target).entry(access)
+        XCTAssertEqual(entry.id, destination.entry.id)
+        for invalid in [target, .chapter(book: ref, id: chapter, title: "已更名"), .passage(book: ref, start: 0, end: .max, exact: true)] {
+            do {
+                _ = try await invalid.resolve(access, excerpt: "更改后的文字")
+                XCTFail("Stale reference accepted")
+            } catch is AIToolError {}
+        }
+        turn.process[1].resultID = nil
+        turn.process[2].resultID = nil
+        let uncommitted = try XCTUnwrap(AIInteractiveBlock.split(turn, active: true)?.block)
+        XCTAssertTrue(uncommitted.destinations.isEmpty)
+        XCTAssertTrue(uncommitted.excerpts.isEmpty)
+        let shelf = try await reader.scopedReads.shelves().first { !$0.builtin }
+        try FileManager.default.removeItem(at: root.appendingPathComponent("book.txt"))
+        try await reader.shelf.refreshLibraryShelf(XCTUnwrap(shelf?.id))
+        do {
+            _ = try await target.resolve(access, excerpt: item.text)
+            XCTFail("Removed source still available")
+        } catch is AIToolError {}
+        XCTAssertFalse(item.text.isEmpty)
+    }
+}

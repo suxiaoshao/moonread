@@ -66,7 +66,6 @@ final class AIInteractiveSession {
         budget = nil
         pending.removeAll()
         evaluating = false
-        element = nil
         error = String(localized: "交互回答未完成，可查看文字回答。")
     }
 
@@ -76,7 +75,7 @@ final class AIInteractiveSession {
     }
     func press(_ key: String, _ string: String) {
         guard let control = element?.control(key) else { return }
-        let value: Any = ["Entry", "Flashcard"].contains(control.tag) ? string as Any : NSNull()
+        let value: Any = ["Entry", "Flashcard", "Drawing"].contains(control.tag) ? string as Any : NSNull()
         enqueue(.interaction(key, value, coalesce: false))
     }
     private func enqueue(_ work: Work) {

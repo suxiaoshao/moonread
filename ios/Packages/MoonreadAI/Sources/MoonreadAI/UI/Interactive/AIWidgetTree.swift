@@ -19,8 +19,8 @@ struct AIWidgetTree: View {
         switch node.tag {
         case "Action":
             Button(node.label) { local.press(node.key, "") }.controlSize(.large).buttonStyle(.bordered).tint(Color(uiColor: theme.accent))
-        case "Source":
-            AIWidgetSource(ref: node.string("ref"), excerpts: excerpts, session: local)
+        case "Source", "Book", "Chapter":
+            AIWidgetSource(ref: node.string("ref"), excerpts: excerpts, session: local, kind: node.tag)
         case "Entry":
             let binding = Binding(
                 get: { local.drafts[node.key] ?? "" },
@@ -73,6 +73,7 @@ struct AIWidgetTree: View {
                 .accessibilityLabel(node.label).accessibilityHidden(node.label.isEmpty)
         case "Divider":
             ThemedDivider()
+        case "Drawing": AIWidgetDrawing(node: node, session: local, excerpts: excerpts)
         case "Graph":
             if let graph = AIWidgetGraph.Network(node) {
                 AIWidgetGraph(node: node, graph: graph, session: local, excerpts: excerpts)

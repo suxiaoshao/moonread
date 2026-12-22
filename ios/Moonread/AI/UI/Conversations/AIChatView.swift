@@ -10,6 +10,7 @@ import SwiftUI
 struct AIReadingSearchContext {
     let isOpenBook: (LibraryEntry) -> Bool
     let returnToBook: () -> Void
+    let preview: (String, UInt64, UInt64?) -> Bool
 }
 
 /// App host for cross-feature routes and views; the chat presentation lives in MoonreadAI.
@@ -22,6 +23,8 @@ struct AIChatView: View {
     var taskObject: AITaskObject?
     var anchor: AIConversationAnchor? = nil
     var readingSearch: AIReadingSearchContext?
+    @Environment(AIHost.self) private var ai
+    @State private var location: AIReadingDestination?
     @State private var bookDetails: StatisticsRoute?
     @State private var filterSearch: BookSearchConfiguration?
     @State private var shelfChoice: FilterShelfRequest?
@@ -33,6 +36,9 @@ struct AIChatView: View {
             conversationID: conversationID, placement: placement, taskObject: taskObject,
             anchor: anchor, host: presentationHost
         )
+        .navigationDestination(isPresented: Binding(get: { location != nil }, set: { if !$0 { location = nil } })) {
+            if let location { AIReadingContextPage(destination: location, access: library.service.aiReadingAccess) }
+        }
         .navigationDestination(item: $bookDetails) { route in
             AIChatSearchPage(model: library, destination: .book(route), reading: readingSearch)
         }
@@ -87,6 +93,17 @@ struct AIChatView: View {
     private func handleHostAction(_ action: AIConversationHostAction) -> Bool {
         guard visible else { return false }
         switch action {
+        case .locate(let target, let remember):
+            guard ai.availability.isAvailable, ai.runtime?.conversation(conversationID) != nil, location == nil, bookDetails == nil else {
+                return false
+            }
+            if let readingSearch, readingSearch.isOpenBook(target.entry) {
+                guard readingSearch.preview(target.sha, target.start, target.end) else { return false }
+                remember()
+            } else {
+                location = target
+            }
+            return true
         case .openBook(let reference, let title, let entry):
             guard bookDetails == nil else { return false }
             let target: BookTarget

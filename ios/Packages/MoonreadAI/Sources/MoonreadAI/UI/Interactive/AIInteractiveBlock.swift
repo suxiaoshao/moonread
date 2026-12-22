@@ -7,6 +7,7 @@ struct AIInteractiveBlock: Equatable {
     struct Excerpt: Identifiable, Equatable {
         let id: String
         let text: String
+        var target: AIInteractiveReference? = nil
     }
 
     let source: String
@@ -14,6 +15,7 @@ struct AIInteractiveBlock: Equatable {
     let live: Bool
     let interrupted: Bool
     let excerpts: [String: Excerpt]
+    var destinations: [String: Excerpt] = [:]
     var trace: AIResponseTrace? = nil
 
     static func split(_ turn: AIConversationTurn, active: Bool) -> (text: String, block: Self)? {
@@ -31,26 +33,53 @@ struct AIInteractiveBlock: Equatable {
         else { return nil }
 
         var excerpts: [String: Excerpt] = [:]
+        var destinations: [String: Excerpt] = [:]
         var conflicts = Set<String>()
+        func addBook(_ ref: String?) {
+            guard let ref, (try? AIReadingReferences.parseBookReference(ref)) != nil else { return }
+            destinations[ref] = Excerpt(id: ref, text: "", target: .book(ref))
+        }
         for item in earlier {
             guard let output = item.output?.object, let data = output["data"] else { continue }
+            let bookRef = data.object["bookRef"]?.string
             func record(_ payload: JSONValue, key: String) {
                 guard let ref = payload.object["sourceRef"]?.string, !conflicts.contains(ref),
                     let text = payload.object[key]?.string, !text.isEmpty,
-                    AIResolvedSource.verifiedText(payload) != nil
+                    case .text(let book, let start, let end, _)? = AIResolvedSource.verifiedText(payload, fallbackBook: bookRef)
                 else { return }
-                if let prior = excerpts[ref], prior.text != text {
+                let value = Excerpt(id: ref, text: text, target: .passage(book: book, start: start, end: end, exact: key == "text"))
+                if let prior = excerpts[ref], prior.text != text || prior.target?.bookRef != book {
                     excerpts[ref] = nil
                     conflicts.insert(ref)
                 } else {
-                    excerpts[ref] = Excerpt(id: ref, text: text)
+                    excerpts[ref] = value
+                    addBook(book)
                 }
             }
-            // A truncated search affects coverage, not the validity of committed hits.
             switch (item.name, output["status"]?.string) {
             case ("read_text", "ok"): record(data, key: "text")
             case ("search_text", "ok"), ("search_text", "partial"):
                 for hit in data.object["hits"]?.array ?? [] { record(hit, key: "excerpt") }
+            case ("get_book_info", "ok"): addBook(bookRef)
+            case ("find_books", "ok"), ("list_shelf", "ok"), ("get_reading_statistics", "ok"):
+                for row in data.object["items"]?.array ?? [] { addBook(row.object["bookRef"]?.string) }
+            case ("list_chapters", "ok"):
+                guard let bookRef, (try? AIReadingReferences.parseBookReference(bookRef)) != nil else { continue }
+                addBook(bookRef)
+                for row in data.object["items"]?.array ?? [] {
+                    guard let id = row.object["chapterRef"]?.string, !conflicts.contains(id),
+                        let start = row.object["range"]?.object["startUtf8"]?.int,
+                        id == AIReadingTools.ref("c", "\(bookRef):\(start)"),
+                        let title = row.object["title"]?.string
+                    else { continue }
+                    let value = Excerpt(id: id, text: title, target: .chapter(book: bookRef, id: id, title: title))
+                    if let prior = destinations[id], prior != value {
+                        destinations[id] = nil
+                        conflicts.insert(id)
+                    } else {
+                        destinations[id] = value
+                    }
+                }
             default: break
             }
         }
@@ -73,7 +102,7 @@ struct AIInteractiveBlock: Equatable {
             summary,
             Self(
                 source: invalid ? "" : String(source), complete: end != nil, live: active,
-                interrupted: invalid, excerpts: excerpts, trace: .init(turn: turn.id))
+                interrupted: invalid, excerpts: excerpts, destinations: destinations, trace: .init(turn: turn.id))
         )
     }
 }

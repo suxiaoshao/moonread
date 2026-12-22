@@ -7,7 +7,7 @@ import UIKit
 public typealias AIMessageRowRenderer = @MainActor (String, @escaping AIProcessExpansionHandler) -> AnyView
 
 public struct AIMessageListRequest: Equatable {
-    public enum Target: Equatable { case bottom, preserve, row(String) }
+    public enum Target: Equatable { case bottom, preserve, row(String), returning(String, CGFloat) }
     let id = UUID()
     let target: Target
 
@@ -63,6 +63,7 @@ public struct AIMessageList: UIViewControllerRepresentable {
     public func updateUIViewController(_ viewController: UIViewController, context: Context) {
         guard let controller = viewController as? AIMessageListController else { return }
         controller.presentation = presentation
+        presentation.visibleList = controller
         controller.toggleProcess = toggleProcess
         controller.replyFeedback = replyFeedback
         controller.reportBottom = { atBottom = $0 }
@@ -203,6 +204,11 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
     private var appearance: AIMessageListAppearance?
     private var appliedRequest: UUID?
     private var searchTarget: String?
+    // Keep the original offset through self-sizing passes while the native sheet
+    // reopens. A transient bottom clamp must not become the saved reading position.
+    private var returning: Anchor?
+    var followingBottom: Bool { following && bottomGap <= 1 }
+    func visibleOffset(_ id: String) -> CGFloat? { captureAnchor(where: { $0 == id })?.offset }
     private var stableAnchor: Anchor?
     private var expansionAnchor: Anchor?
     private var layoutAnchor: Anchor?
@@ -504,6 +510,7 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
         }
     }
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        returning = nil
         // Interactive cell contents keep taps, links, text selection and their own menus.
         let point = touch.location(in: tableView)
         return tableView.indexPathForRow(at: point) == nil || processToggleOverflow(at: point) != nil
@@ -597,6 +604,7 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
             appliedRequest = request.id
             expansionAnchor = nil
             userScrollOffset = nil
+            returning = nil
             switch request.target {
             case .bottom:
                 following = true
@@ -607,6 +615,10 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
                 following = false
                 scrollVelocity = 0
                 searchTarget = nil
+            case .returning(let id, let offset):
+                following = false
+                searchTarget = id
+                returning = .init(id: id, offset: offset)
             case .row(let id):
                 following = false
                 searchTarget = id
@@ -845,6 +857,7 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
     }
 
     private func pinExpansion(to anchor: Anchor) {
+        returning = nil
         following = false
         scrollVelocity = 0
         searchTarget = nil
@@ -891,6 +904,9 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
                 tableView.scrollToRow(at: path, at: .middle, animated: false)
                 tableView.layoutIfNeeded()
                 searchTarget = nil
+                if let returning { move(to: returning) }
+            } else if let returning, rows[returning.id] != nil {
+                move(to: returning)
             } else if following {
                 // Restore the same visible prose once after an insertion above it.
                 // Trailing growth and the final bottom gap still use the stream clock.
@@ -923,6 +939,7 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
         }
     }
     override func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        returning = nil
         expansionAnchor = nil
         following = false
         scrollVelocity = 0
@@ -962,6 +979,7 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
         let offset = tableView.contentOffset.y
         let target = min(bottomOffset, max(minimumOffset, offset + (edge == .earlier ? -viewport : viewport)))
         guard boundary != nil || (viewport > 0 && abs(target - offset) > 0.25) else { return false }
+        returning = nil
         expansionAnchor = nil
         following = false
         scrollVelocity = 0
