@@ -54,11 +54,10 @@ import Foundation
         let slotID = UUID()
         let work = Task { @MainActor in
             await AIImageStore.shared.bind(id, repository: self.store.repository)
-            let trial = AIInteractiveHost.make != nil
-            let instructions = Self.instructions + (trial ? AIInteractiveGuide.instructions : "")
+            let instructions = Self.instructions + AIInteractiveGuide.instructions
             return try await AIAgentRuntime(
                 id: id, store: self.store,
-                tools: self.appTools(id) + (trial ? AIInteractiveGuide.tools : [])
+                tools: self.appTools(id) + AIInteractiveGuide.tools
                     + AINativeTools(providers: self.providers, owner: id, makeTransport: self.makeTransport).definitions(),
                 resolve: { [weak self] in
                     guard let self else { throw AIError.storage }
@@ -90,7 +89,7 @@ import Foundation
                     }
                     try await authorize()
                     let transport = self.makeTransport()
-                    if trial { transport.trace = .init(turn: head.currentTurn) }
+                    transport.trace = .init(turn: head.currentTurn)
                     try transport.protect(using: self.providers.availability)
                     let request = try AIProviderRequest(
                         connection: connection, model: model, credential: credential, thinking: selection.thinking, conversationID: id,
@@ -103,7 +102,7 @@ import Foundation
                         system: request.system, options: request.options, summaryOptions: request.options, contextWindow: capacity,
                         maxOutput: resolved.output ?? capacity, supportsTools: resolved.capabilities.tools == true,
                         authorize: authorize, cancel: { transport.cancel() }, finish: { transport.finish() })
-                    if trial && connection.authMethod == .chatGPT && resolved.capabilities.tools == true {
+                    if connection.authMethod == .chatGPT && resolved.capabilities.tools == true {
                         configuration.responseTransport = transport
                     }
                     let recipient = self.providers.sharingRecipient(connection: connection, model: model)

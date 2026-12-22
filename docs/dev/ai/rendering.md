@@ -10,9 +10,9 @@
 
 回复正常完成后自动收起过程。运行中手动切换过的轮次在完成时保留所选状态，重新打开会话时已完成轮次统一收起。最终文本块身份保持稳定。复制、已停止/中断等操作栏仅在 turn 结束后出现。
 
-## 本地交互回答（开发试用）
+## 本地交互回答
 
-在现有 Moonread 构建命令中传入 `MOONREAD_INTELLIGENT_UI=YES`，保持本机 Development 环境。该选项默认关闭，归档及 Production 禁用。开发包链接 [独立的 Rust 运行时](../../../crates/moonread-ai-ui/Cargo.toml)，不引入本地模型。模型、连接、书内附件、已有工具、授权与发送流程沿用现有会话。
+主 App 在各构建配置下都链接 [独立的 Rust 运行时](../../../crates/moonread-ai-ui/Cargo.toml)，不引入本地模型。只注册执行器工厂，打开交互回答才创建运行时。模型、连接、书内附件、已有工具、授权与发送流程沿用现有会话。
 
 - 支持工具的模型按需调用 `interactive_guide`，按问题选择图形、表格、时间线、关系图、卡片或局部控件。一次通过 `kind` 和可选的 `also` 取得一到两份主题说明，更多需要再取。读取小说及统计数据仍需分别取得真实工具结果。助手先回答文字，再给出一个 `moonui` 围栏。只有同轮已提交指南且版本相符时才把最后一段回答投影为文字与独立交互行。普通 Markdown 和旧消息保持原路。
 - [交互行](../../../ios/Packages/MoonreadAI/Sources/MoonreadAI/UI/Interactive/AIInteractiveBlock.swift)用原消息 ID 加稳定后缀。控件和动态子项必须有稳定标识。只补全已解析的静态容器，函数和表达式必须完整。拖动合并为最近值，按键按顺序处理。生成中断、内容超限或校验失败保留文字，单次操作失败保留上次状态。
@@ -22,9 +22,9 @@
 - 内联绘图和[全屏视图](../../../ios/Packages/MoonreadAI/Sources/MoonreadAI/UI/Interactive/AIDrawingSurface.swift)共用选择。只有主动选中项目才发送本地事件。全屏可平移和缩放，首次放大围绕选中项，之后围绕视口中心。图下只显示当前项的说明，有已核验片段时提供「查证」。关闭片段保留当前视野，要跳转到原文时先结束覆盖层，再由会话按当前阅读资料版本处理定位。
 - [校验器](../../../crates/moonread-ai-ui/src/live/drawing.rs)限定每图 64 个图元、160 个路径命令、单条路径 48 个命令及合计 6000 字节图元文本。局部命令限 M、L、Q、C、Z。拒绝非法坐标、重复键、成稿缺端点及未知选择。没有外部资源或宿主回调。中断时冻结最后一次校验通过的画面并保留文字。
 - [学习卡片](../../../ios/Packages/MoonreadAI/Sources/MoonreadAI/UI/Interactive/AIWidgetFlashcard.swift)发送翻面、再练和掌握事件，左右滑动与文字按钮等效。题序、反馈、错题插入和撤销由模型编排，宿主不内置答题规则。
-- 状态、输入和展开项只在当前会话最近 24 个交互行的内存缓存中。点选和调整不会再发请求或修改书库。已提交的原回答和工具结果仍在原历史中，冷重开先显示摘要，点“打开交互”才重新校验并从初始状态开始。关闭试用开关后仍可看摘要。
-- [语法编译器](../../../crates/moonread-ai-ui/src/compiler.rs)只转译受限的 update 函数与 JSX 节点。每次事件先用原状态构建并复查控件约束，再原子接受新状态和视图。独立 QuickJS 上下文只接收 JSON，不注入读写、网络、跳转或宿主对象。源码上限 12 KiB，执行堆 4 MiB、栈 256 KiB，80 ms 协作中断，另限计步、嵌套、节点、行列和输出。该限制不能提供进程隔离或实时保证。发布前仍需独立评估安全、依赖、审核和性能。
-- 用项目 Nix 执行 `cargo test --locked --manifest-path crates/moonread-ai-ui/Cargo.toml`。定向验证覆盖 `AIToolAuthorizationTests`、`AIReadingToolsTests`、`AIConversationProjectionConversationTests`。其中 App 宿主执行器用例需开启试用选项。
+- 状态、输入和展开项只在当前会话最近 24 个交互行的内存缓存中。点选和调整不会再发请求或修改书库。已提交的原回答和工具结果仍在原历史中，冷重开先显示摘要，点“打开交互”才重新校验并从初始状态开始。
+- [语法编译器](../../../crates/moonread-ai-ui/src/compiler.rs)只转译受限的 update 函数与 JSX 节点。每次事件先用原状态构建并复查控件约束，再原子接受新状态和视图。独立 QuickJS 上下文只接收 JSON，不注入读写、网络、跳转或宿主对象。源码上限 12 KiB，执行堆 4 MiB、栈 256 KiB，80 ms 协作中断，另限计步、嵌套、节点、行列和输出。该限制不能提供进程隔离或实时保证。
+- 用项目 Nix 执行 `cargo test --locked --manifest-path crates/moonread-ai-ui/Cargo.toml`。定向验证覆盖 `AIToolAuthorizationTests`、`AIReadingToolsTests`、`AIConversationProjectionConversationTests`。宿主用例直接验证默认构建能执行受限交互。
 
 ## 回复反馈
 

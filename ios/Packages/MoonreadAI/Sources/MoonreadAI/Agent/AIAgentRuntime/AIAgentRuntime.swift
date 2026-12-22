@@ -40,7 +40,7 @@ import SwiftAISDK
     public internal(set) var pendingConfirmations: [AIAgentConfirmation] = []
     var approvals: [String: CheckedContinuation<Bool, Error>] = [:]
     var turn: String { head.currentTurn }
-    var trace: AIResponseTrace? { AIInteractiveHost.make == nil ? nil : .init(turn: turn) }
+    var trace: AIResponseTrace? { .init(turn: turn) }
     var committedStepCount = 0
     enum EventCursor: Equatable {
         case notStarted

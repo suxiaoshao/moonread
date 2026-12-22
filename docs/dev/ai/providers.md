@@ -57,7 +57,7 @@ AI 连接列表不展示余额，也不查询余额。仅打开支持查询且�
 - **确认失效：**模型目录 401、Responses 401 和终止性 refresh 错误统一进入连接服务的登录失效入口，清理当前 token、保留 SIWC 注册、移除已认证标记并更新 needsLogin。后续取凭据直接拒绝，已有模型快照不能恢复登录状态。用不可逆的会话指纹比较实际发出请求的凭据与当前凭据，迟到的旧 401 不得清理新登录；指纹不持久化，不在错误中携带明文 token。
 - **模型与请求：**同一账户 token 请求公共 `/v1/models`，只展示 `visibility=list` 的 models，保留服务器顺序，以 display_name 展示、slug 请求。推理只用公共 `/v1/responses`，每次 `store=false`，以 `response.completed` 为完成标志。HTTP 使用 `stream=true`，发送完整所需历史，省略 `previous_response_id`。见[模型与推理](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference)。
 - **容量与能力：**账户明确字段、用户预算、刷新与未知能力规则统一见[模型目录](model-catalog.md)。不能借 API 元数据扩大账户能力。
-- 登录通道用同一个会话标识设置 `session-id` 和 `prompt_cache_key`，按稳定键序编码，保留历史工具结果。开发试用包的工具循环可在[同一条已认证的 WebSocket](https://developers.openai.com/api/docs/guides/websocket-mode) 上续接。每步重新鉴权，只有参数、历史前缀和上次输出与本次回放一致时才发送 `previous_response_id` 和新增输入。换凭证、握手失败或服务明确报告找不到上次响应时，用完整 HTTP 请求恢复。已发送后连接意外断开时不自动重发，避免重复执行。响应引用不落盘。
+- 登录通道用同一个会话标识设置 `session-id` 和 `prompt_cache_key`，按稳定键序编码，保留历史工具结果。支持工具的 ChatGPT 模型在同轮工具循环中可在[同一条已认证的 WebSocket](https://developers.openai.com/api/docs/guides/websocket-mode) 上续接。每步重新鉴权，只有参数、历史前缀和上次输出与本次回放一致时才发送 `previous_response_id` 和新增输入。换凭证、握手失败或服务明确报告找不到上次响应时，用完整 HTTP 请求恢复。已发送后连接意外断开时不自动重发，避免重复执行。响应引用不落盘。
 - **预览约束：**固定指令放在 input 开头的 developer 消息中，后续 system 历史也转成 developer；删除不支持的参数；函数工具使用 namespace 或 additional_tools。按账户允许的 web search 可用；图片输入须有模型能力证据，账户目录未明确提供时保持未知并禁用附件，不借公共 API 元数据推断权限。图片生成在用途选择和请求边界都禁止；API Key 通道保持原有能力。见[官方预览限制](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)。
 
 ### 浏览器与平台边界

@@ -62,7 +62,7 @@ struct AIMessageRow: Identifiable, Equatable {
 
     static func project(
         _ turn: AIConversationTurn, active: Bool, confirmations: [AIAgentConfirmation], expanded: Bool,
-        itemExpansion: Set<AIProcessExpansionID> = [], interactiveEnabled: Bool = false
+        itemExpansion: Set<AIProcessExpansionID> = []
     ) -> [Self] {
         var rows: [Self] = []
         func add(_ id: String, _ content: Content) { rows.append(.init(id: id, turnID: turn.id, content: content)) }
@@ -109,11 +109,7 @@ struct AIMessageRow: Identifiable, Equatable {
                     if !item.text.isEmpty {
                         add(block.id, .block(.init(items: [item]), turn.outcome, state))
                     }
-                    if interactiveEnabled {
-                        add(block.id + "/interactive", .interactive(interaction.block))
-                    } else if item.text.isEmpty {
-                        add(block.id, .error(String(localized: "此版本无法打开交互回答。")))
-                    }
+                    add(block.id + "/interactive", .interactive(interaction.block))
                 } else {
                     add(block.id, .block(block, turn.outcome, state))
                 }
@@ -186,8 +182,7 @@ extension AIConversation {
                 rows += cached.rows
             } else {
                 let projected = AIMessageRow.project(
-                    turn, active: active, confirmations: confirmations, expanded: expanded, itemExpansion: processItemExpansion,
-                    interactiveEnabled: AIInteractiveHost.make != nil
+                    turn, active: active, confirmations: confirmations, expanded: expanded, itemExpansion: processItemExpansion
                 ).map(versioned)
                 messageTurnCache[turn.id] = .init(
                     turn: turn, active: active, confirmations: confirmations, expanded: expanded, itemExpansion: processItemExpansion,

@@ -445,19 +445,18 @@ extension AIReadingToolsTests {
         let item = try XCTUnwrap(stats.object["data"]?.object["items"]?.array?.first)
         XCTAssertEqual(item.object["durationMs"], .number(1020000))
         XCTAssertEqual(item.object["date"], .string("2024-10-04"))
-        if let make = AIInteractiveHost.make {
-            let day = try JSONDecoder().decode(AIStatisticsRow.self, from: JSONEncoder().encode(item))
-            let date = try XCTUnwrap(day.date)
-            for tag in ["Chart kind=\"bar\" unit=\"分钟\"", "Table"] {
-                let code = """
-                    function update(state,event){return state||{i:0};}
-                    <VStack><\(tag) id="pick" label="每日阅读" columns={["日期","分钟"]} rows={[["\(date)",\(day.durationMs)/60000]]} initial={s.i}/></VStack>
-                    """
-                let raw = try await Task.detached { try make().run(code, "{}", false) }.value
-                let response = try JSONDecoder().decode(JSONValue.self, from: raw)
-                let view = response.object["view"]?.object["children"]?.array?.first
-                XCTAssertEqual(view?.object["props"]?.object["rows"], .array([.array([.string(date), .number(17)])]))
-            }
+        let make = try XCTUnwrap(AIInteractiveHost.make)
+        let day = try JSONDecoder().decode(AIStatisticsRow.self, from: JSONEncoder().encode(item))
+        let date = try XCTUnwrap(day.date)
+        for tag in ["Chart kind=\"bar\" unit=\"分钟\"", "Table"] {
+            let code = """
+                function update(state,event){return state||{i:0};}
+                <VStack><\(tag) id="pick" label="每日阅读" columns={["日期","分钟"]} rows={[["\(date)",\(day.durationMs)/60000]]} initial={s.i}/></VStack>
+                """
+            let raw = try await Task.detached { try make().run(code, "{}", false) }.value
+            let response = try JSONDecoder().decode(JSONValue.self, from: raw)
+            let view = response.object["view"]?.object["children"]?.array?.first
+            XCTAssertEqual(view?.object["props"]?.object["rows"], .array([.array([.string(date), .number(17)])]))
         }
         let after = try await reader.reader.book(book.id)
         XCTAssertEqual(after.positionUtf8, 0)
@@ -515,7 +514,7 @@ extension AIReadingToolsTests {
         let first = try XCTUnwrap(AIInteractiveBlock.split(turn, active: true)).block
         XCTAssertEqual(first.excerpts[ref]?.text, hit["excerpt"]?.string)
         XCTAssertFalse(first.complete)
-        guard AIInteractiveHost.make != nil else { throw XCTSkip("Local interactive runtime only") }
+        _ = try XCTUnwrap(AIInteractiveHost.make)
         let session = AIInteractiveSession()
         func settle() async {
             let done = XCTNSPredicateExpectation(

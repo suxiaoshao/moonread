@@ -193,11 +193,10 @@ extension AIToolAuthorizationTests {
         XCTAssertEqual(block.text, "调整阅读计划。")
         XCTAssertTrue(block.block.complete)
         XCTAssertFalse(block.block.live)
-        let disabled = AIMessageRow.project(turn, active: false, confirmations: [], expanded: false)
-        XCTAssertEqual(disabled.compactMap { $0.nativeText?.text }, [block.text])
-        let enabled = AIMessageRow.project(turn, active: false, confirmations: [], expanded: false, interactiveEnabled: true)
+        let rows = AIMessageRow.project(turn, active: false, confirmations: [], expanded: false)
+        XCTAssertEqual(rows.compactMap { $0.nativeText?.text }, [block.text])
         XCTAssertEqual(
-            enabled.filter {
+            rows.filter {
                 if case .interactive = $0.content { return true }
                 return false
             }.count, 1)

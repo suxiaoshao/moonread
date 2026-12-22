@@ -136,7 +136,7 @@ final class AIConversationProjectionConversationTests: AppConversationFixture {
 }
 extension AIConversationProjectionConversationTests {
     func testInteractiveStreamKeepsInputsAndStateAndHistoryRequiresOpen() async throws {
-        guard AIInteractiveHost.make != nil else { throw XCTSkip("Local interactive runtime only") }
+        _ = try XCTUnwrap(AIInteractiveHost.make)
         let prefix = """
             function update(state,event){const s=state||{n:1}; if(event.id==="plus"){s.n+=1;}return s;}
             <VStack><Action id="plus" label="增加"/><Entry id="draft" label="提交" text="草稿"/><Metric value={s.n} label="总数"/>
@@ -182,7 +182,7 @@ extension AIConversationProjectionConversationTests {
 
 extension AIConversationProjectionConversationTests {
     func testLiveDrawingKeepsSelectionThroughNewPointsAndInterruptedGeneration() async throws {
-        guard AIInteractiveHost.make != nil else { throw XCTSkip("Local interactive runtime only") }
+        _ = try XCTUnwrap(AIInteractiveHost.make)
         let prefix = """
             function update(state,event){const s=state||{pick:"p"}; if(event.id==="d"){s.pick=event.value;}return s;}
             <VStack><Drawing id="d" label="选择" size={[300,240]} initial={s.pick}><Point at={[50,50]} key="p" text="甲"/><Point at={[180,60]} key="q" text="乙"/>

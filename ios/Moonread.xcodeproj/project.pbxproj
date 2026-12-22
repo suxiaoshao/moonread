@@ -2117,10 +2117,11 @@ OS1000000000000000000001,
 			outputPaths = (
 				"$(MOONREAD_BINDGEN_LIBRARY)",
 				"$(MOONREAD_AI_COVER_LIBRARY)",
+				"$(MOONREAD_AI_UI_LIBRARY)",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/bash;
-			shellScript = "set -euo pipefail\ncd \"${SRCROOT}/..\"\nexport CARGO_TARGET_DIR=\"$PWD/target\"\n\"${MOONREAD_NIX}\" develop --no-update-lock-file . --command bash -c '\n  set -eu\n  builder=cargo\n  if [ -z \"${CI:-}\" ]; then\n    if command -v mbx >/dev/null 2>&1; then\n      builder=$(command -v mbx)\n    elif [ -x \"$HOME/.cargo/bin/mbx\" ]; then\n      builder=\"$HOME/.cargo/bin/mbx\"\n    fi\n  fi\n  echo \"Rust builder: $builder; rustc: $(command -v rustc)\"\n  start=$SECONDS\n  \"$builder\" build --locked --package moonread-core --package moonread-ai-cover --lib --profile \"$1\" ${2}\n  printf \"CI_TIMING rust_library_seconds=%s\\n\" \"$((SECONDS - start))\"\n' bash \"${MOONREAD_CARGO_PROFILE}\" \"${MOONREAD_RUST_TARGET_FLAGS}\"\nif [[ \"$MOONREAD_INTELLIGENT_UI\" == YES ]]; then\n  [[ \"$MOONREAD_READING_CLOUD_ENVIRONMENT\" == Development && \"$ACTION\" != install ]] || { echo 'error: Interactive answers require a local Development build'; exit 1; }\n  \"$MOONREAD_NIX\" develop --no-update-lock-file . --command bash -c '\n    set -eu\n    sdk=iphoneos\n    triple=arm64-apple-ios18.0\n    if [[ \"$1\" == *-sim ]]; then sdk=iphonesimulator; triple=$triple-simulator; fi\n    export SDKROOT=\"$(xcrun --sdk \"$sdk\" --show-sdk-path)\"\n    export IPHONEOS_DEPLOYMENT_TARGET=18.0\n    export LIBCLANG_PATH=\"$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib\"\n    export BINDGEN_EXTRA_CLANG_ARGS=\"-isysroot $SDKROOT -target $triple\"\n    cargo build --locked --release --manifest-path crates/moonread-ai-ui/Cargo.toml --lib --target \"$1\"\n  ' bash \"$MOONREAD_BINDGEN_TARGET\"\nfi\n# Only PR CI with matching inputs from a verified release cache may opt out.\nif [[ \"${GITHUB_ACTIONS:-}\" == true && \"${GITHUB_EVENT_NAME:-}\" == pull_request &&\n      \"${MOONREAD_CI_SKIP_UNIFFI_CHECK:-}\" == YES ]]; then\n  echo 'UniFFI inputs match the verified release cache; skipping regeneration.'\n  exit 0\nfi\nstart=$SECONDS\n\"${MOONREAD_NIX}\" develop --no-update-lock-file . --command cargo build --locked --package moonread-core --features cli --bin uniffi-bindgen\nprintf 'CI_TIMING rust_bindgen_build_seconds=%s\\n' \"$((SECONDS - start))\"\ngenerated=$(mktemp -d \"${TMPDIR:-/tmp}/moonread-bindings.XXXXXX\")\ntrap 'rm -rf \"$generated\"' EXIT\nstart=$SECONDS\n\"${MOONREAD_NIX}\" develop --no-update-lock-file . --command \"$CARGO_TARGET_DIR/debug/uniffi-bindgen\" generate --library \"${MOONREAD_BINDGEN_LIBRARY}\" --language swift --no-format --out-dir \"$generated\"\nprintf 'CI_TIMING uniffi_generation_seconds=%s\\n' \"$((SECONDS - start))\"\n# Fail when the checked-in interfaces differ from this SDK's archive.\nfor relative in MoonreadCoreBindings/moonread_core.swift moonread_coreFFI/module.h moonread_coreFFI/module.modulemap; do\n  if ! cmp -s \"$generated/${relative##*/}\" \"$MOONREAD_BINDINGS_DIR/$relative\"; then\n    printf 'error: UniFFI binding differs: %s. Regenerate the checked-in MoonreadCoreBindings interfaces.\\n' \"$relative\" >&2\n    exit 1\n  fi\ndone\n";
+			shellScript = "set -euo pipefail\ncd \"${SRCROOT}/..\"\nexport CARGO_TARGET_DIR=\"$PWD/target\"\n\"${MOONREAD_NIX}\" develop --no-update-lock-file . --command bash -c '\n  set -eu\n  builder=cargo\n  if [ -z \"${CI:-}\" ]; then\n    if command -v mbx >/dev/null 2>&1; then\n      builder=$(command -v mbx)\n    elif [ -x \"$HOME/.cargo/bin/mbx\" ]; then\n      builder=\"$HOME/.cargo/bin/mbx\"\n    fi\n  fi\n  echo \"Rust builder: $builder; rustc: $(command -v rustc)\"\n  start=$SECONDS\n  \"$builder\" build --locked --package moonread-core --package moonread-ai-cover --lib --profile \"$1\" ${2}\n  sdk=iphoneos\n  triple=arm64-apple-ios18.0\n  if [[ \"$3\" == *-sim ]]; then sdk=iphonesimulator; triple=$triple-simulator; fi\n  export SDKROOT=\"$(xcrun --sdk \"$sdk\" --show-sdk-path)\"\n  export IPHONEOS_DEPLOYMENT_TARGET=18.0\n  export LIBCLANG_PATH=\"$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib\"\n  export BINDGEN_EXTRA_CLANG_ARGS=\"-isysroot $SDKROOT -target $triple\"\n  cargo build --locked --release --manifest-path crates/moonread-ai-ui/Cargo.toml --lib --target \"$3\"\n  printf \"CI_TIMING rust_library_seconds=%s\\n\" \"$((SECONDS - start))\"\n' bash \"${MOONREAD_CARGO_PROFILE}\" \"${MOONREAD_RUST_TARGET_FLAGS}\" \"${MOONREAD_BINDGEN_TARGET}\"\n# Only PR CI with matching inputs from a verified release cache may opt out.\nif [[ \"${GITHUB_ACTIONS:-}\" == true && \"${GITHUB_EVENT_NAME:-}\" == pull_request &&\n      \"${MOONREAD_CI_SKIP_UNIFFI_CHECK:-}\" == YES ]]; then\n  echo 'UniFFI inputs match the verified release cache; skipping regeneration.'\n  exit 0\nfi\nstart=$SECONDS\n\"${MOONREAD_NIX}\" develop --no-update-lock-file . --command cargo build --locked --package moonread-core --features cli --bin uniffi-bindgen\nprintf 'CI_TIMING rust_bindgen_build_seconds=%s\\n' \"$((SECONDS - start))\"\ngenerated=$(mktemp -d \"${TMPDIR:-/tmp}/moonread-bindings.XXXXXX\")\ntrap 'rm -rf \"$generated\"' EXIT\nstart=$SECONDS\n\"${MOONREAD_NIX}\" develop --no-update-lock-file . --command \"$CARGO_TARGET_DIR/debug/uniffi-bindgen\" generate --library \"${MOONREAD_BINDGEN_LIBRARY}\" --language swift --no-format --out-dir \"$generated\"\nprintf 'CI_TIMING uniffi_generation_seconds=%s\\n' \"$((SECONDS - start))\"\n# Fail when the checked-in interfaces differ from this SDK's archive.\nfor relative in MoonreadCoreBindings/moonread_core.swift moonread_coreFFI/module.h moonread_coreFFI/module.modulemap; do\n  if ! cmp -s \"$generated/${relative##*/}\" \"$MOONREAD_BINDINGS_DIR/$relative\"; then\n    printf 'error: UniFFI binding differs: %s. Regenerate the checked-in MoonreadCoreBindings interfaces.\\n' \"$relative\" >&2\n    exit 1\n  fi\ndone\n";
 		};
 		A60000000000000000000008 /* Prune unused math fonts */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -2695,14 +2696,14 @@ F01900000000000000000001,
 					"$(inherited)",
 					"$(SRCROOT)/../target/$(MOONREAD_RUST_TARGET)/$(MOONREAD_CARGO_OUTPUT)/libmoonread_core.a",
 					"$(MOONREAD_AI_COVER_LIBRARY)",
-					"$(MOONREAD_UI_LIBRARY_$(MOONREAD_UI_SWITCH))",
+					"$(MOONREAD_AI_UI_LIBRARY)",
 				);
 				SWIFT_OBJC_BRIDGING_HEADER = "$(SRCROOT)/Moonread/Moonread-Bridging-Header.h";
 				PRODUCT_BUNDLE_IDENTIFIER = dev.moonread.Moonread;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) $(MOONREAD_TOOLS_CONDITION) $(MOONREAD_UI_FLAG_$(MOONREAD_UI_SWITCH))";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) $(MOONREAD_TOOLS_CONDITION)";
 				EXCLUDED_SOURCE_FILE_NAMES = "$(inherited) DeveloperTools.xcstrings";
 				INCLUDED_SOURCE_FILE_NAMES = "$(inherited) $(MOONREAD_TOOLS_RESOURCES_$(MOONREAD_TOOLS_CONDITION))";
 				SWIFT_STRICT_CONCURRENCY = complete;
@@ -2731,14 +2732,14 @@ F01900000000000000000001,
 					"$(inherited)",
 					"$(SRCROOT)/../target/$(MOONREAD_RUST_TARGET)/$(MOONREAD_CARGO_OUTPUT)/libmoonread_core.a",
 					"$(MOONREAD_AI_COVER_LIBRARY)",
-					"$(MOONREAD_UI_LIBRARY_$(MOONREAD_UI_SWITCH))",
+					"$(MOONREAD_AI_UI_LIBRARY)",
 				);
 				SWIFT_OBJC_BRIDGING_HEADER = "$(SRCROOT)/Moonread/Moonread-Bridging-Header.h";
 				PRODUCT_BUNDLE_IDENTIFIER = dev.moonread.Moonread;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) $(MOONREAD_TOOLS_CONDITION) $(MOONREAD_UI_FLAG_$(MOONREAD_UI_SWITCH))";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) $(MOONREAD_TOOLS_CONDITION)";
 				EXCLUDED_SOURCE_FILE_NAMES = "$(inherited) DeveloperTools.xcstrings";
 				INCLUDED_SOURCE_FILE_NAMES = "$(inherited) $(MOONREAD_TOOLS_RESOURCES_$(MOONREAD_TOOLS_CONDITION))";
 				SWIFT_STRICT_CONCURRENCY = complete;
