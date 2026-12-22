@@ -307,3 +307,69 @@ fn flashcards_support_delayed_repetition_feedback_and_undo() {
     assert_eq!(d["state"]["items"], json!([1, 2, 3, 4, 5]));
     assert!(run(&code, event(&a, "deck", json!("submit")), false).is_err());
 }
+
+#[test]
+fn drawing_keeps_identity_across_missing_endpoints_and_appended_labels() {
+    let body = r#"<Drawing id="map" size={[360,350]} label="图" initial={s.pick}>
+        <Point key="a" at={[50,50]} text="甲"/>
+        <Link key="ab" from="a" to="b" text="同行" via={[100,120]} ref="ref"/>
+        <Point key="b" at={[230,210]} text="乙"/>
+        <Path d={[["M",0,0],["Q",30,40,120,150],["C",120,160,140,150,160,130],["Z"]]} fill="soft"/>
+        <Label pick="ab" text="一程" at={[130,130]}/>
+        </Drawing>"#;
+    let layout = |s: &str| {
+        stateful(
+            r#"if(!state)s.pick="ab";if(event.id==="map")s.pick=event.value;"#,
+            s,
+        )
+    };
+    let code = layout(body);
+    let prefix = &code[..code.find("230,210").unwrap() + 4];
+    let first = run(prefix, json!({}), true).unwrap();
+    assert!(run(prefix, event(&first, "map", json!("ab")), true).is_err());
+    let clicked = run(prefix, event(&first, "map", json!("a")), true).unwrap();
+    let full = run(&code, json!({"state":clicked["state"]}), false).unwrap();
+    assert_eq!(full["view"]["children"][0]["props"]["initial"], "a");
+    let edge = run(&code, event(&full, "map", json!("ab")), false).unwrap();
+    assert_eq!(edge["state"]["pick"], "ab");
+    for bad in [json!(1), json!("absent"), json!("a\n")] {
+        assert!(run(&code, event(&edge, "map", bad), false).is_err())
+    }
+    for bad in [
+        body.replace("key=\"b\"", "key=\"a\""),
+        body.replace("to=\"b\"", "to=\"z\""),
+        body.replace("230,210", "361,210"),
+        body.replace("\"Q\",30", "\"Q\""),
+        body.replace("\"C\"", "\"A\""),
+        body.replace("pick=\"ab\"", "pick=\"absent\""),
+        body.replace("fill=\"soft\"", "fill=\"url\""),
+        body.replace("130,130", "130,-1"),
+        body.replace("</Drawing>", "<Source ref=\"a\"/></Drawing>"),
+        body.replace(
+            "</Drawing>",
+            &format!(
+                "{}{}",
+                r#"<Label text="字" at={[10,10]}/>"#.repeat(64),
+                "</Drawing>"
+            ),
+        ),
+        body.replace(
+            "</Drawing>",
+            &format!(
+                "{}{}",
+                r#"<Path d={[["M",0,0],["L",1,1],["L",2,2],["Z"]]}/>"#.repeat(41),
+                "</Drawing>"
+            ),
+        ),
+    ] {
+        assert!(run(&layout(&bad), json!({}), false).is_err())
+    }
+    assert!(
+        run(
+            &stateful("", r#"<Point key="x" text="甲" at={[1,2]}/>"#),
+            json!({}),
+            false
+        )
+        .is_err()
+    );
+}

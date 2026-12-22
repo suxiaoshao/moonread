@@ -2,7 +2,7 @@ use super::*;
 
 // Only complete tags participate in a preview. Never copy unfinished attributes or JS.
 pub(super) fn preview(src: &str) -> R<String> {
-    if src.len() > 12000 {
+    if src.len() > 12288 {
         return Err("输入过长");
     }
     let start = src.len() - src.trim_start().len();
@@ -70,7 +70,7 @@ pub(super) fn preview(src: &str) -> R<String> {
             let name = tag.split_ascii_whitespace().next().ok_or("空标签")?;
             if !matches!(
                 name,
-                "VStack" | "Section" | "Row" | "Card" | "Grid" | "Flow" | "Stack"
+                "VStack" | "Section" | "Row" | "Card" | "Grid" | "Flow" | "Stack" | "Drawing"
             ) || open.len() >= 10
             {
                 return Err("无效容器");

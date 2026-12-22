@@ -9,13 +9,20 @@ use std::{
     },
 };
 
+mod drawing;
+
 type Ticket = Arc<AtomicBool>;
 const GUARDS: &str = include_str!("guard.js");
 
 pub fn is_component(tag: &str) -> bool {
     matches!(
         tag,
-        "Grid"
+        "Drawing"
+            | "Point"
+            | "Link"
+            | "Path"
+            | "Label"
+            | "Grid"
             | "Flow"
             | "Stack"
             | "Badge"
@@ -42,6 +49,8 @@ pub fn is_component(tag: &str) -> bool {
             | "Timeline"
             | "Entry"
             | "Source"
+            | "Book"
+            | "Chapter"
     )
 }
 pub fn attribute(tag: &str, prop: &str) -> bool {
@@ -49,6 +58,11 @@ pub fn attribute(tag: &str, prop: &str) -> bool {
         return true;
     }
     let names = match tag {
+        "Drawing" => "id label size initial",
+        "Point" => "at text name detail ref radius",
+        "Link" => "from to via at text name detail ref arrow",
+        "Path" => "d tone fill dash arrow name detail ref pick",
+        "Label" => "at text tone name detail ref pick",
         "Section" => "title",
         "Card" => "id title selected",
         "Badge" => "text",
@@ -68,7 +82,7 @@ pub fn attribute(tag: &str, prop: &str) -> bool {
         "Chart" => "id label kind columns rows initial unit total",
         "Table" => "id label columns rows initial",
         "Timeline" => "id label rows initial refs",
-        "Source" => "ref",
+        "Book" | "Chapter" | "Source" => "ref",
         _ => "",
     };
     names.split_ascii_whitespace().any(|k| k == prop)
@@ -270,7 +284,7 @@ fn validate_data(tag: &str, p: &Value) -> R<()> {
 
 fn contains_action(node: &Value) -> bool {
     node["props"].get("id").is_some()
-        || node["tag"] == "Source"
+        || matches!(node["tag"].as_str(), Some("Book" | "Chapter" | "Source"))
         || node["children"]
             .as_array()
             .is_some_and(|children| children.iter().any(contains_action))
@@ -328,6 +342,8 @@ struct Contract {
     count: usize,
     visualizations: usize,
     cells: usize,
+    partial: bool,
+    drawing_keys: HashMap<String, HashSet<String>>,
     controls: HashMap<String, (String, Value)>,
 }
 impl Contract {
@@ -350,7 +366,7 @@ impl Contract {
             }
             match k.as_str() {
                 "initial" | "min" | "max" | "value" | "columns" | "rows" | "total" | "refs"
-                | "nodes" | "edges" | "selected" => (),
+                | "nodes" | "edges" | "selected" | "size" => (),
                 "front" | "back" => {
                     required(v, 900)?;
                 }
@@ -380,6 +396,7 @@ impl Contract {
                 | "Timeline"
                 | "Chart"
                 | "Graph"
+                | "Drawing"
                 | "Flashcard"
         ) || (tag == "Card" && p.get("id").is_some())
         {
@@ -442,6 +459,17 @@ impl Contract {
                     return Err("卡片选中态无效");
                 }
             }
+            "Drawing" => {
+                self.visualizations += 1;
+                let (keys, count) = drawing::validate(view, self.partial)?;
+                self.count += count;
+                if self.visualizations > 4 || self.count > 96 || d >= 10 {
+                    return Err("绘图超出预算");
+                }
+                self.drawing_keys
+                    .insert(required(&p["id"], 64)?.into(), keys);
+                return Ok(());
+            }
             "Graph" => {
                 self.visualizations += 1;
                 if self.visualizations > 4 {
@@ -474,7 +502,7 @@ impl Contract {
                     return Err("数据视图超出预算");
                 }
             }
-            "Source" => {
+            "Book" | "Chapter" | "Source" => {
                 required(&p["ref"], 160)?;
             }
             "Slider" => {
@@ -540,6 +568,10 @@ impl Contract {
         let (kind, p) = self.controls.get(id).ok_or("控件已不在当前界面")?;
         let valid = match kind.as_str() {
             "Action" | "Card" => val.is_null(),
+            "Drawing" => self
+                .drawing_keys
+                .get(id)
+                .is_some_and(|keys| val.as_str().is_some_and(|k| keys.contains(k))),
             "Graph" => index(val)? < validate_graph(p)?,
             "Flashcard" => matches!(val.as_str(), Some("flip" | "miss" | "known")),
             "Entry" => !required(val, 320)?.trim().is_empty(),
@@ -654,7 +686,10 @@ fn evaluate_live(src: &str, input: &str, partial: bool, stop: Ticket) -> R<Strin
         }
         state_ok(&result["state"], 0)?;
         normalize_view(&mut result["view"], 0)?;
-        let mut contract = Contract::default();
+        let mut contract = Contract {
+            partial,
+            ..Contract::default()
+        };
         contract.inspect(&result["view"], 0, 0)?;
         if contract.count < 2 {
             return Err("没有可呈现内容");
