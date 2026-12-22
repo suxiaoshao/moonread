@@ -891,7 +891,8 @@ public struct ReaderPage: View {
         return .init(
             token: token, scope: scope, face: face, coverLimit: toolSheetPresenter.coverLimit, mode: mode,
             showsGrabber: !(mode == .compact && standardTools),
-            expanded: snapshot.expanded, showsTools: showsFooterTools, reduceMotion: reduceMotion,
+            expanded: snapshot.expanded || (mode == .resizableTask && snapshot.visit?.id == toolSession.largeAssistantVisit),
+            showsTools: showsFooterTools, reduceMotion: reduceMotion,
             content: { keepsStartControls, withFooter in
                 let tight = snapshot.compact.usesHorizontalTools && toolSheetPresenter.usesTightLayout
                 // The footer supplies the common gap. Only standalone settings need extra space.
@@ -945,7 +946,9 @@ public struct ReaderPage: View {
             dismissing: nativeHost.dismissing, confirmed: { sendTool(.nativeConfirmed($0)) },
             selected: { selection in
                 guard toolSession.acceptsNativeInput(token, generation: context.revision) else { return }
-                if let visit = snapshot.visit, mode == .task, selection == ReaderToolDetents.compact {
+                if let visit = snapshot.visit, mode == .resizableTask {
+                    toolSession.assistantResized(visit: visit.id, large: selection == .large)
+                } else if let visit = snapshot.visit, mode == .task, selection == ReaderToolDetents.compact {
                     sendTool(.closeVisit(visit.id), from: context)
                 } else if mode.hasToolsTier {
                     let tools = selection == ReaderToolDetents.tools

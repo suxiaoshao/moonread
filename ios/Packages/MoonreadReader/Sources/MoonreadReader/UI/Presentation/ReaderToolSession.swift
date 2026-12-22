@@ -43,6 +43,17 @@ enum ReaderListeningPanelTransition {
     private(set) var revision: UInt64 = 0
     private(set) var opening = UUID()
     private var valid = true
+    private struct AssistantReturn {
+        let passage: ReaderPassageContext
+        let large: Bool
+    }
+    private var assistantReturn: AssistantReturn?
+    @ObservationIgnored private(set) var largeAssistantVisit: UUID?
+
+    func assistantResized(visit: UUID, large: Bool) {
+        guard render.visit?.id == visit, render.taskID == "ai" else { return }
+        largeAssistantVisit = large ? visit : nil
+    }
     private var nativeListeningFacts = ReaderNativeListeningFacts.clear
     private var listeningPanel: (hostID: UUID, transition: ReaderListeningPanelTransition)?
     let host = ReaderPresentationHost()
@@ -85,6 +96,7 @@ enum ReaderListeningPanelTransition {
         settingsEditing = ReadingSettingsEditing()
         settingsEditing.readerTools = self
         opening = id
+        assistantReturn = nil
         valid = true
         nativeListeningFacts = .clear
         listeningPanel = nil
@@ -93,6 +105,7 @@ enum ReaderListeningPanelTransition {
 
     func invalidateOpening() {
         valid = false
+        assistantReturn = nil
         tools.leave()
         publish(.reading(.hidden))
     }
@@ -400,7 +413,20 @@ enum ReaderListeningPanelTransition {
         reader?.autoReading?.end()
     }
 
-    private func requestNavigation(_ intent: ReaderNavigationIntent) {
+    // A chat action can outlive its originating sheet while the host revalidates the book.
+    func previewReference(visit: UUID, sha: String, start: UInt64, end: UInt64?) -> Bool {
+        let source = render
+        guard accepts(source.context), source.visit?.id == visit, case .ai(let passage)? = source.visit?.route,
+            passage.contentSHA == sha, let reader, !reader.navigating, let book = reader.book,
+            reader.readingID != nil, book.readingKey.formalSHA256 == sha, start < book.byteCount,
+            end.map({ $0 > start && $0 <= book.byteCount }) ?? true
+        else { return false }
+        let target = ReaderReadingTarget(start: start, end: end, placement: end == nil ? .start : .context)
+        requestNavigation(.userJump(target), restoring: .init(passage: passage, large: largeAssistantVisit == visit))
+        return true
+    }
+
+    private func requestNavigation(_ intent: ReaderNavigationIntent, restoring assistant: AssistantReturn? = nil) {
         guard let reader, !reader.navigating else { return }
         let source = render.context
         let previous = reader.navigationRevision
@@ -420,6 +446,7 @@ enum ReaderListeningPanelTransition {
             guard let self, let reader, valid, render.context == source,
                 reader.navigationGeneration == request, reader.navigationRevision > previous
             else { return }
+            assistantReturn = assistant
             if render.showsBrowseHistory {
                 collapse()
             } else if let visit = render.visit, visit.route.container == .task {
@@ -455,6 +482,7 @@ enum ReaderListeningPanelTransition {
                 }
             case .continueHere:
                 guard await reader.continueReading() else { return }
+                assistantReturn = nil
                 if let player, render.context == source, reader.browseOrigin == nil, !reader.isLeaving {
                     sampleNativePresentation()
                     player.start(atAdoptedPosition: reader.showingCover ? 0 : reader.anchor, keepingDeadline: deadline)
@@ -463,7 +491,17 @@ enum ReaderListeningPanelTransition {
                 }
             default: return
             }
-            if wasBrowsing, reader.browseOrigin == nil { send(.finishedBrowse(source)) }
+            if wasBrowsing, reader.browseOrigin == nil {
+                defer { assistantReturn = nil }
+                if case .returnToPreview = action, let context = assistantReturn,
+                    render.context == source, valid, !reader.isLeaving, context.passage.contentSHA == reader.book?.readingKey.formalSHA256
+                {
+                    open(.ai(context.passage))
+                    if context.large { largeAssistantVisit = render.visit?.id }
+                } else {
+                    send(.finishedBrowse(source))
+                }
+            }
         }
     }
 
