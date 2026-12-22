@@ -286,7 +286,7 @@ extension AIToolAuthorizationTests {
             }
         }
         XCTAssertEqual(links.count, 17)
-        func measure(width: CGFloat, marks: [[String: Any]], list: Bool = false) throws -> CGFloat {
+        func measure(width: CGFloat, marks: [[String: Any]]) throws -> CGFloat {
             let node = try AIWidgetNode([
                 "tag": "Drawing", "props": ["id": "d", "label": "示意图", "size": [360.0, 512.0]], "children": marks,
             ])
@@ -296,7 +296,6 @@ extension AIToolAuthorizationTests {
             controller.loadViewIfNeeded()
             controller.tableView.frame = CGRect(x: 0, y: 0, width: width, height: 680)
             let session = presentation.session(for: "answer")
-            if list { session.expanded["list:d"] = "open" }
             let row = AIMessageViewportRow(id: "answer", turnID: "t", version: 1, kind: .result, nativeText: nil)
             controller.update(
                 rows: [row],
@@ -311,8 +310,54 @@ extension AIToolAuthorizationTests {
         // Keep the label visibility button in both headers. Extra collapsed links must not add list rows.
         XCTAssertEqual(try measure(width: 390, marks: points + links.prefix(1)), initial, accuracy: 2)
         XCTAssertEqual(try measure(width: 430, marks: all) - initial, 40.0 * 512.0 / 360.0, accuracy: 2)
-        XCTAssertGreaterThan(try measure(width: 390, marks: all, list: true), initial + 1000)
+        // The item picker is now a sheet. A genuinely narrow message still renders all rows in place.
+        XCTAssertGreaterThan(try measure(width: 240, marks: all), initial + 600)
         let crossing = mark("Link", ["key": "blocked", "from": "p0", "to": "p2", "text": "同行"])
         XCTAssertGreaterThan(try measure(width: 390, marks: all + [crossing]), initial + 600)
+    }
+}
+
+extension AIToolAuthorizationTests {
+    @MainActor func testDrawingCapsulesKeepSelectionLocalAndRemainTappableOnNarrowPhones() throws {
+        let centers: [[Double]] = [
+            [180, 196], [44, 34], [180, 34], [316, 34], [44, 146], [316, 146], [44, 270], [316, 270], [44, 382], [224, 351], [165, 440],
+            [316, 444],
+        ]
+        let links: [(Int, Int, Double, Double)] = [
+            (0, 1, 104, 107), (0, 2, 180, 103), (0, 3, 256, 107), (0, 4, 112, 171), (0, 5, 248, 171), (0, 6, 112, 233),
+            (0, 8, 105, 298), (0, 9, 215, 264), (0, 10, 163, 299), (1, 2, 111, 34), (3, 5, 316, 90),
+            (4, 6, 44, 208), (5, 7, 316, 208), (6, 8, 44, 326), (7, 11, 319, 351), (8, 10, 108, 414), (9, 11, 272, 397),
+        ]
+        var marks = [[String: Any]]()
+        for (i, c) in centers.enumerated() {
+            let text = i == 9 ? "四字名称" : [1, 3, 5, 10].contains(i) ? "名称" : "三字名"
+            marks.append(mark("Point", ["key": "p\(i)", "text": text, "at": c]))
+        }
+        for (i, link) in links.enumerated() {
+            var props: [String: Any] = [
+                "key": "e\(i)", "from": "p\(link.0)", "to": "p\(link.1)", "at": [link.2, link.3], "text": i == 14 ? "四字关系" : "关系",
+            ]
+            if i == 7 { props["via"] = [229.0, 254] }
+            if i == 8 { props["via"] = [153.0, 302] }
+            marks.append(mark("Link", props))
+        }
+        let drawing = try AIDrawing(AIWidgetNode(["tag": "Drawing", "props": ["size": [360.0, 480]], "children": marks]))
+        XCTAssertEqual(drawing.related(to: "p0"), Set((0..<9).map { "e\($0)" }))
+        XCTAssertTrue(drawing.related(to: "e4").isEmpty)
+        for width: CGFloat in [288, 296, 358, 370] {
+            for selection in ["p0", "e4"] {
+                let layout = AIDrawingLayout(drawing, width: width, font: 13, labels: true, selected: selection)
+                XCTAssertTrue(layout.fits, "width \(width)")
+                XCTAssertEqual(layout.captions.count, links.count, "width \(width) labels \(layout.captions.map(\.key))")
+                for item in drawing.items {
+                    XCTAssertEqual(layout.targets(at: layout.center(of: item.id)), [item.id])
+                }
+                for dot in layout.dots {
+                    XCTAssertGreaterThanOrEqual(dot.hit.height, 44)
+                    XCTAssertGreaterThanOrEqual(dot.hit.width, 44)
+                    XCTAssertFalse(layout.captions.contains { $0.frame.intersects(dot.frame) })
+                }
+            }
+        }
     }
 }

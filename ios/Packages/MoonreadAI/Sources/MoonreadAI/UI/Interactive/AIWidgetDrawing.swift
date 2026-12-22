@@ -8,161 +8,217 @@ struct AIWidgetDrawing: View {
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.interactiveLinks) private var links
     @ScaledMetric(relativeTo: .footnote) private var labelSize: CGFloat = 13
     @Environment(\.aiMessageColumn) private var column
     @State private var nestedWidth: CGFloat?
-    @State private var choices: [String] = []
+    @State private var enlarged = false
+    @State private var pending: (action: AIConversationHostAction, revision: UInt64)?
+    @State private var failed = false
 
     private var accent: Color { Color(uiColor: theme.accent) }
-    private var ink: Color { Color(uiColor: theme.ink) }
-    private var muted: Color { Color(uiColor: theme.secondary) }
     private var showLabels: Bool { session.expanded["labels:" + node.key] == nil }
-    private var list: Binding<Bool> {
-        .init(get: { session.expanded["list:" + node.key] != nil }, set: { session.expanded["list:" + node.key] = $0 ? "open" : nil })
-    }
+    private var selection: String { session.expanded["pick:" + node.key] ?? node.string("initial") }
 
     var body: some View {
         let data = AIDrawing(node)
-        let chosen = session.expanded["pick:" + node.key] ?? node.string("initial")
-        let active = data.items.first { $0.id == chosen } ?? data.items.first
+        let active = data.items.first { $0.id == selection } ?? data.items.first
         let selected = active?.id ?? ""
         let width = nestedWidth ?? column?.width ?? 0
         let layout = AIDrawingLayout(data, width: max(width, 1), font: labelSize, labels: showLabels, selected: selected)
         let useList = voiceOver || typeSize > .xLarge || !layout.fits || width < 220
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(node.label).font(.headline)
-                Spacer(minLength: 4)
-                if !useList && data.marks.contains(where: { ($0.tag == "Link" || $0.tag == "Label") && !$0.pick.isEmpty }) {
-                    Button(showLabels ? "隐藏标注" : "显示标注") {
-                        session.expanded["labels:" + node.key] = showLabels ? "hidden" : nil
-                    }.font(.footnote).frame(minHeight: LayoutTokens.hit)
-                }
-            }
-            if !useList {
-                surface(layout, selected: selected, related: data.related(to: selected))
-                    .confirmationDialog(
-                        "选择要查看的项目", isPresented: Binding(get: { !choices.isEmpty }, set: { if !$0 { choices = [] } }),
-                        titleVisibility: .visible
-                    ) {
-                        ForEach(data.items.filter { choices.contains($0.id) }) { item in
-                            Button(item.title) { select(item.id) }
-                        }
-                    }
-            }
-            if let active {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(active.title).font(.headline).foregroundStyle(accent)
-                    let detail = active.mark.string("detail")
-                    if !detail.isEmpty { Text(detail).fixedSize(horizontal: false, vertical: true) }
-                    let key = active.mark.string("ref")
-                    if !key.isEmpty { AIWidgetSource(ref: key, excerpts: excerpts, session: session) }
-                }.frame(maxWidth: .infinity, alignment: .leading)
-            }
+        VStack(alignment: .leading, spacing: 8) {
             if useList {
-                rows(data, selected: selected)
+                Text(node.label).font(.headline)
             } else {
-                DisclosureGroup(isExpanded: list) {
-                    rows(data, selected: selected)
-                } label: {
-                    Text("全部项目（\(data.items.count)）").font(.callout)
-                }
+                AIDrawingHeader(title: node.label, tools: tools(data, selected: selected)) { enlarged = true }
+                AIDrawingSurface(layout: layout, data: data, selected: selected, select: select)
+                    .onAppear { session.graphAppeared() }
             }
+            if let active { details(active) }
+            if useList { AIDrawingRows(items: data.items, selected: selected, select: select) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) {
             $0.size.width
         } action: { actual in
-            // A nested card or grid can be narrower than its message. Only a live
-            // view knows this width; never feed the detached sizer's bounds back.
+            // Only a live view knows the width of a nested card or grid.
             guard column?.measuring != true, actual > 0 else { return }
             let local = actual == column?.width ? nil : actual
             if nestedWidth != local { nestedWidth = local }
         }
+        .fullScreenCover(
+            isPresented: $enlarged,
+            onDismiss: {
+                if let pending {
+                    self.pending = nil
+                    failed = links?.host.readingInputRevision() != pending.revision || links?.host.onAction(pending.action) != true
+                }
+            }
+        ) {
+            NavigationStack {
+                GeometryReader { proxy in
+                    let available = max(1, proxy.size.width - 2 * LayoutTokens.content)
+                    let large = AIDrawingLayout(data, width: available, font: labelSize, labels: showLabels, selected: selected)
+                    VStack(spacing: 0) {
+                        if large.fits && !voiceOver && typeSize <= .xLarge && available >= 220 {
+                            AIDrawingZoom(layout: large, data: data, selected: selected, select: select)
+                        } else {
+                            ScrollView { AIDrawingRows(items: data.items, selected: selected, select: select).padding() }
+                        }
+                        if let active {
+                            Divider()
+                            ScrollView { details(active, inViewer: true).padding() }
+                                .scrollBounceBehavior(.basedOnSize)
+                                .frame(maxHeight: min(180, proxy.size.height / 3))
+                        }
+                    }
+                }
+                .themedPage()
+                .navigationTitle(node.label).navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        SystemToolbarButton("关闭", role: .close) { enlarged = false }
+                            .accessibilityIdentifier("aiDrawingClose")
+                    }
+                    ToolbarItem(placement: .primaryAction) { tools(data, selected: selected) }
+                }
+            }
+            .environment(\.interactiveLinks, links)
+            .themeScope(theme)
+        }
     }
-    private func rows(_ drawing: AIDrawing, selected: String) -> some View {
-        ForEach(drawing.items) { item in
+
+    private func tools(_ data: AIDrawing, selected: String) -> AIDrawingTools {
+        AIDrawingTools(
+            data: data, selected: selected, showsLabels: showLabels,
+            toggle: { session.expanded["labels:" + node.key] = showLabels ? "hidden" : nil }, select: select)
+    }
+
+    private func details(_ active: AIDrawing.Item, inViewer: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(active.title).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                let ref = active.mark.string("ref")
+                if !ref.isEmpty {
+                    AIWidgetSource(ref: ref, excerpts: excerpts, session: session, compact: true, forward: inViewer ? leaveViewer : nil)
+                }
+            }.frame(minHeight: LayoutTokens.hit)
+            let detail = active.mark.string("detail")
+            if !detail.isEmpty { Text(detail).font(.subheadline).fixedSize(horizontal: false, vertical: true) }
+            if failed { Text("来源已失效").font(.footnote).foregroundStyle(.secondary) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, 12)
+        .overlay(alignment: .leading) { Capsule().fill(accent).frame(width: 3).padding(.vertical, 4) }
+    }
+
+    private func leaveViewer(_ action: AIConversationHostAction) -> Bool {
+        // The host must be visible again before it can open a reading destination.
+        guard let links else { return false }
+        pending = (action, links.host.readingInputRevision())
+        enlarged = false
+        return true
+    }
+
+    private func select(_ key: String) {
+        failed = false
+        session.expanded["pick:" + node.key] = key
+        session.press(node.key, key)
+    }
+}
+
+private struct AIDrawingHeader: View {
+    let title: String
+    let tools: AIDrawingTools
+    let enlarge: () -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text(title).font(.headline).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            tools
+            Button("放大查看", systemImage: "arrow.up.right.and.arrow.down.left", action: enlarge)
+                .accessibilityIdentifier("aiDrawingEnlarge")
+        }
+        .labelStyle(.iconOnly).buttonStyle(DrawingToolStyle()).tint(Color(uiColor: theme.secondary))
+    }
+}
+
+struct DrawingToolStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit)
+            .contentShape(Rectangle()).opacity(configuration.isPressed ? 0.5 : 1)
+    }
+}
+
+private struct AIDrawingTools: View {
+    let data: AIDrawing
+    let selected: String
+    let showsLabels: Bool
+    let toggle: () -> Void
+    let select: (String) -> Void
+    @State private var showingList = false
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) { actions }.fixedSize()
+            Menu("更多", systemImage: "ellipsis") { actions }
+        }
+        .sheet(isPresented: $showingList) {
+            NavigationStack {
+                List {
+                    AIDrawingRows(items: data.items, selected: selected) { key in
+                        showingList = false
+                        select(key)
+                    }
+                }
+                .themedPage()
+                .navigationTitle("全部项目（\(data.items.count)）").navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        SystemToolbarButton("关闭", role: .close) { showingList = false }
+                    }
+                }
+            }
+            .presentationDetents([.medium, .large])
+            .themeScope(theme)
+        }
+    }
+
+    private var actions: some View {
+        Group {
+            if data.marks.contains(where: { ($0.tag == "Link" || $0.tag == "Label") && !$0.pick.isEmpty && !$0.string("text").isEmpty }) {
+                Button(showsLabels ? "隐藏标注" : "显示标注", systemImage: showsLabels ? "tag" : "tag.slash", action: toggle)
+                    .accessibilityIdentifier("aiDrawingLabels")
+            }
+            Button("全部项目（\(data.items.count)）", systemImage: "list.bullet") { showingList = true }
+                .accessibilityIdentifier("aiDrawingList")
+        }
+    }
+}
+
+private struct AIDrawingRows: View {
+    let items: [AIDrawing.Item]
+    let selected: String
+    let select: (String) -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        ForEach(items) { item in
             Button {
                 select(item.id)
             } label: {
                 HStack {
-                    Image(systemName: item.id == selected ? "checkmark.circle.fill" : "circle").foregroundStyle(accent)
+                    Image(systemName: item.id == selected ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(Color(uiColor: theme.accent)).accessibilityHidden(true)
                     Text(item.title).multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                 }.frame(minHeight: LayoutTokens.hit).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityAddTraits(item.id == selected ? .isSelected : [])
         }
-    }
-    private func select(_ key: String) {
-        if node.attributes["initial"] == nil { session.expanded["pick:" + node.key] = key }
-        session.press(node.key, key)
-    }
-
-    private func color(_ name: String) -> Color {
-        switch name {
-        case "accent": accent
-        case "soft": accent.opacity(0.15)
-        case "muted": muted
-        case "paper": Color(uiColor: theme.surface)
-        case "ink": ink
-        case "none": .clear
-        default: muted.opacity(0.55)
-        }
-    }
-    private func surface(_ layout: AIDrawingLayout, selected: String, related: Set<String>) -> some View {
-        Canvas { context, _ in
-            for stroke in layout.strokes {
-                let main = stroke.key == selected && !selected.isEmpty
-                let active = related.contains(stroke.key)
-                let tone = main ? accent : active ? ink : color(stroke.mark.string("tone"))
-                let fill = stroke.mark.string("fill")
-                if !fill.isEmpty { context.fill(stroke.path, with: .color(color(fill))) }
-                let style = StrokeStyle(
-                    lineWidth: main ? 3.5 : active ? 2.25 : 1.5, lineCap: .round, lineJoin: .round,
-                    dash: stroke.mark.number("dash") == 1 ? [5, 5] : [])
-                context.stroke(stroke.path, with: .color(tone), style: style)
-                if let arrow = stroke.arrow { context.stroke(arrow, with: .color(tone), lineWidth: 2) }
-            }
-            for word in layout.captions {
-                let main = word.key == selected && !selected.isEmpty
-                let active = related.contains(word.key)
-                let color = main ? accent : active ? ink : word.tone.isEmpty ? muted : color(word.tone)
-                let frame = word.frame
-                let path = Path(roundedRect: frame, cornerRadius: 8)
-                context.fill(path, with: .color(Color(uiColor: theme.surface)))
-                if main {
-                    context.fill(path, with: .color(accent.opacity(0.14)))
-                    context.stroke(path, with: .color(accent), lineWidth: 1)
-                }
-                let text = Text(verbatim: word.text).font(.system(size: layout.font, weight: main || active ? .semibold : .medium))
-                    .foregroundStyle(color)
-                context.draw(text, at: CGPoint(x: frame.midX, y: frame.midY))
-            }
-            for dot in layout.dots {
-                let main = dot.key == selected
-                let active = related.contains(dot.key)
-                let rect = dot.frame
-                let shape = Path(roundedRect: rect, cornerRadius: rect.height / 2)
-                if active || main {
-                    context.fill(
-                        Path(roundedRect: rect.insetBy(dx: -4, dy: -4), cornerRadius: rect.height / 2 + 4),
-                        with: .color(accent.opacity(0.2)))
-                }
-                context.fill(shape, with: .color(main ? accent : Color(uiColor: theme.surface)))
-                context.stroke(shape, with: .color(main || active ? accent : muted), lineWidth: active ? 2 : 1.25)
-                let text = Text(verbatim: dot.text).font(.system(size: layout.font + 3, weight: .semibold))
-                    .foregroundStyle(main ? Color(uiColor: theme.onAccent) : active ? accent : ink)
-                context.draw(text, at: CGPoint(x: rect.midX, y: rect.midY))
-            }
-        }.frame(height: layout.size.height)
-            .background(Color(uiColor: theme.surface), in: RoundedRectangle(cornerRadius: 16))
-            .contentShape(Rectangle())
-            .accessibilityElement(children: .ignore).accessibilityLabel(node.label)
-            .accessibilityIdentifier("aiDrawingSurface")
-            .onAppear { session.graphAppeared() }
-            .onTapGesture { point in
-                let keys = layout.targets(at: point)
-                if keys.count > 1 { choices = keys } else if let key = keys.first { select(key) }
-            }
     }
 }

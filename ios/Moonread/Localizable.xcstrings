@@ -1,6 +1,11 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
+    "查证": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Check Source"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"查证"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"查證"}}}},
+    "放大查看": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Expand Diagram"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"放大查看"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"放大檢視"}}}},
+    "缩小": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Zoom Out"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"缩小"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"縮小"}}}},
+    "复位": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Reset Zoom"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"复位"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"重置"}}}},
+    "放大": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Zoom In"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"放大"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"放大"}}}},
     "选择要查看的项目": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Choose an Item"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"选择要查看的项目"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"選擇要檢視的項目"}}}},
     "隐藏标注": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Hide Labels"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"隐藏标注"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"隱藏標註"}}}},
     "显示标注": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Show Labels"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"显示标注"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"顯示標註"}}}},

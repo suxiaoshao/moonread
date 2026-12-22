@@ -40,8 +40,10 @@ struct AIWidgetSource: View {
     let excerpts: [String: AIInteractiveBlock.Excerpt]
     let session: AIInteractiveSession
     var kind = "Source"
+    var compact = false
+    var forward: (@MainActor (AIConversationHostAction) -> Bool)?
     var body: some View {
-        AIWidgetDestination(ref: ref, item: excerpts[ref], session: session, kind: kind).id(ref)
+        AIWidgetDestination(ref: ref, item: excerpts[ref], session: session, kind: kind, compact: compact, forward: forward).id(ref)
     }
 }
 private struct AIWidgetDestination: View {
@@ -49,11 +51,15 @@ private struct AIWidgetDestination: View {
     let item: AIInteractiveBlock.Excerpt?
     let session: AIInteractiveSession
     let kind: String
+    let compact: Bool
+    let forward: (@MainActor (AIConversationHostAction) -> Bool)?
+    @Environment(\.theme) private var theme
+    @State private var checking = false
+    @State private var deferred: Action?
     @Environment(\.interactiveLinks) private var links
     @State private var failed = false
-    @State private var title: String?
     @State private var action: Action?
-    private enum Action: Hashable { case book, locate }
+    enum Action: Hashable { case book, locate }
 
     var body: some View {
         let revision = links?.host.readingInputRevision() ?? 0
@@ -61,42 +67,127 @@ private struct AIWidgetDestination: View {
         let match = matches(target)
         VStack(alignment: .leading, spacing: 6) {
             if let item, match {
-                if case .passage = target {
-                    Text(item.text).font(.callout).foregroundStyle(.secondary).lineLimit(3)
-                }
-                FlowLayout {
-                    if case .passage = target {
-                        Button("查看原文", systemImage: "text.book.closed") { session.excerpt = item }
-                    }
-                    if let title, links != nil {
-                        Button {
-                            action = .book
-                        } label: {
-                            Label(title, systemImage: "book")
-                        }
-                        .disabled(action != nil)
-                        .accessibilityIdentifier("aiVerifiedBook")
-                        if case .chapter(_, _, let chapter) = target {
-                            Button {
-                                action = .locate
-                            } label: {
-                                Label(chapter, systemImage: "list.bullet")
+                if compact, case .passage = target {
+                    Button("查证", systemImage: "book") { checking = true }
+                        .font(.subheadline.weight(.medium)).fixedSize()
+                        .frame(minHeight: LayoutTokens.hit)
+                        .accessibilityIdentifier("aiDrawingSource")
+                        .sheet(
+                            isPresented: $checking,
+                            onDismiss: {
+                                action = deferred
+                                deferred = nil
                             }
-                            .disabled(action != nil || failed)
-                            .accessibilityIdentifier("aiVerifiedChapter")
-                        } else if case .passage = target {
-                            Button("定位到原文", systemImage: "scope") { action = .locate }
-                                .disabled(action != nil || failed)
+                        ) {
+                            AISourceExcerptSheet(id: item.id, title: String(localized: "原文片段")) { item.text }
+                                .safeAreaInset(edge: .bottom) { destinations(item).padding(.horizontal) }
+                                .themeScope(theme)
                         }
+                } else {
+                    if case .passage = target {
+                        Text(item.text).font(.callout).foregroundStyle(.secondary).lineLimit(3)
                     }
-                }.buttonStyle(.bordered)
+                    destinations(item)
+                }
                 if failed { Text("来源已失效").font(.footnote).foregroundStyle(.secondary) }
             } else {
                 Text("本次回答中没有对应的原文片段。").font(.footnote).foregroundStyle(.secondary)
             }
         }
-        .task(id: revision) {
-            guard let links, match, let target else { return }
+        .onDisappear { action = nil }
+        .task(id: action) { [action] in
+            guard let action, let links, match, let target, let item else { return }
+            defer { if !Task.isCancelled { self.action = nil } }
+            do {
+                let host = links.host
+                let perform = forward ?? host.onAction
+                switch action {
+                case .locate:
+                    let location = try await target.resolve(host.readingAccess, excerpt: item.text)
+                    try Task.checkCancellation()
+                    guard revision == host.readingInputRevision(),
+                        perform(.locate(location, remember: links.returnToRow))
+                    else { throw AIToolError("stale_reference") }
+                case .book:
+                    let entry = try await target.entry(host.readingAccess)
+                    try Task.checkCancellation()
+                    guard revision == host.readingInputRevision(),
+                        perform(.openBook(reference: target.bookRef, title: entry.title, entry: entry))
+                    else { throw AIToolError("stale_reference") }
+                }
+            } catch is CancellationError {} catch { if !Task.isCancelled { failed = true } }
+        }
+    }
+
+    private func request(_ next: Action) {
+        if checking {
+            deferred = next
+            checking = false
+        } else {
+            action = next
+        }
+    }
+
+    private func destinations(_ item: AIInteractiveBlock.Excerpt) -> some View {
+        AIReferenceActions(
+            item: item, links: links, showExcerpt: !compact, busy: action != nil, failed: $failed,
+            preview: { session.excerpt = item }, request: request)
+    }
+
+    private func matches(_ target: AIInteractiveReference?) -> Bool {
+        switch (kind, target) {
+        case ("Source", .passage), ("Chapter", .chapter), ("Book", .book): true
+        default: false
+        }
+    }
+}
+
+// Resolve the source in the layer that shows the actions. A full-screen viewer
+// can suspend the presenting row before its asynchronous lookup finishes.
+private struct AIReferenceActions: View {
+    let item: AIInteractiveBlock.Excerpt
+    let links: AIInteractiveLinks?
+    let showExcerpt: Bool
+    let busy: Bool
+    @Binding var failed: Bool
+    let preview: () -> Void
+    let request: (AIWidgetDestination.Action) -> Void
+    @State private var title: String?
+
+    var body: some View {
+        let target = item.target
+        return FlowLayout {
+            if showExcerpt, case .passage = target {
+                Button("查看原文", systemImage: "text.book.closed") { preview() }
+            }
+            if let title, links != nil {
+                Button {
+                    request(.book)
+                } label: {
+                    Label(title, systemImage: "book")
+                }
+                .disabled(busy)
+                .accessibilityIdentifier("aiVerifiedBook")
+                if case .chapter(_, _, let chapter) = target {
+                    Button {
+                        request(.locate)
+                    } label: {
+                        Label(chapter, systemImage: "list.bullet")
+                    }
+                    .disabled(busy || failed)
+                    .accessibilityIdentifier("aiVerifiedChapter")
+                } else if case .passage = target {
+                    Button("定位到原文", systemImage: "scope") { request(.locate) }
+                        .disabled(busy || failed)
+                }
+            }
+            if links != nil && title == nil {
+                if failed && !showExcerpt { Text("来源已失效").font(.footnote).foregroundStyle(.secondary) } else if !failed { ProgressView() }
+            }
+        }
+        .buttonStyle(.bordered)
+        .task(id: links?.host.readingInputRevision()) {
+            guard let links, let target else { return }
             failed = false
             do {
                 let entry = try await target.entry(links.host.readingAccess)
@@ -108,35 +199,6 @@ private struct AIWidgetDestination: View {
                     title = nil
                 }
             }
-        }
-        .onDisappear { action = nil }
-        .task(id: action) { [action] in
-            guard let action, let links, match, let target, let item else { return }
-            defer { if !Task.isCancelled { self.action = nil } }
-            do {
-                let host = links.host
-                switch action {
-                case .locate:
-                    let location = try await target.resolve(host.readingAccess, excerpt: item.text)
-                    try Task.checkCancellation()
-                    guard revision == host.readingInputRevision(),
-                        host.onAction(.locate(location, remember: links.returnToRow))
-                    else { throw AIToolError("stale_reference") }
-                case .book:
-                    let entry = try await target.entry(host.readingAccess)
-                    try Task.checkCancellation()
-                    guard revision == host.readingInputRevision(),
-                        host.onAction(.openBook(reference: target.bookRef, title: entry.title, entry: entry))
-                    else { throw AIToolError("stale_reference") }
-                }
-            } catch is CancellationError {} catch { if !Task.isCancelled { failed = true } }
-        }
-    }
-
-    private func matches(_ target: AIInteractiveReference?) -> Bool {
-        switch (kind, target) {
-        case ("Source", .passage), ("Chapter", .chapter), ("Book", .book): true
-        default: false
         }
     }
 }

@@ -41,15 +41,13 @@ struct AIDrawing {
     }
 
     func related(to key: String) -> Set<String> {
-        var related = Set<String>()
-        for mark in marks where mark.tag == "Link" {
-            let endpoints = [mark.string("from"), mark.string("to")]
-            if mark.pick == key || endpoints.contains(key) {
-                related.formUnion(endpoints)
-                related.insert(mark.pick)
-            }
-        }
-        return related
+        Set(
+            marks.compactMap { mark in
+                guard mark.tag == "Link", !key.isEmpty,
+                    mark.string("from") == key || mark.string("to") == key
+                else { return nil }
+                return mark.pick
+            })
     }
 }
 
@@ -79,7 +77,9 @@ extension AIWidgetNode {
         let target: Path
     }
     let size: CGSize
-    let font: CGFloat
+    let pointFont: CGFloat
+    let captionFont: CGFloat
+    let sparse: Bool
     private(set) var dots: [Dot] = []
     private(set) var captions: [Caption] = []
     private(set) var strokes: [Stroke] = []
@@ -88,16 +88,23 @@ extension AIWidgetNode {
     init(_ drawing: AIDrawing, width: CGFloat, font: CGFloat, labels: Bool, selected: String) {
         let scale = max(1, width) / drawing.width
         self.size = CGSize(width: width, height: scale * drawing.height)
-        self.font = font
+        let sparse = drawing.marks.lazy.filter { $0.tag == "Point" }.prefix(4).count <= 3
+        self.sparse = sparse
+        let pointFont = font + (sparse ? 1.5 : 1)
+        let captionFont = sparse ? pointFont : font - 0.5
+        self.pointFont = pointFont
+        self.captionFont = captionFont
         let bounds = CGRect(origin: .zero, size: size)
         func point(_ values: [Double]) -> CGPoint {
             .init(x: values[0] * scale, y: values[1] * scale)
         }
         func box(_ at: CGPoint, _ text: String, _ isPoint: Bool, radius: CGFloat = 0) -> CGRect {
-            let f = UIFont.systemFont(ofSize: isPoint ? font + 3 : font, weight: .semibold)
+            let f = UIFont.systemFont(ofSize: isPoint ? pointFont : captionFont, weight: .semibold)
             let measured = (text as NSString).size(withAttributes: [.font: f])
-            let h = max(2 * radius, text.isEmpty ? 0 : ceil(measured.height) + (isPoint ? 10 : 5))
-            let w = max(isPoint ? h : 0, text.isEmpty ? 0 : ceil(measured.width) + (isPoint ? 14 : 8))
+            let height: CGFloat = sparse ? 32 : (isPoint ? 30 : 24)
+            let padding: CGFloat = sparse ? 20 : (isPoint ? 15 : 12)
+            let h = max(2 * radius, text.isEmpty ? 0 : max(height, ceil(measured.height) + 8))
+            let w = max(isPoint ? h : 0, text.isEmpty ? 0 : ceil(measured.width) + padding)
             return .init(x: at.x - w / 2, y: at.y - h / 2, width: w, height: h)
         }
         var positions: [String: CGPoint] = [:]
@@ -108,7 +115,7 @@ extension AIWidgetNode {
             }
             let c = point(coords)
             let text = m.string("text")
-            let r = m.attributes["radius"] == nil ? 21 : CGFloat(m.number("radius"))
+            let r = m.attributes["radius"] == nil ? (text.isEmpty ? 21 : 0) : CGFloat(m.number("radius"))
             var frame = box(c, text, true, radius: r)
             // Allow a name at the edge to move inward by at most one glyph.
             // Route links to its actual center. Never move data points on an axis.
@@ -125,7 +132,7 @@ extension AIWidgetNode {
             dots.append(dot)
         }
 
-        var labelsToPlace: [Caption] = []
+        var labelsToPlace: [(Caption, Path?)] = []
         for m in drawing.marks where m.tag != "Point" {
             var caption = (m.attributes["at"] as? [Double]).map(point)
             var path = Path()
@@ -210,20 +217,53 @@ extension AIWidgetNode {
                 frame.origin.x = min(max(0, frame.minX), bounds.width - frame.width)
                 frame.origin.y = min(max(0, frame.minY), bounds.height - frame.height)
                 let item = Caption(key: m.pick, text: text, frame: frame, tone: m.string("tone"))
-                if m.pick == selected { labelsToPlace.insert(item, at: 0) } else { labelsToPlace.append(item) }
+                let candidate = (item, m.tag == "Link" ? path : nil)
+                if m.pick == selected { labelsToPlace.insert(candidate, at: 0) } else { labelsToPlace.append(candidate) }
             }
         }
-        for item in labelsToPlace {
-            guard !dots.contains(where: { $0.frame.intersects(item.frame) }),
-                !captions.contains(where: { $0.frame.insetBy(dx: -2, dy: -2).intersects(item.frame) })
-            else { continue }
-            captions.append(item)
+        // Keep the supplied position when possible. Only move a link's label along
+        // its own curve. Point coordinates and free-standing text never reflow.
+        for (item, link) in labelsToPlace {
+            func available(_ frame: CGRect) -> Bool {
+                let padded = frame.insetBy(dx: -1, dy: -1)
+                return bounds.contains(frame) && !dots.contains { padded.intersects($0.frame) }
+                    && !captions.contains { padded.intersects($0.frame) }
+            }
+            if available(item.frame) {
+                captions.append(item)
+            } else if let link {
+                for position in [0.5, 0.47, 0.53, 0.43, 0.57, 0.37, 0.63, 0.31, 0.69, 0.27, 0.73] {
+                    guard let c = link.trimmedPath(from: 0, to: position).currentPoint else { continue }
+                    let frame = item.frame.offsetBy(dx: c.x - item.frame.midX, dy: c.y - item.frame.midY)
+                    guard available(frame) else { continue }
+                    captions.append(.init(key: item.key, text: item.text, frame: frame, tone: item.tone))
+                    break
+                }
+            }
         }
     }
 
+    func capsule(for key: String) -> CGRect? {
+        guard !key.isEmpty else { return nil }
+        return dots.first(where: { $0.key == key })?.frame ?? captions.first(where: { $0.key == key })?.frame
+    }
+
+    func center(of key: String) -> CGPoint {
+        if let frame = capsule(for: key) {
+            return CGPoint(x: frame.midX, y: frame.midY)
+        }
+        return strokes.first { $0.key == key }?.path.trimmedPath(from: 0, to: 0.5).currentPoint
+            ?? CGPoint(x: size.width / 2, y: size.height / 2)
+    }
+
     func targets(at p: CGPoint) -> [String] {
+        // A neighbouring point's enlarged target must not steal a visible caption.
+        if let dot = dots.first(where: { Capsule().path(in: $0.frame).contains(p) }) { return [dot.key] }
+        if let word = captions.first(where: { !$0.key.isEmpty && Capsule().path(in: $0.frame).contains(p) }) { return [word.key] }
         if let dot = dots.first(where: { $0.hit.contains(p) }) { return [dot.key] }
-        let words = captions.filter { !$0.key.isEmpty && $0.frame.insetBy(dx: -3, dy: -5).contains(p) }.map(\.key)
+        let words = captions.filter {
+            !$0.key.isEmpty && $0.frame.insetBy(dx: min(-2, ($0.frame.width - 44) / 2), dy: min(-3, ($0.frame.height - 44) / 2)).contains(p)
+        }.map(\.key)
         let hits = words.isEmpty ? strokes.filter { !$0.key.isEmpty && $0.target.contains(p) }.map(\.key) : words
         var seen = Set<String>()
         return hits.filter { seen.insert($0).inserted }

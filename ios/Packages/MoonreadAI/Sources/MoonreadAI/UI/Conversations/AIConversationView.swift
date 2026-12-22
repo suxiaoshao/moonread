@@ -75,8 +75,7 @@ public struct AIConversationView: View {
         let indexed = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
         let canPage = visible && positionedFor == opening && conversation.loadingHistoryEdge == nil && notice == nil
         AIChatLayout(
-            isEmpty: rows.isEmpty, atBottom: atBottom, queue: conversation.head.queue,
-            showLatest: { await returnToLatest(conversation.id) },
+            isEmpty: rows.isEmpty, queue: conversation.head.queue,
             cancelQueued: { ai.cancelQueued(conversation.id, inputID: $0) }
         ) { bottomInset in
             var list = AIMessageList(
@@ -137,6 +136,7 @@ public struct AIConversationView: View {
             AIComposer(
                 conversation: conversation, placement: placement, modelTarget: .conversation(conversation.id),
                 pickingKind: $pickingKind, attachmentPreview: $attachmentPreview, inputFocused: $inputFocused,
+                showLatest: atBottom ? nil : { await returnToLatest(conversation.id) },
                 onSend: {
                     inputFocused = false
                     Task { await returnToLatest(conversation.id) }
