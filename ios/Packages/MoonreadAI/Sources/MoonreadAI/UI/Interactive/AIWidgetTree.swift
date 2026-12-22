@@ -4,6 +4,7 @@ import SwiftUI
 struct AIWidgetTree: View {
     @Environment(\.theme) private var theme
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.interactiveLinks) private var links
     let node: AIWidgetNode
     let local: AIInteractiveSession
     let excerpts: [String: AIInteractiveBlock.Excerpt]
@@ -15,11 +16,44 @@ struct AIWidgetTree: View {
             AIWidgetTree(node: child, local: local, excerpts: excerpts)
         }
     }
-    var body: some View {
+    #if DEBUG
+        @Environment(\.isEnabled) private var enabled
+        @Environment(\.aiMessageColumn) private var column
+
+        // A measured root may contain only prose. Wait for a real, enabled control with a target.
+        private var actionable: Bool {
+            guard enabled, column?.measuring != true, !node.key.isEmpty else { return false }
+            switch node.tag {
+            case "Drawing": return !AIDrawing(node).items.isEmpty
+            case "Table", "Chart", "Timeline": return !AIWidgetData(node).rows.isEmpty
+            case "Action", "Entry", "Graph", "Flashcard", "Card", "Choice", "Slider", "Toggle", "Reveal": return true
+            default: return false
+            }
+        }
+    #endif
+
+    @ViewBuilder var body: some View {
+        #if DEBUG
+            content.onChange(of: actionable, initial: true) { _, ready in
+                if ready { local.controlAppeared() }
+            }
+        #else
+            content
+        #endif
+    }
+
+    @ViewBuilder private var content: some View {
         switch node.tag {
         case "Action":
             Button(node.label) { local.press(node.key, "") }.controlSize(.large).buttonStyle(.bordered).tint(Color(uiColor: theme.accent))
-        case "Source", "Book", "Chapter":
+        case "Book":
+            let ref = node.string("ref")
+            if let links, case .book(let verified) = excerpts[ref]?.target, verified == ref {
+                AIBookListCard(refs: [ref], host: links.host, perform: { _ = links.host.onAction($0) }).id(ref)
+            } else {
+                Text("来源已失效").font(.footnote).foregroundStyle(.secondary)
+            }
+        case "Source", "Chapter":
             AIWidgetSource(ref: node.string("ref"), excerpts: excerpts, session: local, kind: node.tag)
         case "Entry":
             let binding = Binding(

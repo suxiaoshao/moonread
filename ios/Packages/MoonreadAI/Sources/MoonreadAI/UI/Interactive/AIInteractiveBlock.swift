@@ -16,6 +16,7 @@ struct AIInteractiveBlock: Equatable {
     let interrupted: Bool
     let excerpts: [String: Excerpt]
     var destinations: [String: Excerpt] = [:]
+    var books: AIAnswerBooks? = nil
     var trace: AIResponseTrace? = nil
 
     static func split(_ turn: AIConversationTurn, active: Bool) -> (text: String, block: Self)? {
@@ -35,8 +36,8 @@ struct AIInteractiveBlock: Equatable {
         var excerpts: [String: Excerpt] = [:]
         var destinations: [String: Excerpt] = [:]
         var conflicts = Set<String>()
-        func addBook(_ ref: String?) {
-            guard let ref, (try? AIReadingReferences.parseBookReference(ref)) != nil else { return }
+        let books = AIAnswerBooks(turn)
+        for ref in books.identities.keys {
             destinations[ref] = Excerpt(id: ref, text: "", target: .book(ref))
         }
         for item in earlier {
@@ -53,19 +54,14 @@ struct AIInteractiveBlock: Equatable {
                     conflicts.insert(ref)
                 } else {
                     excerpts[ref] = value
-                    addBook(book)
                 }
             }
             switch (item.name, output["status"]?.string) {
             case ("read_text", "ok"): record(data, key: "text")
             case ("search_text", "ok"), ("search_text", "partial"):
                 for hit in data.object["hits"]?.array ?? [] { record(hit, key: "excerpt") }
-            case ("get_book_info", "ok"): addBook(bookRef)
-            case ("find_books", "ok"), ("list_shelf", "ok"), ("get_reading_statistics", "ok"):
-                for row in data.object["items"]?.array ?? [] { addBook(row.object["bookRef"]?.string) }
             case ("list_chapters", "ok"):
                 guard let bookRef, (try? AIReadingReferences.parseBookReference(bookRef)) != nil else { continue }
-                addBook(bookRef)
                 for row in data.object["items"]?.array ?? [] {
                     guard let id = row.object["chapterRef"]?.string, !conflicts.contains(id),
                         let start = row.object["range"]?.object["startUtf8"]?.int,
@@ -102,7 +98,7 @@ struct AIInteractiveBlock: Equatable {
             summary,
             Self(
                 source: invalid ? "" : String(source), complete: end != nil, live: active,
-                interrupted: invalid, excerpts: excerpts, destinations: destinations, trace: .init(turn: turn.id))
+                interrupted: invalid, excerpts: excerpts, destinations: destinations, books: books, trace: .init(turn: turn.id))
         )
     }
 }

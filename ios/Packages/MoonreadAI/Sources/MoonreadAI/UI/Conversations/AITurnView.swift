@@ -539,6 +539,8 @@ struct AIMessageRowView: View {
                 }.padding(LayoutTokens.content)
                     .background(Color(uiColor: theme.surface), in: .rect(cornerRadius: LayoutTokens.inputRadius))
             case .image(let image): AIGeneratedImageView(owner: conversationID, attachment: image)
+            case .books(let refs):
+                AIBookListCard(refs: refs, host: host, perform: onHostAction).id(refs)
             case .interactive(let block):
                 AIInteractiveAnswer(block: block, session: presentation.session(for: row.id))
                     .environment(\.interactiveLinks, AIInteractiveLinks(host: host, returnToRow: { presentation.remember(row.id) }))

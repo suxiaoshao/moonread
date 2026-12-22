@@ -6,7 +6,7 @@ struct AIWidgetNode: Identifiable {
     let id: String
     let tag: String
     let attributes: [String: Any]
-    let children: [AIWidgetNode]
+    private(set) var children: [AIWidgetNode]
     func string(_ name: String) -> String { attributes[name] as? String ?? "" }
     func number(_ name: String) -> Double { (attributes[name] as? NSNumber)?.doubleValue ?? 0 }
     var label: String { string("label") }
@@ -46,6 +46,19 @@ struct AIWidgetNode: Identifiable {
 
         if tag == "Metric" && abs(number("value")) > 1e10 { throw AIWidgetIssue.invalid }
     }
+    /// Filter the displayed tree, leaving the evaluator's original state and control keys intact.
+    func uniqueBooks(_ evidence: inout AIAnswerBooks) -> AIWidgetNode {
+        var copy = self
+        copy.children = children.compactMap { child in
+            if child.tag == "Book" {
+                if let refs = evidence.take([child.string("ref")]), refs.isEmpty { return nil }
+                return child
+            }
+            return child.uniqueBooks(&evidence)
+        }
+        return copy
+    }
+
     func control(_ id: String) -> AIWidgetNode? {
         if key == id { return self }
         for item in children { if let found = item.control(id) { return found } }

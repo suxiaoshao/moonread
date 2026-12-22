@@ -7,6 +7,16 @@ final class AIInteractiveSession {
     private(set) var element: AIWidgetNode?
     @ObservationIgnored private var trace: AIResponseTrace?
     @ObservationIgnored private var showedGraph = false
+    #if DEBUG
+        @ObservationIgnored private var ready = false
+        @ObservationIgnored private var interacted = false
+
+        func controlAppeared() {
+            guard !ready, error.isEmpty else { return }
+            ready = true
+            trace?.mark("firstActionable", count: accepted.utf8.count)
+        }
+    #endif
 
     func graphAppeared() {
         guard !showedGraph else { return }
@@ -127,6 +137,12 @@ final class AIInteractiveSession {
                 self.accepted = source
                 self.preview = partial
                 if case .interaction(let id, let input, _) = work {
+                    #if DEBUG
+                        if !self.interacted {
+                            self.interacted = true
+                            self.trace?.mark("firstInteraction", count: source.utf8.count)
+                        }
+                    #endif
                     self.editError = ""
                     if let str = input as? String, self.drafts[id] == str { self.drafts[id] = "" }
                 }

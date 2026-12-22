@@ -74,8 +74,29 @@ final class AIReadingToolsTests: AIReadingToolsFixture {
         XCTAssertTrue(details.opensDetail)
         XCTAssertEqual(details.bookResult?.rows.map(\.text), [search.entries[0].title])
         XCTAssertNotNil(details.requestedFilter?.root)
-        let shown = try await invoke(tools, "show_books", ["refs": .array(refs)])
-        XCTAssertEqual(shown.object["data"]?.object["items"]?.array?.compactMap { $0.object["ref"] }, refs)
+        XCTAssertFalse(tools.definitions().contains { $0.name == "show_books" })
+        var turn = AIConversationTurn(id: "verified")
+        turn.outcome = .completed
+        let requested = refs.compactMap(\.string)
+        let marker = "[[books:\(requested.joined(separator: " "))]]"
+        turn.process = [
+            .init(id: "find", kind: .tool, name: "find_books", output: everything, resultID: "found"),
+            .init(id: "list", kind: .tool, name: "list_shelf", output: contents, resultID: "shelf"),
+            .init(id: "reply", kind: .text, text: "清单\n\(marker)"),
+        ]
+        var evidence = AIAnswerBooks(turn)
+        for target in requested { XCTAssertNotNil(evidence.identities[target]) }
+        XCTAssertEqual(
+            evidence.take(requested), [requested[0], requested[2]], "File and content name one book, the unindexed file stays available")
+        XCTAssertEqual(evidence.take([requested[1]]), [])
+        let rows = AIMessageRow.project(turn, active: false, confirmations: [], expanded: false)
+        XCTAssertTrue(rows.contains { $0.content == .books([requested[0], requested[2]]) })
+        let current = try await reader.scopedReads.aiBookListEntries(requested, modelRead: true)
+        XCTAssertEqual(current.entries.count, 3)
+        XCTAssertNil(current.entries[requested[2]]?.readingIdentity?.formalSHA256)
+        XCTAssertEqual(AIAnswerBooks.marker(turn.answer)?.text, "清单")
+        XCTAssertNil(AIAnswerBooks.marker("~~~\n" + marker))
+        XCTAssertNil(AIAnswerBooks.marker("引用 " + marker))
         for rejected in [[refs[0], refs[0]], Array(repeating: refs[0], count: 6)] {
             let args = try JSONDecoder().decode(AIShowBookListInput.self, from: JSONEncoder().encode(["refs": JSONValue.array(rejected)]))
             XCTAssertThrowsError(try args.validate()) { XCTAssertEqual(($0 as? AIToolError)?.code, "invalid_argument") }
@@ -83,9 +104,14 @@ final class AIReadingToolsTests: AIReadingToolsFixture {
         let entries = try await reader.scopedReads.libraryEntries(.init(shelfID: shelfID))
         let folderID = try XCTUnwrap(entries.first(where: \.directory)?.id)
         let folderRef = JSONValue.string(AIReference.make("f", folderID))
-        let invalid = try await invoke(tools, "show_books", ["refs": .array([folderRef])])
-        XCTAssertEqual(invalid.object["error"]?.object["field"], .string("refs[0]"))
-        XCTAssertEqual(invalid.object["error"]?.object["code"], .string("invalid_argument"))
+        let shelves = try await invoke(tools, "list_shelf", ["parentRef": .string(AIReference.make("s", shelfID))])
+        turn.process[1].output = shelves
+        var dirs = AIAnswerBooks(turn)
+        XCTAssertNil(dirs.take([requested[1], try XCTUnwrap(folderRef.string)]))
+        let folderResult = try await reader.scopedReads.aiBookListEntries([try XCTUnwrap(folderRef.string)], modelRead: true)
+        XCTAssertTrue(folderResult.folders.contains(try XCTUnwrap(folderRef.string)))
+        turn.process.removeFirst(2)
+        XCTAssertTrue(AIMessageRow.project(turn, active: false, confirmations: [], expanded: false).contains { $0.content == .books([]) })
 
         try FileManager.default.removeItem(at: root.appendingPathComponent(search.entries[1].relativePath))
         try await reader.shelf.refreshLibraryShelf(shelfID)

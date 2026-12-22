@@ -8,17 +8,15 @@ import MoonreadSearchText
 
 public actor AIReadingTools {
     private let reader: AIReadingAccess
-    private let owner: String?
     private struct Cursor: Codable {
         var signature: String
         var offset: Int
     }
     private let lineLimit: Int
-    public init(reader: AIReadingAccess, lineLimit: Int = 2000, owner: String? = nil) {
+    public init(reader: AIReadingAccess, lineLimit: Int = 2000) {
         precondition((1...2000).contains(lineLimit))
         self.reader = reader
         self.lineLimit = lineLimit
-        self.owner = owner
     }
     public static func ref(_ type: String, _ key: String) -> String {
         AIReference.make(type, key)
@@ -181,34 +179,6 @@ public actor AIReadingTools {
         return .init(
             status: found.unknownCount == 0 ? "ok" : "partial",
             data: .init(totalMatches: found.count, unknownCount: found.unknownCount, items: rows), page: page)
-    }
-
-    func showBookList(_ input: AIShowBookListInput) async throws -> (AIToolResponse<AIShownBooksResult>, [AIBookListPresentation]) {
-        try input.validate()
-        let resolved = try await reader.aiBookListEntries(input.refs, true)
-        let entries = try input.refs.enumerated().map { index, ref in
-            let field = "refs[\(index)]"
-            if resolved.folders.contains(ref) { throw AIToolError("invalid_argument", field: field) }
-            guard let entry = resolved.entries[ref] else { throw AIToolError("not_found", field: field) }
-            return entry
-        }
-        var books: [AIBookListPresentation] = []
-        for (ref, entry) in zip(input.refs, entries) {
-            let author = entry.displayMetadata?.author
-            let book = AIShownBooksResult.Item(ref: ref, title: entry.title, author: author.flatMap { $0.isEmpty ? nil : $0 })
-            var thumbnail: String?
-            if let owner, let cover = entry.displayMetadata?.cover,
-                let bytes = await reader.aiBookListThumbnail(cover)
-            {
-                thumbnail = try await AIImageStore.shared.save(bytes, owner: owner).id
-            }
-            try Task.checkCancellation()
-            books.append(
-                .init(
-                    book: book, needsDownload: entry.needsDownload, progress: entry.libraryProgressFraction,
-                    coverSeed: entry.readingIdentity?.formalSHA256, thumbnail: thumbnail))
-        }
-        return (.init(data: .init(items: books.map(\.book))), books)
     }
 
     private func availability(_ row: LibraryEntry) -> String {

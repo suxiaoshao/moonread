@@ -6,6 +6,11 @@ struct AIInteractiveAnswer: View {
     @Bindable var session: AIInteractiveSession
     @Environment(\.theme) private var theme
 
+    private func displayed(_ root: AIWidgetNode) -> AIWidgetNode {
+        guard var books = block.books, !books.identities.isEmpty else { return root }
+        return root.uniqueBooks(&books)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: LayoutTokens.compact) {
             if !session.error.isEmpty {
@@ -14,8 +19,10 @@ struct AIInteractiveAnswer: View {
             if let root = session.element {
                 Label("本地交互 · 操作不会发送给模型", systemImage: "hand.tap")
                     .font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
-                AIWidgetTree(node: root, local: session, excerpts: block.excerpts.merging(block.destinations) { first, _ in first })
-                    .disabled(!session.error.isEmpty)
+                AIWidgetTree(
+                    node: displayed(root), local: session, excerpts: block.excerpts.merging(block.destinations) { first, _ in first }
+                )
+                .disabled(!session.error.isEmpty)
                 if !session.editError.isEmpty {
                     Text(session.editError).font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
                 }
@@ -136,7 +143,7 @@ private struct AIWidgetDestination: View {
 
     private func matches(_ target: AIInteractiveReference?) -> Bool {
         switch (kind, target) {
-        case ("Source", .passage), ("Chapter", .chapter), ("Book", .book): true
+        case ("Source", .passage), ("Chapter", .chapter): true
         default: false
         }
     }

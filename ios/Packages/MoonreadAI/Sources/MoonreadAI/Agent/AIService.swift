@@ -79,9 +79,9 @@ private enum AIHistoryRequest: Equatable {
         if text.contains("```moonui"), let turn = turns.last(where: { $0.id == turnID }),
             let result = AIInteractiveBlock.split(turn, active: running && head.currentTurn == turnID)
         {
-            return Self.plain(result.text)
+            return Self.plain(AIAnswerBooks.marker(result.text)?.text ?? result.text)
         }
-        return Self.plain(text)
+        return Self.plain(AIAnswerBooks.marker(text)?.text ?? text)
     }
     private static func plain(_ markdown: String) -> String {
         // A one-line list preview, not a Markdown rendering.
@@ -267,7 +267,7 @@ public struct AISessionSummary: Identifiable {
                             readingAccess = self.readingAccess, proposals = self.proposals, providers = self.providers,
                             makeTransport = self.makeTransport
                         ] id in
-                        AIReadingTools(reader: readingAccess, owner: id).definitions()
+                        AIReadingTools(reader: readingAccess).definitions()
                             + proposals.definitions(owner: id, providers: providers, makeTransport: makeTransport)
                     },
                     classifyToolError: { error in

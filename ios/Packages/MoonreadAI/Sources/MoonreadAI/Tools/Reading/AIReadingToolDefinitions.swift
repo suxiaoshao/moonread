@@ -8,7 +8,7 @@ extension AIReadingTools {
             .init(
                 name: "find_books",
                 description: """
-                    Find books in the library. query matches title, author and synopsis; filter selects by reading status, tags, authors or shelves, in the same form as propose_book_filter. Use either or both. totalMatches counts matching files; unknownCount counts files whose details could not be checked. Use list_filter_values for exact tag, author or shelf names. Answer with the books in your reply; use show_books when the reader wants to open specific ones. This tool shows no card.
+                    Search title, author and synopsis or filter by status, tags, authors and shelves. Returns title, fileRef and, when known, bookRef, author, readingStatus and tags. Answer directly when sufficient. totalMatches counts files; unknownCount is unchecked. For exact filter values discover library; for editable filter suggestions discover proposals.
                     """,
                 input: AIFindBooksInput.self, execute: { try await self.findBooks($0) }),
             .init(
@@ -21,12 +21,6 @@ extension AIReadingTools {
                     Show the reader an editable filter card, only when the reader asks for a filter to edit or save as a shelf; to answer a request for books use find_books. The card does not run a search or save a shelf. filter.match combines rules with all or any; a rule is one condition, or a sub-group {match, rules}. Each condition uses exactly one of status (unread, reading, finished, paused), tags (with tagMatch all, any or none), untagged, authors or shelves, and may set exclude. sorts lists recent, name or author in priority order. If part of the request cannot be expressed (for example "read in the last 30 days"), say so and ask before proposing something broader. The card shows the filter; do not repeat it in the reply.
                     """,
                 input: AIBookFilterArguments.self, execute: { try await self.proposeBookFilter($0) }),
-            .init(
-                name: "show_books",
-                description: """
-                    Show a tappable list of 1–5 books in the given order, using fileRef (preferred) or bookRef from a book tool. Use it only when the reader wants to open specific books; answer counts and comparisons in text. Use propose_book_filter only when the reader asks for a filter to edit or save; do not show both cards for the same purpose.
-                    """,
-                input: AIShowBookListInput.self, executeBookList: { try await self.showBookList($0) }),
             .init(
                 name: "get_book_info",
                 description: "Read a book's details: author, synopsis, tags, status, progress and size. Supply bookRef or fileRef.",
