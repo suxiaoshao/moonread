@@ -66,7 +66,7 @@ final class AIInteractiveSession {
     }
     func press(_ key: String, _ string: String) {
         guard let control = element?.control(key) else { return }
-        let value: Any = control.tag == "Entry" ? string as Any : NSNull()
+        let value: Any = ["Entry", "Flashcard"].contains(control.tag) ? string as Any : NSNull()
         enqueue(.interaction(key, value, coalesce: false))
     }
     private func enqueue(_ work: Work) {

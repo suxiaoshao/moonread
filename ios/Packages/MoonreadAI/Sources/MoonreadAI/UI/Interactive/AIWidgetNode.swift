@@ -37,6 +37,7 @@ struct AIWidgetNode: Identifiable {
                 Set(matrix.rows.map(\.id)).count == matrix.rows.count
             else { throw AIWidgetIssue.invalid }
         }
+        if tag == "Graph" && AIWidgetGraph.Network(self) == nil { throw AIWidgetIssue.invalid }
         if tag == "Slider" {
             let l = number("min"), h = number("max")
             guard h > l, l >= 0, h <= 100000, initial >= l, initial <= h else { throw AIWidgetIssue.invalid }

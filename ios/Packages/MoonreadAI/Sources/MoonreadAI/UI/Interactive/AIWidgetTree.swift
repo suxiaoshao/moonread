@@ -3,6 +3,7 @@ import SwiftUI
 
 struct AIWidgetTree: View {
     @Environment(\.theme) private var theme
+    @Environment(\.dynamicTypeSize) private var typeSize
     let node: AIWidgetNode
     let local: AIInteractiveSession
     let excerpts: [String: AIInteractiveBlock.Excerpt]
@@ -44,14 +45,51 @@ struct AIWidgetTree: View {
                 Text(node.string("title")).font(.headline)
                 children
             }.padding(.top, 5)
-        case "Card":
-            VStack(alignment: .leading, spacing: 12) {
-                if !node.string("title").isEmpty {
-                    Text(node.string("title")).font(.callout).foregroundStyle(Color(uiColor: theme.secondary))
+        case "Grid":
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 10) { children }
+            } else {
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 136), spacing: 10, alignment: .topLeading)], alignment: .leading, spacing: 10
+                ) {
+                    children
                 }
-                children
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(17)
-                .background(Color(uiColor: theme.accent).opacity(0.09), in: RoundedRectangle(cornerRadius: 17))
+            }
+        case "Flow":
+            FlowLayout { children }
+        case "Stack":
+            ZStack(alignment: stackAlignment) {
+                ForEach(node.children) { child in
+                    AIWidgetTree(node: child, local: local, excerpts: excerpts)
+                        .allowsHitTesting(child.id == node.children.first?.id)
+                }
+            }
+        case "Badge":
+            Text(node.string("text")).font(.caption.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 9).padding(.vertical, 5).foregroundStyle(Color(uiColor: theme.accent))
+                .background(Color(uiColor: theme.accentSurface), in: Capsule())
+        case "Icon":
+            Image(systemName: symbol).foregroundStyle(Color(uiColor: theme.accent))
+                .accessibilityLabel(node.label).accessibilityHidden(node.label.isEmpty)
+        case "Divider":
+            ThemedDivider()
+        case "Graph":
+            if let graph = AIWidgetGraph.Network(node) {
+                AIWidgetGraph(node: node, graph: graph, session: local, excerpts: excerpts)
+            }
+        case "Flashcard":
+            AIWidgetFlashcard(node: node, session: local)
+        case "Card":
+            if node.key.isEmpty {
+                card
+            } else {
+                Button {
+                    local.press(node.key, "")
+                } label: {
+                    card
+                }
+                .buttonStyle(.plain).accessibilityAddTraits(node.number("selected") == 1 ? .isSelected : [])
+            }
         case "Headline":
             Text(node.string("text")).font(.system(size: 21, weight: .semibold, design: .serif)).foregroundStyle(
                 Color(uiColor: theme.accent)
@@ -109,5 +147,49 @@ struct AIWidgetTree: View {
             .padding(15).background(Color(uiColor: theme.surface), in: RoundedRectangle(cornerRadius: 14))
         default: EmptyView()
         }
+    }
+
+    private var stackAlignment: Alignment {
+        switch node.string("align") {
+        case "center": .center
+        case "bottomLeading": .bottomLeading
+        case "topLeading": .topLeading
+        case "bottomTrailing": .bottomTrailing
+        default: .topTrailing
+        }
+    }
+
+    private var symbol: String {
+        switch node.string("name") {
+        case "person": "person.fill"
+        case "people": "person.2.fill"
+        case "book": "book.fill"
+        case "clock": "clock"
+        case "star": "star.fill"
+        case "check": "checkmark.circle.fill"
+        case "link": "link"
+        case "flag": "flag.fill"
+        case "pin": "mappin"
+        case "quote": "quote.opening"
+        default: "questionmark.circle"
+        }
+    }
+
+    private var card: some View {
+        let chosen = node.number("selected") == 1
+        return VStack(alignment: .leading, spacing: 10) {
+            if !node.string("title").isEmpty {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(node.string("title")).font(.callout.weight(.semibold)).multilineTextAlignment(.leading)
+                    if chosen {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(uiColor: theme.accent)).accessibilityHidden(true)
+                    }
+                }
+            }
+            children
+        }.frame(maxWidth: .infinity, minHeight: LayoutTokens.hit, alignment: .leading).padding(12)
+            .background(Color(uiColor: theme.accent).opacity(chosen ? 0.15 : 0.07), in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(chosen ? Color(uiColor: theme.accent) : Color.clear))
+            .contentShape(Rectangle())
     }
 }

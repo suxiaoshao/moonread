@@ -258,3 +258,52 @@ fn references_are_inert_and_native_work_is_bounded() {
         .collect();
     assert!(run(&stateful("", &many), json!({}), false).is_err());
 }
+
+#[test]
+fn graph_and_cards_share_selection_without_exposing_actions() {
+    let body = r#"<Grid><Card id="card" title="人物" selected={s.n===1}><Flow><Icon name="person"/><Badge text="甲"/></Flow></Card></Grid>
+    <Divider/><Stack><Text text="概览"/><Badge text="选中"/></Stack>
+    <Graph id="graph" label="关系" nodes={[["a","甲"],["b","乙","source:1"]]} edges={[["a","b","同门","source:2"]]} initial={s.n}/>"#;
+    let code = stateful(
+        r#"if(!state)s.n=0;if(event.id==="card")s.n=1;if(event.id==="graph")s.n=event.value;"#,
+        body,
+    );
+    let chunk = &code[..code.find("<Divider").unwrap()];
+    let first = run(chunk, json!({}), true).unwrap();
+    let second = run(chunk, event(&first, "card", Value::Null), true).unwrap();
+    let third = run(&code, json!({"state":second["state"]}), false).unwrap();
+    assert_eq!(third["view"]["children"][3]["props"]["initial"], 1);
+    let link = run(&code, event(&third, "graph", json!(2)), false).unwrap();
+    assert_eq!(link["state"]["n"], 2);
+    for bad in [json!(3), json!(-1), json!("not-an-index")] {
+        assert!(run(&code, event(&link, "graph", bad), false).is_err());
+    }
+    for bad in [
+        body.replace("\"b\",\"同门\"", "\"c\",\"同门\""),
+        body.replace("name=\"person\"", "name=\"url\""),
+        body.replace("<Badge text=\"甲\"/>", "<Action id=\"a\" label=\"遮挡\"/>"),
+        body.replace("<Badge text=\"选中\"/>", "<Source ref=\"some\"/>"),
+    ] {
+        assert!(run(&stateful("s.n=0;", &bad), json!({}), false).is_err());
+    }
+}
+
+#[test]
+fn flashcards_support_delayed_repetition_feedback_and_undo() {
+    let code = stateful(
+        r#"
+        if(!state){s.items=[1,2,3,4,5];s.face=0;s.previous=[];}
+        if(event.id==="deck" && event.value==="flip")s.face=1-s.face;
+        if(event.id==="deck" && event.value==="miss"){s.previous=s.items.slice();const x=s.items.shift();s.items.splice(3,0,x);s.face=0;}
+        if(event.id==="undo"){s.items=s.previous;s.face=0;}"#,
+        r#"<Flashcard id="deck" label="练习" front={"题"+s.items[0]} back="答案" initial={s.face}/><Action id="undo" label="撤销"/>"#,
+    );
+    let a = run(&code, json!({}), false).unwrap();
+    let b = run(&code, event(&a, "deck", json!("flip")), false).unwrap();
+    assert_eq!(b["state"]["face"], 1);
+    let c = run(&code, event(&b, "deck", json!("miss")), false).unwrap();
+    assert_eq!(c["state"]["items"], json!([2, 3, 4, 1, 5]));
+    let d = run(&code, event(&c, "undo", Value::Null), false).unwrap();
+    assert_eq!(d["state"]["items"], json!([1, 2, 3, 4, 5]));
+    assert!(run(&code, event(&a, "deck", json!("submit")), false).is_err());
+}

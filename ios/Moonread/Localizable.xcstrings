@@ -1,6 +1,11 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
+    "问题": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Question"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"问题"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"問題"}}}},
+    "答案": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Answer"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"答案"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"答案"}}}},
+    "轻点翻面": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Tap to flip"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"轻点翻面"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"輕點翻面"}}}},
+    "再练": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Practice again"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"再练"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"再練"}}}},
+    "掌握": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Got it"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"掌握"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"掌握"}}}},
     "交互回答未完成，可查看文字回答。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Interactive answer incomplete. You can still read the text."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"交互回答未完成，可查看文字回答。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"互動回答未完成，可查看文字回答。"}}}},
     "交互内容无法安全显示，可查看文字回答。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"This interaction could not be displayed safely. You can still read the text."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"交互内容无法安全显示，可查看文字回答。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"互動內容無法安全顯示，可查看文字回答。"}}}},
     "此版本无法打开交互回答。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"This version cannot open interactive answers."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"此版本无法打开交互回答。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"此版本無法開啟互動回答。"}}}},

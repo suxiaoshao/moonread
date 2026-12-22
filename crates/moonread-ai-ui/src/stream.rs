@@ -68,7 +68,11 @@ pub(super) fn preview(src: &str) -> R<String> {
             leaves += 1;
         } else {
             let name = tag.split_ascii_whitespace().next().ok_or("空标签")?;
-            if !matches!(name, "VStack" | "Section" | "Row" | "Card") || open.len() >= 10 {
+            if !matches!(
+                name,
+                "VStack" | "Section" | "Row" | "Card" | "Grid" | "Flow" | "Stack"
+            ) || open.len() >= 10
+            {
                 return Err("无效容器");
             }
             open.push(name);

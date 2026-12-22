@@ -23,7 +23,8 @@ fn num(v: Value) -> R<f64> {
         .filter(|x| x.is_finite() && x.abs() < 1e12)
         .ok_or("数值无效")
 }
-fn unpack<'a>(n: Node<'a>, s: &str) -> R<(String, Vec<(String, Node<'a>)>, Vec<Node<'a>>)> {
+type Tag<'a> = (String, Vec<(String, Node<'a>)>, Vec<Node<'a>>);
+fn unpack<'a>(n: Node<'a>, s: &str) -> R<Tag<'a>> {
     let open = match n.kind() {
         "jsx_self_closing_element" => n,
         "jsx_element" => field(n, "open_tag")?,

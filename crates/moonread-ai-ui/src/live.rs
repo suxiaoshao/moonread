@@ -15,7 +15,15 @@ const GUARDS: &str = include_str!("guard.js");
 pub fn is_component(tag: &str) -> bool {
     matches!(
         tag,
-        "VStack"
+        "Grid"
+            | "Flow"
+            | "Stack"
+            | "Badge"
+            | "Icon"
+            | "Divider"
+            | "Graph"
+            | "Flashcard"
+            | "VStack"
             | "Row"
             | "Section"
             | "Card"
@@ -41,7 +49,13 @@ pub fn attribute(tag: &str, prop: &str) -> bool {
         return true;
     }
     let names = match tag {
-        "Card" | "Section" => "title",
+        "Section" => "title",
+        "Card" => "id title selected",
+        "Badge" => "text",
+        "Icon" => "name label",
+        "Stack" => "align",
+        "Graph" => "id label nodes edges initial",
+        "Flashcard" => "id label front back initial",
         "Headline" | "Text" | "Caption" => "text",
         "Metric" => "label value unit",
         "Bar" => "label value max unit",
@@ -224,15 +238,13 @@ fn validate_data(tag: &str, p: &Value) -> R<()> {
             .as_array()
             .filter(|r| r.len() == width)
             .ok_or("每行必须与列数一致")?;
-        if kind == "scatter" {
-            bounded(&row[0])?;
-        } else if row[0].is_number() && !timeline {
+        if kind == "scatter" || (row[0].is_number() && !timeline) {
             bounded(&row[0])?;
         } else {
             required(&row[0], 120)?;
         }
         let id = match row[0].as_f64() {
-            Some(v) if v == 0. => "0".to_string(),
+            Some(0.) => "0".to_string(),
             Some(v) => v.to_string(),
             None => required(&row[0], 120)?.to_string(),
         };
@@ -256,6 +268,61 @@ fn validate_data(tag: &str, p: &Value) -> R<()> {
     Ok(())
 }
 
+fn contains_action(node: &Value) -> bool {
+    node["props"].get("id").is_some()
+        || node["tag"] == "Source"
+        || node["children"]
+            .as_array()
+            .is_some_and(|children| children.iter().any(contains_action))
+}
+
+// Node rows are [key, name, optional sourceRef]. Links address existing keys,
+// never screen coordinates. The host draws and hit-tests the selected item.
+fn validate_graph(p: &Value) -> R<usize> {
+    let nodes = p["nodes"].as_array().ok_or("缺少关系节点")?;
+    let edges = p["edges"].as_array().ok_or("缺少关系连线")?;
+    if !(1..=8).contains(&nodes.len()) || edges.len() > 12 {
+        return Err("关系图超出范围");
+    }
+    let mut keys = HashSet::new();
+    for n in nodes {
+        let row = n
+            .as_array()
+            .filter(|a| (2..=3).contains(&a.len()))
+            .ok_or("节点应含标识和名称")?;
+        if !keys.insert(required(&row[0], 48)?) {
+            return Err("节点重复");
+        }
+        required(&row[1], 80)?;
+        if let Some(v) = row.get(2)
+            && !v.is_null()
+        {
+            required(v, 160)?;
+        }
+    }
+    for e in edges {
+        let row = e
+            .as_array()
+            .filter(|a| (3..=4).contains(&a.len()))
+            .ok_or("关系应含两端和标签")?;
+        let (a, b) = (required(&row[0], 48)?, required(&row[1], 48)?);
+        if a == b || !keys.contains(a) || !keys.contains(b) {
+            return Err("关系端点无效");
+        }
+        required(&row[2], 120)?;
+        if let Some(v) = row.get(3)
+            && !v.is_null()
+        {
+            required(v, 160)?;
+        }
+    }
+    let count = nodes.len() + edges.len();
+    if index(&p["initial"])? >= count {
+        return Err("关系选择越界");
+    }
+    Ok(count)
+}
+
 #[derive(Default)]
 struct Contract {
     count: usize,
@@ -272,9 +339,9 @@ impl Contract {
         let tag = required(&view["tag"], 32)?;
         // Nested adaptive rows multiply layout attempts. Bound native work
         // separately from VM fuel, including charts with many data cells.
-        let rows = rows + usize::from(tag == "Row");
+        let rows = rows + usize::from(matches!(tag, "Row" | "Grid" | "Flow"));
         if rows > 2 {
-            return Err("横排嵌套过深");
+            return Err("自适应布局嵌套过深");
         }
         let p = &view["props"];
         for (k, v) in p.as_object().ok_or("缺少属性")? {
@@ -282,7 +349,11 @@ impl Contract {
                 return Err("属性不在协议中");
             }
             match k.as_str() {
-                "initial" | "min" | "max" | "value" | "columns" | "rows" | "total" | "refs" => (),
+                "initial" | "min" | "max" | "value" | "columns" | "rows" | "total" | "refs"
+                | "nodes" | "edges" | "selected" => (),
+                "front" | "back" => {
+                    required(v, 900)?;
+                }
                 "key" if v.is_number() => {
                     bounded(v)?;
                 }
@@ -308,7 +379,10 @@ impl Contract {
                 | "Table"
                 | "Timeline"
                 | "Chart"
-        ) {
+                | "Graph"
+                | "Flashcard"
+        ) || (tag == "Card" && p.get("id").is_some())
+        {
             let id = required(&p["id"], 64)?;
             if id.chars().any(|c| c.is_control())
                 || self
@@ -318,9 +392,70 @@ impl Contract {
             {
                 return Err("控件编号必须唯一");
             }
-            required(&p["label"], 160)?;
+            required(&p[if tag == "Card" { "title" } else { "label" }], 160)?;
         }
         match tag {
+            "Icon" => {
+                if !matches!(
+                    p["name"].as_str(),
+                    Some(
+                        "person"
+                            | "people"
+                            | "book"
+                            | "clock"
+                            | "star"
+                            | "check"
+                            | "question"
+                            | "link"
+                            | "flag"
+                            | "pin"
+                            | "quote"
+                    )
+                ) {
+                    return Err("未知的本地图标");
+                }
+            }
+            "Badge" => {
+                required(&p["text"], 96)?;
+            }
+            "Stack" => {
+                if let Some(align) = p.get("align")
+                    && !matches!(
+                        align.as_str(),
+                        Some(
+                            "topLeading"
+                                | "topTrailing"
+                                | "center"
+                                | "bottomLeading"
+                                | "bottomTrailing"
+                        )
+                    )
+                {
+                    return Err("不支持的对齐方式");
+                }
+            }
+            "Card" => {
+                if let Some(selected) = p.get("selected")
+                    && !selected.is_boolean()
+                    && index(selected)? > 1
+                {
+                    return Err("卡片选中态无效");
+                }
+            }
+            "Graph" => {
+                self.visualizations += 1;
+                if self.visualizations > 4 {
+                    return Err("数据视图超出预算");
+                }
+                validate_graph(p)?;
+            }
+            "Flashcard" => {
+                required(&p["front"], 900)?;
+                required(&p["back"], 900)?;
+                if index(&p["initial"])? > 1 {
+                    return Err("卡片翻面值无效");
+                }
+            }
             "Metric" | "Bar" => {
                 required(&p["label"], 160)?;
                 if !p["value"].is_null() {
@@ -367,12 +502,27 @@ impl Contract {
             "Text" | "Headline" | "Caption" => {
                 plain(&p["text"], 1800)?;
             }
-            "VStack" | "Card" | "Section" | "Row" | "Action" | "Entry" => (),
+            "VStack" | "Grid" | "Flow" | "Divider" | "Section" | "Row" | "Action" | "Entry" => (),
             _ => return Err("标签未开放"),
         }
         let children = view["children"].as_array().ok_or("缺少内容")?;
-        if !children.is_empty() && !matches!(tag, "VStack" | "Card" | "Section" | "Row") {
+        if !children.is_empty()
+            && !matches!(
+                tag,
+                "VStack" | "Card" | "Section" | "Row" | "Grid" | "Flow" | "Stack"
+            )
+        {
             return Err("叶标签不可嵌套");
+        }
+        if tag == "Stack" && children.len() > 4 {
+            return Err("叠层过多");
+        }
+        for (i, c) in children.iter().enumerate() {
+            if ((tag == "Card" && p.get("id").is_some()) || (tag == "Stack" && i > 0))
+                && contains_action(c)
+            {
+                return Err("卡片和叠层不能遮挡操作");
+            }
         }
         let mut keys = HashSet::new();
         for c in children {
@@ -389,7 +539,9 @@ impl Contract {
         let val = &e["value"];
         let (kind, p) = self.controls.get(id).ok_or("控件已不在当前界面")?;
         let valid = match kind.as_str() {
-            "Action" => val.is_null(),
+            "Action" | "Card" => val.is_null(),
+            "Graph" => index(val)? < validate_graph(p)?,
+            "Flashcard" => matches!(val.as_str(), Some("flip" | "miss" | "known")),
             "Entry" => !required(val, 320)?.trim().is_empty(),
             "Slider" => (index(&p["min"])?..=index(&p["max"])?).contains(&index(val)?),
             "Chart" | "Table" | "Timeline" => {

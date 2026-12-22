@@ -114,6 +114,46 @@ final class AIToolAuthorizationTests: AgentRuntimeFixture {
     }
 }
 extension AIToolAuthorizationTests {
+    func testInteractiveGuideCombinesOnlyRequestedTopics() async throws {
+        let tool = try XCTUnwrap(AIInteractiveGuide.tools.first)
+        func guide(_ arguments: JSONValue) async throws -> String {
+            let result = try await tool.run(arguments, options: .init(toolCallId: "guide", messages: []))
+            return try XCTUnwrap(result.output.object["instructions"]?.string)
+        }
+        let mixed = try await guide(["kind": "graph", "also": "layout"])
+        for tag in ["<Graph ", "<Card ", "<Grid>", "<Source "] { XCTAssertTrue(mixed.contains(tag)) }
+        XCTAssertFalse(mixed.contains("<Flashcard "))
+        XCTAssertFalse(mixed.contains("<Chart "))
+        let practice = try await guide(["kind": "practice"])
+        XCTAssertTrue(practice.contains("<Flashcard "))
+        XCTAssertFalse(practice.contains("<Graph "))
+        let repeated = try await guide(["kind": "practice", "also": "practice"])
+        XCTAssertEqual(practice, repeated)
+    }
+
+    func testInteractiveGraphFitsCompactWidthAndRejectsAmbiguousIdentities() throws {
+        func graph(_ vertices: [[String]]) throws -> AIWidgetGraph.Network {
+            let node = try AIWidgetNode([
+                "tag": "Graph", "props": ["nodes": vertices, "edges": [] as [[String]]], "children": [] as [[String: Any]],
+            ])
+            return try XCTUnwrap(AIWidgetGraph.Network(node))
+        }
+        XCTAssertThrowsError(try graph([["é", "甲"], ["e\u{301}", "乙"]]))
+        for count in 1...8 {
+            let network = try graph((0..<count).map { [String($0), String($0)] })
+            let size = CGSize(width: AIWidgetGraph.Network.minimumWidth, height: network.height)
+            let bounds = CGRect(origin: .zero, size: size)
+            let target = AIWidgetGraph.Network.buttonSize
+            let buttons = network.centers(in: size).map {
+                CGRect(x: $0.x - target.width / 2, y: $0.y - target.height / 2, width: target.width, height: target.height)
+            }
+            for (i, button) in buttons.enumerated() {
+                XCTAssertTrue(bounds.contains(button))
+                XCTAssertFalse(buttons.prefix(i).contains(where: { $0.intersects(button) }))
+            }
+        }
+    }
+
     func testInteractiveGuideRequiresToolResultInThisTurnAndPreservesPlainReplay() async throws {
         let owner = UUID().uuidString
         let repository = try await makeRepository(owner)
