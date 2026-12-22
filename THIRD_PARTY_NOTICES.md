@@ -268,9 +268,9 @@ MPL-2.0 部分保持原许可，包括 cssparser、cssparser-macros、dtoa-short
 | zlib-rs | 0.6.10 | Zlib | [源码包](https://crates.io/crates/zlib-rs/0.6.10) |
 | zmij | 1.0.23 | MIT | [源码包](https://crates.io/crates/zmij/1.0.23) |
 
-### 交互回答本地试用
+### 交互回答运行时
 
-[独立锁文件](crates/moonread-ai-ui/Cargo.lock) 中下列版本未列入根工作区清单。仅显式启用的 Development 构建链接此运行时，表中也包含构建依赖。rquickjs-sys 内含 QuickJS-NG，tree-sitter 另含 Unicode 许可，随附声明保留对应文本。
+[独立锁文件](crates/moonread-ai-ui/Cargo.lock) 中下列版本未列入根工作区清单。主 App 链接此运行时，扩展不链接，表中也包含构建依赖。rquickjs-sys 内含 QuickJS-NG，tree-sitter 另含 Unicode 许可，随附声明保留对应文本。
 
 | 包 | 版本 | 声明许可 | 对应源码 |
 | --- | --- | --- | --- |

@@ -1,4 +1,4 @@
-# Isolated opt-in build. Distribution, widgets and the normal workspace never link QuickJS.
+# Separate iOS compiler flags and release profile. Only the main app links this library.
 [workspace]
 
 [package]

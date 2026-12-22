@@ -90,6 +90,18 @@ jobs:
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
               summary.write('Check scope: ' + ', '.join(f'{k}={str(v).lower()}' for k, v in checks.items()) + '\n')
           PYTHON
+      - name: Check interactive runtime notices
+        run: |
+          python3 - <<'PYTHON'
+          import pathlib, tomllib
+          lock = tomllib.loads(pathlib.Path('crates/moonread-ai-ui/Cargo.lock').read_text())
+          urls = {f"https://crates.io/crates/{p['name']}/{p['version']}" for p in lock['package'] if 'source' in p}
+          for path in ['THIRD_PARTY_NOTICES.md', 'ios/Moonread/Resources/ThirdPartyNotices.txt']:
+              text = pathlib.Path(path).read_text()
+              missing = sorted(url for url in urls if url + ')' not in text and url + '\n' not in text)
+              if missing:
+                  raise SystemExit(f'{path} missing runtime notices: {missing}')
+          PYTHON
       - name: Check architecture references
         run: python3 .github/scripts/check-architecture-links.py
 
@@ -223,7 +235,7 @@ jobs:
       - name: Identify the single cache environment and current inputs
         id: cache-key
         env:
-          ENV_INPUTS: ${{ hashFiles('flake.nix', 'flake.lock', 'Cargo.lock', 'ios/**/Package.resolved') }}
+          ENV_INPUTS: ${{ hashFiles('flake.nix', 'flake.lock', 'Cargo.lock', 'crates/moonread-ai-ui/Cargo.lock', 'ios/**/Package.resolved') }}
           SOURCE_INPUTS: ${{ hashFiles('ios/**', 'crates/**', 'assets/icon/**', '.cargo/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain*', 'flake.nix', 'flake.lock', '.gitattributes', 'docs/site/static/schema/moonread-metadata-v1.schema.json', 'docs/site/static/skills/moonread-metadata/examples/**', '.github/workflows/ci.yml', '.github/scripts/cargo-cache.py') }}
         run: |
           python3 - <<'PY'
@@ -278,6 +290,7 @@ jobs:
         run: |
           start=$SECONDS
           nix develop --no-update-lock-file -c cargo fmt --all -- --check
+          nix develop --no-update-lock-file -c cargo fmt --manifest-path crates/moonread-ai-ui/Cargo.toml -- --check
           nix develop --no-update-lock-file -c nixfmt --check flake.nix
           printf 'format\t%s\n' "$((SECONDS - start))" >> build/CI/timings.tsv
       - name: Lint Rust on the macOS host
@@ -285,6 +298,7 @@ jobs:
         run: |
           start=$SECONDS
           nix develop --no-update-lock-file -c cargo clippy --locked --workspace --all-targets --all-features -- -D warnings 2>&1 | tee build/CI/RustClippy.log
+          nix develop --no-update-lock-file -c cargo clippy --locked --manifest-path crates/moonread-ai-ui/Cargo.toml --all-targets --all-features -- -D warnings 2>&1 | tee -a build/CI/RustClippy.log
           printf 'rust_clippy\t%s\n' "$((SECONDS - start))" >> build/CI/timings.tsv
       - name: Test Rust on the macOS host
         id: rust-test
@@ -292,6 +306,7 @@ jobs:
         run: |
           start=$SECONDS
           nix develop --no-update-lock-file -c cargo test --locked --workspace --all-features 2>&1 | tee build/CI/RustTests.log
+          nix develop --no-update-lock-file -c cargo test --locked --manifest-path crates/moonread-ai-ui/Cargo.toml --all-features 2>&1 | tee -a build/CI/RustTests.log
           printf 'rust_tests\t%s\n' "$((SECONDS - start))" >> build/CI/timings.tsv
       - name: Resolve the current locked Swift packages
         run: |
