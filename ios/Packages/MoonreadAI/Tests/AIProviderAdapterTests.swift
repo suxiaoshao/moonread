@@ -144,3 +144,49 @@ final class AIProviderAdapterAIProviderContractTests: AIProviderContractFixture 
             "unmapped controls must not invent efforts")
     }
 }
+
+extension AIProviderAdapterAgentRuntimeTests {
+    func testChatGPTStablePrefixAndReportedCacheAcrossResponses() async throws {
+        let owner = UUID().uuidString
+        let store = try await makeRepository(owner)
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [AITestURLProtocol.self]
+        let transport = AITransport(configuration: config)
+        transport.network.bind(TestAI.available())
+        defer { transport.finish() }
+        let request = try AIProviderRequest(
+            connection: AIProviderPreset.all.first { $0.auth == .chatGPT }!.connection(),
+            model: .init(id: "fixture-model", name: "Fixture", thinking: []),
+            credential: .init(
+                storage: .init(accessToken: "synthetic", refreshToken: "", expires: .distantFuture, accountID: "synthetic"),
+                method: .chatGPT),
+            thinking: nil, conversationID: owner, instructions: "Stable book rules", transport: transport)
+        let configuration = AIAgentConfiguration(
+            provider: "fixture", modelID: "fixture-model", model: request.model, system: request.system, options: request.options,
+            contextWindow: 100_000, supportsTools: true)
+        let runtime = try await AIAgentRuntime(
+            id: owner, store: .init(repository: store), tools: AIInteractiveGuide.tools, resolve: { configuration })
+        let cases: [(String, Int?)] = [("missing-cache", nil), ("complete", 0), ("positive-cache", 8)]
+        var prefix: [JSONValue] = []
+        defer { AITestURLProtocol.state.reset("complete") }
+        for (mode, expected) in cases {
+            AITestURLProtocol.state.reset(mode)
+            try await runtime.enqueue(mode)
+            await runtime.wait()
+            XCTAssertEqual(runtime.head.status, .completed)
+            let body = try JSONDecoder().decode(JSONValue.self, from: XCTUnwrap(AITestURLProtocol.state.requestBody)).object
+            XCTAssertNil(body["instructions"])
+            XCTAssertEqual(body["prompt_cache_key"], .string(owner))
+            let input = try XCTUnwrap(body["input"]?.array)
+            XCTAssertEqual(input.first?.object["role"], .string("developer"))
+            XCTAssertEqual(input.first?.object["content"], .string("Stable book rules"))
+            XCTAssertEqual(input.filter { $0.object["role"] == .string("developer") }.count, 1)
+            XCTAssertTrue(input.starts(with: prefix))
+            prefix = input
+            let history = try await runtime.history()
+            let entry = try XCTUnwrap(history.last)
+            XCTAssertEqual(entry.inputTokens, 10)
+            XCTAssertEqual(entry.cacheReadTokens, expected)
+        }
+    }
+}

@@ -14,6 +14,7 @@ struct AIInteractiveBlock: Equatable {
     let live: Bool
     let interrupted: Bool
     let excerpts: [String: Excerpt]
+    var trace: AIResponseTrace? = nil
 
     static func split(_ turn: AIConversationTurn, active: Bool) -> (text: String, block: Self)? {
         guard turn.answer.contains("```moonui") else { return nil }
@@ -30,17 +31,26 @@ struct AIInteractiveBlock: Equatable {
         else { return nil }
 
         var excerpts: [String: Excerpt] = [:]
-        for item in earlier where item.output?.object["status"]?.string == "ok" {
-            guard let data = item.output?.object["data"] else { continue }
+        var conflicts = Set<String>()
+        for item in earlier {
+            guard let output = item.output?.object, let data = output["data"] else { continue }
             func record(_ payload: JSONValue, key: String) {
-                guard let ref = payload.object["sourceRef"]?.string, !ref.isEmpty,
-                    let text = payload.object[key]?.string, !text.isEmpty
+                guard let ref = payload.object["sourceRef"]?.string, !conflicts.contains(ref),
+                    let text = payload.object[key]?.string, !text.isEmpty,
+                    AIResolvedSource.verifiedText(payload) != nil
                 else { return }
-                excerpts[ref] = Excerpt(id: ref, text: text)
+                if let prior = excerpts[ref], prior.text != text {
+                    excerpts[ref] = nil
+                    conflicts.insert(ref)
+                } else {
+                    excerpts[ref] = Excerpt(id: ref, text: text)
+                }
             }
-            switch item.name {
-            case "read_text": record(data, key: "text")
-            case "search_text": for hit in data.object["hits"]?.array ?? [] { record(hit, key: "excerpt") }
+            // A truncated search affects coverage, not the validity of committed hits.
+            switch (item.name, output["status"]?.string) {
+            case ("read_text", "ok"): record(data, key: "text")
+            case ("search_text", "ok"), ("search_text", "partial"):
+                for hit in data.object["hits"]?.array ?? [] { record(hit, key: "excerpt") }
             default: break
             }
         }
@@ -63,7 +73,7 @@ struct AIInteractiveBlock: Equatable {
             summary,
             Self(
                 source: invalid ? "" : String(source), complete: end != nil, live: active,
-                interrupted: invalid, excerpts: excerpts)
+                interrupted: invalid, excerpts: excerpts, trace: .init(turn: turn.id))
         )
     }
 }

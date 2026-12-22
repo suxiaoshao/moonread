@@ -59,6 +59,11 @@ extension AIAgentRuntime {
         }
         inFlightCalls.append((callID, definition.name, input))
         toolCount += 1
+        let ordinal = toolCount
+        let step = head.currentStep
+        let trace = self.trace
+        trace?.mark("toolStart", step: step, count: ordinal)
+        defer { trace?.mark("toolEnd", step: step, count: ordinal) }
         var output: JSONValue
         var bookList: [AIBookListPresentation]?
         var notePreview: AINotePreview?
@@ -69,6 +74,7 @@ extension AIAgentRuntime {
                     callID: callID, id: UUID().uuidString, tool: definition.name, input: input, reason: reason)
                 try await status(.waitingConfirmation)
                 pendingConfirmations.append(request)
+                trace?.mark("approvalStart", step: step, count: ordinal)
                 let approved = try await withCheckedThrowingContinuation {
                     approvals[request.id] = $0
                     observe(
@@ -77,6 +83,7 @@ extension AIAgentRuntime {
                             tool: definition.name, confirmation: request))
                 }
                 try check(expected)
+                trace?.mark("approvalEnd", step: step, count: ordinal)
                 if !approved {
                     output = .object(["status": .string("denied")])
                     try await recordResult(output, callID: callID, expected: expected, expectedTurn: expectedTurn)

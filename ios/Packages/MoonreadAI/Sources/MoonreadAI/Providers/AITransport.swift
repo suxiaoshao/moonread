@@ -5,6 +5,8 @@ import Foundation
 /// lifetime and does not inherit the SDK default's 16 KB streaming threshold.
 public final class AITransport: @unchecked Sendable {
     private let session: URLSession
+    // Set once alongside access before handing off to the SDK.
+    var trace: AIResponseTrace?
     public let network = AINetworkAccess()
     private var access: (AIAvailability, UUID)?
     /// Install before handing this transport to any SDK fetch closure.
@@ -25,15 +27,23 @@ public final class AITransport: @unchecked Sendable {
     }
     public func fetch(_ request: URLRequest) async throws -> FetchResponse {
         if let (availability, token) = access { try await availability.validate(token) }
+        let trace = self.trace
+        trace?.mark("send", count: request.httpBody?.count ?? 0)
         let (bytes, response) = try await network.perform { [session] in try await session.bytes(for: request) }
+        trace?.mark("headers")
         let isSSE =
             (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Type")?.lowercased().contains("text/event-stream") == true
         let stream = AsyncThrowingStream<Data, Error> { continuation in
             let pump = Task {
                 do {
                     var buffer = Data()
+                    var first = true
                     for try await byte in bytes {
                         try Task.checkCancellation()
+                        if first {
+                            trace?.mark("firstByte")
+                            first = false
+                        }
                         buffer.append(byte)
                         if (isSSE && byte == 10) || buffer.count >= 4096 {
                             continuation.yield(buffer)

@@ -5,6 +5,15 @@ import Observation
 @MainActor @Observable
 final class AIInteractiveSession {
     private(set) var element: AIWidgetNode?
+    @ObservationIgnored private var trace: AIResponseTrace?
+    @ObservationIgnored private var showedGraph = false
+
+    func graphAppeared() {
+        guard !showedGraph else { return }
+        showedGraph = true
+        trace?.mark("graphAppeared", count: accepted.utf8.count)
+    }
+
     private(set) var error = ""
     private(set) var editError = ""
     var drafts: [String: String] = [:]
@@ -42,6 +51,7 @@ final class AIInteractiveSession {
             stop()
             return
         }
+        if !activated && !open { trace = block.trace }
         activated = true
         let previous = received
         received = block.source
@@ -113,6 +123,7 @@ final class AIInteractiveSession {
                 else { throw AIWidgetIssue.invalid }
                 let root = try AIWidgetNode(view)
                 self.state = next
+                if self.element == nil { self.trace?.mark("firstRoot", count: source.utf8.count) }
                 self.element = root
                 self.accepted = source
                 self.preview = partial

@@ -121,6 +121,7 @@ struct AIWidgetGraph: View {
                 .accessibilityAddTraits(selected == index ? .isSelected : [])
             }
         }
+        .onAppear { session.graphAppeared() }
     }
 
     private func selection(_ label: String, ref: String?) -> some View {

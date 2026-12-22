@@ -34,7 +34,8 @@ extension AIReadingTools {
                 execute: { try await self.getBook($0) }),
             .init(
                 name: "list_chapters",
-                description: "List a book's chapters. query finds titles such as 番外 or 第316章 without paging the whole outline.",
+                description:
+                    "Locate chapters by title with query (e.g. 第316章). Default 12 entries. Prefer a targeted lookup to a full outline. get_book_info already gives progress and chapter count.",
                 input: AIChaptersInput.self, confirmation: { try await self.confirmText([$0.bookRef]) },
                 execute: { try await self.chapters($0) }),
             .init(
@@ -47,7 +48,7 @@ extension AIReadingTools {
             .init(
                 name: "search_text",
                 description: """
-                    Search the original text of books. Start with a specific phrase in one book. mode literal matches the text as written; regex allows patterns such as 年龄|岁. Each hit has a positionRef; read_text around it to see the passage. Continue with nextCursor.
+                    Search the original text of books. Start with a specific phrase in one book. mode literal matches the text as written; regex allows patterns such as 年龄|岁. Use chapterRef for a chapter. Cite existing hits directly, even on partial pages. Read around positionRef only for missing context. Continue with nextCursor for more evidence or exhaustive searches. Partial coverage cannot prove absence.
                     """,
                 input: AIRGInput.self, confirmation: { try await self.confirmText($0.bookRefs) },
                 execute: { try await self.searchText($0) }),

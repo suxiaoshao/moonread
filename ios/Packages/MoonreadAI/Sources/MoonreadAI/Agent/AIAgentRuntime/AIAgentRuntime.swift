@@ -40,6 +40,7 @@ import SwiftAISDK
     public internal(set) var pendingConfirmations: [AIAgentConfirmation] = []
     var approvals: [String: CheckedContinuation<Bool, Error>] = [:]
     var turn: String { head.currentTurn }
+    var trace: AIResponseTrace? { AIInteractiveHost.make == nil ? nil : .init(turn: turn) }
     var committedStepCount = 0
     enum EventCursor: Equatable {
         case notStarted
@@ -288,6 +289,7 @@ import SwiftAISDK
     {
         // Reentrant queue/stream activity cannot publish a step before its live text is normalized.
         let provider = configuration?.provider ?? "", model = configuration?.modelID ?? "", expectedTurn = turn
+        let cacheRead = usage?.reportedCacheRead(options: configuration?.options, trace: trace, step: head.currentStep)
         publication = .committing(turn: expectedTurn, step: head.currentStep)
         do {
             try await transact { next in
@@ -325,7 +327,7 @@ import SwiftAISDK
                         sequence: next.nextSequence, step: next.currentStep, turn: expectedTurn, provider: provider, model: model,
                         message: payload, inputTokens: index == 0 ? usage?.inputTokens : nil,
                         outputTokens: index == 0 ? usage?.outputTokens : nil,
-                        cacheReadTokens: index == 0 ? usage?.inputTokenDetails.cacheReadTokens : nil,
+                        cacheReadTokens: index == 0 ? cacheRead : nil,
                         cacheWriteTokens: index == 0 ? usage?.inputTokenDetails.cacheWriteTokens : nil,
                         reasoningTokens: index == 0 ? usage?.outputTokenDetails.reasoningTokens : nil,
                         finishReason: reason, thinking: next.activeThinking, bookLists: localLists.isEmpty ? nil : localLists,

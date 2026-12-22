@@ -177,8 +177,7 @@ extension AIAgentRuntime {
         guard Self.estimatedTextTokens(text + instruction + (config.system ?? "")) < config.contextWindow - 1024 else {
             throw AIAgentFailure.capacity
         }
-        // Use the same provider route (including ChatGPT instructions) and a user task;
-        // replacing system alone would not replace provider-specific instructions.
+        // Keep the same provider route and stable prefix for summaries.
         try await config.authorize()
         let abort = AIStreamAbort()
         let previousStop = stopStream

@@ -31,6 +31,7 @@ extension AIAgentRuntime {
                 $0.error = nil
                 return []
             }
+            trace?.mark("turnStart")
             try await status(.running)
             if head.queue.contains(where: { $0.mode == .steering }) {
                 try await consume(.steering)
@@ -77,11 +78,13 @@ extension AIAgentRuntime {
                             maxRetries: 0, abortSignal: { abort.isAborted }))
                     var finished = false
                     var lastReason = ""
+                    var firstText = true
                     for try await event in result.fullStream {
                         try check()
                         switch event {
                         case .startStep:
                             beginLiveStep()
+                            firstText = true
                             observe(.init(status: head.status))
                         case .textStart(let spanID, let metadata):
                             openPart(.text, id: spanID, metadata: metadata)
@@ -114,6 +117,10 @@ extension AIAgentRuntime {
                                 lastPublished = Date()
                             }
                         case .textDelta(let spanID, let text, let metadata):
+                            if firstText && !text.isEmpty {
+                                trace?.mark("firstText", step: eventCursor.index ?? -1)
+                                firstText = false
+                            }
                             appendPart(.text, id: spanID, text: text, metadata: metadata)
                             updateLiveOutput { $0.text += text }
                             if eventCursor == .step(committedStepCount), Date().timeIntervalSince(lastPartialSave) >= 1 {
@@ -143,6 +150,7 @@ extension AIAgentRuntime {
                     try check()
                     guard finished else { throw AIAgentFailure.invalidResponse }
                     try await persistSteps(try await result.steps)
+                    trace?.mark("streamComplete")
                     if lastReason == "length" { throw AIAgentFailure.outputLimit }
 
                 } catch {
@@ -167,6 +175,7 @@ extension AIAgentRuntime {
                         $0.currentStep = 0
                         return []
                     }
+                    trace?.mark("turnStart")
                     try await status(.running)
                     resetTurnExecution()
                     try await consume(.followUp, one: true)
@@ -228,6 +237,7 @@ extension AIAgentRuntime {
         guard let config = configuration else { throw AIAgentFailure.invalidResponse }
         try await config.authorize()
         let messages = try await inputMessages(config)
+        trace?.mark("requestReady", step: options.stepNumber)
         // An unset override would retain the previous step's instructions.
         let instructions = config.system.map(Instructions.text) ?? options.instructions.map { _ in .messages([]) }
         return .init(

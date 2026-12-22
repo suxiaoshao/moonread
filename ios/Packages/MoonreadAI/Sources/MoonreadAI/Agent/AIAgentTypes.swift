@@ -135,7 +135,7 @@ public struct AIAgentEntry: Codable, Equatable, Sendable, Identifiable {
 
     public func project(provider: String, model: String, tools: Bool) throws -> ModelMessage {
         let compatible = self.provider == provider && self.model == model
-        var value = message
+        var value = AIReadingTools.modelProjection(message)
         if !compatible {
             value = Self.stripOpaque(value)
             var object = value.object

@@ -6,6 +6,7 @@ import Foundation
 import GoogleProvider
 import OpenAICompatibleProvider
 import OpenAIProvider
+import SwiftAISDK
 
 /// Converts a selected connection into an SDK model; the agent is provider-agnostic.
 public struct AIProviderRequest {
@@ -74,7 +75,8 @@ public struct AIProviderRequest {
             options["store"] = .bool(false)
             options["promptCacheKey"] = .string(conversationID)
             if connection.authMethod == .chatGPT {
-                options["instructions"] = .string(instructions)
+                // Keep stable guidance in the leading input prefix across tool steps.
+                options["systemMessageMode"] = .string("developer")
                 options["forceReasoning"] = .bool(!model.thinking.isEmpty)
             }
             if !model.thinking.isEmpty {
@@ -183,7 +185,7 @@ public struct AIProviderRequest {
             }
         }
         self.model = languageModel
-        system = connection.authMethod == .chatGPT ? nil : instructions
+        system = instructions
         self.options = [namespace: options]
     }
 }
@@ -436,5 +438,17 @@ public enum AIChatGPTResponses {
             }
             return frames
         }
+    }
+}
+
+extension LanguageModelUsage {
+    /// Responses normalizes missing cached_tokens to zero. Read the per-step field before the SDK aggregates usage.
+    func reportedCacheRead(options: ProviderOptions?, trace: AIResponseTrace?, step: Int) -> Int? {
+        guard options?["openai"]?["promptCacheKey"] != nil else { return inputTokenDetails.cacheReadTokens }
+        let field = raw?["input_tokens_details"]?.object["cached_tokens"]
+        let count = field?.int
+        trace?.mark("inputTokens", step: step, count: inputTokens ?? -1)
+        trace?.mark("cacheRead", step: step, count: count ?? (field == .null ? -2 : -1))
+        return count
     }
 }

@@ -23,7 +23,7 @@
 
 需要用户操作：`{status:"needs_confirmation", data:{requestRef,kind,items,reason}}`。requestRef 由应用生成并关联会话、原调用和具体对象；不是模型提交的授权。用户拒绝返回 `{status:"denied",data:{requestRef,reason},sources:[]}` 结果，不伪造网络失败。
 
-分页 cursor 为查询签名和偏移编码，不绑定会话内字典、不设置闲置过期或数据修订门槛；重开服务可继续同一查询。后续页保持查询字段一致，可改变 limit/maxHits/maxBytes。列表默认100条，每页按50 KiB条目预算返回完整 JSON；单个完整条目超过预算仍返回，不用通用响应硬上限丢弃内容。正文每次最多2000行或50 KiB，命中摘录最多500字符，采用 Pi 的工具输出预算。截取时返回 nextCursor，完整内容可继续获取。
+分页 cursor 为查询签名和偏移编码，不绑定会话内字典、不设置闲置过期或数据修订门槛；重开服务可继续同一查询。后续页保持查询字段一致，可改变 limit/maxHits/maxBytes。目录和正文检索默认各 12 条，其他列表默认 100 条。每页按 50 KiB 条目预算返回完整 JSON；单个完整条目超过预算仍返回，不用通用响应硬上限丢弃内容。正文每次最多2000行或50 KiB，命中摘录最多500字符，采用 Pi 的工具输出预算。截取时返回 nextCursor，完整内容可继续获取。
 
 ## 基础工具
 
@@ -67,9 +67,9 @@
 
 ### 4. `list_chapters` — 当前有效目录
 
-输入：`bookRef:string, query?:string, limit?:integer, cursor?:string`。query 为最多256字符的标题字面筛选，例如“番外”或“第316章”；游标绑定该筛选。
+输入为 `bookRef:string, query?:string, includeDetails?:bool, limit?:integer, cursor?:string`。query 为最多256字符的标题字面筛选，例如“番外”或“第316章”；游标绑定该筛选。
 
-结果 `data={bookRef,outlineComplete:bool,items:[{chapterRef,positionRef,title,level:0|1,parentChapterRef?,range:{startUtf8,endUtf8},wordCount,countComplete,estimatedCoveredCharacters?}]}`，positionRef 指章节起点。
+结果 `data={bookRef,outlineComplete:bool,items:[{chapterRef,positionRef,title,level:0|1,parentChapterRef?,range:{startUtf8,endUtf8},wordCount,countComplete,estimatedCoveredCharacters?}]}`，positionRef 指章节起点。本地保留完整条目。发给模型时默认仅保留章节引用、位置引用、标题、层级与父卷引用。查询字数、阅读覆盖或原文范围时传 `includeDetails=true`。切换详情不改变查询游标。
 
 依据：`ReaderDataCoordinator.chapters`（实现见 `Data/Queries/ReaderChapterQuery.swift`）。章节结束用下一有效条目起点/正文终点计算；卷条目与章条目可能层级重叠，不能声称每项互不相交。返回用户更正后的目录，删除的标题不出现；分页前统一解析有效目录。未完整准备先进入下方确认流程。
 
@@ -97,10 +97,10 @@
 | query | 必填，非空字符串 |
 | mode? | `literal/regex`，默认 regex；regex 为单行，不支持回溯引用/lookaround |
 | caseSensitive? | bool，默认 true |
-| maxHits? | 默认100，正整数 |
+| maxHits? | 默认 12，正整数 |
 | cursor? | 后续页 |
 
-结果 `data={hits:[{bookRef,range,positionRef,excerpt,chapterRef?,chapterTitle?,sourceRef}],coverage:[{bookRef,requestedRange?,status,scannedUtf8,availableUtf8,complete}],truncated:bool}`。excerpt 为同一行短摘录，最多500字符；用 `read_text(around: hit.positionRef)` 取前后段。
+结果 `data={hits:[{bookRef,range,positionRef,excerpt,chapterRef?,chapterTitle?,sourceRef}],coverage:[{bookRef,requestedRange?,status,scannedUtf8,availableUtf8,complete}],truncated:bool}`。当多个命中都来自同一本书时，发给模型的 `bookRef` 只在 `data` 下出现一次，本地仍逐项保留。excerpt 为同一行短摘录，最多500字符；用 `read_text(around: hit.positionRef)` 取前后段。
 
 范围在 Rust 扫描之前生效，不先全书搜索再过滤；正则锚点以选定范围中的行片段为边界。complete 表示 requestedRange 扫描完整，scannedUtf8 是已扫描到的绝对正文偏移，availableUtf8 为本次扫描终点。范围是按用户问题选择的查询条件，不是强制剧透策略。
 

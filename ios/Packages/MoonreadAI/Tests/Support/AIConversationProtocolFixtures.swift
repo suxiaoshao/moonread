@@ -350,14 +350,17 @@ final class AITestURLProtocol: URLProtocol, @unchecked Sendable {
                 "content": [["type": "output_text", "text": "你好，**月读**。", "annotations": []]],
             ],
         ])
+        var usage: [String: Any] = [
+            "input_tokens": 10, "output_tokens": 5, "output_tokens_details": ["reasoning_tokens": 0],
+        ]
+        if mode != "missing-cache" {
+            usage["input_tokens_details"] = ["cached_tokens": mode == "positive-cache" ? 8 : 0]
+        }
         event([
             "type": "response.completed",
             "response": [
                 "id": "fixture", "created_at": 1, "model": "fixture-model", "status": "completed",
-                "usage": [
-                    "input_tokens": 10, "output_tokens": 5, "input_tokens_details": ["cached_tokens": 0],
-                    "output_tokens_details": ["reasoning_tokens": 0],
-                ],
+                "usage": usage,
             ],
         ])
         client?.urlProtocolDidFinishLoading(self)

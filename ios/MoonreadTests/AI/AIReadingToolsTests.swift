@@ -463,3 +463,119 @@ extension AIReadingToolsTests {
         XCTAssertEqual(after.positionUtf8, 0)
     }
 }
+
+extension AIReadingToolsTests {
+    private func projected(_ page: JSONValue, tool: String = "list_chapters") throws -> JSONValue {
+        let message: JSONValue = [
+            "role": "tool",
+            "content": [
+                ["type": "tool-result", "toolName": .string(tool), "toolCallId": "one", "output": ["type": "json", "value": page]]
+            ],
+        ]
+        let entry = AIAgentEntry(sequence: 0, turn: "test", provider: "p", model: "m", message: message)
+        let wire = try AIAgentEntry.json(entry.project(provider: "p", model: "m", tools: true))
+        XCTAssertEqual(entry.message, message)
+        return try XCTUnwrap(wire.object["content"]?.array?.first?.object["output"]?.object["value"])
+    }
+
+    func testPartialSearchKeepsVerifiedGraphSourcesDuringStreaming() async throws {
+        let (root, _, book, storage, tools) = try await fixture()
+        defer {
+            try? storage.index.session.close()
+            try? FileManager.default.removeItem(at: root)
+        }
+        let result = try await invoke(
+            tools, "search_text", ["bookRefs": [.string(AIReadingTools.bookRef(book.fixtureSHA256))], "query": "甲", "maxHits": 2])
+        XCTAssertEqual(result.object["status"], "partial")
+        let hits = try XCTUnwrap(result.object["data"]?.object["hits"]?.array)
+        let compact = try projected(result, tool: "search_text")
+        let modelHits = try XCTUnwrap(compact.object["data"]?.object["hits"]?.array)
+        XCTAssertEqual(compact.object["data"]?.object["bookRef"], hits.first?.object["bookRef"])
+        XCTAssertNil(modelHits.first?.object["bookRef"])
+        XCTAssertEqual(modelHits.map { $0.object["sourceRef"] }, hits.map { $0.object["sourceRef"] })
+        XCTAssertEqual(compact.object["page"], result.object["page"])
+        XCTAssertEqual(compact.object["status"], "partial")
+        let hit = try XCTUnwrap(hits.first).object
+        let ref = try XCTUnwrap(hit["sourceRef"]?.string)
+        var turn = AIConversationTurn(id: "test")
+        turn.process = [
+            .init(
+                id: "guide", kind: .tool, name: AIInteractiveGuide.name, output: ["version": .string(AIInteractiveGuide.version)],
+                resultID: "a"),
+            .init(id: "search", kind: .tool, name: "search_text", output: result, resultID: "b"),
+            .init(
+                id: "answer", kind: .text,
+                text: """
+                    回顾
+                    ```moonui
+                    function update(state,event){const s=state||{i:0}; if(event.id==="pick"){s.i=event.value;}return s;}
+                    <VStack><Graph id="pick" label="关系" nodes={[["a","甲"],["b","乙"]]} edges={[["a","b","同行","\(ref)"]]} initial={s.i}/>
+                    """),
+        ]
+        let first = try XCTUnwrap(AIInteractiveBlock.split(turn, active: true)).block
+        XCTAssertEqual(first.excerpts[ref]?.text, hit["excerpt"]?.string)
+        XCTAssertFalse(first.complete)
+        guard AIInteractiveHost.make != nil else { throw XCTSkip("Local interactive runtime only") }
+        let session = AIInteractiveSession()
+        func settle() async {
+            let done = XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in MainActor.assumeIsolated { !session.evaluating } }, object: nil)
+            await fulfillment(of: [done], timeout: 5)
+        }
+        session.receive(first)
+        await settle()
+        XCTAssertEqual(session.element?.children.first?.tag, "Graph")
+        session.move("pick", 2)
+        turn.process[2].text += "\n<Text text=\"补充\"/></VStack>\n```"
+        turn.outcome = .completed
+        let complete = try XCTUnwrap(AIInteractiveBlock.split(turn, active: false)).block
+        session.receive(complete)
+        await settle()
+        XCTAssertEqual(session.element?.children.first?.initial, 2)
+        XCTAssertEqual(complete.excerpts[ref], first.excerpts[ref])
+        var forged = hit
+        forged["sourceRef"] = "fabricated"
+        var conflict = hit
+        conflict["excerpt"] = "冲突"
+        turn.process[1].output = ["status": "partial", "data": ["hits": [.object(forged), .object(hit), .object(conflict)]]]
+        XCTAssertTrue(try XCTUnwrap(AIInteractiveBlock.split(turn, active: false)).block.excerpts.isEmpty)
+        turn.process[1].output = result
+        turn.process[1].resultID = nil
+        XCTAssertTrue(try XCTUnwrap(AIInteractiveBlock.split(turn, active: false)).block.excerpts.isEmpty)
+    }
+
+    func testChapterPageModelProjectionPreservesLocalDetailsAndCursor() async throws {
+        let sample = (1...260).map { "第\($0)章 合成\n\n正文段落。\n" }.joined()
+        let (root, _, book, storage, tools) = try await fixture(text: sample)
+        defer {
+            try? storage.index.session.close()
+            try? FileManager.default.removeItem(at: root)
+        }
+        let ref = JSONValue.string(AIReadingTools.bookRef(book.fixtureSHA256))
+        let page = try await invoke(tools, "list_chapters", ["bookRef": ref])
+        let reduced = try projected(page)
+        let items = try XCTUnwrap(page.object["data"]?.object["items"]?.array)
+        let brief = try XCTUnwrap(reduced.object["data"]?.object["items"]?.array)
+        let localBytes = try JSONEncoder().encode(items).count
+        let modelBytes = try JSONEncoder().encode(brief).count
+        print("Synthetic directory rows=\(items.count) localBytes=\(localBytes) modelBytes=\(modelBytes)")
+        XCTAssertLessThan(modelBytes, localBytes)
+        XCTAssertEqual(items.count, 12)
+        XCTAssertEqual(brief.count, 12)
+        XCTAssertEqual(brief.first?.object["positionRef"], items.first?.object["positionRef"])
+        XCTAssertNotNil(items.first?.object["range"])
+        XCTAssertNil(brief.first?.object["range"])
+        XCTAssertEqual(reduced.object["page"], page.object["page"])
+        let detailed = try await invoke(tools, "list_chapters", ["bookRef": ref, "includeDetails": true, "limit": 260])
+        let rows = try XCTUnwrap(detailed.object["data"]?.object["items"]?.array)
+        XCTAssertLessThan(try JSONEncoder().encode(rows).count, 51201)
+        XCTAssertEqual(try projected(detailed).object["data"]?.object["items"]?.array, rows)
+        let cursor = try XCTUnwrap(detailed.object["page"]?.object["nextCursor"])
+        let next = try await invoke(tools, "list_chapters", ["bookRef": ref, "cursor": cursor, "limit": 1])
+        let nextRow = try XCTUnwrap(next.object["data"]?.object["items"]?.array?.first)
+        XCTAssertEqual(nextRow.object["title"]?.string, "第\(rows.count + 1)章 合成")
+        XCTAssertGreaterThan(try JSONEncoder().encode(rows + [nextRow]).count, 51200)
+        let filtered = try await invoke(tools, "list_chapters", ["bookRef": ref, "query": "第260章"])
+        XCTAssertEqual(filtered.object["data"]?.object["items"]?.array?.first?.object["title"]?.string, "第260章 合成")
+    }
+}
