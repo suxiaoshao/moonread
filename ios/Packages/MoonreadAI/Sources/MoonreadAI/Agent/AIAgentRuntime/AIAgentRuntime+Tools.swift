@@ -48,7 +48,7 @@ extension AIAgentRuntime {
         -> JSONValue
     {
         try check(expected)
-        guard definition.enabled() else { return Self.errorResult("unsupported") }
+        guard catalog.active.contains(definition.name), definition.enabled() else { return Self.errorResult("unsupported") }
         let expectedTurn = turn
         try await transact { next in
             try self.check(expected)
@@ -94,6 +94,8 @@ extension AIAgentRuntime {
                 try await status(approvals.isEmpty ? .running : .waitingConfirmation)
             }
             let work = Task {
+                try check(expected)
+                guard catalog.active.contains(definition.name), definition.enabled() else { throw AIToolError("unsupported") }
                 let options = ToolExecutionOptions(toolCallId: callID, messages: [])
                 return try await definition.run(input, options: options)
             }
@@ -123,6 +125,12 @@ extension AIAgentRuntime {
         }
         try await recordResult(
             output, bookList: bookList, notePreview: notePreview, callID: callID, expected: expected, expectedTurn: expectedTurn)
+        // A discovery result cannot authorize sibling calls in the same model response.
+        if definition.name == AIToolCatalog.name {
+            try check(expected)
+            guard turn == expectedTurn else { throw CancellationError() }
+            catalog.receive(output)
+        }
         return output
     }
     private func recordResult(

@@ -120,6 +120,10 @@ final class AICompactionTests: AgentRuntimeFixture {
         XCTAssertEqual(
             try AIAgentRuntime.usageBackedTokens([baseline, user], config: configuration), 120 + increment
         )
+        XCTAssertEqual(
+            try AIAgentRuntime.usageBackedTokens([baseline, user], config: configuration, overhead: 45, measured: (1, 15)), 150 + increment)
+        XCTAssertEqual(
+            try AIAgentRuntime.usageBackedTokens([baseline, user], config: configuration, overhead: 45, measured: (0, 15)), 120 + increment)
         baseline.finishReason = "error"
         XCTAssertNil(try AIAgentRuntime.usageBackedTokens([baseline], config: configuration))
     }

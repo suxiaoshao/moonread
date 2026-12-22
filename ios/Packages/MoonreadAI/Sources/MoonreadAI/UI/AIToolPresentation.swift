@@ -4,7 +4,7 @@ import Foundation
 /// One mapping for process rows, details and the reading moon. Model text never supplies icons.
 public enum AIToolPresentation {
     /// Tools the reader does not need to see as their own process rows.
-    public static func isHidden(_ name: String) -> Bool { name == "get_current_time" }
+    public static func isHidden(_ name: String) -> Bool { name == "get_current_time" || name == AIToolCatalog.name }
     public static func groupTitle(_ names: [String]) -> String {
         let books: Set<String> = ["find_books", "get_book_info", "list_chapters", "read_text", "search_text", "list_marks"]
         let kinds = Set(names)

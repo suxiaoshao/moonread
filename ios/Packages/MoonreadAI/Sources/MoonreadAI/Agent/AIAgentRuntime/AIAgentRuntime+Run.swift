@@ -218,6 +218,7 @@ extension AIAgentRuntime {
     }
     private func resetTurnExecution() {
         toolCount = 0
+        catalog = AIToolCatalog()
         results = [:]
         overflowRetried = false
         forceCompression = false
@@ -245,7 +246,7 @@ extension AIAgentRuntime {
         let instructions = config.system.map(Instructions.text) ?? options.instructions.map { _ in .messages([]) }
         return .init(
             model: AIAgentBoundedModel(base: config.model, outputLimit: requestOutputLimit),
-            activeTools: config.supportsTools ? definitions.filter { $0.enabled() }.map(\.name).sorted() : [],
+            activeTools: catalog.active,
             instructions: instructions, messages: messages, providerOptions: config.options)
     }
 

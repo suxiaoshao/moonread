@@ -57,7 +57,7 @@ import Foundation
             let instructions = Self.instructions + AIInteractiveGuide.instructions
             return try await AIAgentRuntime(
                 id: id, store: self.store,
-                tools: self.appTools(id) + AIInteractiveGuide.tools
+                tools: self.appTools(id) + [AIToolCatalog.discover] + AIInteractiveGuide.tools
                     + AINativeTools(providers: self.providers, owner: id, makeTransport: self.makeTransport).definitions(),
                 resolve: { [weak self] in
                     guard let self else { throw AIError.storage }

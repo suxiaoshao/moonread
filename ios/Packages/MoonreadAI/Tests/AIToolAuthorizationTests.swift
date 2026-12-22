@@ -114,6 +114,64 @@ final class AIToolAuthorizationTests: AgentRuntimeFixture {
     }
 }
 extension AIToolAuthorizationTests {
+    func testDiscoveryTakesEffectNextStepAndExpiresWithTask() async throws {
+        let owner = UUID().uuidString
+        let repository = try await makeRepository(owner)
+        let counter = AgentCounter()
+        let stats = AIAgentTool(name: "get_reading_statistics", description: "fixture", input: AgentEmptyInput.self) { _ in
+            await counter.increment()
+            return AgentLookupOutput(value: "15")
+        }
+        func request(_ id: String) -> LanguageModelV4StreamPart {
+            .toolCall(.init(toolCallId: id, toolName: stats.name, input: "{}"))
+        }
+        let step = LanguageModelV4StreamPart.finish(finishReason: .init(unified: .toolCalls), usage: .init(), providerMetadata: nil)
+        let model = AgentModel([
+            [
+                .streamStart(warnings: []), .toolCall(.init(toolCallId: "d", toolName: "discover", input: #"{"topics":["statistics"]}"#)),
+                request("premature"), step,
+            ],
+            [.streamStart(warnings: []), request("allowed"), step], text("15"), text("下一轮"),
+        ])
+        let configuration = config(model)
+        let runtime = try await AIAgentRuntime(
+            id: owner, store: .init(repository: repository), tools: [stats, AIToolCatalog.discover],
+            resolve: { configuration })
+        try await runtime.enqueue("按天统计")
+        await runtime.wait()
+        XCTAssertEqual(runtime.head.status, .completed)
+        let count = await counter.count
+        XCTAssertEqual(count, 1)
+        let history = try await runtime.history()
+        let turn = try XCTUnwrap(AIConversationTurn.committed(history).last)
+        XCTAssertEqual(turn.process.first { $0.id == "premature" }?.output?.object["error"]?.object["code"]?.string, "tool_error")
+        XCTAssertEqual(turn.process.first { $0.id == "allowed" }?.output?.object["value"]?.string, "15")
+        XCTAssertEqual(runtime.catalog.active, ["discover", stats.name])
+        try await runtime.enqueue("新的任务")
+        await runtime.wait()
+        XCTAssertEqual(runtime.catalog.active, ["discover"])
+        let sizes = await model.requests.map { $0.tools?.count ?? 0 }
+        XCTAssertEqual(sizes, [1, 2, 2, 1])
+    }
+
+    func testDiscoveryStaysWithinAvailabilityAndSchema() throws {
+        for topics in [[], ["library", "library"], ["forged"], ["library", "reading", "statistics", "proposals"]] {
+            XCTAssertThrowsError(try AIToolCatalog.Request(topics: topics).validate())
+        }
+        var catalog = AIToolCatalog()
+        let tools = [
+            AIToolCatalog.discover, tool(counter: AgentCounter()),
+            AIAgentTool(name: "web_search", description: "disabled", input: AgentEmptyInput.self, enabled: { false }) { _ in
+                AgentLookupOutput(value: "")
+            },
+        ]
+        let model = AgentModel([])
+        _ = catalog.select(tools, for: config(model))
+        catalog.receive(["topics": ["media"]])
+        XCTAssertEqual(catalog.select(tools, for: config(model)).map(\.name), ["discover", "lookup"])
+        XCTAssertTrue(catalog.select(tools, for: config(model, tools: false)).isEmpty)
+    }
+
     func testInteractiveGuideCombinesOnlyRequestedTopics() async throws {
         let tool = try XCTUnwrap(AIInteractiveGuide.tools.first)
         func guide(_ arguments: JSONValue) async throws -> String {
@@ -136,6 +194,23 @@ extension AIToolAuthorizationTests {
         XCTAssertFalse(practice.contains("<Drawing "))
         let repeated = try await guide(["kind": "practice", "also": "practice"])
         XCTAssertEqual(practice, repeated)
+        func receipt(_ guide: String, turn: String = "one") -> AIAgentEntry {
+            let data: JSONValue = ["version": .string(AIInteractiveGuide.version), "instructions": .string(guide)]
+            let part: JSONValue = ["toolName": "interactive_guide", "output": ["type": "json", "value": data]]
+            return .init(sequence: 1, turn: turn, provider: "fixture", model: "fixture", message: ["role": "tool", "content": [part]])
+        }
+        func instructions(_ entry: AIAgentEntry) -> String? {
+            entry.message.object["content"]?.array?.first?.object["output"]?.object["value"]?.object["instructions"]?.string
+        }
+        var window = AIInteractiveGuide.Projection()
+        XCTAssertEqual(instructions(window.project(receipt(mixed))), mixed)
+        XCTAssertEqual(instructions(window.project(receipt(diagram))), "Already supplied in this task.")
+        let addition = try XCTUnwrap(instructions(window.project(receipt(practice))))
+        XCTAssertTrue(addition.contains("<Flashcard "))
+        XCTAssertFalse(addition.contains("function update"))
+        XCTAssertEqual(instructions(window.project(receipt(practice, turn: "two"))), practice)
+        window = .init()
+        XCTAssertEqual(instructions(window.project(receipt(practice, turn: "two"))), practice)
     }
 
     func testInteractiveGraphFitsCompactWidthAndRejectsAmbiguousIdentities() throws {
