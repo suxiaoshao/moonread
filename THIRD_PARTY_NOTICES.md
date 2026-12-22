@@ -268,6 +268,37 @@ MPL-2.0 部分保持原许可，包括 cssparser、cssparser-macros、dtoa-short
 | zlib-rs | 0.6.10 | Zlib | [源码包](https://crates.io/crates/zlib-rs/0.6.10) |
 | zmij | 1.0.23 | MIT | [源码包](https://crates.io/crates/zmij/1.0.23) |
 
+### 交互回答运行时
+
+[独立锁文件](crates/moonread-ai-ui/Cargo.lock) 中下列版本未列入根工作区清单。主 App 链接此运行时，扩展不链接，表中也包含构建依赖。rquickjs-sys 内含 QuickJS-NG，tree-sitter 另含 Unicode 许可，随附声明保留对应文本。
+
+| 包 | 版本 | 声明许可 | 对应源码 |
+| --- | --- | --- | --- |
+| bindgen | 0.72.1 | BSD-3-Clause | [源码包](https://crates.io/crates/bindgen/0.72.1) |
+| cc | 1.15.0 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/cc/1.15.0) |
+| cexpr | 0.6.0 | Apache-2.0/MIT | [源码包](https://crates.io/crates/cexpr/0.6.0) |
+| clang-sys | 1.9.1 | Apache-2.0 | [源码包](https://crates.io/crates/clang-sys/1.9.1) |
+| convert_case | 0.12.0 | MIT | [源码包](https://crates.io/crates/convert_case/0.12.0) |
+| either | 1.19.0 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/either/1.19.0) |
+| find-msvc-tools | 0.1.18 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/find-msvc-tools/0.1.18) |
+| itertools | 0.13.0 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/itertools/0.13.0) |
+| libc | 0.2.192 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/libc/0.2.192) |
+| libloading | 0.8.9 | ISC | [源码包](https://crates.io/crates/libloading/0.8.9) |
+| prettyplease | 0.2.37 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/prettyplease/0.2.37) |
+| proc-macro-crate | 3.5.0 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/proc-macro-crate/3.5.0) |
+| relative-path | 2.1.0 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/relative-path/2.1.0) |
+| rquickjs | 0.15.0 | MIT | [源码包](https://crates.io/crates/rquickjs/0.15.0) |
+| rquickjs-core | 0.15.0 | MIT | [源码包](https://crates.io/crates/rquickjs-core/0.15.0) |
+| rquickjs-macro | 0.15.0 | MIT | [源码包](https://crates.io/crates/rquickjs-macro/0.15.0) |
+| rquickjs-sys | 0.15.0 | MIT (QuickJS-NG MIT) | [源码包](https://crates.io/crates/rquickjs-sys/0.15.0) |
+| shlex | 1.3.0 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/shlex/1.3.0) |
+| shlex | 2.0.1 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/shlex/2.0.1) |
+| streaming-iterator | 0.1.9 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/streaming-iterator/0.1.9) |
+| toml_edit | 0.25.22+spec-1.1.0 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/toml_edit/0.25.22+spec-1.1.0) |
+| tree-sitter | 0.26.13 | MIT (Unicode license) | [源码包](https://crates.io/crates/tree-sitter/0.26.13) |
+| tree-sitter-javascript | 0.25.0 | MIT | [源码包](https://crates.io/crates/tree-sitter-javascript/0.25.0) |
+| tree-sitter-language | 0.1.9 | MIT | [源码包](https://crates.io/crates/tree-sitter-language/0.1.9) |
+
 ## 素材与参考实现
 
 - **LobeHub icons 1.107.0**：MIT，Copyright (c) 2023 LobeHub；24 张服务商品牌 SVG 的逐项映射和变换见 [PROVIDER-ICONS.md](ios/Moonread/AI/PROVIDER-ICONS.md)。不沿用来源未闭环的 Gupi 中间副本。

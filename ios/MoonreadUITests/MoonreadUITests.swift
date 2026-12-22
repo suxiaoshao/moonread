@@ -2223,6 +2223,26 @@ import XCTest
         }
     }
 
+    func testReaderSendDismissesKeyboardAndRetainsOfflineDraft() throws {
+        launch(["--ui-test-storefront", "USA", "--ui-test-ai-model-picker"])
+        shelf()
+        open()
+        controls()
+        ready(app.buttons["readerAIMoon"]).tap()
+        let input = ready(element("aiInput"))
+        input.tap()
+        let keyboard = app.keyboards.firstMatch
+        guard keyboard.waitForExistence(timeout: 4) else { throw XCTSkip("Requires the software keyboard") }
+        input.typeText("578")
+        ready(app.buttons["sendAI"]).tap()
+        // The isolated picker has no credentials. Completing the submission must not refocus the draft.
+        ready(app.alerts.buttons["知道了"]).tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 4))
+        XCTAssertEqual(input.value as? String, "578")
+        input.tap()
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 4))
+    }
+
     func testReaderOpensAIConversationInToolSheet() {
         launch(["--ui-test-storefront", "USA"])
         shelf()

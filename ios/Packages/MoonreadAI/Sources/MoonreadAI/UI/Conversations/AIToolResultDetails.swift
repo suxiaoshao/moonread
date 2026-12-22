@@ -477,6 +477,10 @@ struct AIToolResultDetails {
         case "read_text": read()
         case "search_text": hits()
         case "list_marks": marks()
+        case AIInteractiveGuide.name:
+            if result.object["version"]?.string == AIInteractiveGuide.version {
+                add(["guide"], String(localized: "结果"), [.init(key: ["guide"], text: String(localized: "本地交互 · 操作不会发送给模型"))])
+            }
         case "get_reading_statistics": statistics()
         case "get_current_time": environment()
         case "web_search", "search_cover": web()

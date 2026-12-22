@@ -10,6 +10,7 @@ public enum AIConversationSearchSummary {
 
 public enum AIConversationHostAction {
     case openBook(reference: String, title: String, entry: LibraryEntry)
+    case locate(AIReadingDestination, remember: @MainActor () -> Void)
     case openFilter(AIBookFilterSuggestion)
 }
 

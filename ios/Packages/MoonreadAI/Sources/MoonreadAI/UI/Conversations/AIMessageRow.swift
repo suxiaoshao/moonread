@@ -24,6 +24,8 @@ struct AIMessageRow: Identifiable, Equatable {
         case image(AIImageAttachment)
         case result(AIResultValue, [JSONValue])
         case noteSuggestions([AINoteSuggestion])
+        case books([String])
+        case interactive(AIInteractiveBlock)
         case error(String)
         case actions(String, AIAgentStatus)
 
@@ -39,6 +41,8 @@ struct AIMessageRow: Identifiable, Equatable {
             case (.image(let a), .image(let b)):
                 a.attachmentRef == b.attachmentRef && a.width == b.width && a.height == b.height && a.mimeType == b.mimeType
             case (.result(let a, let x), .result(let b, let y)): a.id == b.id && x == y
+            case (.books(let a), .books(let b)): a == b
+            case (.interactive(let a), .interactive(let b)): a == b
             case (.noteSuggestions(let a), .noteSuggestions(let b)): a == b
             case (.error(let a), .error(let b)): a == b
             case (.actions(let a, let s), .actions(let b, let t)): a == b && s == t
@@ -53,7 +57,7 @@ struct AIMessageRow: Identifiable, Equatable {
 
     var isHistoryMessage: Bool {
         switch content {
-        case .user, .block, .image, .result, .noteSuggestions, .error: true
+        case .user, .block, .image, .result, .books, .interactive, .noteSuggestions, .error: true
         default: false
         }
     }
@@ -80,6 +84,19 @@ struct AIMessageRow: Identifiable, Equatable {
         let completed = turn.outcome == .completed
         let running = active && confirmations.isEmpty && [.running, .compacting].contains(turn.outcome)
         let finalTextID = turn.finalTextID
+        var interaction = AIInteractiveBlock.split(turn, active: active)
+        let reply = interaction?.text ?? turn.answer
+        let marker = AIAnswerBooks.marker(reply)
+        var bookRefs: [String]?
+        if let handles = marker?.requested, completed || running {
+            var evidence = interaction?.block.books ?? AIAnswerBooks(turn)
+            if let requested = evidence.take(handles) {
+                if !requested.isEmpty { bookRefs = requested }
+                interaction?.block.books = evidence
+            } else {
+                bookRefs = []  // Unverified batch gets a non-actionable fallback.
+            }
+        }
         let collapsible = (completed || running) && turn.process.contains { $0.kind != .input && $0.id != finalTextID }
         let requestNames = !collapsible || expanded ? AIToolRequestNames.preceding(turn.process) : [:]
         var insertedProcessToggle = false
@@ -100,7 +117,17 @@ struct AIMessageRow: Identifiable, Equatable {
                         uniqueKeysWithValues: block.items.compactMap { item in
                             requestNames[item.id].map { (item.id, $0) }
                         }))
-                add(block.id, .block(block, turn.outcome, state))
+                if block.id == finalTextID, interaction != nil || marker != nil {
+                    var item = block.items[0]
+                    item.text = marker?.text ?? reply
+                    if !item.text.isEmpty {
+                        add(block.id, .block(.init(items: [item]), turn.outcome, state))
+                    }
+                    if let bookRefs { add(block.id + "/books", .books(bookRefs)) }
+                    if let interaction { add(block.id + "/interactive", .interactive(interaction.block)) }
+                } else {
+                    add(block.id, .block(block, turn.outcome, state))
+                }
             }
         }
         if active && turn.process.contains(where: { $0.entry != nil }) && turn.answer.isEmpty && !turn.process.contains(where: \.isRunning)
@@ -125,7 +152,7 @@ struct AIMessageRow: Identifiable, Equatable {
         if let error = turn.error { add(turn.id + "/error", .error(error)) }
         let ended = [.completed, .stopped, .interrupted, .failed, .limitReached].contains(turn.outcome)
         if !active && ended && (!turn.answer.isEmpty || turn.error == nil && [.stopped, .interrupted].contains(turn.outcome)) {
-            add(turn.id + "/actions", .actions(turn.answer, turn.outcome))
+            add(turn.id + "/actions", .actions(marker?.text ?? reply, turn.outcome))
         }
         return rows
     }
@@ -220,7 +247,7 @@ extension AIMessageRow {
         case .queued(let input): kind = .input(text: input.text)
         case .image(let image): kind = .image(width: Double(image.width), height: Double(image.height))
         case .confirmation: kind = .confirmation
-        case .result, .noteSuggestions: kind = .result
+        case .result, .books, .interactive, .noteSuggestions: kind = .result
         case .header: kind = .header
         case .processToggle(let expanded, let completed): kind = .processToggle(expanded: expanded, completed: completed)
         default: kind = .other

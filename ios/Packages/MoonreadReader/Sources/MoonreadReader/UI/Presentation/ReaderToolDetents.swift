@@ -93,7 +93,7 @@ import UIKit
         case .expanded: expanded ? .large : Self.compact
         case .browse, .search: expanded ? .large : showsTools ? Self.tools : Self.compact
         case .task: .large
-        case .resizableTask: self.mode != mode ? .medium : nil
+        case .resizableTask: self.mode != mode ? (expanded ? .large : .medium) : nil
         case .annotation: Self.annotation
         case .listening(let voices, let hasTools):
             expanded ? voices ? .large : Self.listening : showsTools && hasTools ? Self.tools : Self.compact

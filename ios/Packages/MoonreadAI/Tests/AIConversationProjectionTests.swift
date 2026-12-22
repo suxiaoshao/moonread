@@ -12,6 +12,58 @@ import XCTest
 @testable import MoonreadAI
 
 final class AIConversationProjectionAgentRuntimeTests: AgentRuntimeFixture {
+    func testBookMarkersRequireTheCurrentTurnAndStreamWithoutExposingHandles() throws {
+        let file = "f:" + String(repeating: "a", count: 64)
+        let book = "b:" + String(repeating: "b", count: 64)
+        let value: JSONValue = ["status": "partial", "data": ["items": [["fileRef": .string(file), "bookRef": .string(book)]]]]
+        var turn = AIConversationTurn(id: "test")
+        turn.process = [
+            .init(id: "found", kind: .tool, name: "find_books", output: value, resultID: "committed"), .init(id: "answer", kind: .text),
+        ]
+        let marker = "[[books:\(file) \(book)]]"
+        func rows() -> [AIMessageRow.Content] {
+            AIMessageRow.project(turn, active: turn.outcome == .running, confirmations: [], expanded: false).map(\.content)
+        }
+        for end in "[[books:".count..<marker.count {
+            turn.process[1].text = "清单\n" + marker.prefix(end)
+            let projected = rows()
+            XCTAssertFalse(
+                projected.contains {
+                    if case .books = $0 { return true }
+                    return false
+                })
+            guard
+                case .block(let text, _, _)? = projected.first(where: {
+                    if case .block = $0 { return true }
+                    return false
+                })
+            else {
+                return XCTFail("Missing ordinary text")
+            }
+            XCTAssertEqual(text.items.first?.text, "清单")
+        }
+        turn.process[1].text = "清单\n" + marker
+        XCTAssertTrue(rows().contains(.books([file])))
+        turn.outcome = .interrupted
+        XCTAssertFalse(rows().contains(.books([file])))
+        turn.outcome = .completed
+        var evidence = AIAnswerBooks(turn)
+        XCTAssertEqual(evidence.take([file]), [file])
+        let root = try AIWidgetNode(["tag": "VStack", "props": [:], "children": [["tag": "Book", "props": ["ref": book], "children": []]]])
+        XCTAssertTrue(root.uniqueBooks(&evidence).children.isEmpty)
+        turn.process[0].resultID = nil
+        XCTAssertTrue(rows().contains(.books([])))
+        turn.process[0].resultID = "committed"
+        turn.process[0].name = "web_search"
+        XCTAssertTrue(rows().contains(.books([])))
+        turn.process.swapAt(0, 1)
+        turn.process[1].name = "find_books"
+        XCTAssertTrue(rows().contains(.books([])))
+        XCTAssertNil(AIAnswerBooks.marker("    " + marker))
+        XCTAssertNil(AIAnswerBooks.marker("~~~~\n~~~\n" + marker))
+        XCTAssertNil(AIAnswerBooks.marker("正文 [[books:f:abc"))
+    }
+
     // S015: 提交与实时更新交错时同一回复只显示一次；只断言最终可见内容，不锁内部 normalize 顺序。
     func testReentrantSelectionCannotPublishCommittedTextBeforeLiveStepNormalization() async throws {
         let owner = "publication"

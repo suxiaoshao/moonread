@@ -1,11 +1,12 @@
 # AI 工具契约
 
-注册表定义 10 个基础读取工具和 10 个原生内容及业务工具。原生搜索、生图和封面搜索按用途配置启用。本文定义参数、结果与用户应用边界。[Agent 基础](agent.md)说明运行与保存，[内容任务技术设计](architecture.md#快捷任务与业务提案)说明存储与业务接口。验证覆盖与缺口见[验证记录](../engineering/verification.md)。
+注册表包含 10 个读取工具、6 个提案工具、3 个可选媒体工具和 2 个按需入口。原生搜索、生图和封面搜索按用途配置启用。本文定义参数、结果与用户应用边界。[Agent 基础](agent.md)说明运行与保存，[内容任务技术设计](architecture.md#快捷任务与业务提案)说明存储与业务接口。验证覆盖与缺口见[验证记录](../engineering/verification.md)。
 
 ## 共同约定
 
-- 工具为阅读业务接口，不是 shell，不接受路径、命令、SQL、账号、凭证或任意文件 URL。命名：只读用「动词_对象」（list/find/get/read/search），给读者审的卡片用 `propose_`，直接展示的用 `show_`。
-- 基础轮次注册下方读取工具。后续内容工具只有对应执行能力接入后才注册，不能用成功空结果模拟未实现。
+- 工具为阅读业务接口，不是 shell，不接受路径、命令、SQL、账号、凭证或任意文件 URL。命名：只读用「动词_对象」（list/find/get/read/search），给读者审的卡片用 `propose_`。
+- 支持工具时常驻五项读取能力（`find_books`、`get_book_info`、`list_chapters`、`read_text`、`search_text`），加 `discover` 和 `interactive_guide`。普通文字和静态表格直接用 Markdown。需要交互、图表或绘图时可直接取组件指南，也可以和独立的数据查询并行。
+- `discover` 的 `topics` 一次指定 1–3 个不同主题。回执只确认主题，下一步以实际工具清单为准。`library` 启用书架、筛选候选值，`reading` 启用书签、标注与批注，`statistics` 启用阅读统计和当前时间，`proposals` 启用六项提案，`media` 启用已配置的媒体用途。加载本身不取数据、授权或代替审批。
 - 同一工具在阅读、选区、书架、统计入口使用同一 schema。入口提供本次输入附件，发送后固定；模型仍可查询其他授权书籍。附件不扩大写入 scope，当前书和当前位置也不是剧透限制。
 - 参数表中 `?` 表示可省略或传 null；空字符串不是未填引用或游标。明确注明的默认值由工具补齐。每个工具以 Codable 输入/结果接入 SDK `TypedTool`；schema 基础字段由 SDK 生成，再补类型与业务范围。锁定 SDK 无法推断 nil 的可选枚举/数组，定义处补类型，枚举值从 Swift allCases 生成。SDK JSON Schema validator 拒绝未知字段与越界值，Codable 负责解码；工具只校验引用二选一、区间关系等业务规则。不存在独立的手写参数校验器或 JSON 字典分发器。
 - ID 都是应用返回的不透明字符串，模型只能回传，不解析也不构造。正文位置同样用不透明的 `positionRef`（`p:<偏移>:<校验>`，校验位绑定正文 SHA），由 search_text、read_text、list_chapters、list_marks、get_book_info 的结果发出；输入不再接受 UTF-8 字节数，改过或用错书的位置引用返回 `stale_reference`。`bookRef` 对应完整规范正文 SHA，`fileRef` 对应来源文件身份，`shelfRef/folderRef` 对应授权树对象。未解析文件只有 `fileRef`，不能用导入任务 ID 冒充长期 `bookRef`。跨重启持久对象可重解，游标按查询和偏移解码。
@@ -23,7 +24,7 @@
 
 需要用户操作：`{status:"needs_confirmation", data:{requestRef,kind,items,reason}}`。requestRef 由应用生成并关联会话、原调用和具体对象；不是模型提交的授权。用户拒绝返回 `{status:"denied",data:{requestRef,reason},sources:[]}` 结果，不伪造网络失败。
 
-分页 cursor 为查询签名和偏移编码，不绑定会话内字典、不设置闲置过期或数据修订门槛；重开服务可继续同一查询。后续页保持查询字段一致，可改变 limit/maxHits/maxBytes。列表默认100条，每页按50 KiB条目预算返回完整 JSON；单个完整条目超过预算仍返回，不用通用响应硬上限丢弃内容。正文每次最多2000行或50 KiB，命中摘录最多500字符，采用 Pi 的工具输出预算。截取时返回 nextCursor，完整内容可继续获取。
+分页 cursor 为查询签名和偏移编码，不绑定会话内字典、不设置闲置过期或数据修订门槛；重开服务可继续同一查询。后续页保持查询字段一致，可改变 limit/maxHits/maxBytes。目录和正文检索默认各 12 条，其他列表默认 100 条。每页按 50 KiB 条目预算返回完整 JSON；单个完整条目超过预算仍返回，不用通用响应硬上限丢弃内容。正文每次最多2000行或50 KiB，命中摘录最多500字符，采用 Pi 的工具输出预算。截取时返回 nextCursor，完整内容可继续获取。
 
 ## 基础工具
 
@@ -67,9 +68,9 @@
 
 ### 4. `list_chapters` — 当前有效目录
 
-输入：`bookRef:string, query?:string, limit?:integer, cursor?:string`。query 为最多256字符的标题字面筛选，例如“番外”或“第316章”；游标绑定该筛选。
+输入为 `bookRef:string, query?:string, includeDetails?:bool, limit?:integer, cursor?:string`。query 为最多256字符的标题字面筛选，例如“番外”或“第316章”；游标绑定该筛选。
 
-结果 `data={bookRef,outlineComplete:bool,items:[{chapterRef,positionRef,title,level:0|1,parentChapterRef?,range:{startUtf8,endUtf8},wordCount,countComplete,estimatedCoveredCharacters?}]}`，positionRef 指章节起点。
+结果 `data={bookRef,outlineComplete:bool,items:[{chapterRef,positionRef,title,level:0|1,parentChapterRef?,range:{startUtf8,endUtf8},wordCount,countComplete,estimatedCoveredCharacters?}]}`，positionRef 指章节起点。本地保留完整条目。发给模型时默认仅保留章节引用、位置引用、标题、层级与父卷引用。查询字数、阅读覆盖或原文范围时传 `includeDetails=true`。切换详情不改变查询游标。
 
 依据：`ReaderDataCoordinator.chapters`（实现见 `Data/Queries/ReaderChapterQuery.swift`）。章节结束用下一有效条目起点/正文终点计算；卷条目与章条目可能层级重叠，不能声称每项互不相交。返回用户更正后的目录，删除的标题不出现；分页前统一解析有效目录。未完整准备先进入下方确认流程。
 
@@ -97,10 +98,10 @@
 | query | 必填，非空字符串 |
 | mode? | `literal/regex`，默认 regex；regex 为单行，不支持回溯引用/lookaround |
 | caseSensitive? | bool，默认 true |
-| maxHits? | 默认100，正整数 |
+| maxHits? | 默认 12，正整数 |
 | cursor? | 后续页 |
 
-结果 `data={hits:[{bookRef,range,positionRef,excerpt,chapterRef?,chapterTitle?,sourceRef}],coverage:[{bookRef,requestedRange?,status,scannedUtf8,availableUtf8,complete}],truncated:bool}`。excerpt 为同一行短摘录，最多500字符；用 `read_text(around: hit.positionRef)` 取前后段。
+结果 `data={hits:[{bookRef,range,positionRef,excerpt,chapterRef?,chapterTitle?,sourceRef}],coverage:[{bookRef,requestedRange?,status,scannedUtf8,availableUtf8,complete}],truncated:bool}`。当多个命中都来自同一本书时，发给模型的 `bookRef` 只在 `data` 下出现一次，本地仍逐项保留。excerpt 为同一行短摘录，最多500字符；用 `read_text(around: hit.positionRef)` 取前后段。
 
 范围在 Rust 扫描之前生效，不先全书搜索再过滤；正则锚点以选定范围中的行片段为边界。complete 表示 requestedRange 扫描完整，scannedUtf8 是已扫描到的绝对正文偏移，availableUtf8 为本次扫描终点。范围是按用户问题选择的查询条件，不是强制剧透策略。
 
@@ -170,10 +171,10 @@
 
 ### 找书与展示书单
 
-两项工具沿用当前聊天接收方的阅读资料许可，无逐次确认。只问数量或需要比较时可直接文字回复。要让用户打开指定小说时用书单。需要编辑或保存会随库更新的条件时用筛选建议。
+找书沿用当前聊天接收方的阅读资料许可。只问数量或需要比较时可直接文字回复。要让用户打开指定小说时用书单。需要编辑或保存会随库更新的条件时用筛选建议。
 
 - `find_books` 见上文第 2 节。复用普通搜索的筛选、排序和资料未知语义。作者、标签按原始 UTF-8 匹配，书架同名有歧义时返回参数错误。只在当前书库查询，不访问原文。结果 `data` 含 `totalMatches`、`unknownCount`、`items`。每个文件一项，返回书名、文件引用、正式正文引用（已有时）、作者与可判定的阅读状态、可用性。资料不足返回 `partial`。计数包括整次求值，分页只限制返回项，沿用条目字节上限。续页用同一规则、排序与实际书架签名重查，可改变每页条数。
-- `show_books` 接收 `refs`，含 1–5 个不同的现有文件或正式书目引用。宿主验证全部目标并保持传入次序，目录或非法引用报参数错，已找不到的目标报 `not_found`，整次不生成卡片。成功只返回各项原引用、书名与可用的作者。模型消息无缩略图或读书进度。页面层独立保存卡片呈现快照，实时可用性只影响本机按钮。
+- 可点击书单直接在 Markdown 末尾另起一行写 `[[books:f:… b:…]]`。省略号代表本轮已提交的读取结果给出的完整引用，1–5 个，用空格分隔。具体文件优先使用 fileRef，未索引文件也可引用。无需另取指南或调用展示工具。旧 `show_books` 仅保留历史回放和中断恢复。详见[呈现与核验](rendering.md)。
 
 整理 temporaryRef 必须唯一，并与 scopeRef、所有 placement fileRef 及真实引用保留命名空间（prefix: 形式）分离，校验发生在目录准备和预览变更前。普通 f/source 等名称仍有效；有效临时目录引用继续支持嵌套父子与文件 placement。
 

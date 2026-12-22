@@ -9,12 +9,23 @@ public struct AIBookListCard: View {
         owner: String, books: [AIBookListPresentation], readingAccess: AIReadingAccess,
         readingInputRevision: @escaping @MainActor () -> UInt64, openBook: @escaping (String, String, LibraryEntry) -> Void
     ) {
+        self.requested = nil
         self.owner = owner
         self.books = books
         self.readingAccess = readingAccess
         self.readingInputRevision = readingInputRevision
         self.openBook = openBook
     }
+    init(refs: [String], host: AIConversationHost, perform: @escaping (AIConversationHostAction) -> Void) {
+        requested = refs
+        owner = ""
+        books = []
+        readingAccess = host.readingAccess
+        readingInputRevision = host.readingInputRevision
+        openBook = { perform(.openBook(reference: $0, title: $1, entry: $2)) }
+    }
+
+    private let requested: [String]?
     public let owner: String
     public let books: [AIBookListPresentation]
     private let readingAccess: AIReadingAccess
@@ -25,9 +36,42 @@ public struct AIBookListCard: View {
     @State private var openFailed = false
     @State private var opening = false
 
-    private var refs: [String] { books.map(\.id) }
+    @State private var resolved: [String: LibraryEntry]?
+    private var refs: [String] { requested ?? books.map(\.id) }
+
+    private var displayed: [AIBookListPresentation] {
+        guard let requested else { return books }
+        return requested.compactMap { ref in
+            guard let entry = resolved?[ref], !entry.directory else { return nil }
+            let author = entry.displayMetadata?.author
+            return .init(
+                book: .init(ref: ref, title: entry.title, author: author.flatMap { $0.isEmpty ? nil : $0 }),
+                needsDownload: entry.needsDownload, progress: entry.libraryProgressFraction,
+                coverSeed: entry.readingIdentity?.formalSHA256, thumbnail: nil)
+        }
+    }
 
     public var body: some View {
+        let books = displayed
+        return Group {
+            if requested != nil, resolved == nil, !refs.isEmpty {
+                ProgressView()
+            } else if books.isEmpty || books.count != refs.count {
+                Text("来源已失效").font(.footnote).foregroundStyle(.secondary)
+            } else {
+                card(books)
+            }
+        }
+        .task(id: readingInputRevision()) {
+            guard !refs.isEmpty else { return }
+            do { _ = try await refresh() } catch { if !Task.isCancelled { resolved = [:] } }
+        }
+        .alert("暂时无法打开这本书", isPresented: $openFailed) {
+            Button("知道了", role: .cancel) {}
+        }
+    }
+
+    private func card(_ books: [AIBookListPresentation]) -> some View {
         VStack(alignment: .leading, spacing: LayoutTokens.control) {
             Label("书单 · \(books.count) 本", systemImage: "books.vertical")
                 .font(.headline).accessibilityAddTraits(.isHeader)
@@ -45,7 +89,7 @@ public struct AIBookListCard: View {
                             Task { await open(item) }
                         } label: {
                             row(item, missing: false)
-                        }.buttonStyle(.plain)
+                        }.buttonStyle(.plain).accessibilityIdentifier("aiVerifiedBook")
                     }
                 }
             }
@@ -58,10 +102,6 @@ public struct AIBookListCard: View {
                 .strokeBorder(Color(uiColor: theme.border), lineWidth: LayoutTokens.border)
                 .allowsHitTesting(false)
         }
-        .task(id: readingInputRevision()) { _ = try? await refresh() }
-        .alert("暂时无法打开这本书", isPresented: $openFailed) {
-            Button("知道了", role: .cancel) {}
-        }
     }
 
     private func row(_ item: AIBookListPresentation, missing: Bool) -> some View {
@@ -69,7 +109,7 @@ public struct AIBookListCard: View {
             title: Text(verbatim: item.book.title),
             author: item.book.author.map { Text(verbatim: $0) }, unavailable: missing
         ) {
-            AIBookListCover(owner: owner, item: item)
+            AIBookListCover(owner: owner, item: item, cover: resolved?[item.id]?.displayMetadata?.cover, access: readingAccess)
                 .saturation(missing ? 0 : 1)
         } status: {
             Group {
@@ -85,8 +125,11 @@ public struct AIBookListCard: View {
     }
 
     private func refresh() async throws -> AIBookListResolution {
-        let result = try await readingAccess.aiBookListEntries(refs, false)
+        let revision = readingInputRevision()
+        let result = try await readingAccess.aiBookListEntries(refs, requested != nil)
         try Task.checkCancellation()
+        guard revision == readingInputRevision() else { throw CancellationError() }
+        if requested != nil { resolved = result.entries }
         unavailable = Set(refs).subtracting(result.entries.keys)
         return result
     }
@@ -94,7 +137,7 @@ public struct AIBookListCard: View {
     private func open(_ item: AIBookListPresentation) async {
         defer { opening = false }
         do {
-            guard let entry = try await refresh().entries[item.id] else { return }
+            guard let entry = try await refresh().entries[item.id], !entry.directory else { return }
             openBook(item.id, item.book.title, entry)
         } catch is CancellationError {
             return
@@ -107,6 +150,8 @@ public struct AIBookListCard: View {
 private struct AIBookListCover: View {
     let owner: String
     let item: AIBookListPresentation
+    let cover: BookCoverAsset?
+    let access: AIReadingAccess
     @State private var image: UIImage?
 
     var body: some View {
@@ -116,6 +161,10 @@ private struct AIBookListCover: View {
         )
         .task(id: item.thumbnail) {
             image = nil
+            if let cover {
+                if let bytes = await access.aiBookListThumbnail(cover), !Task.isCancelled { image = UIImage(data: bytes) }
+                return
+            }
             guard let ref = item.thumbnail,
                 let bytes = try? await AIImageStore.shared.read(owner: owner, ref: ref),
                 !Task.isCancelled

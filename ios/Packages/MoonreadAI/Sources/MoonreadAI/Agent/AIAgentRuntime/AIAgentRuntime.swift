@@ -35,11 +35,15 @@ import SwiftAISDK
     var configuration: AIAgentConfiguration?
     var requestOutputLimit = 1
     var toolCount = 0
+    var catalog = AIToolCatalog()
+    var requestOverhead = 0
+    var measuredOverhead: (sequence: Int, tokens: Int)?
     var results: [String: JSONValue] = [:]
     var toolTasks: [String: Task<AIAgentToolExecution, Error>] = [:]
     public internal(set) var pendingConfirmations: [AIAgentConfirmation] = []
     var approvals: [String: CheckedContinuation<Bool, Error>] = [:]
     var turn: String { head.currentTurn }
+    var trace: AIResponseTrace? { .init(turn: turn) }
     var committedStepCount = 0
     enum EventCursor: Equatable {
         case notStarted
@@ -288,6 +292,9 @@ import SwiftAISDK
     {
         // Reentrant queue/stream activity cannot publish a step before its live text is normalized.
         let provider = configuration?.provider ?? "", model = configuration?.modelID ?? "", expectedTurn = turn
+        let cacheRead = usage?.reportedCacheRead(options: configuration?.options, trace: trace, step: head.currentStep)
+        let overhead = requestOverhead
+        var measuredSequence: Int?
         publication = .committing(turn: expectedTurn, step: head.currentStep)
         do {
             try await transact { next in
@@ -321,17 +328,21 @@ import SwiftAISDK
                         : []
                     let localLists = bookLists.filter { toolCallIDs.contains($0.key) }
                     let localNotePreviews = notePreviews.filter { toolCallIDs.contains($0.key) }
+                    if index == 0, payload.object["role"]?.string == "assistant", (usage?.inputTokens ?? 0) > 0 {
+                        measuredSequence = next.nextSequence
+                    }
                     return AIAgentEntry(
                         sequence: next.nextSequence, step: next.currentStep, turn: expectedTurn, provider: provider, model: model,
                         message: payload, inputTokens: index == 0 ? usage?.inputTokens : nil,
                         outputTokens: index == 0 ? usage?.outputTokens : nil,
-                        cacheReadTokens: index == 0 ? usage?.inputTokenDetails.cacheReadTokens : nil,
+                        cacheReadTokens: index == 0 ? cacheRead : nil,
                         cacheWriteTokens: index == 0 ? usage?.inputTokenDetails.cacheWriteTokens : nil,
                         reasoningTokens: index == 0 ? usage?.outputTokenDetails.reasoningTokens : nil,
                         finishReason: reason, thinking: next.activeThinking, bookLists: localLists.isEmpty ? nil : localLists,
                         notePreviews: localNotePreviews.isEmpty ? nil : localNotePreviews)
                 }
             }
+            if let measuredSequence { measuredOverhead = (measuredSequence, overhead) }
         } catch {
             finishStepPublication()
             throw error

@@ -55,9 +55,10 @@ AI 连接列表不展示余额，也不查询余额。仅打开支持查询且�
 - **刷新与恢复：**使用签发的 client ID、轮换 refresh token 和 `resource=https://api.openai.com/v1`，同一会话串行刷新，原子替换 token／scopes／有效期。刷新返回 `invalid_grant`、`invalid_refresh_token`、`token_expired`、`refresh_token_expired`、`refresh_token_invalidated` 或 `refresh_token_reused` 时，清除该失效 token 集并提示重新登录，保留验签身份／client 映射；迟到的旧 token 失败不影响新登录。`invalid_client` 提示配置错误，网络及临时服务错误不清凭据。普通退出撤销会话、清除 token，但注册映射保留已授予 scopes；正常再登录不强制同意，只有记录为未授予套餐许可时才 `prompt=consent`。删除连接同时删除该连接的 registration 和临时 client 映射，保留应用级 host ID。见[会话与刷新](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions)、[错误与恢复](https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery)。
 - **错误与标识：**连接卡片与模型选择弹窗共用“已登录且已授予 `chatgpt.tokens.use.direct`”规则显示“正在使用 ChatGPT 套餐”及用量入口，身份登录不代表套餐授权。非 2xx 结构化 `error` 与流内 `response.failed`／`error` 共用分类，保留原始 code、param 和 message；账户不合资格、不支持的能力或路由、身份／授权上下文、用量及临时账户不可用分别显示原因。原生搜索保留 SDK error 事件底层错误，ChatGPT 结构化错误映射为工具错误的 code／field（来自 param）与本地化说明；401 沿用统一失效入口，取消传播，其他服务保持通用错误。未知 code 仍保留，不降为“回复未完成”；非结构化错误保留原 HTTP 状态与正文。不自动重试未改变的请求、不自动切换计费。
 - **确认失效：**模型目录 401、Responses 401 和终止性 refresh 错误统一进入连接服务的登录失效入口，清理当前 token、保留 SIWC 注册、移除已认证标记并更新 needsLogin。后续取凭据直接拒绝，已有模型快照不能恢复登录状态。用不可逆的会话指纹比较实际发出请求的凭据与当前凭据，迟到的旧 401 不得清理新登录；指纹不持久化，不在错误中携带明文 token。
-- **模型与请求：**同一账户 token 请求公共 `/v1/models`，只展示 `visibility=list` 的 models，保留服务器顺序，以 display_name 展示、slug 请求。推理只用公共 `/v1/responses`，每次 `store=false`、`stream=true`，发送完整所需历史，不能使用 HTTP previous_response_id；以 response.completed 才算成功。见[模型与推理](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference)。
+- **模型与请求：**同一账户 token 请求公共 `/v1/models`，只展示 `visibility=list` 的 models，保留服务器顺序，以 display_name 展示、slug 请求。推理只用公共 `/v1/responses`，每次 `store=false`，以 `response.completed` 为完成标志。HTTP 使用 `stream=true`，发送完整所需历史，省略 `previous_response_id`。见[模型与推理](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference)。
 - **容量与能力：**账户明确字段、用户预算、刷新与未知能力规则统一见[模型目录](model-catalog.md)。不能借 API 元数据扩大账户能力。
-- **预览约束：**system 历史改用 instructions／developer；删除不支持的参数；函数工具使用 namespace 或 additional_tools。按账户允许的 web search 可用；图片输入须有模型能力证据，账户目录未明确提供时保持未知并禁用附件，不借公共 API 元数据推断权限。图片生成在用途选择和请求边界都禁止；API Key 通道保持原有能力。见[官方预览限制](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)。
+- 登录通道用同一个会话标识设置 `session-id` 和 `prompt_cache_key`，按稳定键序编码，保留历史工具结果。支持工具的 ChatGPT 模型在同轮工具循环中可在[同一条已认证的 WebSocket](https://developers.openai.com/api/docs/guides/websocket-mode) 上续接。每步重新鉴权，只有参数、历史前缀和上次输出与本次回放一致时才发送 `previous_response_id` 和新增输入。换凭证、握手失败或服务明确报告找不到上次响应时，用完整 HTTP 请求恢复。已发送后连接意外断开时不自动重发，避免重复执行。响应引用不落盘。
+- **预览约束：**固定指令放在 input 开头的 developer 消息中，后续 system 历史也转成 developer；删除不支持的参数；函数工具使用 namespace 或 additional_tools。按账户允许的 web search 可用；图片输入须有模型能力证据，账户目录未明确提供时保持未知并禁用附件，不借公共 API 元数据推断权限。图片生成在用途选择和请求边界都禁止；API Key 通道保持原有能力。见[官方预览限制](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)。
 
 ### 浏览器与平台边界
 
@@ -69,7 +70,7 @@ AI 连接列表不展示余额，也不查询余额。仅打开支持查询且�
 
 - 普通 Chat 请求开启 usage；DeepSeek 的必要 assistant reasoning_content、Mistral 的9位工具 ID及跨协议调用/结果 ID配对集中在 Providers，不让 UI 补参数。
 - OpenRouter 不透明 reasoning_details 经 SDK 扩展点保存，只在原连接原模型回放，切换时剥离；不把供应商签名当普通可迁移文本。
-- Responses 的稳定 promptCacheKey、Anthropic cacheControl 与 OpenRouter Anthropic 的缓存断点由适配层负责。usage 中缓存读写单列，不重复加进总输入；请求字段正确不证明服务端实际命中。
+- Responses 的稳定 promptCacheKey、Anthropic cacheControl 与 OpenRouter Anthropic 的缓存断点由适配层负责。usage 中缓存读写单列，不重复加进总输入；Responses 按步骤读取原始 `input_tokens_details.cached_tokens`，缺失或空值留空，明确的零保留。旧记录不反推。计算缓存读取占比只用有上报的步骤，另列上报覆盖率。未缓存输入是总输入减去缓存读取，包含未命中的历史。相邻续接步骤的输入差额衡量上下文净增长。传输量按实际发出的 JSON 字节数单列，不推算成 token 或缓存命中。
 - 字段类型、范围、UTF-8、模型真实容量、来源引用与服务要求保留；不增加通用工具轮数、重复调用拒绝或固定超时。执行策略见[Agent](agent.md)，结果分页和输出预算见[工具](tools.md)。
 
 ## 思考参数适配

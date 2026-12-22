@@ -48,7 +48,7 @@ extension AIAgentRuntime {
         -> JSONValue
     {
         try check(expected)
-        guard definition.enabled() else { return Self.errorResult("unsupported") }
+        guard catalog.active.contains(definition.name), definition.enabled() else { return Self.errorResult("unsupported") }
         let expectedTurn = turn
         try await transact { next in
             try self.check(expected)
@@ -59,6 +59,11 @@ extension AIAgentRuntime {
         }
         inFlightCalls.append((callID, definition.name, input))
         toolCount += 1
+        let ordinal = toolCount
+        let step = head.currentStep
+        let trace = self.trace
+        trace?.mark("toolStart", step: step, count: ordinal)
+        defer { trace?.mark("toolEnd", step: step, count: ordinal) }
         var output: JSONValue
         var bookList: [AIBookListPresentation]?
         var notePreview: AINotePreview?
@@ -69,6 +74,7 @@ extension AIAgentRuntime {
                     callID: callID, id: UUID().uuidString, tool: definition.name, input: input, reason: reason)
                 try await status(.waitingConfirmation)
                 pendingConfirmations.append(request)
+                trace?.mark("approvalStart", step: step, count: ordinal)
                 let approved = try await withCheckedThrowingContinuation {
                     approvals[request.id] = $0
                     observe(
@@ -77,6 +83,7 @@ extension AIAgentRuntime {
                             tool: definition.name, confirmation: request))
                 }
                 try check(expected)
+                trace?.mark("approvalEnd", step: step, count: ordinal)
                 if !approved {
                     output = .object(["status": .string("denied")])
                     try await recordResult(output, callID: callID, expected: expected, expectedTurn: expectedTurn)
@@ -87,6 +94,8 @@ extension AIAgentRuntime {
                 try await status(approvals.isEmpty ? .running : .waitingConfirmation)
             }
             let work = Task {
+                try check(expected)
+                guard catalog.active.contains(definition.name), definition.enabled() else { throw AIToolError("unsupported") }
                 let options = ToolExecutionOptions(toolCallId: callID, messages: [])
                 return try await definition.run(input, options: options)
             }
@@ -116,6 +125,12 @@ extension AIAgentRuntime {
         }
         try await recordResult(
             output, bookList: bookList, notePreview: notePreview, callID: callID, expected: expected, expectedTurn: expectedTurn)
+        // A discovery result cannot authorize sibling calls in the same model response.
+        if definition.name == AIToolCatalog.name {
+            try check(expected)
+            guard turn == expectedTurn else { throw CancellationError() }
+            catalog.receive(output)
+        }
         return output
     }
     private func recordResult(

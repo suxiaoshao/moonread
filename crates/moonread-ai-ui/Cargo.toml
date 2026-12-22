@@ -1,0 +1,26 @@
+# Separate iOS compiler flags and release profile. Only the main app links this library.
+[workspace]
+
+[package]
+name = "moonread-ai-ui"
+edition = "2024"
+license = "MIT"
+version = "0.1.0"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+rquickjs = { version = "0.15.0", default-features = false, features = ["std"] }
+tree-sitter = "0.26.13"
+tree-sitter-javascript = "=0.25.0"
+serde_json = "1.0.157"
+
+[target.'cfg(target_os="ios")'.dependencies]
+rquickjs = { version = "0.15.0", default-features = false, features = ["std", "bindgen"] }
+
+[profile.release]
+opt-level = "s"
+strip = "debuginfo"
+panic = "abort"

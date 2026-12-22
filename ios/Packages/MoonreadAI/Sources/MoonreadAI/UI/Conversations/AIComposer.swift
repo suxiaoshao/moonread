@@ -15,6 +15,7 @@ struct AIComposer: View {
     var pickingKind: Binding<AIReadingAttachment.Kind?>?
     @Binding var attachmentPreview: AIReadingAttachment?
     var inputFocused: FocusState<Bool>.Binding
+    var showLatest: (@MainActor () async -> Void)?
     var onSend: () -> Void = {}
     var body: some View {
         AIChatComposer(
@@ -22,7 +23,7 @@ struct AIComposer: View {
             draft: Binding(get: { conversation.draft }, set: { ai.updateDraft(conversation.id, text: $0) }),
             attachments: conversation.readingDraft, running: conversation.running, submitting: conversation.submitting,
             deleting: conversation.deleting, pickingKind: pickingKind, attachmentPreview: $attachmentPreview,
-            inputFocused: inputFocused,
+            inputFocused: inputFocused, showLatest: showLatest,
             send: { mode in
                 onSend()
                 ai.send(conversation.id, mode: mode)

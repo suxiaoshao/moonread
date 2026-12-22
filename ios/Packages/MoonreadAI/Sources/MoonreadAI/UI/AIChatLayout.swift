@@ -47,22 +47,18 @@ public struct AIChatLayout<Messages: View, Composer: View>: View {
     @State private var composerHeight: CGFloat = 0
     @State private var keyboardDocked = false
     let isEmpty: Bool
-    let atBottom: Bool
     let queue: [AIAgentInput]
-    let showLatest: () async -> Void
     let cancelQueued: (String) -> Void
     let messages: (CGFloat) -> Messages
     let composer: () -> Composer
 
     public init(
-        isEmpty: Bool, atBottom: Bool, queue: [AIAgentInput], showLatest: @escaping () async -> Void,
+        isEmpty: Bool, queue: [AIAgentInput],
         cancelQueued: @escaping (String) -> Void, @ViewBuilder messages: @escaping (CGFloat) -> Messages,
         @ViewBuilder composer: @escaping () -> Composer
     ) {
         self.isEmpty = isEmpty
-        self.atBottom = atBottom
         self.queue = queue
-        self.showLatest = showLatest
         self.cancelQueued = cancelQueued
         self.messages = messages
         self.composer = composer
@@ -85,17 +81,6 @@ public struct AIChatLayout<Messages: View, Composer: View>: View {
             }
             VStack(spacing: LayoutTokens.compact) {
                 VStack(spacing: LayoutTokens.compact) {
-                    if !atBottom {
-                        Button("回到底部", systemImage: "arrow.down") {
-                            Task { await showLatest() }
-                        }
-                        .labelStyle(.iconOnly).buttonStyle(.plain)
-                        .foregroundStyle(Color(uiColor: theme.ink))
-                        .frame(width: LayoutTokens.hit, height: LayoutTokens.hit)
-                        .background(Color(uiColor: theme.raised), in: .circle)
-                        .overlay { Circle().strokeBorder(Color(uiColor: theme.border), lineWidth: LayoutTokens.border) }
-                        .accessibilityIdentifier("aiScrollToBottom")
-                    }
                     if !queue.isEmpty {
                         AIQueuedStatus(queue: queue) { cancelQueued($0) }
                             .onGeometryChange(for: CGFloat.self) {

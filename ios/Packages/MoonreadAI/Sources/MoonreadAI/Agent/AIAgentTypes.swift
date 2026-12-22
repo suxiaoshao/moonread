@@ -135,7 +135,7 @@ public struct AIAgentEntry: Codable, Equatable, Sendable, Identifiable {
 
     public func project(provider: String, model: String, tools: Bool) throws -> ModelMessage {
         let compatible = self.provider == provider && self.model == model
-        var value = message
+        var value = AIReadingTools.modelProjection(message)
         if !compatible {
             value = Self.stripOpaque(value)
             var object = value.object
@@ -249,6 +249,7 @@ public struct AIAgentConfiguration: Sendable {
     public var contextWindow: Int
     public var maxOutput: Int = 4096
     public var supportsTools: Bool
+    var responseTransport: AITransport?
     var sharingDestination: AIDataSharingConsent.Destination?
     public var authorize: @MainActor @Sendable () async throws -> Void = {}
     public var cancel: @Sendable () -> Void = {}
