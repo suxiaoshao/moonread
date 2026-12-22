@@ -103,6 +103,9 @@ import Foundation
                         system: request.system, options: request.options, summaryOptions: request.options, contextWindow: capacity,
                         maxOutput: resolved.output ?? capacity, supportsTools: resolved.capabilities.tools == true,
                         authorize: authorize, cancel: { transport.cancel() }, finish: { transport.finish() })
+                    if trial && connection.authMethod == .chatGPT && resolved.capabilities.tools == true {
+                        configuration.responseTransport = transport
+                    }
                     let recipient = self.providers.sharingRecipient(connection: connection, model: model)
                     configuration.sharingDestination = try self.providers.sharing.destination(
                         recipient,

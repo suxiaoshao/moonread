@@ -352,7 +352,13 @@ public enum AIChatGPTResponses {
                     : [["type": "namespace", "name": "moonread", "description": "Moonread library and reading tools", "tools": functions]])
         }
         var result = request
-        result.httpBody = try JSONSerialization.data(withJSONObject: body)
+        // Reuse the conversation key, never a login token or an account identifier.
+        if let key = body["prompt_cache_key"] as? String, !key.isEmpty,
+            key.utf8.allSatisfy({ (33...126).contains($0) })
+        {
+            result.setValue(key, forHTTPHeaderField: "session-id")
+        }
+        result.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys, .withoutEscapingSlashes])
         return (result, streaming)
     }
     public static func fetch(
@@ -360,7 +366,7 @@ public enum AIChatGPTResponses {
         onUnauthorized: @Sendable () async throws -> Void = {}
     ) async throws -> FetchResponse {
         let prepared = try prepare(request)
-        let response = try await transport.fetch(prepared.request)
+        let response = try await transport.responses(prepared.request, streaming: prepared.streaming)
         guard let http = response.urlResponse as? HTTPURLResponse else { return response }
         if !(200..<300).contains(http.statusCode) {
             if http.statusCode == 401 { try await onUnauthorized() }
@@ -446,8 +452,17 @@ extension LanguageModelUsage {
     func reportedCacheRead(options: ProviderOptions?, trace: AIResponseTrace?, step: Int) -> Int? {
         guard options?["openai"]?["promptCacheKey"] != nil else { return inputTokenDetails.cacheReadTokens }
         let field = raw?["input_tokens_details"]?.object["cached_tokens"]
-        let count = field?.int
+        let count: Int?
+        if case .number(let value) = field, let exact = Int(exactly: value), exact >= 0,
+            inputTokens.map({ exact <= $0 }) ?? true
+        {
+            count = exact
+        } else {
+            count = nil
+        }
         trace?.mark("inputTokens", step: step, count: inputTokens ?? -1)
+        if let inputTokens, let count { trace?.mark("uncachedInput", step: step, count: inputTokens - count) }
+        trace?.mark("outputTokens", step: step, count: outputTokens ?? -1)
         trace?.mark("cacheRead", step: step, count: count ?? (field == .null ? -2 : -1))
         return count
     }

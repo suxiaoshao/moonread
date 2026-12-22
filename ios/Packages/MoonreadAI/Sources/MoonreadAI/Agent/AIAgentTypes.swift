@@ -249,6 +249,7 @@ public struct AIAgentConfiguration: Sendable {
     public var contextWindow: Int
     public var maxOutput: Int = 4096
     public var supportsTools: Bool
+    var responseTransport: AITransport?
     var sharingDestination: AIDataSharingConsent.Destination?
     public var authorize: @MainActor @Sendable () async throws -> Void = {}
     public var cancel: @Sendable () -> Void = {}

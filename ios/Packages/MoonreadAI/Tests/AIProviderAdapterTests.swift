@@ -7,6 +7,7 @@ import Litext
 import MarkdownView
 import MoonreadCoreBindings
 import Security
+import SwiftAISDK
 import SwiftData
 import SwiftUI
 import UIKit
@@ -187,6 +188,135 @@ extension AIProviderAdapterAgentRuntimeTests {
             let entry = try XCTUnwrap(history.last)
             XCTAssertEqual(entry.inputTokens, 10)
             XCTAssertEqual(entry.cacheReadTokens, expected)
+        }
+    }
+}
+
+private actor ResponseSocketFixture: AIResponseSocket {
+    nonisolated var isClosed: Bool { false }
+    var sent: [String] = []
+    var events: [String]
+    init(_ events: [String]) { self.events = events }
+    func open() async throws {}
+    func send(_ text: String) async throws { sent.append(text) }
+    func receive() async throws -> Data {
+        guard !events.isEmpty else { throw URLError(.networkConnectionLost) }
+        return Data(events.removeFirst().utf8)
+    }
+    nonisolated func close() {}
+}
+
+extension AIProviderAdapterAuthenticationTests {
+    func testResponsesCacheDistinguishesMissingZeroAndInvalidValues() {
+        func read(_ field: JSONValue) -> Int? {
+            LanguageModelUsage(
+                inputTokens: 12, raw: ["input_tokens_details": .object(["cached_tokens": field])]
+            ).reportedCacheRead(options: ["openai": ["promptCacheKey": .string("local")]], trace: nil, step: 0)
+        }
+        XCTAssertEqual(read(.number(0)), 0)
+        XCTAssertEqual(read(.number(7)), 7)
+        for invalid: JSONValue in [.number(-1), .number(7.2), .number(13), .string("7"), .null] {
+            XCTAssertNil(read(invalid))
+        }
+    }
+
+    func testChatGPTKeyAndCanonicalPrefixSurviveToolReplay() throws {
+        var request = URLRequest(url: URL(string: AIChatGPTProtocol.resource + "/responses")!)
+        let question: [String: Any] = ["role": "user", "content": "example"]
+        let thought: [String: Any] = ["type": "reasoning", "id": "rs", "encrypted_content": "opaque", "summary": []]
+        let call = ["type": "function_call", "namespace": "moonread", "call_id": "c", "name": "read", "arguments": #"{"b":2,"a":1}"#]
+        let tool = ["type": "function_call_output", "call_id": "c", "output": "verified"]
+        let tools: [[String: Any]] = [["type": "function", "name": "read", "parameters": ["type": "object"]]]
+        func prepare(_ input: [[String: Any]], model: String = "test") throws -> URLRequest {
+            request.httpBody = try JSONSerialization.data(withJSONObject: [
+                "prompt_cache_key": "stable", "previous_response_id": "bogus", "model": model, "input": input, "tools": tools,
+            ])
+            return try AIChatGPTResponses.prepare(request).request
+        }
+        let first = try prepare([question])
+        XCTAssertEqual(first.value(forHTTPHeaderField: "session-id"), "stable")
+        XCTAssertEqual(first.httpBody, try prepare([question]).httpBody)
+        let before = try XCTUnwrap(first.httpBody)
+        let continuation = try XCTUnwrap(
+            AIResponsesContinuation(request: before, completed: ["id": "r1", "output": [thought, call]]))
+        var replay = call
+        replay["arguments"] = #"{"a":1, "b":2}"#
+        let next = try prepare([question, thought, replay, tool])
+        let packet = try AIResponsesContinuation.payload(XCTUnwrap(next.httpBody), after: continuation)
+        let frame = try JSONDecoder().decode(JSONValue.self, from: Data(packet.text.utf8)).object
+        XCTAssertEqual(frame["previous_response_id"], .string("r1"))
+        XCTAssertEqual(frame["input"]?.array?.count, 1)
+        XCTAssertEqual(frame["input"]?.array?.first?.object["output"], .string("verified"))
+        XCTAssertNil(frame["stream"])
+        XCTAssertEqual(frame["store"], .bool(false))
+        replay["arguments"] = #"{"a":1,"b":3}"#
+        for mismatch in [
+            try prepare([question, thought, replay, tool]),
+            try prepare([question, thought, call, tool], model: "other"),
+            try prepare([question, call, tool]),
+            try prepare([question, thought.merging(["encrypted_content": "other"]) { $1 }, call, tool]),
+            try prepare([["role": "user", "content": "different"], thought, call, tool]),
+        ] {
+            let full = try AIResponsesContinuation.payload(XCTUnwrap(mismatch.httpBody), after: continuation)
+            XCTAssertFalse(full.incremental)
+            XCTAssertFalse(full.text.contains("previous_response_id"))
+        }
+    }
+
+    func testSocketDoesNotReplayPartialOutput() async throws {
+        let delta = #"{"type":"response.output_text.delta","delta":"partial"}"#
+        var request = URLRequest(url: URL(string: AIChatGPTProtocol.resource + "/responses")!)
+        request.setValue("Bearer synthetic", forHTTPHeaderField: "Authorization")
+        request.setValue("fixture", forHTTPHeaderField: "session-id")
+        request.httpBody = Data(#"{"store":false,"stream":true,"input":[{"role":"user","content":"hi"}]}"#.utf8)
+        let broken = ResponseSocketFixture([delta])
+        let other = AIResponseChannel { _ in broken }
+        let partial = try await other.start(request, trace: nil)
+        do {
+            for try await _ in AIChatGPTResponses.checked(try XCTUnwrap(partial).body.makeStream()) {}
+            XCTFail("A stream lost after dispatch must fail")
+        } catch let error as URLError { XCTAssertEqual(error.code, .networkConnectionLost) }
+        let attempts = await broken.sent
+        XCTAssertEqual(attempts.count, 1)
+    }
+
+    func testExpiredSocketReferenceResendsOnlyFullHTTPHistory() async throws {
+        let completed =
+            #"{"type":"response.completed","response":{"id":"r1","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}]}}"#
+        let socket = ResponseSocketFixture([completed, #"{"type":"error","code":"previous_response_not_found"}"#])
+        let channel = AIResponseChannel { _ in socket }
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [AITestURLProtocol.self]
+        let transport = AITransport(configuration: config)
+        let availability = TestAI.available()
+        try transport.protect(using: availability)
+        transport.channel = channel
+        AITestURLProtocol.state.reset("complete")
+        defer {
+            transport.finish()
+            AITestURLProtocol.state.reset("complete")
+        }
+        var request = URLRequest(url: URL(string: AIChatGPTProtocol.resource + "/responses")!)
+        request.httpMethod = "POST"
+        request.setValue("Bearer fixture", forHTTPHeaderField: "Authorization")
+        var input = [["role": "user", "content": "hi"]]
+        for step in 0...2 {
+            if step == 1 { input += [["role": "assistant", "content": "ok"], ["role": "user", "content": "again"]] }
+            if step == 2 { input += [["role": "assistant", "content": "reply"], ["role": "user", "content": "last"]] }
+            request.httpBody = try JSONSerialization.data(withJSONObject: ["prompt_cache_key": "local", "stream": true, "input": input])
+            let result = try await AIChatGPTResponses.fetch(request, transport: transport)
+            for try await _ in result.body.makeStream() {}
+        }
+        let sent = await socket.sent
+        XCTAssertEqual(sent.count, 2)
+        XCTAssertTrue(sent.last?.contains("previous_response_id") == true)
+        XCTAssertEqual(AITestURLProtocol.state.requestBodies.count, 2)
+        for (i, body) in AITestURLProtocol.state.requestBodies.enumerated() {
+            let replay = try JSONDecoder().decode(JSONValue.self, from: body).object
+            XCTAssertEqual(replay["input"]?.array?.count, i == 0 ? 3 : 5)
+            XCTAssertNil(replay["previous_response_id"])
+            XCTAssertEqual(replay["stream"], .bool(true))
+            XCTAssertEqual(replay["store"], .bool(false))
         }
     }
 }
