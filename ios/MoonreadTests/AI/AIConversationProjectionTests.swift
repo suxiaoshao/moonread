@@ -181,6 +181,36 @@ extension AIConversationProjectionConversationTests {
 }
 
 extension AIConversationProjectionConversationTests {
+    func testDrawingResetFollowsBoundStateAndPreservesLocalSelection() async throws {
+        let session = AIInteractiveSession()
+        let points = #"<Point at={[50,50]} key="p" text="甲"/><Point at={[180,60]} key="q" text="乙"/>"#
+        let source = """
+            function update(state,event){const s=state||{pick:"p"}; if(event.id==="d"){s.pick=event.value;} if(event.id==="reset"){s.pick="p";}return s;}
+            <VStack>
+            <Drawing id="d" label="联动" size={[300,240]} initial={s.pick}>\(points)</Drawing>
+            <Drawing id="other" label="独立" size={[300,240]}>\(points)</Drawing>
+            <Action id="reset" label="重置"/>
+            </VStack>
+            """
+        func settle() async {
+            let done = XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in MainActor.assumeIsolated { !session.evaluating } }, object: nil)
+            await fulfillment(of: [done], timeout: 5)
+        }
+        func drawing(_ id: String) throws -> AIWidgetNode { try XCTUnwrap(session.element?.control(id)) }
+        session.receive(.init(source: source, complete: true, live: true, interrupted: false, excerpts: [:]))
+        await settle()
+        session.selectDrawing(try drawing("d"), key: "q")
+        session.selectDrawing(try drawing("other"), key: "q")
+        await settle()
+        XCTAssertEqual(session.drawingSelection(for: try drawing("d")), "q")
+        session.press("reset", "")
+        await settle()
+        XCTAssertTrue(session.editError.isEmpty)
+        XCTAssertEqual(session.drawingSelection(for: try drawing("d")), "p")
+        XCTAssertEqual(session.drawingSelection(for: try drawing("other")), "q")
+    }
+
     func testLiveDrawingKeepsSelectionThroughNewPointsAndInterruptedGeneration() async throws {
         _ = try XCTUnwrap(AIInteractiveHost.make)
         let prefix = """
@@ -197,7 +227,7 @@ extension AIConversationProjectionConversationTests {
         }
         await receive(prefix)
         XCTAssertEqual(session.element?.control("d")?.children.count, 2)
-        session.press("d", "q")
+        session.selectDrawing(try XCTUnwrap(session.element?.control("d")), key: "q")
         await receive(prefix + extra)
         XCTAssertEqual(session.element?.control("d")?.string("initial"), "q")
         XCTAssertEqual(session.element?.control("d")?.children.count, 4)

@@ -1,6 +1,18 @@
 import MoonreadDesign
 import SwiftUI
 
+extension AIInteractiveSession {
+    func drawingSelection(for node: AIWidgetNode) -> String {
+        node.attributes["initial"] as? String ?? expanded["pick:" + node.key] ?? ""
+    }
+
+    func selectDrawing(_ node: AIWidgetNode, key: String) {
+        // Bound drawings follow the accepted reducer state, including resets from other controls.
+        if node.attributes["initial"] == nil { expanded["pick:" + node.key] = key }
+        press(node.key, key)
+    }
+}
+
 struct AIWidgetDrawing: View {
     let node: AIWidgetNode
     let session: AIInteractiveSession
@@ -18,10 +30,10 @@ struct AIWidgetDrawing: View {
 
     private var accent: Color { Color(uiColor: theme.accent) }
     private var showLabels: Bool { session.expanded["labels:" + node.key] == nil }
-    private var selection: String { session.expanded["pick:" + node.key] ?? node.string("initial") }
 
     var body: some View {
         let data = AIDrawing(node)
+        let selection = session.drawingSelection(for: node)
         let active = data.items.first { $0.id == selection } ?? data.items.first
         let selected = active?.id ?? ""
         let width = nestedWidth ?? column?.width ?? 0
@@ -124,8 +136,7 @@ struct AIWidgetDrawing: View {
 
     private func select(_ key: String) {
         failed = false
-        session.expanded["pick:" + node.key] = key
-        session.press(node.key, key)
+        session.selectDrawing(node, key: key)
     }
 }
 
