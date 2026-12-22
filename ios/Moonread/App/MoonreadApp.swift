@@ -38,6 +38,9 @@ struct MoonreadApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        #if MOONREAD_INTELLIGENT_UI
+            AIInteractiveHost.install { AppInteractiveEvaluator() }
+        #endif
         #if READER_OPEN_DIAGNOSTICS
             ReaderOpenDiagnostics.configure(mode: Self.launchEnvironment.readerOpen.mode)
         #endif
@@ -770,3 +773,20 @@ private struct LibrarySourceTabVisibility: ViewModifier {
             .toolbarVisibility(hidesTabs ? .hidden : .automatic, for: .tabBar)
     }
 }
+
+#if MOONREAD_INTELLIGENT_UI
+    /// Rust owns the atomic ticket. Calls retain this wrapper through evaluation and cancellation.
+    private final class AppInteractiveEvaluator: AIInteractiveEvaluator, @unchecked Sendable {
+        private let ticket = moonread_ui_ticket()
+        deinit { moonread_ui_release(ticket) }
+
+        func cancel() { moonread_ui_stop(ticket) }
+
+        func run(_ source: String, _ input: String, _ partial: Bool) throws -> Data {
+            guard !source.utf8.contains(0), !input.utf8.contains(0) else { throw CocoaError(.fileReadCorruptFile) }
+            let output = moonread_ui_evaluate(source, input, partial ? 1 : 0, ticket)
+            defer { moonread_ui_free(output) }
+            return Data(bytes: output, count: strlen(output))
+        }
+    }
+#endif

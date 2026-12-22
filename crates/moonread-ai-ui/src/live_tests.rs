@@ -1,0 +1,229 @@
+use super::*;
+
+#[test]
+fn input_survives_a_chunk_that_also_starts_a_dynamic_list() {
+    let src = stateful(
+        r#"if(event.id==="add")s.items.push(event.value);"#,
+        r#"<Entry id="add" label="写入"/>{s.items.map(x=><Text key={x} text={x}/>)}"#,
+    );
+    let part = &src[..src.find("map(").unwrap() + 4];
+    let a = run(part, json!({}), true).unwrap();
+    let b = run(part, event(&a, "add", json!("春")), true).unwrap();
+    assert_eq!(b["view"]["children"].as_array().unwrap().len(), 1);
+    let c = run(&src, json!({"state":b["state"]}), false).unwrap();
+    assert_eq!(c["view"]["children"][1]["props"]["text"], "春");
+    assert!(run(part, json!({}), false).is_err());
+}
+
+fn run(s: &str, request: Value, preview: bool) -> R<Value> {
+    let out = evaluate_live(s, &request.to_string(), preview, Arc::default())?;
+    serde_json::from_str(&out).map_err(|_| "解码失败")
+}
+fn stateful(expr: &str, view: &str) -> String {
+    format!(
+        r#"function update(state,event){{ const s=state||{{items:[],n:3}}; {expr} return s; }}
+    <VStack>{view}</VStack>"#
+    )
+}
+fn event(old: &Value, id: &str, val: Value) -> Value {
+    json!({"state":old["state"],"event":{"id":id,"value":val}})
+}
+const CONTROL: &str = r#"<Slider id="a" label="数量" min={1} max={50} initial={s.n} unit="个"/>"#;
+
+#[test]
+fn partial_is_read_only_and_keeps_state() {
+    let full = stateful(
+        "if(event.id===\"a\")s.n=event.value; s.items.push(1);",
+        &format!(r#"{CONTROL}<Metric label="合计" value={{s.n*2}} unit="页"/>"#),
+    );
+    let at = full.find("<Metric").unwrap();
+    let first = run(&full[..at], json!({}), true).unwrap();
+    assert!(run(&full[..at - 1], json!({}), true).is_err());
+    let moved = run(&full[..at], event(&first, "a", json!(24)), true).unwrap();
+    let last = run(&full, json!({"state":moved["state"]}), false).unwrap();
+    assert_eq!(last["state"]["items"], json!([1, 1]));
+    assert_eq!(last["view"]["children"][1]["props"]["value"], 48);
+    assert!(run(&full[..at + 15], json!({}), false).is_err());
+}
+#[test]
+fn event_must_match_rendered_controls() {
+    let src = stateful(
+        "if(event.id===\"add\")s.items.unshift(event.value);",
+        &format!(
+            r#"{CONTROL}<Entry id="add" label="添加" text="填写"/>{{s.items.map(x=><Text key={{x}} text={{x}}/>)}}"#
+        ),
+    );
+    let first = run(&src, json!({}), false).unwrap();
+    let text = json!("\"<Action id=\\>1");
+    let next = run(&src, event(&first, "add", text.clone()), false).unwrap();
+    assert_eq!(next["view"]["children"][2]["props"]["text"], text);
+    for (k, v) in [
+        ("a", json!(0)),
+        ("a", json!(1.3)),
+        ("add", json!(1)),
+        ("add", json!("x".repeat(321))),
+        ("other", Value::Null),
+        ("add", text),
+    ] {
+        assert!(run(&src, event(&next, k, v), false).is_err());
+    }
+}
+#[test]
+fn daily_data_and_goal_edges() {
+    for (data, ok) in [
+        (r#"rows={[]}"#, true),
+        (r#"rows={[["一",0],["二",44]]}"#, true),
+        (r#"rows={[["一",null],["二",44]]}"#, true),
+        (r#"rows={[["一",0],["一",44]]}"#, false),
+        (r#"rows={[["一",0],["二"]]}"#, false),
+        (r#"rows={[["一",true],["二",12]]}"#, false),
+    ] {
+        let s = stateful(
+            "",
+            &format!(
+                r#"<Chart kind="bar" columns={{["日","值"]}} id="d" label="日" initial={{0}} {data}/><Metric label="时长" value={{null}}/><Bar label="日目标" value={{44}} max={{0}}/>"#
+            ),
+        );
+        let v = run(&s, json!({}), false);
+        assert_eq!(v.is_ok(), ok, "{v:?}");
+        if let Ok(v) = v {
+            assert!(run(&s, event(&v, "d", json!(2)), false).is_err())
+        }
+    }
+}
+#[test]
+fn reject_unsafe_programs_even_in_dead_branches() {
+    for stmt in [
+        "eval(\"1\");",
+        "s.__proto__=s;",
+        "s.constructor();",
+        "s[\"name\"]=42;",
+        "function nope(){}",
+        "fetch(\"test\");",
+        "import(\"os\");",
+        "s.n=globalThis;",
+        "s.n=new Date();",
+        "while(true){}",
+        "s.n=s.items.map(x=>x.constructor);",
+        "s.items.push(()=>1);",
+        "s.items.sort();",
+        "s.items.length=999;",
+        "s.x=()=>1;",
+    ] {
+        let s = stateful(&format!("if(false){{{stmt}}}"), CONTROL);
+        assert!(run(&s, json!({}), false).is_err(), "{stmt}");
+    }
+    for v in [
+        "<WebView/>",
+        r#"<Action label="a" id="a" url="bad"/>"#,
+        r#"<Text text={s.items.pop()}/>"#,
+        r#"<Action label="a" id="x"/><Action label="b" id="x"/>"#,
+        r#"<VStack>{[1,2].map(x=><Text text="missing"/>)}</VStack>"#,
+    ] {
+        assert!(run(&stateful("", v), json!({}), false).is_err(), "{v}")
+    }
+}
+#[test]
+fn resource_bounds_and_cancellation() {
+    for stmt in [
+        "for(let i=0;i>=0;i++)s.n=3;",
+        "s.x=1/0;",
+        "s.items.push(s);",
+        "s.items[100000]=1;",
+        "for(let i=0;i<129;i++)s.items.push(1);",
+        "let a=[1];for(let i=0;i<26;i++) a=[a,a];s.items=a;",
+        "let x=\"a\";for(let i=0;i<16;i++) x=x+x;s.x=x;",
+    ] {
+        assert!(
+            run(&stateful(stmt, CONTROL), json!({}), false).is_err(),
+            "{stmt}"
+        );
+    }
+    let src = stateful("", CONTROL);
+    assert!(evaluate_live(&src, "{}", false, Arc::new(AtomicBool::new(true))).is_err());
+    assert!(run(&src, json!({}), false).is_ok());
+}
+#[test]
+fn loop_and_snapshot() {
+    let src = stateful(
+        r#"let total=0; for(const d of [1,2,3]) {total+=d;} s.n=total;
+       if(event.id==="step") {s.items.push(s.n); s.items.unshift(s.n+1);}"#,
+        r#"<Action id="step" label="下一步"/><Text text={s.items.join(" · ")}/>"#,
+    );
+    let first = run(&src, json!({}), false).unwrap();
+    let second = run(&src, event(&first, "step", Value::Null), false).unwrap();
+    assert_eq!(second["state"]["items"], json!([7, 6]));
+}
+
+#[test]
+fn structured_components_limit_data_and_links() {
+    for bad in [
+        r#"<Table id="t" label="表" columns={["a","b"]} rows={[["a",{}]]} initial={0}/>"#,
+        r#"<Timeline id="t" label="序" rows={[["A","B","ref"]]} initial={0}/>"#,
+        r#"<Timeline id="t" label="序" rows={[["A","B"]]} source="guess" initial={0}/>"#,
+        r#"<Chart id="t" kind="3d" label="图" columns={["X","A"]} rows={[]} initial={0}/>"#,
+        r#"<Chart id="t" kind="pie" label="图" columns={["X","A","B"]} rows={[["a",1,2]]} initial={0}/>"#,
+        r#"<Chart id="t" kind="scatter" label="图" columns={["X","Y"]} rows={[["a",1]]} initial={0}/>"#,
+        r#"<Chart id="t" kind="bar" label="图" columns={["X","Y"]} rows={[["a",1]]} initial={1}/>"#,
+    ] {
+        assert!(run(&stateful("", bad), json!({}), false).is_err(), "{bad}")
+    }
+    for kind in [
+        "line",
+        "area",
+        "scatter",
+        "bar",
+        "horizontal",
+        "pie",
+        "donut",
+    ] {
+        let view = format!(
+            r#"<Chart id="t" kind="{kind}" label="图" columns={{["X","Y"]}} rows={{[[1,0],[2,5]]}} initial={{s.n}}/>"#
+        );
+        let src = stateful("s.n=event.id===\"t\" ? parseInt(event.value):0;", &view);
+        let a = run(&src, json!({}), false).unwrap();
+        let b = run(&src, event(&a, "t", json!(1)), false).unwrap();
+        assert_eq!(b["state"]["n"], 1);
+    }
+}
+
+#[test]
+fn chart_numbers_are_bounded_and_conversion_is_view_only() {
+    let src = stateful(
+        r#"s.data=[["3","8"],["6",null]];"#,
+        r#"<Chart id="p" label="点" kind="scatter" columns={["页","时间"]} rows={s.data} initial={0}/><Metric label="分钟" value={s.data[0][1]}/>"#,
+    );
+    let v = run(&src, json!({}), false).unwrap();
+    assert_eq!(
+        v["view"]["children"][0]["props"]["rows"],
+        json!([[3, 8], [6, null]])
+    );
+    assert_eq!(v["view"]["children"][1]["props"]["value"], 8);
+    assert_eq!(v["state"]["data"][0], json!(["3", "8"]));
+    for invalid in ["", " ", "8分钟", "08", "8e13", "null", "false"] {
+        assert!(
+            run(
+                &src.replace("\"8\"", &json!(invalid).to_string()),
+                json!({}),
+                false
+            )
+            .is_err()
+        );
+    }
+    let extrema = stateful(
+        "",
+        r#"<Bar label="值" value={s.n} max={Math.max(...[9,7,12].map(v=>v))}/>"#,
+    );
+    assert_eq!(
+        run(&extrema, json!({}), false).unwrap()["view"]["children"][0]["props"]["max"],
+        12
+    );
+    assert!(
+        run(
+            &extrema.replace("[9,7,12]", "[9,null,12]"),
+            json!({}),
+            false
+        )
+        .is_err()
+    );
+}
