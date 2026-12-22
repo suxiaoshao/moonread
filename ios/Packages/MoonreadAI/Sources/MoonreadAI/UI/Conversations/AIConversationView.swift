@@ -40,7 +40,6 @@ public struct AIConversationView: View {
     @State private var atBottom = true
     @State private var visible = false
     @FocusState private var inputFocused: Bool
-    @State private var restoreInputFocus = false
     @State private var notice: AIActionNotice?
     @Environment(\.launchEnvironment) private var launchEnvironment
     @State private var feedbackPresenter = AIReplyFeedbackPresenter()
@@ -66,7 +65,6 @@ public struct AIConversationView: View {
             visible = false
             ai.cancelHistoryRequest(conversationID)
             notice = nil
-            restoreInputFocus = false
             ai.proposals.closeSession(conversationID)
         }
     }
@@ -140,7 +138,7 @@ public struct AIConversationView: View {
                 conversation: conversation, placement: placement, modelTarget: .conversation(conversation.id),
                 pickingKind: $pickingKind, attachmentPreview: $attachmentPreview, inputFocused: $inputFocused,
                 onSend: {
-                    restoreInputFocus = inputFocused
+                    inputFocused = false
                     Task { await returnToLatest(conversation.id) }
                 })
         }
@@ -164,12 +162,6 @@ public struct AIConversationView: View {
             if !Task.isCancelled { highlightedTurn = nil }
         }
         .navigationTitle(conversation.title).navigationBarTitleDisplayMode(.inline)
-        .onChange(of: conversation.submitting) { _, submitting in
-            if !submitting, restoreInputFocus, visible {
-                inputFocused = true
-                restoreInputFocus = false
-            }
-        }
         .onReceive(MainActorNotifications.publisher(for: .aiActionFailed)) { notification in
             guard visible, let event = notification.object as? AIActionNotice, event.sessionID == conversationID else { return }
             notice = event
