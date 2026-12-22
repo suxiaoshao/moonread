@@ -9,7 +9,8 @@ struct AIWidgetDrawing: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @ScaledMetric(relativeTo: .footnote) private var labelSize: CGFloat = 13
-    @State private var width: CGFloat = 0
+    @Environment(\.aiMessageColumn) private var column
+    @State private var nestedWidth: CGFloat?
     @State private var choices: [String] = []
 
     private var accent: Color { Color(uiColor: theme.accent) }
@@ -25,6 +26,7 @@ struct AIWidgetDrawing: View {
         let chosen = session.expanded["pick:" + node.key] ?? node.string("initial")
         let active = data.items.first { $0.id == chosen } ?? data.items.first
         let selected = active?.id ?? ""
+        let width = nestedWidth ?? column?.width ?? 0
         let layout = AIDrawingLayout(data, width: max(width, 1), font: labelSize, labels: showLabels, selected: selected)
         let useList = voiceOver || typeSize > .xLarge || !layout.fits || width < 220
         VStack(alignment: .leading, spacing: 12) {
@@ -70,8 +72,12 @@ struct AIWidgetDrawing: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) {
             $0.size.width
-        } action: {
-            width = $0
+        } action: { actual in
+            // A nested card or grid can be narrower than its message. Only a live
+            // view knows this width; never feed the detached sizer's bounds back.
+            guard column?.measuring != true, actual > 0 else { return }
+            let local = actual == column?.width ? nil : actual
+            if nestedWidth != local { nestedWidth = local }
         }
     }
     private func rows(_ drawing: AIDrawing, selected: String) -> some View {

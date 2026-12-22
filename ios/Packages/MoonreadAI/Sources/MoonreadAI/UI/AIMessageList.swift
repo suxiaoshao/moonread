@@ -76,6 +76,22 @@ public struct AIMessageList: UIViewControllerRepresentable {
     }
 }
 
+/// The offscreen host receives sizeThatFits proposals but has no reliable view bounds.
+/// Supply the same padded column to measurement and the first layout of a reused cell.
+struct AIMessageColumn: Equatable {
+    let width: CGFloat
+    let measuring: Bool
+}
+
+extension EnvironmentValues {
+    @Entry var aiMessageColumn: AIMessageColumn?
+}
+
+private struct AIResultMeasurement: Equatable {
+    let version: Int
+    let size: CGSize
+}
+
 struct AIMessageListAppearance: Equatable {
     let theme: ThemeSurface
     let typeSize: DynamicTypeSize
@@ -449,19 +465,29 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
                             cell?.processToggleLabelFrame = frame
                         }))
         }
-        // Result cards can resize without a new row version. Only the displayed
-        // content observes those changes; the offscreen sizer uses sizeThatFits.
-        guard cell != nil, let row = rows[id], case .result = row.kind else { return AnyView(content) }
+        guard let row = rows[id], case .result = row.kind else { return AnyView(content) }
+        let column = AIMessageColumn(width: max(0, tableView.bounds.width - 2 * LayoutTokens.content), measuring: cell == nil)
+        let result = content.environment(\.aiMessageColumn, column)
+        guard let cell else { return AnyView(result) }
+
+        // A final stream delta can replace the cached measurement even if the visible
+        // content did not change size. Reconcile once for that version as well.
         let version = row.version
         return AnyView(
-            content.onGeometryChange(for: CGSize.self, of: { $0.size }) { [weak self] size in
-                DispatchQueue.main.async { [weak self] in
-                    guard let self, self.rows[id]?.version == version,
+            result.onGeometryChange(for: AIResultMeasurement.self) {
+                .init(version: version, size: $0.size)
+            } action: { [weak self, weak cell] measurement in
+                let size = measurement.size
+                DispatchQueue.main.async { [weak self, weak cell] in
+                    guard let self, cell?.rowID == id, self.rows[id]?.version == measurement.version,
                         abs(size.width - self.tableView.bounds.width) < 0.5
                     else { return }
                     self.hostedContentResized(id, height: size.height)
                 }
-            })
+            }
+            // UIKit applies the final row height before a disclosure animation finishes.
+            // Measure the intrinsic content above, and keep its top edge fixed meanwhile.
+            .frame(minHeight: 0, maxHeight: .infinity, alignment: .top))
     }
     private func measureHosted(_ content: AnyView) -> CGFloat {
         if rowSizer == nil {

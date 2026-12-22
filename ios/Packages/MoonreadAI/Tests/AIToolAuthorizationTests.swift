@@ -270,3 +270,49 @@ extension AIToolAuthorizationTests {
         return try AIDrawing(AIWidgetNode(raw))
     }
 }
+
+extension AIToolAuthorizationTests {
+    @MainActor func testDrawingHeightInMessageUsesItsProposedWidthOnFirstMeasurement() throws {
+        var points = [[String: Any]]()
+        for i in 0..<12 {
+            let position: [Double] = [Double(50 + i % 3 * 130), Double(52 + i / 3 * 136)]
+            let name = i % 2 == 0 ? "示例甲" : "示例"
+            points.append(mark("Point", ["key": "p\(i)", "at": position, "text": name]))
+        }
+        var links = [[String: Any]]()
+        for i in 0..<12 {
+            for step in [1, 3] where i + step < 12 && (step == 3 || i % 3 != 2) {
+                links.append(mark("Link", ["key": "r\(links.count)", "from": "p\(i)", "to": "p\(i+step)", "text": "同行", "ref": "source"]))
+            }
+        }
+        XCTAssertEqual(links.count, 17)
+        func measure(width: CGFloat, marks: [[String: Any]], list: Bool = false) throws -> CGFloat {
+            let node = try AIWidgetNode([
+                "tag": "Drawing", "props": ["id": "d", "label": "示意图", "size": [360.0, 512.0]], "children": marks,
+            ])
+            let presentation = AIMessagePresentation()
+            let controller = AIMessageListController()
+            controller.presentation = presentation
+            controller.loadViewIfNeeded()
+            controller.tableView.frame = CGRect(x: 0, y: 0, width: width, height: 680)
+            let session = presentation.session(for: "answer")
+            if list { session.expanded["list:d"] = "open" }
+            let row = AIMessageViewportRow(id: "answer", turnID: "t", version: 1, kind: .result, nativeText: nil)
+            controller.update(
+                rows: [row],
+                render: { _, _ in
+                    AnyView(AIWidgetDrawing(node: node, session: session, excerpts: [:]))
+                }, background: .white, bottomInset: 0, request: .init(),
+                appearance: .init(theme: .initial, typeSize: .large, highlightedTurn: nil))
+            return controller.tableView(controller.tableView, heightForRowAt: IndexPath(row: 0, section: 0))
+        }
+        let all = points + links
+        let initial = try measure(width: 390, marks: all)
+        // Keep the label visibility button in both headers. Extra collapsed links must not add list rows.
+        XCTAssertEqual(try measure(width: 390, marks: points + links.prefix(1)), initial, accuracy: 2)
+        XCTAssertEqual(try measure(width: 430, marks: all) - initial, 40.0 * 512.0 / 360.0, accuracy: 2)
+        XCTAssertGreaterThan(try measure(width: 390, marks: all, list: true), initial + 1000)
+        let crossing = mark("Link", ["key": "blocked", "from": "p0", "to": "p2", "text": "同行"])
+        XCTAssertGreaterThan(try measure(width: 390, marks: all + [crossing]), initial + 600)
+    }
+}
