@@ -409,3 +409,57 @@ final class AIReadingToolsTests: AIReadingToolsFixture {
         XCTAssertEqual(changed.object["error"]?.object["code"], .string("stale_cursor"))
     }
 }
+extension AIReadingToolsTests {
+    func testInteractiveReferencesUseThisTurnsCommittedPassagesAndStatisticsUseRecordedDays() async throws {
+        let (root, reader, book, store, tools) = try await fixture()
+        defer {
+            try? store.index.session.close()
+            try? FileManager.default.removeItem(at: root)
+        }
+        let ref = JSONValue.string(AIReadingTools.bookRef(book.fixtureSHA256))
+        let read = try await invoke(tools, "read_text", ["bookRef": ref, "maxBytes": .number(32)])
+        let handle = try XCTUnwrap(read.object["data"]?.object["sourceRef"]?.string)
+        let source = try XCTUnwrap(read.object["data"]?.object["text"]?.string)
+        var turn = AIConversationTurn(id: "test")
+        turn.process = [
+            .init(
+                id: "guide", kind: .tool, name: AIInteractiveGuide.name, output: .object(["version": .string(AIInteractiveGuide.version)]),
+                resultID: "one"),
+            .init(id: "read", kind: .tool, name: "read_text", output: read, resultID: "two"),
+            .init(id: "answer", kind: .text, text: "回顾\n```moonui\n<VStack/>\n```"),
+        ]
+        let answer = try XCTUnwrap(AIInteractiveBlock.split(turn, active: true))
+        XCTAssertEqual(answer.block.excerpts[handle]?.text, source)
+        XCTAssertNil(answer.block.excerpts["fabricated"])
+        turn.process[1].resultID = nil
+        XCTAssertTrue(try XCTUnwrap(AIInteractiveBlock.split(turn, active: true)).block.excerpts.isEmpty)
+
+        try await reader.reader.saveReading(
+            [
+                .init(
+                    id: "ai-fact", sessionId: "s", visitId: "v", bookId: book.id, startedMs: 1_728_000_000_000, endedMs: 1_728_001_020_000,
+                    localDay: 20000, utcOffsetSeconds: 0, preview: false, exposures: [.init(startUtf8: 0, endUtf8: 8, durationMs: 1020000)])
+            ], generation: 0)
+        let stats = try await invoke(
+            tools, "get_reading_statistics", ["view": .string("days"), "fromDate": .string("2024-10-04"), "toDate": .string("2024-10-04")])
+        let item = try XCTUnwrap(stats.object["data"]?.object["items"]?.array?.first)
+        XCTAssertEqual(item.object["durationMs"], .number(1020000))
+        XCTAssertEqual(item.object["date"], .string("2024-10-04"))
+        if let make = AIInteractiveHost.make {
+            let day = try JSONDecoder().decode(AIStatisticsRow.self, from: JSONEncoder().encode(item))
+            let date = try XCTUnwrap(day.date)
+            for tag in ["Chart kind=\"bar\" unit=\"分钟\"", "Table"] {
+                let code = """
+                    function update(state,event){return state||{i:0};}
+                    <VStack><\(tag) id="pick" label="每日阅读" columns={["日期","分钟"]} rows={[["\(date)",\(day.durationMs)/60000]]} initial={s.i}/></VStack>
+                    """
+                let raw = try await Task.detached { try make().run(code, "{}", false) }.value
+                let response = try JSONDecoder().decode(JSONValue.self, from: raw)
+                let view = response.object["view"]?.object["children"]?.array?.first
+                XCTAssertEqual(view?.object["props"]?.object["rows"], .array([.array([.string(date), .number(17)])]))
+            }
+        }
+        let after = try await reader.reader.book(book.id)
+        XCTAssertEqual(after.positionUtf8, 0)
+    }
+}

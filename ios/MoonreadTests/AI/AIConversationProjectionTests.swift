@@ -134,3 +134,48 @@ final class AIConversationProjectionConversationTests: AppConversationFixture {
     }
 
 }
+extension AIConversationProjectionConversationTests {
+    func testInteractiveStreamKeepsInputsAndStateAndHistoryRequiresOpen() async throws {
+        guard AIInteractiveHost.make != nil else { throw XCTSkip("Local interactive runtime only") }
+        let prefix = """
+            function update(state,event){const s=state||{n:1}; if(event.id==="plus"){s.n+=1;}return s;}
+            <VStack><Action id="plus" label="增加"/><Entry id="draft" label="提交" text="草稿"/><Metric value={s.n} label="总数"/>
+            """
+        func block(_ tail: String = "", live: Bool = true, final: Bool = false) -> AIInteractiveBlock {
+            .init(source: prefix + tail, complete: final, live: live, interrupted: false, excerpts: [:])
+        }
+        let presentation = AIMessagePresentation()
+        let session = presentation.session(for: "answer")
+        func settle(_ session: AIInteractiveSession) async {
+            let done = XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in MainActor.assumeIsolated { !session.evaluating } }, object: nil)
+            await fulfillment(of: [done], timeout: 5)
+        }
+        session.receive(block())
+        await settle(session)
+        XCTAssertNotNil(session.element?.control("plus"))
+        session.drafts["draft"] = "保留"
+        session.press("plus", "")
+        let complete = block("<Text text=\"完成\"/></VStack>", live: false, final: true)
+        session.receive(complete)
+        await settle(session)
+        XCTAssertEqual(session.element?.children.first(where: { $0.tag == "Metric" })?.number("value"), 2)
+        XCTAssertEqual(session.drafts["draft"], "保留")
+        XCTAssertTrue(presentation.session(for: "answer") === session)
+        let history = AIInteractiveSession()
+        history.receive(complete)
+        XCTAssertFalse(history.activated)
+        XCTAssertNil(history.element)
+        history.receive(complete, open: true)
+        await settle(history)
+        XCTAssertEqual(history.element?.children.first(where: { $0.tag == "Metric" })?.number("value"), 1)
+        let invalid = AIInteractiveSession()
+        invalid.receive(
+            .init(
+                source: "function update(state,event){return globalThis;}\n<VStack><Text text=\"x\"/></VStack>", complete: true, live: true,
+                interrupted: false, excerpts: [:]))
+        await settle(invalid)
+        XCTAssertNil(invalid.element)
+        XCTAssertFalse(invalid.error.isEmpty)
+    }
+}

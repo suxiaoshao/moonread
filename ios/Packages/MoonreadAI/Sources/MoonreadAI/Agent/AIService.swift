@@ -58,7 +58,7 @@ private enum AIHistoryRequest: Equatable {
     public var running = false
     /// The latest visible message, from the newest page that connecting already loads.
     public var preview: String {
-        if running, !partialText.isEmpty { return Self.plain(partialText) }
+        if running, !partialText.isEmpty { return assistantPreview(partialText, turnID: head.currentTurn) }
         for entry in entries.reversed() {
             let object = entry.message.object
             switch object["role"]?.string {
@@ -67,13 +67,21 @@ private enum AIHistoryRequest: Equatable {
                 let text =
                     parts.filter { $0.object["type"]?.string == "text" }.compactMap { $0.object["text"]?.string }.joined()
                     + (object["content"]?.object["value"]?.string ?? "")
-                if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return Self.plain(text) }
+                if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return assistantPreview(text, turnID: entry.turn) }
             case "user":
                 return Self.plain(entry.userText ?? AIConversationTurn.text(object["content"]))
             default: break
             }
         }
         return ""
+    }
+    private func assistantPreview(_ text: String, turnID: String) -> String {
+        if text.contains("```moonui"), let turn = turns.last(where: { $0.id == turnID }),
+            let result = AIInteractiveBlock.split(turn, active: running && head.currentTurn == turnID)
+        {
+            return Self.plain(result.text)
+        }
+        return Self.plain(text)
     }
     private static func plain(_ markdown: String) -> String {
         // A one-line list preview, not a Markdown rendering.

@@ -113,3 +113,60 @@ final class AIToolAuthorizationTests: AgentRuntimeFixture {
 
     }
 }
+extension AIToolAuthorizationTests {
+    func testInteractiveGuideRequiresToolResultInThisTurnAndPreservesPlainReplay() async throws {
+        let owner = UUID().uuidString
+        let repository = try await makeRepository(owner)
+        let textReply = """
+            调整阅读计划。
+            ```moonui
+            function update(state,event){const s=state||{n:20};if(event.id==="minutes"){s.n=event.value;}return s;}
+            <VStack><Slider id="minutes" label="分钟" min={5} max={60} initial={s.n}/></VStack>
+            ```
+            """
+        let model = AgentModel([
+            [
+                .streamStart(warnings: []),
+                .toolCall(.init(toolCallId: "one", toolName: "interactive_guide", input: #"{"kind":"controls"}"#)),
+                .finish(finishReason: .init(unified: .toolCalls), usage: .init(), providerMetadata: nil),
+            ],
+            text(textReply),
+        ])
+        let configuration = config(model)
+        let runtime = try await AIAgentRuntime(
+            id: owner, store: AIAgentStore(repository: repository),
+            tools: AIInteractiveGuide.tools, resolve: { configuration })
+        try await runtime.enqueue("请给我一个可调计划")
+        await runtime.wait()
+        let entries = try await runtime.history()
+        let turn = try XCTUnwrap(AIConversationTurn.committed(entries).last)
+        XCTAssertEqual(turn.outcome, .completed)
+        XCTAssertEqual(turn.answer, textReply)
+        let block = try XCTUnwrap(AIInteractiveBlock.split(turn, active: false))
+        XCTAssertEqual(block.text, "调整阅读计划。")
+        XCTAssertTrue(block.block.complete)
+        XCTAssertFalse(block.block.live)
+        let disabled = AIMessageRow.project(turn, active: false, confirmations: [], expanded: false)
+        XCTAssertEqual(disabled.compactMap { $0.nativeText?.text }, [block.text])
+        let enabled = AIMessageRow.project(turn, active: false, confirmations: [], expanded: false, interactiveEnabled: true)
+        XCTAssertEqual(
+            enabled.filter {
+                if case .interactive = $0.content { return true }
+                return false
+            }.count, 1)
+        var splitFence = turn
+        let last = splitFence.process.count - 1
+        for length in 1...4 {
+            splitFence.process[last].text = String(textReply.dropLast(length))
+            let streaming = try XCTUnwrap(AIInteractiveBlock.split(splitFence, active: true))
+            XCTAssertEqual(streaming.block.source, block.block.source)
+            XCTAssertFalse(streaming.block.complete)
+            XCTAssertTrue(try XCTUnwrap(AIInteractiveBlock.split(splitFence, active: false)).block.interrupted)
+        }
+        var noGuide = turn
+        noGuide.process.removeAll { $0.kind == .tool }
+        XCTAssertNil(AIInteractiveBlock.split(noGuide, active: true))
+        let calls = await model.count
+        XCTAssertEqual(calls, 2)
+    }
+}

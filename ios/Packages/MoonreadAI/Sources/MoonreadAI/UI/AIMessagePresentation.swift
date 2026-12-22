@@ -9,6 +9,19 @@ public typealias AIProcessExpansionHandler = @MainActor @Sendable (AIProcessExpa
     let nativeMarkdown = AINativeMarkdownCache()
     var messageHeights: [AIMessageHeightKey: CGFloat] = [:]
 
+    private var sessions: [String: AIInteractiveSession] = [:]
+    private var order: [String] = []
+
+    func session(for id: String) -> AIInteractiveSession {
+        order.removeAll { $0 == id }
+        order.append(id)
+        if let existing = sessions[id] { return existing }
+        if order.count > 24 { sessions.removeValue(forKey: order.removeFirst()) }
+        let session = AIInteractiveSession()
+        sessions[id] = session
+        return session
+    }
+
     public init() {}
 
     public func resetHistory() {

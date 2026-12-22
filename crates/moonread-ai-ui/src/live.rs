@@ -259,15 +259,23 @@ fn validate_data(tag: &str, p: &Value) -> R<()> {
 #[derive(Default)]
 struct Contract {
     count: usize,
+    visualizations: usize,
+    cells: usize,
     controls: HashMap<String, (String, Value)>,
 }
 impl Contract {
-    fn inspect(&mut self, view: &Value, d: usize) -> R<()> {
+    fn inspect(&mut self, view: &Value, d: usize, rows: usize) -> R<()> {
         self.count += 1;
         if d > 10 || self.count > 96 {
             return Err("界面过大");
         }
         let tag = required(&view["tag"], 32)?;
+        // Nested adaptive rows multiply layout attempts. Bound native work
+        // separately from VM fuel, including charts with many data cells.
+        let rows = rows + usize::from(tag == "Row");
+        if rows > 2 {
+            return Err("横排嵌套过深");
+        }
         let p = &view["props"];
         for (k, v) in p.as_object().ok_or("缺少属性")? {
             if !attribute(tag, k) {
@@ -322,7 +330,15 @@ impl Contract {
                     bounded(&p["max"])?;
                 }
             }
-            "Chart" | "Table" | "Timeline" => validate_data(tag, p)?,
+            "Chart" | "Table" | "Timeline" => {
+                validate_data(tag, p)?;
+                self.visualizations += 1;
+                let width = p["columns"].as_array().map_or(2, Vec::len);
+                self.cells += width * p["rows"].as_array().map_or(0, Vec::len);
+                if self.visualizations > 4 || self.cells > 256 {
+                    return Err("数据视图超出预算");
+                }
+            }
             "Source" => {
                 required(&p["ref"], 160)?;
             }
@@ -364,7 +380,7 @@ impl Contract {
             if !k.is_null() && !keys.insert(k.to_string()) {
                 return Err("同一列表不可重用键");
             }
-            self.inspect(c, d + 1)?;
+            self.inspect(c, d + 1, rows)?;
         }
         Ok(())
     }
@@ -487,7 +503,7 @@ fn evaluate_live(src: &str, input: &str, partial: bool, stop: Ticket) -> R<Strin
         state_ok(&result["state"], 0)?;
         normalize_view(&mut result["view"], 0)?;
         let mut contract = Contract::default();
-        contract.inspect(&result["view"], 0)?;
+        contract.inspect(&result["view"], 0, 0)?;
         if contract.count < 2 {
             return Err("没有可呈现内容");
         }

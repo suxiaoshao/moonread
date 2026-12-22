@@ -227,3 +227,34 @@ fn chart_numbers_are_bounded_and_conversion_is_view_only() {
         .is_err()
     );
 }
+
+#[test]
+fn references_are_inert_and_native_work_is_bounded() {
+    let view = r#"<Timeline id="t" label="线索" rows={[["甲","摘录"],["乙","说明"]]} initial={0} refs={["source:1",null]}/><Source ref="source:1"/>"#;
+    let complete = run(&stateful("", view), json!({}), false).unwrap();
+    assert_eq!(
+        complete["view"]["children"][0]["props"]["refs"][1],
+        Value::Null
+    );
+    assert!(run(&stateful("", &view.replace(",null", "")), json!({}), false).is_err());
+    assert!(
+        run(
+            &stateful("", r#"<Source ref="source:1" url="other"/>"#),
+            json!({}),
+            false
+        )
+        .is_err()
+    );
+    assert!(
+        run(
+            &stateful("", "<Row><Row><Row/></Row></Row>"),
+            json!({}),
+            false
+        )
+        .is_err()
+    );
+    let many: String = (0..5)
+        .map(|i| format!(r#"<Table id="t{i}" label="例" columns={{["键","值"]}} rows={{[]}}/>"#))
+        .collect();
+    assert!(run(&stateful("", &many), json!({}), false).is_err());
+}

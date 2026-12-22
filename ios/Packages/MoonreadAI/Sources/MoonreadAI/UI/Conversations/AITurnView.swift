@@ -485,6 +485,7 @@ private struct AIProcessToggle: View {
 /// One hosting cell is one presentation block. Navigation and previews remain SwiftUI.
 struct AIMessageRowView: View {
     let row: AIMessageRow
+    let presentation: AIMessagePresentation
     let conversationID: String
     let taskObject: AITaskObject?
     let preview: (AIReadingAttachment) -> Void
@@ -538,6 +539,8 @@ struct AIMessageRowView: View {
                 }.padding(LayoutTokens.content)
                     .background(Color(uiColor: theme.surface), in: .rect(cornerRadius: LayoutTokens.inputRadius))
             case .image(let image): AIGeneratedImageView(owner: conversationID, attachment: image)
+            case .interactive(let block):
+                AIInteractiveAnswer(block: block, session: presentation.session(for: row.id))
             case .result(let result, _):
                 switch result.body {
                 case .bookFilter(let suggestion, let summary):

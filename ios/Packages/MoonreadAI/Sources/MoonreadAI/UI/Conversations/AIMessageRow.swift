@@ -24,6 +24,7 @@ struct AIMessageRow: Identifiable, Equatable {
         case image(AIImageAttachment)
         case result(AIResultValue, [JSONValue])
         case noteSuggestions([AINoteSuggestion])
+        case interactive(AIInteractiveBlock)
         case error(String)
         case actions(String, AIAgentStatus)
 
@@ -39,6 +40,7 @@ struct AIMessageRow: Identifiable, Equatable {
             case (.image(let a), .image(let b)):
                 a.attachmentRef == b.attachmentRef && a.width == b.width && a.height == b.height && a.mimeType == b.mimeType
             case (.result(let a, let x), .result(let b, let y)): a.id == b.id && x == y
+            case (.interactive(let a), .interactive(let b)): a == b
             case (.noteSuggestions(let a), .noteSuggestions(let b)): a == b
             case (.error(let a), .error(let b)): a == b
             case (.actions(let a, let s), .actions(let b, let t)): a == b && s == t
@@ -53,14 +55,14 @@ struct AIMessageRow: Identifiable, Equatable {
 
     var isHistoryMessage: Bool {
         switch content {
-        case .user, .block, .image, .result, .noteSuggestions, .error: true
+        case .user, .block, .image, .result, .interactive, .noteSuggestions, .error: true
         default: false
         }
     }
 
     static func project(
         _ turn: AIConversationTurn, active: Bool, confirmations: [AIAgentConfirmation], expanded: Bool,
-        itemExpansion: Set<AIProcessExpansionID> = []
+        itemExpansion: Set<AIProcessExpansionID> = [], interactiveEnabled: Bool = false
     ) -> [Self] {
         var rows: [Self] = []
         func add(_ id: String, _ content: Content) { rows.append(.init(id: id, turnID: turn.id, content: content)) }
@@ -80,6 +82,7 @@ struct AIMessageRow: Identifiable, Equatable {
         let completed = turn.outcome == .completed
         let running = active && confirmations.isEmpty && [.running, .compacting].contains(turn.outcome)
         let finalTextID = turn.finalTextID
+        let interaction = AIInteractiveBlock.split(turn, active: active)
         let collapsible = (completed || running) && turn.process.contains { $0.kind != .input && $0.id != finalTextID }
         let requestNames = !collapsible || expanded ? AIToolRequestNames.preceding(turn.process) : [:]
         var insertedProcessToggle = false
@@ -100,7 +103,20 @@ struct AIMessageRow: Identifiable, Equatable {
                         uniqueKeysWithValues: block.items.compactMap { item in
                             requestNames[item.id].map { (item.id, $0) }
                         }))
-                add(block.id, .block(block, turn.outcome, state))
+                if block.id == finalTextID, let interaction {
+                    var item = block.items[0]
+                    item.text = interaction.text
+                    if !item.text.isEmpty {
+                        add(block.id, .block(.init(items: [item]), turn.outcome, state))
+                    }
+                    if interactiveEnabled {
+                        add(block.id + "/interactive", .interactive(interaction.block))
+                    } else if item.text.isEmpty {
+                        add(block.id, .error(String(localized: "此版本无法打开交互回答。")))
+                    }
+                } else {
+                    add(block.id, .block(block, turn.outcome, state))
+                }
             }
         }
         if active && turn.process.contains(where: { $0.entry != nil }) && turn.answer.isEmpty && !turn.process.contains(where: \.isRunning)
@@ -125,7 +141,7 @@ struct AIMessageRow: Identifiable, Equatable {
         if let error = turn.error { add(turn.id + "/error", .error(error)) }
         let ended = [.completed, .stopped, .interrupted, .failed, .limitReached].contains(turn.outcome)
         if !active && ended && (!turn.answer.isEmpty || turn.error == nil && [.stopped, .interrupted].contains(turn.outcome)) {
-            add(turn.id + "/actions", .actions(turn.answer, turn.outcome))
+            add(turn.id + "/actions", .actions(interaction?.text ?? turn.answer, turn.outcome))
         }
         return rows
     }
@@ -170,7 +186,8 @@ extension AIConversation {
                 rows += cached.rows
             } else {
                 let projected = AIMessageRow.project(
-                    turn, active: active, confirmations: confirmations, expanded: expanded, itemExpansion: processItemExpansion
+                    turn, active: active, confirmations: confirmations, expanded: expanded, itemExpansion: processItemExpansion,
+                    interactiveEnabled: AIInteractiveHost.make != nil
                 ).map(versioned)
                 messageTurnCache[turn.id] = .init(
                     turn: turn, active: active, confirmations: confirmations, expanded: expanded, itemExpansion: processItemExpansion,
@@ -220,7 +237,7 @@ extension AIMessageRow {
         case .queued(let input): kind = .input(text: input.text)
         case .image(let image): kind = .image(width: Double(image.width), height: Double(image.height))
         case .confirmation: kind = .confirmation
-        case .result, .noteSuggestions: kind = .result
+        case .result, .interactive, .noteSuggestions: kind = .result
         case .header: kind = .header
         case .processToggle(let expanded, let completed): kind = .processToggle(expanded: expanded, completed: completed)
         default: kind = .other

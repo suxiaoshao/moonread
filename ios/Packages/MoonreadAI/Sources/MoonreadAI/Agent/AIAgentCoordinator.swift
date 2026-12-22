@@ -54,10 +54,11 @@ import Foundation
         let slotID = UUID()
         let work = Task { @MainActor in
             await AIImageStore.shared.bind(id, repository: self.store.repository)
-            let instructions = Self.instructions
+            let trial = AIInteractiveHost.make != nil
+            let instructions = Self.instructions + (trial ? AIInteractiveGuide.instructions : "")
             return try await AIAgentRuntime(
                 id: id, store: self.store,
-                tools: self.appTools(id)
+                tools: self.appTools(id) + (trial ? AIInteractiveGuide.tools : [])
                     + AINativeTools(providers: self.providers, owner: id, makeTransport: self.makeTransport).definitions(),
                 resolve: { [weak self] in
                     guard let self else { throw AIError.storage }
@@ -92,7 +93,7 @@ import Foundation
                     try transport.protect(using: self.providers.availability)
                     let request = try AIProviderRequest(
                         connection: connection, model: model, credential: credential, thinking: selection.thinking, conversationID: id,
-                        instructions: instructions, transport: transport,
+                        instructions: resolved.capabilities.tools == true ? instructions : Self.instructions, transport: transport,
                         onUnauthorized: {
                             try await self.providers.confirmLoginInvalid(connection, sessionID: credential.sessionID)
                         })

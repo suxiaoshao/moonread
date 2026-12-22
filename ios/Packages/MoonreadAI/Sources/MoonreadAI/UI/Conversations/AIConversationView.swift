@@ -102,7 +102,8 @@ public struct AIConversationView: View {
                     Group {
                         if let row = indexed[id] {
                             AIMessageRowView(
-                                row: row, conversationID: conversationID, taskObject: taskObject,
+                                row: row, presentation: conversation.messagePresentation, conversationID: conversationID,
+                                taskObject: taskObject,
                                 preview: { attachmentPreview = $0 },
                                 host: host, onHostAction: performHostAction, toggleProcessItem: toggle
                             )
