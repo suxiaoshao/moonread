@@ -1433,6 +1433,45 @@ import XCTest
             body().label.contains("保留原来的目标内容"),
             "Declining replacement must preserve the destination bytes")
     }
+    func testGlobalLiveSearchRestoresTabsAfterReaderPop() {
+        launch()
+        ready(app.buttons["shelf-builtin"])
+        ready(app.tabBars.buttons["搜索"]).tap()
+        let query = ready(app.searchFields.firstMatch)
+        if !app.keyboards.firstMatch.exists { query.tap() }
+        query.typeText("paiban")
+        waitUntil { query.value as? String == "paiban" }
+        open()
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.002, dy: 0.42))
+        let short = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.42))
+        let across = app.coordinate(withNormalizedOffset: CGVector(dx: 0.90, dy: 0.42))
+        let stats = app.tabBars.buttons["统计"].firstMatch
+        let position = anchor()
+        edge.press(forDuration: 0.05, thenDragTo: short, withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertEqual(anchor(), position)
+        XCTAssertFalse(stats.exists && stats.isHittable)
+        edge.press(forDuration: 0.05, thenDragTo: across)
+        ready(file(sample))
+        XCTAssertTrue(ready(stats).isHittable)
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+
+        // The system can collapse global search to its tab button on return.
+        if app.searchFields.firstMatch.exists {
+            app.searchFields.firstMatch.tap()
+        } else {
+            ready(app.tabBars.buttons["搜索"]).tap()
+        }
+        let editing = ready(app.searchFields.firstMatch)
+        XCTAssertEqual(editing.value as? String, "paiban")
+        editing.typeText("shi")
+        waitUntil { editing.value as? String == "paibanshi" }
+        open()
+        backFromReader()
+        ready(file(sample))
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        selectTab("统计")
+        ready(app.navigationBars["统计"])
+    }
     func testU07SearchShelfAndReturnToResults() {
         launch()
         shelf()

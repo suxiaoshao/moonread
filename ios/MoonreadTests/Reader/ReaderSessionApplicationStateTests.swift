@@ -92,6 +92,34 @@ final class ReaderSessionApplicationStateTests: ApplicationStateFixture {
         XCTAssertEqual(tools.render.visit?.id, listing)
     }
 
+    func testOpeningReaderEndsGlobalSearchInputWithoutCancellingResults() {
+        let shell = LibraryModel().shell
+        shell.selectedTab = .statistics
+        shell.selectedTab = .search
+        shell.setSearchPresented(true)
+        shell.searchFieldText = "  probe  "
+        shell.search.configuration.root.children = [.init(kind: .rule(.shelf(["builtin"])))]
+        shell.search.configuration.sorts = [.init(field: .name, descending: true)]
+        let configuration = shell.search.configuration
+        shell.path.append(.reader(OpeningRequest(target: .book("search-fixture"))))
+        XCTAssertFalse(shell.searchPresented)
+        XCTAssertEqual(shell.searchFieldText, "")
+        shell.searchFieldText = ""
+        shell.setSearchPresented(false)
+        shell.path.removeLast()
+        XCTAssertEqual(shell.selectedTab, .search)
+        XCTAssertEqual(shell.search.query, "  probe  ")
+        XCTAssertEqual(shell.searchFieldText, shell.search.query)
+        XCTAssertEqual(shell.search.configuration, configuration)
+        shell.setSearchPresented(true)
+        shell.searchFieldText = "updated"
+        XCTAssertEqual(shell.search.query, "updated")
+        shell.searchFieldText = ""
+        XCTAssertTrue(shell.search.query.isEmpty)
+        shell.setSearchPresented(false)
+        XCTAssertEqual(shell.selectedTab, .statistics)
+    }
+
     // S440: 取消搜索返回实际入口 tab，不把统计入口错误送回书架。
     func testSearchCancelReturnsToActualOriginAndSettingsTabRemainsValid() {
         let model = LibraryModel()

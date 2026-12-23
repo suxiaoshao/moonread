@@ -650,7 +650,7 @@ private struct MoonreadRoot: View {
             AppSearchView(model: library, search: library.shell.search).navigationDestination(for: LibraryRoute.self) {
                 LibraryDestination(route: $0)
             }
-        }.modifier(LibrarySourceTabVisibility(path: library.shell.searchPath))
+        }.modifier(LibrarySourceTabVisibility(path: shell.searchPath, showsTabsAtRoot: true))
             .modifier(AppSearchField(model: library, search: library.shell.search, quickEntry: true))
     }
     private var settingsStack: some View {
@@ -759,16 +759,17 @@ private struct MoonLaunchCover: View {
 /// One owner per source stack: selection replaces tabs; reading keeps them hidden.
 private struct LibrarySourceTabVisibility: ViewModifier {
     let path: [LibraryRoute]
+    var showsTabsAtRoot = false
     @State private var selectingFolders: Set<LibraryLocation> = []
-    private var hidesTabs: Bool {
-        if path.contains(where: \.isReader) { return true }
-        if case let .folder(location) = path.last { return selectingFolders.contains(location) }
-        return false
+    private var visibility: Visibility {
+        if path.contains(where: \.isReader) { return .hidden }
+        if case let .folder(location) = path.last, selectingFolders.contains(location) { return .hidden }
+        return showsTabsAtRoot && path.isEmpty ? .visible : .automatic
     }
     func body(content: Content) -> some View {
         content
             .onPreferenceChange(LibrarySelectingFolders.self) { selectingFolders = $0 }
-            .toolbarVisibility(hidesTabs ? .hidden : .automatic, for: .tabBar)
+            .toolbarVisibility(visibility, for: .tabBar)
     }
 }
 
