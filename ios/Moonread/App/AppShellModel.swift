@@ -23,7 +23,12 @@ final class AppShellModel {
     }
     @ObservationIgnored private var preparedReaderSource: (id: UUID, lease: ReadingLease)?
     var statisticsPath: [LibraryRoute] = []
-    var searchPath: [LibraryRoute] = []
+    var searchPath: [LibraryRoute] = [] {
+        didSet {
+            // End editing on push, without invoking Cancel or changing the source tab.
+            if oldValue.isEmpty, searchPath.first?.isReader == true { searchPresented = false }
+        }
+    }
     let settingsNavigation: SettingsNavigation
     var path: [LibraryRoute] {
         get {
@@ -92,7 +97,16 @@ final class AppShellModel {
         guard !settingsNavigation.hasDraft else { return }
         if let target { settingsNavigation.select(target) }
     }
-    /// The one search session, owned here so library pages can open it with a scope.
+    /// Native search clears its field on dismissal. While reading, reflect that empty
+    /// field without clearing the results. Popping publishes the original text again.
+    var searchFieldText: String {
+        get { searchPath.first?.isReader == true ? "" : search.query }
+        set {
+            guard searchPath.first?.isReader != true else { return }
+            search.query = newValue
+        }
+    }
+
     func setSearchPresented(_ value: Bool) {
         defer { searchPresented = value }
         guard searchPresented, !value, selectedTab == .search, searchPath.isEmpty else { return }
