@@ -93,11 +93,11 @@ Source: https://crates.io/crates/askama/0.16.1
 Text: df20e0180764bf5b
 
 Rust askama_derive-0.16.1/LICENSE-APACHE
-Source: https://crates.io/crates/askama_derive/0.16.1
+Source: https://github.com/askama-rs/askama/tree/3863808cf594054f7644979ed92caaafc878f378/askama_derive
 Text: 87cb0d734c723c08
 
 Rust askama_derive-0.16.1/LICENSE-MIT
-Source: https://crates.io/crates/askama_derive/0.16.1
+Source: https://github.com/askama-rs/askama/tree/3863808cf594054f7644979ed92caaafc878f378/askama_derive
 Text: df20e0180764bf5b
 
 Rust askama_macros-0.16.1/LICENSE-APACHE
@@ -109,15 +109,15 @@ Source: https://crates.io/crates/askama_macros/0.16.1
 Text: df20e0180764bf5b
 
 Rust askama_parser-0.16.1/LICENSE-APACHE
-Source: https://crates.io/crates/askama_parser/0.16.1
+Source: https://github.com/askama-rs/askama/tree/3863808cf594054f7644979ed92caaafc878f378/askama_parser
 Text: 87cb0d734c723c08
 
 Rust askama_parser-0.16.1/LICENSE-MIT
-Source: https://crates.io/crates/askama_parser/0.16.1
+Source: https://github.com/askama-rs/askama/tree/3863808cf594054f7644979ed92caaafc878f378/askama_parser
 Text: df20e0180764bf5b
 
 Rust askama_parser-0.16.1/benches/librustdoc/LICENSE.md
-Source: https://crates.io/crates/askama_parser/0.16.1
+Source: https://github.com/askama-rs/askama/tree/3863808cf594054f7644979ed92caaafc878f378/askama_parser
 Text: ceca995f2a9ba147
 
 Rust async-trait-0.1.92/LICENSE-APACHE
@@ -135,14 +135,6 @@ Text: 143368af9701a24e
 Rust autocfg-1.5.2/LICENSE-MIT
 Source: https://crates.io/crates/autocfg/1.5.2
 Text: 27995d58ad5c1145
-
-Rust basic-toml-0.1.10/LICENSE-APACHE
-Source: https://crates.io/crates/basic-toml/0.1.10
-Text: 62c7a1e35f564068
-
-Rust basic-toml-0.1.10/LICENSE-MIT
-Source: https://crates.io/crates/basic-toml/0.1.10
-Text: 23f18e03dc49df91
 
 Rust bit-set-0.8.0/LICENSE-APACHE
 Source: https://crates.io/crates/bit-set/0.8.0

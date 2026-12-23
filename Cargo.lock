@@ -59,11 +59,9 @@ dependencies = [
 [[package]]
 name = "askama_derive"
 version = "0.16.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "071ee5ebf2138e3ad180e0aacf6940c2cab5e6d8333741d9925c7bee2b153f39"
+source = "git+https://github.com/askama-rs/askama.git?rev=3863808cf594054f7644979ed92caaafc878f378#3863808cf594054f7644979ed92caaafc878f378"
 dependencies = [
  "askama_parser",
- "basic-toml",
  "glob",
  "memchr",
  "proc-macro2",
@@ -72,6 +70,7 @@ dependencies = [
  "serde",
  "serde_derive",
  "syn 3.0.10",
+ "toml",
 ]
 
 [[package]]
@@ -86,8 +85,7 @@ dependencies = [
 [[package]]
 name = "askama_parser"
 version = "0.16.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2c5ae75772275d268b03ab8bdccdd12117b6169ee23256942b34e46c9f476583"
+source = "git+https://github.com/askama-rs/askama.git?rev=3863808cf594054f7644979ed92caaafc878f378#3863808cf594054f7644979ed92caaafc878f378"
 dependencies = [
  "rustc-hash",
  "serde",
@@ -112,15 +110,6 @@ name = "autocfg"
 version = "1.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
-
-[[package]]
-name = "basic-toml"
-version = "0.1.10"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ba62675e8242a4c4e806d12f11d136e626e6c8361d6b829310732241652a178a"
-dependencies = [
- "serde",
-]
 
 [[package]]
 name = "bit-set"

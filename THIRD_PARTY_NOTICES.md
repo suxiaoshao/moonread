@@ -44,7 +44,7 @@ Litext 保留上游包身份。镜像和固定修订可在上游正式版声明�
 
 ## Rust crates
 
-下表完整列出 Cargo.lock 的 registry 包，包含工具、构建、测试及非 iOS 目标，不表示全部进入 iOS 二进制。iOS 通过 GRDB 使用系统 SQLite（SQLite 为 public domain）。双许可包可按列出的 MIT 或 Apache 许可使用；r-efi 选择 MIT，不要求使用 LGPL。
+下表完整列出 Cargo.lock 的外部依赖，包含工具、构建、测试及非 iOS 目标，不表示全部进入 iOS 二进制。iOS 通过 GRDB 使用系统 SQLite（SQLite 为 public domain）。双许可包可按列出的 MIT 或 Apache 许可使用；r-efi 选择 MIT，不要求使用 LGPL。
 
 MPL-2.0 部分保持原许可，包括 cssparser、cssparser-macros、dtoa-short、selectors 和 UniFFI 各包；没有修改这些包的上游文件。接收者可通过下表每个精确版本的 crates.io 源码包取得对应源代码（下载地址为 `https://crates.io/api/v1/crates/<name>/<version>/download`），也可用本仓库 Cargo.lock 执行 `cargo vendor --locked` 取得同版本源码与校验信息。更大作品的 MIT 不覆盖 MPL 文件；以后修改这些文件时须提供对应修改源码。
 
@@ -56,12 +56,11 @@ MPL-2.0 部分保持原许可，包括 cssparser、cssparser-macros、dtoa-short
 | anstyle | 1.0.15 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/anstyle/1.0.15) |
 | anyhow | 1.0.105 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/anyhow/1.0.105) |
 | askama | 0.16.1 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/askama/0.16.1) |
-| askama_derive | 0.16.1 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/askama_derive/0.16.1) |
+| askama_derive | 0.16.1 @ 3863808c | MIT OR Apache-2.0 | [上游提交](https://github.com/askama-rs/askama/tree/3863808cf594054f7644979ed92caaafc878f378/askama_derive) |
 | askama_macros | 0.16.1 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/askama_macros/0.16.1) |
-| askama_parser | 0.16.1 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/askama_parser/0.16.1) |
+| askama_parser | 0.16.1 @ 3863808c | MIT OR Apache-2.0 | [上游提交](https://github.com/askama-rs/askama/tree/3863808cf594054f7644979ed92caaafc878f378/askama_parser) |
 | async-trait | 0.1.92 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/async-trait/0.1.92) |
 | autocfg | 1.5.2 | Apache-2.0 OR MIT | [源码包](https://crates.io/crates/autocfg/1.5.2) |
-| basic-toml | 0.1.10 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/basic-toml/0.1.10) |
 | bit-set | 0.8.0 | Apache-2.0 OR MIT | [源码包](https://crates.io/crates/bit-set/0.8.0) |
 | bit-vec | 0.8.0 | Apache-2.0 OR MIT | [源码包](https://crates.io/crates/bit-vec/0.8.0) |
 | bitflags | 2.13.2 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/bitflags/2.13.2) |
