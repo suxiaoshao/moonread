@@ -41,7 +41,7 @@ pub fn parse(src: &str, deadline: &dyn Fn() -> bool) -> R<Tree> {
             return Err("不支持注释或可选链");
         }
         for i in 0..n.child_count() {
-            stack.push((n.child(i as u32).ok_or("语法缺失")?, d + 1));
+            stack.push((n.child(i).ok_or("语法缺失")?, d + 1));
         }
     }
     Ok(t)

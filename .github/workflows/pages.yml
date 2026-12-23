@@ -36,10 +36,10 @@ jobs:
       - name: Verify installed Nix
         run: test "$(nix --version | tee /dev/stderr)" = 'nix (Nix) 2.36.1'
       - name: Check generated reader preview data
-        run: nix develop --no-update-lock-file -c cargo run --locked -p moonread-core --bin site-theme-data -- --check
+        run: nix develop .#checks --no-update-lock-file -c cargo run --locked -p moonread-core --bin site-theme-data -- --check
       - name: Build site
         working-directory: docs/site
-        run: nix develop --no-update-lock-file -c zola build
+        run: nix develop .#checks --no-update-lock-file -c zola build
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: docs/site/public
