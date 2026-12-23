@@ -170,6 +170,7 @@ extension ShelfSourceCoordinator {
         var result: [ScannedLibraryItem] = []
         var staleCloudPaths = Set<Data>()
         var unknownCloudPaths = Set<Data>()
+        var incompletePaths = Set<Data>()
         for case let file as URL in enumerator {
             try Task.checkCancellation()
             let value: URLResourceValues
@@ -189,6 +190,7 @@ extension ShelfSourceCoordinator {
             let relative = String(path.dropFirst(prefix.count))
             let availability = SourceCopyAvailability(value)
             if !folder {
+                if value.fileSize == nil || value.contentModificationDate == nil { incompletePaths.insert(Data(relative.utf8)) }
                 if availability == .stale { staleCloudPaths.insert(Data(relative.utf8)) }
                 if availability == .unknown { unknownCloudPaths.insert(Data(relative.utf8)) }
             }
@@ -227,15 +229,18 @@ extension ShelfSourceCoordinator {
                 parent = (parent as NSString).deletingLastPathComponent
             }
         }
-        return LibraryScanSnapshot(items: result, failedPaths: failedPaths, failures: failures, staleCloudPaths: staleCloudPaths)
+        return LibraryScanSnapshot(
+            items: result, failedPaths: failedPaths, failures: failures, staleCloudPaths: staleCloudPaths, incompletePaths: incompletePaths)
     }
 
     func applyLibraryScan(_ id: String, root: URL, scan: LibraryScanSnapshot, index: ReaderIndex) throws {
         try index.scanLibraryShelfPartial(
-            shelfId: id, items: scan.items, failedPaths: scan.failedPaths, staleCloudPaths: scan.staleCloudPaths)
+            shelfId: id, items: scan.items, failedPaths: scan.failedPaths, staleCloudPaths: scan.staleCloudPaths,
+            incompletePaths: scan.incompletePaths)
         if !scan.failures.isEmpty { try index.setLibraryShelfError(shelfId: id, message: scan.failures.joined(separator: "\n")) }
         observeLibraryRoot(id, root: root)
-        publishIndexScan(id, root: root, items: scan.items)
+        // A partial stat is not a version to admit, even if an earlier local copy was readable.
+        publishIndexScan(id, root: root, items: scan.items.filter { !scan.incompletePaths.contains(Data($0.relativePath.utf8)) })
     }
 
     func applyLibraryScan(_ id: String, root: URL, scan: LibraryScanSnapshot) async throws {

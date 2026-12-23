@@ -97,6 +97,54 @@ import XCTest
         withExtendedLifetime((first, second)) {}
     }
 
+    func testRecheckRejectsReplacementBetweenHashAndCachedIdentityReuse() async throws {
+        let f = try await fixture(["sample.txt": Data("Synthetic A".utf8)])
+        defer {
+            try? f.core.session.close()
+            f.clean()
+        }
+        let url = f.directory.appendingPathComponent("sample.txt")
+        let date = Date(timeIntervalSince1970: 1_750_000_000)
+        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+        try await scan(f)
+        let file = try XCTUnwrap(f.core.sourceFileSnapshots(fileId: nil).first)
+        let reader = SourceDecodingRead()
+        let raw = try await reader.hash(at: url)
+        let identity = try await reader.identify(at: url, raw: raw, decoding: file.decoding)
+        XCTAssertTrue(try f.core.publishSourceIdentity(file: file, identity: identity))
+        let cached = try XCTUnwrap(f.core.cachedIdentity(rawSHA: raw.sha, decoding: file.decoding, size: raw.size))
+        XCTAssertEqual(cached, identity)
+        XCTAssertNil(try f.core.cachedIdentity(rawSHA: raw.sha, decoding: "gb18030", size: raw.size))
+        try Data("Synthetic B".utf8).write(to: url)
+        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+        do {
+            _ = try await reader.identify(at: url, raw: raw, decoding: file.decoding, currentCopyOnly: true, cached: cached)
+            XCTFail("A cached result must still match the bytes at the second read")
+        } catch ReaderError.SourceChanged {}
+    }
+
+    func testStaleOpenedCopyCannotResolveFromCachedBodyUntilVerified() async throws {
+        let f = try await fixture(["sample.txt": Data("Synthetic body".utf8)])
+        defer {
+            try? f.core.session.close()
+            f.clean()
+        }
+        try await scan(f)
+        let file = try XCTUnwrap(f.core.sourceFileSnapshots(fileId: nil).first)
+        let lease = try await f.service.reader.openSourceFile(.init(id: file.id, shelfID: file.shelfId, relativePath: file.relativePath))
+        try await f.service.importer.waitForImportFinish(lease.id)
+        let items = try AppDataService.libraryDirectoryItems(f.directory)
+        let shelf = file.shelfId
+        let verified = try await f.service.scopedReads.libraryEntries(.init(shelfID: shelf))
+        XCTAssertNotNil(verified.first?.readingKey)
+        try f.core.scanLibraryShelfPartial(shelfId: shelf, items: items, failedPaths: [], staleCloudPaths: [Data(file.relativePath.utf8)])
+        let pending = try await f.service.scopedReads.libraryEntries(.init(shelfID: shelf))
+        XCTAssertEqual(pending.count, 1)
+        XCTAssertNil(pending.first?.readingKey)
+        XCTAssertEqual(try f.core.indexWork(shelfId: shelf).recheckIDs, [file.id])
+        withExtendedLifetime(lease) {}
+    }
+
     func testStaleCopyRetiresIdentityAndRejectsAnEarlierRead() async throws {
         let f = try await fixture(["sample.txt": Data("Synthetic index fixture.\n".utf8)])
         defer { f.clean() }

@@ -11,15 +11,22 @@ import os
 extension Notification.Name { static let libraryIdentityChanged = Notification.Name("Moonread.libraryIdentityChanged") }
 
 extension ShelfSourceCoordinator {
-    func identityInventory(_ shelfID: String, scannedOnly: Bool = false) async throws -> IdentityInventory {
+    func identityInventory(_ shelfID: String, scannedOnly: Bool = false, rechecksOnly: Bool = false) async throws -> IdentityInventory {
         let admission = try await reads.admission(requiresUsers: false)
         try await reads.facade.requireService().importer.refreshIndexedSourceDecodings(shelfID)
         try scope.validate(admission)
         let core = admission.index
-        let value = try core.libraryIdentityInventory(shelfId: shelfID)
+        let (value, rechecks) = try core.indexWork(shelfId: shelfID)
+        var paths: Set<String>?
+        if scannedOnly {
+            let scanned = indexScanIsCurrent(shelfID, index: core) ? (indexScanFiles[shelfID] ?? []) : []
+            paths =
+                rechecksOnly
+                ? Set(value.pending.compactMap { rechecks.contains($0.id) && scanned.contains($0.relativePath) ? $0.relativePath : nil })
+                : scanned
+        }
         return try IdentityInventory(
-            shelf: core.libraryShelf(shelfID), total: Int(clamping: value.total), pending: value.pending,
-            eligiblePaths: scannedOnly ? (indexScanIsCurrent(shelfID, index: core) ? (indexScanFiles[shelfID] ?? []) : []) : nil)
+            shelf: core.libraryShelf(shelfID), total: Int(clamping: value.total), pending: value.pending, eligiblePaths: paths)
     }
 }
 
@@ -72,10 +79,12 @@ private final class IdentityFileWork: @unchecked Sendable {
                     }
                 }
                 do {
+                    if !includeCloud { try SourceCopyAvailability.requireCurrent(at: url) }
                     let raw = try await read.hash(at: url, currentCopyOnly: true)
                     guard raw.size == file.size, raw.modifiedMilliseconds == file.modified else { throw ReaderError.SourceChanged }
                     let decoding = try await prepareDecoding(raw)
-                    let identity = try await read.identify(at: url, raw: raw, decoding: decoding, currentCopyOnly: true)
+                    let cached = try core.cachedIdentity(rawSHA: raw.sha, decoding: decoding, size: raw.size)
+                    let identity = try await read.identify(at: url, raw: raw, decoding: decoding, currentCopyOnly: true, cached: cached)
                     try read.checkCancellation()
                     guard
                         try core.publishSourceIdentity(
@@ -429,7 +438,9 @@ final class FullIndexController {
                 while !Task.isCancelled {
                     if constrained { break }
                     updateStep(.inventory)
-                    let inventory = try await service.shelf.identityInventory(request.shelf, scannedOnly: request.scannedOnly == true)
+                    // Reapply the switch when running a queued or restored passive scan.
+                    let inventory = try await service.shelf.identityInventory(
+                        request.shelf, scannedOnly: request.scannedOnly == true, rechecksOnly: !automatic)
                     try Task.checkCancellation()
                     updateProgress { progress in
                         progress.failures.removeAll { failure in
@@ -475,6 +486,11 @@ final class FullIndexController {
                                 file: next, shelf: inventory.shelf, core: core, includeCloud: request.includeCloud,
                                 publish: { service.publishLibraryIndexChange(shelfID: $0) },
                                 prepareDecoding: { try await service.importer.prepareSourceDecoding(raw: $0) })
+                        }
+                        // A successful or unavailable copy may become eligible again with the
+                        // same stamp. Keep suppression for cancellation, failures and queued work.
+                        if !Task.isCancelled, admissions[request.shelf]?[next.id] == IndexSourceStamp(next) {
+                            admissions[request.shelf]?[next.id] = nil
                         }
                         if written {
                             committed = true

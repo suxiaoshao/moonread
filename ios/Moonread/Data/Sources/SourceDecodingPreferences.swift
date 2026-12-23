@@ -80,7 +80,8 @@ final class SourceDecodingRead: @unchecked Sendable {
                 sha: raw, size: UInt64(after.fileSize ?? 0), modified: after.contentModificationDate, availability: availability)
         }
     }
-    func identify(at file: URL, raw: RawSourceIdentity, decoding: String, currentCopyOnly: Bool = false) async throws -> SourceTextIdentity
+    func identify(at file: URL, raw: RawSourceIdentity, decoding: String, currentCopyOnly: Bool = false, cached: SourceTextIdentity? = nil)
+        async throws -> SourceTextIdentity
     {
         try await coordinate(at: file) { [self] coordinatedURL in
             var url = coordinatedURL
@@ -91,7 +92,14 @@ final class SourceDecodingRead: @unchecked Sendable {
             guard before.fileSize.map(UInt64.init) == raw.size, before.contentModificationDate == raw.modified else {
                 throw ReaderError.SourceChanged
             }
-            let identity = try probe.identify(filePath: url.path, decoding: decoding)
+            let identity: SourceTextIdentity
+            if let cached {
+                // A same-size replacement can retain the timestamp between coordinated reads.
+                guard try probe.rawSha256(filePath: url.path) == raw.sha else { throw ReaderError.SourceChanged }
+                identity = cached
+            } else {
+                identity = try probe.identify(filePath: url.path, decoding: decoding)
+            }
             url.removeAllCachedResourceValues()
             let after = try url.resourceValues(forKeys: keys)
             let availability = SourceCopyAvailability(after)

@@ -63,8 +63,8 @@ CI 检查本文中的本地链接目标是否存在。
 | 固定阅读背景合成与原生/预览绘制 | Swift `ThemeSurface` / `ReadingPaperView` / `ReadingPreviewBackdrop` | 彩色 RGBA、固定 sRGB；图块/paper/blend/opacity 准备一次，原生与预览共用 ReadingPaperView/PreparedReadingPaper；尺寸只更新 descriptor 所定的贴边/靠角/cover CGRect；内层分页/滚动透明，不动正文布局或坐标 | 平台绘制 |
 | 解码、normalization-v1、正文/原字节 SHA 计算 | Rust `reading/input/text.rs`、`identity/source.rs` 及正文导入共用核心 | 和正文缓存/稳定内容身份一致；Swift 不重算规范正文 | 保持 |
 | fileId/bookId/canonical→正式或 pending 阅读键、索引有效性 | `MoonreadData` 的 `ReaderIndex`、`IndexSources.swift`；Rust `identity/content.rs` 只校验 wire 键 | 当前作用域的导入别名与正文缓存由同一 writer 维护。开书完整准备与批量索引共用文件身份写入事务，核对文件版本与来源后更新映射；App 提供系统协调读取与 iCloud 副本状态 | 2b 写入与任务取数 |
-| 待索引集合与书架索引 inventory | Swift [IndexSources.swift](../../../ios/Packages/MoonreadData/Sources/MoonreadData/IndexSources.swift) | 同一库快照返回总量/pending；有效关系只认路径索引行当前编码、大小与修改时间 | 单一索引池 |
-| 书架同步描述、本机授权绑定和扫描后准入 | Swift [ShelfSourceCoordinator](../../../ios/Moonread/Library/Sources/ShelfSourceCoordinator.swift)、`UserSyncJSON.swift`、`FullIndex.swift` | 用户库裁决同步描述，local_shelf_recovery 按账户保存本机绑定；平台扫描成功范围限制自动任务，不复制 Rust 查询 | 平台边界 |
+| 待索引集合与书架索引 inventory | Swift [IndexSources.swift](../../../ios/Packages/MoonreadData/Sources/MoonreadData/IndexSources.swift) | 同一库快照返回总量、待索引和待复核文件。撤销过期映射后保留复核标记，核实原件并提交当前版本才能恢复有效身份 | 单一索引池 |
+| 书架同步描述、本机授权绑定和扫描后准入 | Swift [ShelfSourceCoordinator](../../../ios/Moonread/Library/Sources/ShelfSourceCoordinator.swift)、`UserSyncJSON.swift`、`FullIndex.swift` | 用户库裁决同步描述，local_shelf_recovery 按账户保存本机绑定；平台扫描成功范围限制自动任务，新书开关不阻止已索引文件的本机复核 | 平台边界 |
 | SHA 格式 | Rust `identity/content.rs::parse_sha256` | 身份及资产校验共享严格语法，语义字段仍区分 | 单源 |
 | 最近阅读与首页继续阅读 | Swift `RecentReadingRead` 固定查询 / `RecentReadingStore` | 首页、完整最近与系统书目共享排名。在同一 main＋usr 快照先算 current、已验证别名和本机偏好，每个文件的有效正文身份只物化一次。按书键选副本并排名后限量，再读入选书的卡片与章名；首页与完整列表共享观察，页面持有期间保留上一结果，最后一个释放时停读；首页按钮直接打开卡片显示的来源 | 移除最近阅读旧投影入口；单书正文与章节路径另行切换 |
 | 普通冷启动续读 | 主 App [ColdLaunchReading.swift](../../../ios/Moonread/App/ColdLaunchReading.swift) | 阅读页报告可见的已确认来源，本机私有且排除备份的记录只存文件 ID、正文 SHA 和数据域。普通冷启动最多尝试一次，显式入口优先；数据服务确认同域、原件在本机且正文身份一致后才交接给阅读会话 | 热返回由系统保留，正式续读位置、跨设备候选和阅读统计沿用阅读会话 |
@@ -285,7 +285,7 @@ Swift 关系库是本机用户数据权威；旧阅读库与旧对话库的 Swif
 
 从 1.0.0 发布基线开始，SQLite、SwiftData/CloudKit、UserDefaults、Keychain、同步 payload 与缓存的格式变更必须保持已有数据可读。持久化枚举只增加、不删除或更改已有 raw value；退役功能可停止展示，不能用未知值使整个集合读取失败。新增字段使用可选值或明确默认值；结构调整须带版本、升级路径与迁移测试（旧数据、重复打开、失败回滚、降级拒绝），不能以删除重装代替升级。内部非持久化接口仍可直接整理，不要求保留无用的重复实现。
 
-`Data/v3` 是目录布局的版本。`index.sqlite` 和 `user.sqlite` 独立版本化，当前分别为 v2 和 v9，遇到不支持的版本不覆盖。1.7.1 的用户库为 v7，升级时先经 v8 新增本机虚拟书架表，再经 v9 新增已获删除回执、尚待拉取的历史记录表。
+`Data/v3` 是目录布局的版本。`index.sqlite` 和 `user.sqlite` 独立版本化，当前分别为 v3 和 v9，遇到不支持的版本不覆盖。索引库从 v2 升至 v3 时仅给文件行增加本机待复核标记，已有文件默认关闭。1.7.1 的用户库为 v7，升级时先经 v8 新增本机虚拟书架表，再经 v9 新增已获删除回执、尚待拉取的历史记录表。
 
 1.6 旧库继续沿用 1.7 发布时的迁入规则。旧索引采用 SQLite user_version 20–23。v21 增加导入任务目的，v22 增加全量索引，v23 登记手选编码迁移输入。索引迁入器只读接入这些文件、保留旧源，复用发布 SQL 形状并在目标事务内核对行键、关系及字节；只迁入升级时已确认 raw SHA 的旧编码映射。用户数据迁入通过 SwiftData 发布模型读取，结构迁入完成标记不等于已满足云附件和切换门槛。位置 token／批注操作仍在后继 SAVE 精确回执后放行前驱 DELETE；撤回压缩删除时不额外保留前驱归属。账户 local 并入先提交目标用户文件，续做需要的索引任务归属更新，再清冻结源；三个文件写入各自提交，不依赖 ATTACH/WAL 跨库原子性。
 
