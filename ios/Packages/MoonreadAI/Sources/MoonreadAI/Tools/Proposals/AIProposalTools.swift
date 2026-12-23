@@ -459,13 +459,13 @@ public enum AIResolvedSource: Sendable, Identifiable {
                 description:
                     "Search the web for cover images of a book with the configured search service. Returns candidates and their sources for the reader to review; no cover is applied.",
                 input: AIFindCoverInput.self,
-                enabled: { providers.purposeSelection(.search) != nil },
+                enabled: { providers.canFindCover },
                 execute: { input in
                     let sha = try await references.sha(input.bookRef)
                     let details = try await self.details(sha: sha)
                     let title = details.book?.title ?? input.bookRef
                     let native = try await AINativeTools(providers: providers, owner: owner, makeTransport: makeTransport).search(
-                        .init(query: input.query ?? (title + " " + details.metadata.author + " 小说")))
+                        .init(query: input.query ?? (title + " " + details.metadata.author + " 小说")), forCover: true)
                     let fetcher = await AICoverImageFetcher(availability: providers.availability, parsePage: parseCoverPage)
                     let request = try await providers.trackNativeRequest(
                         connectionID: native.data.connectionID, cancel: { fetcher.cancel() })

@@ -759,9 +759,16 @@ struct AIToolResultDetails {
         let sources = AIWebSource.committed(in: result, tool: item.name)
         let answer = data.object["answer"]?.string
         if let answer, !answer.isEmpty { add(["answer"], String(localized: "搜索回答"), [.init(key: ["answer"], text: answer)]) }
-        add(
-            ["web"], String(localized: "网页来源"),
-            sources.map { .init(key: ["url", $0.url], text: $0.title, subtitle: URL(string: $0.url)?.host, web: $0) })
+        let cited = data.object["citedSourceRefs"]?.array.map { Set($0.compactMap(\.string)) }
+        func rows(_ items: [AIWebSource]) -> [Row] {
+            items.map { .init(key: ["url", $0.url], text: $0.title, subtitle: URL(string: $0.url)?.host, web: $0) }
+        }
+        if let cited {
+            add(["cited"], String(localized: "回答引用"), rows(sources.filter { cited.contains($0.sourceRef) }))
+            add(["web"], String(localized: "其他检索结果"), rows(sources.filter { !cited.contains($0.sourceRef) }))
+        } else {
+            add(["web"], String(localized: "网页来源"), rows(sources))
+        }
         if item.name == "search_cover", let value = decode(AIFindCoverResult.self) {
             let candidates = value.candidates.count
             let count = sources.count

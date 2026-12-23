@@ -48,7 +48,7 @@ final class AIModelSelectionAINativeToolsTests: AINativeToolsFixture {
             let expected =
                 connection.authMethod == .chatGPT
                 || (connection.authMethod == .apiKey
-                    && ["openai", "google", "xai"].contains(connection.catalogID))
+                    && ["openai", "google", "xai", "anthropic", "deepseek"].contains(connection.catalogID))
             XCTAssertEqual(AINativeCapabilities.supportsConnection(connection), expected, preset.name)
             connection.baseURL = "https://example.com/v1"
             XCTAssertFalse(AINativeCapabilities.supportsConnection(connection))
@@ -69,5 +69,90 @@ final class AIModelSelectionAINativeToolsTests: AINativeToolsFixture {
             XCTAssertEqual(AITestURLProtocol.state.counts.0, 0, "Rejected tools cannot send a request")
         }
 
+    }
+}
+
+extension AIModelSelectionAINativeToolsTests {
+    private func selected(_ provider: String, _ id: String, mode: String) async throws -> (AIConnectionService, AINativeTools) {
+        let (service, tools, _, _) = try await fixture(mode)
+        var connection = try XCTUnwrap(AIProviderPreset.all.first { $0.id == provider && $0.auth == .apiKey }).connection()
+        let record: [String: Any] = ["id": id, "capabilities": ["server_tools": ["web_search": ["supported": true]]]]
+        connection.models = try AIModelDirectoryDecoder.page(
+            JSONSerialization.data(withJSONObject: ["data": [record]]), policy: .policy(connection), provider: provider
+        ).models
+        connection.modelsOrigin = .account
+        connection.modelsIdentity = connection.catalogIdentity
+        connection.modelsChecked = TestAI.now
+        connection.modelID = id
+        _ = service.addConnection(connection)
+        XCTAssertTrue(service.setPurpose(.search, selection: .init(connectionID: connection.id, modelID: id)))
+        XCTAssertEqual(service.purposeSelection(.search)?.connectionID, connection.id)
+        return (service, tools)
+    }
+
+    private func request() throws -> [String: JSONValue] {
+        XCTAssertEqual(AITestURLProtocol.state.counts.0, 1)
+        return try JSONDecoder().decode([String: JSONValue].self, from: XCTUnwrap(AITestURLProtocol.state.requestBody))
+    }
+
+    func testClaudeSearchUsesAccountCapabilityAndRejectsPartialResults() async throws {
+        let (service, tools) = try await selected("anthropic", "claude-sonnet-4-6", mode: "claude-web")
+        let result = try await tools.search(.init(query: "sample"))
+        XCTAssertEqual(result.sources.first?.url, "https://example.org/check")
+        let body = try request()
+        XCTAssertEqual(body["messages"]?.array?.count, 1)
+        XCTAssertEqual(body["tools"]?.array?.count, 1)
+        XCTAssertEqual(body["tools"]?.array?.first?.object["type"]?.string, "web_search_20250305")
+        XCTAssertEqual(body["tools"]?.array?.first?.object["max_uses"]?.int, 1)
+        let connection = try XCTUnwrap(service.connections.last)
+        var model = try XCTUnwrap(connection.models.first)
+        for advertised: Bool? in [false, nil] {
+            model.capabilities?.serverWebSearch = advertised
+            model.capabilities?.tools = true
+            XCTAssertFalse(AINativeCapabilities.supports(.search, connection: connection, model: model))
+        }
+        for (mode, code) in [
+            ("claude-web-pause", "search_incomplete"), ("claude-web-error", "search_failed"), ("claude-web-empty", "search_empty"),
+        ] {
+            AITestURLProtocol.state.reset(mode)
+            do {
+                _ = try await tools.search(.init(query: "sample"))
+                XCTFail(mode)
+            } catch let error as AIToolError { XCTAssertEqual(error.code, code, mode) }
+            XCTAssertEqual(AITestURLProtocol.state.counts.0, 1)
+        }
+    }
+
+    func testDeepSeekSearchRequiresCompletedSearchAndRestoresEvidence() async throws {
+        let raw =
+            #"{"choices":[{"finish_reason":"stop","message":{"content":"Sample","annotations":[{"type":"url_citation","url_citation":{"title":"A","url":"https://example.org/a"}}],"server_tool_calls":[{"calls":[{"type":"deepseek_web_search","action":{"type":"search"},"status":"completed","sources":[{"url":"https://example.org/a"},{"url":"https://example.org/b"},{"url":"file:///invalid"}]}]}]}}],"usage":{"prompt_tokens":8,"completion_tokens":2}}"#
+        let (service, tools) = try await selected("deepseek", "deepseek-flash", mode: "search-json:" + raw)
+        let result = try await tools.search(.init(query: "sample", language: "en"))
+        let body = try request()
+        XCTAssertEqual(body["tools"], .array([.object(["type": .string("deepseek_web_search")])]))
+        XCTAssertEqual(body["thinking"]?.object["type"]?.string, "disabled")
+        XCTAssertNil(body["tool_choice"])
+        XCTAssertEqual(body["messages"]?.array?.count, 2)
+        XCTAssertEqual(body["messages"]?.array?.last?.object["content"]?.string, "sample\nRespond in language: en")
+        XCTAssertEqual(AITestURLProtocol.state.lastURL?.absoluteString, "https://api.deepseek.com/v1/chat/completions")
+        XCTAssertEqual(result.data.inputTokens, 8)
+        XCTAssertEqual(result.sources.map(\.title), ["A", "example.org"])
+        XCTAssertEqual(result.data.citedSourceRefs, [result.sources[0].sourceRef])
+        let restored = try AIWebSource.committed(in: AIAgentEntry.json(result), tool: "web_search")
+        XCTAssertEqual(restored.map(\.url), result.sources.map(\.url))
+        let connection = try XCTUnwrap(service.connections.last)
+        var other = try XCTUnwrap(connection.models.first)
+        other.id = "deepseek-v4-flash"
+        XCTAssertFalse(AINativeCapabilities.supports(.search, connection: connection, model: other))
+        for (a, b, code) in [
+            ("completed", "failed", "search_failed"), ("stop", "length", "search_incomplete"),
+            ("deepseek_web_search", "other", "search_not_run"),
+        ] {
+            AITestURLProtocol.state.reset("search-json:" + raw.replacingOccurrences(of: a, with: b))
+            do {
+                _ = try await tools.search(.init(query: "sample"))
+                XCTFail(code)
+            } catch let error as AIToolError { XCTAssertEqual(error.code, code) }
+        }
     }
 }

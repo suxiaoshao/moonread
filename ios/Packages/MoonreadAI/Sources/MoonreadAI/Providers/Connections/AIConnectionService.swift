@@ -800,6 +800,14 @@ public enum AIConnectionState: Equatable {
                 ? String(localized: "型号来自此连接的目录，已应用账户筛选。") : String(localized: "型号来自此连接读取的官方目录，不代表每个型号均有调用权限。")
         }
     }
+    var canFindCover: Bool {
+        guard let selection = purposeSelection(.search),
+            let connection = connections.first(where: { $0.id == selection.connectionID }),
+            let model = model(selection.modelID, in: connection),
+            let route = AINativeCapabilities.route(.search, connection: connection, model: model)
+        else { return false }
+        return AINativeCapabilities.supportsCoverLookup(route)
+    }
     public func purposeSelection(_ purpose: AIModelPurpose) -> AIPurposeSelection? {
         guard availability.isAvailable else { return nil }
         guard let value = purposeDefaults[purpose], let connection = connections.first(where: { $0.id == value.connectionID }),

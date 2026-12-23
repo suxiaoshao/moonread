@@ -304,6 +304,10 @@ private struct AIModelPickerContent: View {
                                 }
                             } header: {
                                 AIConnectionHeader(connection: connection)
+                            } footer: {
+                                if destination.purpose == .search, let note = searchNote(connection) {
+                                    Text(note)
+                                }
                             }
                             .listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))
                         }
@@ -347,6 +351,13 @@ private struct AIModelPickerContent: View {
                     }
                 }
             }
+    }
+    private func searchNote(_ connection: AIConnection) -> LocalizedStringKey? {
+        switch connection.catalogID {
+        case "anthropic": "按搜索次数和模型用量计费。仅搜索，不用于查找封面。"
+        case "deepseek": "仅按模型用量计费。仅搜索，不用于查找封面。"
+        default: nil
+        }
     }
     private func modelRow(_ model: AIModelOption, connection: AIConnection, duplicate: Bool) -> some View {
         let reason = AIModelAvailability.reason(model, purpose: destination.purpose, connection: connection, providers: ai.providers)

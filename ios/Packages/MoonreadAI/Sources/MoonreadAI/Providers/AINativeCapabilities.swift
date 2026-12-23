@@ -17,10 +17,28 @@ public struct AIPurposeSelection: Codable, Equatable, Sendable {
 
 /// Explicit supported hosted-tool routes, not inferred from generic tool_call metadata.
 public enum AINativeCapabilities {
-    public enum Route { case openAIHosted, xaiSearch, xaiImage, googleSearch, googleImage, openAIImage }
+    public enum Route { case anthropicSearch, deepSeekSearch, openAIHosted, xaiSearch, xaiImage, googleSearch, googleImage, openAIImage }
+    private static func additionalSearchRoute(_ connection: AIConnection) -> Route? {
+        guard connection.authMethod == .apiKey, connection.billing == .usage else { return nil }
+        let endpoint = connection.baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        switch (connection.catalogID, connection.wireProtocol, endpoint) {
+        case ("anthropic", .anthropic, "https://api.anthropic.com/v1"): return .anthropicSearch
+        case ("deepseek", .chat, "https://api.deepseek.com/v1"): return .deepSeekSearch
+        default: return nil
+        }
+    }
+    /// Search permission does not grant page fetching for a cover. Only the
+    /// existing, separately integrated cover routes can supply candidate URLs.
+    static func supportsCoverLookup(_ route: Route) -> Bool {
+        switch route {
+        case .openAIHosted, .xaiSearch, .googleSearch: true
+        default: false
+        }
+    }
     /// Connection eligibility is independent of whether its model directory has loaded.
     public static func supportsConnection(_ connection: AIConnection) -> Bool {
         let endpoint = connection.baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        if additionalSearchRoute(connection) != nil { return true }
         return switch (connection.catalogID, connection.authMethod, endpoint) {
         case (_, .chatGPT, "https://api.openai.com/v1"),
             ("xai", .apiKey, "https://api.x.ai/v1"),
@@ -60,6 +78,15 @@ public enum AINativeCapabilities {
         let text =
             supportsText(connection: connection, model: model) && !image
             && (connection.authMethod == .chatGPT || model.capabilities?.text == true)
+        if purpose == .search, text, (model.wireProtocol ?? connection.wireProtocol) == connection.wireProtocol,
+            let route = additionalSearchRoute(connection)
+        {
+            switch route {
+            case .anthropicSearch: return model.capabilities?.serverWebSearch == true ? route : nil
+            case .deepSeekSearch: return model.id == "deepseek-flash" ? route : nil
+            default: return nil
+            }
+        }
         if connection.authMethod == .chatGPT, endpoint == "https://api.openai.com/v1", text, purpose == .search {
             return .openAIHosted
         }
