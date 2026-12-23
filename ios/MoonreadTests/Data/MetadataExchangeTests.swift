@@ -853,3 +853,57 @@ extension MetadataExchangeTests {
         XCTAssertEqual(cache.normalizationCount, 1)
     }
 }
+
+extension MetadataExchangeTests {
+    @MainActor func testManagedMetadataGroupsCopiesKeepsNamesSeparateAndGuardsStaleImports() async throws {
+        let (root, service, core, rows, first, second, suite) = try singleBookFixture()
+        defer {
+            try? core.session.close()
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let key = first.fixtureSHA256
+        try core.scanLibraryShelf(
+            shelfId: "builtin",
+            items: [
+                .init(relativePath: "a.txt", directory: false, size: first.byteCount, modified: 0, needsDownload: false),
+                .init(relativePath: "copy.txt", directory: false, size: first.byteCount, modified: 0, needsDownload: false),
+                .init(relativePath: "group/a.txt", directory: false, size: second.byteCount, modified: 0, needsDownload: false),
+            ])
+        for file in try core.sourceFiles(shelfId: "builtin") {
+            try core.linkLibraryFile(fileId: file.id, bookId: file.relativePath == "group/a.txt" ? second.id : first.id)
+        }
+        try rows.seedValue("metadata/\(key)/author", value: UserSyncJSON.encode("First"))
+        try rows.seedValue("metadata/\(second.fixtureSHA256)/synopsis", value: UserSyncJSON.encode("Second"))
+        let list = try await service.metadata.managedBooks()
+        XCTAssertEqual(list.map(\.title), ["a", "a"])
+        let firstItem = try XCTUnwrap(list.first { $0.id == key })
+        XCTAssertEqual(firstItem.names.count, 2)
+        XCTAssertEqual(Set(ManagedBookMetadata.identifiers(for: list).values).count, 2)
+        XCTAssertTrue(firstItem.matches("copy"))
+        XCTAssertTrue(firstItem.matches("first"))
+        let input = root.appendingPathComponent("import.jsonl")
+        let record: [String: Any] = ["v": 1, "content_sha256": key, "tags": ["Import"]]
+        try JSONSerialization.data(withJSONObject: record).write(to: input)
+        let preview = try await service.metadata.previewMetadata(input)
+        try await service.metadata.clearMetadata([firstItem])
+        let result = await service.metadata.applyMetadata(preview)
+        XCTAssertEqual(result.outcomes.first?.skippedAfterDeletion, true)
+        XCTAssertEqual(try core.sourceFilesForSha(sha: key).count, 2)
+        let remaining = try await service.metadata.managedBooks()
+        XCTAssertEqual(remaining.map(\.id), [second.fixtureSHA256])
+        XCTAssertEqual(remaining.first?.value.synopsis, "Second")
+        XCTAssertTrue(ManagedBookMetadata.identifiers(for: remaining).isEmpty)
+        try core.scanLibraryShelf(shelfId: "builtin", items: [])
+        try core.scanLibraryShelf(
+            shelfId: "builtin",
+            items: [
+                .init(relativePath: "again.txt", directory: false, size: first.byteCount, modified: 0, needsDownload: false)
+            ])
+        let file = try XCTUnwrap(core.sourceFiles(shelfId: "builtin").first)
+        try core.linkLibraryFile(fileId: file.id, bookId: first.id)
+        let reimported = try await service.metadata.details(sha: key)
+        XCTAssertEqual(reimported.metadata.author, "")
+        XCTAssertTrue(reimported.metadata.tags.isEmpty)
+    }
+}

@@ -539,3 +539,133 @@ import XCTest
         XCTAssertTrue(model.selected.isEmpty)
     }
 }
+
+extension DataManagementTests {
+    func testManagedMetadataClearsOnlyStoredValuesAndRejectsStaleBatch() async throws {
+        let (root, service, book, rows) = try await editorFixture()
+        defer {
+            try? rows.index.session.close()
+            try? FileManager.default.removeItem(at: root)
+        }
+        let sha = book.fixtureSHA256
+        try await service.reader.savePosition(bookID: book.id, offset: 12)
+        _ = try await service.reader.toggleBookmark(book.id, at: 12)
+        let edit = try await service.reader.prepareAnnotation(book.id, start: 0, end: 8)
+        _ = try await service.reader.saveNote(edit, text: "Note")
+        let correction = ChapterValue(content_key: sha, offset: 0, title: "Manual", level: 1, excluded: false)
+        try rows.seedValue("chapter/\(sha)/0", value: UserSyncJSON.encode(correction))
+        try await service.reader.saveReading(
+            [
+                .init(
+                    id: "managed-fact", sessionId: "session", visitId: "visit", bookId: book.id,
+                    startedMs: 1_728_000_000_000, endedMs: 1_728_000_000_015, localDay: 20000,
+                    utcOffsetSeconds: 0, preview: false, exposures: [.init(startUtf8: 0, endUtf8: 8, durationMs: 15)])
+            ], generation: 0)
+        let initially = try await service.metadata.managedBooks()
+        XCTAssertTrue(initially.isEmpty)
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 12)).pngData {
+            UIColor.blue.setFill()
+            $0.fill(CGRect(x: 0, y: 0, width: 8, height: 12))
+        }
+        let cover = try await service.metadata.makeCover(image)
+        let base = BookMetadata.emptyMetadata(sha)
+        let edited = BookMetadata(sha: sha, author: "A", synopsis: "Text", tags: ["Tag"], cover: cover, status: .paused)
+        try await service.metadata.saveMetadata(base: base, edited: edited)
+        let orphan = String(repeating: "a", count: 64)
+        try rows.seedValue("metadata/\(orphan)/status", value: UserSyncJSON.encode("Reading"))
+        let items = try await service.metadata.managedBooks()
+        XCTAssertEqual(items.count, 2)
+        let single = try XCTUnwrap(items.first { $0.id == orphan })
+        XCTAssertEqual(single.title, "")
+        XCTAssertTrue(single.names.isEmpty)
+        XCTAssertTrue(single.matches("AAAA"))
+        var changed = single.value
+        changed.author = "Solo"
+        try await service.metadata.saveMetadata(base: single.value, edited: changed, expected: single)
+        do {
+            try await service.metadata.clearMetadata(items)
+            XCTFail("Must reject stale selection as one transaction")
+        } catch ReadingDataError.changed {}
+        let fresh = try await service.metadata.managedBooks()
+        let stored = try XCTUnwrap(items.first { $0.id == sha })
+        XCTAssertEqual(stored.value.cover?.sha256, cover.sha256)
+        XCTAssertEqual(fresh.first { $0.id == sha }?.value, stored.value)
+        XCTAssertEqual(fresh.first { $0.id == orphan }?.value, changed)
+        let position = try rows.positionToken(sha)
+        let marks = try rows.annotationRecordIDs()
+        try await service.metadata.clearMetadata(fresh)
+        try rows.seedValue("metadata/\(sha)/author", value: UserSyncJSON.encode("Old"), device: "late", updated: 1)
+        let after = try await service.metadata.managedBooks()
+        XCTAssertTrue(after.isEmpty)
+        let details = try await service.metadata.details(sha: sha)
+        XCTAssertEqual(details.metadata.status, .reading)
+        XCTAssertEqual(details.metadata.author, "")
+        XCTAssertNil(details.metadata.cover)
+        XCTAssertTrue(details.metadata.tags.isEmpty)
+        XCTAssertEqual(try rows.positionToken(sha), position)
+        XCTAssertEqual(try rows.annotationRecordIDs(), marks)
+        let inventory = try await service.backup.readingDataInventory()
+        XCTAssertEqual(inventory.items.map(\.id), [sha])
+        XCTAssertEqual(inventory.items.first?.bookmarks, 1)
+        XCTAssertEqual(inventory.items.first?.annotations, 1)
+        XCTAssertTrue(inventory.items.first?.hasStatistics == true)
+        let chapter = try await service.reader.chapter(bookID: book.id, offset: 0)
+        XCTAssertEqual(chapter?.title, "Manual")
+    }
+}
+
+extension DataManagementTests {
+    func testManagedClearPropagatesByFieldAndOlderDeliveryCannotReviveIt() async throws {
+        let scope = try DataScope.confirmed(container: "fixture.invalid", environment: .production, recordName: "metadata-fixture")
+        let (root, source, book, rows) = try await editorFixture(account: scope)
+        let (otherRoot, target, _, replica) = try await editorFixture(account: scope)
+        defer {
+            try? rows.index.session.close()
+            try? replica.index.session.close()
+            try? FileManager.default.removeItem(at: root)
+            try? FileManager.default.removeItem(at: otherRoot)
+        }
+        let key = book.fixtureSHA256
+        let initial = BookMetadata.emptyMetadata(key)
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 12)).pngData {
+            UIColor.green.setFill()
+            $0.fill(CGRect(x: 0, y: 0, width: 8, height: 12))
+        }
+        let cover = try await source.metadata.makeCover(image)
+        let value = BookMetadata(sha: key, author: "Writer", synopsis: "Description", tags: ["T"], cover: cover, status: .finished)
+        func pending() throws -> [FixedValueCloudRows.Remote] {
+            try rows.index.session.readUsers(rows.index.lease) { db in
+                try Row.fetchAll(db, sql: "SELECT record_type,record_name,business_id FROM usr.cloud_outbox WHERE intent='save'").map {
+                    row in
+                    let family = try XCTUnwrap(FixedValueCloudRows.Family(rawValue: row["record_type"]))
+                    let id: String = row["business_id"]
+                    let prepared = try XCTUnwrap(FixedValueCloudRows.prepare(db, family, id: id))
+                    return .init(
+                        family: family, name: row["record_name"], id: id, logical: try XCTUnwrap(prepared.logical),
+                        device: try XCTUnwrap(prepared.device), payload: try XCTUnwrap(prepared.payload),
+                        attachment: prepared.attachment, systemFields: nil)
+                }
+            }
+        }
+        func deliver(_ values: [FixedValueCloudRows.Remote]) throws {
+            try replica.index.session.writeUsers(replica.index.lease) { db in
+                for record in values { try FixedValueCloudRows.applyRemote(db, record) }
+            }
+        }
+        try await source.metadata.saveMetadata(base: initial, edited: value)
+        let before = try pending()
+        XCTAssertEqual(before.count, 5)
+        try deliver(before)
+        let received = try await target.metadata.managedBooks()
+        XCTAssertEqual(received.first?.value.author, "Writer")
+        XCTAssertEqual(received.first?.value.cover?.sha256, cover.sha256)
+        try await source.metadata.clearMetadata(source.metadata.managedBooks())
+        let cleared = try pending()
+        XCTAssertEqual(cleared.count, 5)
+        XCTAssertTrue(cleared.allSatisfy { $0.attachment == nil })
+        try deliver(cleared)
+        try deliver(before)
+        let result = try await target.metadata.managedBooks()
+        XCTAssertTrue(result.isEmpty)
+    }
+}
