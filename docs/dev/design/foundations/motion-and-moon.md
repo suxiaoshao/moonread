@@ -79,7 +79,7 @@ Apple 强调尽早显示可用内容、允许后台加载；能量化时优先�
 
 NN/g 与 IBM Carbon 均强调按等待场景选择反馈，短任务的循环动画可能造成闪现和分心。月读将无内容的新页面、明确长任务与保留内容的后台更新分开：前两者立即反馈，后者仅对辅助指示设置 300ms 防闪烁延迟；按钮、输入和任务启动不等待计时器。[NN/g](https://www.nngroup.com/articles/progress-indicators/)、[Carbon Loading](https://carbondesignsystem.com/components/loading/usage/)、[Carbon Inline loading](https://carbondesignsystem.com/components/inline-loading/usage/)
 
-月光助手为 40pt 深蓝圆盘，56pt 画布，暖金弯月与桌面图标共用两圆相减的几何；颜色固定，仅外沿间隙取阅读纸色。完成时月相在 0.4s 内渐盈，工作光晕以 3s 周期呼吸；减弱动态时使用静止状态。`.icon` 包不作为 App 内图片资源读取。
+阅读页的月光助手使用 56 pt 画布上的深蓝对话气泡和两条消息线，暖金弯月与桌面图标共用两圆相减的几何。装饰用月亮保留圆盘。完成时月相在 0.4s 内渐盈，工作光晕以 3s 周期呼吸；减弱动态时使用静止状态。`.icon` 包不作为 App 内图片资源读取。
 
 ## 启动和白屏分层处理
 
