@@ -126,7 +126,7 @@ struct AIReadingMoon: View {
             let point = placement.nearest(position ?? initial, from: position ?? initial)
             ZStack {
                 if visible {
-                    Button(action: action) { AIMoonMark(pose: pose) }
+                    Button(action: action) { AIMoonMark(pose: pose, style: .conversation) }
                         .buttonStyle(AIMoonPressStyle())
                         .accessibilityLabel("月读助手").accessibilityHint("打开对话").accessibilityValue(label)
                         .accessibilityIdentifier("readerAIMoon")

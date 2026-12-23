@@ -2298,9 +2298,13 @@ import XCTest
         shelf()
         open()
         // Reopen in the same reader after the first task sheet has gone.
-        for _ in 0..<2 {
+        for attempt in 0..<2 {
             controls()
-            ready(app.buttons["readerAIMoon"]).tap()
+            let button = ready(app.buttons["readerAIMoon"])
+            XCTAssertEqual(button.frame.width, 56, accuracy: 1)
+            XCTAssertEqual(button.frame.height, 56, accuracy: 1)
+            if attempt == 0 { snapshot("AssistantEntry") }
+            button.tap()
             ready(element("aiInput"))
             ready(app.buttons["closeAIChat"]).tap()
             XCTAssertTrue(app.buttons["closeAIChat"].waitForNonExistence(timeout: 5))
