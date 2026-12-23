@@ -67,7 +67,7 @@ extension ReaderIndex {
     /// remain attached. Failed paths retain their old rows and descendants.
     public func scanLibraryShelfPartial(
         shelfId: String, items: [ScannedLibraryItem], failedPaths: [String],
-        staleCloudPaths: Set<Data> = []
+        staleCloudPaths: Set<Data> = [], incompletePaths: Set<Data> = []
     ) throws {
         for path in failedPaths { try Self.validate(path, allowRoot: true) }
         var seen = Set<Data>()
@@ -101,16 +101,20 @@ extension ReaderIndex {
                 if let previous = remaining.removeValue(forKey: path) {
                     let id: String = previous["id"]
                     if (previous["directory"] as Bool) == item.directory {
+                        let incomplete = incompletePaths.contains(path)
+                        let size: UInt64 = incomplete ? previous["size"] : item.size
+                        let modified: Int64 = incomplete ? previous["modified"] : item.modified
                         if !item.directory
-                            && (staleCloudPaths.contains(path) || item.size != previous["size"] || item.modified != previous["modified"])
+                            && (incomplete || staleCloudPaths.contains(path) || size != previous["size"]
+                                || modified != previous["modified"])
                         {
-                            try db.execute(sql: "DELETE FROM main.library_identities WHERE file_id=?", arguments: [id])
+                            try Self.retireIdentity(db, id: id)
                         }
                         try db.execute(
                             sql: """
                                 UPDATE main.library_files SET parent_path=?,name=?,size=?,modified=?,needs_download=?
                                 WHERE id=?
-                                """, arguments: [parent, name, item.size, item.modified, item.needsDownload, id])
+                                """, arguments: [parent, name, size, modified, item.needsDownload, id])
                         continue
                     }
                     // The path now holds a different kind of entry.
@@ -248,6 +252,9 @@ extension ReaderIndex {
     public func setSourceDecoding(fileId: String, decoding: String) throws {
         let policy = try normalizeSourceDecoding(decoding: decoding)
         try write { db in
+            if try String.fetchOne(db, sql: "SELECT decoding FROM main.library_files WHERE id=?", arguments: [fileId]) != policy {
+                try Self.retireIdentity(db, id: fileId)
+            }
             try db.execute(sql: "UPDATE main.library_files SET decoding=? WHERE id=? AND directory=0", arguments: [policy, fileId])
             guard db.changesCount == 1 else { throw DataError.invalidValue }
         }
@@ -375,14 +382,47 @@ extension ReaderIndex {
         }
     }
 
+    /// Reuse normalized statistics only after reading the actual bytes and resolving their policy.
+    public func cachedIdentity(rawSHA: String, decoding: String, size: UInt64) throws -> SourceTextIdentity? {
+        try read { db in try Self.cachedIdentity(db, rawSHA: rawSHA, decoding: decoding, size: size) }
+    }
+
+    static func cachedIdentity(_ db: Database, rawSHA: String, decoding: String, size: UInt64) throws -> SourceTextIdentity? {
+        try Row.fetchOne(
+            db,
+            sql: """
+                SELECT content_sha256,encoding,utf8_bytes,char_count FROM main.source_identities
+                WHERE raw_sha256=? AND decoding=?
+                """, arguments: [rawSHA, decoding]
+        ).map {
+            .init(
+                contentSha256: $0["content_sha256"], rawSha256: rawSHA, encoding: $0["encoding"],
+                sourceBytes: size, utf8Bytes: $0["utf8_bytes"], charCount: $0["char_count"])
+        }
+    }
+
     public func publishSourceIdentity(
         file: SourceFileSnapshot, identity: SourceTextIdentity,
-        decoding: String? = nil, bookmark: Data? = nil
+        decoding: String? = nil, bookmark: Data? = nil, downloadedModified: Int64? = nil
     ) throws -> Bool {
         let policy = try normalizeSourceDecoding(decoding: decoding ?? file.decoding)
         return try write { db in
-            try Self.writeSourceIdentity(
-                db, file: file, size: file.size, modified: file.modified,
+            var expected = file
+            if let modified = downloadedModified {
+                // A scan may already have replaced the placeholder with this exact
+                // downloaded version. Never adopt a third version or a different source.
+                guard let current = try Self.sourceRows(db, where: "f.id=?", args: [file.id]).first,
+                    current.shelfId == file.shelfId, current.relativePath.utf8.elementsEqual(file.relativePath.utf8),
+                    current.decoding == file.decoding, current.bookId == file.bookId,
+                    !current.needsDownload || file.needsDownload,
+                    (current.size == file.size && current.modified == file.modified)
+                        || (current.size == identity.sourceBytes && current.modified == modified)
+                else { return false }
+                expected = current
+            }
+            return try Self.writeSourceIdentity(
+                db, file: expected, size: downloadedModified == nil ? file.size : identity.sourceBytes,
+                modified: downloadedModified ?? file.modified,
                 key: .init(rawSha256: identity.rawSha256, decoding: policy),
                 identity: identity, bookmark: bookmark)
         }
@@ -402,11 +442,19 @@ extension ReaderIndex {
             ]) == true
     }
 
+    /// Keep only the obligation to verify, never an old mapping that could become valid again.
+    @discardableResult
+    private static func retireIdentity(_ db: Database, id: String) throws -> Bool {
+        try db.execute(sql: "DELETE FROM main.library_identities WHERE file_id=?", arguments: [id])
+        guard db.changesCount > 0 else { return false }
+        try db.execute(sql: "UPDATE main.library_files SET index_recheck=1 WHERE id=?", arguments: [id])
+        return true
+    }
+
     public func markSourceCopyStale(file: SourceFileSnapshot, bookmark: Data) throws -> Bool {
         try write { db in
             guard try Self.sourceVersionMatches(db, file: file, bookmark: bookmark) else { return false }
-            try db.execute(sql: "DELETE FROM main.library_identities WHERE file_id=?", arguments: [file.id])
-            let removed = db.changesCount > 0
+            let removed = try Self.retireIdentity(db, id: file.id)
             try db.execute(
                 sql: "UPDATE main.library_files SET needs_download=1 WHERE id=? AND needs_download=0",
                 arguments: [file.id])
@@ -450,14 +498,17 @@ extension ReaderIndex {
                     INSERT INTO main.library_identities VALUES(?,?,?,?,?) ON CONFLICT(file_id) DO UPDATE SET
                       raw_sha256=excluded.raw_sha256,decoding=excluded.decoding,indexed_size=excluded.indexed_size,indexed_modified=excluded.indexed_modified
                     """, arguments: [file.id, identity.rawSha256, policy, size, modified])
+            try db.execute(sql: "UPDATE main.library_files SET index_recheck=0 WHERE id=? AND index_recheck=1", arguments: [file.id])
             return true
         }
-        try db.execute(
+        let conflict = try Bool.fetchOne(
+            db,
             sql: """
-                DELETE FROM main.library_identities WHERE file_id=?
-                    AND (raw_sha256<>? OR decoding<>? OR indexed_size<>? OR indexed_modified<>?)
+                SELECT EXISTS(SELECT 1 FROM main.library_identities WHERE file_id=?
+                    AND (raw_sha256<>? OR decoding<>? OR indexed_size<>? OR indexed_modified<>?))
                 """, arguments: [file.id, key.rawSha256, policy, size, modified])
-        return fileChanged || db.changesCount > 0
+        if conflict == true { try retireIdentity(db, id: file.id) }
+        return fileChanged || conflict == true
     }
 
     private static let pending = """
@@ -465,12 +516,23 @@ extension ReaderIndex {
         """
 
     public func libraryIdentityInventory(shelfId: String) throws -> LibraryIdentityInventory {
+        try indexWork(shelfId: shelfId).inventory
+    }
+
+    public func indexWork(shelfId: String) throws -> (inventory: LibraryIdentityInventory, recheckIDs: Set<String>) {
         try read { db in
             let count =
                 try UInt64.fetchOne(
                     db, sql: "SELECT count(*) FROM main.library_files WHERE shelf_id=? AND directory=0",
                     arguments: [shelfId]) ?? 0
-            return .init(total: count, pending: try Self.sourceRows(db, where: Self.pending, args: [shelfId]))
+            let rows = try Row.fetchAll(
+                db,
+                sql: """
+                    SELECT \(Self.sourceSnapshotColumns),f.index_recheck
+                    FROM main.library_files f WHERE f.directory=0 AND \(Self.pending) ORDER BY f.id
+                    """, arguments: [shelfId])
+            let rechecks = Set(rows.compactMap { ($0["index_recheck"] as Bool) ? $0["id"] as String : nil })
+            return (.init(total: count, pending: rows.map(Self.sourceSnapshot)), rechecks)
         }
     }
 

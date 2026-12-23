@@ -4,7 +4,7 @@ import MoonreadCoreBindings
 import MoonreadDataTypes
 
 enum DataV2Schema {
-    static let indexVersion = 2
+    static let indexVersion = 3
     // Version 3 belonged only to the removed, unpublished live bridge.
     static let userVersion = 9
 
@@ -31,7 +31,7 @@ enum DataV2Schema {
         let (index, user) = try writer.writeWithoutTransaction { db in
             let index = try version(db, in: "main")
             let user = try version(db, in: "usr")
-            guard [0, indexVersion].contains(index) else { throw DataV2Error.unsupportedSchema("main", index) }
+            guard [0, 2, indexVersion].contains(index) else { throw DataV2Error.unsupportedSchema("main", index) }
             guard [0, 1, 2, 4, 5, 6, 7, 8, userVersion].contains(user) else { throw DataV2Error.unsupportedSchema("usr", user) }
             if index == 0 { try checkFresh(db, in: "main") }
             if user == 0 { try checkFresh(db, in: "usr") }
@@ -102,6 +102,15 @@ enum DataV2Schema {
                             singleton INTEGER PRIMARY KEY CHECK(singleton=1), task_id TEXT NOT NULL UNIQUE, record BLOB NOT NULL
                         );
                         PRAGMA main.user_version=2;
+                        """)
+            }
+        }
+        if index < 3 {
+            try writer.write { db in
+                try db.execute(
+                    sql: """
+                        ALTER TABLE main.library_files ADD COLUMN index_recheck INTEGER NOT NULL DEFAULT 0;
+                        PRAGMA main.user_version=3;
                         """)
             }
         }

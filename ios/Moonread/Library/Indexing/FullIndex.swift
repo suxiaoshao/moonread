@@ -11,17 +11,73 @@ import os
 extension Notification.Name { static let libraryIdentityChanged = Notification.Name("Moonread.libraryIdentityChanged") }
 
 extension ShelfSourceCoordinator {
-    func identityInventory(_ shelfID: String, scannedOnly: Bool = false) async throws -> IdentityInventory {
+    func identityInventory(_ shelfID: String, scannedOnly: Bool = false, rechecksOnly: Bool = false) async throws -> IdentityInventory {
         let admission = try await reads.admission(requiresUsers: false)
         try await reads.facade.requireService().importer.refreshIndexedSourceDecodings(shelfID)
         try scope.validate(admission)
         let core = admission.index
-        let value = try core.libraryIdentityInventory(shelfId: shelfID)
+        let (value, rechecks) = try core.indexWork(shelfId: shelfID)
+        var paths: Set<String>?
+        if scannedOnly {
+            let scanned = indexScanIsCurrent(shelfID, index: core) ? (indexScanFiles[shelfID] ?? []) : []
+            paths =
+                rechecksOnly
+                ? Set(value.pending.compactMap { rechecks.contains($0.id) && scanned.contains($0.relativePath) ? $0.relativePath : nil })
+                : scanned
+        }
         return try IdentityInventory(
-            shelf: core.libraryShelf(shelfID), total: Int(clamping: value.total), pending: value.pending,
-            eligiblePaths: scannedOnly ? (indexScanIsCurrent(shelfID, index: core) ? (indexScanFiles[shelfID] ?? []) : []) : nil)
+            shelf: core.libraryShelf(shelfID), total: Int(clamping: value.total), pending: value.pending, eligiblePaths: paths)
     }
 }
+
+/// Read fresh provider metadata on every poll. Download requests only express intent.
+struct IndexCloudAccess: Sendable {
+    struct Copy: Sendable {
+        let availability: SourceCopyAvailability
+        var uploaded = false
+        var size: Int?
+        var modified: Date?
+        var errorCode: Int?
+    }
+
+    var snapshot: @Sendable (URL) throws -> Copy = { file in
+        var url = file
+        url.removeAllCachedResourceValues()
+        let values = try url.resourceValues(
+            forKeys: SourceCopyAvailability.keys.union([
+                .fileSizeKey, .contentModificationDateKey, .ubiquitousItemIsUploadedKey, .ubiquitousItemDownloadingErrorKey,
+            ]))
+        var availability = SourceCopyAvailability(values)
+        if availability == .current && values.isUbiquitousItem == true {
+            do { try SourceCopyAvailability.requireCurrent(at: url) } catch let unavailable as SourceCopyAvailability {
+                availability = unavailable
+            }
+            if availability == .current && (values.fileSize == nil || values.contentModificationDate == nil) {
+                availability = .unknown
+            }
+        }
+        return Copy(
+            availability: availability, uploaded: values.ubiquitousItemIsUploaded == true,
+            size: values.fileSize, modified: values.contentModificationDate, errorCode: values.ubiquitousItemDownloadingError?.code)
+    }
+    var download: @Sendable (URL) throws -> Void = { try FileManager.default.startDownloadingUbiquitousItem(at: $0) }
+    var evict: @Sendable (URL) throws -> Void = { try FileManager.default.evictUbiquitousItem(at: $0) }
+    var pollDelay: Duration = .milliseconds(500)
+    var maxPolls = 60
+}
+
+private enum IndexDownloadError: LocalizedError {
+    case failed, timeout
+
+    var errorDescription: String? {
+        switch self {
+        case .failed: String(localized: "iCloud 下载失败，请稍后重试。", table: "FullIndex")
+        case .timeout: String(localized: "尚未取得 iCloud 最新副本，请稍后重试。", table: "FullIndex")
+        }
+    }
+}
+
+private let indexLog = Logger(subsystem: "dev.moonread.Moonread", category: "FullIndex")
 
 /// Coordinated hash and decode surround the single synced policy resolution.
 private final class IdentityFileWork: @unchecked Sendable {
@@ -34,6 +90,7 @@ private final class IdentityFileWork: @unchecked Sendable {
     }
     func run(
         file: SourceFileSnapshot, shelf: LibraryShelf, core: ReaderIndex, includeCloud: Bool,
+        cloud: IndexCloudAccess, downloading: @escaping @MainActor @Sendable (Bool) -> Void,
         publish: @escaping @Sendable (String) -> Void,
         prepareDecoding: @escaping @Sendable (RawSourceIdentity) async throws -> String
     ) async throws -> Bool {
@@ -44,51 +101,85 @@ private final class IdentityFileWork: @unchecked Sendable {
                 let source = try ProtectedFileAccess.Source(bookmark: Data(shelf.bookmark), relativePath: file.relativePath)
                 defer { withExtendedLifetime(source) {} }
                 try source.requireContained()
-                let url = source.url
-                let keys = SourceCopyAvailability.keys.union([.fileSizeKey, .contentModificationDateKey, .ubiquitousItemIsUploadedKey])
-                let initial = try url.resourceValues(forKeys: keys)
-                let availability = SourceCopyAvailability(initial)
+                var url = source.url
+                let initial = try cloud.snapshot(url)
                 let bookmark = Data(shelf.bookmark)
                 var expected = file
-                if availability == .stale, try core.markSourceCopyStale(file: file, bookmark: bookmark) {
-                    expected.needsDownload = true
-                    publish(shelf.id)
-                }
-                guard availability == .current || includeCloud else { return false }
-                let missing = availability == .missing
-                if missing || availability == .stale { try FileManager.default.startDownloadingUbiquitousItem(at: url) }
-                var written = false
-                // Evict only a previously absent cloud copy, immediately on completion/cancellation.
-                defer {
-                    var freshURL = url
-                    freshURL.removeAllCachedResourceValues()
-                    if missing, let now = try? freshURL.resourceValues(forKeys: keys), now.ubiquitousItemIsUploaded == true,
-                        now.fileSize == initial.fileSize, now.contentModificationDate == initial.contentModificationDate
-                    {
-                        do { try FileManager.default.evictUbiquitousItem(at: url) } catch  where written {
-                            NotificationCenter.default.post(
-                                name: .libraryIdentityChanged, object: String(localized: "索引已保存，但未能移除下载。", table: "FullIndex"))
-                        } catch {}
-                    }
-                }
-                do {
-                    let raw = try await read.hash(at: url, currentCopyOnly: true)
-                    guard raw.size == file.size, raw.modifiedMilliseconds == file.modified else { throw ReaderError.SourceChanged }
-                    let decoding = try await prepareDecoding(raw)
-                    let identity = try await read.identify(at: url, raw: raw, decoding: decoding, currentCopyOnly: true)
+                var status = initial.availability
+                var requested = false
+                var polls = 0
+                var readRetries = 0
+                while true {
                     try read.checkCancellation()
-                    guard
-                        try core.publishSourceIdentity(
-                            file: expected, identity: identity, decoding: decoding,
-                            bookmark: bookmark)
-                    else { throw ReaderError.SourceChanged }
-                    written = true
-                    return true
-                } catch let unavailable as SourceCopyAvailability {
-                    if unavailable == .stale, try core.markSourceCopyStale(file: expected, bookmark: bookmark) {
+                    if status == .stale, !expected.needsDownload, try core.markSourceCopyStale(file: expected, bookmark: bookmark) {
+                        expected.needsDownload = true
                         publish(shelf.id)
                     }
-                    return false
+                    if status != .current {
+                        guard includeCloud else { return false }
+                        if polls == 0 || !requested { await downloading(true) }
+                        try read.checkCancellation()
+                        if !requested && (status == .missing || status == .stale) {
+                            do { try cloud.download(url) } catch {
+                                indexLog.error("download request failed code=\((error as NSError).code, privacy: .public)")
+                                throw IndexDownloadError.failed
+                            }
+                            requested = true
+                        }
+                        guard polls < cloud.maxPolls else {
+                            indexLog.error("download timeout polls=\(polls, privacy: .public)")
+                            throw IndexDownloadError.timeout
+                        }
+                        polls += 1
+                        try await Task.sleep(for: cloud.pollDelay)
+                        try read.checkCancellation()
+                        let copy = try cloud.snapshot(url)
+                        status = copy.availability
+                        if status != .current, let code = copy.errorCode {
+                            indexLog.error("download failed code=\(code, privacy: .public)")
+                            throw IndexDownloadError.failed
+                        }
+                        continue
+                    }
+                    do {
+                        url.removeAllCachedResourceValues()
+                        try SourceCopyAvailability.requireCurrent(at: url)
+                        if polls > 0 { await downloading(false) }
+                        let raw = try await read.hash(at: url, currentCopyOnly: true)
+                        let downloaded = includeCloud && (file.needsDownload || requested)
+                        guard downloaded ? raw.modified != nil : (raw.size == file.size && raw.modifiedMilliseconds == file.modified) else {
+                            throw ReaderError.SourceChanged
+                        }
+                        let decoding = try await prepareDecoding(raw)
+                        let cached = try core.cachedIdentity(rawSHA: raw.sha, decoding: decoding, size: raw.size)
+                        let identity = try await read.identify(at: url, raw: raw, decoding: decoding, currentCopyOnly: true, cached: cached)
+                        try read.checkCancellation()
+                        guard
+                            try core.publishSourceIdentity(
+                                file: expected, identity: identity, decoding: decoding, bookmark: bookmark,
+                                downloadedModified: downloaded ? raw.modifiedMilliseconds : nil)
+                        else { throw ReaderError.SourceChanged }
+                        // Never evict stale, pre-existing, uncommitted or changed copies.
+                        if initial.availability == .missing, requested, !isCancelled,
+                            let now = try? cloud.snapshot(url), now.availability == .current, now.uploaded,
+                            now.size.flatMap(UInt64.init(exactly:)) == raw.size, let modified = raw.modified, now.modified == modified
+                        {
+                            do { try cloud.evict(url) } catch {
+                                NotificationCenter.default.post(
+                                    name: .libraryIdentityChanged, object: String(localized: "索引已保存，但未能移除下载。", table: "FullIndex"))
+                            }
+                        }
+                        return true
+                    } catch let unavailable as SourceCopyAvailability {
+                        // The provider can dematerialize the file between a status read and coordination.
+                        status = unavailable
+                        readRetries += 1
+                        guard readRetries <= 2 else {
+                            indexLog.error("copy lost during coordinated read")
+                            throw IndexDownloadError.timeout
+                        }
+                        requested = false
+                    }
                 }
             }.value
         } onCancel: {
@@ -115,6 +206,7 @@ final class FullIndexController {
     private typealias QueuedRequest = FullIndexRequest.Queued
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let service: AppDataService
+    @ObservationIgnored private let cloud: IndexCloudAccess
     @ObservationIgnored private var request: Request?
     @ObservationIgnored private var taskStore: DataSession?
     @ObservationIgnored private var runner: Task<Void, Never>?
@@ -141,6 +233,7 @@ final class FullIndexController {
     private struct IndexRun {
         enum Step {
             case inventory
+            case downloading(SourceFileSnapshot)
             case processing(SourceFileSnapshot)
             case waitingForForeground(lastFile: SourceFileSnapshot?)
         }
@@ -180,13 +273,19 @@ final class FullIndexController {
     private func updateStep(_ step: IndexRun.Step) {
         guard case .active(var run) = state else { return }
         run.step = step
-        if case .processing(let file) = step { run.progress.lastFile = file }
+        switch step {
+        case .processing(let file), .downloading(let file): run.progress.lastFile = file
+        default: break
+        }
         state = .active(run)
     }
     var currentFile: SourceFileSnapshot? {
         guard case .active(let run) = state else { return nil }
         if case .waitingForForeground = run.step { return nil }
         return run.progress.lastFile
+    }
+    var downloading: Bool {
+        if case .active(let run) = state, case .downloading = run.step { true } else { false }
     }
     var waitingForReader: Bool {
         if case .active(let run) = state, case .waitingForForeground = run.step { true } else { false }
@@ -242,7 +341,11 @@ final class FullIndexController {
             launchHandler: FullIndexSystemCallback.launch { FullIndexController.shared.attach($0) })
     }
 
-    init(defaults: UserDefaults = .standard, service: AppDataService = .shared, observePowerAndThermalChanges: Bool = true) {
+    init(
+        defaults: UserDefaults = .standard, service: AppDataService = .shared, observePowerAndThermalChanges: Bool = true,
+        cloud: IndexCloudAccess = .init()
+    ) {
+        self.cloud = cloud
         self.defaults = defaults
         self.service = service
         automatic = defaults.bool(forKey: "Moonread.fullIndex.automatic")
@@ -408,7 +511,7 @@ final class FullIndexController {
                 if case .active = state {
                     var progress = state.progress
                     progress.lastFile = nil
-                    state = finishedShelf ? .completed(progress) : .idle(progress)
+                    state = completed ? .completed(progress) : .idle(progress)
                 }
                 if finishedShelf, var queued = self.request?.queued, !queued.isEmpty {
                     let next = queued.removeFirst()
@@ -429,7 +532,9 @@ final class FullIndexController {
                 while !Task.isCancelled {
                     if constrained { break }
                     updateStep(.inventory)
-                    let inventory = try await service.shelf.identityInventory(request.shelf, scannedOnly: request.scannedOnly == true)
+                    // Reapply the switch when running a queued or restored passive scan.
+                    let inventory = try await service.shelf.identityInventory(
+                        request.shelf, scannedOnly: request.scannedOnly == true, rechecksOnly: !automatic)
                     try Task.checkCancellation()
                     updateProgress { progress in
                         progress.failures.removeAll { failure in
@@ -449,6 +554,22 @@ final class FullIndexController {
                     else {
                         finishedShelf = true
                         completed = inventory.admittedPending.allSatisfy { !request.includeCloud && $0.needsDownload }
+                        if request.includeCloud {
+                            // A publication can be invalidated again by a concurrent scan.
+                            // Exhausting the per-run attempts must not hide that remaining item.
+                            let unreported = inventory.pending.filter { file in !failures.contains { $0.matches(file) } }
+                            if !unreported.isEmpty {
+                                updateProgress { progress in
+                                    progress.failures += unreported.map {
+                                        IndexFailure(file: $0, message: ReaderMessages.error(ReaderError.SourceChanged))
+                                    }
+                                }
+                            }
+                            let failed = failures.filter { $0.file.shelfId == request.shelf }.count
+                            indexLog.info(
+                                "manual cloud pass indexed=\(self.indexed, privacy: .public) total=\(self.total, privacy: .public) pending=\(inventory.pending.count, privacy: .public) failed=\(failed, privacy: .public)"
+                            )
+                        }
                         self.request?.resume = false
                         save()
                         break
@@ -473,8 +594,18 @@ final class FullIndexController {
                             await MainActor.run { self.updateStep(.processing(next)) }
                             return try await nextWork.run(
                                 file: next, shelf: inventory.shelf, core: core, includeCloud: request.includeCloud,
+                                cloud: self.cloud,
+                                downloading: { waiting in
+                                    guard self.work === nextWork, self.downloading != waiting else { return }
+                                    self.updateStep(waiting ? .downloading(next) : .processing(next))
+                                },
                                 publish: { service.publishLibraryIndexChange(shelfID: $0) },
                                 prepareDecoding: { try await service.importer.prepareSourceDecoding(raw: $0) })
+                        }
+                        // A successful or unavailable copy may become eligible again with the
+                        // same stamp. Keep suppression for cancellation, failures and queued work.
+                        if !Task.isCancelled, admissions[request.shelf]?[next.id] == IndexSourceStamp(next) {
+                            admissions[request.shelf]?[next.id] = nil
                         }
                         if written {
                             committed = true
@@ -488,6 +619,11 @@ final class FullIndexController {
                             updateProgress { $0.lastFile = nil }
                             attempted.remove(IndexSourceStamp(next))
                         } else {
+                            if request.includeCloud {
+                                indexLog.error(
+                                    "cloud pass item failed downloading=\(self.downloading, privacy: .public) code=\((error as NSError).code, privacy: .public)"
+                                )
+                            }
                             updateProgress {
                                 $0.failures.removeAll { $0.id == next.id }
                                 $0.failures.append(IndexFailure(file: next, message: ReaderMessages.error(error)))
@@ -515,7 +651,7 @@ struct HostedFullIndexView: View {
             shelfID: shelfID,
             status: .init(
                 shelfID: controller.shelfID, running: controller.running,
-                waitingForReader: controller.waitingForReader, paused: controller.paused,
+                waitingForReader: controller.waitingForReader, paused: controller.paused, downloading: controller.downloading,
                 failures: controller.failures, currentFile: controller.currentFile, message: controller.message),
             inventoryRevision: inventoryRevision,
             progress: { controller.sheetProgress(shelfID, inventory: $0) },
