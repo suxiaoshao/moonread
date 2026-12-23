@@ -145,6 +145,41 @@ import XCTest
         withExtendedLifetime(lease) {}
     }
 
+    func testDownloadedIndexAcceptsMatchingScanButRejectsThirdVersion() async throws {
+        let f = try await fixture(["cloud.txt": Data("Old".utf8)])
+        defer {
+            try? f.core.session.close()
+            f.clean()
+        }
+        var items = try AppDataService.libraryDirectoryItems(f.directory)
+        items[0].needsDownload = true
+        try f.core.scanLibraryShelf(shelfId: "builtin", items: items)
+        let file = try XCTUnwrap(f.core.sourceFileSnapshots(fileId: nil).first)
+        let url = f.directory.appendingPathComponent(file.relativePath)
+        let reader = SourceDecodingRead()
+        let cachedURL = url
+        _ = try cachedURL.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+        try Data("Updated".utf8).write(to: URL(fileURLWithPath: url.path))
+        let raw = try await reader.hash(at: cachedURL, currentCopyOnly: true)
+        XCTAssertEqual(raw.size, 7)
+        let identity = try await reader.identify(at: cachedURL, raw: raw, decoding: file.decoding, currentCopyOnly: true)
+        let bookmark = Data(try f.core.libraryShelf("builtin").bookmark)
+        let latest = try AppDataService.libraryDirectoryItems(f.directory)
+        items[0].size = 13
+        try f.core.scanLibraryShelf(shelfId: "builtin", items: items)
+        func publish() throws -> Bool {
+            try f.core.publishSourceIdentity(
+                file: file, identity: identity, bookmark: bookmark, downloadedModified: raw.modifiedMilliseconds)
+        }
+        XCTAssertFalse(try publish())
+        try f.core.scanLibraryShelf(shelfId: "builtin", items: latest)
+        try f.core.setSourceDecoding(fileId: file.id, decoding: "gb18030")
+        XCTAssertFalse(try publish())
+        try f.core.setSourceDecoding(fileId: file.id, decoding: file.decoding)
+        XCTAssertTrue(try publish())
+        XCTAssertEqual(try f.core.indexedSourcePolicies(shelfId: "builtin").map(\.rawSha256), [raw.sha])
+    }
+
     func testStaleCopyRetiresIdentityAndRejectsAnEarlierRead() async throws {
         let f = try await fixture(["sample.txt": Data("Synthetic index fixture.\n".utf8)])
         defer { f.clean() }

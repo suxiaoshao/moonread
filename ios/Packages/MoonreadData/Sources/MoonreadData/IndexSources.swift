@@ -403,12 +403,26 @@ extension ReaderIndex {
 
     public func publishSourceIdentity(
         file: SourceFileSnapshot, identity: SourceTextIdentity,
-        decoding: String? = nil, bookmark: Data? = nil
+        decoding: String? = nil, bookmark: Data? = nil, downloadedModified: Int64? = nil
     ) throws -> Bool {
         let policy = try normalizeSourceDecoding(decoding: decoding ?? file.decoding)
         return try write { db in
-            try Self.writeSourceIdentity(
-                db, file: file, size: file.size, modified: file.modified,
+            var expected = file
+            if let modified = downloadedModified {
+                // A scan may already have replaced the placeholder with this exact
+                // downloaded version. Never adopt a third version or a different source.
+                guard let current = try Self.sourceRows(db, where: "f.id=?", args: [file.id]).first,
+                    current.shelfId == file.shelfId, current.relativePath.utf8.elementsEqual(file.relativePath.utf8),
+                    current.decoding == file.decoding, current.bookId == file.bookId,
+                    !current.needsDownload || file.needsDownload,
+                    (current.size == file.size && current.modified == file.modified)
+                        || (current.size == identity.sourceBytes && current.modified == modified)
+                else { return false }
+                expected = current
+            }
+            return try Self.writeSourceIdentity(
+                db, file: expected, size: downloadedModified == nil ? file.size : identity.sourceBytes,
+                modified: downloadedModified ?? file.modified,
                 key: .init(rawSha256: identity.rawSha256, decoding: policy),
                 identity: identity, bookmark: bookmark)
         }

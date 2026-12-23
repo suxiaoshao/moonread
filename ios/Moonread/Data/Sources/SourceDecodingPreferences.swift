@@ -64,6 +64,7 @@ final class SourceDecodingRead: @unchecked Sendable {
     func hash(at file: URL, currentCopyOnly: Bool = false) async throws -> RawSourceIdentity {
         try await coordinate(at: file) { [self] coordinatedURL in
             var url = coordinatedURL
+            url.removeAllCachedResourceValues()
             let keys = SourceCopyAvailability.keys.union([.fileSizeKey, .contentModificationDateKey, .isRegularFileKey, .isSymbolicLinkKey])
             let before = try url.resourceValues(forKeys: keys)
             guard before.isRegularFile == true, before.isSymbolicLink != true else { throw LibraryFileError.invalidDestination }
@@ -85,6 +86,7 @@ final class SourceDecodingRead: @unchecked Sendable {
     {
         try await coordinate(at: file) { [self] coordinatedURL in
             var url = coordinatedURL
+            url.removeAllCachedResourceValues()
             let keys = SourceCopyAvailability.keys.union([.fileSizeKey, .contentModificationDateKey])
             let before = try url.resourceValues(forKeys: keys)
             let initial = SourceCopyAvailability(before)

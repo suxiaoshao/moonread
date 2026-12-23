@@ -239,8 +239,10 @@ extension ShelfSourceCoordinator {
             incompletePaths: scan.incompletePaths)
         if !scan.failures.isEmpty { try index.setLibraryShelfError(shelfId: id, message: scan.failures.joined(separator: "\n")) }
         observeLibraryRoot(id, root: root)
-        // A partial stat is not a version to admit, even if an earlier local copy was readable.
-        publishIndexScan(id, root: root, items: scan.items.filter { !scan.incompletePaths.contains(Data($0.relativePath.utf8)) })
+        // Incomplete local stats are not versions. A cloud placeholder can be selected
+        // explicitly, but passive work never requests its download.
+        publishIndexScan(
+            id, root: root, items: scan.items.filter { $0.needsDownload || !scan.incompletePaths.contains(Data($0.relativePath.utf8)) })
     }
 
     func applyLibraryScan(_ id: String, root: URL, scan: LibraryScanSnapshot) async throws {
