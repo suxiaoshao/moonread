@@ -157,6 +157,18 @@ import MoonreadLibrary
                 var edited = base
                 edited.tags = ["星灯"]
                 try await metadata.saveMetadata(base: base, edited: edited)
+                if launchEnvironment.has(.managedMetadata) {
+                    for (letter, author) in [("a", "示例甲"), ("b", "示例乙")] {
+                        let orphan = BookMetadata(
+                            sha: String(repeating: letter, count: 64), author: "", synopsis: "", tags: [], cover: nil, status: .unread)
+                        var data = orphan
+                        data.author = author
+                        data.synopsis = "未关联书架文件的合成样例。"
+                        data.tags = ["示例"]
+                        data.status = .paused
+                        try await metadata.saveMetadata(base: orphan, edited: data)
+                    }
+                }
                 if launchEnvironment.has(.dataManagement) {
                     let chapter = ChapterValue(content_key: identity.contentSha256, offset: 0, title: "备份目录", level: 1, excluded: false)
                     try writeFixtureValue(
