@@ -119,7 +119,7 @@ jobs:
       - name: Verify installed Nix
         run: test "$(nix --version | tee /dev/stderr)" = 'nix (Nix) 2.36.1'
       - name: Scan committed history for secrets
-        run: nix develop --no-update-lock-file -c gitleaks git --redact --no-banner --log-opts=HEAD .
+        run: nix develop .#checks --no-update-lock-file -c gitleaks git --redact --no-banner --log-opts=HEAD .
 
   workflows:
     name: Workflow syntax
@@ -135,7 +135,7 @@ jobs:
       - name: Verify installed Nix
         run: test "$(nix --version | tee /dev/stderr)" = 'nix (Nix) 2.36.1'
       - name: Check workflow syntax
-        run: nix develop --no-update-lock-file -c actionlint
+        run: nix develop .#checks --no-update-lock-file -c actionlint
 
   site:
     name: Website checks
@@ -151,17 +151,18 @@ jobs:
       - name: Verify installed Nix
         run: test "$(nix --version | tee /dev/stderr)" = 'nix (Nix) 2.36.1'
       - name: Check generated reader preview data
-        run: nix develop --no-update-lock-file -c cargo run --locked -p moonread-core --bin site-theme-data -- --check
+        run: nix develop .#checks --no-update-lock-file -c cargo run --locked -p moonread-core --bin site-theme-data -- --check
       - name: Build site
         working-directory: docs/site
-        run: nix develop --no-update-lock-file -c zola build
+        run: nix develop .#checks --no-update-lock-file -c zola build
 
   swift:
     name: Swift format
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.swift == 'true') }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    # The pinned formatter can require a cold SwiftSyntax build.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -268,7 +269,7 @@ jobs:
         with:
           path: |
             ~/.cargo/registry
-            ~/.cargo/git
+            ~/.cargo/git/db
             target
             build/DerivedData
             ${{ steps.cache-key.outputs.nix-inputs }}
@@ -379,7 +380,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os, pathlib, subprocess
-          paths = [pathlib.Path.home() / '.cargo/registry', pathlib.Path.home() / '.cargo/git',
+          paths = [pathlib.Path.home() / '.cargo/registry', pathlib.Path.home() / '.cargo/git/db',
                    pathlib.Path('target'), pathlib.Path('build/DerivedData'),
                    pathlib.Path(os.environ['NIX_INPUTS'])]
           sizes = {str(p): int(subprocess.check_output(['du', '-sk', str(p)], text=True).split()[0]) * 1024
@@ -415,7 +416,7 @@ jobs:
         with:
           path: |
             ~/.cargo/registry
-            ~/.cargo/git
+            ~/.cargo/git/db
             target
             build/DerivedData
             ${{ steps.cache-key.outputs.nix-inputs }}
