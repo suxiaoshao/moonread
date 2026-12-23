@@ -1596,7 +1596,7 @@ Rust zmij-1.0.23/LICENSE-MIT
 Source: https://crates.io/crates/zmij/1.0.23
 Text: 23f18e03dc49df91
 
-models.dev public model catalog, 2026-12-18
+models.dev public model catalog, 2026-12-23
 Source: https://github.com/anomalyco/models.dev/blob/dev/LICENSE
 Text: dc2dc41c9fea2fd3
 
