@@ -19,13 +19,13 @@ Moonread 自有代码与原创样本采用根目录的 [MIT 许可](LICENSE)。�
 | swift-argument-parser | 1.8.2 / `6a52f3251125d74daf04fcbd5e6f08a75d074382` | Apache-2.0 WITH Swift-exception | [锁定源码](https://github.com/apple/swift-argument-parser/tree/6a52f3251125d74daf04fcbd5e6f08a75d074382) |
 | swift-cmark | 0.9.0 / `08ddb528923cc1a6527e02b7a1aee9e516ca749a` | BSD / MIT（完整 COPYING） | [锁定源码](https://github.com/swiftlang/swift-cmark/tree/08ddb528923cc1a6527e02b7a1aee9e516ca749a) |
 | swift-collections | 1.7.8 / `c423e344e9d88520855da70b8e51c38624895e8b` | Apache-2.0 WITH Swift-exception | [锁定源码](https://github.com/apple/swift-collections/tree/c423e344e9d88520855da70b8e51c38624895e8b) |
-| swiftmath | 1.8.0 / `cd11ac420d1f064cea4b76378c82a9733d830da0` | MIT；字体另列 | [锁定源码](https://github.com/mgriebling/SwiftMath/tree/cd11ac420d1f064cea4b76378c82a9733d830da0) |
+| swiftmath | 1.8.1 / `404bdc709e43d0940e27969db0d98adc6ff39c4b` | MIT；字体另列 | [锁定源码](https://github.com/mgriebling/SwiftMath/tree/404bdc709e43d0940e27969db0d98adc6ff39c4b) |
 
 Litext 保留上游包身份。镜像和固定修订可在上游正式版声明所用系统启动时间 API 的理由，或已经移除该 API 后一并移除。切回上游时须重新解析 MarkdownView 依赖，并审计归档中 Litext 的实际资源和隐私清单。
 
 ## SwiftMath 字体
 
-以下为 SwiftMath 1.8.0 原样分发的字体；映射以锁定 OTF 的 name 表版权、许可及许可 URL 为依据，完整字段与包内 GUST/OFL 许可均保存在随附声明。字体未改名、未修改，保留 Reserved Font Name。GUST 字体附 LPPL 1.3c 原文；不将 SwiftMath 的 MIT 扩展到字体。
+以下为 SwiftMath 1.8.1 原样分发的字体；映射以锁定 OTF 的 name 表版权、许可及许可 URL 为依据，完整字段与包内 GUST/OFL 许可均保存在随附声明。字体未改名、未修改，保留 Reserved Font Name。GUST 字体附 LPPL 1.3c 原文；不将 SwiftMath 的 MIT 扩展到字体。
 
 | 字体文件 | 许可 |
 | --- | --- |
@@ -65,7 +65,7 @@ MPL-2.0 部分保持原许可，包括 cssparser、cssparser-macros、dtoa-short
 | bit-set | 0.8.0 | Apache-2.0 OR MIT | [源码包](https://crates.io/crates/bit-set/0.8.0) |
 | bit-vec | 0.8.0 | Apache-2.0 OR MIT | [源码包](https://crates.io/crates/bit-vec/0.8.0) |
 | bitflags | 2.13.2 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/bitflags/2.13.2) |
-| block-buffer | 0.12.2 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/block-buffer/0.12.2) |
+| block-buffer | 0.12.3 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/block-buffer/0.12.3) |
 | borrow-or-share | 0.2.4 | MIT-0 | [源码包](https://crates.io/crates/borrow-or-share/0.2.4) |
 | bumpalo | 3.20.4 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/bumpalo/3.20.4) |
 | bytecount | 0.6.9 | Apache-2.0/MIT | [源码包](https://crates.io/crates/bytecount/0.6.9) |
@@ -107,7 +107,7 @@ MPL-2.0 部分保持原许可，包括 cssparser、cssparser-macros、dtoa-short
 | fluent-uri | 0.4.1 | MIT | [源码包](https://crates.io/crates/fluent-uri/0.4.1) |
 | foldhash | 0.2.0 | Zlib | [源码包](https://crates.io/crates/foldhash/0.2.0) |
 | form_urlencoded | 1.2.3 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/form_urlencoded/1.2.3) |
-| fs-err | 3.3.2 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/fs-err/3.3.2) |
+| fs-err | 3.3.3 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/fs-err/3.3.3) |
 | futures-core | 0.3.34 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/futures-core/0.3.34) |
 | futures-task | 0.3.34 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/futures-task/0.3.34) |
 | futures-util | 0.3.34 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/futures-util/0.3.34) |
@@ -130,11 +130,11 @@ MPL-2.0 部分保持原许可，包括 cssparser、cssparser-macros、dtoa-short
 | indexmap | 2.15.0 | Apache-2.0 OR MIT | [源码包](https://crates.io/crates/indexmap/2.15.0) |
 | itoa | 1.0.19 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/itoa/1.0.19) |
 | js-sys | 0.3.107 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/js-sys/0.3.107) |
-| jsonschema | 0.66.1 | MIT | [源码包](https://crates.io/crates/jsonschema/0.66.1) |
-| jsonschema-graph | 0.66.1 | MIT | [源码包](https://crates.io/crates/jsonschema-graph/0.66.1) |
-| jsonschema-regex | 0.66.1 | MIT | [源码包](https://crates.io/crates/jsonschema-regex/0.66.1) |
-| jsonschema-value | 0.66.1 | MIT | [源码包](https://crates.io/crates/jsonschema-value/0.66.1) |
-| libc | 0.2.191 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/libc/0.2.191) |
+| jsonschema | 0.67.0 | MIT | [源码包](https://crates.io/crates/jsonschema/0.67.0) |
+| jsonschema-graph | 0.67.0 | MIT | [源码包](https://crates.io/crates/jsonschema-graph/0.67.0) |
+| jsonschema-regex | 0.67.0 | MIT | [源码包](https://crates.io/crates/jsonschema-regex/0.67.0) |
+| jsonschema-value | 0.67.0 | MIT | [源码包](https://crates.io/crates/jsonschema-value/0.67.0) |
+| libc | 0.2.192 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/libc/0.2.192) |
 | linux-raw-sys | 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | [源码包](https://crates.io/crates/linux-raw-sys/0.12.1) |
 | litemap | 0.8.3 | Unicode-3.0 | [源码包](https://crates.io/crates/litemap/0.8.3) |
 | lock_api | 0.4.14 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/lock_api/0.4.14) |
@@ -170,13 +170,13 @@ MPL-2.0 部分保持原许可，包括 cssparser、cssparser-macros、dtoa-short
 | redox_syscall | 0.5.18 | MIT | [源码包](https://crates.io/crates/redox_syscall/0.5.18) |
 | ref-cast | 1.0.27 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/ref-cast/1.0.27) |
 | ref-cast-impl | 1.0.27 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/ref-cast-impl/1.0.27) |
-| referencing | 0.66.1 | MIT | [源码包](https://crates.io/crates/referencing/0.66.1) |
+| referencing | 0.67.0 | MIT | [源码包](https://crates.io/crates/referencing/0.67.0) |
 | regex | 1.13.2 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/regex/1.13.2) |
 | regex-automata | 0.4.19 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/regex-automata/0.4.19) |
 | regex-syntax | 0.8.12 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/regex-syntax/0.8.12) |
 | rustc-hash | 2.1.5 | Apache-2.0 OR MIT | [源码包](https://crates.io/crates/rustc-hash/2.1.5) |
 | rustc_version | 0.4.1 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/rustc_version/0.4.1) |
-| rustix | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | [源码包](https://crates.io/crates/rustix/1.1.6) |
+| rustix | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | [源码包](https://crates.io/crates/rustix/1.1.7) |
 | rustversion | 1.0.23 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/rustversion/1.0.23) |
 | scopeguard | 1.2.0 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/scopeguard/1.2.0) |
 | scraper | 0.29.0 | ISC | [源码包](https://crates.io/crates/scraper/0.29.0) |
@@ -194,7 +194,7 @@ MPL-2.0 部分保持原许可，包括 cssparser、cssparser-macros、dtoa-short
 | simdutf8 | 0.1.5 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/simdutf8/0.1.5) |
 | siphasher | 1.0.5 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/siphasher/1.0.5) |
 | slab | 0.4.12 | MIT | [源码包](https://crates.io/crates/slab/0.4.12) |
-| smallvec | 1.16.6 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/smallvec/1.16.6) |
+| smallvec | 1.16.7 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/smallvec/1.16.7) |
 | smawk | 0.3.3 | MIT | [源码包](https://crates.io/crates/smawk/0.3.3) |
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/stable_deref_trait/1.2.1) |
 | static_assertions | 1.1.0 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/static_assertions/1.1.0) |
@@ -236,7 +236,7 @@ MPL-2.0 部分保持原许可，包括 cssparser、cssparser-macros、dtoa-short
 | url | 2.5.9 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/url/2.5.9) |
 | utf8_iter | 1.1.0 | Apache-2.0 OR MIT | [源码包](https://crates.io/crates/utf8_iter/1.1.0) |
 | utf_types | 1.0.0 | Apache-2.0 OR MIT | [源码包](https://crates.io/crates/utf_types/1.0.0) |
-| uuid | 1.29.3 | Apache-2.0 OR MIT | [源码包](https://crates.io/crates/uuid/1.29.3) |
+| uuid | 1.30.0 | Apache-2.0 OR MIT | [源码包](https://crates.io/crates/uuid/1.30.0) |
 | uuid-simd | 0.8.0 | MIT | [源码包](https://crates.io/crates/uuid-simd/0.8.0) |
 | version_check | 0.9.5 | MIT/Apache-2.0 | [源码包](https://crates.io/crates/version_check/0.9.5) |
 | vsimd | 0.8.0 | MIT | [源码包](https://crates.io/crates/vsimd/0.8.0) |
@@ -264,7 +264,7 @@ MPL-2.0 部分保持原许可，包括 cssparser、cssparser-macros、dtoa-short
 | zerotrie | 0.2.5 | Unicode-3.0 | [源码包](https://crates.io/crates/zerotrie/0.2.5) |
 | zerovec | 0.11.9 | Unicode-3.0 | [源码包](https://crates.io/crates/zerovec/0.11.9) |
 | zerovec-derive | 0.11.7 | Unicode-3.0 | [源码包](https://crates.io/crates/zerovec-derive/0.11.7) |
-| zip | 9.10.0 | MIT | [源码包](https://crates.io/crates/zip/9.10.0) |
+| zip | 9.10.1 | MIT | [源码包](https://crates.io/crates/zip/9.10.1) |
 | zlib-rs | 0.6.10 | Zlib | [源码包](https://crates.io/crates/zlib-rs/0.6.10) |
 | zmij | 1.0.23 | MIT | [源码包](https://crates.io/crates/zmij/1.0.23) |
 
@@ -295,7 +295,7 @@ MPL-2.0 部分保持原许可，包括 cssparser、cssparser-macros、dtoa-short
 | shlex | 2.0.1 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/shlex/2.0.1) |
 | streaming-iterator | 0.1.9 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/streaming-iterator/0.1.9) |
 | toml_edit | 0.25.22+spec-1.1.0 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/toml_edit/0.25.22+spec-1.1.0) |
-| tree-sitter | 0.26.13 | MIT (Unicode license) | [源码包](https://crates.io/crates/tree-sitter/0.26.13) |
+| tree-sitter | 0.27.3 | MIT (Unicode license) | [源码包](https://crates.io/crates/tree-sitter/0.27.3) |
 | tree-sitter-javascript | 0.25.0 | MIT | [源码包](https://crates.io/crates/tree-sitter-javascript/0.25.0) |
 | tree-sitter-language | 0.1.9 | MIT | [源码包](https://crates.io/crates/tree-sitter-language/0.1.9) |
 

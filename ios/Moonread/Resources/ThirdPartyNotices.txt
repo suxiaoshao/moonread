@@ -41,7 +41,7 @@ Source: https://github.com/apple/swift-collections/tree/c423e344e9d88520855da70b
 Text: 923631cc74320e8c
 
 Swift swiftmath/LICENSE
-Source: https://github.com/mgriebling/SwiftMath/tree/cd11ac420d1f064cea4b76378c82a9733d830da0
+Source: https://github.com/mgriebling/SwiftMath/tree/404bdc709e43d0940e27969db0d98adc6ff39c4b
 Text: 75c39d3db0d038a4
 
 Rust ahash-0.8.17/LICENSE-APACHE
@@ -168,12 +168,12 @@ Rust bitflags-2.13.2/LICENSE-MIT
 Source: https://crates.io/crates/bitflags/2.13.2
 Text: 6485b8ed310d3f03
 
-Rust block-buffer-0.12.2/LICENSE-APACHE
-Source: https://crates.io/crates/block-buffer/0.12.2
+Rust block-buffer-0.12.3/LICENSE-APACHE
+Source: https://crates.io/crates/block-buffer/0.12.3
 Text: 6aed14a798714567
 
-Rust block-buffer-0.12.2/LICENSE-MIT
-Source: https://crates.io/crates/block-buffer/0.12.2
+Rust block-buffer-0.12.3/LICENSE-MIT
+Source: https://crates.io/crates/block-buffer/0.12.3
 Text: 98181e7249d0c017
 
 Rust borrow-or-share-0.2.4/LICENSE
@@ -464,12 +464,12 @@ Rust form_urlencoded-1.2.3/LICENSE-MIT
 Source: https://crates.io/crates/form_urlencoded/1.2.3
 Text: 20c7855c364d57ea
 
-Rust fs-err-3.3.2/LICENSE-APACHE
-Source: https://crates.io/crates/fs-err/3.3.2
+Rust fs-err-3.3.3/LICENSE-APACHE
+Source: https://crates.io/crates/fs-err/3.3.3
 Text: a60eea8175145316
 
-Rust fs-err-3.3.2/LICENSE-MIT
-Source: https://crates.io/crates/fs-err/3.3.2
+Rust fs-err-3.3.3/LICENSE-MIT
+Source: https://crates.io/crates/fs-err/3.3.3
 Text: 23f18e03dc49df91
 
 Rust futures-core-0.3.34/LICENSE-APACHE
@@ -616,28 +616,28 @@ Rust js-sys-0.3.107/LICENSE-MIT
 Source: https://crates.io/crates/js-sys/0.3.107
 Text: 378f5840b258e277
 
-Rust jsonschema-0.66.1/LICENSE
-Source: https://crates.io/crates/jsonschema/0.66.1
+Rust jsonschema-0.67.0/LICENSE
+Source: https://crates.io/crates/jsonschema/0.67.0
 Text: 117829c3ca21efb1
 
-Rust jsonschema-graph-0.66.1 / workspace LICENSE
-Source: https://github.com/Stranger6667/jsonschema/tree/rust-v0.66.1
+Rust jsonschema-graph-0.67.0 / workspace LICENSE
+Source: https://github.com/Stranger6667/jsonschema/tree/rust-v0.67.0
 Text: 117829c3ca21efb1
 
-Rust jsonschema-regex-0.66.1 / workspace LICENSE
-Source: https://github.com/Stranger6667/jsonschema/tree/rust-v0.66.1
+Rust jsonschema-regex-0.67.0 / workspace LICENSE
+Source: https://github.com/Stranger6667/jsonschema/tree/rust-v0.67.0
 Text: 117829c3ca21efb1
 
-Rust jsonschema-value-0.66.1 / workspace LICENSE
-Source: https://github.com/Stranger6667/jsonschema/tree/rust-v0.66.1
+Rust jsonschema-value-0.67.0 / workspace LICENSE
+Source: https://github.com/Stranger6667/jsonschema/tree/rust-v0.67.0
 Text: 117829c3ca21efb1
 
-Rust libc-0.2.191/LICENSE-APACHE
-Source: https://crates.io/crates/libc/0.2.191
+Rust libc-0.2.192/LICENSE-APACHE
+Source: https://crates.io/crates/libc/0.2.192
 Text: 62c7a1e35f564068
 
-Rust libc-0.2.191/LICENSE-MIT
-Source: https://crates.io/crates/libc/0.2.191
+Rust libc-0.2.192/LICENSE-MIT
+Source: https://crates.io/crates/libc/0.2.192
 Text: 123a331b5dbf04c3
 
 Rust linux-raw-sys-0.12.1/COPYRIGHT
@@ -880,8 +880,8 @@ Rust ref-cast-impl-1.0.27/LICENSE-MIT
 Source: https://crates.io/crates/ref-cast-impl/1.0.27
 Text: 23f18e03dc49df91
 
-Rust referencing-0.66.1/LICENSE
-Source: https://crates.io/crates/referencing/0.66.1
+Rust referencing-0.67.0/LICENSE
+Source: https://crates.io/crates/referencing/0.67.0
 Text: 117829c3ca21efb1
 
 Rust regex-1.13.2/LICENSE-APACHE
@@ -928,20 +928,20 @@ Rust rustc_version-0.4.1/LICENSE-MIT
 Source: https://crates.io/crates/rustc_version/0.4.1
 Text: c9a75f18b9ab2927
 
-Rust rustix-1.1.6/COPYRIGHT
-Source: https://crates.io/crates/rustix/1.1.6
+Rust rustix-1.1.7/COPYRIGHT
+Source: https://crates.io/crates/rustix/1.1.7
 Text: 377c2e7c53250cc5
 
-Rust rustix-1.1.6/LICENSE-APACHE
-Source: https://crates.io/crates/rustix/1.1.6
+Rust rustix-1.1.7/LICENSE-APACHE
+Source: https://crates.io/crates/rustix/1.1.7
 Text: a60eea8175145316
 
-Rust rustix-1.1.6/LICENSE-Apache-2.0_WITH_LLVM-exception
-Source: https://crates.io/crates/rustix/1.1.6
+Rust rustix-1.1.7/LICENSE-Apache-2.0_WITH_LLVM-exception
+Source: https://crates.io/crates/rustix/1.1.7
 Text: 268872b9816f90fd
 
-Rust rustix-1.1.6/LICENSE-MIT
-Source: https://crates.io/crates/rustix/1.1.6
+Rust rustix-1.1.7/LICENSE-MIT
+Source: https://crates.io/crates/rustix/1.1.7
 Text: 23f18e03dc49df91
 
 Rust rustversion-1.0.23/LICENSE-APACHE
@@ -1068,12 +1068,12 @@ Rust slab-0.4.12/LICENSE
 Source: https://crates.io/crates/slab/0.4.12
 Text: 8ce0830173fdac60
 
-Rust smallvec-1.16.6/LICENSE-APACHE
-Source: https://crates.io/crates/smallvec/1.16.6
+Rust smallvec-1.16.7/LICENSE-APACHE
+Source: https://crates.io/crates/smallvec/1.16.7
 Text: a60eea8175145316
 
-Rust smallvec-1.16.6/LICENSE-MIT
-Source: https://crates.io/crates/smallvec/1.16.6
+Rust smallvec-1.16.7/LICENSE-MIT
+Source: https://crates.io/crates/smallvec/1.16.7
 Text: 0b28172679e0009b
 
 Rust smawk-0.3.3/LICENSE
@@ -1396,12 +1396,12 @@ Rust utf_types-1.0.0/LICENSE-MIT
 Source: https://crates.io/crates/utf_types/1.0.0
 Text: 3fa4ca83dcc92378
 
-Rust uuid-1.29.3/LICENSE-APACHE
-Source: https://crates.io/crates/uuid/1.29.3
+Rust uuid-1.30.0/LICENSE-APACHE
+Source: https://crates.io/crates/uuid/1.30.0
 Text: a60eea8175145316
 
-Rust uuid-1.29.3/LICENSE-MIT
-Source: https://crates.io/crates/uuid/1.29.3
+Rust uuid-1.30.0/LICENSE-MIT
+Source: https://crates.io/crates/uuid/1.30.0
 Text: 436bc5a105d8e57d
 
 Rust uuid-simd-0.8.0 / workspace LICENSE
@@ -1584,8 +1584,8 @@ Rust zerovec-derive-0.11.7/LICENSE
 Source: https://crates.io/crates/zerovec-derive/0.11.7
 Text: f367c1b8e1aa2624
 
-Rust zip-9.10.0/LICENSE
-Source: https://crates.io/crates/zip/9.10.0
+Rust zip-9.10.1/LICENSE
+Source: https://crates.io/crates/zip/9.10.1
 Text: 58545fed1565e42d
 
 Rust zlib-rs-0.6.10/LICENSE
@@ -1613,63 +1613,63 @@ Source: https://github.com/AvdLee/SwiftUI-Agent-Skill/tree/62bd760f005093d1e2e4d
 Text: 8f5fd8e5cddb015b
 
 SwiftMath font bundle / OFL.txt
-Source: https://github.com/mgriebling/SwiftMath/tree/cd11ac420d1f064cea4b76378c82a9733d830da0/Sources/SwiftMath/mathFonts.bundle
+Source: https://github.com/mgriebling/SwiftMath/tree/404bdc709e43d0940e27969db0d98adc6ff39c4b/Sources/SwiftMath/mathFonts.bundle
 Text: a96bed88f867f6a5
 
 SwiftMath font bundle / GUST-FONT-LICENSE.txt
-Source: https://github.com/mgriebling/SwiftMath/tree/cd11ac420d1f064cea4b76378c82a9733d830da0/Sources/SwiftMath/mathFonts.bundle
+Source: https://github.com/mgriebling/SwiftMath/tree/404bdc709e43d0940e27969db0d98adc6ff39c4b/Sources/SwiftMath/mathFonts.bundle
 Text: 2bd69affc3da0071
 
 SwiftMath font bundle / LICENSE
-Source: https://github.com/mgriebling/SwiftMath/tree/cd11ac420d1f064cea4b76378c82a9733d830da0/Sources/SwiftMath/mathFonts.bundle
+Source: https://github.com/mgriebling/SwiftMath/tree/404bdc709e43d0940e27969db0d98adc6ff39c4b/Sources/SwiftMath/mathFonts.bundle
 Text: 431b2cb82b8a5597
 
 SwiftMath font Asana-Math.otf embedded copyright/license
-Source: https://github.com/mgriebling/SwiftMath/tree/cd11ac420d1f064cea4b76378c82a9733d830da0/Sources/SwiftMath/mathFonts.bundle
+Source: https://github.com/mgriebling/SwiftMath/tree/404bdc709e43d0940e27969db0d98adc6ff39c4b/Sources/SwiftMath/mathFonts.bundle
 Text: 3607203b04d88efc
 
 SwiftMath font Euler-Math.otf embedded copyright/license
-Source: https://github.com/mgriebling/SwiftMath/tree/cd11ac420d1f064cea4b76378c82a9733d830da0/Sources/SwiftMath/mathFonts.bundle
+Source: https://github.com/mgriebling/SwiftMath/tree/404bdc709e43d0940e27969db0d98adc6ff39c4b/Sources/SwiftMath/mathFonts.bundle
 Text: c0fd3fa9e84e91eb
 
 SwiftMath font FiraMath-Regular.otf embedded copyright/license
-Source: https://github.com/mgriebling/SwiftMath/tree/cd11ac420d1f064cea4b76378c82a9733d830da0/Sources/SwiftMath/mathFonts.bundle
+Source: https://github.com/mgriebling/SwiftMath/tree/404bdc709e43d0940e27969db0d98adc6ff39c4b/Sources/SwiftMath/mathFonts.bundle
 Text: 933ef88f44bca9d6
 
 SwiftMath font Garamond-Math.otf embedded copyright/license
-Source: https://github.com/mgriebling/SwiftMath/tree/cd11ac420d1f064cea4b76378c82a9733d830da0/Sources/SwiftMath/mathFonts.bundle
+Source: https://github.com/mgriebling/SwiftMath/tree/404bdc709e43d0940e27969db0d98adc6ff39c4b/Sources/SwiftMath/mathFonts.bundle
 Text: b12e2a5145d0db4d
 
 SwiftMath font KpMath-Light.otf embedded copyright/license
-Source: https://github.com/mgriebling/SwiftMath/tree/cd11ac420d1f064cea4b76378c82a9733d830da0/Sources/SwiftMath/mathFonts.bundle
+Source: https://github.com/mgriebling/SwiftMath/tree/404bdc709e43d0940e27969db0d98adc6ff39c4b/Sources/SwiftMath/mathFonts.bundle
 Text: 73900bff7fbf2c9d
 
 SwiftMath font KpMath-Sans.otf embedded copyright/license
-Source: https://github.com/mgriebling/SwiftMath/tree/cd11ac420d1f064cea4b76378c82a9733d830da0/Sources/SwiftMath/mathFonts.bundle
+Source: https://github.com/mgriebling/SwiftMath/tree/404bdc709e43d0940e27969db0d98adc6ff39c4b/Sources/SwiftMath/mathFonts.bundle
 Text: 80548496756bc254
 
 SwiftMath font LeteSansMath.otf embedded copyright/license
-Source: https://github.com/mgriebling/SwiftMath/tree/cd11ac420d1f064cea4b76378c82a9733d830da0/Sources/SwiftMath/mathFonts.bundle
+Source: https://github.com/mgriebling/SwiftMath/tree/404bdc709e43d0940e27969db0d98adc6ff39c4b/Sources/SwiftMath/mathFonts.bundle
 Text: fe8f808c1b56b352
 
 SwiftMath font LibertinusMath-Regular.otf embedded copyright/license
-Source: https://github.com/mgriebling/SwiftMath/tree/cd11ac420d1f064cea4b76378c82a9733d830da0/Sources/SwiftMath/mathFonts.bundle
+Source: https://github.com/mgriebling/SwiftMath/tree/404bdc709e43d0940e27969db0d98adc6ff39c4b/Sources/SwiftMath/mathFonts.bundle
 Text: 8c199494b7025e2a
 
 SwiftMath font NotoSansMath-Regular.otf embedded copyright/license
-Source: https://github.com/mgriebling/SwiftMath/tree/cd11ac420d1f064cea4b76378c82a9733d830da0/Sources/SwiftMath/mathFonts.bundle
+Source: https://github.com/mgriebling/SwiftMath/tree/404bdc709e43d0940e27969db0d98adc6ff39c4b/Sources/SwiftMath/mathFonts.bundle
 Text: dee0565e66b72003
 
 SwiftMath font latinmodern-math.otf embedded copyright/license
-Source: https://github.com/mgriebling/SwiftMath/tree/cd11ac420d1f064cea4b76378c82a9733d830da0/Sources/SwiftMath/mathFonts.bundle
+Source: https://github.com/mgriebling/SwiftMath/tree/404bdc709e43d0940e27969db0d98adc6ff39c4b/Sources/SwiftMath/mathFonts.bundle
 Text: 85bf89717dcfeb11
 
 SwiftMath font texgyretermes-math.otf embedded copyright/license
-Source: https://github.com/mgriebling/SwiftMath/tree/cd11ac420d1f064cea4b76378c82a9733d830da0/Sources/SwiftMath/mathFonts.bundle
+Source: https://github.com/mgriebling/SwiftMath/tree/404bdc709e43d0940e27969db0d98adc6ff39c4b/Sources/SwiftMath/mathFonts.bundle
 Text: 199bca53ccb1b5d2
 
 SwiftMath font xits-math.otf embedded copyright/license
-Source: https://github.com/mgriebling/SwiftMath/tree/cd11ac420d1f064cea4b76378c82a9733d830da0/Sources/SwiftMath/mathFonts.bundle
+Source: https://github.com/mgriebling/SwiftMath/tree/404bdc709e43d0940e27969db0d98adc6ff39c4b/Sources/SwiftMath/mathFonts.bundle
 Text: 4b0eeeea4b60dcfa
 
 LPPL 1.3c (GUST fonts)
@@ -1816,12 +1816,12 @@ Rust toml_edit-0.25.22+spec-1.1.0/LICENSE-MIT
 Source: https://crates.io/crates/toml_edit/0.25.22+spec-1.1.0
 Text: 6efb0476a1cc0850
 
-Rust tree-sitter-0.26.13/LICENSE
-Source: https://crates.io/crates/tree-sitter/0.26.13
+Rust tree-sitter-0.27.3/LICENSE
+Source: https://crates.io/crates/tree-sitter/0.27.3
 Text: f32c5526bd0327b8
 
-Rust tree-sitter-0.26.13/src/unicode/LICENSE
-Source: https://crates.io/crates/tree-sitter/0.26.13
+Rust tree-sitter-0.27.3/src/unicode/LICENSE
+Source: https://crates.io/crates/tree-sitter/0.27.3
 Text: 8336240078dd9e3f
 
 Rust tree-sitter-javascript-0.25.0/LICENSE

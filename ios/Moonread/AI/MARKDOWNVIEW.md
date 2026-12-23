@@ -1,6 +1,6 @@
 # MarkdownView 验证依赖
 
-当前 UIKit 文本块使用 [Lakr233/MarkdownView 4.9.1](https://github.com/Lakr233/MarkdownView/tree/4.9.1)，SPM 固定精确版本，源码提交 `028d78bc11d66051d371b89d6c3e6774df3319e9`。MIT 原文见 [MARKDOWNVIEW-LICENSE.txt](../../Packages/MoonreadAI/Sources/MoonreadAI/Resources/MARKDOWNVIEW-LICENSE.txt)。Litext 以 3.8.1 为基线重放隐私清单，经 workspace mirror 锁定 `a3fc77c1d124d973eca12050fc7d64ae0a92687c`。swift-collections 与 SwiftMath 分别锁定 1.7.7 和 1.8.0。
+UIKit 文本块使用 [MarkdownView](https://github.com/Lakr233/MarkdownView)。[MoonreadAI](../../Packages/MoonreadAI/Package.swift) 固定直接依赖，Litext 通过 workspace mirror 使用补齐隐私清单的修订。各包版本与源码提交见[工程锁文件](../../Moonread.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved)，许可见 [MarkdownView MIT 原文](../../Packages/MoonreadAI/Sources/MoonreadAI/Resources/MARKDOWNVIEW-LICENSE.txt)与[第三方声明](../../../THIRD_PARTY_NOTICES.md#swift-包)。
 
 仅使用 MIT 库 API。FlowDown 为 AGPL，仅阅读缓存、测量和保留视图的设计思路，没有复制其源码。ListViewKit 属于尚待用户决定的第二步，当前未接入。
 
