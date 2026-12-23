@@ -7,6 +7,8 @@ final class AIProtocolState: @unchecked Sendable {
     var requestCount = 0
     var stopCount = 0
     private var bodies: [Data] = []
+    private var endpoint: URL?
+    var lastURL: URL? { lock.withLock { endpoint } }
     var requestEvent: (@Sendable () -> Void)?
     var stopEvent: (@Sendable () -> Void)?
     func events(request: @escaping @Sendable () -> Void, stop: @escaping @Sendable () -> Void) {
@@ -16,6 +18,7 @@ final class AIProtocolState: @unchecked Sendable {
         }
     }
     func capture(_ request: URLRequest) {
+        lock.withLock { endpoint = request.url }
         var data = request.httpBody
         if data == nil, let stream = request.httpBodyStream {
             stream.open()
@@ -39,6 +42,7 @@ final class AIProtocolState: @unchecked Sendable {
         mode = value
         requestCount = 0
         stopCount = 0
+        endpoint = nil
         bodies.removeAll()
     }
     func request() -> String {
@@ -76,6 +80,17 @@ final class AITestURLProtocol: URLProtocol, @unchecked Sendable {
         Self.state.capture(request)
         let mode = Self.state.request()
         if mode == "headers-wait" { return }
+        if mode.hasPrefix("search-json:") || mode.hasPrefix("search-http:") {
+            let status = Int(mode.dropFirst("search-http:".count)) ?? 200
+            client?.urlProtocol(
+                self,
+                didReceive: HTTPURLResponse(
+                    url: request.url!, statusCode: status, httpVersion: nil,
+                    headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(mode.dropFirst("search-json:".count).utf8))
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
         client?.urlProtocol(
             self,
             didReceive: HTTPURLResponse(
@@ -91,6 +106,53 @@ final class AITestURLProtocol: URLProtocol, @unchecked Sendable {
             bytes.append(data)
             bytes.append(Data("\n\n".utf8))
             client?.urlProtocol(self, didLoad: bytes)
+        }
+        if mode.hasPrefix("claude-web") {
+            event([
+                "type": "message_start",
+                "message": [
+                    "type": "message", "role": "assistant", "id": "msg_test", "model": "claude-sonnet-4-6", "content": [],
+                    "usage": ["input_tokens": 4, "output_tokens": 0],
+                ],
+            ])
+            func block(_ i: Int, _ content: [String: Any], delta: [String: Any]? = nil) {
+                event(["type": "content_block_start", "index": i, "content_block": content])
+                if let delta { event(["type": "content_block_delta", "index": i, "delta": delta]) }
+                event(["type": "content_block_stop", "index": i])
+            }
+            block(
+                0, ["type": "server_tool_use", "id": "srvtoolu_test", "name": "web_search", "input": [:]],
+                delta: ["type": "input_json_delta", "partial_json": #"{"query":"sample"}"#])
+            var content: Any = [
+                ["type": "web_search_result", "url": "https://example.org/check", "title": "Example", "encrypted_content": "opaque"]
+            ]
+            if mode == "claude-web-empty" { content = [] }
+            if mode == "claude-web-error" { content = ["type": "web_search_tool_result_error", "error_code": "unavailable"] }
+            block(1, ["type": "web_search_tool_result", "tool_use_id": "srvtoolu_test", "content": content])
+            event(["type": "content_block_start", "index": 2, "content_block": ["type": "text", "text": ""]])
+            event(["type": "content_block_delta", "index": 2, "delta": ["type": "text_delta", "text": "合成📖"]])
+            event([
+                "type": "content_block_delta", "index": 2,
+                "delta": [
+                    "type": "citations_delta",
+                    "citation": [
+                        "type": "web_search_result_location", "cited_text": "sample", "url": "https://example.org/check",
+                        "title": "Example", "encrypted_index": "test",
+                    ],
+                ],
+            ])
+            event(["type": "content_block_stop", "index": 2])
+            if mode == "claude-web-cut" {
+                client?.urlProtocolDidFinishLoading(self)
+                return
+            }
+            event([
+                "type": "message_delta", "delta": ["stop_reason": mode == "claude-web-pause" ? "pause_turn" : "end_turn"],
+                "usage": ["output_tokens": 5],
+            ])
+            event(["type": "message_stop"])
+            client?.urlProtocolDidFinishLoading(self)
+            return
         }
         if mode == "google-search" {
             event([

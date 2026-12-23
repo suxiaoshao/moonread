@@ -17,6 +17,10 @@ struct AIDataSharingConsentView: View {
                         Text(verbatim: request.destination.endpoint).font(.caption)
                             .foregroundStyle(Color(uiColor: theme.secondary)).textSelection(.enabled)
                         Text("用途：\(request.purpose)")
+                        if let query = request.searchQuery {
+                            Text("查询可能含书名或摘句，搜索结果将交给当前对话模型。")
+                            Text(verbatim: query).font(.callout).textSelection(.enabled)
+                        }
                         if request.gateway { Text("自定义端点或网关可能将请求转发给其模型服务。") }
                     }
                     Text("本次及本连接后续同范围请求可能发送：").font(.headline)

@@ -8,6 +8,8 @@ public struct AIModelCapabilities: Codable, Hashable, Sendable {
     public var imageOutput: Bool?
     public var tools: Bool?
     public var structured: Bool?
+    /// Advertised by the account directory, never inferred from function calling.
+    public var serverWebSearch: Bool?
 
     public init(
         text: Bool? = nil,
@@ -15,7 +17,7 @@ public struct AIModelCapabilities: Codable, Hashable, Sendable {
         reasoning: Bool? = nil,
         imageOutput: Bool? = nil,
         tools: Bool? = nil,
-        structured: Bool? = nil
+        structured: Bool? = nil, serverWebSearch: Bool? = nil
     ) {
         self.text = text
         self.imageInput = imageInput
@@ -23,6 +25,7 @@ public struct AIModelCapabilities: Codable, Hashable, Sendable {
         self.imageOutput = imageOutput
         self.tools = tools
         self.structured = structured
+        self.serverWebSearch = serverWebSearch
     }
 }
 public struct AIResolvedModel: Sendable {
@@ -193,7 +196,7 @@ public struct AIResolvedModel: Sendable {
                 imageInput: supplied?.imageInput ?? entry.modalities.input.contains("image"),
                 reasoning: supplied?.reasoning ?? entry.reasoning,
                 imageOutput: supplied?.imageOutput ?? entry.modalities.output.contains("image"), tools: supplied?.tools ?? entry.tool_call,
-                structured: supplied?.structured ?? entry.structured_output)
+                structured: supplied?.structured ?? entry.structured_output, serverWebSearch: supplied?.serverWebSearch)
             result.reasoningParameters =
                 supplied?.reasoning == false
                 ? [] : metadataOnly ? entry.reasoning_options : model.reasoningParameters ?? entry.reasoning_options
@@ -249,7 +252,7 @@ public struct AIResolvedModel: Sendable {
                 ?? (model.thinking.isEmpty ? entry?.reasoning ?? false : model.thinking.contains { $0 != "none" }),
             imageOutput: explicit?.imageOutput ?? entry?.modalities.output.contains("image") ?? false,
             tools: explicit?.tools ?? entry?.tool_call ?? false,
-            structured: explicit?.structured ?? entry?.structured_output ?? false)
+            structured: explicit?.structured ?? entry?.structured_output ?? false, serverWebSearch: explicit?.serverWebSearch)
         return AIResolvedModel(
             capabilities: capabilities,
             context: model.contextWindow ?? (authentication == .chatGPT ? nil : entry?.limit.context),

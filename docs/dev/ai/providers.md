@@ -15,7 +15,7 @@
 - 当前范围：完善现有供应商，不再新增边缘服务。SIWC 按下文官方边界实现；Radius、Azure/Bedrock/Vertex/Cloudflare、TypeSafe 不纳入本轮；不为 Mistral 新增 Conversations 协议。Anthropic 保留 API key，不复制官方客户端身份。历史 Pi 范围不作为开发待办。
 - Qwen Individual 与现有 Alibaba 国际 Token Plan 共用端点与 key，Pi 的区别是更窄的模型清单；当前没有新增一个重复登录入口，也没有把公共目录当作套餐授权范围。不单独建设 Individual 配置。
 
-原生工具已接入 ChatGPT 账户的允许搜索、OpenAI API 搜索与生图、xAI API Key 搜索与 Images、Google grounding/Imagen/Gemini 图片输出。具体通道、默认用途和限制见[原生工具](native-tools.md)。本轮协议回归使用合成认证，未新增真实账户证据，不能把适配器实现当作所有账号的能力验收。
+原生工具已接入 ChatGPT 账户的允许搜索、OpenAI API 搜索与生图、xAI API Key 搜索与 Images、Google grounding/Imagen/Gemini 图片输出，以及 Anthropic、DeepSeek Flash、MiMo 与 Kimi 标准 API 的独立联网搜索。Kimi 仅搜索使用同区 Responses，普通对话仍走 Chat。具体通道、默认用途和限制见[原生工具](native-tools.md)。本轮协议回归使用合成认证，未新增真实账户证据，不能把适配器实现当作所有账号的能力验收。
 
 ## 连接余额与额度
 

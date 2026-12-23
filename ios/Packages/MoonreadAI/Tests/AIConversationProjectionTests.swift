@@ -382,3 +382,34 @@ final class AIToolHistoryPresentationTests: XCTestCase {
         XCTAssertEqual(detail.sections.flatMap(\.rows).map(\.text), [text])
     }
 }
+
+extension AIToolHistoryPresentationTests {
+    func testSearchLinksRequireCommittedSourcesFromTheSameCall() throws {
+        let first = try XCTUnwrap(AIWebSource.make(title: "甲", url: "https://example.org/a"))
+        let second = try XCTUnwrap(AIWebSource.make(title: "乙", url: "https://example.org/b"))
+        let firstResult = AINativeResult(
+            data: .init(answer: "引文📖", connectionID: "1", modelID: "test", citedSourceRefs: [first.id, second.id]), sources: [first, first])
+        let oldForm = AINativeResult(data: .init(answer: "检索", connectionID: "2", modelID: "test"), sources: [second])
+        var turn = AIConversationTurn(id: "web")
+        turn.outcome = .completed
+        turn.process = [
+            .init(id: "one", kind: .tool, name: "web_search", output: try AIAgentEntry.json(firstResult), resultID: "saved1"),
+            .init(id: "two", kind: .tool, name: "web_search", output: try AIAgentEntry.json(oldForm), resultID: "saved2"),
+            .init(id: "end", kind: .text, text: "https://example.org/forged"),
+        ]
+        func projected() -> [AIMessageRow.Content] {
+            AIMessageRow.project(turn, active: false, confirmations: [], expanded: false).map(\.content)
+        }
+        XCTAssertTrue(projected().contains(.webSources(cited: [first], matches: [second])))
+        turn.process[0].resultID = nil
+        XCTAssertTrue(projected().contains(.webSources(cited: [], matches: [second])))
+        var failed = oldForm
+        failed.status = "error"
+        turn.process[1].output = try AIAgentEntry.json(failed)
+        XCTAssertFalse(
+            projected().contains {
+                if case .webSources = $0 { return true }
+                return false
+            })
+    }
+}
