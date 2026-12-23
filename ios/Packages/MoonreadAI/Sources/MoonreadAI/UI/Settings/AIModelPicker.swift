@@ -277,7 +277,11 @@ private struct AIModelPickerContent: View {
                 ContentUnavailableView {
                     Label("还没有可用模型", systemImage: "sparkles")
                 } description: {
-                    Text("先连接一个 AI 账户并加载模型。")
+                    if destination.purpose == .search && !ai.providers.connections.isEmpty {
+                        Text("请刷新官方连接的模型列表。当前服务、套餐或型号可能不支持联网搜索。")
+                    } else {
+                        Text("先连接一个 AI 账户并加载模型。")
+                    }
                 } actions: {
                     Button("添加连接", systemImage: "plus") { adding = true }.accessibilityIdentifier("aiModelPickerSettings")
                 }

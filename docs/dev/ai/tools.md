@@ -152,11 +152,11 @@
 
 ## 业务提案与原生内容工具
 
-下表工具已注册到同一运行器；web_search/generate_image/search_cover 按对应用途配置提供。它们复用本契约的引用、消息、确认和取消机制。所有 `propose_*` 只产生预览，真正应用由用户点击驱动，无模型可调用的通用 `apply/delete/move`。
+下表工具已注册到同一运行器；web_search/generate_image 按对应用途配置提供。search_cover 还需对应通道已接入封面查找，工具发现和实际执行分别核验，详见[适配边界](native-tools.md#适配边界)。它们复用本契约的引用、消息、确认和取消机制。所有 `propose_*` 只产生预览，真正应用由用户点击驱动，无模型可调用的通用 `apply/delete/move`。
 
 | 工具 | 输入（未标 ? 均必填） | 返回及约束 |
 | --- | --- | --- |
-| `web_search` | query:string（非空）, language?:BCP47 | answer、sources:{sourceRef,title,url,excerpt?}；默认搜索连接的原生工具执行；没有配置时不注册；截断按现有预算标记 |
+| `web_search` | query:string（非空）, language?:BCP47 | answer、sources:{sourceRef,title,url}、可选 citedSourceRefs（仅指搜索回答引用）；默认搜索连接的原生工具执行；没有配置时不注册；截断按现有预算标记 |
 | `generate_image` | prompt:string（非空）, referenceAttachmentRefs?:string[] | attachments:{attachmentRef,mimeType,width,height}、实际执行来源；默认生图配置执行，参考图要求实际编辑能力 |
 | `search_cover` | bookRef, query?:string | bookRef、candidates（proposalRef、attachment:{attachmentRef,mimeType,width,height}、source、generated）、answer 与 sources；只获取本次搜索返回的来源及其页面显式声明的一层图片；无图片可返回空候选，不猜 URL、不冒充官方封面 |
 | `propose_book_metadata` | bookRef, author?:string, synopsis?:string, tags?:string[], tagsMode?:`merge/replace`, readingStatus?:`unread/reading/finished/paused`, sourceRefs?:string[], rename?:{fileRef,name} | 至少一个建议字段；省略/null不改，明确空字符串表示建议清空；tags 默认 merge，replace（含空数组清空）须有用户明确要求且默认不选。readingStatus 仅接受用户明确要求的状态修改，绝不推断；默认“完善资料”快捷任务不提出阅读状态。每条结果一本书；审阅页显示最终效果，变化文本默认采用建议、可切换原内容并编辑；新增标签默认选中，replace 移除标签默认保留、由用户逐项选择。按钮按实际写入项计数（标签整体一项）；proposalRef 不变，无 baseRevision。书名不属于 BookMetadata；rename 对指定来源文件真实改名，name 为主干并保留扩展名。fileRef 必须属于 bookRef，仅明显文件名噪声或用户明确要求时建议，不改写/翻译书名或按正文猜测。用户在审阅页确认，应用校验原文件快照并以 replace:false 改名；冲突不覆盖、不自动换名。重命名与 metadata 独立执行并分别报告，不影响按正文 SHA 保存的阅读数据 |

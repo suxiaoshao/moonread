@@ -763,8 +763,8 @@ struct AIToolResultDetails {
         func rows(_ items: [AIWebSource]) -> [Row] {
             items.map { .init(key: ["url", $0.url], text: $0.title, subtitle: URL(string: $0.url)?.host, web: $0) }
         }
-        if let cited {
-            add(["cited"], String(localized: "回答引用"), rows(sources.filter { cited.contains($0.sourceRef) }))
+        if let cited, !cited.isEmpty {
+            add(["cited"], String(localized: "搜索回答引用"), rows(sources.filter { cited.contains($0.sourceRef) }))
             add(["web"], String(localized: "其他检索结果"), rows(sources.filter { !cited.contains($0.sourceRef) }))
         } else {
             add(["web"], String(localized: "网页来源"), rows(sources))

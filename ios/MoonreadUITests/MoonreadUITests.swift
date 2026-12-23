@@ -1508,8 +1508,26 @@ import XCTest
         ready(app.buttons["星灯"])
         XCTAssertFalse(app.textViews["scrollText"].exists)
     }
+    func testSavedWebSearchSources() {
+        launch(["--ui-test-storefront", "USA", "--ui-test-ai-model-picker", "--ui-test-ai-tasks"])
+        selectTab("对话")
+        ready(element("aiConversation-ui-web")).tap()
+        let links = ready(element("aiWebSources"))
+        XCTAssertTrue(links.label.contains("2"))
+        snapshot("web-search-history")
+        ready(element("aiTurnProcess")).tap()
+        ready(element("aiTool-web_search")).tap()
+        ready(app.staticTexts["合成搜索摘要。"])
+        snapshot("web-search-detail")
+        ready(app.buttons["关闭"]).tap()
+        waitUntil { links.isHittable }
+        links.tap()
+        ready(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "引用页面")).firstMatch)
+        snapshot("web-search-links")
+    }
+
     func testIndependentWebSearchModelPicker() {
-        launch(["--ui-test-storefront", "USA", "--ui-test-ai-model-picker"])
+        launch(["--ui-test-storefront", "USA", "--ui-test-ai-model-picker", "--ui-test-ai-tasks"])
         ready(app.tabBars.buttons["设置"]).tap()
         ready(element("aiSettings")).tap()
         let search = element("openAIModelPanel-search")

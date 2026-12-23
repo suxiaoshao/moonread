@@ -80,11 +80,12 @@ final class AITestURLProtocol: URLProtocol, @unchecked Sendable {
         Self.state.capture(request)
         let mode = Self.state.request()
         if mode == "headers-wait" { return }
-        if mode.hasPrefix("search-json:") {
+        if mode.hasPrefix("search-json:") || mode.hasPrefix("search-http:") {
+            let status = Int(mode.dropFirst("search-http:".count)) ?? 200
             client?.urlProtocol(
                 self,
                 didReceive: HTTPURLResponse(
-                    url: request.url!, statusCode: 200, httpVersion: nil,
+                    url: request.url!, statusCode: status, httpVersion: nil,
                     headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: Data(mode.dropFirst("search-json:".count).utf8))
             client?.urlProtocolDidFinishLoading(self)
@@ -128,7 +129,23 @@ final class AITestURLProtocol: URLProtocol, @unchecked Sendable {
             if mode == "claude-web-empty" { content = [] }
             if mode == "claude-web-error" { content = ["type": "web_search_tool_result_error", "error_code": "unavailable"] }
             block(1, ["type": "web_search_tool_result", "tool_use_id": "srvtoolu_test", "content": content])
-            block(2, ["type": "text", "text": ""], delta: ["type": "text_delta", "text": "Sample result"])
+            event(["type": "content_block_start", "index": 2, "content_block": ["type": "text", "text": ""]])
+            event(["type": "content_block_delta", "index": 2, "delta": ["type": "text_delta", "text": "合成📖"]])
+            event([
+                "type": "content_block_delta", "index": 2,
+                "delta": [
+                    "type": "citations_delta",
+                    "citation": [
+                        "type": "web_search_result_location", "cited_text": "sample", "url": "https://example.org/check",
+                        "title": "Example", "encrypted_index": "test",
+                    ],
+                ],
+            ])
+            event(["type": "content_block_stop", "index": 2])
+            if mode == "claude-web-cut" {
+                client?.urlProtocolDidFinishLoading(self)
+                return
+            }
             event([
                 "type": "message_delta", "delta": ["stop_reason": mode == "claude-web-pause" ? "pause_turn" : "end_turn"],
                 "usage": ["output_tokens": 5],

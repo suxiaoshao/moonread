@@ -25,6 +25,7 @@ struct AIMessageRow: Identifiable, Equatable {
         case result(AIResultValue, [JSONValue])
         case noteSuggestions([AINoteSuggestion])
         case books([String])
+        case webSources(cited: [AIWebSource], matches: [AIWebSource])
         case interactive(AIInteractiveBlock)
         case error(String)
         case actions(String, AIAgentStatus)
@@ -42,6 +43,7 @@ struct AIMessageRow: Identifiable, Equatable {
                 a.attachmentRef == b.attachmentRef && a.width == b.width && a.height == b.height && a.mimeType == b.mimeType
             case (.result(let a, let x), .result(let b, let y)): a.id == b.id && x == y
             case (.books(let a), .books(let b)): a == b
+            case (.webSources(let a, let b), .webSources(let c, let d)): a == c && b == d
             case (.interactive(let a), .interactive(let b)): a == b
             case (.noteSuggestions(let a), .noteSuggestions(let b)): a == b
             case (.error(let a), .error(let b)): a == b
@@ -57,7 +59,7 @@ struct AIMessageRow: Identifiable, Equatable {
 
     var isHistoryMessage: Bool {
         switch content {
-        case .user, .block, .image, .result, .books, .interactive, .noteSuggestions, .error: true
+        case .user, .block, .image, .result, .books, .webSources, .interactive, .noteSuggestions, .error: true
         default: false
         }
     }
@@ -147,6 +149,26 @@ struct AIMessageRow: Identifiable, Equatable {
                 if result.id == notes.first?.id { add(turn.id + "/note-suggestions", .noteSuggestions(notes)) }
             } else {
                 add("result/" + result.id, .result(result, turn.resultPayloads))
+            }
+        }
+        // Only the search provider's committed results can establish a link.
+        // Intersect citation hints with their own call before merging in display order.
+        if completed {
+            var links: [AIWebSource] = []
+            var cited = Set<String>()
+            for item in turn.process where item.kind == .tool && item.name == "web_search" && item.resultID != nil {
+                guard let output = item.output else { continue }
+                let sources = AIWebSource.committed(in: output, tool: item.name)
+                links += sources
+                if let refs = output.object["data"]?.object["citedSourceRefs"]?.array {
+                    cited.formUnion(Set(refs.compactMap(\.string)).intersection(sources.map(\.id)))
+                }
+            }
+            let sources = AIWebSource.merge(links)
+            if !sources.isEmpty {
+                add(
+                    turn.id + "/web",
+                    .webSources(cited: sources.filter { cited.contains($0.id) }, matches: sources.filter { !cited.contains($0.id) }))
             }
         }
         if let error = turn.error { add(turn.id + "/error", .error(error)) }
@@ -247,7 +269,7 @@ extension AIMessageRow {
         case .queued(let input): kind = .input(text: input.text)
         case .image(let image): kind = .image(width: Double(image.width), height: Double(image.height))
         case .confirmation: kind = .confirmation
-        case .result, .books, .interactive, .noteSuggestions: kind = .result
+        case .result, .books, .webSources, .interactive, .noteSuggestions: kind = .result
         case .header: kind = .header
         case .processToggle(let expanded, let completed): kind = .processToggle(expanded: expanded, completed: completed)
         default: kind = .other

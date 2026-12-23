@@ -100,6 +100,7 @@ extension AIModelSelectionAINativeToolsTests {
         let (service, tools) = try await selected("anthropic", "claude-sonnet-4-6", mode: "claude-web")
         let result = try await tools.search(.init(query: "sample"))
         XCTAssertEqual(result.sources.first?.url, "https://example.org/check")
+        XCTAssertEqual(result.data.citedSourceRefs, result.sources.map(\.id))
         let body = try request()
         XCTAssertEqual(body["messages"]?.array?.count, 1)
         XCTAssertEqual(body["tools"]?.array?.count, 1)
@@ -113,7 +114,8 @@ extension AIModelSelectionAINativeToolsTests {
             XCTAssertFalse(AINativeCapabilities.supports(.search, connection: connection, model: model))
         }
         for (mode, code) in [
-            ("claude-web-pause", "search_incomplete"), ("claude-web-error", "search_failed"), ("claude-web-empty", "search_empty"),
+            ("claude-web-cut", "search_incomplete"), ("claude-web-pause", "search_incomplete"), ("claude-web-error", "search_failed"),
+            ("claude-web-empty", "search_empty"),
         ] {
             AITestURLProtocol.state.reset(mode)
             do {
@@ -244,6 +246,46 @@ extension AIModelSelectionAINativeToolsTests {
             XCTFail("Cancelled search completed")
         } catch is CancellationError {}
         await awaitState { AITestURLProtocol.state.counts.1 == 1 }
+        XCTAssertEqual(AITestURLProtocol.state.counts.0, 1)
+    }
+}
+
+extension AIModelSelectionAINativeToolsTests {
+    func testHostedErrorsNeverRetryOrFallBackToChat() async throws {
+        let (service, tools) = try await selected("deepseek", "deepseek-flash", mode: "headers-wait")
+        let selection = service.purposeSelection(.search)
+        for (mode, code) in [
+            ("search-http:401", "access_denied"), ("search-http:403", "access_denied"),
+            ("search-http:402", "insufficient_quota"), ("search-http:429", "rate_limited"),
+            (#"search-json:{"error":{"type":"error"}}"#, "search_failed"),
+        ] {
+            AITestURLProtocol.state.reset(mode)
+            do {
+                _ = try await tools.search(.init(query: "sample"))
+                XCTFail(mode)
+            } catch let error as AIToolError { XCTAssertEqual(error.code, code, mode) }
+            XCTAssertEqual(AITestURLProtocol.state.counts.0, 1)
+            XCTAssertEqual(service.purposeSelection(.search), selection)
+        }
+    }
+
+    func testRemovingSelectedSearchConnectionCancelsNetworkAndDropsPurpose() async throws {
+        let (service, tools) = try await selected("moonshotai", "kimi-k3", mode: "headers-wait")
+        let id = try XCTUnwrap(service.purposeSelection(.search)?.connectionID)
+        let task = Task { try await tools.search(.init(query: "sample")) }
+        defer { task.cancel() }
+        await awaitState { AITestURLProtocol.state.counts.0 == 1 }
+        let removed = await service.removeConnection(id)
+        XCTAssertTrue(removed)
+        guard removed else { return }
+        await awaitState { AITestURLProtocol.state.counts.1 > 0 }
+        if AITestURLProtocol.state.counts.1 == 0 { return }
+        do {
+            _ = try await task.value
+            XCTFail("Removed connection returned results")
+        } catch {}
+        XCTAssertNil(service.purposeSelection(.search))
+        XCTAssertFalse(tools.definitions()[0].enabled())
         XCTAssertEqual(AITestURLProtocol.state.counts.0, 1)
     }
 }

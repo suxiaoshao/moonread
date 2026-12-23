@@ -170,10 +170,21 @@ import SwiftAISDK
                     messages: [.user(.init(content: .parts(parts)))], providerOptions: nativeOptions,
                     onError: { _ in nil }, settings: .init(maxRetries: 0, abortSignal: { abort.isAborted }))
                 var finishedSearch = false
+                var returned = Set<String>()
+                var citations = Set<String>()
                 for try await event in result.fullStream {
                     if route == .anthropicSearch {
                         switch event {
                         case .finish(_, let reason, _): finishedSearch = reason == "end_turn"
+                        case .toolResult(let item) where item.toolName == name:
+                            if let rows = item.output.array {
+                                returned.insert(item.toolCallId)
+                                if rows.isEmpty { throw AIHostedSearch.empty }
+                            }
+                        case .textEnd(_, _, let references):
+                            for reference in references ?? [] {
+                                if case .url(_, let url, _, _) = reference.source { citations.insert(url) }
+                            }
                         case .toolError: throw AIHostedSearch.failed
                         default: break
                         }
@@ -197,6 +208,9 @@ import SwiftAISDK
                     guard route == .googleSearch || calls.contains(where: { $0.toolName == name }) else {
                         throw AIHostedSearch.notRun
                     }
+                    if route == .anthropicSearch && !calls.contains(where: { returned.contains($0.toolCallId) }) {
+                        throw AIHostedSearch.incomplete
+                    }
                     let text = try await result.text
                     value.data.answer = text
                     for source in try await result.sources {
@@ -209,6 +223,9 @@ import SwiftAISDK
 
                     value.sources = AIWebSource.merge(value.sources)
                     guard !value.sources.isEmpty else { throw AIHostedSearch.empty }
+                    if route == .anthropicSearch {
+                        value.data.citedSourceRefs = value.sources.filter { citations.contains($0.url) }.map(\.id)
+                    }
                     guard !text.isEmpty else { throw AIToolError("invalid_response") }
                 } else {
                     var attachments: [AIImageAttachment] = []
@@ -280,9 +297,14 @@ extension AINativeExecutor {
                     "model": .string(model.id), "input": .string(prompt),
                     "tools": .array([.object(["type": .string("web_search")])]),
                 ]), credential: credential, transport: transport, search: true)
+            guard raw.object["error"] == nil || raw.object["error"] == .null else { throw AIHostedSearch.failed }
+            if let status = raw.object["status"]?.string, status != "completed" { throw AIHostedSearch.incomplete }
             var text: [String] = []
             var sources = raw.object["citations"]?.array ?? []
             for item in raw.object["output"]?.array ?? [] {
+                if item.object["type"]?.string == "web_search_call", let status = item.object["status"]?.string, status != "completed" {
+                    throw AIHostedSearch.failed
+                }
                 sources += item.object["action"]?.object["sources"]?.array ?? []
                 sources += item.object["sources"]?.array ?? []
                 for part in item.object["content"]?.array ?? [] {
@@ -292,6 +314,7 @@ extension AINativeExecutor {
             }
             let answer = text.joined(separator: "\n")
             guard !sources.isEmpty else { throw AIHostedSearch.notRun }
+            guard !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw AIHostedSearch.incomplete }
             result.data.answer = answer
             for source in sources {
                 let raw = source.string ?? source.object["url"]?.string ?? source.object["url_citation"]?.object["url"]?.string ?? ""
