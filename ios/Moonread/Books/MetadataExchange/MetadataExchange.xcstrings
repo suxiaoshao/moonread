@@ -4291,29 +4291,6 @@
         }
       }
     },
-    "小说信息" : {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "小说信息"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "小說資訊"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Book Information"
-          }
-        }
-      }
-    },
     "小说信息ZIP成员名无法读取" : {
       "extractionState": "manual",
       "localizations": {
@@ -5671,29 +5648,6 @@
         }
       }
     },
-    "查看与删除": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "查看与删除"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "查看與刪除"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "View and delete"
-          }
-        }
-      }
-    },
     "查看未导出的小说" : {
       "extractionState": "manual",
       "localizations": {
@@ -6426,29 +6380,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Line %llu"
-          }
-        }
-      }
-    },
-    "管理保存在月读的阅读记录": {
-      "extractionState": "manual",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "管理保存在月读的阅读记录"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "管理儲存在月讀的閱讀記錄"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manage reading records stored in Moonread"
           }
         }
       }

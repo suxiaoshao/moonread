@@ -8,22 +8,25 @@ import UniformTypeIdentifiers
 
 public extension UTType { static let moonreadBackup = UTType(exportedAs: "dev.moonread.backup", conformingTo: .zip) }
 
-public struct DataManagementView<Metadata: View>: View {
+public struct DataManagementView<Information: View, Metadata: View>: View {
     @Environment(\.theme) private var theme
     @Bindable var model: DataManagementModel
     private let processingFiles: Bool
     private let reconnectShelf: (String) -> Void
     private let chooseBackup: (URL?) -> URL?
+    private let information: () -> Information
     private let metadata: () -> Metadata
 
     public init(
         model: DataManagementModel, processingFiles: Bool, reconnectShelf: @escaping (String) -> Void,
-        chooseBackup: @escaping (URL?) -> URL?, @ViewBuilder metadata: @escaping () -> Metadata
+        chooseBackup: @escaping (URL?) -> URL?, @ViewBuilder information: @escaping () -> Information,
+        @ViewBuilder metadata: @escaping () -> Metadata
     ) {
         self.model = model
         self.processingFiles = processingFiles
         self.reconnectShelf = reconnectShelf
         self.chooseBackup = chooseBackup
+        self.information = information
         self.metadata = metadata
     }
 
@@ -32,6 +35,8 @@ public struct DataManagementView<Metadata: View>: View {
     @State private var showingReadingDeletion = false
     public var body: some View {
         DataManagementPage(issueCount: model.issueCount, message: model.message, error: model.error) {
+            information()
+        } metadata: {
             metadata()
         } backup: {
             ViewThatFits(in: .horizontal) {

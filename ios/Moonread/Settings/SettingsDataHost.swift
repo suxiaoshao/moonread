@@ -2,6 +2,7 @@ import MoonreadData
 import MoonreadDataTypes
 import MoonreadDesign
 import MoonreadLibrary
+import MoonreadReader
 import MoonreadSettings
 import SwiftUI
 
@@ -31,6 +32,7 @@ extension DataManagementModel {
 
 struct SettingsDataHost: View {
     let library: LibraryModel
+    @Environment(CloudStore.self) private var cloud
     @Environment(\.launchEnvironment) private var launchEnvironment
 
     var body: some View {
@@ -38,6 +40,17 @@ struct SettingsDataHost: View {
             model: library.shell.dataManagement, processingFiles: library.processingFiles,
             reconnectShelf: { library.chooseFiles(.folder($0)) }, chooseBackup: chooseFixtureBackup
         ) {
+            ManagedMetadataPage(
+                syncRequested: cloud.status.requested,
+                load: { try await library.service.metadata.managedBooks() },
+                clear: { try await library.service.metadata.clearMetadata($0) }
+            ) { item in
+                BookCoverView(
+                    title: item.displayTitle, compact: true, cover: item.value.cover, contentSHA256: item.id, author: item.value.author)
+            } editor: { item in
+                SettingsMetadataEditor(item: item, service: library.service)
+            }
+        } metadata: {
             MetadataTasksSection(task: .shared, loadShelves: { try await AppDataService.shared.scopedReads.shelves() })
                 .metadataCoverPresentation()
         }
@@ -128,5 +141,43 @@ struct SettingsStorageHost: View {
         }
         if request.bodies.count > 0 { NotificationCenter.default.post(name: .libraryIdentityChanged, object: nil) }
         return (removed, skipped)
+    }
+}
+
+private extension ManagedBookMetadata {
+    var displayTitle: String { title.isEmpty ? String(localized: "书名未知", table: "DataManagement") : title }
+}
+
+private struct SettingsMetadataEditor: View {
+    let item: ManagedBookMetadata
+    let service: AppDataService
+    @Environment(\.theme) private var theme
+    @State private var draft: BookMetadataDraft
+
+    init(item: ManagedBookMetadata, service: AppDataService) {
+        self.item = item
+        self.service = service
+        _draft = State(
+            initialValue: BookMetadataDraft(
+                base: item.value, makeCover: { try await service.metadata.makeCover($0) },
+                discardCover: { await service.metadata.discardCoverDraft($0) }, describeError: { ReaderMessages.error($0) }))
+    }
+
+    var body: some View {
+        BookMetadataEditor(
+            draft: draft, automaticStatus: item.hasPosition ? .reading : .unread,
+            save: { try await service.metadata.saveMetadata(base: $0, edited: $1, expected: item) },
+            describeError: { ReaderMessages.error($0) }
+        ) { metadata in
+            BookCoverView(title: item.displayTitle, cover: metadata.cover, contentSHA256: item.id, author: metadata.author)
+        } tagPicker: { selection in
+            BookTagPicker(service: service, purpose: .metadata, selection: selection) {
+                EmptyView()
+            } status: {
+                EmptyView()
+            }
+        }
+        .themeScope(theme)
+        .readerToolPresentation()
     }
 }

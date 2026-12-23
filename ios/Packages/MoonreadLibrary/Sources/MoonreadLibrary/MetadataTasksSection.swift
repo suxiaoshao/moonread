@@ -26,7 +26,7 @@ public struct MetadataTasksSection: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Label {
-                Text("小说信息", tableName: "MetadataExchange")
+                Text("小说信息导入与导出", tableName: "DataManagement")
             } icon: {
                 Image(systemName: "doc.text")
             }.font(.headline)

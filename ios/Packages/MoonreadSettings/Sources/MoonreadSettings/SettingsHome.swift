@@ -88,7 +88,7 @@ public struct SettingsHome<Detail: View, DebugOrigin: View, AdditionalSections: 
                     settingsLink(
                         .data,
                         title: LocalizedStringResource("数据管理", table: "DataManagement"), symbol: "externaldrive",
-                        summary: String(localized: "备份、恢复")
+                        summary: String(localized: "小说信息、阅读数据与备份", table: "DataManagement")
                     ).accessibilityIdentifier("dataManagementSettings")
                     settingsLink(
                         .storage,
