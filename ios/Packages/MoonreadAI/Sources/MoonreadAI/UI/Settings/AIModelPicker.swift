@@ -354,6 +354,9 @@ private struct AIModelPickerContent: View {
     }
     private func searchNote(_ connection: AIConnection) -> LocalizedStringKey? {
         switch connection.catalogID {
+        case "xiaomi": "需开通联网插件，另按关键词计费。仅搜索，不用于查找封面。"
+        case "moonshotai": "国际服务 · 搜索通过 Responses 另行计费，不用于查找封面。"
+        case "moonshotai-cn": "中国服务 · 搜索通过 Responses 另行计费，不用于查找封面。"
         case "anthropic": "按搜索次数和模型用量计费。仅搜索，不用于查找封面。"
         case "deepseek": "仅按模型用量计费。仅搜索，不用于查找封面。"
         default: nil

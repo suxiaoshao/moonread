@@ -48,7 +48,8 @@ final class AIModelSelectionAINativeToolsTests: AINativeToolsFixture {
             let expected =
                 connection.authMethod == .chatGPT
                 || (connection.authMethod == .apiKey
-                    && ["openai", "google", "xai", "anthropic", "deepseek"].contains(connection.catalogID))
+                    && ["openai", "google", "xai", "anthropic", "deepseek", "xiaomi", "moonshotai", "moonshotai-cn"].contains(
+                        connection.catalogID))
             XCTAssertEqual(AINativeCapabilities.supportsConnection(connection), expected, preset.name)
             connection.baseURL = "https://example.com/v1"
             XCTAssertFalse(AINativeCapabilities.supportsConnection(connection))
@@ -154,5 +155,95 @@ extension AIModelSelectionAINativeToolsTests {
                 XCTFail(code)
             } catch let error as AIToolError { XCTAssertEqual(error.code, code) }
         }
+    }
+}
+
+extension AIModelSelectionAINativeToolsTests {
+    func testKimiSearchSeparatesRegionsAndConsentFromChat() async throws {
+        let raw =
+            #"{"status":"completed","output":[{"type":"web_search_call","status":"completed","action":{"type":"search","sources":[{"type":"url","url":"https://example.org/a","title":"A"}]}},{"type":"message","role":"assistant","content":[{"type":"output_text","text":"sample"}]}],"usage":{"input_tokens":3,"output_tokens":1}}"#
+        for (provider, host) in [("moonshotai-cn", "api.moonshot.cn"), ("moonshotai", "api.moonshot.ai")] {
+            let (service, tools) = try await selected(provider, "kimi-k3", mode: "search-json:" + raw)
+            let connection = try XCTUnwrap(service.connections.last)
+            XCTAssertEqual(connection.wireProtocol, .chat)
+            var expected = connection
+            expected.wireProtocol = .responses
+            let sharing = service.sharing
+            var requests = [AIDataSharingConsent.Request]()
+            sharing.waitingChanged = { _, waiting in
+                guard waiting, let request = sharing.requests.first else { return }
+                requests.append(request)
+                sharing.answer(request.id, approved: requests.count > 1)
+            }
+            defer { sharing.waitingChanged = { _, _ in } }
+            do {
+                _ = try await tools.search(.init(query: "other"), forCover: true)
+                XCTFail("Search-only connection used for cover")
+            } catch let error as AIToolError { XCTAssertEqual(error.code, "unsupported") }
+            XCTAssertTrue(requests.isEmpty)
+            do {
+                _ = try await tools.search(.init(query: "sample"))
+                XCTFail("Denied search sent")
+            } catch { XCTAssertEqual(requests.count, 1) }
+            XCTAssertEqual(AITestURLProtocol.state.counts.0, 0)
+            let result = try await tools.search(.init(query: "sample"))
+            XCTAssertEqual(requests.count, 2)
+            XCTAssertEqual(requests.last?.searchQuery, "sample")
+            XCTAssertEqual(requests.last?.destination.host, host)
+            XCTAssertEqual(requests.last?.destination.protocolIdentity, expected.protocolIdentity)
+            XCTAssertEqual(service.connections.last?.wireProtocol, .chat)
+            XCTAssertEqual(AITestURLProtocol.state.lastURL?.absoluteString, "https://\(host)/v1/responses")
+            let body = try request()
+            XCTAssertNil(body["messages"])
+            XCTAssertEqual(body["tools"], .array([.object(["type": .string("web_search")])]))
+            XCTAssertEqual(body["include"], .array([.string("web_search_call.action.sources")]))
+            XCTAssertEqual(result.sources.map(\.title), ["A"])
+            XCTAssertNil(result.data.citedSourceRefs)
+            AITestURLProtocol.state.reset("search-json:" + raw.replacingOccurrences(of: "web_search_call", with: "other"))
+            do {
+                _ = try await tools.search(.init(query: "again"))
+                XCTFail("No web_search_call")
+            } catch let error as AIToolError { XCTAssertEqual(error.code, "search_not_run") }
+            XCTAssertEqual(requests.count, 2)
+            XCTAssertEqual(AITestURLProtocol.state.counts.0, 1)
+        }
+    }
+
+    func testMiMoUsesOneKeywordAndKeepsHitsSeparateFromCitations() async throws {
+        let raw =
+            #"{"choices":[{"finish_reason":"stop","message":{"content":"Result","annotations":[{"type":"url_citation","url":"https://example.org/hit","title":"hit"}]}}],"usage":{"web_search_usage":{"tool_usage":1}}}"#
+        let (service, tools) = try await selected("xiaomi", "mimo-v2.6-pro", mode: "search-json:" + raw)
+        let result = try await tools.search(.init(query: "sample"))
+        let body = try request()
+        XCTAssertEqual(
+            body["tools"], .array([.object(["type": .string("web_search"), "max_keyword": .number(1), "force_search": .bool(true)])]))
+        XCTAssertEqual(AITestURLProtocol.state.lastURL?.absoluteString, "https://api.xiaomimimo.com/v1/chat/completions")
+        XCTAssertEqual(result.sources.map(\.title), ["hit"])
+        XCTAssertNil(result.data.citedSourceRefs)
+        var connection = try XCTUnwrap(service.connections.last)
+        var model = try XCTUnwrap(connection.models.first)
+        model.id = "mimo-v2-flash"
+        XCTAssertFalse(AINativeCapabilities.supports(.search, connection: connection, model: model))
+        model.id = "mimo-v2.6-pro"
+        connection.baseURL = "https://example.org/v1"
+        XCTAssertFalse(AINativeCapabilities.supports(.search, connection: connection, model: model))
+        AITestURLProtocol.state.reset("search-json:" + raw.replacingOccurrences(of: "https://example.org/hit", with: "file:///invalid"))
+        do {
+            _ = try await tools.search(.init(query: "sample"))
+            XCTFail("No usable sources")
+        } catch let error as AIToolError { XCTAssertEqual(error.code, "search_empty") }
+    }
+
+    func testCancelHostedSearchStopsTransportWithoutRetry() async throws {
+        let (_, tools) = try await selected("deepseek", "deepseek-flash", mode: "headers-wait")
+        let task = Task { try await tools.search(.init(query: "sample")) }
+        await awaitState { AITestURLProtocol.state.counts.0 == 1 }
+        task.cancel()
+        do {
+            _ = try await task.value
+            XCTFail("Cancelled search completed")
+        } catch is CancellationError {}
+        await awaitState { AITestURLProtocol.state.counts.1 == 1 }
+        XCTAssertEqual(AITestURLProtocol.state.counts.0, 1)
     }
 }

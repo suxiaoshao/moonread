@@ -1508,6 +1508,38 @@ import XCTest
         ready(app.buttons["星灯"])
         XCTAssertFalse(app.textViews["scrollText"].exists)
     }
+    func testIndependentWebSearchModelPicker() {
+        launch(["--ui-test-storefront", "USA", "--ui-test-ai-model-picker"])
+        ready(app.tabBars.buttons["设置"]).tap()
+        ready(element("aiSettings")).tap()
+        let search = element("openAIModelPanel-search")
+        let chat = ready(element("openAIModelPanel")).label
+        let inactive = ready(search).label
+        ready(search).tap()
+        let deepSeek = element("aiModel-fixture-deepseek-deepseek-flash")
+        ready(element("aiModel-fixture-anthropic-claude-sonnet-4-6"))
+        ready(deepSeek)
+        snapshot("web-search-routes")
+        deepSeek.tap()
+        waitUntil { search.isHittable && search.label != inactive }
+        XCTAssertEqual(element("openAIModelPanel").label, chat)
+        let active = search.label
+        snapshot("web-search-default")
+        search.tap()
+        XCTAssertTrue(ready(deepSeek).isSelected)
+        let kimi = element("aiModel-fixture-moonshotai-cn-kimi-k3")
+        if !kimi.isHittable { app.swipeUp() }
+        ready(element("aiModel-fixture-xiaomi-mimo-v2.6-pro"))
+        ready(kimi)
+        snapshot("web-search-region")
+        kimi.tap()
+        waitUntil { search.isHittable && search.label != active && search.label != inactive }
+        XCTAssertEqual(element("openAIModelPanel").label, chat)
+        search.tap()
+        ready(element("aiPurposeNone")).tap()
+        waitUntil { search.isHittable && search.label == inactive }
+    }
+
     func testU12ChinaHasNoAIAndKeepsSettingsAndReading() {
         launch(["--ui-test-storefront", "CHN", "--ui-test-ai-model-picker", "--ui-test-ai-tasks"])
         ready(app.buttons["shelf-builtin"])

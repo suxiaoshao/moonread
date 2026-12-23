@@ -76,8 +76,12 @@ import SwiftAISDK
         var scopes = providers.sharing.scopes(owner: owner).union([.conversation])
         if purpose == .search { scopes.insert(.webSources) }
         if !refs.isEmpty { scopes.insert(.images) }
+        // Kimi chat stays on Chat Completions. Its search-only Responses request
+        // is a different consent destination, even with the same base URL and key.
+        var recipientModel = model
+        if route == .kimiSearch { recipientModel.wireProtocol = .responses }
         try await providers.authorizeSharing(
-            connection: connection, model: model, credential: credential,
+            connection: connection, model: recipientModel, credential: credential,
             owner: owner, purpose: purpose.title, scopes: scopes, accountGeneration: sharingGeneration,
             searchQuery: purpose == .search ? prompt : nil)
         try Task.checkCancellation()
@@ -89,14 +93,15 @@ import SwiftAISDK
             providers.finishNativeRequest(token)
             transport.finish()
         }
-        if route == .deepSeekSearch {
+        if route == .deepSeekSearch || route == .mimoSearch || route == .kimiSearch {
             return try await withTaskCancellationHandler {
+                let base = connection.baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
                 let raw = try await jsonRequest(
-                    connection.baseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/chat/completions",
-                    body: AIHostedSearch.chatBody(route, model: model.id, prompt: prompt), credential: credential, transport: transport,
+                    base + (route == .kimiSearch ? "/responses" : "/chat/completions"),
+                    body: AIHostedSearch.body(route, model: model.id, prompt: prompt), credential: credential, transport: transport,
                     search: true)
                 try Task.checkCancellation()
-                return try AIHostedSearch.chatResult(raw, route: route, selection: selection)
+                return try AIHostedSearch.decode(raw, route: route, selection: selection)
             } onCancel: {
                 transport.cancel()
             }
