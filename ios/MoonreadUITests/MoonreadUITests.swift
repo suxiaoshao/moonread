@@ -1472,11 +1472,23 @@ import XCTest
         selectTab("统计")
         ready(app.navigationBars["统计"])
     }
-    func testU07SearchShelfAndReturnToResults() {
+    func testU07SearchShelfAndReturnToResults() throws {
         launch()
         shelf()
-        app.buttons["folderActions"].tap()
-        app.buttons["搜索此书架"].tap()
+        let actions = ready(app.buttons["folderActions"])
+        waitUntil { actions.isHittable && self.app.navigationBars["我的书架"].exists }
+        if #available(iOS 27, *), UIDevice.current.userInterfaceIdiom == .phone {
+            // XCTest waits for the open menu to finish animating before a second tap.
+            // Hold and slide to the last row in one gesture. The built-in shelf has
+            // two section breaks and an extra Organize row when AI is available.
+            let rowCount: CGFloat = app.tabBars.buttons["对话"].exists ? 9 : 8
+            let center = actions.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let search = center.withOffset(CGVector(dx: -100, dy: rowCount * 42 + 2 * 15))
+            center.press(forDuration: 0.7, thenDragTo: search)
+        } else {
+            actions.tap()
+            ready(element("searchShelf")).tap()
+        }
         let query = ready(app.searchFields.firstMatch)
         query.tap()
         query.typeText("排版")
@@ -1484,7 +1496,14 @@ import XCTest
         backFromReader()
         ready(file(sample))
         XCTAssertTrue((query.value as? String)?.hasSuffix("排版") == true)
-        ready(app.buttons["searchFilters"]).tap()
+        // Before iOS 26 the system hides the toolbar while search is active.
+        // Cancel clears the text but must retain the shelf constraint.
+        if #unavailable(iOS 26), app.buttons["取消"].exists {
+            app.buttons["取消"].tap()
+        }
+        let filters = ready(app.buttons["searchFilters"])
+        let textBeforeFiltering = try XCTUnwrap(query.value as? String)
+        filters.tap()
         ready(
             app.buttons.matching(identifier: "quickSearch-shelf").matching(
                 NSPredicate(format: "label CONTAINS %@", "我的书架")
@@ -1497,7 +1516,7 @@ import XCTest
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.89)).tap()
         ready(app.buttons["applySearchFilters"]).tap()
         ready(file(sample))
-        XCTAssertTrue((query.value as? String)?.hasSuffix("排版") == true, "Applying filters keeps search text")
+        XCTAssertEqual(query.value as? String, textBeforeFiltering, "Applying filters keeps search text")
         ready(app.buttons["searchFilters"]).tap()
         let status = ready(app.buttons["quickSearchStatusMenu"])
         XCTAssertTrue((status.value as? String)?.contains("未读") == true)
