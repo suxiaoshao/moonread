@@ -1,11 +1,12 @@
 import MoonreadDesign
 import SwiftUI
 
-public struct DataManagementPage<Metadata: View, Backup: View, Issues: View, Records: View, Deletion: View>: View {
+public struct DataManagementPage<Information: View, Metadata: View, Backup: View, Issues: View, Records: View, Deletion: View>: View {
     @Environment(\.theme) private var theme
     let issueCount: Int?
     let message: String?
     let error: String?
+    let information: () -> Information
     let metadata: () -> Metadata
     let backup: () -> Backup
     let issues: () -> Issues
@@ -14,6 +15,7 @@ public struct DataManagementPage<Metadata: View, Backup: View, Issues: View, Rec
 
     public init(
         issueCount: Int?, message: String?, error: String?,
+        @ViewBuilder information: @escaping () -> Information,
         @ViewBuilder metadata: @escaping () -> Metadata, @ViewBuilder backup: @escaping () -> Backup,
         @ViewBuilder issues: @escaping () -> Issues, @ViewBuilder records: @escaping () -> Records,
         @ViewBuilder deletion: @escaping () -> Deletion
@@ -21,6 +23,7 @@ public struct DataManagementPage<Metadata: View, Backup: View, Issues: View, Rec
         self.issueCount = issueCount
         self.message = message
         self.error = error
+        self.information = information
         self.metadata = metadata
         self.backup = backup
         self.issues = issues
@@ -31,6 +34,25 @@ public struct DataManagementPage<Metadata: View, Backup: View, Issues: View, Rec
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 30) {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("按书管理", tableName: "DataManagement").font(.headline)
+                    VStack(spacing: 0) {
+                        NavigationLink {
+                            information()
+                        } label: {
+                            managementLabel("小说信息", "查看、编辑或清除作者、标签、封面等", symbol: "book")
+                        }.accessibilityIdentifier("bookMetadataList")
+                        ThemedDivider()
+                        NavigationLink {
+                            records()
+                        } label: {
+                            managementLabel("阅读数据", "查看阅读记录，或删除整本数据", symbol: "clock.arrow.circlepath")
+                        }.accessibilityIdentifier("readingDataList")
+                    }
+                    .buttonStyle(.plain)
+                    .background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 12))
+                    deletion()
+                }
                 metadata()
                 VStack(alignment: .leading, spacing: 16) {
                     Label {
@@ -73,26 +95,26 @@ public struct DataManagementPage<Metadata: View, Backup: View, Issues: View, Rec
                         .contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityIdentifier("readingDataIssues")
                 }
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("阅读数据", tableName: "DataManagement").font(.headline)
-                    NavigationLink {
-                        records()
-                    } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("查看与删除", tableName: "MetadataExchange").font(.body.weight(.medium))
-                                Text("管理保存在月读的阅读记录", tableName: "MetadataExchange").font(.footnote).foregroundStyle(
-                                    Color(uiColor: theme.secondary))
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.footnote)
-                        }.padding().background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 12))
-                    }.accessibilityIdentifier("readingDataList")
-                    deletion()
-                }
             }.padding(20).frame(maxWidth: 690, alignment: .leading).frame(maxWidth: .infinity)
         }
         .themedPage().navigationTitle(Text("数据管理", tableName: "DataManagement"))
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func managementLabel(_ title: LocalizedStringKey, _ subtitle: LocalizedStringKey, symbol: String) -> some View {
+        HStack {
+            Label {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title, tableName: "DataManagement").font(.body.weight(.medium))
+                    Text(subtitle, tableName: "DataManagement").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
+                }
+            } icon: {
+                Image(systemName: symbol)
+            }
+            Spacer()
+            Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color(uiColor: theme.secondary)).accessibilityHidden(true)
+        }
+        .foregroundStyle(Color(uiColor: theme.ink))
+        .padding().contentShape(Rectangle())
     }
 }

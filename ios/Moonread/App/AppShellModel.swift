@@ -51,6 +51,7 @@ final class AppShellModel {
     let search = AppSearch()
     var searchPresented = false
     let dataManagement: DataManagementModel
+    let metadataClear: MetadataClearTask
     /// A reader that closed with an error reports it here, after its position is saved.
     var readerExitError: String?
     struct StorageReader {
@@ -65,6 +66,9 @@ final class AppShellModel {
     init(service: AppDataService, dataManagementExecution: (@MainActor () -> DataExchangeExecution)?) {
         settingsNavigation = SettingsNavigation(service: service)
         dataManagement = DataManagementModel(service: service, execution: dataManagementExecution)
+        metadataClear = MetadataClearTask(execution: dataManagementExecution?(), accountSource: service) { items in
+            try await service.metadata.clearMetadata(items)
+        }
     }
 
     func updateAvailableTabs(aiAvailable: Bool) {

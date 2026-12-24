@@ -2709,3 +2709,115 @@ import XCTest
     }
 
 }
+
+extension MoonreadUITests {
+    func testManageBookMetadataWithoutFilesAndClearSelection() {
+        launch(["--ui-test-managed-metadata", "--ui-test-storefront", "CHN"])
+        ready(app.buttons["设置"]).tap()
+        ready(element("dataManagementSettings")).tap()
+        waitUntil {
+            self.element("bookMetadataList").isHittable && self.element("readingDataList").isHittable
+                && self.app.buttons["exportAllReadingData"].isHittable
+        }
+        let importButton = ready(app.buttons["importMetadata"])
+        let exportButton = ready(app.buttons["exportMetadata"])
+        if app.frame.width >= 390 {
+            let singleLineHeight = app.buttons["exportAllReadingData"].frame.height
+            XCTAssertEqual(importButton.frame.minY, exportButton.frame.minY, accuracy: 1)
+            XCTAssertEqual(importButton.frame.height, singleLineHeight, accuracy: 1)
+            XCTAssertEqual(exportButton.frame.height, singleLineHeight, accuracy: 1)
+        }
+        snapshot("S581-overview")
+        element("bookMetadataList").tap()
+        let first = element("metadataBook-" + String(repeating: "a", count: 64))
+        let second = element("metadataBook-" + String(repeating: "b", count: 64))
+        ready(first)
+        snapshot("S581-list")
+        ready(app.buttons["不在书架上 2"]).tap()
+        first.tap()
+        ready(app.buttons["editManagedMetadata"])
+        snapshot("S581-detail")
+        app.buttons["editManagedMetadata"].tap()
+        let author = ready(app.textFields["bookAuthorField"])
+        snapshot("S581-edit")
+        replace(author, with: "581")
+        ready(app.buttons["saveBookMetadata"]).tap()
+        let updated = ready(element("managedAuthor"))
+        waitUntil { updated.label.contains("581") || (updated.value as? String)?.contains("581") == true }
+        snapshot("S581-saved")
+        ready(app.buttons["clearBookMetadata"]).tap()
+        ready(app.alerts.buttons["取消"]).tap()
+        ready(app.navigationBars.buttons["BackButton"]).tap()
+        let select = ready(app.buttons["selectMetadata"])
+        XCTAssertEqual(select.label, "选择")
+        select.tap()
+        let finish = ready(app.buttons["finishMetadataSelection"])
+        XCTAssertEqual(finish.label, "完成")
+        XCTAssertFalse(ready(app.buttons["clearSelectedMetadata"]).isEnabled)
+        snapshot("S581-zero")
+        finish.tap()
+        ready(select).tap()
+        ready(first).tap()
+        let remove = ready(app.buttons["clearSelectedMetadata"])
+        waitUntil { remove.isEnabled }
+        XCTAssertEqual(remove.label, "清除 1 本")
+        ready(app.buttons["全部 3"]).tap()
+        waitUntil { !remove.isEnabled && remove.label == "清除 0 本" }
+        let search = ready(app.searchFields.firstMatch)
+        search.tap()
+        search.typeText("581\n")
+        waitUntil { first.exists && !second.exists }
+        first.tap()
+        waitUntil { remove.isEnabled }
+        search.tap()
+        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "\n")
+        waitUntil { second.exists && !remove.isEnabled }
+        ready(app.buttons["不在书架上 2"]).tap()
+        let all = ready(app.buttons["selectAllMetadata"])
+        waitUntil { all.isHittable && !self.app.keyboards.firstMatch.exists }
+        all.tap()
+        waitUntil { remove.label == "清除 2 本" }
+        snapshot("S581-selected")
+        remove.tap()
+        ready(app.alerts.buttons["取消"])
+        snapshot("S581-confirm")
+        app.alerts.buttons["取消"].tap()
+        XCTAssertEqual(remove.label, "清除 2 本")
+        all.tap()
+        XCTAssertFalse(remove.isEnabled)
+        all.tap()
+        remove.tap()
+        ready(app.alerts.buttons["清除 2 本"]).tap()
+        ready(element("metadataCleared"))
+        snapshot("S581-result")
+        ready(app.buttons["closeMetadataClearTask"]).tap()
+        let summary = app.otherElements.matching(identifier: "metadataClearSummary")
+            .containing(.button, identifier: "查看结果").firstMatch
+        ready(summary.buttons["查看结果"])
+        XCTAssertFalse(first.exists)
+        XCTAssertFalse(second.exists)
+        snapshot("S581-cleared")
+        ready(app.navigationBars.buttons["BackButton"]).tap()
+        ready(summary.buttons["查看结果"])
+        snapshot("S581-overview-result")
+        summary.buttons["查看结果"].tap()
+        ready(element("metadataCleared"))
+        ready(app.buttons["closeMetadataClearTask"]).tap()
+        ready(element("bookMetadataList")).tap()
+        ready(summary.buttons["查看结果"]).tap()
+        ready(element("metadataCleared"))
+        ready(app.buttons["finishMetadataClearTask"]).tap()
+        waitUntil { !summary.exists && select.isEnabled }
+        ready(app.buttons["全部 1"]).tap()
+        let last = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "metadataBook-")).firstMatch
+        ready(last).tap()
+        ready(app.buttons["clearBookMetadata"]).tap()
+        ready(app.alerts.buttons["清除 1 本"]).tap()
+        ready(element("metadataCleared"))
+        snapshot("S581-single")
+        ready(app.buttons["finishMetadataClearTask"]).tap()
+        ready(element("emptyMetadataList"))
+        XCTAssertTrue(app.buttons["selectMetadata"].exists)
+        snapshot("S581-empty")
+    }
+}

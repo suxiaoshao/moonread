@@ -27,6 +27,7 @@ public struct LaunchEnvironment: Sendable {
         case chapterPreviewError
         case chatgptCapacity
         case dataManagement
+        case managedMetadata
         case downloadProgress
         case encoding
         case encodingBe
@@ -143,6 +144,7 @@ public struct LaunchEnvironment: Sendable {
                     ("--ui-test-chapter-preview-error", .chapterPreviewError),
                     ("--ui-test-chatgpt-capacity", .chatgptCapacity),
                     ("--ui-test-data-management", .dataManagement),
+                    ("--ui-test-managed-metadata", .managedMetadata),
                     ("--ui-test-download-progress", .downloadProgress),
                     ("--ui-test-encoding", .encoding),
                     ("--ui-test-encoding-be", .encodingBe),

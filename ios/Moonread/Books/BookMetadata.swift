@@ -67,7 +67,23 @@ actor BookMetadataCoordinator {
     func details(sha: String) async throws -> BookDetails {
         try await bookDetails(.record(key: .formal(sha256: sha))).requireIdentified()
     }
-    func saveMetadata(base: BookMetadata, edited: BookMetadata) async throws {
+    func managedBooks() async throws -> [ManagedBookMetadata] {
+        try await reads.run { try $0.managedBookMetadata() }
+    }
+
+    func clearMetadata(_ items: [ManagedBookMetadata]) async throws {
+        try await acquireCancellableUserDataOperation()
+        defer { releaseUserDataOperation() }
+        let index = try await relationalUserIndex()
+        try Task.checkCancellation()
+        let (plans, copies) = try index.clearBookMetadata(items, device: userDevice, now: { currentUserValueClock() })
+        // Invalidate a pending import preview before releasing the same writer gate.
+        tokens.clear(Set(plans.map(\.sha)))
+        publishMetadataCommit(plans)
+        await removeReclaimedCoverCopies(copies, index: index)
+    }
+
+    func saveMetadata(base: BookMetadata, edited: BookMetadata, expected: ManagedBookMetadata? = nil) async throws {
         let admission = try await reads.admission(requiresUsers: false).index.lease
         var final = edited
         if let cover = edited.cover, cover != base.cover {
@@ -77,10 +93,12 @@ actor BookMetadataCoordinator {
             }
         }
         let plan = try BookMetadataEditPlan.make(base: base, edited: final)
-        try await commitMetadata(plan, cover: final.cover != base.cover ? final.cover : nil, admission: admission)
+        try await commitMetadata(plan, cover: final.cover != base.cover ? final.cover : nil, admission: admission, expected: expected)
         if let cover = edited.cover { discardCoverDraft(cover) }
     }
-    private func commitMetadata(_ plan: BookMetadataEditPlan, cover: BookCoverAsset?, admission: DataSessionLease) async throws {
+    private func commitMetadata(
+        _ plan: BookMetadataEditPlan, cover: BookCoverAsset?, admission: DataSessionLease, expected: ManagedBookMetadata?
+    ) async throws {
         guard !plan.values.isEmpty else { return }
         let asset = try cover.map { try Self.readCoverDraft($0, url: coverDraftURL($0), length: nil) }
         try await acquireCancellableUserDataOperation()
@@ -89,7 +107,7 @@ actor BookMetadataCoordinator {
         let index = try await relationalUserIndex()
         guard admission == index.lease else { throw ReadingDataError.changed }
         let reclaimed = try index.commitBookMetadata(
-            [.init(plan: plan, cover: asset)], device: userDevice, now: { currentUserValueClock() })
+            [.init(plan: plan, cover: asset)], expected: expected, device: userDevice, now: { currentUserValueClock() })
         publishMetadataCommit([plan])
         await removeReclaimedCoverCopies(reclaimed, index: index)
     }
