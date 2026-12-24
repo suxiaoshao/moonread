@@ -169,7 +169,7 @@ public struct ManagedMetadataPage<Cover: View, Editor: View>: View {
                     Label {
                         Text("清除 \(selected.count) 本", tableName: "DataManagement")
                     } icon: {
-                        Image(systemName: "eraser")
+                        Image(systemName: "trash")
                     }
                 }
                 .labelStyle(.iconOnly).disabled(selected.isEmpty).accessibilityIdentifier("clearSelectedMetadata")
@@ -181,13 +181,8 @@ public struct ManagedMetadataPage<Cover: View, Editor: View>: View {
                     .accessibilityIdentifier("finishMetadataSelection")
             } else {
                 Button(action: toggleSelection) {
-                    Label {
-                        Text("选择", tableName: "DataManagement")
-                    } icon: {
-                        Image(systemName: "checkmark.circle")
-                    }
-                }
-                .labelStyle(.iconOnly).disabled(results.isEmpty).accessibilityIdentifier("selectMetadata")
+                    Text("选择", tableName: "DataManagement")
+                }.disabled(results.isEmpty).accessibilityIdentifier("selectMetadata")
             }
         }
     }
