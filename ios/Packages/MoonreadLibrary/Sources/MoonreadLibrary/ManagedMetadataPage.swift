@@ -7,20 +7,20 @@ import SwiftUI
 
 public struct ManagedMetadataPage<Cover: View, Editor: View>: View {
     private let load: () async throws -> [ManagedBookMetadata]
-    private let clear: ([ManagedBookMetadata]) async throws -> Void
+    private let clearTask: MetadataClearTask
     private let cover: (ManagedBookMetadata) -> Cover
     private let editor: (ManagedBookMetadata) -> Editor
     private let syncRequested: Bool
 
     public init(
         syncRequested: Bool, load: @escaping () async throws -> [ManagedBookMetadata],
-        clear: @escaping ([ManagedBookMetadata]) async throws -> Void,
+        clearTask: MetadataClearTask,
         @ViewBuilder cover: @escaping (ManagedBookMetadata) -> Cover,
         @ViewBuilder editor: @escaping (ManagedBookMetadata) -> Editor
     ) {
         self.syncRequested = syncRequested
         self.load = load
-        self.clear = clear
+        self.clearTask = clearTask
         self.cover = cover
         self.editor = editor
     }
@@ -35,8 +35,7 @@ public struct ManagedMetadataPage<Cover: View, Editor: View>: View {
     @State private var selecting = false
     @State private var selected = Set<String>()
     @State private var confirmation: [ManagedBookMetadata]?
-    @State private var clearing = false
-    @State private var cleared: Int?
+    @State private var showingClearTask = false
     @State private var error: String?
     @State private var revision = UUID()
     @State private var detail: String?
@@ -87,14 +86,7 @@ public struct ManagedMetadataPage<Cover: View, Editor: View>: View {
                     } label: {
                         Text("小说信息", tableName: "DataManagement")
                     }.pickerStyle(.segmented).accessibilityIdentifier("metadataScope")
-                    if let cleared {
-                        Label {
-                            Text("已清除 \(cleared) 本的小说信息。", tableName: "DataManagement")
-                        } icon: {
-                            Image(systemName: "checkmark.circle")
-                        }
-                        .font(.subheadline).accessibilityIdentifier("metadataCleared")
-                    }
+                    MetadataClearSummary(task: clearTask)
                 }
                 .textCase(nil).environment(\.editMode, .constant(.inactive))
             }
@@ -120,11 +112,13 @@ public struct ManagedMetadataPage<Cover: View, Editor: View>: View {
         .onChange(of: unlinked) {
             searchFocused = false
             selected.removeAll()
-            cleared = nil
         }
         .onChange(of: query) {
             selected.removeAll()
-            cleared = nil
+        }
+        .modifier(MetadataClearPresentation(task: clearTask, showing: $showingClearTask))
+        .onChange(of: clearTask.phase) {
+            if clearTask.phase == .completed || clearTask.phase == .failed { revision = UUID() }
         }
         .refreshable { await refresh() }
         .task(id: revision) { await refresh() }
@@ -136,10 +130,13 @@ public struct ManagedMetadataPage<Cover: View, Editor: View>: View {
                     NotificationCenter.default.publisher(for: .readingDataChanged)
                 )
                 .receive(on: DispatchQueue.main)
-        ) { _ in if !clearing { revision = UUID() } }
+        ) { _ in revision = UUID() }
         .onReceive(NotificationCenter.default.publisher(for: .readingContinuationInvalidated).receive(on: DispatchQueue.main)) { _ in
             selected.removeAll()
             confirmation = nil
+            showingClearTask = false
+            selecting = false
+            detail = nil
             editing = nil
             books = nil
             revision = UUID()
@@ -172,7 +169,7 @@ public struct ManagedMetadataPage<Cover: View, Editor: View>: View {
                         Image(systemName: "trash")
                     }
                 }
-                .labelStyle(.iconOnly).disabled(selected.isEmpty).accessibilityIdentifier("clearSelectedMetadata")
+                .labelStyle(.iconOnly).disabled(selected.isEmpty || !clearTask.available).accessibilityIdentifier("clearSelectedMetadata")
             }
         }
         ToolbarItem(placement: .topBarTrailing) {
@@ -182,7 +179,7 @@ public struct ManagedMetadataPage<Cover: View, Editor: View>: View {
             } else {
                 Button(action: toggleSelection) {
                     Text("选择", tableName: "DataManagement")
-                }.disabled(results.isEmpty).accessibilityIdentifier("selectMetadata")
+                }.disabled(results.isEmpty || !clearTask.available).accessibilityIdentifier("selectMetadata")
             }
         }
     }
@@ -191,7 +188,6 @@ public struct ManagedMetadataPage<Cover: View, Editor: View>: View {
         searchFocused = false
         selected.removeAll()
         selecting.toggle()
-        cleared = nil
     }
 
     private func summary(_ item: ManagedBookMetadata) -> some View {
@@ -273,7 +269,7 @@ public struct ManagedMetadataPage<Cover: View, Editor: View>: View {
                 } label: {
                     Text("清除小说信息", tableName: "DataManagement").foregroundStyle(Color(uiColor: theme.destructive))
                 }
-                .accessibilityIdentifier("clearBookMetadata")
+                .disabled(!clearTask.available).accessibilityIdentifier("clearBookMetadata")
             } footer: {
                 Text("保留阅读记录，不删除小说文件。", tableName: "DataManagement")
             }.listRowBackground(Color(uiColor: theme.surface))
@@ -303,22 +299,12 @@ public struct ManagedMetadataPage<Cover: View, Editor: View>: View {
     }
 
     private func alerts(active: Bool) -> some ViewModifier {
-        MetadataAlerts(active: active, confirmation: $confirmation, error: $error, clearing: clearing, syncNotice: syncNotice) { items in
-            clearing = true
-            Task {
-                defer { clearing = false }
-                do {
-                    try await clear(items)
-                    detail = nil
-                    selecting = false
-                    selected.removeAll()
-                    cleared = items.count
-                    await refresh()
-                } catch {
-                    self.error = ReaderMessages.error(error)
-                    await refresh()
-                }
-            }
+        MetadataAlerts(active: active, confirmation: $confirmation, error: $error, syncNotice: syncNotice) { items in
+            guard clearTask.startConfirmed(items) else { return }
+            detail = nil
+            selecting = false
+            selected.removeAll()
+            showingClearTask = true
         }
     }
 }
@@ -327,15 +313,12 @@ private struct MetadataAlerts: ViewModifier {
     let active: Bool
     @Binding var confirmation: [ManagedBookMetadata]?
     @Binding var error: String?
-    let clearing: Bool
     let syncNotice: String
     let clear: ([ManagedBookMetadata]) -> Void
 
     func body(content: Content) -> some View {
         let count = confirmation?.count ?? 0
         content
-            .disabled(clearing)
-            .overlay { if clearing { ProgressView() } }
             .alert(
                 Text("清除 \(count) 本的小说信息？", tableName: "DataManagement"),
                 isPresented: Binding(get: { active && confirmation != nil }, set: { if !$0 { confirmation = nil } }),

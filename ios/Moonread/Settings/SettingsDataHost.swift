@@ -43,7 +43,7 @@ struct SettingsDataHost: View {
             ManagedMetadataPage(
                 syncRequested: cloud.status.requested,
                 load: { try await library.service.metadata.managedBooks() },
-                clear: { try await library.service.metadata.clearMetadata($0) }
+                clearTask: library.shell.metadataClear
             ) { item in
                 BookCoverView(
                     title: item.displayTitle, compact: true, cover: item.value.cover, contentSHA256: item.id, author: item.value.author)
@@ -51,6 +51,7 @@ struct SettingsDataHost: View {
                 SettingsMetadataEditor(item: item, service: library.service)
             }
         } metadata: {
+            MetadataClearSummary(task: library.shell.metadataClear)
             MetadataTasksSection(task: .shared, loadShelves: { try await AppDataService.shared.scopedReads.shelves() })
                 .metadataCoverPresentation()
         }

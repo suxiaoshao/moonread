@@ -1,6 +1,8 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
+    "正在清除小说信息…": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Clearing Book Information…"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"正在清除小說資訊…"}}}},
+    "清除小说信息失败": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Couldn’t Clear Book Information"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"清除小說資訊失敗"}}}},
     "按书管理": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Manage by Book"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"按書管理"}}}},
     "查看、编辑或清除作者、标签、封面等": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"View, edit, or clear authors, tags, covers, and more"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"查看、編輯或清除作者、標籤、封面等"}}}},
     "查看阅读记录，或删除整本数据": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"View reading records or delete all data for a book"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"查看閱讀記錄，或刪除整本資料"}}}},
