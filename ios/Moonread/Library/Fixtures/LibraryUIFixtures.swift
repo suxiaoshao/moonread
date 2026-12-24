@@ -134,7 +134,13 @@ import MoonreadLibrary
             let root = try await self.shelf.builtinLibraryURL(), core = try indexStore()
             try FileManager.default.createDirectory(at: root.appendingPathComponent("目标"), withIntermediateDirectories: true)
             let text: String
-            if launchEnvironment.has(.chapterVolumes) {
+            if launchEnvironment.has(.inlineChapters) {
+                text =
+                    "卷一 起程\n第一章 黎明\n" + ReaderSmokeFixture.paragraph
+                    + "第二章 泊岸\n" + String(repeating: ReaderSmokeFixture.paragraph, count: 3)
+                    + "卷二 第一章 归途\n" + String(repeating: ReaderSmokeFixture.paragraph, count: 4)
+                    + "卷二 第二章 灯塔\n" + String(repeating: ReaderSmokeFixture.paragraph, count: 80)
+            } else if launchEnvironment.has(.chapterVolumes) {
                 text = ReaderSmokeFixture.volumes
             } else {
                 text = launchEnvironment.readerSettingsFixture == nil ? ReaderSmokeFixture.text : ReaderSmokeFixture.pageTurnText
