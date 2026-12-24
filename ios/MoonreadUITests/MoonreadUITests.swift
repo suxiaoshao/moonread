@@ -2719,6 +2719,14 @@ extension MoonreadUITests {
             self.element("bookMetadataList").isHittable && self.element("readingDataList").isHittable
                 && self.app.buttons["exportAllReadingData"].isHittable
         }
+        let importButton = ready(app.buttons["importMetadata"])
+        let exportButton = ready(app.buttons["exportMetadata"])
+        if app.frame.width >= 390 {
+            let singleLineHeight = app.buttons["exportAllReadingData"].frame.height
+            XCTAssertEqual(importButton.frame.minY, exportButton.frame.minY, accuracy: 1)
+            XCTAssertEqual(importButton.frame.height, singleLineHeight, accuracy: 1)
+            XCTAssertEqual(exportButton.frame.height, singleLineHeight, accuracy: 1)
+        }
         snapshot("S581-overview")
         element("bookMetadataList").tap()
         let first = element("metadataBook-" + String(repeating: "a", count: 64))
@@ -2740,7 +2748,15 @@ extension MoonreadUITests {
         ready(app.buttons["clearBookMetadata"]).tap()
         ready(app.alerts.buttons["取消"]).tap()
         ready(app.navigationBars.buttons["BackButton"]).tap()
-        ready(app.buttons["selectMetadata"]).tap()
+        let select = ready(app.buttons["selectMetadata"])
+        XCTAssertEqual(select.label, "选择")
+        select.tap()
+        let finish = ready(app.buttons["finishMetadataSelection"])
+        XCTAssertEqual(finish.label, "完成")
+        XCTAssertFalse(ready(app.buttons["clearSelectedMetadata"]).isEnabled)
+        snapshot("S581-zero")
+        finish.tap()
+        ready(select).tap()
         ready(first).tap()
         let remove = ready(app.buttons["clearSelectedMetadata"])
         waitUntil { remove.isEnabled }

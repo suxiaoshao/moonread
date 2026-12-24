@@ -32,40 +32,28 @@ public struct DataManagementPage<Information: View, Metadata: View, Backup: View
     }
 
     public var body: some View {
-        List {
-            Section {
-                NavigationLink {
-                    information()
-                } label: {
-                    Label {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("小说信息", tableName: "DataManagement")
-                            Text("查看、编辑或清除作者、标签、封面等", tableName: "DataManagement").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    } icon: {
-                        Image(systemName: "book")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 30) {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("按书管理", tableName: "DataManagement").font(.headline)
+                    VStack(spacing: 0) {
+                        NavigationLink {
+                            information()
+                        } label: {
+                            managementLabel("小说信息", "查看、编辑或清除作者、标签、封面等", symbol: "book")
+                        }.accessibilityIdentifier("bookMetadataList")
+                        ThemedDivider()
+                        NavigationLink {
+                            records()
+                        } label: {
+                            managementLabel("阅读数据", "查看阅读记录，或删除整本数据", symbol: "clock.arrow.circlepath")
+                        }.accessibilityIdentifier("readingDataList")
                     }
-                }.accessibilityIdentifier("bookMetadataList")
-                NavigationLink {
-                    records()
-                } label: {
-                    Label {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("阅读数据", tableName: "DataManagement")
-                            Text("查看阅读记录，或删除整本数据", tableName: "DataManagement").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    } icon: {
-                        Image(systemName: "clock.arrow.circlepath")
-                    }
-                }.accessibilityIdentifier("readingDataList")
-            } header: {
-                Text("按书管理", tableName: "DataManagement")
-            }
-            .listRowBackground(Color(uiColor: theme.surface))
-            Section {
-                metadata().buttonStyle(.borderless)
-            }.listRowBackground(Color(uiColor: theme.surface))
-            Section {
+                    .buttonStyle(.plain)
+                    .background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 12))
+                    deletion()
+                }
+                metadata()
                 VStack(alignment: .leading, spacing: 16) {
                     Label {
                         Text("阅读数据备份", tableName: "MetadataExchange")
@@ -75,7 +63,7 @@ public struct DataManagementPage<Information: View, Metadata: View, Backup: View
                     VStack(alignment: .leading, spacing: 16) {
                         Text("备份进度、书签、标注与批注等阅读数据，与小说信息分开。", tableName: "MetadataExchange").font(.subheadline).foregroundStyle(
                             Color(uiColor: theme.secondary))
-                        backup().buttonStyle(.borderless)
+                        backup()
                         if let message { Text(verbatim: message).font(.footnote).accessibilityIdentifier("readingDataResult") }
                         if let error {
                             Label(error, systemImage: "exclamationmark.circle").font(.footnote).foregroundStyle(
@@ -84,25 +72,49 @@ public struct DataManagementPage<Information: View, Metadata: View, Backup: View
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }
-                deletion()
                 if issueCount != 0 {
                     NavigationLink {
                         issues()
                     } label: {
-                        Label {
-                            if let issueCount {
-                                Text("\(issueCount) 项需要处理", tableName: "DataManagement")
-                            } else {
-                                Text("需要处理", tableName: "DataManagement")
+                        HStack {
+                            Label {
+                                if let issueCount {
+                                    Text("\(issueCount) 项需要处理", tableName: "DataManagement")
+                                } else {
+                                    Text("需要处理", tableName: "DataManagement")
+                                }
+                            } icon: {
+                                Image(systemName: "exclamationmark.triangle").foregroundStyle(Color(uiColor: theme.warning))
                             }
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle").foregroundStyle(Color(uiColor: theme.warning))
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption)
+                                .foregroundStyle(Color(uiColor: theme.secondary)).accessibilityHidden(true)
                         }
-                    }.accessibilityIdentifier("readingDataIssues")
+                        .foregroundStyle(Color(uiColor: theme.ink))
+                        .padding().background(Color(uiColor: theme.surface), in: .rect(cornerRadius: 12))
+                        .contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityIdentifier("readingDataIssues")
                 }
-            }.listRowBackground(Color(uiColor: theme.surface))
+            }.padding(20).frame(maxWidth: 690, alignment: .leading).frame(maxWidth: .infinity)
         }
         .themedPage().navigationTitle(Text("数据管理", tableName: "DataManagement"))
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func managementLabel(_ title: LocalizedStringKey, _ subtitle: LocalizedStringKey, symbol: String) -> some View {
+        HStack {
+            Label {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title, tableName: "DataManagement").font(.body.weight(.medium))
+                    Text(subtitle, tableName: "DataManagement").font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
+                }
+            } icon: {
+                Image(systemName: symbol)
+            }
+            Spacer()
+            Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color(uiColor: theme.secondary)).accessibilityHidden(true)
+        }
+        .foregroundStyle(Color(uiColor: theme.ink))
+        .padding().contentShape(Rectangle())
     }
 }

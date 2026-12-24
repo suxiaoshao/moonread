@@ -111,6 +111,7 @@ public struct ManagedMetadataPage<Cover: View, Editor: View>: View {
         .searchFocused($searchFocused)
         .searchPresentationToolbarBehavior(.avoidHidingContent)
         .environment(\.editMode, .constant(selecting ? .active : .inactive))
+        .navigationBarBackButtonHidden(selecting)
         .toolbar { selectionTools(results) }
         .toolbarVisibility(selecting ? .hidden : .automatic, for: .tabBar)
         .onChange(of: selected) { _, values in
@@ -152,32 +153,50 @@ public struct ManagedMetadataPage<Cover: View, Editor: View>: View {
     }
 
     @ToolbarContentBuilder private func selectionTools(_ results: [ManagedBookMetadata]) -> some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            Button {
-                searchFocused = false
-                selected.removeAll()
-                selecting.toggle()
-                cleared = nil
-            } label: {
-                Text(selecting ? "完成" : "选择", tableName: "DataManagement")
-            }.disabled(!selecting && results.isEmpty).accessibilityIdentifier("selectMetadata")
-        }
         if selecting {
-            ToolbarItemGroup(placement: .bottomBar) {
+            ToolbarItem(placement: .topBarLeading) {
                 let all = !results.isEmpty && selected.count == results.count
                 Button {
                     selected = all ? [] : Set(results.map(\.id))
                 } label: {
                     Text(all ? "取消全选" : "全选", tableName: "DataManagement")
                 }.disabled(results.isEmpty).accessibilityIdentifier("selectAllMetadata")
-                Spacer()
+            }
+            ToolbarItem(placement: .bottomBar) {
                 Button(role: .destructive) {
                     confirmation = results.filter { selected.contains($0.id) }
                 } label: {
-                    Text("清除 \(selected.count) 本", tableName: "DataManagement").foregroundStyle(Color(uiColor: theme.destructive))
-                }.disabled(selected.isEmpty).accessibilityIdentifier("clearSelectedMetadata")
+                    Label {
+                        Text("清除 \(selected.count) 本", tableName: "DataManagement")
+                    } icon: {
+                        Image(systemName: "eraser")
+                    }
+                }
+                .labelStyle(.iconOnly).disabled(selected.isEmpty).accessibilityIdentifier("clearSelectedMetadata")
             }
         }
+        ToolbarItem(placement: .topBarTrailing) {
+            if selecting {
+                SystemToolbarButton("完成", role: .confirm, action: toggleSelection)
+                    .accessibilityIdentifier("finishMetadataSelection")
+            } else {
+                Button(action: toggleSelection) {
+                    Label {
+                        Text("选择", tableName: "DataManagement")
+                    } icon: {
+                        Image(systemName: "checkmark.circle")
+                    }
+                }
+                .labelStyle(.iconOnly).disabled(results.isEmpty).accessibilityIdentifier("selectMetadata")
+            }
+        }
+    }
+
+    private func toggleSelection() {
+        searchFocused = false
+        selected.removeAll()
+        selecting.toggle()
+        cleared = nil
     }
 
     private func summary(_ item: ManagedBookMetadata) -> some View {
@@ -267,7 +286,7 @@ public struct ManagedMetadataPage<Cover: View, Editor: View>: View {
         .themedPage().navigationTitle(Text("小说信息", tableName: "DataManagement")).toolbarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("编辑") { editing = item }.accessibilityIdentifier("editManagedMetadata")
+                Button("编辑", systemImage: "pencil") { editing = item }.labelStyle(.iconOnly).accessibilityIdentifier("editManagedMetadata")
             }
         }
         .sheet(item: $editing, onDismiss: { Task { await refresh() } }) { snapshot in editor(snapshot) }

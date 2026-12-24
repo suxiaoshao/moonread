@@ -4291,6 +4291,29 @@
         }
       }
     },
+    "小说信息" : {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "小说信息"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "小說資訊"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Book Information"
+          }
+        }
+      }
+    },
     "小说信息ZIP成员名无法读取" : {
       "extractionState": "manual",
       "localizations": {
