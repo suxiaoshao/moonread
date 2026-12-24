@@ -289,7 +289,7 @@ enum ReaderWindowRead {
             }
         }
         for range in ranges { headings += try ReaderChapterRead.inRange(db, body: body, range: range) }
-        let chapter = try locate ? ReaderChapterRead.point(db, body: body, offset: requested) : nil
+        let chapter = try locate ? ReaderChapterRead.readingPoint(db, body: body, offset: requested) : nil
         return Input(
             header: header, chapter: chapter, source: source, omitted: omitted, headings: headings,
             bounds: .init(startUtf8: start, endUtf8: end), cursor: requested, anchor: anchor, status: status,

@@ -223,6 +223,74 @@ final class ReaderQueryAdapterReaderIntegrationTests: ReaderIntegrationFixture {
         XCTAssertEqual(model.chapterJumpRevision, revision + 1)
     }
 
+    @MainActor func testInlineChaptersRebuildKeepsCorrectionsAndReadingFacts() async throws {
+        let (root, service, core, suite) = try introductionFixture()
+        defer {
+            try? core.session.close()
+            UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let prefix = "　卷一  "
+        let heading = prefix + "第一章 起程\n"
+        let first = heading + "晴天。\n"
+        let source = root.appendingPathComponent("catalogue.txt")
+        let text = first + "卷一 第二章 月光\n手工标题\n正文。\n卷二 第一章 归途\n终点。"
+        try text.write(to: source, atomically: true, encoding: .utf8)
+        let book = try importBookFixture(core, filePath: source.path, title: "Catalogue")
+        let child = UInt64(prefix.utf8.count), position = UInt64(heading.utf8.count)
+        let manual = UInt64((first + "卷一 第二章 月光\n").utf8.count)
+        let original = try core.readerChapterStructure(book.id).items
+        XCTAssertEqual(original.map(\.title), ["卷一", "第一章 起程", "第二章 月光", "卷二", "第一章 归途"])
+        XCTAssertEqual(original.map(\.parentTitle), [nil, "卷一", "卷一", nil, "卷二"])
+        XCTAssertEqual(original[1].startUtf8, child)
+        XCTAssertEqual(original.map(\.wordCount), [0, 3, 7, 0, 3])
+        XCTAssertEqual(try core.readerChapter(book.id, offset: 0)?.startUtf8, child)
+        XCTAssertNil(try core.readerChapter(book.id, offset: child, adjacent: false))
+        let preceding = original[2].startUtf8, next = original[4].startUtf8
+        XCTAssertEqual(try core.readerChapter(book.id, offset: 0, adjacent: true)?.startUtf8, preceding)
+        XCTAssertEqual(try core.readerChapter(book.id, offset: preceding, adjacent: true)?.startUtf8, next)
+        XCTAssertEqual(try core.readerChapter(book.id, offset: next, adjacent: false)?.startUtf8, preceding)
+        XCTAssertThrowsError(
+            try core.correctChapter(
+                bookID: book.id, offset: child + 3, title: "无效", level: 1, excluded: false, device: "test", now: { 1 }))
+        try await service.reader.correctChapter(book.id, offset: child, title: "人工改名", level: 1)
+        try await service.reader.correctChapter(book.id, offset: manual, title: "手工标题", level: 1)
+        try await service.reader.correctChapter(book.id, offset: UInt64(first.utf8.count), title: "第二章 月光", level: 1, excluded: true)
+        try await service.reader.savePosition(bookID: book.id, offset: position)
+        _ = try await service.reader.toggleBookmark(book.id, at: position)
+        let edit = try await service.reader.prepareAnnotation(book.id, start: position, end: position + 6)
+        _ = try await service.reader.saveNote(edit, text: "合成笔记")
+        let before = try core.readerChapterStructure(book.id)
+        XCTAssertEqual(before.items.map(\.title), ["卷一", "人工改名", "手工标题", "卷二", "第一章 归途"])
+        // Simulate a device with a synced child rename but only a legacy
+        // unsplit volume row. The manual overlay must work before a rebuild.
+        try core.write { db in
+            try db.execute(
+                sql: """
+                    UPDATE main.import_chapters SET body_char_count=(
+                        SELECT body_char_count FROM main.import_chapters WHERE book_id=? AND start_utf8=?
+                    ) WHERE book_id=? AND start_utf8=0
+                    """, arguments: [book.id, child, book.id])
+            try db.execute(sql: "DELETE FROM main.import_chapters WHERE book_id=? AND start_utf8=?", arguments: [book.id, child])
+        }
+        XCTAssertEqual(try core.readerChapterStructure(book.id), before)
+        let job = try core.rebuildChapters(bookId: book.id)
+        while try !job.nextBatch().done {}
+        let preview = try job.preview()
+        XCTAssertEqual(preview.map(\.title), original.map(\.title))
+        XCTAssertEqual(preview.map(\.startUtf8), original.map(\.startUtf8))
+        XCTAssertEqual(preview.map(\.level), original.map(\.level))
+        try job.apply()
+        XCTAssertEqual(try core.readerChapterStructure(book.id), before)
+        let snapshot = try await service.reader.snapshot(book.id)
+        let bookmark = try await service.reader.hasBookmark(book.id, at: position)
+        let notes = try await service.reader.marks(book.id, kind: .annotation, offset: 0).items
+        XCTAssertEqual(snapshot.book.positionUtf8, position)
+        XCTAssertTrue(bookmark)
+        XCTAssertEqual(notes.map(\.note), ["合成笔记"])
+        XCTAssertEqual(try String(contentsOf: source, encoding: .utf8), text)
+    }
+
     @MainActor func testSearchUsesEffectiveChapterHeadings() async throws {
         let (root, service, core, suite) = try introductionFixture()
         defer {
