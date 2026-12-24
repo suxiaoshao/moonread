@@ -1,5 +1,5 @@
 use crate::*;
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, uniffi::Enum)]
 pub enum ReadingMode {
     Scroll,
@@ -378,7 +378,7 @@ pub(crate) fn classify_paragraphs(
     let Some(first) = chunks.first() else {
         return Vec::new();
     };
-    let headings: HashMap<_, _> = chapters
+    let headings: BTreeMap<_, _> = chapters
         .iter()
         .map(|chapter| (chapter.start_utf8, chapter.level))
         .collect();
@@ -392,7 +392,13 @@ pub(crate) fn classify_paragraphs(
     for line in text.split_inclusive('\n') {
         let start = first.start_utf8 + offset as u64;
         let body = line.trim();
-        let kind = match headings.get(&start) {
+        // A volume and its inline chapter share one physical line and one page start.
+        // If the reader hid the volume, the child still marks this paragraph.
+        let kind = match headings
+            .range(start..start + line.len() as u64)
+            .next()
+            .map(|(_, level)| *level)
+        {
             Some(0) => ParagraphKind::Volume,
             Some(_) => ParagraphKind::Heading,
             None if body.is_empty() && is_blank(start, start + line.len() as u64) => {

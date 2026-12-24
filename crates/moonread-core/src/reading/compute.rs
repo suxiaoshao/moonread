@@ -223,7 +223,7 @@ pub fn advance_text_import(
             next_replay_chunk = Some(index.next_chunk);
         }
         if eof {
-            index.scanner.finish_line();
+            index.scanner.finish_input();
             index.blanks.finish_line();
         }
         chapters = std::mem::take(&mut index.scanner.chapters);
