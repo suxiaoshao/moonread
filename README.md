@@ -30,8 +30,8 @@
 - [听书](https://suxiaoshao.github.io/moonread/features/#listening) · 跟着高亮听故事，也可以用播放条重听上一句。锁屏后仍能继续听。
 - [标注与批注](https://suxiaoshao.github.io/moonread/features/#notes) · 按书导出 Markdown 或纯文本，也可以分享带出处的摘录。
 - [续读](https://suxiaoshao.github.io/moonread/#continue) · 用 iCloud 同步进度，从小组件、控制中心、聚焦搜索、快捷指令或 Siri 回到书中。上次在阅读中离开时，重新打开月读也会回到那本书。
-- [导入](https://suxiaoshao.github.io/moonread/#import) · 从「文件」或分享菜单导入 TXT，也可把整个文件夹添加为书架。
-- [整理](https://suxiaoshao.github.io/moonread/features/#library) · 按封面或列表浏览，用标签和阅读状态筛选并保存虚拟书架。
+- [导入](https://suxiaoshao.github.io/moonread/#import) · 从「文件」或分享菜单导入 TXT，也可把整个文件夹添加为书架。月读会识别分卷与章节，卷名和章名写在同一行也能区分。
+- [整理](https://suxiaoshao.github.io/moonread/features/#library) · 按封面或列表浏览，用标签和阅读状态筛选并保存虚拟书架。书移出书架后，仍可[编辑或批量清除小说信息](https://suxiaoshao.github.io/moonread/support/#book-information)，保留阅读记录。
 
 ## 开发与贡献
 

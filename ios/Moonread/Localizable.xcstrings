@@ -1059,18 +1059,18 @@
     "导入第一本书": {"localizations": {"en": {"stringUnit": {"state": "translated","value": "Import Your First Book"}},"zh-Hans": {"stringUnit": {"state": "translated","value": "导入第一本书"}},"zh-Hant": {"stringUnit": {"state": "translated","value": "匯入第一本書"}}}},
     "先读示例故事": {"localizations": {"en": {"stringUnit": {"state": "translated","value": "Read the Sample Story"}},"zh-Hans": {"stringUnit": {"state": "translated","value": "先读示例故事"}},"zh-Hant": {"stringUnit": {"state": "translated","value": "先讀範例故事"}}}},
     "打开书架": {"localizations": {"en": {"stringUnit": {"state": "translated","value": "Open Library"}},"zh-Hans": {"stringUnit": {"state": "translated","value": "打开书架"}},"zh-Hant": {"stringUnit": {"state": "translated","value": "開啟書架"}}}},
-    "在书架、统计等主页面点右上角的齿轮，即可进入设置。阅读、外观、书架与同步都在这里调整。" : {
+    "打开“设置”标签，可以调整阅读、外观、书架与同步。" : {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap the gear at the top right of a home page, such as Library or Statistics, to open Settings. Adjust reading, appearance, shelves, and sync there."
+            "value": "Open the Settings tab to adjust reading, appearance, library and sync preferences."
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在書架、統計等主頁面點右上角的齒輪，即可進入設定。閱讀、外觀、書架與同步都在這裡調整。"
+            "value": "打開「設定」標籤，可以調整閱讀、外觀、書架與同步。"
           }
         }
       }
@@ -6581,25 +6581,25 @@
         }
       }
     },
-    "在设置的“AI 助手”中添加连接并选择模型后，可以针对当前页面或选中的文字提问。只有你主动使用 AI 时，才会发送相应上下文。": {
+    "在“设置 → AI 助手”中添加连接并选择模型。轻点正文，再点月亮气泡提问。有原文链接时，可点开核对。联网搜索需单独选择支持的服务，授权后会向该服务发送查询。回答旁的网页来源区分引用页面和其他搜索结果。": {
     "extractionState": "manual",
     "localizations": {
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "在设置的“AI 助手”中添加连接并选择模型后，可以针对当前页面或选中的文字提问。只有你主动使用 AI 时，才会发送相应上下文。"
+          "value": "在“设置 → AI 助手”中添加连接并选择模型。轻点正文，再点月亮气泡提问。有原文链接时，可点开核对。联网搜索需单独选择支持的服务，授权后会向该服务发送查询。回答旁的网页来源区分引用页面和其他搜索结果。"
         }
       },
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Add a connection in AI assistant settings and choose a model to ask about the current page or selected text. Relevant context is sent only when you actively use AI."
+          "value": "Add a connection and choose a model in Settings → AI Assistant. Tap the page, then the moon bubble to ask a question. Open a linked passage to check it in the book. Choose a supported service separately for Web Search. With your permission it receives the query. The sources beside a reply distinguish cited pages from other results."
         }
       },
       "zh-Hant": {
         "stringUnit": {
           "state": "translated",
-          "value": "在設定的“AI 助手”中新增連線並選擇模型後，可以針對目前頁面或選中的文字提問。只有你主動使用 AI 時，才會傳送相應上下文。"
+          "value": "在「設定 → AI 助手」中新增連線並選擇模型。輕點內文，再點月亮氣泡提問。有原文連結時，可點開核對。聯網搜尋須另選支援的服務，授權後會向該服務傳送查詢。回答旁的網頁來源會區分引用的頁面與其他搜尋結果。"
         }
       }
     }
@@ -6765,25 +6765,26 @@
       }
     }
   },
-    "在阅读工具中打开目录或搜索全文。轻点卷名可收起或展开章节。书签、标注与批注在“更多”中。退出阅读时会自动保存位置。" : {
+    "在“设置 → 数据管理 → 小说信息”中，选“不在书架上”可查看和编辑离架小说的信息。点“选择”可批量清除。相同正文的多份文件共用这份信息。清除后，文件、进度、书签、标注、批注、人工目录和统计都会保留。" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Go to Settings → Data Management → Book Information. Choose Not on Any Shelf to view or edit details for books you’ve removed. Tap Select to clear details for several books. Files with the same text share these details. Clearing them keeps the files, reading positions, bookmarks, highlights, notes, edits to the table of contents and statistics."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"在「設定 → 資料管理 → 小說資訊」中，選「不在書架上」可查看和編輯已移出書架的小說資訊。點「選取」可一次清除多本。內文相同的檔案共用這份資訊。清除後仍會保留檔案、進度、書籤、標註、批註、手動編輯的目錄和統計。"}}}},
+    "在阅读工具中打开目录或搜索全文。轻点卷名可展开或收起章节。没有子章节时，轻点卷名直接跳到卷首。书签、标注与批注在“更多”中。退出阅读时会自动保存位置。" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在阅读工具中打开目录或搜索全文。轻点卷名可收起或展开章节。书签、标注与批注在“更多”中。退出阅读时会自动保存位置。"
+            "value": "在阅读工具中打开目录或搜索全文。轻点卷名可展开或收起章节。没有子章节时，轻点卷名直接跳到卷首。书签、标注与批注在“更多”中。退出阅读时会自动保存位置。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Contents or search the book from the reading controls. Tap a volume title to collapse or expand its chapters. Find bookmarks, highlights and notes under More. Your position is saved when you leave the reader."
+            "value": "Open Contents or search the book from the reading controls. Tap a volume to show or hide its chapters. If it has no chapters, tap it to jump to the start of the volume. Find bookmarks, highlights and notes under More. Moonread saves your place when you leave."
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在閱讀工具中開啟目錄或搜尋全文。輕點卷名可收合或展開章節。書籤、標註與批註在「更多」中。退出閱讀時會自動儲存位置。"
+            "value": "在閱讀工具中打開目錄或搜尋全文。輕點卷名可展開或收合章節。沒有子章節時，輕點卷名會直接跳到卷首。書籤、標註與批註在「更多」中。離開閱讀時會自動儲存位置。"
           }
         }
       }
