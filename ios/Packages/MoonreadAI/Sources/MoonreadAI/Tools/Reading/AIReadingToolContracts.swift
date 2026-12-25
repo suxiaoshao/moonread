@@ -95,10 +95,6 @@ public enum AISearchMode: String, Codable, CaseIterable, Sendable { case literal
 public enum AIReadingStatus: String, Codable, CaseIterable, Sendable {
     case unread, reading, finished, paused
 }
-/// A read filter can include unsupported states; mutation proposals still accept known states only.
-public enum AIReadingStatusFilter: String, Codable, CaseIterable, Sendable {
-    case unread, reading, finished, paused, other
-}
 public enum AIStatisticsView: String, Codable, CaseIterable, Sendable {
     case summary, days, books, sessions, chapters
 }
