@@ -70,7 +70,7 @@ MPL-2.0 部分保持原许可，包括 cssparser、cssparser-macros、dtoa-short
 | bytecount | 0.6.9 | Apache-2.0/MIT | [源码包](https://crates.io/crates/bytecount/0.6.9) |
 | bytes | 1.12.2 | MIT | [源码包](https://crates.io/crates/bytes/1.12.2) |
 | camino | 1.2.6 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/camino/1.2.6) |
-| cargo-platform | 0.3.3 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/cargo-platform/0.3.3) |
+| cargo-platform | 0.3.5 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/cargo-platform/0.3.5) |
 | cargo_metadata | 0.23.1 | MIT | [源码包](https://crates.io/crates/cargo_metadata/0.23.1) |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/cfg-if/1.0.5) |
 | cfg_aliases | 0.2.2 | MIT | [源码包](https://crates.io/crates/cfg_aliases/0.2.2) |
@@ -128,7 +128,7 @@ MPL-2.0 部分保持原许可，包括 cssparser、cssparser-macros、dtoa-short
 | idna_adapter | 1.2.2 | Apache-2.0 OR MIT | [源码包](https://crates.io/crates/idna_adapter/1.2.2) |
 | indexmap | 2.15.0 | Apache-2.0 OR MIT | [源码包](https://crates.io/crates/indexmap/2.15.0) |
 | itoa | 1.0.19 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/itoa/1.0.19) |
-| js-sys | 0.3.107 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/js-sys/0.3.107) |
+| js-sys | 0.3.108 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/js-sys/0.3.108) |
 | jsonschema | 0.67.0 | MIT | [源码包](https://crates.io/crates/jsonschema/0.67.0) |
 | jsonschema-graph | 0.67.0 | MIT | [源码包](https://crates.io/crates/jsonschema-graph/0.67.0) |
 | jsonschema-regex | 0.67.0 | MIT | [源码包](https://crates.io/crates/jsonschema-regex/0.67.0) |
@@ -191,7 +191,7 @@ MPL-2.0 部分保持原许可，包括 cssparser、cssparser-macros、dtoa-short
 | servo_arc | 0.5.0 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/servo_arc/0.5.0) |
 | sha2 | 0.11.3 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/sha2/0.11.3) |
 | simdutf8 | 0.1.5 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/simdutf8/0.1.5) |
-| siphasher | 1.0.5 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/siphasher/1.0.5) |
+| siphasher | 1.0.6 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/siphasher/1.0.6) |
 | slab | 0.4.12 | MIT | [源码包](https://crates.io/crates/slab/0.4.12) |
 | smallvec | 1.16.7 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/smallvec/1.16.7) |
 | smawk | 0.3.3 | MIT | [源码包](https://crates.io/crates/smawk/0.3.3) |
@@ -210,9 +210,10 @@ MPL-2.0 部分保持原许可，包括 cssparser、cssparser-macros、dtoa-short
 | tendril | 0.5.1 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/tendril/0.5.1) |
 | termcolor | 1.4.1 | Unlicense OR MIT | [源码包](https://crates.io/crates/termcolor/1.4.1) |
 | textwrap | 0.16.4 | MIT | [源码包](https://crates.io/crates/textwrap/0.16.4) |
-| thiserror | 2.0.21 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/thiserror/2.0.21) |
-| thiserror-impl | 2.0.21 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/thiserror-impl/2.0.21) |
+| thiserror | 2.0.24 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/thiserror/2.0.24) |
+| thiserror-impl | 2.0.24 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/thiserror-impl/2.0.24) |
 | tinystr | 0.8.5 | Unicode-3.0 | [源码包](https://crates.io/crates/tinystr/0.8.5) |
+| tokio | 1.55.0 | MIT | [源码包](https://crates.io/crates/tokio/1.55.0) |
 | toml | 1.2.3+spec-1.1.0 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/toml/1.2.3+spec-1.1.0) |
 | toml_datetime | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/toml_datetime/1.1.3+spec-1.1.0) |
 | toml_parser | 1.1.7+spec-1.1.0 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/toml_parser/1.1.7+spec-1.1.0) |
@@ -239,10 +240,10 @@ MPL-2.0 部分保持原许可，包括 cssparser、cssparser-macros、dtoa-short
 | uuid-simd | 0.8.0 | MIT | [源码包](https://crates.io/crates/uuid-simd/0.8.0) |
 | version_check | 0.9.5 | MIT/Apache-2.0 | [源码包](https://crates.io/crates/version_check/0.9.5) |
 | vsimd | 0.8.0 | MIT | [源码包](https://crates.io/crates/vsimd/0.8.0) |
-| wasm-bindgen | 0.2.130 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/wasm-bindgen/0.2.130) |
-| wasm-bindgen-macro | 0.2.130 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/wasm-bindgen-macro/0.2.130) |
-| wasm-bindgen-macro-support | 0.2.130 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/wasm-bindgen-macro-support/0.2.130) |
-| wasm-bindgen-shared | 0.2.130 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/wasm-bindgen-shared/0.2.130) |
+| wasm-bindgen | 0.2.131 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/wasm-bindgen/0.2.131) |
+| wasm-bindgen-macro | 0.2.131 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/wasm-bindgen-macro/0.2.131) |
+| wasm-bindgen-macro-support | 0.2.131 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/wasm-bindgen-macro-support/0.2.131) |
+| wasm-bindgen-shared | 0.2.131 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/wasm-bindgen-shared/0.2.131) |
 | web_atoms | 0.3.0 | MIT OR Apache-2.0 | [源码包](https://crates.io/crates/web_atoms/0.3.0) |
 | weedle2 | 5.0.0 | MIT | [源码包](https://crates.io/crates/weedle2/5.0.0) |
 | winapi-util | 0.1.11 | Unlicense OR MIT | [源码包](https://crates.io/crates/winapi-util/0.1.11) |
