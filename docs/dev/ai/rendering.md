@@ -8,7 +8,7 @@
 
 单个 turn 输出按流式顺序的块列表，最终回答是最后一个 text；不在 answer/process/committed 容器之间迁移文本。已提交投影仅在 entries 改变时重算，流式 tick 只更新活动 turn；结构变化走完整投影。UI 的行值 Equatable，observer 仅在 head/running/confirmations 真正变化时发布；稳定 group 以首个 item ID 归属。
 
-回复正常完成后自动收起过程。运行中手动切换过的轮次在完成时保留所选状态，重新打开会话时已完成轮次统一收起。最终文本块身份保持稳定。复制、已停止/中断等操作栏仅在 turn 结束后出现。
+最终文本块身份保持稳定。复制、已停止/中断等操作栏仅在 turn 结束后出现。
 
 ## 本地交互回答
 
@@ -24,7 +24,8 @@
 - [学习卡片](../../../ios/Packages/MoonreadAI/Sources/MoonreadAI/UI/Interactive/AIWidgetFlashcard.swift)发送翻面、再练和掌握事件，左右滑动与文字按钮等效。题序、反馈、错题插入和撤销由模型编排，宿主不内置答题规则。
 - 状态、输入和展开项只在当前会话最近 24 个交互行的内存缓存中。点选和调整不会再发请求或修改书库。已提交的原回答和工具结果仍在原历史中，冷重开先显示摘要，点“打开交互”才重新校验并从初始状态开始。
 - [语法编译器](../../../crates/moonread-ai-ui/src/compiler.rs)只转译受限的 update 函数与 JSX 节点。每次事件先用原状态构建并复查控件约束，再原子接受新状态和视图。独立 QuickJS 上下文只接收 JSON，不注入读写、网络、跳转或宿主对象。源码上限 12 KiB，执行堆 4 MiB、栈 256 KiB，80 ms 协作中断，另限计步、嵌套、节点、行列和输出。该限制不能提供进程隔离或实时保证。
-- 用项目 Nix 执行 `cargo test --locked --manifest-path crates/moonread-ai-ui/Cargo.toml`。定向验证覆盖 `AIToolAuthorizationTests`、`AIReadingToolsTests`、`AIConversationProjectionConversationTests`。宿主用例直接验证默认构建能执行受限交互。
+
+受限运行时和默认宿主的检查见[AI 工具与运行回归](../../../.agents/skills/moonread-verification/references/system-ai-ui.md#ai-工具与运行回归)。
 
 ## 回复反馈
 
