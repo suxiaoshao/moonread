@@ -2670,7 +2670,7 @@
         "origin": "1.5",
         "sha256": "c27ec68ff9aac3ea5e8021e7dc50a8bf6beda4a28ce86e9cb3b3363280f96007",
         "frame": {
-          "file": "ipad13.png",
+          "file": "ipad-portrait.png",
           "sha256": "0f995b4f4f48ea4f50f4da416eb18979ca4b0987a653158730a3b272901c2cc6",
           "screen": [
             118,
@@ -2758,7 +2758,7 @@
         "origin": "1.5",
         "sha256": "7d515e402f6a56de0236a1bc6814d31b061bb76bf1579a2d4d4208bb04f4e988",
         "frame": {
-          "file": "ipad13.png",
+          "file": "ipad-portrait.png",
           "sha256": "0f995b4f4f48ea4f50f4da416eb18979ca4b0987a653158730a3b272901c2cc6",
           "screen": [
             118,

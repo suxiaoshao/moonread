@@ -9,6 +9,10 @@ kind = "support"
 
 Moonread reads TXT files you provide, detecting common encodings and chapters automatically; it does not offer an online bookstore. Use Import in Library to choose TXT files from Files, or add a folder you authorize. Tap the reading page to show controls, then use chapters, search, bookmarks, highlights, and notes to navigate. Renaming, moving, and deleting affect real files.
 
+Contents can recognize numbered chapters and separate a volume and chapter title on the same line. Tap a volume to show or hide its chapters. If it has none, tap its title to go to the start of the volume.
+
+In the Search tab, type a title and open a result without pressing Search on the keyboard. When you return, your results are still there and the keyboard stays closed.
+
 ## Why is there space at the end of a chapter?
 
 In Horizontal pages, each chapter in Contents starts on a fresh page. In a two-page spread, the new chapter can start on the right. To read straight through chapter breaks, choose Continuous scroll under Reading Settings → Screen.
@@ -31,17 +35,34 @@ Check in the system Files app that the source is accessible and the file is down
 
 On a new device, files in My Library sync through iCloud Drive. With reading-data sync on, positions, bookmarks, highlights, and notes sync through your private CloudKit database. Authorize external folders again on the new device. Fonts, typography, and the selected palette stay on each device.
 
+## Do I need to rebuild the index after updating a book?
+
+For folders you added, Moonread automatically rechecks an indexed file when it becomes readable again. Turning off automatic indexing for new books doesn’t change this. A file with the same name can contain different text. Reindexing won’t transfer your old position to the new text.
+
+For a manual check, open More → Build Index on the shelf. Select “Include iCloud files that need downloading or updating” to wait for current copies. If a download fails, check that the file is available and tap Retry Failed Files.
+
 ## Reading Positions, Highlights & Notes, and Statistics
 
 If a book’s file has changed, Continue Reading tells you that the contents changed. Open the current version from your library. If the file changes while you’re reading, tap Reopen when prompted. The edited file opens as new content from the beginning; your earlier position, highlights, and notes are not deleted.
 
-Removing a source file and deleting reading data are separate operations. You can pause or clear reading statistics in their settings; clearing affects statistics only. Read the stated scope before confirming deletion.
+## How can I clear book details without losing my place? {#book-information}
+
+Open Settings → Data Management and choose what to remove.
+
+- **Book Information** lets you edit details for books no longer in your library under “Not on Any Shelf.” Tap Select, choose books and tap the trash icon to review the action. Clearing details removes the author, description, tags, manual reading status and custom cover. It keeps files, reading positions, bookmarks, highlights, notes, edits to the table of contents and statistics.
+- **Reading data** lets you delete all data for a book, including those details and reading records. It keeps the file. To clear statistics alone, use the statistics settings.
+
+Files with the same text share book details. If reading data sync is on, changes sync to other devices on the same account. To delete the TXT file itself, use the shelf. Deleting the file leaves your reading records intact.
 
 ## Optional AI
 
 AI is unavailable in the mainland China App Store storefront. You can turn off AI Features in Settings to hide all AI entry points and stop ongoing requests. Existing connections, conversations, and data-sharing permissions are kept.
 
 Select your own service, connection, and model in AI settings. Supported connections can refresh the available model catalog returned by the service. If a refresh fails, retry. The app explains the destination and data scope before initial sharing; separate search or image services may require separate permission. For connection problems, check the network, provider access, and quota. You can withdraw permission for future sharing in connection settings.
+
+Tap the page, then the moon bubble to ask about a book. Depending on the question and model, you may get an interactive character map or flashcards. If the assistant links to a passage, tap it to check the text, then return to the conversation.
+
+Choose a supported service separately for Web Search. With your permission, the query goes to that service. The sources beside a reply distinguish pages cited in the search answer from other results. Tap a link to open it.
 
 ## Support Moonread
 
@@ -57,4 +78,4 @@ Touch and hold an AI reply and choose “Send Feedback About This Reply” to op
 
 ## Organizing book information
 
-Import or export book information files in Data management. Edit an exported copy or generate a new file from local TXT files using the public format—no prior export is required. Review each change before importing. This is separate from reading-data backups, which keep positions, bookmarks, highlights, notes, and statistics, can run on a schedule with Shortcuts, and let you preview which books will change before importing. See [Book information exchange](@/metadata-format.en.md) for the format, safety boundaries and agent skill.
+Import or export book information files in Data Management. Edit an exported copy or generate a new file from local TXT files using the public format—no prior export is required. Review each change before importing. This is separate from reading-data backups, which keep positions, bookmarks, highlights, notes, and statistics, can run on a schedule with Shortcuts, and let you preview which books will change before importing. See [Book information exchange](@/metadata-format.en.md) for the format, safety boundaries and agent skill.
