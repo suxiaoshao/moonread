@@ -20,7 +20,7 @@ nix develop --no-update-lock-file -c zola --root docs/site build
 
 ## 首页与截图
 
-1.15 的「纸上月读」首屏用一本打开的 TXT 说明阅读场景。「如何导入」链接到首页 `#import`，设备选择紧接首屏，官网原有的两种语言和下载店面规则保持独立。首页及功能、帮助、隐私和小说信息格式页共用 `templates/cover-style.html` 的纸色与书签，以及 `templates/landscape.html` 的远山。整页通过 `prefers-color-scheme` 跟随系统，实图切换相应明暗原件。正文排版体验区仍由读者自行选纸色。首页近景只裁设备下部，点图可读完整原图。
+1.15 的「纸上月读」首屏用一本打开的 TXT 说明阅读场景。「如何导入」链接到首页 `#import`，设备选择紧接首屏，官网原有的两种语言和下载店面规则保持独立。首页及功能、帮助、隐私和小说信息格式页共用 `templates/cover-style.html` 的纸色与书签，以及 `templates/landscape.html` 的远山。整页通过 `prefers-color-scheme` 跟随系统，实图切换相应明暗原件。正文预览初始跟随系统，读者选定纸色后保留本页选择。首页近景只裁设备下部，点图可读完整原图。
 
 商店和宣传图复用相同纸纹、图标、山景及带官方外框的原图。1.15 的本机版式与三语文案位于 `build/Release/1.15-submission/template/`，成图与摘要分列 `screenshots/`、`creative/`、`post/`，交稿时按各自清单核对原件。官网构建不依赖这些本机文件。
 
