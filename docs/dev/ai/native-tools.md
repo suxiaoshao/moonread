@@ -50,34 +50,13 @@ Swift 层提供独立于页面的 AIWebSearchInput、AIGenerateImageInput 与 AI
 
 ## Agent 工具
 
-采用 SDK TypedTool 的输入/输出、校验与现有工具循环。
+`discover` 加载 `media` 主题后，下一步只提供已配置且支持的用途。发现工具不会发起搜索或授予权限。工具参数、结果与预算见[业务提案与原生内容工具](tools.md#业务提案与原生内容工具)。连接、凭证和模型由用户的用途配置和任务覆盖决定，运行期间配置失效时返回工具错误。
 
-| 工具 | 模型输入 | 输出 |
-| --- | --- | --- |
-| web_search | query:string（非空），language?:BCP47 | answer、sources:{sourceRef,title,url}、可选 citedSourceRefs；遵循现有结果预算，截断时明确标记 |
-| generate_image | prompt:string（非空），referenceAttachmentRefs?:string[]（数量按目标服务协议校验） | attachments:{attachmentRef,mimeType,width,height}；返回实际执行来源 |
+主 Agent 取得搜索答案与来源后继续用当前对话模型回答。独立执行器只接收工具所需的输入，不默认转发整段聊天历史，也不能递归调用自身。供应商内部浏览不保证能取得任意网页全文。只有 `search_cover` 可从搜索来源页面提取一层显式声明的图片，封面仍须用户预览并应用。
 
-连接、模型、凭证和执行方式不由模型在参数中指定，由用户默认配置与任务覆盖解析。未配置对应用途时不注册工具；运行期间配置失效按现有工具错误返回，不能静默换供应商或计费方式。
+## 来源和历史
 
-主 Agent 调用搜索后取得答案与来源，继续使用当前对话模型回答；调用生图后取得图片附件。独立执行器只处理该工具所需输入，不默认转发整段聊天历史，也不开放递归调用自身的工具集。
+- 回复汇总本轮已提交的网页来源，按精确 URL 去重。引用页面与其他命中分组，显示域名和标题，点选才打开。旧记录缺少引用字段时不推断引用关系。过程详情另列实际搜索模型和仍存在的连接。
+- 图片作为附件预览，删除历史按资源所有权清理，不影响已应用的封面。关闭对话页不取消任务，显式停止须传到正在执行的请求和图片获取。失败后由用户决定是否继续，不自动改用其他连接或计费方式。
 
-不实现独立 read_web 或通用网页抓取器。search_cover 可在应用本地从搜索来源页面提取一层显式声明图片，获取授权、上限与筛选见[工具契约](tools.md)。供应商原生搜索内部浏览由供应商负责；需要追问来源时可继续搜索，不承诺返回任意网页完整正文。search_cover/propose_cover 已接入业务提案，图片搜索结果仍须经过候选预览和用户应用，不能直接写入封面。
-
-## 执行与现有 UI 的最小闭环
-
-- 搜索、生图纳入当前工具分组，显示真实加载、完成、失败与取消状态；不在最终回复下面重复一份工具日志。
-- 完成的回复旁汇总本轮已提交的网页来源，按精确 URL 去重。搜索回答明确引用的页面和检索结果分组，域名与标题可见，点选才打开。历史无引用字段时不推断引用关系。过程详情另列实际搜索模型和仍存在的连接。生成图片使用附件展示/预览，让用户能看到实际结果。封面任务的预览、应用和受能力约束的参考图修改复用这些图片资源。
-- 关闭对话页不取消；显式停止必须传到正在执行的网络请求和图片获取。只有任务所有者持有执行状态。
-- 失败沿用现有短错误与用户发送“继续”的方式，不增加自动重试、备用供应商、付费降级或恢复中心。
-- 工具结果和来源随正式消息保存；历史重新打开能读出附件，删除历史按现有资源所有权清理附件，不影响已应用的用户封面。
-
-## 调研依据
-
-2026-10-04 阅读本机 Pi 扩展源码，未读取其凭证，也未进行真实服务调用：
-
-- pi-web-access：gemini-search.ts 的 SearchRoutingConfig、xai-search.ts 的独立模型与原生 web_search 请求。借鉴独立用途配置，不照搬多级 fallback、Cookie、抓取及摘要模型设置。
-- pi-codex-image-gen：extensions/index.ts 的 model 为 routing model，请求 tools:image_generation；真实绘图模型由后端决定。
-- pi-xai-oauth：extensions/xai/tools/custom-tools.ts 的 xai_generate_image 单独选择图片模型并按认证解析 route。插件实现不等于本机账户权限已经验证。
-- [OpenAI 生图工具](https://developers.openai.com/api/docs/guides/tools-image-generation)、[xAI 生图工具](https://docs.x.ai/developers/tools/image-generation)。官方 API 资料与订阅 backend 分别核对。
-
-既有服务证据见 [接入调研](../../history/ai-integration-history.md)，产品长期规则见 [AI 产品设计](../design/ai/connections.md#连接与默认使用13)。
+[OpenAI 生图工具](https://developers.openai.com/api/docs/guides/tools-image-generation)和 [xAI 生图工具](https://docs.x.ai/developers/tools/image-generation)的官方 API 能力与订阅通道分别核对。早期取舍见[接入调研](../../history/ai-integration-history.md)。
