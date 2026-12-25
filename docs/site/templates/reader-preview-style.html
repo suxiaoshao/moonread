@@ -32,6 +32,12 @@
 .control-help {font-size:12px;color:var(--control-secondary);margin:13px 0 0}
 .reader-paper {isolation:isolate;position:relative;isolation:isolate;border:1px solid var(--line);border-radius:4px;overflow:hidden;min-height:680px}
 .texture-layer {position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.reader-paper {background-color:var(--day-paper);color:var(--day-ink)}
+.texture-layer {opacity:var(--day-opacity);mix-blend-mode:var(--day-blend)}
+@media (prefers-color-scheme:dark) {
+  .reader-paper {background-color:var(--night-paper);color:var(--night-ink)}
+  .texture-layer {opacity:var(--night-opacity);mix-blend-mode:var(--night-blend)}
+}
 .texture-layer img {position:absolute;display:block;max-width:none}
 .texture-toggle {margin:0 0 20px}.texture-toggle label {display:flex;gap:10px;align-items:center}.texture-toggle input {accent-color:var(--control-accent)}
 .reader-scroll {position:relative;z-index:1;height:680px;overflow:auto;overscroll-behavior:contain;padding:34px 40px 44px;scrollbar-width:thin}

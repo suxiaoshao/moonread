@@ -3,34 +3,27 @@
 {% block description %}{{ section.extra.lede }}{% endblock description %}
 {% block sky %}
 {% set zh = section.lang == "zh" %}
-<div class="wrap hero">
+<div class="hero">
 <div class="hero-copy">
-<div class="eyebrow">{% if zh %}为 iPhone 与 iPad 而作的 TXT 阅读器{% else %}A TXT reader for iPhone and iPad{% endif %}</div>
-<h1>{% if zh %}月读{% else %}Moonread{% endif %}</h1>
-<p class="tagline">{% if zh %}安静地读，<br>你自己的小说。{% else %}A quiet place<br>for your own books.{% endif %}</p>
-<p class="lede">{% if zh %}把 TXT 放进书架，调成喜欢的模样。<br>从上次停下的地方，接着读。{% else %}Bring your TXT files. Make the page your own.<br>Pick up where you left off.{% endif %}</p>
+<div class="eyebrow">iPhone　/　iPad　 ·　 {% if zh %}本地阅读{% else %}Local reading{% endif %}</div>
+<h1>{% if zh %}读自己的<br><em>TXT</em> 小说{% else %}Read your own<br><em>TXT</em> books{% endif %}</h1>
+<p class="lede">{% if zh %}选一本小说，或把整个文件夹加到书架。<br>字号、行距和纸色，按习惯调。{% else %}Open a book or add a whole folder.<br>Choose your type size, spacing and paper.{% endif %}</p>
 <div class="download">
 <a class="badge-link" data-app-store href="{% if zh %}https://apps.apple.com/cn/app/id6823849812{% else %}https://apps.apple.com/app/id6823849812{% endif %}">
 <img src="{{ get_url(path='images/app-store-' ~ section.lang ~ '.svg') }}" alt="{% if zh %}在 App Store 下载{% else %}Download on the App Store{% endif %}">
 </a>
-<span class="download-note">{% if zh %}免费 · 无广告 · 开源<br>iOS / iPadOS 18 及以上{% else %}Free · No ads · Open source<br>iOS / iPadOS 18 or later{% endif %}</span>
+<a class="how" href="#import">{% if zh %}如何导入{% else %}How to import{% endif %} <span aria-hidden="true">↗</span></a>
 </div>
+<p class="download-note">{% if zh %}免费　·　无广告　·　开源{% else %}Free　·　No ads　·　Open source{% endif %}</p>
 </div>
 <div class="hero-gallery">
-<svg class="hero-moon" viewBox="240 180 560 225" aria-hidden="true">
-  <path fill="var(--moon)" d="M459.27 333.89 A110 110 0 1 1 348.54 186.25 A92.40 92.40 0 1 0 459.27 333.89 Z"/>
-  <g fill="var(--starlight)">
-    <path d="M672 206 C677.4 230.6 677.4 230.6 702 236 C677.4 241.4 677.4 241.4 672 266 C666.6 241.4 666.6 241.4 642 236 C666.6 230.6 666.6 230.6 672 206 Z"/>
-    <path d="M772 333 C775.42 348.58 775.42 348.58 791 352 C775.42 355.42 775.42 355.42 772 371 C768.58 355.42 768.58 355.42 753 352 C768.58 348.58 768.58 348.58 772 333 Z"/>
-  </g>
-</svg>
-{% include "device-choice.html" %}
 {{ <screenshot scene="R01" lang={section.lang} label={section.extra.reading_alt} eager={true} /> }}
 </div></div>
 {% endblock sky %}
 {% block content %}
 {% set zh = section.lang == "zh" %}
 {% set more = get_url(path='@/features/_index.md', lang=section.lang) %}
+{% include "device-choice.html" %}
 <section class="section story" id="features" data-gallery>
 <div class="story-copy"><h2 class="section-title">{% if zh %}一页，调成喜欢的样子。{% else %}Make the page feel right.{% endif %}</h2>
 <p>{% if zh %}选一套喜欢的配色和纸纹，换上自己的字体，调好字号、行距和段距。想让正文更清爽，还可以隐藏顶部的阅读信息。{% else %}Pick a palette and a paper texture, bring your own font, and adjust text size and spacing. Hide the reading info at the top for a quieter page.{% endif %}</p>
@@ -40,8 +33,11 @@
 </section>
 {% if config.extra.reading_preview | default(value=false) %}{% include "reader-preview.html" %}{% endif %}
 <section class="section story reverse" id="import">
-<div class="story-copy"><h2 class="section-title">{% if zh %}你的 TXT，放进来就能读。{% else %}Bring your own TXT files.{% endif %}</h2>
-<p>{% if zh %}从「文件」导入，或在别的 App 里点分享选月读。书本来就按文件夹收好了，也可以把整个文件夹添加为书架。{% else %}Import from Files, or share a book to Moonread from another app. Already keep your books in folders? Add a whole folder as a shelf.{% endif %}</p></div>
+<div class="story-copy"><h2 class="section-title">{% if zh %}从「文件」开始。{% else %}Start in Files.{% endif %}</h2>
+<h3>{% if zh %}导入一本 TXT{% else %}Import a TXT file{% endif %}</h3>
+<p>{% if zh %}在书架右上角点「…」，选择「导入小说」，再从「文件」里选中 TXT。也可以在别的 App 里点分享，选月读。{% else %}Tap the ellipsis in the top corner of a shelf, choose Import Books and pick a TXT file in Files. You can also share a file to Moonread from another app.{% endif %}</p>
+<h3>{% if zh %}已有整夹小说{% else %}Add a whole folder{% endif %}</h3>
+<p>{% if zh %}把文件夹添加为书架，原来的目录和文件留在原处，无需再复制一份。{% else %}Add the folder as a shelf to keep your books and subfolders in place, without copying them.{% endif %}</p></div>
 {{ <screenshot scene="R29" lang={section.lang} label={section.extra.import_alt} phone_only={true} /> }}
 </section>
 <section class="section story" id="continue" data-gallery>
@@ -87,6 +83,7 @@
 <span aria-hidden="true">☾</span>
 <h2>{% if zh %}今晚，从一本自己的书开始。{% else %}Tonight, start with a book of your own.{% endif %}</h2>
 <a data-app-store href="{% if zh %}https://apps.apple.com/cn/app/id6823849812{% else %}https://apps.apple.com/app/id6823849812{% endif %}">{% if zh %}在 App Store 查看月读 →{% else %}Find Moonread on the App Store →{% endif %}</a>
+<p>iOS / iPadOS 18 {% if zh %}及以上{% else %}or later{% endif %}</p>
 </section>
 {% include "screenshot-script.html" %}
 {% include "app-store-link-script.html" %}

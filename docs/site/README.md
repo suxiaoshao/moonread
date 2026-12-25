@@ -20,6 +20,10 @@ nix develop --no-update-lock-file -c zola --root docs/site build
 
 ## 首页与截图
 
+1.15 的「纸上月读」首屏用一本打开的 TXT 说明阅读场景。「如何导入」链接到首页 `#import`，设备选择紧接首屏，官网原有的两种语言和下载店面规则保持独立。首页及功能、帮助、隐私和小说信息格式页共用 `templates/cover-style.html` 的纸色与书签，以及 `templates/landscape.html` 的远山。整页通过 `prefers-color-scheme` 跟随系统，实图切换相应明暗原件。正文预览初始跟随系统，读者选定纸色后保留本页选择。首页近景只裁设备下部，点图可读完整原图。
+
+商店和宣传图复用相同纸纹、图标、山景及带官方外框的原图。1.15 的本机版式与三语文案位于 `build/Release/1.15-submission/template/`，成图与摘要分列 `screenshots/`、`creative/`、`post/`，交稿时按各自清单核对原件。官网构建不依赖这些本机文件。
+
 首页只讲阅读本身：版面与阅读预览、导入、跨设备续读，其余功能用卡片链到「功能」页（`content/features/`：听书、标注与批注、书库、统计与备份）。常见问题并入帮助与支持页；顶部导航为功能、帮助、隐私，小说信息格式放在页尾和功能页。
 截图通过 `data/screenshots.json` 选择手机、Duo 内/外屏、iPad、语言与系统明暗；文件在 `static/images/screenshots/`。
 来源统一查 `build/Release/1.4-screenshots/sources.json` 中 `consumers` 含 `website` 的用途 ID；目录名不代表截图版本，以各项 `origin` 为准。只替换受已合并改动影响的画面，未变画面复用既有真实截图。1.5 已替换的槽位在 `data/screenshots.json` 记录源 ID、版本、SHA 与官方设备外框信息；完整原图嵌入对应 Apple 官方外框，尺寸不同只按比例缩放；原图不改动、不删除。官网和商店共用原图，不从宣传成图反裁，不借其他设备或语言、不反色冒充暗色。
