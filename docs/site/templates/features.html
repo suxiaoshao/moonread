@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ section.title }} · {% if section.lang == "zh" %}月读{% else %}Moonread{% endif %}{% endblock title %}
 {% block description %}{{ section.extra.description }}{% endblock description %}
+{% block number %}02{% endblock %}
 {% block sky %}
 {% set zh = section.lang == "zh" %}
 <div class="wrap doc-head features-head">
