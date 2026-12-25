@@ -26,10 +26,10 @@
         ]
       },
       "locked": {
-        "lastModified": 1797928851,
-        "narHash": "sha256-pXkQXqGyuZ4H110nYi+pavdaaCNVsfbCxShLK3Ay378=",
+        "lastModified": 1798141607,
+        "narHash": "sha256-+iYIytyKcriYO5+NlCPa9pNllYLcE+hQg0rSODPBGrI=",
         "ref": "refs/heads/master",
-        "rev": "89ad41d86bb5421d52198948dcbaf30279c071cc",
+        "rev": "d4c16057e15ae2f8bb7111d065bdbb6cd50dfae3",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/oxalica/rust-overlay"

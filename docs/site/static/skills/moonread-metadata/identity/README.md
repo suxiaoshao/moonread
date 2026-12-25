@@ -2,7 +2,7 @@
 
 Two routes are equally supported: edit an existing manifest, or generate metadata directly from local TXT. A Moonread export is not required. This directory is a downloadable documentation example, not a replacement App implementation or an installed agent tool.
 
-Download **Cargo.toml and identity.rs** to the same directory. Use Rust edition 2024; the verified local toolchain was Rust 1.100.1. Run `cargo run --release -- /path/to/book.txt auto`. stdout is a 64-character lowercase SHA; stderr reports the selected encoding. For a manually chosen Moonread encoding, replace `auto` with the same label. First build fetches dependencies; the program itself only reads a local file. It holds the whole file in memory.
+Download **Cargo.toml and identity.rs** to the same directory. Use Rust edition 2024; the verified local toolchain was Rust 1.101.0. Run `cargo run --release -- /path/to/book.txt auto`. stdout is a 64-character lowercase SHA; stderr reports the selected encoding. For a manually chosen Moonread encoding, replace `auto` with the same label. First build fetches dependencies; the program itself only reads a local file. It holds the whole file in memory.
 
 ## Create an import file without exporting
 
@@ -39,7 +39,7 @@ Reader admission also matters: reject raw prefixes PNG (`89 50 4e 47 0d 0a 1a 0a
 
 ### Runnable reference implementation
 
-**Prerequisites and working directory:** external users need an installed Rust/Cargo toolchain supporting edition 2024 and the pinned dependencies (verified with Rust 1.100.1), plus the platform's native linker/build tools. No Moonread checkout, Xcode project, Nix or `nix develop` is required. Download `Cargo.toml` and `identity.rs` into a new empty directory, open a terminal **in that directory**, and run the command below with an absolute TXT path. Cargo compiles the downloaded reference, not the App; the first build needs access to the dependency registry. If Rust/Cargo is unavailable, arrange a toolchain rather than silently substituting a Python detector.
+**Prerequisites and working directory:** external users need an installed Rust/Cargo toolchain supporting edition 2024 and the pinned dependencies (verified with Rust 1.101.0), plus the platform's native linker/build tools. No Moonread checkout, Xcode project, Nix or `nix develop` is required. Download `Cargo.toml` and `identity.rs` into a new empty directory, open a terminal **in that directory**, and run the command below with an absolute TXT path. Cargo compiles the downloaded reference, not the App; the first build needs access to the dependency registry. If Rust/Cargo is unavailable, arrange a toolchain rather than silently substituting a Python detector.
 
 For Moonread contributors only: `nix develop` uses the repository's `flake.nix`; run it at the repository root, then use `cargo run --manifest-path /absolute/path/to/reference/Cargo.toml -- /absolute/path/to/book.txt auto`. The reference directory need not be inside the repository. Running plain `nix develop` in the downloaded two-file directory will not work because it has no flake.
 

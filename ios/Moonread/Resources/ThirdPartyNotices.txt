@@ -200,12 +200,12 @@ Rust camino-1.2.6/LICENSE-MIT
 Source: https://crates.io/crates/camino/1.2.6
 Text: 23f18e03dc49df91
 
-Rust cargo-platform-0.3.3/LICENSE-APACHE
-Source: https://crates.io/crates/cargo-platform/0.3.3
+Rust cargo-platform-0.3.5/LICENSE-APACHE
+Source: https://crates.io/crates/cargo-platform/0.3.5
 Text: 8ada45cd9f843acf
 
-Rust cargo-platform-0.3.3/LICENSE-MIT
-Source: https://crates.io/crates/cargo-platform/0.3.3
+Rust cargo-platform-0.3.5/LICENSE-MIT
+Source: https://crates.io/crates/cargo-platform/0.3.5
 Text: 23f18e03dc49df91
 
 Rust cargo_metadata-0.23.1/LICENSE-MIT
@@ -600,12 +600,12 @@ Rust itoa-1.0.19/LICENSE-MIT
 Source: https://crates.io/crates/itoa/1.0.19
 Text: 23f18e03dc49df91
 
-Rust js-sys-0.3.107/LICENSE-APACHE
-Source: https://crates.io/crates/js-sys/0.3.107
+Rust js-sys-0.3.108/LICENSE-APACHE
+Source: https://crates.io/crates/js-sys/0.3.108
 Text: a60eea8175145316
 
-Rust js-sys-0.3.107/LICENSE-MIT
-Source: https://crates.io/crates/js-sys/0.3.107
+Rust js-sys-0.3.108/LICENSE-MIT
+Source: https://crates.io/crates/js-sys/0.3.108
 Text: 378f5840b258e277
 
 Rust jsonschema-0.67.0/LICENSE
@@ -1044,16 +1044,16 @@ Rust simdutf8-0.1.5/LICENSE-MIT
 Source: https://crates.io/crates/simdutf8/0.1.5
 Text: 1847e0e0698142ed
 
-Rust siphasher-1.0.5/COPYING
-Source: https://crates.io/crates/siphasher/1.0.5
+Rust siphasher-1.0.6/COPYING
+Source: https://crates.io/crates/siphasher/1.0.6
 Text: c962ee4d1d05ddc1
 
-Rust siphasher-1.0.5/LICENSE-APACHE
-Source: https://crates.io/crates/siphasher/1.0.5
-Text: 50e6751797c50ded
+Rust siphasher-1.0.6/LICENSE-APACHE
+Source: https://crates.io/crates/siphasher/1.0.6
+Text: cfc7749b96f63bd3
 
-Rust siphasher-1.0.5/LICENSE-MIT
-Source: https://crates.io/crates/siphasher/1.0.5
+Rust siphasher-1.0.6/LICENSE-MIT
+Source: https://crates.io/crates/siphasher/1.0.6
 Text: f9c4c77baa382800
 
 Rust slab-0.4.12/LICENSE
@@ -1172,25 +1172,29 @@ Rust textwrap-0.16.4/LICENSE
 Source: https://crates.io/crates/textwrap/0.16.4
 Text: ce93600c49fbb3e1
 
-Rust thiserror-2.0.21/LICENSE-APACHE
-Source: https://crates.io/crates/thiserror/2.0.21
+Rust thiserror-2.0.24/LICENSE-APACHE
+Source: https://crates.io/crates/thiserror/2.0.24
 Text: 62c7a1e35f564068
 
-Rust thiserror-2.0.21/LICENSE-MIT
-Source: https://crates.io/crates/thiserror/2.0.21
+Rust thiserror-2.0.24/LICENSE-MIT
+Source: https://crates.io/crates/thiserror/2.0.24
 Text: 23f18e03dc49df91
 
-Rust thiserror-impl-2.0.21/LICENSE-APACHE
-Source: https://crates.io/crates/thiserror-impl/2.0.21
+Rust thiserror-impl-2.0.24/LICENSE-APACHE
+Source: https://crates.io/crates/thiserror-impl/2.0.24
 Text: 62c7a1e35f564068
 
-Rust thiserror-impl-2.0.21/LICENSE-MIT
-Source: https://crates.io/crates/thiserror-impl/2.0.21
+Rust thiserror-impl-2.0.24/LICENSE-MIT
+Source: https://crates.io/crates/thiserror-impl/2.0.24
 Text: 23f18e03dc49df91
 
 Rust tinystr-0.8.5/LICENSE
 Source: https://crates.io/crates/tinystr/0.8.5
 Text: f367c1b8e1aa2624
+
+Rust tokio-1.55.0/LICENSE
+Source: https://crates.io/crates/tokio/1.55.0
+Text: 253cd04c6714889d
 
 Rust toml-1.2.3+spec-1.1.0/LICENSE-APACHE
 Source: https://crates.io/crates/toml/1.2.3+spec-1.1.0
@@ -1412,36 +1416,36 @@ Rust vsimd-0.8.0 / workspace LICENSE
 Source: https://github.com/Nugine/simd/tree/d74c030d9dc4f3cae02146d1f497ff62726ef09a
 Text: 71674605ec4c087f
 
-Rust wasm-bindgen-0.2.130/LICENSE-APACHE
-Source: https://crates.io/crates/wasm-bindgen/0.2.130
+Rust wasm-bindgen-0.2.131/LICENSE-APACHE
+Source: https://crates.io/crates/wasm-bindgen/0.2.131
 Text: a60eea8175145316
 
-Rust wasm-bindgen-0.2.130/LICENSE-MIT
-Source: https://crates.io/crates/wasm-bindgen/0.2.130
+Rust wasm-bindgen-0.2.131/LICENSE-MIT
+Source: https://crates.io/crates/wasm-bindgen/0.2.131
 Text: 378f5840b258e277
 
-Rust wasm-bindgen-macro-0.2.130/LICENSE-APACHE
-Source: https://crates.io/crates/wasm-bindgen-macro/0.2.130
+Rust wasm-bindgen-macro-0.2.131/LICENSE-APACHE
+Source: https://crates.io/crates/wasm-bindgen-macro/0.2.131
 Text: a60eea8175145316
 
-Rust wasm-bindgen-macro-0.2.130/LICENSE-MIT
-Source: https://crates.io/crates/wasm-bindgen-macro/0.2.130
+Rust wasm-bindgen-macro-0.2.131/LICENSE-MIT
+Source: https://crates.io/crates/wasm-bindgen-macro/0.2.131
 Text: 378f5840b258e277
 
-Rust wasm-bindgen-macro-support-0.2.130/LICENSE-APACHE
-Source: https://crates.io/crates/wasm-bindgen-macro-support/0.2.130
+Rust wasm-bindgen-macro-support-0.2.131/LICENSE-APACHE
+Source: https://crates.io/crates/wasm-bindgen-macro-support/0.2.131
 Text: a60eea8175145316
 
-Rust wasm-bindgen-macro-support-0.2.130/LICENSE-MIT
-Source: https://crates.io/crates/wasm-bindgen-macro-support/0.2.130
+Rust wasm-bindgen-macro-support-0.2.131/LICENSE-MIT
+Source: https://crates.io/crates/wasm-bindgen-macro-support/0.2.131
 Text: 378f5840b258e277
 
-Rust wasm-bindgen-shared-0.2.130/LICENSE-APACHE
-Source: https://crates.io/crates/wasm-bindgen-shared/0.2.130
+Rust wasm-bindgen-shared-0.2.131/LICENSE-APACHE
+Source: https://crates.io/crates/wasm-bindgen-shared/0.2.131
 Text: a60eea8175145316
 
-Rust wasm-bindgen-shared-0.2.130/LICENSE-MIT
-Source: https://crates.io/crates/wasm-bindgen-shared/0.2.130
+Rust wasm-bindgen-shared-0.2.131/LICENSE-MIT
+Source: https://crates.io/crates/wasm-bindgen-shared/0.2.131
 Text: 378f5840b258e277
 
 Rust web_atoms-0.3.0/LICENSE-APACHE
@@ -1588,7 +1592,7 @@ Rust zmij-1.0.23/LICENSE-MIT
 Source: https://crates.io/crates/zmij/1.0.23
 Text: 23f18e03dc49df91
 
-models.dev public model catalog, 2026-12-23
+models.dev public model catalog, 2026-12-25
 Source: https://github.com/anomalyco/models.dev/blob/dev/LICENSE
 Text: dc2dc41c9fea2fd3
 
@@ -13223,6 +13227,29 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 The MIT License (MIT)
 
 Copyright (c) 2014 Max Brunsfeld
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+===== 253cd04c6714889d =====
+MIT License
+
+Copyright (c) Tokio Contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
