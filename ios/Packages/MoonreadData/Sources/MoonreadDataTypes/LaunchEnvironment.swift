@@ -50,6 +50,7 @@ public struct LaunchEnvironment: Sendable {
         case slowScan
         case smoke
         case chapterVolumes
+        case inlineChapters
         case smokeRestored
         case statisticsFixture
         case storeScreenshots
@@ -167,6 +168,7 @@ public struct LaunchEnvironment: Sendable {
                     ("--ui-test-slow-scan", .slowScan),
                     ("--ui-test-smoke", .smoke),
                     ("--ui-test-chapter-volumes", .chapterVolumes),
+                    ("--ui-test-inline-chapters", .inlineChapters),
                     ("--ui-test-smoke-restored", .smokeRestored),
                     ("--ui-test-statistics-fixture", .statisticsFixture),
                     ("--ui-test-store-screenshots", .storeScreenshots),

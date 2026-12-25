@@ -155,7 +155,9 @@ import XCTest
         ready(app.buttons[effect].firstMatch).tap()
     }
 
-    private func launchPageTurnReader(effect: String, mode: String = "Pages", restored: Bool = false, hideInfo: Bool = false) {
+    private func launchPageTurnReader(
+        effect: String, mode: String = "Pages", restored: Bool = false, hideInfo: Bool = false, extra: [String] = []
+    ) {
         app.launchEnvironment["MOONREAD_READER_EVENTS"] = "1"
         let settings = [
             hideInfo ? #"{"show_reading_info":false,"# : "{",
@@ -163,7 +165,7 @@ import XCTest
             #""paragraph_spacing":7,"indent":"Smart","horizontal_margin":16,"maximum_line_width":680,"keep_awake":false,"#,
             #""brightness":null,"orientation":"System"}"#,
         ].joined()
-        launch(["--ui-test-reader-settings", settings] + (restored ? ["--ui-test-smoke-restored"] : []))
+        launch(["--ui-test-reader-settings", settings] + (restored ? ["--ui-test-smoke-restored"] : []) + extra)
         shelf()
         ready(file(sample)).tap()
     }
@@ -859,6 +861,136 @@ import XCTest
         XCTAssertTrue(Set(spread().map(\.label)).isDisjoint(with: before))
         leftEdge.tap()
         waitUntil { spread().map(\.label) == before }
+    }
+
+    func testChildlessVolumePreviewsFromDirectoryAndSearch() {
+        launchPageTurnReader(effect: "None", extra: ["--ui-test-inline-chapters"])
+        ready(app.buttons["coverBookDetails"])
+        let next = app.coordinate(withNormalizedOffset: .init(dx: 0.86, dy: 0.39))
+        next.tap()
+        let page = ready(app.textViews["pageText"].firstMatch)
+        waitUntil { page.label.contains("黎明") }
+        next.tap()
+        waitUntil { page.label.contains("泊岸") }
+        let original = anchor()
+        XCTAssertGreaterThan(original, 0)
+        XCTAssertNotEqual(original, UInt64.max)
+
+        func openDirectory() {
+            if !app.buttons["showChapters"].exists {
+                app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.41)).tap()
+            }
+            ready(app.buttons["showChapters"]).tap()
+        }
+        let leaf = app.buttons.matching(NSPredicate(format: "label == %@", "卷三 Harbor")).firstMatch
+        openDirectory()
+        let parent = ready(app.buttons.matching(NSPredicate(format: "label == %@", "卷二")).firstMatch)
+        parent.tap()
+        waitUntil { parent.value as? String == "已收起" }
+        XCTAssertFalse(app.buttons["第一章 归途"].exists)
+        XCTAssertTrue(ready(leaf).identifier.hasPrefix("volume-"))
+        XCTAssertTrue((leaf.value as? String ?? "").isEmpty)
+        snapshot("leaf-folded")
+        parent.tap()
+        waitUntil { parent.value as? String == "已展开" && self.app.buttons["第一章 归途"].exists }
+        snapshot("leaf-outline")
+        leaf.coordinate(withNormalizedOffset: .init(dx: 0.9, dy: 0.5)).tap()
+        ready(app.buttons["returnFromBrowse"])
+        waitUntil { page.label.hasPrefix("卷三 Harbor") }
+        let destination = anchor()
+        XCTAssertGreaterThan(destination, original)
+        XCTAssertNotEqual(destination, UInt64.max)
+        let back = app.buttons["returnFromBrowse"]
+        waitUntil { back.isHittable && !self.app.buttons["showChapters"].exists }
+        snapshot("leaf-preview")
+        back.tap()
+        waitUntil { self.anchor() == original && page.label.contains("泊岸") }
+
+        openDirectory()
+        openChapterSearch().typeText("Harbor")
+        waitUntil { leaf.exists && leaf.identifier.hasPrefix("chapter-") }
+        snapshot("leaf-search")
+        leaf.tap()
+        ready(app.buttons["continueFromHere"])
+        waitUntil { self.anchor() == destination && page.label.hasPrefix("卷三 Harbor") }
+        app.buttons["returnFromBrowse"].tap()
+        waitUntil { self.anchor() == original && page.label.contains("泊岸") }
+        snapshot("leaf-return")
+    }
+
+    func testChildlessVolumeCanStillBeEditedInOutline() {
+        launchPageTurnReader(effect: "None", extra: ["--ui-test-inline-chapters"])
+        ready(app.buttons["coverBookDetails"])
+        app.coordinate(withNormalizedOffset: .init(dx: 0.86, dy: 0.39)).tap()
+        let page = ready(app.textViews["pageText"].firstMatch)
+        waitUntil { page.label.contains("黎明") }
+        app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.41)).tap()
+        ready(app.buttons["showChapters"]).tap()
+        let leaf = app.buttons.matching(NSPredicate(format: "label == %@", "卷三 Harbor")).firstMatch
+        waitUntil { leaf.exists && leaf.identifier.hasPrefix("volume-") }
+        ready(app.buttons["chapterActions"]).tap()
+        ready(app.buttons["整理目录"]).tap()
+        waitUntil { leaf.exists && leaf.identifier.hasPrefix("chapter-") }
+        leaf.tap()
+        XCTAssertEqual(ready(element("chapterEditTitle")).value as? String, "卷三 Harbor")
+        XCTAssertTrue(ready(app.buttons["卷"]).isSelected)
+        snapshot("leaf-edit")
+    }
+
+    func testInlineChapterDirectoryAndCrossVolumeReturn() {
+        launchPageTurnReader(effect: "None", extra: ["--ui-test-inline-chapters"])
+        ready(app.buttons["coverBookDetails"])
+        let forward = app.coordinate(withNormalizedOffset: .init(dx: 0.86, dy: 0.39))
+        let back = app.coordinate(withNormalizedOffset: .init(dx: 0.12, dy: 0.39))
+        forward.tap()
+        let page = ready(app.textViews["pageText"].firstMatch)
+        waitUntil { page.label.contains("黎明") }
+        snapshot("S583-start")
+        app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.41)).tap()
+        ready(app.buttons["showChapters"]).tap()
+        let target = ready(app.buttons["第一章 归途"])
+        let secondVolume = ready(app.buttons.matching(NSPredicate(format: "label == %@", "卷二")).firstMatch)
+        XCTAssertTrue(app.buttons["第二章 灯塔"].exists)
+        snapshot("S583-outline")
+        secondVolume.tap()
+        waitUntil { !target.exists && self.app.buttons["第二章 泊岸"].exists }
+        secondVolume.tap()
+        ready(target).tap()
+        ready(app.buttons["continueFromHere"]).tap()
+        waitUntil { page.label.hasPrefix("卷二 第一章 归途") }
+        let landing = page.label
+        let offset = anchor()
+        XCTAssertNotEqual(offset, UInt64.max)
+        XCTAssertGreaterThan(offset, 0)
+        let chapter = ready(app.staticTexts["readingChapter"])
+        waitUntil { chapter.label == "第一章 归途" }
+        snapshot("S583-landing")
+        back.tap()
+        waitUntil { page.label.contains("第二章 泊岸") && !page.label.contains("卷二") }
+        snapshot("S583-previous")
+        forward.tap()
+        // A directory jump uses the chapter token. Turning back and forward
+        // returns to the beginning of its one shared physical heading line.
+        waitUntil { page.label == landing && self.anchor() == offset - UInt64("卷二 ".utf8.count) }
+        waitUntil { chapter.label == "第一章 归途" }
+        snapshot("S583-forward")
+        app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.41)).tap()
+        ready(app.buttons["readingSettings"]).tap()
+        ready(app.segmentedControls["quickReadingMode"].buttons["modeScroll"]).tap()
+        let text = ready(app.textViews["scrollText"].firstMatch)
+        app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.22)).tap()
+        XCTAssertTrue(app.buttons["readingSettings"].waitForNonExistence(timeout: 5))
+        text.swipeUp()
+        waitUntil { self.anchor() > offset && self.anchor() != UInt64.max }
+        snapshot("S583-scroll")
+        app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.41)).tap()
+        ready(app.buttons["readingSettings"])
+        let saved = anchor()
+        app.navigationBars.buttons.firstMatch.tap()
+        ready(file(sample)).tap()
+        ready(text)
+        waitUntil { self.anchor() == saved }
+        snapshot("S583-end")
     }
 
     func testNewChapterStartsALeafAndTurningBackRestoresTheSameGroup() throws {

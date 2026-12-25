@@ -1,3 +1,8 @@
+mod context;
+mod syntax;
+#[cfg(test)]
+mod tests;
+
 use super::text_count::is_counted_scalar;
 
 /// A heading detected in the normalized text. `start_utf8` is its byte offset.
@@ -13,6 +18,7 @@ pub(crate) const MAX_CHAPTER_LINE_BYTES: usize = 4096;
 #[derive(Default)]
 pub(crate) struct ChapterScanner {
     pub(crate) chapters: Vec<IndexedChapter>,
+    resolver: context::Resolver,
     line: String,
     line_start_utf8: u64,
     line_start_char_count: u64,
@@ -51,29 +57,32 @@ impl ChapterScanner {
         }
     }
 
-    pub(crate) fn finish_line(&mut self) {
-        if !self.line_too_long
-            && let Some(title) = chapter_heading(&self.line)
-        {
-            self.chapters.push(IndexedChapter {
-                level: heading_level(&title),
-                title,
-                start_utf8: self.line_start_utf8,
-                start_char_count: self.line_start_char_count,
-                body_char_count: self.char_count,
-            });
+    fn finish_line(&mut self) {
+        if self.char_count > self.line_start_char_count {
+            self.resolver.line(
+                self.line.trim_end(),
+                self.line_start_utf8,
+                self.line_start_char_count,
+                self.char_count,
+                &mut self.chapters,
+            );
         }
         self.line.clear();
         self.line_too_long = false;
     }
 
-    pub(crate) fn finish(mut self) -> Vec<IndexedChapter> {
+    pub(crate) fn finish_input(&mut self) {
         self.finish_line();
+        self.resolver.flush(&mut self.chapters);
+    }
+
+    pub(crate) fn finish(mut self) -> Vec<IndexedChapter> {
+        self.finish_input();
         self.chapters
     }
 }
 
-fn chapter_heading(line: &str) -> Option<String> {
+fn chapter_heading(line: &str) -> Option<&str> {
     let title = line.trim();
     if title.chars().count() > 80 {
         return None;
@@ -82,7 +91,7 @@ fn chapter_heading(line: &str) -> Option<String> {
         || is_english_chapter_heading(title)
         || is_special_heading(title)
     {
-        Some(title.to_owned())
+        Some(title)
     } else {
         None
     }
@@ -297,7 +306,7 @@ mod chapter_tests {
             ("番外二：归途", 1),
         ] {
             assert_eq!(
-                chapter_heading(title).as_deref(),
+                chapter_heading(title),
                 Some(title),
                 "heading syntax: {title}"
             );
@@ -320,7 +329,7 @@ mod chapter_tests {
         for (prefix, count) in [("第一章", 30), ("第一章：", 76)] {
             let title = format!("{prefix}{}", "月".repeat(count));
             assert_eq!(
-                chapter_heading(&title).as_deref(),
+                chapter_heading(&title),
                 Some(title.as_str()),
                 "at boundary: {prefix}"
             );
@@ -347,10 +356,7 @@ mod chapter_tests {
                 "body sentence must not become a chapter: {prose}"
             );
         }
-        assert_eq!(
-            chapter_heading("第三部 分别").as_deref(),
-            Some("第三部 分别")
-        );
+        assert_eq!(chapter_heading("第三部 分别"), Some("第三部 分别"));
     }
 
     #[test]
