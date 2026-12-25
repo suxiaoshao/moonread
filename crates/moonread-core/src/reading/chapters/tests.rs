@@ -223,6 +223,63 @@ fn repeated_headings_merge_only_without_body() {
 }
 
 #[test]
+fn repeated_headings_exclude_all_copies_from_body_across_publications() {
+    let title = "第一章 同名";
+    let prefix = format!("{title}\n　\n{title}\n{title}\n");
+    let text = format!("{prefix}正文。\n第二章\n第二章");
+    let mut scanner = ChapterScanner::default();
+    let mut published = Vec::new();
+    let mut offset = 0;
+    for line in text.split_inclusive('\n') {
+        scanner.push_chunk(offset, line);
+        offset += line.len() as u64;
+        published.append(&mut scanner.chapters);
+        if line == "正文。\n" {
+            assert_eq!(published.len(), 1);
+        }
+    }
+    published.extend(scanner.finish());
+    assert_eq!(published.len(), 2);
+    assert_eq!(published[0].start_utf8, 0);
+    assert_eq!(published[0].body_char_count, count_text_scalars(&prefix));
+    assert_eq!(
+        published[1].start_char_count - published[0].body_char_count,
+        3
+    );
+    assert_eq!(published[1].body_char_count, count_text_scalars(&text));
+    assert_eq!(published, scan(&text));
+
+    let volumes = scan("第一卷 海\n第一卷 海\n正文。\n第二卷 山");
+    assert_eq!(volumes.len(), 2);
+    assert_eq!(volumes[1].start_char_count - volumes[0].body_char_count, 3);
+}
+
+#[test]
+fn prefix_replay_finishes_a_heading_awaiting_possible_duplicates() {
+    let prefix = "第一章 天亮\n\n";
+    for suffix in ["正文。\n第二章", "第一章 天亮\n正文。\n第二章"] {
+        let text = format!("{prefix}{suffix}");
+        let mut scanner = ChapterScanner::default();
+        scanner.push_chunk(0, prefix);
+        assert!(scanner.chapters.is_empty());
+        let old = TextChunk {
+            index: 0,
+            start_utf8: 0,
+            end_utf8: prefix.len() as u64,
+            text: prefix.into(),
+        };
+        let state = begin_text_import("utf-8".into(), TextImportMode::Index, 1).unwrap();
+        let result = advance_text_import(state, text.as_bytes().into(), true, vec![old]).unwrap();
+        assert_eq!(result.chapters, scan(&text));
+        assert_eq!(result.chapters.len(), 2);
+        assert_eq!(
+            result.chapters[1].start_char_count - result.chapters[0].body_char_count,
+            3
+        );
+    }
+}
+
+#[test]
 fn chunking_publication_and_resume_do_not_change_evidence() {
     let text = "卷一\n第一章 月\n甲\n卷一 夜色\n第二章 影\n乙\n（1）\n甲\n乙\n(2）\n丙\n丁\n卷二 第一章 星\n正文🌙";
     let expected = scan(text);

@@ -43,7 +43,9 @@ impl Candidate {
 #[derive(Default)]
 pub(super) struct Resolver {
     pending: VecDeque<Candidate>,
-    last: Option<IndexedChapter>,
+    // A caller can drain the output at any chunk boundary. Keep the last
+    // heading here until no adjacent copy can extend its body boundary.
+    unpublished: Option<IndexedChapter>,
     volume: Option<(Volume, String)>,
     numbered: Option<(Style, u32)>,
     previous_part: bool,
@@ -79,6 +81,8 @@ impl Resolver {
             if let Some(last) = self.pending.back_mut() {
                 last.lines_after += 1;
                 last.chars_after += end - start;
+            } else {
+                self.publish(out);
             }
             return;
         };
@@ -130,6 +134,7 @@ impl Resolver {
             self.pending.clear();
         }
         self.drain(true, out);
+        self.publish(out);
     }
 
     fn drain(&mut self, ending: bool, out: &mut Vec<IndexedChapter>) {
@@ -230,7 +235,9 @@ impl Resolver {
                     c.heading.start_char_count = mid;
                 }
             } else if let Kind::Volume(key) = c.kind {
-                if !self.same_volume(key, &c.heading.title) {
+                if self.same_volume(key, &c.heading.title) {
+                    self.extend_duplicate(&c.heading);
+                } else {
                     if let Some(full) = fuller {
                         c.heading.title = full;
                     }
@@ -273,17 +280,29 @@ impl Resolver {
         self.emit(heading, out);
     }
 
-    fn emit(&mut self, heading: IndexedChapter, out: &mut Vec<IndexedChapter>) {
-        if let Some(last) = &mut self.last
+    fn extend_duplicate(&mut self, heading: &IndexedChapter) -> bool {
+        if let Some(last) = &mut self.unpublished
             && last.body_char_count == heading.start_char_count
             && last.title == heading.title
             && last.level == heading.level
         {
             last.body_char_count = heading.body_char_count;
-            return;
+            return true;
         }
-        self.last = Some(heading.clone());
-        out.push(heading);
+        false
+    }
+
+    fn emit(&mut self, heading: IndexedChapter, out: &mut Vec<IndexedChapter>) {
+        if !self.extend_duplicate(&heading) {
+            self.publish(out);
+            self.unpublished = Some(heading);
+        }
+    }
+
+    fn publish(&mut self, out: &mut Vec<IndexedChapter>) {
+        if let Some(heading) = self.unpublished.take() {
+            out.push(heading);
+        }
     }
 
     // A new Part must have a run of its own, with a restart in an adjacent Part.
