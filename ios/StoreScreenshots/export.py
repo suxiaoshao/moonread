@@ -107,6 +107,7 @@ VERSIONED_GALLERY_SCENES = {
     '1.11': {'R15'},
     '1.12': {'R10', 'R21'},
     '1.14': {'R01', 'R02', 'R06', 'R08', 'R15'},
+    '1.15': {'R02', 'R05', 'R07', 'R10', 'R11', 'R15', 'R17'},
 }
 PAGES = ['book-details', 'reader-settings', 'settings', 'library-home', 'reader']
 LANGUAGES = ['zh-Hans', 'zh-Hant', 'en']
