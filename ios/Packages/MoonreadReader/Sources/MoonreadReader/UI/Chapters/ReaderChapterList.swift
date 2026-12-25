@@ -305,7 +305,7 @@ struct ReaderChapterList: View {
             chapterFilterFocused = false
             if editingOutline {
                 editChapter(ChapterEditDraft(start: chapter.startUtf8, title: chapter.title, level: chapter.level))
-            } else if chapter.level == 0 {
+            } else if chapter.level == 0, model.volumeHasChapters(chapter.startUtf8) {
                 model.toggleVolume(chapter.startUtf8)
             } else {
                 navigate(chapter.startUtf8, nil, .start)
@@ -332,17 +332,25 @@ struct ReaderChapterList: View {
 
     private func volumeHeader(_ volume: ChapterEntry, firstChild: UInt64?, occludesCurrent: Bool) -> some View {
         let current = isCurrent(volume)
+        let canFold = model.volumeHasChapters(volume.startUtf8)
         let expanded = !model.collapsedVolumes.contains(volume.startUtf8)
         return Button {
-            toggle(volume.startUtf8, firstChild: firstChild)
+            if canFold {
+                toggle(volume.startUtf8, firstChild: firstChild)
+            } else {
+                chapterFilterFocused = false
+                navigate(volume.startUtf8, nil, .start)
+            }
         } label: {
             HStack(spacing: LayoutTokens.control) {
                 ReaderChapterLabel(title: Text(verbatim: volume.title), titleFont: .headline, current: current)
                 Spacer(minLength: LayoutTokens.control)
-                Image(systemName: expanded ? "chevron.down" : "chevron.forward")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color(uiColor: theme.secondary))
-                    .accessibilityHidden(true)
+                if canFold {
+                    Image(systemName: expanded ? "chevron.down" : "chevron.forward")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color(uiColor: theme.secondary))
+                        .accessibilityHidden(true)
+                }
             }
             .frame(minHeight: LayoutTokens.hit)
             .modifier(ReaderChapterRowSurface(current: current))
@@ -353,7 +361,7 @@ struct ReaderChapterList: View {
         .id(volume.startUtf8)
         .contextMenu { chapterActions(volume) }
         .accessibilityLabel(Text(verbatim: volume.title))
-        .accessibilityValue(expanded ? Text("已展开") : Text("已收起"))
+        .accessibilityValue(canFold ? (expanded ? Text("已展开") : Text("已收起")) : Text(verbatim: ""))
         .accessibilityAddTraits(current ? [.isHeader, .isSelected] : .isHeader)
         .accessibilityIdentifier("volume-\(volume.startUtf8)")
         .modifier(

@@ -204,6 +204,9 @@ final class ReaderQueryAdapterReaderIntegrationTests: ReaderIntegrationFixture {
         model.toggleVolume(parent)
         model.toggleVolume(second)
         let folded = model.chapters
+        model.filterChapters("第一卷")
+        XCTAssertEqual(model.chapters.map(\.startUtf8), [parent])
+        XCTAssertTrue(model.volumeHasChapters(parent))
         model.filterChapters("起点")
         XCTAssertEqual(model.chapters, [first])
         await model.refreshChapters()

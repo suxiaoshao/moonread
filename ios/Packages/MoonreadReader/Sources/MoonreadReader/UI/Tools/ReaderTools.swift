@@ -23,6 +23,13 @@ final class ReaderToolsModel {
     private struct ChapterStructure {
         let version = UUID()
         let outline: ChapterOutline
+        let parents: Set<UInt64>
+
+        init(outline: ChapterOutline) {
+            self.outline = outline
+            // Filtering and folding can hide every child of a real parent.
+            parents = Set(outline.items.lazy.compactMap(\.parentUtf8))
+        }
     }
     private enum StructureLoad {
         case idle
@@ -448,7 +455,12 @@ final class ReaderToolsModel {
         updateChapterRows()
     }
 
+    func volumeHasChapters(_ offset: UInt64) -> Bool {
+        chapterStructure.snapshot?.parents.contains(offset) == true
+    }
+
     func toggleVolume(_ offset: UInt64) {
+        guard volumeHasChapters(offset) else { return }
         if collapsedVolumes.contains(offset) { collapsedVolumes.remove(offset) } else { collapsedVolumes.insert(offset) }
         updateChapterRows()
     }
@@ -496,7 +508,10 @@ final class ReaderToolsModel {
             }
             guard !isLeaving, !Task.isCancelled, id == bookID, generation == chapterGeneration else { return }
             let current = if let previous, previous.outline == result { previous } else { ChapterStructure(outline: result) }
-            if current.version != previous?.version { releaseCoverage() }
+            if current.version != previous?.version {
+                collapsedVolumes.formIntersection(current.parents)
+                releaseCoverage()
+            }
             chapterStructure = .ready(current)
             if let offset, previous != nil || chapterFilter.isEmpty {
                 showChapter(offset)

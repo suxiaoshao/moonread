@@ -140,6 +140,7 @@ import MoonreadLibrary
                     + "第二章 泊岸\n" + String(repeating: ReaderSmokeFixture.paragraph, count: 3)
                     + "卷二 第一章 归途\n" + String(repeating: ReaderSmokeFixture.paragraph, count: 4)
                     + "卷二 第二章 灯塔\n" + String(repeating: ReaderSmokeFixture.paragraph, count: 80)
+                    + "卷三 Harbor\n" + String(repeating: ReaderSmokeFixture.paragraph, count: 4)
             } else if launchEnvironment.has(.chapterVolumes) {
                 text = ReaderSmokeFixture.volumes
             } else {
