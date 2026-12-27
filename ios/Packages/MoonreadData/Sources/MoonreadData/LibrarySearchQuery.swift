@@ -24,6 +24,7 @@ public enum LibrarySearchRead {
         public let readingKey, bodyID: String?
         public let lastRead: Int64
         public let hasPosition: Bool
+        let position, length: UInt64
         public let author, synopsis: String?
         public let tags: [String]
         public let status: String?
@@ -79,6 +80,7 @@ public enum LibrarySearchRead {
         let tags = ai || domains.contains(.tags) || domains.contains(.metadata)
         let status = ai || domains.contains(.status) || domains.contains(.metadata)
         let needsMetadata = author || tags || status
+        let progress = spec.configuration.sorts.contains { $0.field == .progress }
         let needsPresence = ai || domains.contains(.metadata)
         let members: [String: [String]] =
             tags
@@ -110,8 +112,10 @@ public enum LibrarySearchRead {
         let rows = try Row.fetchAll(
             db,
             sql: selection.tree + """
-                \(LibraryCardSQL.currentFiles(scopeParameter: "?3", includeCardPosition: false))
-                SELECT c.id,c.shelf_id,s.name AS shelf_name,c.relative_path,c.parent_path,c.name,c.directory,c.size,c.modified,c.needs_download,
+                \(LibraryCardSQL.currentFiles(scopeParameter: "?3", includeCardPosition: progress))
+                \(progress ? ", " + LibraryCardSQL.lengths : "")
+                SELECT \(progress ? "p.offset AS position, coalesce(l.bytes,body.byte_count,0) AS byte_count," : "")
+                    c.id,c.shelf_id,s.name AS shelf_name,c.relative_path,c.parent_path,c.name,c.directory,c.size,c.modified,c.needs_download,
                     f.book_key,f.body_id,\(lastRead) AS last_read,coalesce(p.position_updated_ms,0)>0 AS has_position,
                     \(author ? "a.value_text" : "NULL") AS author,
                     \(ai ? "syn.value_text" : "NULL") AS synopsis,
@@ -121,6 +125,7 @@ public enum LibrarySearchRead {
                 JOIN main.library_shelves s ON s.id=c.shelf_id
                 LEFT JOIN files f ON f.id=c.id
                 LEFT JOIN positions p ON p.book_key=f.book_key
+                \(progress ? "LEFT JOIN main.books body ON body.id=f.body_id LEFT JOIN lengths l ON l.content_sha256=f.book_key" : "")
                 \(needsMetadata ? "LEFT JOIN usr.metadata_current m ON m.book_key=f.book_key" : "")
                 \(author ? "LEFT JOIN usr.metadata_text_candidate a ON a.partition=m.source_partition AND a.record_id=m.author_id" : "")
                 \(ai ? "LEFT JOIN usr.metadata_text_candidate syn ON syn.partition=m.source_partition AND syn.record_id=m.synopsis_id" : "")
@@ -130,14 +135,16 @@ public enum LibrarySearchRead {
                 ORDER BY c.id
                 """, arguments: args)
         return .init(
-            searchCandidates: rows.map { row in
+            searchCandidates: try rows.map { row in
                 let key: String? = row["book_key"]
                 let member = key.flatMap { members[$0] }
                 let author: String? = row["author"], synopsis: String? = row["synopsis"], status: String? = row["status"]
                 let stored = (row["has_object"] as Bool?) == true || author != nil || synopsis != nil || status != nil || member != nil
                 return Candidate(
                     file: .init(row: row), directory: row["directory"], readingKey: key, bodyID: row["body_id"],
-                    lastRead: row["last_read"], hasPosition: row["has_position"], author: author, synopsis: synopsis,
+                    lastRead: row["last_read"], hasPosition: row["has_position"],
+                    position: progress ? try LibraryCardSQL.position(row) : 0, length: progress ? row["byte_count"] : 0, author: author,
+                    synopsis: synopsis,
                     tags: member?.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) } ?? [], status: status, stored: stored)
             })
     }
@@ -159,8 +166,9 @@ public enum LibrarySearchRead {
         }
     }
 
-    public static func options(_ db: Database, scope: DataScope, shelfID: String?) throws -> LibraryMetadataOptions {
-        let selection = try Scope(shelfID.map { .shelf(shelfId: $0, parentPath: "", recursive: true) } ?? .all)
+    public static func options(_ db: Database, scope: DataScope, shelfID: String?, parentPath: String = "") throws -> LibraryMetadataOptions
+    {
+        let selection = try Scope(shelfID.map { .shelf(shelfId: $0, parentPath: parentPath, recursive: true) } ?? .all)
         let rows = try Row.fetchAll(
             db,
             sql: selection.tree + """
@@ -225,7 +233,7 @@ public enum LibrarySearchRead {
                 ? .folder(row: .init(childBookCount: 0, coverPreviews: []))
                 : .book(
                     row: .init(
-                        resolution: resolution, needsDownload: file.needsDownload, positionUtf8: 0, byteCount: 0,
+                        resolution: resolution, needsDownload: file.needsDownload, positionUtf8: row.position, byteCount: row.length,
                         chapterTitle: nil, preferred: false, metadata: nil, cardMetadata: nil))
             let entry = LibraryEntry(
                 id: file.id, shelfId: file.shelfID, shelfName: file.shelfName, relativePath: file.relativePath,
@@ -368,11 +376,15 @@ public struct FilteredBookHit: Sendable {
 }
 
 extension ReaderIndex {
-    public func metadataOptionsUpdates(shelfID: String?) throws -> AsyncThrowingStream<LibraryMetadataOptions, Error> {
+    public func metadataOptionsUpdates(shelfID: String?, parentPath: String = "") throws -> AsyncThrowingStream<
+        LibraryMetadataOptions, Error
+    > {
         try Task.checkCancellation()
         let scope = lease.scope
         let (stream, sink) = AsyncThrowingStream.makeStream(of: LibraryMetadataOptions.self, bufferingPolicy: .bufferingNewest(1))
-        let observation = ValueObservation.tracking { try LibrarySearchRead.options($0, scope: scope, shelfID: shelfID) }.removeDuplicates(
+        let observation = ValueObservation.tracking {
+            try LibrarySearchRead.options($0, scope: scope, shelfID: shelfID, parentPath: parentPath)
+        }.removeDuplicates(
             by: { lhs, rhs in
                 lhs == rhs
                     && zip(lhs.tags, rhs.tags).allSatisfy {
@@ -424,12 +436,12 @@ extension ReaderIndex {
 }
 
 extension ReaderIndex {
-    public func untaggedBookCount() throws -> Int {
+    public func untaggedBookCount(_ catalogue: CatalogueScope = .all) throws -> Int {
         let rule = BookSearchNode(kind: .rule(.untagged))
         let root = BookSearchNode(kind: .group(.all, [rule]))
         let spec = LibraryQueryRules.SearchSpec(profile: .library, configuration: .init(root: root))
         let inputs = try session.readUsers(lease) {
-            try LibrarySearchRead.matches($0, scope: self.lease.scope, catalogue: .all, spec: spec)
+            try LibrarySearchRead.matches($0, scope: self.lease.scope, catalogue: catalogue, spec: spec)
         }
         let candidates = try LibrarySearchRead.candidates(inputs, profile: spec.profile)
         return LibraryQueryRules.searchOutcome(candidates, spec: spec).entries.count
