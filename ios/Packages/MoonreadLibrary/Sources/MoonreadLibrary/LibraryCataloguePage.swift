@@ -116,7 +116,9 @@ public struct LibraryCataloguePage<Collection: View>: View {
         .modifier(LibraryBrowsePresentation(filter: filter, catalogue: true))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                LibraryFilterButton(active: filter.configuration.booksOnly) { filter.draft = BookSearchDraft(filter.configuration) }
+                LibraryFilterButton(active: filter.configuration.hasActiveFilters()) {
+                    filter.draft = BookSearchDraft(filter.configuration)
+                }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {

@@ -152,7 +152,9 @@ public struct LibraryFolderPage<Collection: View, Overview: View, EmptyFolder: V
                 }
                 if !editing.isEditing {
                     ToolbarItem(placement: .topBarTrailing) {
-                        LibraryFilterButton(active: filter.configuration.booksOnly) { filter.draft = BookSearchDraft(filter.configuration) }
+                        LibraryFilterButton(active: filter.configuration.hasActiveFilters()) {
+                            filter.draft = BookSearchDraft(filter.configuration)
+                        }
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -289,13 +291,13 @@ public struct LibraryFolderPage<Collection: View, Overview: View, EmptyFolder: V
                         }
                     ])))
         }
-        if filter.configuration.booksOnly {
+        if filter.recursive {
             sections.append(
                 .init(
                     id: .searchResultHeader,
                     content: .rows([
                         .init("scope") {
-                            LibraryBrowseSummary(filter: filter, shelfBookCount: Int(shelf?.bookCount ?? 0)).disabled(editing.isEditing)
+                            LibraryBrowseSummary(filter: filter).disabled(editing.isEditing)
                         }
                     ])))
         }

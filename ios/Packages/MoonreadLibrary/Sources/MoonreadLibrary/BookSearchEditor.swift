@@ -7,33 +7,50 @@ import UIKit
 enum BookSearchEditorRoute: Hashable {
     case group(UUID), rule(parent: UUID, node: BookSearchNode)
 }
-public struct BookSearchEditor: View {
-    let source: BookSearchEditorSource
-    let termIsEmpty: () -> Bool
-    let apply: (BookSearchConfiguration) -> Void
-    @Bindable var draft: BookSearchDraft
-    let savedConfiguration: BookSearchConfiguration?
-    let fixedScope: String?
-    let catalogue: Bool
-    public init(
-        source: BookSearchEditorSource, draft: BookSearchDraft, savedConfiguration: BookSearchConfiguration?,
-        fixedScope: String? = nil, catalogue: Bool = false, termIsEmpty: @escaping () -> Bool,
-        apply: @escaping (BookSearchConfiguration) -> Void
-    ) {
-        self.fixedScope = fixedScope
-        self.catalogue = catalogue
-        self.source = source
-        self.draft = draft
-        self.savedConfiguration = savedConfiguration
-        self.termIsEmpty = termIsEmpty
-        self.apply = apply
+struct BookSearchEditor: View {
+    struct Saving {
+        let filters: SavedFilters
+        var entry: SavedFilter?
+        var shelfID: String?
+        var previewShelf: ((BookSearchConfiguration) -> Void)?
+        let count: (BookSearchConfiguration) async throws -> Int
+        var matches: ((BookSearchConfiguration) async throws -> Int)?
+        let created: (UUID) -> Void
     }
+
+    let source: BookSearchEditorSource
+    @Bindable var draft: BookSearchDraft
+    var term = ""
+    var fixedScope: String?
+    var catalogue = false
+    let saving: Saving?
+    let apply: (BookSearchConfiguration) -> Void
+    private var savedConfiguration: BookSearchConfiguration? { saving?.entry?.configuration }
+    @State private var naming: SavedFilterNameRequest?
+    @State private var created: UUID?
+    @State private var updating = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
     @State private var discard = false
     @State private var path: [BookSearchEditorRoute] = []
-    public var body: some View {
+    var body: some View {
         NavigationStack(path: $path) { mainPage }
+            .disabled(updating)
+            .sheet(
+                item: $naming,
+                onDismiss: {
+                    if let created {
+                        saving?.created(created)
+                        dismiss()
+                    }
+                }
+            ) { request in
+                if let saving {
+                    SavedFilterNameSheet(
+                        request: request, filters: saving.filters, shelfTitle: source.shelfTitle, count: saving.count,
+                        saved: { created = $0 })
+                }
+            }
             .onChange(of: path) { _, routes in
                 let groupIDs = routes.compactMap { route in
                     if case .group(let id) = route { return id }
@@ -44,7 +61,7 @@ public struct BookSearchEditor: View {
             .tint(Color(uiColor: theme.accent))
             .presentationSizing(.form)
             .presentationDetents([.large])
-            .background(BookSearchDismissalGuard(changed: draft.changed) { discard = true })
+            .background(BookSearchDismissalGuard(changed: draft.changed || updating) { if !updating { discard = true } })
             .alert("放弃筛选更改？", isPresented: $discard) {
                 Button("放弃更改", role: .destructive) { dismiss() }
                 Button("取消", role: .cancel) {}
@@ -68,9 +85,7 @@ public struct BookSearchEditor: View {
             }
             ToolbarItem(placement: .confirmationAction) {
                 SystemToolbarButton("应用", role: .confirm) {
-                    var value = draft.value
-                    if value.root.children.isEmpty { value.root = BookSearchNode(id: value.root.id) }
-                    apply(value)
+                    apply(draft.configuration)
                     dismiss()
                 }.disabled(draft.value.validation != nil).accessibilityIdentifier("applySearchFilters")
             }
@@ -115,7 +130,7 @@ public struct BookSearchEditor: View {
                 })
         }
         let showsReset = savedConfiguration.map { draft.value != $0 } ?? draft.value.booksOnly
-        let resetRows: [ThemedGroupedList.Row] =
+        var resetRows: [ThemedGroupedList.Row] =
             showsReset
             ? [
                 .init(
@@ -130,6 +145,9 @@ public struct BookSearchEditor: View {
                     )
                 }
             ] : []
+        if let saving, draft.configuration.booksOnly, draft.configuration != savedConfiguration, draft.value.validation == nil {
+            resetRows.insert(.init("shelfActions") { shelfActions(saving) }, at: 0)
+        }
         let result: [ThemedGroupedList.Section] = [
             .init(id: "conditions", title: quick ? String(localized: "筛选条件") : nil, rows: conditionRows),
             .init(
@@ -143,6 +161,54 @@ public struct BookSearchEditor: View {
             .init(id: "reset", footer: draft.value.validation, rows: resetRows),
         ]
         return result
+    }
+
+    @ViewBuilder private func shelfActions(_ saving: Saving) -> some View {
+        if let preview = saving.previewShelf {
+            Button {
+                preview(draft.configuration)
+                dismiss()
+            } label: {
+                BookSearchActionLabel(title: "在整架查看", systemImage: "chevron.right")
+            }.accessibilityIdentifier("viewWholeShelf")
+        } else {
+            Group {
+                if let entry = saving.entry {
+                    Menu {
+                        Button("更新此虚拟书架") { update(entry, saving: saving) }
+                            .accessibilityIdentifier("updateVirtualShelf")
+                        Button("另存为虚拟书架") { nameShelf(saving) }
+                            .accessibilityIdentifier("saveVirtualShelf")
+                    } label: {
+                        BookSearchActionLabel(title: "保存选项", systemImage: "chevron.up.chevron.down")
+                    }.accessibilityIdentifier("savedFilterSaveOptions")
+                } else {
+                    Button {
+                        nameShelf(saving)
+                    } label: {
+                        BookSearchActionLabel(title: "保存为虚拟书架", systemImage: "line.3.horizontal.decrease.circle")
+                    }.accessibilityIdentifier("saveVirtualShelf")
+                }
+            }
+            .disabled(saving.filters.snapshot == nil || saving.filters.saving)
+        }
+    }
+
+    private func nameShelf(_ saving: Saving) {
+        let value = draft.configuration
+        let rules = saving.shelfID.map { value.limitedToShelf($0) } ?? value.forVirtualShelf
+        naming = .save(rules, matches: saving.matches.map { count in { try await count(value) } })
+    }
+
+    private func update(_ entry: SavedFilter, saving: Saving) {
+        let value = draft.configuration.forVirtualShelf
+        updating = true
+        Task {
+            defer { updating = false }
+            guard await saving.filters.change(.update(entry.id, value)) else { return }
+            apply(value)
+            dismiss()
+        }
     }
 
     private func quickConditionRow(_ field: BookSearchField) -> ThemedGroupedList.Row {
@@ -252,7 +318,7 @@ public struct BookSearchEditor: View {
                     .pickerStyle(.menu)
                     .labelsHidden()
                 }
-                if item.field == .rank && termIsEmpty() {
+                if item.field == .rank && term.isEmpty {
                     Text("无文字时跳过").font(.caption).foregroundStyle(Color(uiColor: theme.secondary))
                 }
             }

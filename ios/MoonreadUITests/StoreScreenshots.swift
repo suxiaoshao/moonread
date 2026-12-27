@@ -110,9 +110,7 @@ import XCTest
                 settled(ready(file(f.books[0].title + ".txt"), timeout: 40))
                 if app.keyboards.firstMatch.exists { ready(element("structuredSearchCount")).tap() }
                 waitUntil { !self.app.keyboards.firstMatch.exists }
-                let save = ready(app.buttons["saveVirtualShelf"], timeout: 40)
-                waitUntil { save.isEnabled }
-                settled(save)
+                settled(ready(element("structuredSearchCount"), timeout: 40))
             case .backupReview:
                 settled(ready(app.buttons["confirmImportReadingBackup"], timeout: 40))
             case .txtImport:

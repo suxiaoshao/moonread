@@ -293,6 +293,22 @@ final class LibraryQueryRulesTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(BookSearchConfiguration.self, from: JSONEncoder().encode(scoped)), scoped)
     }
 
+    @MainActor func testFilterIndicatorSeparatesConditionsFromOrderingAndVirtualBaseline() {
+        let order = BookSearchSort(field: .modified, descending: true)
+        let draft = BookSearchDraft(.init(sorts: [order]))
+        XCTAssertTrue(draft.configuration.booksOnly)
+        XCTAssertFalse(draft.configuration.hasActiveFilters())
+        let saved = draft.configuration.limitedToShelf("s")
+        XCTAssertTrue(saved.hasActiveFilters())
+        XCTAssertFalse(saved.hasActiveFilters(comparedTo: saved))
+        var temporary = saved
+        temporary.sorts.removeAll()
+        XCTAssertFalse(temporary.hasActiveFilters(comparedTo: saved))
+        temporary.root.children.append(.init(kind: .rule(.status([.reading]))))
+        XCTAssertTrue(temporary.hasActiveFilters(comparedTo: saved))
+        XCTAssertFalse(BookSearchConfiguration().hasActiveFilters(comparedTo: saved))
+    }
+
     @MainActor func testScopedVirtualShelfReopensAndEditsNestedRulesAndSortPriority() throws {
         let status = BookSearchNode(kind: .rule(.status([.unread, .reading])))
         let tags = BookSearchNode(kind: .rule(.tag(.all, [.text("A"), .text("B")])))

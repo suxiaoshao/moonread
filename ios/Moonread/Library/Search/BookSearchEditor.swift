@@ -6,14 +6,6 @@ import MoonreadLibrary
 import MoonreadSearchText
 import SwiftUI
 
-extension BookSearchEditor {
-    init(search: AppSearch, model: LibraryModel, draft: BookSearchDraft, savedConfiguration: BookSearchConfiguration?) {
-        self.init(
-            source: model.searchEditorSource(), draft: draft, savedConfiguration: savedConfiguration,
-            termIsEmpty: { search.term.isEmpty }, apply: { search.configuration = $0 })
-    }
-}
-
 extension LibraryModel {
     func searchEditorSource(location: LibraryLocation? = nil) -> BookSearchEditorSource {
         let service = service

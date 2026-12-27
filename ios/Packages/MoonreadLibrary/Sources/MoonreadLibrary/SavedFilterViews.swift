@@ -163,7 +163,7 @@ private struct SavedFilterRow: View {
 }
 
 enum SavedFilterNameRequest: Identifiable {
-    case save(BookSearchConfiguration, term: String, searchCount: Int)
+    case save(BookSearchConfiguration, matches: (() async throws -> Int)?)
     case rename(SavedFilter)
 
     var id: String {
@@ -183,6 +183,7 @@ struct SavedFilterNameSheet: View {
     @State private var name: String
     @State private var saving = false
     @State private var shelfCount: Int?
+    @State private var searchCount: Int?
     @State private var countFailed = false
     @State private var countRetry = 0
     @Environment(\.dismiss) private var dismiss
@@ -209,8 +210,8 @@ struct SavedFilterNameSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: LayoutTokens.section) {
                     nameSection
-                    if case .save(let configuration, let term, let searchCount) = request {
-                        rulesSection(configuration, term: term, searchCount: searchCount)
+                    if case .save(let configuration, _) = request {
+                        rulesSection(configuration)
                         BookSearchSortCard(sorts: configuration.forVirtualShelf.sorts)
                     }
                 }
@@ -235,10 +236,14 @@ struct SavedFilterNameSheet: View {
         .presentationSizing(.form)
         .interactiveDismissDisabled(saving)
         .task(id: countRetry) {
-            guard case .save(let configuration, let term, _) = request, !term.isEmpty else { return }
+            guard case .save(let configuration, let matches) = request else { return }
             do {
                 let result = try await count(configuration)
-                if !Task.isCancelled { shelfCount = result }
+                try Task.checkCancellation()
+                let matching = try await matches?()
+                try Task.checkCancellation()
+                shelfCount = result
+                searchCount = matching
             } catch is CancellationError {
             } catch {
                 if !Task.isCancelled { countFailed = true }
@@ -275,12 +280,11 @@ struct SavedFilterNameSheet: View {
         }
     }
 
-    private func rulesSection(_ configuration: BookSearchConfiguration, term: String, searchCount: Int) -> some View {
-        let count = term.isEmpty ? searchCount : shelfCount
-        return BookSearchRuleCard(root: configuration.root, title: "收录规则", shelfTitle: shelfTitle) {
-            countStatus(count)
+    private func rulesSection(_ configuration: BookSearchConfiguration) -> some View {
+        BookSearchRuleCard(root: configuration.root, title: "收录规则", shelfTitle: shelfTitle) {
+            countStatus(shelfCount)
         } footer: {
-            if !term.isEmpty {
+            if let searchCount {
                 Text("本次搜索匹配 \(searchCount) 本。搜索文字不会保存到书架。")
                     .font(.footnote).foregroundStyle(Color(uiColor: theme.secondary))
             }
@@ -313,7 +317,7 @@ struct SavedFilterNameSheet: View {
         let change: SavedFilterChange
         let created: UUID?
         switch request {
-        case .save(let configuration, _, _):
+        case .save(let configuration, _):
             let entry = SavedFilter(id: UUID(), name: cleanedName, configuration: configuration)
             change = .create(entry)
             created = entry.id

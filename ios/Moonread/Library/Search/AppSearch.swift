@@ -117,8 +117,14 @@ struct AppSearchView: View {
             search: search, layout: $model.layout, savedFilters: model.savedFilters, savedFilter: savedFilter,
             allowsSaving: allowsSaving || search === model.shell.search, includesFolders: host.allowsFileBrowsing,
             processingFiles: model.processingFiles, aiAvailable: ai.availability.isAvailable,
-            results: AppSearchResults(), shelfTitle: model.shelfTitle,
-            observe: observe, filterCount: { try await model.savedFilterCount($0) },
+            results: AppSearchResults(), source: model.searchEditorSource(),
+            observe: observe,
+            filterCount: { term, configuration in
+                if term.isEmpty { return try await model.savedFilterCount(configuration) }
+                return try await model.service.scopedReads.searchLibrary(
+                    query: term, configuration: configuration, virtualShelf: false
+                ).entries.filter { !$0.directory }.count
+            },
             openAuthor: { host.navigate(.author($0), in: model) },
             openConversation: { host.navigate(.conversation($0.id, anchor: $0.anchor), in: model) },
             openSavedFilter: { id in
@@ -133,8 +139,6 @@ struct AppSearchView: View {
                 model: model, host: host, sections: sections, matches: matches,
                 accessibilityID: "appSearchResults", isSearch: true, hasSearchDrawer: savedFilter == nil,
                 beforeOpen: beforeOpen)
-        } filterEditor: { draft in
-            BookSearchEditor(search: search, model: model, draft: draft, savedConfiguration: savedFilter?.configuration)
         }
     }
 

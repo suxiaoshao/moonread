@@ -47,19 +47,7 @@ public struct AuthorCredit: Hashable, Identifiable {
     }
 }
 
-private enum AppSearchSheet: Identifiable {
-    case filters(BookSearchDraft)
-    case name(SavedFilterNameRequest)
-
-    var id: String {
-        switch self {
-        case .filters(let draft): draft.id.uuidString
-        case .name(let request): request.id
-        }
-    }
-}
-
-public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
+public struct LibrarySearchPage<Collection: View>: View {
     let search: AppSearch
     @Binding var layout: LibraryLayout
     let savedFilters: SavedFilters
@@ -68,27 +56,25 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
     let includesFolders: Bool
     let processingFiles: Bool
     let aiAvailable: Bool
-    let shelfTitle: (String) -> String
+    let source: BookSearchEditorSource
     let observe: (AppSearchResults, SearchKey, Bool) async -> Void
-    let filterCount: (BookSearchConfiguration) async throws -> Int
+    let filterCount: (String, BookSearchConfiguration) async throws -> Int
     let openAuthor: (AuthorCredit) -> Void
     let openConversation: (AIConversationSearchHit) -> Void
     let openSavedFilter: (UUID) -> Void
     let collection: ([LibraryCollectionSection], [String: LibraryQueryRules.SearchMatch], @escaping () -> Void) -> Collection
-    let filterEditor: (BookSearchDraft) -> FilterEditor
 
     public init(
         search: AppSearch, layout: Binding<LibraryLayout>, savedFilters: SavedFilters, savedFilter: SavedFilter?,
         allowsSaving: Bool, includesFolders: Bool, processingFiles: Bool, aiAvailable: Bool,
         results: @autoclosure @escaping () -> AppSearchResults,
-        shelfTitle: @escaping (String) -> String,
+        source: BookSearchEditorSource,
         observe: @escaping (AppSearchResults, SearchKey, Bool) async -> Void,
-        filterCount: @escaping (BookSearchConfiguration) async throws -> Int,
+        filterCount: @escaping (String, BookSearchConfiguration) async throws -> Int,
         openAuthor: @escaping (AuthorCredit) -> Void, openConversation: @escaping (AIConversationSearchHit) -> Void,
         openSavedFilter: @escaping (UUID) -> Void,
         @ViewBuilder collection:
-            @escaping ([LibraryCollectionSection], [String: LibraryQueryRules.SearchMatch], @escaping () -> Void) -> Collection,
-        @ViewBuilder filterEditor: @escaping (BookSearchDraft) -> FilterEditor
+            @escaping ([LibraryCollectionSection], [String: LibraryQueryRules.SearchMatch], @escaping () -> Void) -> Collection
     ) {
         self.search = search
         _layout = layout
@@ -99,25 +85,23 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
         self.processingFiles = processingFiles
         self.aiAvailable = aiAvailable
         _results = State(initialValue: results())
-        self.shelfTitle = shelfTitle
+        self.source = source
         self.observe = observe
         self.filterCount = filterCount
         self.openAuthor = openAuthor
         self.openConversation = openConversation
         self.openSavedFilter = openSavedFilter
         self.collection = collection
-        self.filterEditor = filterEditor
     }
     @Environment(\.theme) private var theme
     @State private var results: AppSearchResults
     @State private var retry = 0
     @State private var authorsExpanded = false
-    @State private var sheet: AppSearchSheet?
+    @State private var draft: BookSearchDraft?
     @State private var createdFilter: UUID?
     private var virtualShelf: Bool { savedFilter != nil }
     private var booksOnly: Bool { virtualShelf || search.configuration.booksOnly }
     private var hasCriteria: Bool { virtualShelf || search.hasCriteria }
-    private var savableBookCount: Int? { completedKey == key && error == nil && !results.refreshing ? books.count : nil }
     private var entries: [LibraryEntry] { results.entries }
     private var conversations: [AIConversationSearchHit] { results.conversations }
     private var completedKey: SearchKey? { results.completedKey }
@@ -156,11 +140,6 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
             term: search.term, configuration: search.configuration, virtualShelf: virtualShelf, revision: results.authorityRevision,
             retry: retry, aiAvailable: aiAvailable)
     }
-    private var showsSaveActions: Bool {
-        search.configuration.booksOnly && (virtualShelf || allowsSaving)
-            && savedFilter?.configuration != search.configuration
-    }
-
     private var resultNotices: [LibraryCollectionSection.Row] {
         var rows: [LibraryCollectionSection.Row] = []
         if let completedKey, completedKey != key, !entries.isEmpty || !conversations.isEmpty {
@@ -170,7 +149,7 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
                         Text("以下仍是上次条件的结果").font(.subheadline.weight(.semibold))
                         if !completedKey.term.isEmpty { Text(completedKey.term).font(.subheadline) }
                         if completedKey.configuration.booksOnly {
-                            Text(completedKey.configuration.root.expression(shelfTitle: shelfTitle))
+                            Text(completedKey.configuration.root.expression(shelfTitle: source.shelfTitle))
                                 .fixedSize(horizontal: false, vertical: true)
                             if !completedKey.configuration.sorts.isEmpty {
                                 let order = completedKey.configuration.sortDescription(hasTerm: !completedKey.term.isEmpty)
@@ -229,48 +208,17 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
         return virtualShelf ? String(localized: "\(count) 本") : String(localized: "小说 · \(count) 本")
     }
 
-    @ViewBuilder private var resultCountLabel: some View {
-        if let matchingBookCount {
-            Text(verbatim: matchingBookCount)
-                .font(.subheadline).foregroundStyle(Color(uiColor: theme.secondary))
-                .accessibilityIdentifier("structuredSearchCount")
-        }
-    }
-
-    private var resultHeader: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack {
-                resultCountLabel.fixedSize()
-                Spacer(minLength: 0)
-                saveActions.fixedSize(horizontal: true, vertical: false)
-            }
-            VStack(alignment: .leading) {
-                resultCountLabel
-                saveActions.frame(maxWidth: .infinity, alignment: .trailing)
-            }
-        }
-    }
-
     private var resultSections: [LibraryCollectionSection] {
         guard hasCriteria else { return [] }
         var sections: [LibraryCollectionSection] = []
         let notices = resultNotices
-        let countHeader =
-            showsSaveActions
-            ? nil
-            : matchingBookCount.map {
-                LibraryCollectionSection.Header.title($0, accessibilityID: "structuredSearchCount")
-            }
+        let countHeader = matchingBookCount.map {
+            LibraryCollectionSection.Header.title($0, accessibilityID: "structuredSearchCount")
+        }
         let emptyCount = books.isEmpty ? countHeader : nil
         if !notices.isEmpty || emptyCount != nil {
             sections.append(.init(id: .searchSummary, content: .rows(notices), header: emptyCount))
         }
-        if showsSaveActions {
-            sections.insert(
-                .init(id: .searchResultHeader, content: .rows([.init("header") { resultHeader }])),
-                at: books.isEmpty ? 0 : sections.count)
-        }
-
         let authors = matchedAuthors
         if let first = authors.first {
             sections.append(
@@ -339,24 +287,20 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
             .modifier(LibraryFileActivity(active: processingFiles))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    LibraryFilterButton(active: search.configuration.booksOnly, action: openEditor)
+                    LibraryFilterButton(
+                        active: search.configuration.hasActiveFilters(comparedTo: savedFilter?.configuration), action: openEditor)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     LibraryDisplayMenu(selection: $layout)
                 }
             }
-            .sheet(item: $sheet, onDismiss: openCreatedFilter) { item in
-                switch item {
-                case .filters(let draft):
-                    filterEditor(draft)
-                case .name(let request):
-                    SavedFilterNameSheet(request: request, filters: savedFilters, shelfTitle: shelfTitle, count: filterCount) {
-                        createdFilter = $0
-                    }
-                }
+            .sheet(item: $draft, onDismiss: openCreatedFilter) { draft in
+                BookSearchEditor(
+                    source: source, draft: draft, term: search.term,
+                    saving: saving, apply: { search.configuration = $0 })
             }
-            .onChange(of: savedFilters.revision) { _, _ in
-                if case .name = sheet { sheet = nil }
+            .onChange(of: savedFilters.revision) {
+                draft = nil
                 createdFilter = nil
             }
             .overlay {
@@ -389,46 +333,13 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
             .task(id: key) { await run(key) }
             .simultaneousGesture(TapGesture().onEnded { dismissKeyboard() })
     }
-    private var saveActions: some View {
-        Group {
-            if let savedFilter {
-                Menu {
-                    Button("更新此虚拟书架") {
-                        let configuration = search.configuration
-                        Task { await savedFilters.change(.update(savedFilter.id, configuration)) }
-                    }
-                    .accessibilityIdentifier("updateVirtualShelf")
-                    Button("另存为虚拟书架", action: saveNewShelf)
-                        .accessibilityIdentifier("saveVirtualShelf")
-                } label: {
-                    saveLabel("保存选项", symbol: "chevron.up.chevron.down")
-                }
-                .accessibilityIdentifier("savedFilterSaveOptions")
-            } else {
-                Button(action: saveNewShelf) {
-                    saveLabel("保存为虚拟书架", symbol: "line.3.horizontal.decrease.circle")
-                }
-                .accessibilityIdentifier("saveVirtualShelf")
-            }
-        }
-        .buttonStyle(.borderless)
-        .font(.subheadline)
-        .tint(Color(uiColor: theme.accent))
-        .disabled(savableBookCount == nil || savedFilters.snapshot == nil || savedFilters.saving)
-    }
-
-    private func saveLabel(_ title: LocalizedStringKey, symbol: String) -> some View {
-        Label(title, systemImage: symbol)
-            .foregroundStyle(Color(uiColor: theme.accent))
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(minHeight: LayoutTokens.hit)
-            .contentShape(.rect)
-    }
-
-    private func saveNewShelf() {
-        guard let savableBookCount else { return }
-        dismissKeyboard()
-        sheet = .name(.save(search.configuration.forVirtualShelf, term: search.term, searchCount: savableBookCount))
+    private var saving: BookSearchEditor.Saving? {
+        guard virtualShelf || allowsSaving else { return nil }
+        let term = search.term
+        return .init(
+            filters: savedFilters, entry: savedFilter, count: { try await filterCount("", $0) },
+            matches: term.isEmpty ? nil : { try await filterCount(term, $0) },
+            created: { createdFilter = $0 })
     }
 
     private func openCreatedFilter() {
@@ -439,7 +350,7 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
 
     private func openEditor() {
         search.keyboardDismissals += 1
-        sheet = .filters(BookSearchDraft(search.configuration))
+        draft = BookSearchDraft(search.configuration)
     }
     private func run(_ key: SearchKey) async {
         await observe(results, key, hasCriteria)
