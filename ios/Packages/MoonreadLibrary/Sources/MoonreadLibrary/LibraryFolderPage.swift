@@ -1,10 +1,11 @@
 import MoonreadCoreBindings
+import MoonreadData
 import MoonreadDataTypes
 import MoonreadDesign
 import SwiftUI
 
 public enum LibraryFolderMenuAction {
-    case index, create, receive, organizeFolder, catalogue, search
+    case index, create, receive, organizeFolder, catalogue
 }
 
 public enum LibraryFolderSelectionAction {
@@ -81,11 +82,12 @@ public struct LibraryFolderPage<Collection: View, Overview: View, EmptyFolder: V
     let emptyFolder: () -> EmptyFolder
     let export: () -> MetadataExport
     @Binding var layout: LibraryLayout
+    @State private var filter: LibraryBrowseFilter
     @State private var folder: FolderStore
 
     public init(
         location: LibraryLocation, layout: Binding<LibraryLayout>, status: Status, actions: Actions,
-        folder: @autoclosure @escaping () -> FolderStore,
+        filter: @autoclosure @escaping () -> LibraryBrowseFilter, folder: @autoclosure @escaping () -> FolderStore,
         @ViewBuilder collection: @escaping ([LibraryCollectionSection], LibraryCollectionFolder, @escaping () async -> Void) -> Collection,
         @ViewBuilder overview: @escaping () -> Overview, @ViewBuilder emptyFolder: @escaping () -> EmptyFolder,
         @ViewBuilder metadataExport: @escaping () -> MetadataExport
@@ -94,6 +96,7 @@ public struct LibraryFolderPage<Collection: View, Overview: View, EmptyFolder: V
         self._layout = layout
         self.status = status
         self.actions = actions
+        self._filter = State(initialValue: filter())
         self._folder = State(initialValue: folder())
         self.collection = collection
         self.overview = overview
@@ -106,17 +109,18 @@ public struct LibraryFolderPage<Collection: View, Overview: View, EmptyFolder: V
     @State private var metadataExporting = false
     private struct FolderInput: Hashable {
         let location: LibraryLocation
+        let sorts: [BookSearchSort]
         let requestRevision: Int
         let discoveryGeneration: UUID?
         let discoveryRevision: Int?
         let adoptedRevision: Int?
     }
 
-    private var entries: [LibraryEntry] { folder.snapshot ?? [] }
+    private var entries: [LibraryEntry] { filter.recursive ? filter.entries : (folder.snapshot ?? []) }
     private var builtinRoot: Bool { location.shelfID == "builtin" && location.path.isEmpty }
     private var folderInput: FolderInput {
         .init(
-            location: location, requestRevision: folder.requestRevision,
+            location: location, sorts: filter.configuration.sorts, requestRevision: folder.requestRevision,
             discoveryGeneration: builtinRoot ? status.discoveryGeneration : nil,
             discoveryRevision: builtinRoot ? status.discoveryRevision : nil,
             adoptedRevision: builtinRoot ? status.adoptedDiscoveryRevision : nil)
@@ -144,6 +148,13 @@ public struct LibraryFolderPage<Collection: View, Overview: View, EmptyFolder: V
                         }
                         .disabled(entries.isEmpty || fileActionsDisabled)
                         .accessibilityIdentifier("librarySelectAll")
+                    }
+                }
+                if !editing.isEditing {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        LibraryFilterButton(active: filter.configuration.hasActiveFilters()) {
+                            filter.draft = BookSearchDraft(filter.configuration)
+                        }
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -191,10 +202,6 @@ public struct LibraryFolderPage<Collection: View, Overview: View, EmptyFolder: V
                                     Image(systemName: "doc.text")
                                 }
                             }
-                            Button("搜索此书架", systemImage: "magnifyingglass") {
-                                actions.menu(.search)
-                            }
-                            .accessibilityIdentifier("searchShelf")
                         } label: {
                             Label("文件夹操作", systemImage: "ellipsis")
                         }.menuOrder(.fixed).toolbarGlyph().accessibilityIdentifier("folderActions").disabled(fileActionsDisabled)
@@ -238,15 +245,19 @@ public struct LibraryFolderPage<Collection: View, Overview: View, EmptyFolder: V
                     ToolbarItem(placement: .bottomBar) { Spacer() }
                 }
             }
+            .modifier(LibraryBrowsePresentation(filter: filter, catalogue: false))
+            .onChange(of: filter.results.entries) { _, value in
+                if filter.recursive { selection.formIntersection(Set(value.map(\.id))) }
+            }
             .modifier(LibraryFileActivity(active: status.processingFiles))
             .sheet(isPresented: $metadataExporting) {
                 export()
             }
             .task(id: folderInput) {
                 let input = folderInput
-                await folder.observe(input.location) { value in
+                await folder.observe(input.location, sorts: input.sorts) { value in
                     guard input == folderInput else { return }
-                    selection.formIntersection(Set(value.map(\.id)))
+                    if !filter.recursive { selection.formIntersection(Set(value.map(\.id))) }
                     if let generation = input.discoveryGeneration, let revision = input.discoveryRevision {
                         actions.didLoad(generation, revision)
                     }
@@ -265,11 +276,11 @@ public struct LibraryFolderPage<Collection: View, Overview: View, EmptyFolder: V
 
     private var browser: some View {
         let showsEmpty =
-            (folder.snapshot != nil || (builtinRoot && folder.failed))
+            !filter.recursive && (folder.snapshot != nil || (builtinRoot && folder.failed))
             && !folder.loading.active && status.refresh == nil && status.scan == nil
             && entries.isEmpty && (shelf?.error == nil || (builtinRoot && status.discoveryUnavailable))
         var sections: [LibraryCollectionSection] = []
-        if location.path.isEmpty || shelf?.error != nil {
+        if !filter.recursive && (location.path.isEmpty || shelf?.error != nil) {
             sections.append(
                 .init(
                     id: .folderOverview,
@@ -280,8 +291,18 @@ public struct LibraryFolderPage<Collection: View, Overview: View, EmptyFolder: V
                         }
                     ])))
         }
+        if filter.recursive {
+            sections.append(
+                .init(
+                    id: .searchResultHeader,
+                    content: .rows([
+                        .init("scope") {
+                            LibraryBrowseSummary(filter: filter).disabled(editing.isEditing)
+                        }
+                    ])))
+        }
         // Keep an empty destination section for native drops.
-        sections.append(.init(id: .folderEntries, content: .files(entries, .directory)))
+        sections.append(.init(id: .folderEntries, content: .files(entries, filter.recursive ? .results : .directory)))
         return collection(
             sections,
             .init(
@@ -289,6 +310,7 @@ public struct LibraryFolderPage<Collection: View, Overview: View, EmptyFolder: V
                 editing: $editing, selection: $selection,
                 emptyView: showsEmpty ? AnyView(emptyFolder()) : nil),
             {
+                if filter.results.error != nil { filter.retry += 1 }
                 folder.retryIfFailed()
                 await actions.refresh()
             }

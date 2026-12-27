@@ -9,6 +9,18 @@ public struct BookSearchConfiguration: Hashable, Sendable, Codable {
     public var booksOnly: Bool { !root.children.isEmpty || root.excluded || !sorts.isEmpty }
     public var validation: String? { root.validation(isRoot: true) }
 
+    /// A folder path cannot be stored in a virtual shelf. Only use after previewing the whole shelf.
+    public func limitedToShelf(_ id: String) -> Self {
+        var value = forVirtualShelf
+        let shelf = BookSearchNode(kind: .rule(.shelf([id])))
+        if root.children.isEmpty || (root.group == .all && !root.excluded) {
+            value.root.children.append(shelf)
+        } else {
+            value.root = BookSearchNode(kind: .group(.all, [shelf, root]))
+        }
+        return value
+    }
+
     public var forVirtualShelf: Self {
         var configuration = self
         configuration.sorts.removeAll { $0.field.requiresSearchText }
@@ -235,7 +247,7 @@ public struct BookSearchNode: Hashable, Identifiable, Sendable, Codable {
 
 }
 public enum BookSearchSortField: String, CaseIterable, Identifiable, Sendable, Codable {
-    case recent, name, author, rank
+    case recent, name, author, modified, size, progress, rank
     public var id: Self { self }
     public var requiresSearchText: Bool { self == .rank }
     public var title: String {
@@ -243,6 +255,9 @@ public enum BookSearchSortField: String, CaseIterable, Identifiable, Sendable, C
         case .recent: String(localized: "最近阅读")
         case .name: String(localized: "书名")
         case .author: String(localized: "作者")
+        case .modified: String(localized: "修改时间")
+        case .size: String(localized: "文件大小")
+        case .progress: String(localized: "阅读进度")
         case .rank: String(localized: "匹配程度")
         }
     }

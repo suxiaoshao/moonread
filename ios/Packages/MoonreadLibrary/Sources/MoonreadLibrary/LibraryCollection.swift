@@ -58,6 +58,11 @@ public struct LibraryCollectionSection {
         return nil
     }
 
+    var fileFormat: Format? {
+        if case .files(_, let format) = content { return format }
+        return nil
+    }
+
     var firstFileID: String? {
         if case .files(let entries, _) = content { return entries.first?.id }
         return nil
@@ -224,6 +229,7 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
         private var sectionsByID: [Section: LibraryCollectionSection] = [:]
         private var rowsByID: [Item: AnyView] = [:]
         private var source: DataSource!
+        private var directoryAnchor: (item: Item, offset: CGFloat)?
         private var gridAnchor: (item: Item, offset: CGFloat)?
         private var renderedEditing = false
         private var renderedSelection = Set<String>()
@@ -369,7 +375,24 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
             let letters = config.layout == .list ? config.letters : []
             let indexChanged = source.letters != letters
             source.letters = letters
+            let enteringResults =
+                oldSections[.folderEntries]?.fileFormat == .directory && newSections[.folderEntries]?.fileFormat == .results
+            let leavingResults =
+                oldSections[.folderEntries]?.fileFormat == .results && newSections[.folderEntries]?.fileFormat == .directory
+            if enteringResults {
+                rememberVisibleFile()
+                directoryAnchor = gridAnchor
+                gridAnchor = nil
+            }
             if structureChanged { source.apply(snapshot, animatingDifferences: false) }
+            if enteringResults || leavingResults {
+                collectionView.contentOffset.y = -collectionView.adjustedContentInset.top
+                if leavingResults {
+                    gridAnchor = directoryAnchor
+                    directoryAnchor = nil
+                    view.setNeedsLayout()
+                }
+            }
             let headersChanged = newSections.values.contains { section in
                 (oldSections[section.id]?.header == nil) != (section.header == nil)
             }
@@ -389,7 +412,7 @@ private struct LibraryCollectionViewport: UIViewControllerRepresentable {
                 case .file(let section, let id):
                     let wasFirst = oldSections[section]?.firstFileID == id
                     let isFirst = newSections[section]?.firstFileID == id
-                    if layoutChanged || editabilityChanged || selectionChanges.contains(id)
+                    if layoutChanged || editabilityChanged || enteringResults || leavingResults || selectionChanges.contains(id)
                         || wasFirst != isFirst
                         || oldEntries[id] != entriesByID[id] || old?.content.matches[id] != config.content.matches[id]
                     {

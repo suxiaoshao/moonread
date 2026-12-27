@@ -475,6 +475,20 @@ final class LibraryModelReaderIntegrationTests: ReaderIntegrationFixture {
 }
 
 final class LibraryModelApplicationStateTests: ApplicationStateFixture {
+    func testDirectoryOrderPersistsPerShelfWithoutConditions() {
+        let suite = "folder-order-\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = LibraryModel(defaults: defaults, cloudDiscoveryRequired: false)
+        let order = [BookSearchSort(field: .modified, descending: true), BookSearchSort(field: .name)]
+        model.directoryOrders["builtin"] = order
+        let reopened = LibraryModel(defaults: defaults, cloudDiscoveryRequired: false)
+        XCTAssertEqual(reopened.directoryOrders["builtin"], order)
+        XCTAssertTrue(reopened.directoryOrders["second"].isEmpty)
+        reopened.directoryOrders["builtin"] = []
+        XCTAssertTrue(LibraryModel(defaults: defaults, cloudDiscoveryRequired: false).directoryOrders["builtin"].isEmpty)
+    }
+
     func testHomeSectionsPersistTogetherOnlyWhenSaved() {
         let suite = "home-sections-\(UUID())"
         let defaults = UserDefaults(suiteName: suite)!

@@ -131,3 +131,32 @@ public final class CatalogueStore {
         }
     }
 }
+
+extension CatalogueTagSection {
+    static func filtered(_ groups: [Self], entries: [LibraryEntry], sorted: Bool) -> [Self] {
+        let rank = Dictionary(uniqueKeysWithValues: entries.enumerated().map { ($1.id, $0) })
+        return groups.compactMap { group in
+            var ids = group.fileIDs.filter { rank[$0] != nil }
+            if ids.isEmpty { return nil }
+            if sorted { ids.sort { rank[$0, default: .max] < rank[$1, default: .max] } }
+            return Self(kind: group.kind, tag: group.tag, fileIDs: ids)
+        }
+    }
+}
+
+extension LibraryNameGroup {
+    static func filtered(_ groups: [Self], entries: [LibraryEntry], sorts: [BookSearchSort]) -> [Self] {
+        let rank = Dictionary(uniqueKeysWithValues: entries.enumerated().map { ($1.id, $0) })
+        let descending = sorts.first?.descending == true
+        var result = groups.compactMap { group -> Self? in
+            var files = group.entries.filter { rank[$0.id] != nil }
+            if files.isEmpty { return nil }
+            if !sorts.isEmpty {
+                files.sort { rank[$0.id, default: .max] < rank[$1.id, default: .max] }
+            }
+            return Self(id: group.id, entries: files)
+        }
+        if descending { result.reverse() }
+        return result
+    }
+}

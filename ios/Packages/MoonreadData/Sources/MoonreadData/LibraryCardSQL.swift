@@ -81,6 +81,13 @@ enum LibraryCardSQL {
         """
     }
 
+    static let lengths = """
+        lengths AS (
+            SELECT content_sha256,max(utf8_bytes) AS bytes FROM main.source_identities
+            WHERE content_sha256 IN (SELECT book_key FROM identity_keys) GROUP BY content_sha256
+        )
+        """
+
     static let columns = """
         p.offset AS position,coalesce(l.bytes,body.byte_count,0) AS byte_count,
                coalesce(coalesce(pref.file_id,source_pref.file_id)=c.id,0) AS preferred,

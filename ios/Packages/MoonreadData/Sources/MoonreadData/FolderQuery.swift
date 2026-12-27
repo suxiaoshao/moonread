@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import MoonreadCoreBindings
 import MoonreadDataTypes
+import MoonreadSearchText
 
 /// A folder's direct children plus only the selected preview rows. The
 /// movement picker shares the activity/count rules but never hydrates cards.
@@ -260,7 +261,7 @@ extension ReaderIndex {
 }
 
 extension ReaderIndex {
-    public func folderUpdates(_ location: LibraryLocation, sort: LibrarySort) throws -> AsyncThrowingStream<[LibraryEntry], Error> {
+    public func folderUpdates(_ location: LibraryLocation, sorts: [BookSearchSort]) throws -> AsyncThrowingStream<[LibraryEntry], Error> {
         try Task.checkCancellation()
         let scope = lease.scope
         let (stream, sink) = AsyncThrowingStream.makeStream(of: [LibraryEntry].self, bufferingPolicy: .bufferingNewest(1))
@@ -269,7 +270,8 @@ extension ReaderIndex {
         let token = try session.observeUsers(lease, observation) { result in
             do {
                 // The observation receiver runs outside the database writer.
-                sink.yield(try FolderRead.entries(result.get(), sort: sort))
+                let entries = try FolderRead.entries(result.get(), sort: sorts.isEmpty ? .reading : nil)
+                sink.yield(LibraryQueryRules.sortedDirectory(entries, sorts: sorts))
             } catch {
                 sink.finish(throwing: error)
             }
