@@ -258,6 +258,84 @@ final class LibraryQueryRulesTests: XCTestCase {
             ).count, 2)
     }
 
+    func testDirectoryOrderingKeepsFoldersAndUsesTheirOwnModificationDate() {
+        var folder = candidate("Series", ordinal: 0, folder: true, recent: 40).entry
+        folder.item = .folder(row: .init(childBookCount: 2, coverPreviews: []))
+        folder.modified = 15
+        var empty = candidate("Archive", ordinal: 1, folder: true).entry
+        empty.modified = 90
+        var ten = candidate("Book10.txt", ordinal: 2, recent: 20).entry
+        ten.modified = 25
+        let two = candidate("Book2.txt", ordinal: 3).entry
+        let entries = [ten, folder, two, empty]
+        func ordered(_ field: BookSearchSortField, descending: Bool = true) -> [LibraryEntry] {
+            LibraryQueryRules.sortedDirectory(entries, sorts: [.init(field: field, descending: descending)])
+        }
+        XCTAssertEqual(LibraryQueryRules.sortedDirectory(entries, sorts: []), entries)
+        XCTAssertEqual(ordered(.modified), [ten, folder, two, empty])
+        XCTAssertEqual(ordered(.recent), [folder, ten, two, empty])
+        XCTAssertEqual(ordered(.name, descending: false), [empty, folder, two, ten])
+        XCTAssertEqual(ordered(.size), [empty, folder, two, ten])
+    }
+
+    func testSavingRealShelfKeepsScopeOutsideAnyOrExcludedGroup() throws {
+        var hit = candidate("Example", ordinal: 0)
+        let group = BookSearchNode(kind: .group(.any, [.init(kind: .rule(.shelf(["s"]))), .init(kind: .rule(.shelf(["t"])))]))
+        var configuration = BookSearchConfiguration(root: group, sorts: [.init(field: .modified, descending: true), .init(field: .rank)])
+        let scoped = configuration.limitedToShelf("s")
+        XCTAssertEqual(LibraryQueryRules.evaluate(scoped.root, candidate: hit), .yes)
+        hit.entry.shelfId = "t"
+        XCTAssertEqual(LibraryQueryRules.evaluate(scoped.root, candidate: hit), .no)
+        configuration.root.excluded = true
+        hit.entry.shelfId = "outside"
+        XCTAssertEqual(LibraryQueryRules.evaluate(configuration.limitedToShelf("s").root, candidate: hit), .no)
+        XCTAssertEqual(scoped.sorts.map(\.field), [.modified])
+        XCTAssertEqual(try JSONDecoder().decode(BookSearchConfiguration.self, from: JSONEncoder().encode(scoped)), scoped)
+    }
+
+    @MainActor func testScopedVirtualShelfReopensAndEditsNestedRulesAndSortPriority() throws {
+        let status = BookSearchNode(kind: .rule(.status([.unread, .reading])))
+        let tags = BookSearchNode(kind: .rule(.tag(.all, [.text("A"), .text("B")])))
+        let group = BookSearchNode(excluded: true, kind: .group(.any, [status, tags]))
+        let search = BookSearchConfiguration(
+            root: .init(kind: .group(.all, [group])),
+            sorts: [.init(field: .rank), .init(field: .modified, descending: true), .init(field: .size)])
+        let saved = search.limitedToShelf("s")
+        func reopen(_ value: BookSearchConfiguration) throws -> BookSearchConfiguration {
+            try JSONDecoder().decode(BookSearchConfiguration.self, from: JSONEncoder().encode(value))
+        }
+        let draft = BookSearchDraft(try reopen(saved))
+        XCTAssertEqual(draft.node(group.id), group)
+        draft.edit(status.id) { $0.kind = .rule(.status([.finished, .paused])) }
+        draft.value.sorts.reverse()
+        let updated = try reopen(draft.value.forVirtualShelf)
+        XCTAssertNil(updated.validation)
+        XCTAssertEqual(updated.sorts.map(\.field), [.size, .modified])
+        XCTAssertEqual(updated.root.children.last, saved.root.children.last)
+        let edited = try XCTUnwrap(updated.root.children.first)
+        XCTAssertTrue(edited.excluded)
+        XCTAssertEqual(edited.children.first?.kind, .rule(.status([.finished, .paused])))
+        XCTAssertEqual(edited.children.last, tags)
+        XCTAssertEqual(draft.original, saved)
+    }
+
+    func testCatalogueFilteringKeepsTagMembershipsAndSortsInsideGroups() {
+        let first = candidate("A", ordinal: 0).entry
+        let second = candidate("B", ordinal: 1).entry
+        let groups = [
+            CatalogueTagSection(kind: .tag, tag: "t", fileIDs: ["A", "B", "extra"]),
+            CatalogueTagSection(kind: .tag, tag: "u", fileIDs: ["B"]),
+            CatalogueTagSection(kind: .unindexed, tag: "", fileIDs: ["extra"]),
+        ]
+        let entries = [second, first]
+        XCTAssertEqual(CatalogueTagSection.filtered(groups, entries: entries, sorted: true).map(\.fileIDs), [["B", "A"], ["B"]])
+        XCTAssertEqual(CatalogueTagSection.filtered(groups, entries: entries, sorted: false).map(\.fileIDs), [["A", "B"], ["B"]])
+        XCTAssertTrue(CatalogueTagSection.filtered(groups, entries: [], sorted: true).isEmpty)
+        let names = LibraryNameGroup.group([first, second])
+        XCTAssertEqual(
+            LibraryNameGroup.filtered(names, entries: entries, sorts: [.init(field: .name, descending: true)]).map(\.id), ["B", "A"])
+    }
+
     private func candidate(_ name: String, ordinal: UInt64, folder: Bool = false, metadata: BookMetadata? = nil, recent: Int64 = 0)
         -> LibrarySearchCandidate
     {

@@ -26,16 +26,18 @@ extension ScopedReads {
             .all, spec: .init(profile: .library, query: query, configuration: configuration, virtualShelf: virtualShelf))
     }
 
-    func untaggedBookCount() async throws -> Int {
-        try await run { try $0.untaggedBookCount() }
+    func untaggedBookCount(_ scope: CatalogueScope = .all) async throws -> Int {
+        try await run { try $0.untaggedBookCount(scope) }
     }
 
     func searchCatalogue(_ location: LibraryLocation?, spec: LibraryQueryRules.SearchSpec) async throws -> [LibraryEntry] {
         try await libraryCatalogueSearch(catalogueScope(location, recursive: true), spec: spec).entries
     }
 
-    func metadataOptionsUpdates(shelfID: String?) async throws -> AsyncThrowingStream<LibraryMetadataOptions, Error> {
-        try await run { try $0.metadataOptionsUpdates(shelfID: shelfID) }
+    func metadataOptionsUpdates(shelfID: String?, parentPath: String = "") async throws -> AsyncThrowingStream<
+        LibraryMetadataOptions, Error
+    > {
+        try await run { try $0.metadataOptionsUpdates(shelfID: shelfID, parentPath: parentPath) }
     }
 
     func metadataOptions(shelfID: String?) async throws -> LibraryMetadataOptions {

@@ -13,10 +13,15 @@ public struct BookSearchEditor: View {
     let apply: (BookSearchConfiguration) -> Void
     @Bindable var draft: BookSearchDraft
     let savedConfiguration: BookSearchConfiguration?
+    let fixedScope: String?
+    let catalogue: Bool
     public init(
         source: BookSearchEditorSource, draft: BookSearchDraft, savedConfiguration: BookSearchConfiguration?,
-        termIsEmpty: @escaping () -> Bool, apply: @escaping (BookSearchConfiguration) -> Void
+        fixedScope: String? = nil, catalogue: Bool = false, termIsEmpty: @escaping () -> Bool,
+        apply: @escaping (BookSearchConfiguration) -> Void
     ) {
+        self.fixedScope = fixedScope
+        self.catalogue = catalogue
         self.source = source
         self.draft = draft
         self.savedConfiguration = savedConfiguration
@@ -75,8 +80,10 @@ public struct BookSearchEditor: View {
     @ViewBuilder private func destination(_ route: BookSearchEditorRoute) -> some View {
         switch route {
         case .group(let id):
-            BookSearchGroupPage(draft: draft, id: id, shelfTitle: source.shelfTitle, navigate: { path.append($0) })
-                .navigationTitle(id == draft.value.root.id ? Text("组合条件") : Text("条件组"))
+            BookSearchGroupPage(
+                draft: draft, id: id, allowsShelf: fixedScope == nil, shelfTitle: source.shelfTitle, navigate: { path.append($0) }
+            )
+            .navigationTitle(id == draft.value.root.id ? Text("组合条件") : Text("条件组"))
         case .rule(let parent, let node):
             if node.field == .tag {
                 BookSearchTagRulePage(
@@ -100,7 +107,13 @@ public struct BookSearchEditor: View {
     private var sections: [ThemedGroupedList.Section] {
         let quick = root.supportsQuickEditing(includingExcluded: true)
         // Keep the section slots stable while UIKit updates the list's layout and snapshot.
-        let conditionRows = quick ? BookSearchField.allCases.map(quickConditionRow) : []
+        var conditionRows = quick ? BookSearchField.allCases.filter { fixedScope == nil || $0 != .shelf }.map(quickConditionRow) : []
+        if let fixedScope {
+            conditionRows.append(
+                .init("browseScope") {
+                    BookSearchConditionSummary(title: BookSearchField.shelf.title) { Text("\(fixedScope)（含子目录）") }
+                })
+        }
         let showsReset = savedConfiguration.map { draft.value != $0 } ?? draft.value.booksOnly
         let resetRows: [ThemedGroupedList.Row] =
             showsReset
@@ -175,18 +188,26 @@ public struct BookSearchEditor: View {
         let sorts = draft.value.sorts
         var rows = sorts.enumerated().map { index, item in sortRow(item, index: index) }
         let available = BookSearchSortField.allCases.filter { field in
-            (savedConfiguration == nil || !field.requiresSearchText) && !sorts.contains { $0.field == field }
+            ((savedConfiguration == nil && fixedScope == nil) || !field.requiresSearchText) && !sorts.contains { $0.field == field }
         }
-        let defaultOrder =
-            savedConfiguration != nil
-            ? String(localized: "默认：最近阅读 → 自然名称")
-            : String(localized: "默认：匹配程度 → 最近阅读 → 自然名称")
+        let defaultOrder: String
+        if fixedScope != nil {
+            defaultOrder = catalogue ? String(localized: "默认：按分组显示") : String(localized: "默认：当前目录的原有顺序")
+        } else {
+            defaultOrder =
+                savedConfiguration != nil
+                ? String(localized: "默认：最近阅读 → 自然名称")
+                : String(localized: "默认：匹配程度 → 最近阅读 → 自然名称")
+        }
         if !available.isEmpty {
             rows.append(
                 .init("addSearchSortRow") {
                     Menu {
                         ForEach(available) { field in
-                            Button(field.title) { draft.value.sorts.append(.init(field: field, descending: field == .recent)) }
+                            Button(field.title) {
+                                draft.value.sorts.append(
+                                    .init(field: field, descending: [.recent, .modified, .size, .progress].contains(field)))
+                            }
                         }
                     } label: {
                         BookSearchActionLabel(title: "添加排序", systemImage: "plus")

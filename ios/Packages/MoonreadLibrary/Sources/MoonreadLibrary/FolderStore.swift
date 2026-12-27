@@ -9,7 +9,7 @@ import Observation
 /// One page owns one observation, with its lifetime tied to the page task.
 @MainActor @Observable
 public final class FolderStore {
-    public typealias Updates = @Sendable (LibraryLocation, LibrarySort) async throws -> AsyncThrowingStream<[LibraryEntry], Error>
+    public typealias Updates = @Sendable (LibraryLocation, [BookSearchSort]) async throws -> AsyncThrowingStream<[LibraryEntry], Error>
     public private(set) var snapshot: [LibraryEntry]?
     public private(set) var failed = false
     public private(set) var requestRevision = 0
@@ -38,7 +38,7 @@ public final class FolderStore {
     }
 
     public func observe(
-        _ location: LibraryLocation, sort: LibrarySort = .reading,
+        _ location: LibraryLocation, sorts: [BookSearchSort] = [],
         didLoad: ([LibraryEntry]) -> Void, didFail: (Error) -> Void
     ) async {
         let revision = requestRevision
@@ -47,7 +47,7 @@ public final class FolderStore {
         failed = false
         do {
             try await beforeRead()
-            let stream = try await updates(location, sort)
+            let stream = try await updates(location, sorts)
             for try await entries in stream {
                 guard !Task.isCancelled, requestRevision == revision else { return }
                 if snapshot != entries { snapshot = entries }

@@ -8,6 +8,7 @@ import SwiftUI
 struct BookSearchGroupPage: View {
     @Bindable var draft: BookSearchDraft
     let id: UUID
+    let allowsShelf: Bool
     let shelfTitle: (String) -> String
     let navigate: (BookSearchEditorRoute) -> Void
     @Environment(\.theme) private var theme
@@ -47,7 +48,7 @@ struct BookSearchGroupPage: View {
                 },
             ])
         let rows = node.children.map(conditionRow)
-        var additions: [ThemedGroupedList.Row] = BookSearchField.allCases.map { field in
+        var additions: [ThemedGroupedList.Row] = BookSearchField.allCases.filter { allowsShelf || $0 != .shelf }.map { field in
             .init(
                 "addSearchCondition-\(field.rawValue)", action: { navigate(.rule(parent: id, node: BookSearchNode(field: field))) },
                 disclosure: true

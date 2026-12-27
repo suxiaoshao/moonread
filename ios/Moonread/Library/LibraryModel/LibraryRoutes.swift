@@ -1,4 +1,5 @@
 import MoonreadCoreBindings
+import MoonreadData
 import MoonreadDataTypes
 import MoonreadLibrary
 import MoonreadReader
@@ -6,7 +7,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum LibraryRoute: Hashable {
-    case folder(LibraryLocation), allBooks(String), reader(OpeningRequest), recent, manage
+    case folder(LibraryLocation), allBooks(String, BookSearchConfiguration? = nil), reader(OpeningRequest), recent, manage
     case savedFilters, savedFilter(UUID)
     case statistics(StatisticsRoute)
     case settingsPalette(ThemeAppearance)

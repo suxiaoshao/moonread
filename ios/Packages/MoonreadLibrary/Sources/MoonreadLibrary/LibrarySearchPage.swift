@@ -339,11 +339,10 @@ public struct LibrarySearchPage<Collection: View, FilterEditor: View>: View {
             .modifier(LibraryFileActivity(active: processingFiles))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    LibraryDisplayMenu(selection: $layout)
+                    LibraryFilterButton(active: search.configuration.booksOnly, action: openEditor)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("筛选与排序", systemImage: "line.3.horizontal.decrease") { openEditor() }
-                        .accessibilityIdentifier("searchFilters")
+                    LibraryDisplayMenu(selection: $layout)
                 }
             }
             .sheet(item: $sheet, onDismiss: openCreatedFilter) { item in

@@ -13,6 +13,7 @@ public struct LibraryCataloguePage<Collection: View>: View {
     let status: LoadingStatus
     @Binding var layout: LibraryLayout
     @Binding var grouping: LibraryGrouping
+    @State private var filter: LibraryBrowseFilter
     @State private var catalogue: CatalogueStore
 
     public struct LoadingStatus {
@@ -33,7 +34,8 @@ public struct LibraryCataloguePage<Collection: View>: View {
 
     public init(
         shelfID: String, layout: Binding<LibraryLayout>, grouping: Binding<LibraryGrouping>, status: LoadingStatus,
-        catalogue: @autoclosure @escaping () -> CatalogueStore, shelfTitle: @escaping (String) -> String,
+        filter: @autoclosure @escaping () -> LibraryBrowseFilter, catalogue: @autoclosure @escaping () -> CatalogueStore,
+        shelfTitle: @escaping (String) -> String,
         reportError: @escaping (Error) -> Void, selectTag: @escaping (String, String) -> Void,
         refresh: @escaping () async -> Void,
         @ViewBuilder collection: @escaping ([LibraryCollectionSection], String?, @escaping () async -> Void) -> Collection
@@ -42,6 +44,7 @@ public struct LibraryCataloguePage<Collection: View>: View {
         self._layout = layout
         self._grouping = grouping
         self.status = status
+        self._filter = State(initialValue: filter())
         self._catalogue = State(initialValue: catalogue())
         self.shelfTitle = shelfTitle
         self.reportError = reportError
@@ -61,18 +64,32 @@ public struct LibraryCataloguePage<Collection: View>: View {
     private var shownGrouping: LibraryGrouping { catalogue.snapshot?.grouping ?? grouping }
     private var shownShelfID: String { catalogue.snapshot?.shelfID ?? shelfID }
     private var bookCount: UInt64 { catalogue.snapshot?.bookCount ?? 0 }
+    private var continuous: Bool {
+        shownGrouping == .name && filter.configuration.sorts.first.map { $0.field != .name } == true
+    }
     private var groups: [LibraryNameGroup] {
-        if case .names(let groups) = catalogue.snapshot?.content { groups } else { [] }
+        guard case .names(let groups) = catalogue.snapshot?.content else { return [] }
+        guard filter.recursive else { return groups }
+        return LibraryNameGroup.filtered(groups, entries: filter.entries, sorts: filter.configuration.sorts)
     }
     private var tagGroups: [CatalogueTagSection] {
-        if case .tags(let groups, _) = catalogue.snapshot?.content { groups } else { [] }
+        guard case .tags(let groups, _) = catalogue.snapshot?.content else { return [] }
+        guard filter.recursive else { return groups }
+        return CatalogueTagSection.filtered(groups, entries: filter.entries, sorted: !filter.configuration.sorts.isEmpty)
     }
     private func card(_ fileID: String) -> LibraryEntry? {
         if case .tags(_, let cards) = catalogue.snapshot?.content { cards[fileID] } else { nil }
     }
     @Environment(\.theme) private var theme
     private var sections: [LibraryCollectionSection] {
-        let overview = LibraryCollectionSection(id: .catalogueSummary, content: .rows([.init("summary") { summary }]))
+        let overview = LibraryCollectionSection(
+            id: .catalogueSummary,
+            content: .rows([
+                .init("summary") { if filter.recursive { LibraryBrowseSummary(filter: filter, continuous: continuous) } else { summary } }
+            ]))
+        if continuous {
+            return [overview, .init(id: .searchBooks, content: .files(filter.entries, .results))]
+        }
         if shownGrouping == .tags {
             return [overview]
                 + tagGroups.map { group in
@@ -96,7 +113,11 @@ public struct LibraryCataloguePage<Collection: View>: View {
         }
         .themedPage()
         .navigationTitle("全部小说").navigationBarTitleDisplayMode(.inline)
+        .modifier(LibraryBrowsePresentation(filter: filter, catalogue: true))
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                LibraryFilterButton(active: filter.configuration.booksOnly) { filter.draft = BookSearchDraft(filter.configuration) }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     LibraryDisplayPicker(selection: $layout)
@@ -113,7 +134,9 @@ public struct LibraryCataloguePage<Collection: View>: View {
         }
         .modifier(LibraryFileActivity(active: status.processingFiles))
         .overlay {
-            if catalogue.snapshot != nil && !catalogue.loading.active && status.refresh == nil && status.scan == nil && bookCount == 0 {
+            if !filter.recursive && catalogue.snapshot != nil && !catalogue.loading.active && status.refresh == nil && status.scan == nil
+                && bookCount == 0
+            {
                 ContentUnavailableView("暂无小说", systemImage: "books.vertical")
             }
         }
