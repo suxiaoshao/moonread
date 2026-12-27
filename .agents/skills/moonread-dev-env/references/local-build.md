@@ -4,14 +4,20 @@
 
 Rust 核心定向检查可用 `nix develop --no-update-lock-file -c cargo test --locked -p moonread-core`。
 
-在仓库根目录用 `flake.lock` 锁定的 swift-format 检查或整理已跟踪的 Swift 源码。规则见 [`.swift-format`](../../../../.swift-format)，生成的 UniFFI Swift 绑定由脚本排除。
+### 提交前本地格式检查
+
+Swift、Rust 和 Nix 的格式只在本地检查。按改动选择对应命令，在仓库根目录执行。Swift [脚本](../scripts/swift-format.sh) 按 [规则](../../../../.swift-format) 检查已跟踪的 Swift 源码，排除生成的 UniFFI 绑定。Rust 工作区与独立的交互运行时分别检查。
 
 ```sh
-nix develop --no-update-lock-file -c bash .github/scripts/swift-format.sh lint
-nix develop --no-update-lock-file -c bash .github/scripts/swift-format.sh format --in-place
+nix develop --no-update-lock-file -c bash .agents/skills/moonread-dev-env/scripts/swift-format.sh lint --strict
+nix develop --no-update-lock-file -c cargo fmt --all -- --check
+nix develop --no-update-lock-file -c cargo fmt --manifest-path crates/moonread-ai-ui/Cargo.toml -- --check
+nix develop --no-update-lock-file -c nixfmt --check flake.nix
 ```
 
-本地需要把格式差异视为失败时，使用 `lint --strict`。包版本可从 Nix 工具路径查看，运行 `nix develop --no-update-lock-file -c bash -c 'command -v swift-format'`。
+需要写回时，Swift 将 `lint --strict` 换为 `format --in-place`，Rust 去掉末尾 `-- --check`，Nix 去掉 `--check`。先确认不会覆盖他人的在途修改，写回后核对差异。
+
+### 模拟器构建与测试
 
 在 `nix develop` 中执行。`<SIMULATOR_UUID>` 取自 `/usr/bin/xcrun simctl list devices available`：
 
