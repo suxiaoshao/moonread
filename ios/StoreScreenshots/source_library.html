@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>月读原始截图与录屏</title>
+<style>
+* { box-sizing: border-box; }
+body { font: 16px/1.6 system-ui; color: #222b40; background: #faf7ef; margin: 32px auto; width: min(1120px, 92%); }
+h1, h2 { font-family: "Songti SC", serif; }
+a { color: #344a78; }
+nav, .filters { display: flex; flex-wrap: wrap; gap: 12px; }
+label { display: grid; gap: 4px; min-width: 0; max-width: 100%; }
+input, select { max-width: 100%; padding: 7px; font: inherit; }
+figure { margin: 12px 0; background: #e7e4dc; display: grid; place-items: center; border-radius: 10px; height: min(60vh, 620px); }
+figure img, figure video { height: 100%; width: 100%; object-fit: contain; min-height: 0; }
+#evidence { margin-block: 8px 24px; }
+summary { cursor: pointer; font-weight: 600; }
+details { border-bottom: 1px solid #d8d5cb; padding: 9px 0; }
+li { margin-block: 4px; }
+small { color: #5b6170; }
+code { overflow-wrap: anywhere; }
+</style>
+<h1>原始截图与录屏</h1>
+<nav><a href="#gallery">浏览素材</a><a href="#audit">待核对</a></nav>
+<p id="counts"></p>
+<section id="gallery" aria-label="浏览素材">
+  <label>查找素材<input type="search" id="search" placeholder="场景、用途、设备、语言、版本或明暗"></label>
+  <p id="matches" role="status"></p>
+  <div class="filters">
+    <label>功能<select id="category"></select></label>
+    <label>场景<select id="scene"></select></label>
+    <label>素材<select id="asset"></select></label>
+  </div>
+  <figure></figure>
+  <a id="original">打开原文件 ↗</a>
+  <div id="evidence" aria-live="polite"></div>
+</section>
+<section id="audit"><h2>待核对</h2></section>
+<script id="library" type="application/json">__DATA__</script>
+<script>
+const data = JSON.parse(document.querySelector("#library").textContent);
+const categories = new Map();
+const lookup = new Map(Object.entries(data.groups).flatMap(([group, scenes]) =>
+    Object.entries(scenes).map(([code, scene]) => [code, [group, scene]])));
+const device = {
+    "F": "iPhone", "P": "iPad 竖屏", "L": "iPad 横屏", "O": "Duo 外屏", "I": "Duo 内屏",
+    "iphone-medium": "iPhone", "ipad-portrait": "iPad 竖屏", "ipad-landscape": "iPad 横屏",
+    "duo-outer": "Duo 外屏", "duo-inner": "Duo 内屏"
+};
+const appearance = {light: "浅色", dark: "深色"};
+function filter(query) {
+    categories.clear();
+    const terms = query.toLowerCase().split(/\s+/);
+    const found = new Set();
+    for (const original of data.assets) {
+        for (const use of original.uses) {
+            const [group, scene] = lookup.get(use.scene) || ["待归类", use.scene];
+            const termsForUse = [group, scene, label(use), use.id, use.scene, use.device, use.appearance,
+                original.kind === "historical" ? "历史原图" : original.kind === "recording" ? "录屏" : "原图",
+                ...(use.consumers || [])].join(" ").toLowerCase();
+            if (!terms.every(term => termsForUse.includes(term))) continue;
+            if (original.sha256) found.add(original.sha256);
+            if (!categories.has(group)) categories.set(group, new Map());
+            const scenes = categories.get(group);
+            if (!scenes.has(scene)) scenes.set(scene, []);
+            scenes.get(scene).push({original, use});
+        }
+    }
+    groups = [...categories];
+    if (!groups.length) figure.replaceChildren();
+    document.querySelector("#matches").textContent = "匹配 " + found.size + " 份不同内容";
+    for (const el of document.querySelectorAll(".filters, figure, #original, #evidence")) el.style.display = groups.length ? "" : "none";
+    options(category, groups.map(([name]) => name));
+    if (groups.length) showGroup();
+}
+const counts = kind => data.assets.filter(asset => asset.kind === kind && asset.href).length;
+document.querySelector("#counts").textContent = `${counts("screenshot")} 张原图，${counts("recording")} 段原始录屏，${counts("historical")} 张历史原图。`;
+const category = document.querySelector("#category"), scene = document.querySelector("#scene");
+const asset = document.querySelector("#asset"), figure = document.querySelector("figure");
+const link = document.querySelector("#original"), evidence = document.querySelector("#evidence");
+const options = (select, names) => select.replaceChildren(...names.map((name, index) => new Option(name, index)));
+const anchor = (href, name) => {
+    const element = document.createElement("a");
+    element.textContent = name;
+    if (href) element.href = href;
+    return element;
+};
+let groups;
+let sceneItems = [], variants = [];
+function label(use) {
+    return [use.label || use.id, device[use.device] || use.device, use.language, appearance[use.appearance], use.origin]
+        .filter(Boolean).join(" · ");
+}
+function showAsset() {
+    const {original, use} = variants[Number(asset.value)];
+    figure.replaceChildren();
+    link.hidden = !original.href;
+    if (original.href) {
+        link.href = original.href;
+        const isVideo = original.kind === "recording";
+        const media = document.createElement(isVideo ? "video" : "img");
+        if (isVideo) {
+            media.controls = true;
+            media.preload = "metadata";
+        } else {
+            media.alt = use.label || use.id;
+        }
+        media.src = original.href;
+        figure.append(media);
+    } else {
+        link.removeAttribute("href");
+        figure.textContent = "原文件待补";
+    }
+    evidence.replaceChildren();
+    evidence.append(use.receiptHref
+        ? anchor(use.receiptHref, original.kind === "recording" ? "录制回执" : "路径及 SHA-256 一致")
+        : original.kind === "historical" ? "历史原图 · 已核对快照摘要" : "拍摄凭证待核对");
+    if (use.review === "pending-visual-review") evidence.append(" · 待视觉审稿");
+    if (use.review === "acceptance") evidence.append(" · 验收原录屏，宣传选段待审");
+    if (original.uses.length > 1) evidence.append(` · 共用原件：${original.uses.map(item => item.id).join("、")}`);
+    if (original.copies.length) evidence.append(" · 同内容 " + original.copies.length + " 份");
+    if (use.consumers.length) evidence.append(` · 用途：${use.consumers.join("、")}`);
+    if (original.sha256) {
+        const digest = document.createElement("small");
+        digest.textContent = "SHA-256 " + original.sha256;
+        evidence.append(document.createElement("br"), digest);
+    }
+}
+function showScene() {
+    variants = sceneItems[Number(scene.value)][1];
+    options(asset, variants.map(({use}) => label(use)));
+    showAsset();
+}
+function showGroup() {
+    const [group, scenes] = groups[Number(category.value)];
+    const order = Object.values(data.groups[group] || {});
+    sceneItems = [...scenes].sort(([left], [right]) => order.indexOf(left) - order.indexOf(right));
+    options(scene, sceneItems.map(([name]) => name));
+    showScene();
+}
+category.onchange = showGroup;
+scene.onchange = showScene;
+asset.onchange = showAsset;
+document.querySelector("#search").oninput = event => filter(event.target.value);
+filter("");
+
+const headings = {
+    missingReceipts: "拍摄凭证待核对", totalDifferences: "总记录差异",
+    unreferenced: "长期集未被当前用途引用的原图", pendingRecordings: "录制尝试与诊断视频"
+};
+const audit = document.querySelector("#audit");
+for (const [key, title] of Object.entries(headings)) {
+    const rows = data.audit[key], details = document.createElement("details");
+    const summary = document.createElement("summary"), list = document.createElement("ul");
+    summary.textContent = `${title} · ${rows.length}`;
+    for (const row of rows) {
+        const li = document.createElement("li");
+        li.append(anchor(row.href, row.id || row.path));
+        if (row.receiptHref) li.append(" · ", anchor(row.receiptHref, "匹配的逐版回执"));
+        if (row.missingFile) li.append(" · 文件待补");
+        if (row.reason) li.append(" · ", row.reason);
+        list.append(li);
+    }
+    details.append(summary, list);
+    audit.append(details);
+}
+</script>
+</html>

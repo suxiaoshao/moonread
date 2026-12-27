@@ -3,7 +3,33 @@
 ## 原素材目录
 
 - 拍摄前按场景、版本、设备、语言和明暗查找在用原件。跨版本原件入口为 `build/Release/1.4-screenshots/`，按 `sources.json` 中的用途 ID 和 `origin` 核对来源。原图和录屏按采集清单核对摘要及审图状态，成品记录用到的源 ID。
-- 成稿和上架后按[任务收尾](../../moonread-collaboration/SKILL.md#任务收尾)处理临时资料。有本机素材库时运行 `python3 -B build/Release/media-library/refresh.py`，按 SHA-256 合并展示，核对在用脚本、软链接和成品来源。
+- 在项目 Nix 环境执行 `python3 -B ios/StoreScreenshots/export.py rebuild-library --root .`。打开 `build/Release/1.4-screenshots/index.html` 搜索功能、场景、设备、语言、明暗、版本或用途。相同 SHA-256 归组，路径和各用途见 `library.json`。批量采集结束后自动刷新。成稿和上架后按[任务收尾](../../moonread-collaboration/SKILL.md#任务收尾)清理。
+- 用途 ID、原路径与摘要对照总回执和逐版回执。旧版单独采集的原图可在原件库的 `library-selections.json` 下用 `screenshots` 数组登记 `id` 和仓库相对的 `receipt`。单页对照与套框成图不作原图。
+- 交付物需复用原始录屏时，指定 `build/` 下的原片及对应的 simctl 完成日志。按版本和 ID 登记到原件库的 `recordings/`，重复登记核对文件及日志摘要。
+
+```sh
+python3 -B ios/StoreScreenshots/export.py archive-recording --root . \
+  --version "$version" --id "$asset_id" --scene "$scene" --label "$label" \
+  --device "$device_group" --file "$video" --receipt "$record_log"
+```
+
+## 商店与宣传图
+
+复用本机 `build/Release/<版本>-submission/template/`。沿用 1.15 的 `art.html?card=<相对成品路径>` 与 `layouts.js` 中的 `const layouts = [...]` JSON 数组。每张图列明 `file`、`lang`、序号 `n`、素材 ID 数组 `ids`、像素尺寸 `dims` 和版式文案。按 ID 在 `template/sources.json` 登记 `rawFile`、原图 `sha256` 和套框素材 `assets/<ID>.png` 的 `assetSHA256`。文案、模板资源和交付物放在本地。
+
+商店路径为 `screenshots/<语言>/<iphone|ipad|duo>/01.png` 起顺排。每种语言的 Duo 组内要有外屏和展开内屏，按拍摄回执核对。信息流图用 `post/`，推荐图用 `creative/`。选定本机模板后可逐张出图，默认调用本机 Chrome 独立临时配置，也可用 `--browser` 指定兼容的浏览器程序。
+
+```sh
+tool=ios/StoreScreenshots/export.py
+python3 -B "$tool" render-card --root . --version "$version" --file post/zh-Hans.png
+python3 -B "$tool" draft-delivery --root . --version "$version"
+python3 -B "$tool" check-delivery --root . --version "$version"
+python3 -B -m unittest discover -s ios/StoreScreenshots
+```
+
+1. 从 `build/Work/release-<版本>/delivery/rendered/` 看出图效果。审定后按计划相对路径放进该版本的 `-submission/`。
+2. `draft-delivery` 根据已放入的成图和原件生成各渠道的 `manifest.json` 草稿，输出到同一 `delivery/` 下。确认后将清单放入 `-submission/` 各渠道目录。商店用 `slots`，其他渠道用 `items`。
+3. `check-delivery` 复核正式清单、排版计划、成图及来源。缺组、缺姿态、顺序或摘要不符时返回非零，查看 `delivery/index.html` 逐组审图。上架前另按[发布流程](../SKILL.md#分发)回读店面。
 
 ## 批量采集
 
@@ -59,6 +85,8 @@ xcodebuild "${common[@]}" STORE_SCREENSHOT_DEVICE=iphone-medium \
 | R21 | 存储空间总览，实际统计 Release 模拟器包、隔离书库与正文索引、数据库及实际导出的备份 |
 | R22 | 从小说详情点作者名，显示多本作品及实际写入的阅读时长 |
 
+M01、M02 和 R29 对应官网资料导出、分享及 TXT 导入；`listening-selection` 和 `jump-history` 对应听书选区与跳转历史。按现有场景 ID 复用各渠道原图。
+
 拍摄 R21 时，`build-for-testing` 和 `test-without-building` 都用 `-configuration Release`，将签名参数换成 `CODE_SIGNING_ALLOWED=NO`，并传入 `'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) DEBUG'` 以启用隔离夹具。App 体积取已安装的 Release 模拟器包，使用发布配置的优化和资源裁剪。
 
 R04 的桌面只需准备一次：倒数第二页是拍摄页，只放月读中号「继续阅读」小组件，退出编辑状态；最后一页保留已安装的开发 App 和 XCTest runner。首次安装后如图标落在拍摄页，把它们移到最后一页，后续不卸载或清理。运行前停在拍摄页或最后一页，测试从 App 回桌面后会检查当前页；找不到组件时向右翻一页，再等待可见组件显示本批书名、章节和进度。若失败，检查桌面分工、组件尺寸和系统语言，从拍摄页重跑。App 的语言参数不改变 SpringBoard；必须在模拟器设置切到本批系统语言。独立的 `StoreScreenshots/catalog.json` 不改正常 `SystemReading/v1`。
@@ -67,7 +95,7 @@ pre-action 调用 `ios/StoreScreenshots/export.py` 展开所选批次并启动�
 
 R15 使用隔离合成书库，在正文就绪后以生产播放条和高亮显示固定的朗读句，不创建语音合成任务。按版本已登记的用途 ID 选择语言、设备和明暗，官网与商店复用原图。
 
-[导出脚本](../../../../ios/StoreScreenshots/export.py)的 `VERSIONED_GALLERY_SCENES` 表列出各版本直写长期集的场景。命中表的原图写入长期集 `build/Release/1.4-screenshots/raw/<版本>/<语言>/<设备组>/<light|dark>/<场景>.png`，本批凭证写入对应版本的 `capture-manifest.json`。凭证记录来源提交与差异摘要、设备和运行时、像素、方向、App 实际应用的配置及 PNG SHA。逐张核对后再更新长期集的 `sources.json` 和 `raw/manifest.json`，旧图留在原版本目录。其余商店场景写入 `build/Release/<工程MARKETING_VERSION>-screenshots/raw/` 下对应设备、语言和明暗的目录。
+从 1.16 起，[导出脚本](../../../../ios/StoreScreenshots/export.py)将批量原图统一写入 `build/Release/1.4-screenshots/raw/<版本>/<语言>/<设备组>/<light|dark>/<场景>.png`，逐版回执为 `raw/<版本>/capture-manifest.json`。旧版按原路径读。回执记录提交、设备、运行时、尺寸、实际配置和摘要，审图后再更新用途索引。
 
 只导出原生 PNG，不缩放、不叠标题；按 RGB 排除黑图，去掉误导方向的 EXIF，核对尺寸/姿态。manifest 的像素检查不代替人工审图，默认 `review=pending-visual-review`。错误写入 `build/StoreScreenshots/export.log` 并使当前用例失败。拍摄中断后按本批清单核对进度，续拍缺失或不合格的画面。
 

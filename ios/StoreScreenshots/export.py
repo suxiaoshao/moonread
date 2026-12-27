@@ -11,6 +11,8 @@ import sys
 import time
 import zlib
 
+import source_library
+
 
 def run(*args):
     return subprocess.check_output(args, text=True, stderr=subprocess.PIPE, timeout=120).strip()
@@ -110,11 +112,16 @@ VERSIONED_GALLERY_SCENES = {
     '1.15': {'R02', 'R05', 'R07', 'R10', 'R11', 'R15', 'R17'},
 }
 PAGES = ['book-details', 'reader-settings', 'settings', 'library-home', 'reader']
-LANGUAGES = ['zh-Hans', 'zh-Hant', 'en']
-GALLERY = Path('build/Release/1.4-screenshots')
-LISTENING_DEVICES = {'iphone-medium': 'F', 'ipad-portrait': 'P', 'ipad-landscape': 'L',
-                     'duo-outer': 'O', 'duo-inner': 'I'}
+LANGUAGES = source_library.LANGUAGES
+GALLERY = source_library.GALLERY
+LISTENING_DEVICES = source_library.DEVICES
 LISTENING_CONSUMERS = ['website', 'store-02']
+
+
+def versioned_capture(scene, version):
+    # Preserve the paths of already published editions. New batches share one versioned gallery.
+    return (tuple(map(int, version.split('.'))) >= (1, 16)
+            or scene in VERSIONED_GALLERY_SCENES.get(version, ()))
 
 
 def raw_path(item, version='1.6'):
@@ -259,6 +266,18 @@ def make_plan(root, group, version):
     return sorted(rows, key=lambda item: (LANGUAGES.index(item['language']), item['orientation']))
 
 
+def save_capture(manifest, plan_row, relative, target, config, receipt, size, desktop_language):
+    values = source_library.read_json(manifest) if manifest.exists() else {}
+    values[plan_row['id']] = dict(
+        plan_row, rawPath=str(relative), state='captured-unreviewed', fixtureVersion=receipt['fixtureVersion'],
+        applied=receipt, source_commit=config['source_commit'], source_dirty=config['source_dirty'],
+        source_diff_sha256=config['source_diff_sha256'], device=config['device'], device_model=config['model'],
+        runtime=config['runtime'], system_language=desktop_language, dimensions=size,
+        captured_at=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), sha256=source_library.checksum(target),
+        pixel_check='nonblack-native-rgb', review='pending-visual-review', libraryVersion=config['version'])
+    source_library.write_json(manifest, values)
+
+
 def capture(root):
     state = root / 'build/StoreScreenshots'
     config = json.loads((state / 'session.json').read_text())
@@ -266,6 +285,7 @@ def capture(root):
     desktop_language = None
     original_locale = None
     gate = None
+    saved_original = False
     defaults = ('xcrun', 'simctl', 'spawn', uid, 'defaults')
     def system_languages():
         value = run(*defaults, 'read', 'NSGlobalDomain', 'AppleLanguages')
@@ -329,7 +349,7 @@ def capture(root):
                 short, long = sorted(dimensions)
                 orientation = item['orientation']
                 expected = (long, short) if orientation == 'landscape' else (short, long) if orientation == 'portrait' else dimensions
-                versioned = item['scene'] in VERSIONED_GALLERY_SCENES.get(config['version'], ())
+                versioned = versioned_capture(item['scene'], config['version'])
                 base = root / GALLERY if versioned or item['scene'] == 'R15' else root / 'build/Release' / (config['version'] + '-screenshots')
                 relative = Path(raw_path(item, config['version']))
                 if versioned:
@@ -351,15 +371,9 @@ def capture(root):
                 if not page:
                     manifest = (base / 'raw' / config['version'] / 'capture-manifest.json'
                                 if versioned else base / 'raw/manifest.json')
-                    values = json.loads(manifest.read_text()) if manifest.exists() else {}
                     plan_row = next(r for r in config['plan'] if r['id'] == item['id'])
-                    values[item['id']] = dict(plan_row, rawPath=str(relative), state='captured-unreviewed', fixtureVersion=receipt['fixtureVersion'], applied=receipt, source_commit=config['source_commit'],
-                        source_dirty=config['source_dirty'], source_diff_sha256=config['source_diff_sha256'],
-                        device=uid, device_model=config['model'], runtime=config['runtime'], system_language=desktop_language, dimensions=size,
-                        captured_at=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
-                        sha256=hashlib.sha256(target.read_bytes()).hexdigest(), pixel_check='nonblack-native-rgb',
-                        review='pending-visual-review')
-                    manifest.write_text(json.dumps(values, ensure_ascii=False, indent=2) + '\n')
+                    save_capture(manifest, plan_row, relative, target, config, receipt, size, desktop_language)
+                    saved_original = True
                 print(f'Exported {item["id"]} {size}', flush=True)
             else: raise ValueError('Unknown exporter operation')
             seen.add(request_item['token'])
@@ -375,6 +389,8 @@ def capture(root):
             run(*defaults, 'write', 'NSGlobalDomain', 'AppleLanguages', '-array', *languages)
             run(*defaults, 'write', 'NSGlobalDomain', 'AppleLocale', locale)
             print('Restored simulator language and locale', flush=True)
+    if saved_original:
+        source_library.rebuild(root)
 
 
 def prepare(root, device, group, version):
@@ -387,7 +403,7 @@ def prepare(root, device, group, version):
     if not re.fullmatch(r'\d+(?:\.\d+)*', version):
         raise ValueError('Invalid MARKETING_VERSION')
     plan = make_plan(root, group, version)
-    if any(item['scene'] == 'R15' for item in plan) and version != '1.6' and 'R15' not in VERSIONED_GALLERY_SCENES.get(version, ()):
+    if any(item['scene'] == 'R15' for item in plan) and version != '1.6' and not versioned_capture('R15', version):
         raise ValueError('R15 output requires a registered release')
     # The selected xcodebuild destination is the only simulator we operate on.
     devices = json.loads(run('xcrun', 'simctl', 'list', 'devices', '--json'))['devices']
@@ -430,17 +446,45 @@ def finish(root):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['prepare', 'capture', 'finish', 'sync-sources'])
+    parser.add_argument('action', choices=['prepare', 'capture', 'finish', 'sync-sources', 'rebuild-library', 'archive-recording',
+                                            'draft-delivery', 'check-delivery', 'render-card'])
     parser.add_argument('--root', type=Path, required=True)
     parser.add_argument('--device')
     parser.add_argument('--group')
     parser.add_argument('--version')
+    parser.add_argument('--id')
+    parser.add_argument('--scene')
+    parser.add_argument('--label')
+    parser.add_argument('--language')
+    parser.add_argument('--appearance', choices=['light', 'dark'])
+    parser.add_argument('--file', type=Path)
+    parser.add_argument('--receipt', type=Path)
+    parser.add_argument('--browser', type=Path, default=Path('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'))
     args = parser.parse_args()
+    args.root = args.root.resolve()
     if args.action == 'prepare':
         prepare(args.root, args.device, args.group, args.version)
     elif args.action == 'capture':
         capture(args.root)
     elif args.action == 'sync-sources':
         sync_sources(args.root)
+    elif args.action in ('draft-delivery', 'check-delivery', 'render-card'):
+        import delivery
+        if not args.version:
+            parser.error('--version is required')
+        try:
+            if args.action == 'render-card':
+                print(delivery.render_card(args.root, args.version, str(args.file), args.browser))
+            else:
+                sys.exit(1 if delivery.check(args.root, args.version, args.action == 'draft-delivery') else 0)
+        except (ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
+            parser.error(str(error))
+    elif args.action == 'rebuild-library':
+        source_library.rebuild(args.root)
+    elif args.action == 'archive-recording':
+        if not all((args.id, args.scene, args.label, args.version, args.device, args.file, args.receipt)):
+            parser.error('archive-recording requires --id, --scene, --label, --version, --device, --file and --receipt')
+        print(source_library.archive_recording(args.root, args))
+        source_library.rebuild(args.root)
     else:
         finish(args.root)
