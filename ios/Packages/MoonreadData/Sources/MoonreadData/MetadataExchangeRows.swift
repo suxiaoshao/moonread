@@ -80,28 +80,7 @@ public enum MetadataExchangeRows {
         }
         let keys = Set(wanted).union(aliases.values.flatMap { $0 })
         let json = try UserSyncJSON.encode(keys.sorted())
-        let metadataRow = try Row.fetchAll(
-            db,
-            sql: """
-                SELECT m.book_key,m.source_partition,a.value_text AS author,s.value_text AS synopsis,
-                    t.value_text AS status,b.legacy_cover_id AS cover_id,c.sha256,c.format,c.width,c.height
-                FROM usr.metadata_current m
-                LEFT JOIN usr.metadata_text_candidate a ON a.partition=m.source_partition AND a.record_id=m.author_id
-                LEFT JOIN usr.metadata_text_candidate s ON s.partition=m.source_partition AND s.record_id=m.synopsis_id
-                LEFT JOIN usr.metadata_text_candidate t ON t.partition=m.source_partition AND t.record_id=m.status_id
-                LEFT JOIN usr.cover_candidate c ON c.partition=m.source_partition AND c.record_id=m.cover_id
-                LEFT JOIN usr.cover_asset b ON b.asset_id=c.asset_id
-                WHERE m.book_key IN (SELECT value FROM json_each(?))
-                """, arguments: [json])
-        let metadata = Dictionary(uniqueKeysWithValues: metadataRow.map { ($0["book_key"] as String, $0) })
-        let tags = try Row.fetchAll(
-            db,
-            sql: """
-                SELECT t.book_key,c.tag_text FROM usr.tag_current t JOIN usr.tag_candidate c
-                  ON c.partition=t.source_partition AND c.record_id=t.candidate_id
-                WHERE c.is_deleted=0 AND t.book_key IN (SELECT value FROM json_each(?))
-                """, arguments: [json]
-        ).reduce(into: [String: [String]]()) { $0[$1["book_key"] as String, default: []].append($1["tag_text"]) }
+        let metadata = try current(db, keys: json)
         let positions = try Dictionary(
             uniqueKeysWithValues: Row.fetchAll(
                 db,
@@ -135,7 +114,7 @@ public enum MetadataExchangeRows {
         let books = wanted.map { sha -> MetadataExchangeBook in
             let related = (aliases[sha] ?? []).sorted()
             let chosen =
-                ([sha] + related).last { key in (metadata[key]?["source_partition"] as Int?) == 1 }
+                ([sha] + related).last { key in metadata[key]?.partition == 1 }
                 ?? ([sha] + related).first { metadata[$0] != nil }
             let row = chosen.flatMap { metadata[$0] }
             let equivalent = [sha] + related
@@ -144,23 +123,14 @@ public enum MetadataExchangeRows {
                 ? nil
                 : CurrentUserRows.winner(equivalent.compactMap { positions[$0] })
             let hasPosition = (position?["updated_ms"] as Int64? ?? 0) > 0
-            let cover: BookCoverAsset? = row.flatMap { row in
-                guard let id = row["cover_id"] as String?, let digest = row["sha256"] as String?,
-                    let ext = row["format"] as String?, let width = row["width"] as UInt32?,
-                    let height = row["height"] as UInt32?
-                else { return nil }
-                return .init(id: id, sha256: digest, extension: ext, width: width, height: height)
-            }
-            let status = BookStatusRead.resolve(stored: row?["status"], hasPosition: hasPosition)
-            if let stored: String = row?["status"] {
-                storedStatuses[sha] = BookStatusRead.resolve(stored: stored, hasPosition: false)
-            }
+            var value = row?.value ?? .emptyMetadata(sha)
+            value.sha = sha
+            if row?.storedStatus != nil { storedStatuses[sha] = value.status }
+            value.status = BookStatusRead.resolve(stored: row?.storedStatus, hasPosition: hasPosition)
             let primary = position.flatMap { preferred[sha] ?? preferred[$0["book_key"] as String] }
             let first = requested == nil ? nil : byBook[sha]?.first { $0.value.id == primary } ?? byBook[sha]?.first
             return .init(
-                metadata: .init(
-                    sha: sha, author: row?["author"] ?? "", synopsis: row?["synopsis"] ?? "",
-                    tags: chosen.flatMap { tags[$0]?.sorted() } ?? [], cover: cover, status: status),
+                metadata: value,
                 hasReadingPosition: hasPosition, sourceCount: counts[sha]!, firstSourceName: first?.value.name ?? "",
                 uniqueSource: counts[sha] == 1 ? first?.value : nil)
         }
@@ -173,5 +143,52 @@ public enum MetadataExchangeRows {
         let affected = wanted.filter { blocked.contains($0) || (aliases[$0] ?? []).contains(where: blocked.contains) }
         let read = MetadataExchangeRead(exportFiles: exportFiles, books: books)
         return .init(read: read, formalBlockedMetadata: Set(affected), storedStatuses: storedStatuses)
+    }
+
+    struct Current {
+        let value: BookMetadata
+        let partition: Int
+        let storedStatus: String?
+    }
+
+    static func current(_ db: Database, keys json: String) throws -> [String: Current] {
+        let metadataRow = try Row.fetchAll(
+            db,
+            sql: """
+                SELECT m.book_key,m.source_partition,a.value_text AS author,s.value_text AS synopsis,
+                    t.value_text AS status,b.legacy_cover_id AS cover_id,c.sha256,c.format,c.width,c.height
+                FROM usr.metadata_current m
+                LEFT JOIN usr.metadata_text_candidate a ON a.partition=m.source_partition AND a.record_id=m.author_id
+                LEFT JOIN usr.metadata_text_candidate s ON s.partition=m.source_partition AND s.record_id=m.synopsis_id
+                LEFT JOIN usr.metadata_text_candidate t ON t.partition=m.source_partition AND t.record_id=m.status_id
+                LEFT JOIN usr.cover_candidate c ON c.partition=m.source_partition AND c.record_id=m.cover_id
+                LEFT JOIN usr.cover_asset b ON b.asset_id=c.asset_id
+                WHERE m.book_key IN (SELECT value FROM json_each(?))
+                """, arguments: [json])
+        let metadata = Dictionary(uniqueKeysWithValues: metadataRow.map { ($0["book_key"] as String, $0) })
+        let tags = try Row.fetchAll(
+            db,
+            sql: """
+                SELECT t.book_key,c.tag_text FROM usr.tag_current t JOIN usr.tag_candidate c
+                  ON c.partition=t.source_partition AND c.record_id=t.candidate_id
+                WHERE c.is_deleted=0 AND t.book_key IN (SELECT value FROM json_each(?))
+                """, arguments: [json]
+        ).reduce(into: [String: [String]]()) { $0[$1["book_key"] as String, default: []].append($1["tag_text"]) }
+        return metadata.mapValues { row in
+            let key: String = row["book_key"]
+            let cover: BookCoverAsset? = {
+                guard let id = row["cover_id"] as String?, let digest = row["sha256"] as String?,
+                    let ext = row["format"] as String?, let width = row["width"] as UInt32?,
+                    let height = row["height"] as UInt32?
+                else { return nil }
+                return .init(id: id, sha256: digest, extension: ext, width: width, height: height)
+            }()
+            let stored: String? = row["status"]
+            return Current(
+                value: .init(
+                    sha: key, author: row["author"] ?? "", synopsis: row["synopsis"] ?? "",
+                    tags: tags[key]?.sorted() ?? [], cover: cover, status: BookStatusRead.resolve(stored: stored, hasPosition: false)),
+                partition: row["source_partition"], storedStatus: stored)
+        }
     }
 }

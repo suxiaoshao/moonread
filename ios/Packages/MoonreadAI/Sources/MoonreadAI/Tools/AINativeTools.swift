@@ -95,6 +95,7 @@ public struct AINativeResult: Codable, Sendable {
         public var truncated: Bool = false
         public var inputTokens: Int?
         public var outputTokens: Int?
+        public var citedSourceRefs: [String]?
     }
 }
 
@@ -130,10 +131,10 @@ public struct AINativeResult: Codable, Sendable {
                 execute: { input in try await self.generate(input) }),
         ]
     }
-    public func search(_ input: AIWebSearchInput) async throws -> AINativeResult {
+    public func search(_ input: AIWebSearchInput, forCover: Bool = false) async throws -> AINativeResult {
         try input.validate()
         return try await AINativeExecutor(providers: providers, owner: owner, images: images, makeTransport: makeTransport).perform(
-            .search, prompt: input.query + (input.language.map { "\nRespond in language: \($0)" } ?? ""), refs: [])
+            .search, prompt: input.query + (input.language.map { "\nRespond in language: \($0)" } ?? ""), refs: [], forCover: forCover)
     }
     public func generate(_ input: AIGenerateImageInput) async throws -> AINativeResult {
         try input.validate()

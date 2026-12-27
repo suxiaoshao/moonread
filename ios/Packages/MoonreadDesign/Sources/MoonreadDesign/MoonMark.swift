@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// A 40pt moonlight disc inside its 56pt tappable canvas.
+/// A moonlight mark inside its 56pt tappable canvas.
 /// Animation runs only while shown, in the foreground and with motion allowed;
 /// otherwise each pose is its still key frame.
 public struct AIMoonMark: View {
+    public enum Style { case disc, conversation }
+    let style: Style
     let pose: MoonPose
     @State private var shown: MoonPose
     @State private var since = Date.now
@@ -12,7 +14,8 @@ public struct AIMoonMark: View {
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
-    public init(pose: MoonPose) {
+    public init(pose: MoonPose, style: Style = .disc) {
+        self.style = style
         self.pose = pose
         _shown = State(initialValue: pose == .answering ? .idle : pose)
     }
@@ -24,7 +27,7 @@ public struct AIMoonMark: View {
             TimelineView(.animation(minimumInterval: 1 / 30, paused: !animating)) { context in
                 MoonCharacter(
                     pose: shown, discSize: 40,
-                    time: animating ? max(0, context.date.timeIntervalSince(since)) : nil, floating: true)
+                    time: animating ? max(0, context.date.timeIntervalSince(since)) : nil, floating: true, style: style)
             }
             .id(shown)
             .transition(.opacity)

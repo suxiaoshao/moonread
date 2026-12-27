@@ -27,6 +27,7 @@ public struct LaunchEnvironment: Sendable {
         case chapterPreviewError
         case chatgptCapacity
         case dataManagement
+        case managedMetadata
         case downloadProgress
         case encoding
         case encodingBe
@@ -49,6 +50,7 @@ public struct LaunchEnvironment: Sendable {
         case slowScan
         case smoke
         case chapterVolumes
+        case inlineChapters
         case smokeRestored
         case statisticsFixture
         case storeScreenshots
@@ -143,6 +145,7 @@ public struct LaunchEnvironment: Sendable {
                     ("--ui-test-chapter-preview-error", .chapterPreviewError),
                     ("--ui-test-chatgpt-capacity", .chatgptCapacity),
                     ("--ui-test-data-management", .dataManagement),
+                    ("--ui-test-managed-metadata", .managedMetadata),
                     ("--ui-test-download-progress", .downloadProgress),
                     ("--ui-test-encoding", .encoding),
                     ("--ui-test-encoding-be", .encodingBe),
@@ -165,6 +168,7 @@ public struct LaunchEnvironment: Sendable {
                     ("--ui-test-slow-scan", .slowScan),
                     ("--ui-test-smoke", .smoke),
                     ("--ui-test-chapter-volumes", .chapterVolumes),
+                    ("--ui-test-inline-chapters", .inlineChapters),
                     ("--ui-test-smoke-restored", .smokeRestored),
                     ("--ui-test-statistics-fixture", .statisticsFixture),
                     ("--ui-test-store-screenshots", .storeScreenshots),

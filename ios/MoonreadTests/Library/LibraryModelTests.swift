@@ -8,6 +8,7 @@ import SwiftData
 import SwiftUI
 import UIKit
 import XCTest
+import os
 
 @testable import Moonread
 @testable import MoonreadData
@@ -48,6 +49,120 @@ final class LibraryModelRecentReadingRestorationTests: RecentReadingRestorationF
             XCTAssertEqual(entries.count, 1)
             XCTAssertFalse(try XCTUnwrap(entries.first).needsDownload)
         }
+    }
+
+    func testManualCloudIndexWaitsForLatestCopyAndRetriesOnlyFailedItems() async throws {
+        let f = try await fixture([
+            "saved.txt": Data("Previous".utf8), "delayed.txt": Data("Delayed".utf8),
+            "stale.txt": Data("New chapters".utf8), "retry.txt": Data("Retry".utf8),
+        ])
+        defer {
+            try? f.core.session.close()
+            f.clean()
+        }
+        try await scan(f)
+        let saved = try XCTUnwrap(f.core.sourceFileSnapshots(fileId: nil).first { $0.relativePath == "saved.txt" })
+        let identity = try SourceIdentityProbe().identify(
+            filePath: f.directory.appendingPathComponent(saved.relativePath).path, decoding: saved.decoding)
+        XCTAssertTrue(try f.core.publishSourceIdentity(file: saved, identity: identity))
+        var items = try AppDataService.libraryDirectoryItems(f.directory)
+        for i in items.indices {
+            items[i].needsDownload = true
+            if items[i].relativePath == "stale.txt" { items[i].size = 1 }
+        }
+        try await f.service.shelf.applyLibraryScan("builtin", root: f.directory, items: items, observe: false)
+        let requests = OSAllocatedUnfairLock(initialState: [String: Int]())
+        let polls = OSAllocatedUnfairLock(initialState: [String: Int]())
+        let evicted = OSAllocatedUnfairLock(initialState: [String]())
+        let core = f.core
+        let cloud = IndexCloudAccess(
+            snapshot: { url in
+                let name = url.lastPathComponent
+                let attempt = requests.withLock { $0[name] ?? 0 }
+                if attempt == 0 { return .init(availability: name == "stale.txt" ? .stale : .missing) }
+                let n = polls.withLock {
+                    $0[name, default: 0] += 1
+                    return $0[name]!
+                }
+                if name == "retry.txt", attempt == 1 { return .init(availability: .missing) }
+                if n == 1 { return .init(availability: .unknown) }
+                var available = try IndexCloudAccess().snapshot(url)
+                available.uploaded = true
+                return available
+            },
+            download: { url in requests.withLock { $0[url.lastPathComponent, default: 0] += 1 } },
+            evict: { url in
+                let files = try core.pendingIdentityFiles(shelfId: "builtin")
+                XCTAssertFalse(files.contains { $0.relativePath == url.lastPathComponent })
+                evicted.withLock { $0.append(url.lastPathComponent) }
+            }, pollDelay: .zero, maxPolls: 3)
+        let controller = FullIndexController(
+            defaults: try XCTUnwrap(UserDefaults(suiteName: f.suite)), service: f.service, observePowerAndThermalChanges: false,
+            cloud: cloud)
+        try controller.restoreTasks(core.session)
+        let start = try await f.service.shelf.identityInventory("builtin")
+        XCTAssertEqual(start.pending.count, 3)
+        controller.start("builtin", includeCloud: false, userInitiated: false)
+        await controller.waitForCompletion()
+        XCTAssertTrue(requests.withLock { $0.isEmpty })
+        controller.start("builtin", includeCloud: true, userInitiated: true, files: start.pending)
+        await controller.waitForCompletion()
+        let pending = try await f.service.shelf.identityInventory("builtin")
+        XCTAssertEqual(controller.sheetAction("builtin", inventory: pending, includeCloud: true), .retry)
+        XCTAssertEqual(controller.indexed, 3)
+        XCTAssertEqual(controller.failures.map(\.file.relativePath), ["retry.txt"])
+        XCTAssertEqual(polls.withLock { $0["retry.txt"] }, 3)
+        XCTAssertEqual(evicted.withLock { $0 }, ["delayed.txt"])
+        XCTAssertEqual(try core.session.fullIndexRequest()?.resume, false)
+        controller.start("builtin", includeCloud: true, userInitiated: true, files: pending.pending)
+        await controller.waitForCompletion()
+        XCTAssertTrue(controller.failures.isEmpty)
+        XCTAssertEqual(controller.indexed, 4)
+        XCTAssertEqual(try core.indexedSourcePolicies(shelfId: "builtin").count, 4)
+        XCTAssertEqual(requests.withLock { $0 }, ["delayed.txt": 1, "stale.txt": 1, "retry.txt": 2])
+        XCTAssertEqual(evicted.withLock { $0 }, ["delayed.txt", "retry.txt"])
+        try await scan(f)
+        XCTAssertTrue(try core.pendingIdentityFiles(shelfId: "builtin").isEmpty)
+    }
+
+    func testCloudIndexCanYieldToReadingAndStopBeforeCopyArrives() async throws {
+        let f = try await fixture(["retry.txt": Data("Pending".utf8)])
+        defer {
+            try? f.core.session.close()
+            f.clean()
+        }
+        var items = try AppDataService.libraryDirectoryItems(f.directory)
+        items[0].needsDownload = true
+        items[0].modified = 0
+        let path = Data(items[0].relativePath.utf8)
+        try await f.service.shelf.applyLibraryScan("builtin", root: f.directory, scan: .init(items: items, incompletePaths: [path]))
+        let requests = OSAllocatedUnfairLock(initialState: 0)
+        let cloud = IndexCloudAccess(
+            snapshot: { _ in .init(availability: .missing) },
+            download: { _ in requests.withLock { $0 += 1 } }, evict: { _ in XCTFail("Never evict an unverified copy") },
+            pollDelay: .milliseconds(20), maxPolls: 200)
+        let controller = FullIndexController(
+            defaults: try XCTUnwrap(UserDefaults(suiteName: f.suite)), service: f.service, observePowerAndThermalChanges: false,
+            cloud: cloud)
+        let inventory = try await f.service.shelf.identityInventory("builtin", scannedOnly: true)
+        XCTAssertEqual(controller.sheetAction("builtin", inventory: inventory, includeCloud: true), .start)
+        XCTAssertEqual(controller.sheetAction("builtin", inventory: inventory, includeCloud: false), .none)
+        controller.start("builtin", includeCloud: true, userInitiated: true)
+        await awaitState { controller.downloading }
+        let entered = expectation(description: "Reading has priority")
+        let release = RestorationGate(entered)
+        let foreground = Task { try await f.service.withForegroundOpening { await release.wait() } }
+        await fulfillment(of: [entered], timeout: 3)
+        await awaitState { controller.waitingForReader }
+        await release.release()
+        try await foreground.value
+        await awaitState { controller.downloading }
+        controller.cancel()
+        await controller.waitForCompletion()
+        XCTAssertFalse(controller.running)
+        XCTAssertTrue(controller.failures.isEmpty)
+        XCTAssertEqual(try f.core.pendingIdentityFiles(shelfId: "builtin").count, 1)
+        XCTAssertLessThanOrEqual(requests.withLock { $0 }, 2)
     }
 
     func testIndexFailuresRemainActionableWithoutOfferingContinue() async throws {

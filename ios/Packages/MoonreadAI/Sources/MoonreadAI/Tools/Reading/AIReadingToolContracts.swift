@@ -65,7 +65,7 @@ extension AIReadingInput {
                 "cursor": "Copy page.nextCursor for more, keeping the other fields unchanged. Omit on the first call.",
                 "maxBytes": "Text size per page; default and maximum 51200. nextCursor continues without losing text.",
                 "limit": "Maximum items on this page. Use nextCursor for more.",
-                "maxHits": "Maximum matches on this page (default 100).",
+                "maxHits": "Maximum matches on this page (default 12).",
                 "caseSensitive": "Default true.",
                 "mode": "regex (default) or literal. Write the pattern only, no command flags.",
             ]
@@ -95,10 +95,6 @@ public enum AISearchMode: String, Codable, CaseIterable, Sendable { case literal
 public enum AIReadingStatus: String, Codable, CaseIterable, Sendable {
     case unread, reading, finished, paused
 }
-/// A read filter can include unsupported states; mutation proposals still accept known states only.
-public enum AIReadingStatusFilter: String, Codable, CaseIterable, Sendable {
-    case unread, reading, finished, paused, other
-}
 public enum AIStatisticsView: String, Codable, CaseIterable, Sendable {
     case summary, days, books, sessions, chapters
 }
@@ -121,20 +117,26 @@ public struct AIGetBookInput: AIReadingInput {
 public struct AIChaptersInput: AIReadingInput {
     public var bookRef: String
     public var query: String?
+    public var includeDetails: Bool?
     public var limit: Int?
     public var cursor: String?
     public static var constraints: [String: [String: JSONValue]] {
-        ["query": ["description": .string("Optional literal chapter-title filter, e.g. 番外 or 第316章. Omit to list all chapters.")]]
+        [
+            "includeDetails": ["description": .string("Set true for byte ranges, word counts and reading coverage.")],
+            "query": ["description": .string("Optional literal chapter-title filter, e.g. 番外 or 第316章. Omit to list all chapters.")],
+        ]
     }
 
     public init(
         bookRef: String,
         query: String? = nil,
+        includeDetails: Bool? = nil,
         limit: Int? = nil,
         cursor: String? = nil
     ) {
         self.bookRef = bookRef
         self.query = query
+        self.includeDetails = includeDetails
         self.limit = limit
         self.cursor = cursor
     }
@@ -452,6 +454,8 @@ public struct AIChaptersResult: Codable, Sendable {
     public var items: [AIChapterResult]
     public var bookRef: String
     public var outlineComplete: Bool
+    // Old receipts without this flag keep their original model projection.
+    var compactForModel: Bool?
 
     public init(items: [AIChapterResult], bookRef: String, outlineComplete: Bool) {
         self.items = items

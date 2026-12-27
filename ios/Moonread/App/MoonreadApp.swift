@@ -38,6 +38,7 @@ struct MoonreadApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        AIInteractiveHost.install { AppInteractiveEvaluator() }
         #if READER_OPEN_DIAGNOSTICS
             ReaderOpenDiagnostics.configure(mode: Self.launchEnvironment.readerOpen.mode)
         #endif
@@ -314,6 +315,7 @@ struct MoonreadApp: App {
                     Task { await cloud.scene(active: false) }
                     MetadataExchangeModel.shared.sceneDidEnterBackground()
                     library.shell.dataManagement.sceneDidEnterBackground()
+                    library.shell.metadataClear.sceneDidEnterBackground()
                     BackgroundSave.perform(name: "保存显示偏好") {
                         await themes.flushPreferences()
                         await readerSettings.flush()
@@ -649,7 +651,7 @@ private struct MoonreadRoot: View {
             AppSearchView(model: library, search: library.shell.search).navigationDestination(for: LibraryRoute.self) {
                 LibraryDestination(route: $0)
             }
-        }.modifier(LibrarySourceTabVisibility(path: library.shell.searchPath))
+        }.modifier(LibrarySourceTabVisibility(path: shell.searchPath, showsTabsAtRoot: true))
             .modifier(AppSearchField(model: library, search: library.shell.search, quickEntry: true))
     }
     private var settingsStack: some View {
@@ -758,15 +760,31 @@ private struct MoonLaunchCover: View {
 /// One owner per source stack: selection replaces tabs; reading keeps them hidden.
 private struct LibrarySourceTabVisibility: ViewModifier {
     let path: [LibraryRoute]
+    var showsTabsAtRoot = false
     @State private var selectingFolders: Set<LibraryLocation> = []
-    private var hidesTabs: Bool {
-        if path.contains(where: \.isReader) { return true }
-        if case let .folder(location) = path.last { return selectingFolders.contains(location) }
-        return false
+    private var visibility: Visibility {
+        if path.contains(where: \.isReader) { return .hidden }
+        if case let .folder(location) = path.last, selectingFolders.contains(location) { return .hidden }
+        return showsTabsAtRoot && path.isEmpty ? .visible : .automatic
     }
     func body(content: Content) -> some View {
         content
             .onPreferenceChange(LibrarySelectingFolders.self) { selectingFolders = $0 }
-            .toolbarVisibility(hidesTabs ? .hidden : .automatic, for: .tabBar)
+            .toolbarVisibility(visibility, for: .tabBar)
+    }
+}
+
+/// Rust owns the atomic ticket. Calls retain this wrapper through evaluation and cancellation.
+private final class AppInteractiveEvaluator: AIInteractiveEvaluator, @unchecked Sendable {
+    private let ticket = moonread_ui_ticket()
+    deinit { moonread_ui_release(ticket) }
+
+    func cancel() { moonread_ui_stop(ticket) }
+
+    func run(_ source: String, _ input: String, _ partial: Bool) throws -> Data {
+        guard !source.utf8.contains(0), !input.utf8.contains(0) else { throw CocoaError(.fileReadCorruptFile) }
+        let output = moonread_ui_evaluate(source, input, partial ? 1 : 0, ticket)
+        defer { moonread_ui_free(output) }
+        return Data(bytes: output, count: strlen(output))
     }
 }

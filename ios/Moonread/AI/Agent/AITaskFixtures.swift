@@ -50,6 +50,22 @@ import MoonreadCoreBindings
             if ReaderSmokeFixture.enabled(in: launchEnvironment) {
                 try await installFixtureSession(
                     AISessionValue(id: "smoke-task-" + session, title: "合成任务", kind: .statistics, listed: false), entries: [])
+                if launchEnvironment.has(.aiModelPicker), availability.isAvailable, conversation("ui-web") == nil {
+                    let sources = ["引用页面", "其他命中"].enumerated().compactMap { index, title in
+                        AIWebSource.make(title: title, url: "https://example.org/\(index)")
+                    }
+                    let output: AISDKProvider.JSONValue = .object([
+                        "status": .string("ok"),
+                        "data": .object([
+                            "answer": .string("合成搜索摘要。"), "connectionID": .string("fixture-deepseek"),
+                            "modelID": .string("deepseek-flash"), "truncated": .bool(false),
+                            "citedSourceRefs": .array([.string(sources[0].id)]),
+                        ]),
+                        "sources": try AIAgentEntry.json(sources),
+                    ])
+                    let history = try fixtureTimeline([try fixtureOutput(output, name: "web_search")], purpose: "核对示例网页")
+                    try await installFixtureSession(.init(id: "ui-web", title: "联网搜索示例"), entries: history)
+                }
                 fixtureSeeded = true
                 return
             }

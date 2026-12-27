@@ -8,7 +8,7 @@ extension AIReadingTools {
             .init(
                 name: "find_books",
                 description: """
-                    Find books in the library. query matches title, author and synopsis; filter selects by reading status, tags, authors or shelves, in the same form as propose_book_filter. Use either or both. totalMatches counts matching files; unknownCount counts files whose details could not be checked. Use list_filter_values for exact tag, author or shelf names. Answer with the books in your reply; use show_books when the reader wants to open specific ones. This tool shows no card.
+                    Search title, author and synopsis or filter by status, tags, authors and shelves. Returns title, fileRef and, when known, bookRef, author, readingStatus and tags. Answer directly when sufficient. totalMatches counts files; unknownCount is unchecked. For exact filter values discover library; for editable filter suggestions discover proposals.
                     """,
                 input: AIFindBooksInput.self, execute: { try await self.findBooks($0) }),
             .init(
@@ -22,19 +22,14 @@ extension AIReadingTools {
                     """,
                 input: AIBookFilterArguments.self, execute: { try await self.proposeBookFilter($0) }),
             .init(
-                name: "show_books",
-                description: """
-                    Show a tappable list of 1–5 books in the given order, using fileRef (preferred) or bookRef from a book tool. Use it only when the reader wants to open specific books; answer counts and comparisons in text. Use propose_book_filter only when the reader asks for a filter to edit or save; do not show both cards for the same purpose.
-                    """,
-                input: AIShowBookListInput.self, executeBookList: { try await self.showBookList($0) }),
-            .init(
                 name: "get_book_info",
                 description: "Read a book's details: author, synopsis, tags, status, progress and size. Supply bookRef or fileRef.",
                 input: AIGetBookInput.self, confirmation: { try await self.confirmBook($0) },
                 execute: { try await self.getBook($0) }),
             .init(
                 name: "list_chapters",
-                description: "List a book's chapters. query finds titles such as 番外 or 第316章 without paging the whole outline.",
+                description:
+                    "Locate chapters by title with query (e.g. 第316章). Default 12 entries. Prefer a targeted lookup to a full outline. get_book_info already gives progress and chapter count.",
                 input: AIChaptersInput.self, confirmation: { try await self.confirmText([$0.bookRef]) },
                 execute: { try await self.chapters($0) }),
             .init(
@@ -47,7 +42,7 @@ extension AIReadingTools {
             .init(
                 name: "search_text",
                 description: """
-                    Search the original text of books. Start with a specific phrase in one book. mode literal matches the text as written; regex allows patterns such as 年龄|岁. Each hit has a positionRef; read_text around it to see the passage. Continue with nextCursor.
+                    Search the original text of books. Start with a specific phrase in one book. mode literal matches the text as written; regex allows patterns such as 年龄|岁. Use chapterRef for a chapter. Cite existing hits directly, even on partial pages. Read around positionRef only for missing context. Continue with nextCursor for more evidence or exhaustive searches. Partial coverage cannot prove absence.
                     """,
                 input: AIRGInput.self, confirmation: { try await self.confirmText($0.bookRefs) },
                 execute: { try await self.searchText($0) }),

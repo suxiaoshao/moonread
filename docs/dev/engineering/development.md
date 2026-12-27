@@ -32,6 +32,7 @@ Nix 管理开发依赖；本机 Xcode 提供 Apple SDK、Clang、链接器、资
 工程使用 Swift 6 及完整并发检查。主 App 使用 `Moonread` scheme；从 Finder 打开工程也会通过 `nix develop --no-update-lock-file` 使用锁定 Cargo。
 
 - 构建阶段先进入 Nix devShell，再在本机按 PATH、`$HOME/.cargo/bin/mbx` 的顺序寻找 mbx；找到时用 `mbx build`，否则用 `cargo build`。CI 始终直接用 Cargo。mbx 使用 devShell 中锁定的 Cargo/Rust（含 iOS targets），不选系统 rustup 工具链；UniFFI 绑定生成仍用 Cargo。
+- [交互回答运行时](../../../crates/moonread-ai-ui/Cargo.toml) 独立锁定依赖和优化配置。Xcode 用 Cargo 按当前 SDK 为它生成绑定并编译 release 静态库，只有主 App 链接。CI 单独执行格式、Clippy、测试与许可清单核对。
 - 构建阶段每次编译当前 Rust 库与 host bindgen 工具，再运行生成器；三段分别输出耗时。target、Debug/Release、链接路径声明在 [Rust.xcconfig](../../../ios/Rust.xcconfig)。
 - 主 App 的 `Prune unused math fonts` 阶段依赖 SwiftPM 已复制的资源 bundle，在 Release 签名前只保留 Latin Modern Math 的 OTF、metrics plist 与三份许可证；上游依赖不变。该阶段每次构建执行，防止增量复制恢复未用字体，缺少必需资源时构建失败。Debug 的 SwiftPM 资源 bundle 有独立临时签名，不做裁剪。
 - UniFFI 绑定由本地 Swift 包 `ios/Packages/MoonreadCoreBindings` 编译。包内提交 Swift 接口、C 头和 module map。Xcode 构建使用锁定生成器和 [uniffi.toml](../../../crates/moonread-core/uniffi.toml)，对当前 SDK 的 Rust 静态库用 `--no-format` 重新生成到临时目录，逐文件比对。接口缺失或内容不一致会使构建失败。只有符合[缓存复用条件](repository.md#单份-macos-缓存)的 PR CI 跳过重新生成。
@@ -70,6 +71,8 @@ Nix 管理开发依赖；本机 Xcode 提供 Apple SDK、Clang、链接器、资
 ### 官网与商店原图（独立 DEBUG 测试）
 
 `StoreScreenshots` 是独立 scheme。拍摄参数、原创样书和入口使用 DEBUG 隔离夹具，拒绝用户 iCloud／Downloads 路径，不访问真实 AI 服务。场景及输出由 [StoreScreenshots.swift](../../../ios/MoonreadUITests/StoreScreenshots.swift) 和 [export.py](../../../ios/StoreScreenshots/export.py) 定义，批次、单页对照和来源核验见[截图参考](../../../.agents/skills/moonread-release/references/screenshots.md)。
+
+模拟器上的 [UI runner](../../../ios/MoonreadUITests/UITestDataCleanup.swift) 在普通用例保存失败附件后、截图批次完成导出后回收隔离资料、临时书架和系统阅读夹具。同一用例中的 App 重开继续使用同一 UUID。归属记录放在夹具之外，中断后下次测试只补清已登记且已释放会话锁的目录。普通 App 资料、Documents、未登记的旧目录、系统桌面和导出成品保留。
 
 ### 云能力与 Personal Team
 

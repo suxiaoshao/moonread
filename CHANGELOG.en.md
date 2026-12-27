@@ -4,6 +4,14 @@
 
 Starting with 1.0.1, entries use the finalized App Store “What’s New” notes.
 
+## 1.15
+
+- You can now edit book details even after removing a book from your shelves. Go to Settings → Data Management → Book Information. Clear details for several books at once without losing files or reading records.
+- The optional reading assistant can show an interactive character map or flashcards. Tap a linked passage to check the text. Choose a supported service for Web Search and see which pages were cited and which were other results.
+- Moonread recognizes consecutive chapter numbers more reliably. It can also tell volume and chapter titles apart when they share a line. Tap a volume with no chapters to jump to its first line.
+- When a book in a folder you added changes, Moonread rechecks its existing index. You can retry failed downloads when building the index manually.
+- When you return to the Search tab from a book, your results stay in place and the keyboard stays closed.
+
 ## 1.14
 
 - In paged mode, each chapter starts on a fresh page. Hide the chapter, progress, time and battery at the top, or adjust the top and bottom margins separately for portrait, landscape and larger displays.

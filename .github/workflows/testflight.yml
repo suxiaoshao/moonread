@@ -639,6 +639,8 @@ jobs:
               require(not any(marker in strings for marker in markers), 'diagnostic/test entry in ' + info['CFBundleIdentifier'])
           require(not command('git', 'status', '--porcelain', '--untracked-files=no').strip(), 'source worktree changed')
           locks = ['flake.lock', 'Cargo.lock', 'ios/Moonread.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved']
+          if pathlib.Path('crates/moonread-ai-ui/Cargo.toml').is_file():
+              locks.append('crates/moonread-ai-ui/Cargo.lock')
           audit = {**meta, 'sourceBranch': os.environ['SOURCE_BRANCH'], 'sourceSHA': os.environ['EXPECTED_SHA'],
                    'ipaSHA256': digest(ipas[0]), 'lockSHA256': {p: digest(pathlib.Path(p)) for p in locks},
                    'xcode': command('xcodebuild', '-version').decode().strip(),

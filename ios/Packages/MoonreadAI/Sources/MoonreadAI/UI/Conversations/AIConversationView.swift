@@ -40,7 +40,6 @@ public struct AIConversationView: View {
     @State private var atBottom = true
     @State private var visible = false
     @FocusState private var inputFocused: Bool
-    @State private var restoreInputFocus = false
     @State private var notice: AIActionNotice?
     @Environment(\.launchEnvironment) private var launchEnvironment
     @State private var feedbackPresenter = AIReplyFeedbackPresenter()
@@ -66,7 +65,6 @@ public struct AIConversationView: View {
             visible = false
             ai.cancelHistoryRequest(conversationID)
             notice = nil
-            restoreInputFocus = false
             ai.proposals.closeSession(conversationID)
         }
     }
@@ -77,8 +75,7 @@ public struct AIConversationView: View {
         let indexed = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
         let canPage = visible && positionedFor == opening && conversation.loadingHistoryEdge == nil && notice == nil
         AIChatLayout(
-            isEmpty: rows.isEmpty, atBottom: atBottom, queue: conversation.head.queue,
-            showLatest: { await returnToLatest(conversation.id) },
+            isEmpty: rows.isEmpty, queue: conversation.head.queue,
             cancelQueued: { ai.cancelQueued(conversation.id, inputID: $0) }
         ) { bottomInset in
             var list = AIMessageList(
@@ -102,7 +99,8 @@ public struct AIConversationView: View {
                     Group {
                         if let row = indexed[id] {
                             AIMessageRowView(
-                                row: row, conversationID: conversationID, taskObject: taskObject,
+                                row: row, presentation: conversation.messagePresentation, conversationID: conversationID,
+                                taskObject: taskObject,
                                 preview: { attachmentPreview = $0 },
                                 host: host, onHostAction: performHostAction, toggleProcessItem: toggle
                             )
@@ -138,14 +136,23 @@ public struct AIConversationView: View {
             AIComposer(
                 conversation: conversation, placement: placement, modelTarget: .conversation(conversation.id),
                 pickingKind: $pickingKind, attachmentPreview: $attachmentPreview, inputFocused: $inputFocused,
+                showLatest: atBottom ? nil : { await returnToLatest(conversation.id) },
                 onSend: {
-                    restoreInputFocus = inputFocused
+                    inputFocused = false
                     Task { await returnToLatest(conversation.id) }
                 })
         }
         .task(id: opening) {
             guard positionedFor != opening else { return }
             highlightedTurn = nil
+            if let saved = conversation.messagePresentation.returnAnchor {
+                conversation.messagePresentation.returnAnchor = nil
+                if indexed[saved.id] != nil {
+                    positionedFor = opening
+                    listRequest = .init(target: saved.offset.map { .returning(saved.id, $0) } ?? .bottom)
+                    return
+                }
+            }
             guard let anchor else {
                 await returnToLatest(conversationID)
                 if !Task.isCancelled { positionedFor = opening }
@@ -163,12 +170,6 @@ public struct AIConversationView: View {
             if !Task.isCancelled { highlightedTurn = nil }
         }
         .navigationTitle(conversation.title).navigationBarTitleDisplayMode(.inline)
-        .onChange(of: conversation.submitting) { _, submitting in
-            if !submitting, restoreInputFocus, visible {
-                inputFocused = true
-                restoreInputFocus = false
-            }
-        }
         .onReceive(MainActorNotifications.publisher(for: .aiActionFailed)) { notification in
             guard visible, let event = notification.object as? AIActionNotice, event.sessionID == conversationID else { return }
             notice = event

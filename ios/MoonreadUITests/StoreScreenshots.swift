@@ -4,14 +4,23 @@ import XCTest
 /// Opt-in synthetic photography; never part of the critical UI test plan.
 @MainActor final class StoreScreenshots: XCTestCase {
     private let app = XCUIApplication()
+    private let testData = UITestDataCleanup()
     private let environment = ProcessInfo.processInfo.environment
     private var language = "zh-Hans"
     private func option(_ name: String) -> String? {
         guard let value = environment[name], !value.isEmpty, !value.hasPrefix("$(") else { return nil }
         return value
     }
+    override func tearDown() {
+        guard environment["STORE_SCREENSHOTS"] == "1" else { return }
+        MainActor.assumeIsolated { [app, testData] in
+            app.terminate()
+            do { try testData.finish(in: app) } catch {
+                XCTFail("Could not clean isolated screenshot data (\(UITestDataCleanup.diagnostic(error)))")
+            }
+        }
+    }
     func testCapture() throws {
-        defer { app.terminate() }
         continueAfterFailure = false
         guard environment["STORE_SCREENSHOTS"] == "1" else { throw XCTSkip("Use the StoreScreenshots scheme") }
         // The host exporter owns matrix expansion/deduplication. The runner only
@@ -34,8 +43,9 @@ import XCTest
             if XCUIDevice.shared.orientation != target { XCUIDevice.shared.orientation = target }
         }
         let json = String(decoding: try JSONEncoder().encode(capture), as: UTF8.self)
+        let session = try testData.prepare(in: app, screenshot: true)
         app.launchArguments = [
-            "--ui-testing", "--ui-test-session", UUID().uuidString,
+            "--ui-testing", "--ui-test-session", session,
             "--ui-test-reader-fixture", "--ui-test-store-screenshots", "--ui-test-store-capture", json,
             "--disable-tips", "--ui-test-storefront", capture.storefront,
             "-AppleLanguages", "(\(language))", "-AppleLocale", capture.locale,
@@ -43,7 +53,7 @@ import XCTest
         app.launchEnvironment["MOONREAD_TEST_CREDENTIALS"] = "memory"
         app.launch()
         let settingsOverview = capture.scene == "R10" || capture.scene == "R21"
-        if settingsOverview { deferAccountVerification() }
+        if settingsOverview || ["R05", "R07", "R17"].contains(capture.scene) { deferAccountVerification() }
         if capture.isPage {
             let readyID = [
                 "book-details": "statisticsSummary", "reader-settings": "readerTypographyControls",
@@ -185,9 +195,6 @@ import XCTest
                 let next = app.buttons["listeningNextSentence"]
                 waitUntil { previous.exists && next.exists && !previous.frame.isEmpty && !next.frame.isEmpty }
                 settled(playback)
-                XCTAssertFalse(
-                    XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists,
-                    "R15 cannot capture a system alert")
             default:
                 readableBody()
                 settled(body())
@@ -201,10 +208,11 @@ import XCTest
                 let content = capture.scene == "R10" ? app.buttons["exportAllReadingData"] : element("storageCategory-database")
                 settled(ready(content))
             }
-            XCTAssertFalse(
-                XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists,
-                "Cannot capture a system alert")
         }
+        // A system alert can cover even a non-interactive scene without appearing in app.alerts.
+        XCTAssertFalse(
+            XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.exists,
+            "Cannot capture a system alert")
         if capture.scene != "R04" { XCTAssertFalse(app.alerts.firstMatch.exists, "Unexpected alert is not a valid scene") }
         try exchange(["kind": "photo", "capture": try object(capture)])
     }
@@ -258,7 +266,7 @@ import XCTest
         _ = deferAccountVerification(in: XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch)
     }
     private func deferAccountVerification(in alert: XCUIElement) -> Bool {
-        let titles = ["Apple Account Verification", "Apple 账户验证", "Apple 帳號驗證"]
+        let titles = ["Apple Account Verification", "Apple 账户验证", "Apple账户验证", "Apple 帳號驗證"]
         guard alert.exists else { return false }
         let title = alert.label.replacingOccurrences(of: "\u{00a0}", with: " ")
         guard titles.contains(title) || alert.staticTexts.matching(NSPredicate(format: "label IN %@", titles)).firstMatch.exists else {
@@ -267,7 +275,7 @@ import XCTest
         let later = alert.buttons.matching(
             NSPredicate(
                 format: "label IN %@",
-                ["Not Now", "现在不要", "稍后", "現在不要", "稍後"])
+                ["Not Now", "现在不要", "稍后", "以后", "現在不要", "稍後"])
         ).firstMatch
         guard later.isHittable else { return false }
         later.tap()

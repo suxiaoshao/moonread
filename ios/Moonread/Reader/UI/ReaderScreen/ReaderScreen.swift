@@ -102,7 +102,7 @@ struct ReaderScreen: View {
                         AIReadingConversation(
                             context: aiContext(request.context), close: request.close, selected: request.selected,
                             openingIsActive: request.openingIsActive,
-                            readingSearch: .init(isOpenBook: request.isOpenBook, returnToBook: request.close))
+                            readingSearch: .init(isOpenBook: request.isOpenBook, returnToBook: request.close, preview: request.preview))
                     }
                     .environment(ai).environment(library)
                     .environment(\.launchEnvironment, launchEnvironment)

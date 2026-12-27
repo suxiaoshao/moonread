@@ -8,7 +8,7 @@ public struct AICoverModePicker: View {
     @Environment(AIService.self) private var ai
     @Environment(\.theme) private var theme
     @Binding public var mode: AICoverMode
-    private func available(_ mode: AICoverMode) -> Bool { ai.providers.purposeSelection(mode.purpose) != nil }
+    private func available(_ mode: AICoverMode) -> Bool { Self.canStart(mode, ai) }
     public var body: some View {
         VStack(alignment: .leading, spacing: LayoutTokens.compact) {
             Picker("方式", selection: $mode) {
@@ -21,7 +21,9 @@ public struct AICoverModePicker: View {
         }
         .onAppear { if !available(mode), let other = AICoverMode.all.first(where: available) { mode = other } }
     }
-    public static func canStart(_ mode: AICoverMode, _ ai: AIService) -> Bool { ai.providers.purposeSelection(mode.purpose) != nil }
+    public static func canStart(_ mode: AICoverMode, _ ai: AIService) -> Bool {
+        mode == .find ? ai.providers.canFindCover : ai.providers.purposeSelection(.image) != nil
+    }
 }
 
 /// A candidate as the session presents it; bytes stay with the session's attachment store.

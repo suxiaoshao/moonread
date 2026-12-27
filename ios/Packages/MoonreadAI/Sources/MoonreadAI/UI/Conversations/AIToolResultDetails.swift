@@ -477,6 +477,10 @@ struct AIToolResultDetails {
         case "read_text": read()
         case "search_text": hits()
         case "list_marks": marks()
+        case AIInteractiveGuide.name:
+            if result.object["version"]?.string == AIInteractiveGuide.version {
+                add(["guide"], String(localized: "结果"), [.init(key: ["guide"], text: String(localized: "本地交互 · 操作不会发送给模型"))])
+            }
         case "get_reading_statistics": statistics()
         case "get_current_time": environment()
         case "web_search", "search_cover": web()
@@ -755,9 +759,16 @@ struct AIToolResultDetails {
         let sources = AIWebSource.committed(in: result, tool: item.name)
         let answer = data.object["answer"]?.string
         if let answer, !answer.isEmpty { add(["answer"], String(localized: "搜索回答"), [.init(key: ["answer"], text: answer)]) }
-        add(
-            ["web"], String(localized: "网页来源"),
-            sources.map { .init(key: ["url", $0.url], text: $0.title, subtitle: URL(string: $0.url)?.host, web: $0) })
+        let cited = data.object["citedSourceRefs"]?.array.map { Set($0.compactMap(\.string)) }
+        func rows(_ items: [AIWebSource]) -> [Row] {
+            items.map { .init(key: ["url", $0.url], text: $0.title, subtitle: URL(string: $0.url)?.host, web: $0) }
+        }
+        if let cited, !cited.isEmpty {
+            add(["cited"], String(localized: "搜索回答引用"), rows(sources.filter { cited.contains($0.sourceRef) }))
+            add(["web"], String(localized: "其他检索结果"), rows(sources.filter { !cited.contains($0.sourceRef) }))
+        } else {
+            add(["web"], String(localized: "网页来源"), rows(sources))
+        }
         if item.name == "search_cover", let value = decode(AIFindCoverResult.self) {
             let candidates = value.candidates.count
             let count = sources.count

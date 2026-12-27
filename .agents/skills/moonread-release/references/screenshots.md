@@ -1,16 +1,23 @@
 # 商店、官网原图与单页对照
 
+## 原素材目录
+
+- 拍摄前按场景、版本、设备、语言和明暗查找在用原件。跨版本原件入口为 `build/Release/1.4-screenshots/`，按 `sources.json` 中的用途 ID 和 `origin` 核对来源。原图和录屏按采集清单核对摘要及审图状态，成品记录用到的源 ID。
+- 成稿和上架后按[任务收尾](../../moonread-collaboration/SKILL.md#任务收尾)处理临时资料。有本机素材库时运行 `python3 -B build/Release/media-library/refresh.py`，按 SHA-256 合并展示，核对在用脚本、软链接和成品来源。
+
 ## 批量采集
 
 使用独立的 `StoreScreenshots` scheme，不进入日常关键 UI 测试。拍摄参数、原创样书与处理入口都只存在于 DEBUG（#83）；每次启动使用随机 UUID 的临时书库，拒绝用户 iCloud / Downloads 路径。不能用用户小说或真实 AI 网络请求作夹具。
 
-先对比上一版原图，只拍有变化或旧图里没有的页面。官网和商店共用一份原图，不能按用途重复拍。源码或构建参数变化后先重新编译；同一源码、SDK 和架构下，后续批次复用同一份测试产物。进入一次 Nix shell，在仓库根目录运行：
+按[本版材料清单](../SKILL.md#材料与原图)选择场景，官网和商店共用合适的原图。源码或构建参数变化后先重新编译；同一源码、SDK 和架构下，后续批次复用同一份测试产物。进入一次 Nix shell，在仓库根目录运行：
 
 ```sh
 nix develop --no-update-lock-file
+xcrun simctl list devices available
+# 按版本、设备组与拍摄环境选择已有模拟器，将下方占位符换成对应 UDID。
 common=(
   -project ios/Moonread.xcodeproj -scheme StoreScreenshots -configuration Debug
-  -destination 'platform=iOS Simulator,id=FFA6F448-E09C-4885-B59C-53C5E07185F5'
+  -destination 'platform=iOS Simulator,id=<SIMULATOR_UUID>'
   -derivedDataPath build/DerivedData -parallel-testing-enabled NO
   -onlyUsePackageVersionsFromResolvedFile -collect-test-diagnostics never
   CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=YES
@@ -27,12 +34,12 @@ xcodebuild "${common[@]}" STORE_SCREENSHOT_DEVICE=iphone-medium \
 
 | 设备组 | 已有模拟器 | 原生 PNG 尺寸与准备 |
 | --- | --- | --- |
-| `iphone-medium` | iPhone 18 Pro，`FFA6F448-E09C-4885-B59C-53C5E07185F5` | 1206×2622，20 pt |
-| `ipad-portrait` / `ipad-landscape` | iPad Pro 13-inch (M5)，`0F4A5FC1-EA80-4A88-81C2-D1650CFCA791` | 2064×2752 / 2752×2064，24 pt；系统设为全屏 App。`ipad-13` 可一次选中矩阵 P/L 两种方向 |
-| `duo-outer` | iPhone Duo，`6E42EBA5-DA26-4E2C-BF50-0CA9DC193893` | 1398×2034，20 pt；DeviceHub Closed |
+| `iphone-medium` | iPhone 18 Pro | 1206×2622，20 pt |
+| `ipad-portrait` / `ipad-landscape` | iPad Pro 13-inch (M5) | 2064×2752 / 2752×2064，24 pt；系统设为全屏 App。`ipad-13` 可一次选中矩阵 P/L 两种方向 |
+| `duo-outer` | iPhone Duo | 1398×2034，20 pt；DeviceHub Closed |
 | `duo-inner` | 同一台 Duo | 2853×2007，20 pt；先在 DeviceHub Open。方向参数不能代替真实展开，不自动折叠 |
 
-Duo 必须在 DeviceHub 选择 Closed / Open，再核对 App 布局。Xcode 27.2、iOS 27.1 实测：Closed 时用 `simctl io … screenConfig` 打开内屏 `primary-1`、关闭外屏 `primary`，DeviceHub 姿态仍是 Closed，内屏只输出 2007×2853 的纯黑画面。恢复两块屏幕供电后仍是黑画面；重启同一台模拟器后，用 DeviceHub Open 才得到 2853×2007 的内屏 App 布局，再选 Closed 恢复 1398×2034 的外屏。因此导出器只读取当前姿态对应的屏幕，不通过电源命令切换姿态。
+用 Device Hub 切换 Duo 开合并核对 App 布局。屏幕供电命令不会切换折叠姿态。
 
 | 场景 | 实际内容 |
 | --- | --- |
@@ -56,17 +63,17 @@ Duo 必须在 DeviceHub 选择 Closed / Open，再核对 App 布局。Xcode 27.2
 
 R04 的桌面只需准备一次：倒数第二页是拍摄页，只放月读中号「继续阅读」小组件，退出编辑状态；最后一页保留已安装的开发 App 和 XCTest runner。首次安装后如图标落在拍摄页，把它们移到最后一页，后续不卸载或清理。运行前停在拍摄页或最后一页，测试从 App 回桌面后会检查当前页；找不到组件时向右翻一页，再等待可见组件显示本批书名、章节和进度。若失败，检查桌面分工、组件尺寸和系统语言，从拍摄页重跑。App 的语言参数不改变 SpringBoard；必须在模拟器设置切到本批系统语言。独立的 `StoreScreenshots/catalog.json` 不改正常 `SystemReading/v1`。
 
-pre-action 调用 `ios/StoreScreenshots/export.py` 展开所选批次并启动导出协作器；post-action 只停止协作器，保留 runner、桌面和组件配置。不要求拍完恢复系统语言或明暗。固定系统状态栏 9:41、满电满格，阅读器当前时间仍走真实路径。
+pre-action 调用 `ios/StoreScreenshots/export.py` 展开所选批次并启动导出协作器。协作器写完原图及回执才确认。截图 runner 在批次结束后关闭 App 并回收本批隔离目录。post-action 停止协作器，保留 runner、桌面和组件配置。不要求拍完恢复系统语言或明暗。固定系统状态栏 9:41、满电满格，阅读器当前时间仍走真实路径。
 
 R15 使用隔离合成书库，在正文就绪后以生产播放条和高亮显示固定的朗读句，不创建语音合成任务。按版本已登记的用途 ID 选择语言、设备和明暗，官网与商店复用原图。
 
 [导出脚本](../../../../ios/StoreScreenshots/export.py)的 `VERSIONED_GALLERY_SCENES` 表列出各版本直写长期集的场景。命中表的原图写入长期集 `build/Release/1.4-screenshots/raw/<版本>/<语言>/<设备组>/<light|dark>/<场景>.png`，本批凭证写入对应版本的 `capture-manifest.json`。凭证记录来源提交与差异摘要、设备和运行时、像素、方向、App 实际应用的配置及 PNG SHA。逐张核对后再更新长期集的 `sources.json` 和 `raw/manifest.json`，旧图留在原版本目录。其余商店场景写入 `build/Release/<工程MARKETING_VERSION>-screenshots/raw/` 下对应设备、语言和明暗的目录。
 
-只导出原生 PNG，不缩放、不叠标题；按 RGB 排除黑图，去掉误导方向的 EXIF，核对尺寸/姿态。manifest 的像素检查不代替人工审图，默认 `review=pending-visual-review`。错误写入 `build/StoreScreenshots/export.log` 并使当前用例失败。中断后保留已有原图与证据，继续时只补缺项，不要求清理模拟器或重拍已完成且画面未变的页面。
+只导出原生 PNG，不缩放、不叠标题；按 RGB 排除黑图，去掉误导方向的 EXIF，核对尺寸/姿态。manifest 的像素检查不代替人工审图，默认 `review=pending-visual-review`。错误写入 `build/StoreScreenshots/export.log` 并使当前用例失败。拍摄中断后按本批清单核对进度，续拍缺失或不合格的画面。
 
 ## 单页对照
 
-沿用独立的 `StoreScreenshots` scheme，通过 DEBUG 夹具直接打开指定页面。先对比已有页面图，只补需核对的页面，不增加日常 UI 用例。拍 iPad 浅色横屏详情时，在批量示例的 Nix shell 中把 `common` 的 destination 改为 `platform=iOS Simulator,id=0F4A5FC1-EA80-4A88-81C2-D1650CFCA791`。当前源码还没有测试产物时先执行一次 `xcodebuild "${common[@]}" build-for-testing`，然后：
+沿用 `StoreScreenshots` scheme 的 DEBUG 夹具直接打开目标页面。以下以 iPad 横屏为例，用对应 iPad 的 UDID 设置上文 `common` 的 destination。当前源码还没有测试产物时先执行一次 `xcodebuild "${common[@]}" build-for-testing`，然后：
 
 ```sh
 xcodebuild "${common[@]}" STORE_SCREENSHOT_DEVICE=ipad-13 \

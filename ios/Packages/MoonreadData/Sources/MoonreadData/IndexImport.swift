@@ -604,17 +604,8 @@ extension ReaderIndex {
             guard identity.contentSha256 == contentSHA else { throw DataError.sourceChanged }
             exactIdentity = identity
         } else {
-            exactIdentity = try Row.fetchOne(
-                db,
-                sql: """
-                    SELECT encoding,utf8_bytes,char_count FROM main.source_identities
-                    WHERE raw_sha256=? AND decoding=? AND content_sha256=?
-                    """, arguments: [raw, policy, contentSHA]
-            ).map {
-                .init(
-                    contentSha256: contentSHA, rawSha256: raw, encoding: $0["encoding"], sourceBytes: source.size,
-                    utf8Bytes: $0["utf8_bytes"], charCount: $0["char_count"])
-            }
+            let cached = try Self.cachedIdentity(db, rawSHA: raw, decoding: policy, size: source.size)
+            exactIdentity = cached?.contentSha256 == contentSHA ? cached : nil
         }
         return try Self.writeSourceIdentity(
             db, file: source.file, size: source.size, modified: source.modified,

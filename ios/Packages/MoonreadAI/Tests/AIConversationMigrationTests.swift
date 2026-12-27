@@ -208,11 +208,15 @@ final class AIConversationMigrationTests: AIRepositoryFixture {
         let url = try fixtureURL()
         let (suite, defaults) = defaults(for: url)
         let legacy = legacyURL(for: url)
-        let fixture = try writeV2(at: legacy)
+        let fixture = try autoreleasepool { try writeV2(at: legacy) }
+        // SwiftData may still be checkpointing its WAL when the fixture switches to GRDB.
+        var configuration = Configuration()
+        configuration.busyMode = .timeout(5)
         let toolNameKey = marker(for: url)
         defaults.set(AIToolNameMigration.version, forKey: toolNameKey)
 
-        let original = try await DatabaseQueue(path: legacy.path).write { db in
+        let writer = try DatabaseQueue(path: legacy.path, configuration: configuration)
+        let original = try await writer.write { db in
             let lastRow = try XCTUnwrap(
                 Row.fetchOne(db, sql: "SELECT Z_PK, ZUPDATED FROM ZAICONVERSATIONRECORD ORDER BY Z_PK DESC LIMIT 1"))
             let key: Int64 = lastRow["Z_PK"]
@@ -220,6 +224,7 @@ final class AIConversationMigrationTests: AIRepositoryFixture {
             try db.execute(sql: "UPDATE ZAICONVERSATIONRECORD SET ZUPDATED = 'invalid' WHERE Z_PK = ?", arguments: [key])
             return (key, seconds)
         }
+        try writer.close()
         do {
             _ = try await AIRepository.open(url: url, defaultsSuite: suite)
             XCTFail("A conversation without a readable timestamp must abort the import")
@@ -227,19 +232,23 @@ final class AIConversationMigrationTests: AIRepositoryFixture {
             guard case .incompatible? = error as? AIConversationStoreError else { throw error }
         }
 
-        try readDatabase(url) { db in
+        let rolledBack = try DatabaseQueue(path: url.path, configuration: configuration)
+        try await rolledBack.read { db in
             for table in ["conversation", "head", "entry", "asset", "import_state"] {
                 XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM \(table)"), 0, table)
             }
         }
+        try rolledBack.close()
         XCTAssertEqual(defaults.integer(forKey: toolNameKey), AIToolNameMigration.version)
-        try await DatabaseQueue(path: legacy.path).write { db in
+        let repair = try DatabaseQueue(path: legacy.path, configuration: configuration)
+        try await repair.write { db in
             XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM ZAICONVERSATIONRECORD"), 4)
             XCTAssertEqual(
                 try String.fetchOne(db, sql: "SELECT ZUPDATED FROM ZAICONVERSATIONRECORD WHERE Z_PK = ?", arguments: [original.0]),
                 "invalid")
             try db.execute(sql: "UPDATE ZAICONVERSATIONRECORD SET ZUPDATED = ? WHERE Z_PK = ?", arguments: [original.1, original.0])
         }
+        try repair.close()
         let repository = try await AIRepository.open(url: url, defaultsSuite: suite)
         let sessions = try await repository.sessions()
         let expected = fixture.sessions.sorted { $0.updated > $1.updated }

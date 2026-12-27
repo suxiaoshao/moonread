@@ -593,3 +593,57 @@ final class ReaderSessionReaderIntegrationTests: ReaderIntegrationFixture {
     }
 
 }
+
+extension ReaderSessionReaderIntegrationTests {
+    @MainActor func testAssistantReferenceRequiresCurrentVisitAndAdoptsProgressOnlyOnExplicitContinue() async throws {
+        let (root, service, _, _, book, _, suite) = try singleBookFixture()
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+        }
+        let session = ReaderSession(service: service)
+        await session.open(.book(book.id))
+        await awaitState { session.window != nil }
+        let origin = UInt64("第一章 合成甲\n".utf8.count)
+        let start = origin + 6
+        session.coverVisibilityChanged(false)
+        session.moved(to: origin, settled: true)
+        await session.flush()
+        let sha = try XCTUnwrap(session.book?.readingKey.formalSHA256)
+        let context = ReaderPassageContext(
+            contentSHA: sha, title: "书", chapter: nil, start: origin, end: nil, progress: nil, selection: nil)
+        let tools = session.toolsSession
+        tools.send(.open(.ai(context)))
+        let visit = try XCTUnwrap(tools.render.visit?.id)
+        tools.assistantResized(visit: visit, large: true)
+        XCTAssertFalse(tools.previewReference(visit: UUID(), sha: sha, start: start, end: nil))
+        XCTAssertFalse(tools.previewReference(visit: visit, sha: "another", start: start, end: nil))
+        XCTAssertFalse(tools.previewReference(visit: visit, sha: sha, start: start, end: UInt64.max))
+        XCTAssertNil(session.browseOrigin)
+        XCTAssertTrue(tools.previewReference(visit: visit, sha: sha, start: start, end: start + 3))
+        await awaitState { tools.render.compact == .browse && !session.navigating }
+        XCTAssertEqual(session.browseOrigin, origin)
+        XCTAssertEqual(session.focusRange, .init(startUtf8: start, endUtf8: start + 3, text: ""))
+        await session.flush()
+        let preview = try await service.reader.snapshot(book.id)
+        XCTAssertEqual(preview.book.positionUtf8, origin)
+        tools.send(.returnToPreview)
+        await awaitState { tools.render.visit != nil && !session.navigating }
+        XCTAssertEqual(session.anchor, origin)
+        XCTAssertNil(session.browseOrigin)
+        let restored = try XCTUnwrap(tools.render.visit)
+        guard case .ai(let restoredContext) = restored.route else { return XCTFail("Missing conversation") }
+        XCTAssertEqual(restoredContext.start, origin)
+        XCTAssertEqual(tools.largeAssistantVisit, restored.id)
+        XCTAssertFalse(tools.previewReference(visit: visit, sha: sha, start: start, end: nil))
+        XCTAssertTrue(tools.previewReference(visit: restored.id, sha: sha, start: start, end: nil))
+        await awaitState { tools.render.compact == .browse && !session.navigating }
+        XCTAssertNil(session.focusRange)
+        tools.send(.continueHere)
+        await awaitState { session.browseOrigin == nil && !session.navigating }
+        XCTAssertNil(tools.render.visit)
+        await session.leave().value
+        let saved = try await service.reader.snapshot(book.id)
+        XCTAssertEqual(saved.book.positionUtf8, start)
+    }
+}

@@ -8,17 +8,15 @@ import MoonreadSearchText
 
 public actor AIReadingTools {
     private let reader: AIReadingAccess
-    private let owner: String?
     private struct Cursor: Codable {
         var signature: String
         var offset: Int
     }
     private let lineLimit: Int
-    public init(reader: AIReadingAccess, lineLimit: Int = 2000, owner: String? = nil) {
+    public init(reader: AIReadingAccess, lineLimit: Int = 2000) {
         precondition((1...2000).contains(lineLimit))
         self.reader = reader
         self.lineLimit = lineLimit
-        self.owner = owner
     }
     public static func ref(_ type: String, _ key: String) -> String {
         AIReference.make(type, key)
@@ -71,19 +69,25 @@ public actor AIReadingTools {
         _ items: [T], signature: String, cursor token: String?, limit: Int
     ) throws -> ([T], AIToolPage) {
         let start = try cursorOffset(token, signature: signature)
-        return try pageWindow(Array(items.dropFirst(start).prefix(limit)), start: start, total: items.count, signature: signature)
+        return try pageWindow(items.dropFirst(start).prefix(limit), start: start, total: items.count, signature: signature)
     }
 
-    private func pageWindow<T: Codable & Sendable>(
-        _ items: [T], start: Int, total: Int, signature: String
-    ) throws -> ([T], AIToolPage) {
+    private func pageWindow<Items: Sequence>(
+        _ items: Items, start: Int, total: Int, signature: String
+    ) throws -> ([Items.Element], AIToolPage) where Items.Element: Encodable {
         guard start <= total else { throw AIToolError("stale_cursor", field: "cursor") }
-        var count = items.count
-        while count > 1, try JSONEncoder().encode(Array(items.prefix(count))).count > 50 * 1024 { count -= 1 }
-        guard count > 0 || start == total else { throw AIToolError("resource_limit") }
-        let end = start + count
+        let encoder = JSONEncoder()
+        var rows: [Items.Element] = []
+        var size = 2  // Array brackets. Keep a single oversized item to guarantee progress.
+        for item in items {
+            size += try encoder.encode(item).count + (rows.isEmpty ? 0 : 1)
+            if !rows.isEmpty && size > 50 * 1024 { break }
+            rows.append(item)
+        }
+        guard !rows.isEmpty || start == total else { throw AIToolError("resource_limit") }
+        let end = start + rows.count
         let next = end < total ? try cursor(end, signature: signature) : nil
-        return (Array(items.prefix(count)), .init(nextCursor: next, complete: end == total))
+        return (rows, .init(nextCursor: next, complete: end == total))
     }
     private func source(_ ref: String, _ range: AIToolRange, title: String = "") -> AIToolSource {
         .init(
@@ -175,34 +179,6 @@ public actor AIReadingTools {
         return .init(
             status: found.unknownCount == 0 ? "ok" : "partial",
             data: .init(totalMatches: found.count, unknownCount: found.unknownCount, items: rows), page: page)
-    }
-
-    func showBookList(_ input: AIShowBookListInput) async throws -> (AIToolResponse<AIShownBooksResult>, [AIBookListPresentation]) {
-        try input.validate()
-        let resolved = try await reader.aiBookListEntries(input.refs, true)
-        let entries = try input.refs.enumerated().map { index, ref in
-            let field = "refs[\(index)]"
-            if resolved.folders.contains(ref) { throw AIToolError("invalid_argument", field: field) }
-            guard let entry = resolved.entries[ref] else { throw AIToolError("not_found", field: field) }
-            return entry
-        }
-        var books: [AIBookListPresentation] = []
-        for (ref, entry) in zip(input.refs, entries) {
-            let author = entry.displayMetadata?.author
-            let book = AIShownBooksResult.Item(ref: ref, title: entry.title, author: author.flatMap { $0.isEmpty ? nil : $0 })
-            var thumbnail: String?
-            if let owner, let cover = entry.displayMetadata?.cover,
-                let bytes = await reader.aiBookListThumbnail(cover)
-            {
-                thumbnail = try await AIImageStore.shared.save(bytes, owner: owner).id
-            }
-            try Task.checkCancellation()
-            books.append(
-                .init(
-                    book: book, needsDownload: entry.needsDownload, progress: entry.libraryProgressFraction,
-                    coverSeed: entry.readingIdentity?.formalSHA256, thumbnail: thumbnail))
-        }
-        return (.init(data: .init(items: books.map(\.book))), books)
     }
 
     private func availability(_ row: LibraryEntry) -> String {
@@ -320,7 +296,17 @@ public actor AIReadingTools {
         let id = try await ready(input.bookRef)
         let outline = try await reader.chapters(id)
         let book = try await reader.book(id)
-        let items: [AIChapterResult] = outline.items.enumerated().map { index, chapter in
+        var query = input
+        query.cursor = nil
+        query.limit = nil
+        query.includeDetails = nil
+        let signature = try signature("chapters", query)
+        let start = try cursorOffset(input.cursor, signature: signature)
+        let matches = outline.items.indices.filter { index in
+            input.query.map { outline.items[index].title.localizedCaseInsensitiveContains($0) } ?? true
+        }
+        let items = matches.dropFirst(start).prefix(input.limit ?? 12).lazy.map { index in
+            let chapter = outline.items[index]
             let end =
                 outline.items.dropFirst(index + 1).first { $0.level <= chapter.level }?.startUtf8
                 ?? book.byteCount
@@ -333,18 +319,13 @@ public actor AIReadingTools {
                 estimatedCoveragePercent: chapter.coveredCharacters.map {
                     chapter.wordCount == 0 ? 0 : min(100, Double($0) * 100 / Double(chapter.wordCount))
                 })
-            item.positionRef = position(input.bookRef, chapter.startUtf8)
+            item.positionRef = self.position(input.bookRef, chapter.startUtf8)
             return item
         }
-        let filtered = items.filter { item in input.query.map { item.title.localizedCaseInsensitiveContains($0) } ?? true }
-        var query = input
-        query.cursor = nil
-        query.limit = nil
-        let (rows, page) = try page(
-            filtered, signature: signature("chapters", query), cursor: input.cursor, limit: input.limit ?? 100)
-        return .init(
-            data: .init(items: rows, bookRef: input.bookRef, outlineComplete: outline.isComplete),
-            page: page)
+        let (rows, page) = try pageWindow(items, start: start, total: matches.count, signature: signature)
+        var data = AIChaptersResult(items: rows, bookRef: input.bookRef, outlineComplete: outline.isComplete)
+        data.compactForModel = input.includeDetails != true
+        return .init(data: data, page: page)
     }
     private func textBounds(_ id: String, chapterRef: String?, size: UInt64, ref: String) async throws -> AIToolRange {
         guard let chapterRef else { return .init(startUtf8: 0, endUtf8: size) }
@@ -428,7 +409,7 @@ public actor AIReadingTools {
         query.caseSensitive = query.caseSensitive ?? true
         let querySignature = try signature("search_text", query)
         let offset = try cursorOffset(input.cursor, signature: querySignature)
-        let pageLimit = input.maxHits ?? 100
+        let pageLimit = input.maxHits ?? 12
         let (requested, overflow) = offset.addingReportingOverflow(pageLimit)
         guard !overflow, requested < Int.max else { throw AIToolError("invalid_argument", field: "maxHits") }
         let target = requested + 1
@@ -707,5 +688,42 @@ public actor AIReadingTools {
                 appLanguage: fields.contains(.locale)
                     ? Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en"
                     : nil, region: fields.contains(.locale) ? Locale.current.region?.identifier : nil))
+    }
+}
+
+extension AIReadingTools {
+    /// Keep full receipts for native result views. Re-project the same compact page on every step.
+    static func modelProjection(_ message: JSONValue) -> JSONValue {
+        guard message.object["role"] == .string("tool"), let parts = message.object["content"]?.array else { return message }
+        var message = message.object
+        message["content"] = .array(
+            parts.map { original in
+                var part = original.object
+                guard var output = part["output"]?.object, output["type"] == .string("json"),
+                    var result = output["value"]?.object, var data = result["data"]?.object
+                else { return original }
+                switch part["toolName"]?.string {
+                case "list_chapters":
+                    guard let compact = data.removeValue(forKey: "compactForModel"), let items = data["items"]?.array else {
+                        return original
+                    }
+                    if compact == .bool(true) {
+                        let keys: Set<String> = ["chapterRef", "positionRef", "title", "level", "parentChapterRef"]
+                        data["items"] = .array(items.map { .object($0.object.filter { keys.contains($0.key) }) })
+                    }
+                case "search_text":
+                    guard let hits = data["hits"]?.array, hits.count > 1, let book = hits.first?.object["bookRef"],
+                        hits.allSatisfy({ $0.object["bookRef"] == book })
+                    else { return original }
+                    data["bookRef"] = book
+                    data["hits"] = .array(hits.map { .object($0.object.filter { $0.key != "bookRef" }) })
+                default: return original
+                }
+                result["data"] = .object(data)
+                output["value"] = .object(result)
+                part["output"] = .object(output)
+                return .object(part)
+            })
+        return .object(message)
     }
 }

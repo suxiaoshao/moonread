@@ -34,6 +34,7 @@ import Observation
         public let purpose: String
         public let scopes: Set<Scope>
         public let gateway: Bool
+        public var searchQuery: String?
     }
     private struct Grant: Codable {
         let destination: Destination
@@ -97,7 +98,7 @@ import Observation
     }
     public func authorize(
         _ connection: AIConnection, owner: String, purpose: String, scopes: Set<Scope>,
-        accountFingerprint: String = "", current: @escaping @MainActor () -> AIConnection?
+        accountFingerprint: String = "", searchQuery: String? = nil, current: @escaping @MainActor () -> AIConnection?
     ) async throws {
         try Task.checkCancellation()
         let key = try destination(connection, accountFingerprint: accountFingerprint)
@@ -112,7 +113,7 @@ import Observation
                     .init(
                         id: id, owner: owner, destination: key, service: connection.serviceName,
                         purpose: purpose, scopes: scopes,
-                        gateway: connection.providerID == "openrouter" || connection.providerID == "custom"))
+                        gateway: connection.providerID == "openrouter" || connection.providerID == "custom", searchQuery: searchQuery))
                 waitingChanged(owner, true)
             }
         } onCancel: {
@@ -193,13 +194,15 @@ import Observation
     /// Match the selected endpoint and effective protocol, rather than a display name.
     public func authorizeSharing(
         connection: AIConnection, model: AIModelOption, credential: RuntimeCredential,
-        owner: String, purpose: String, scopes: Set<AIDataSharingConsent.Scope>, accountGeneration: String
+        owner: String, purpose: String, scopes: Set<AIDataSharingConsent.Scope>, accountGeneration: String, searchQuery: String? = nil
     ) async throws {
         try availability.requireAvailable()
         guard try sharing.destination(connection).accountGeneration == accountGeneration else { throw CancellationError() }
         let target = sharingRecipient(connection: connection, model: model)
         let accountFingerprint = sharingAccountFingerprint(credential)
-        try await sharing.authorize(target, owner: owner, purpose: purpose, scopes: scopes, accountFingerprint: accountFingerprint) {
+        try await sharing.authorize(
+            target, owner: owner, purpose: purpose, scopes: scopes, accountFingerprint: accountFingerprint, searchQuery: searchQuery
+        ) {
             [weak self] in
             guard let current = self?.connections.first(where: { $0.id == connection.id }),
                 current.baseURL == connection.baseURL, current.providerID == connection.providerID,

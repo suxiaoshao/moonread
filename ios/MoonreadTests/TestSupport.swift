@@ -46,8 +46,8 @@ extension XCTestCase {
 }
 
 extension AIReadingTools {
-    init(reader: AppDataService = .shared, lineLimit: Int = 2000, owner: String? = nil) {
-        self.init(reader: reader.aiReadingAccess, lineLimit: lineLimit, owner: owner)
+    init(reader: AppDataService = .shared, lineLimit: Int = 2000) {
+        self.init(reader: reader.aiReadingAccess, lineLimit: lineLimit)
     }
 }
 

@@ -230,9 +230,29 @@ public enum AIConnectionState: Equatable {
                 image.models = [
                     AIModelOption(id: "image", name: "Image Model", thinking: [], capabilities: .init(text: false, imageOutput: true))
                 ]
-                connections = [first, second, image]
+                var searchModels: [AIConnection] = []
+                if launchEnvironment.has(.aiTasks) {
+                    for (provider, id) in [
+                        ("anthropic", "claude-sonnet-4-6"), ("deepseek", "deepseek-flash"), ("xiaomi", "mimo-v2.6-pro"),
+                        ("moonshotai-cn", "kimi-k3"),
+                    ] {
+                        guard var entry = AIProviderPreset.all.first(where: { $0.id == provider })?.connection() else { continue }
+                        entry.id = "fixture-" + provider
+                        entry.models = [
+                            .init(
+                                id: id, name: id, thinking: [], capabilities: .init(text: true, serverWebSearch: provider == "anthropic"),
+                                directoryOrigin: .account, isListed: true)
+                        ]
+                        entry.modelID = id
+                        entry.modelsOrigin = .account
+                        entry.modelsChecked = Date()
+                        entry.modelsIdentity = entry.catalogIdentity
+                        searchModels.append(entry)
+                    }
+                }
+                connections = searchModels + [first, second, image]
                 defaultTextConnectionID = first.id
-                [first.id, second.id, image.id].forEach { markAuthorized($0) }
+                connections.map(\.id).forEach { markAuthorized($0) }
             }
             if launchEnvironment.uiTesting, launchEnvironment.sessionArgument != nil, launchEnvironment.has(.aiKeyWriteFailure) {
                 var connection = AIConnection(
@@ -799,6 +819,14 @@ public enum AIConnectionState: Equatable {
             return AIModelDirectoryPolicy.policy(connection).filtered
                 ? String(localized: "型号来自此连接的目录，已应用账户筛选。") : String(localized: "型号来自此连接读取的官方目录，不代表每个型号均有调用权限。")
         }
+    }
+    var canFindCover: Bool {
+        guard let selection = purposeSelection(.search),
+            let connection = connections.first(where: { $0.id == selection.connectionID }),
+            let model = model(selection.modelID, in: connection),
+            let route = AINativeCapabilities.route(.search, connection: connection, model: model)
+        else { return false }
+        return AINativeCapabilities.supportsCoverLookup(route)
     }
     public func purposeSelection(_ purpose: AIModelPurpose) -> AIPurposeSelection? {
         guard availability.isAvailable else { return nil }

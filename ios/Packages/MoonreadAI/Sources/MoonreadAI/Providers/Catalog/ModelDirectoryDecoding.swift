@@ -114,7 +114,11 @@ public enum AIModelDirectoryDecoder {
             model.contextWindow = minimum([positive(item["context_length"]), positive(top["context_length"])])
             model.maxOutput = positive(top["max_completion_tokens"])
         case .anthropic:
-            if provider == "anthropic" { caps.text = true }
+            if provider == "anthropic" {
+                caps.text = true
+                let serverTools = capabilities["server_tools"] as? [String: Any]
+                caps.serverWebSearch = flag(serverTools?["web_search"])
+            }
             caps.imageInput = flag(capabilities["image_input"])
             caps.reasoning = flag(capabilities["thinking"])
             caps.structured = flag(capabilities["structured_outputs"])

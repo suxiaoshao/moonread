@@ -223,7 +223,7 @@ pub fn advance_text_import(
             next_replay_chunk = Some(index.next_chunk);
         }
         if eof {
-            index.scanner.finish_line();
+            index.scanner.finish_input();
             index.blanks.finish_line();
         }
         chapters = std::mem::take(&mut index.scanner.chapters);
@@ -494,8 +494,9 @@ mod tests {
 
     #[test]
     fn prefix_replay_preserves_old_boundaries_and_fails_closed() -> Result<()> {
-        let head = "第一章 天亮\n\n";
-        let body = format!("{head}\n{}\n第二章 傍晚", "继续阅读。\n".repeat(5100));
+        // The first body line confirms the heading before the replay boundary.
+        let head = "第一章 天亮\n继续阅读。\n\n";
+        let body = format!("{head}\n{}\n第二章 傍晚", "继续阅读。\n".repeat(5099));
         let bytes = body.as_bytes();
         let stored = || TextChunk {
             index: 0,
@@ -508,7 +509,7 @@ mod tests {
         let mut replay = true;
         let mut headings = Vec::new();
         let mut suffix = String::new();
-        let mut cumulative_count = 5; // Published first block: 第一章天亮.
+        let mut cumulative_count = 10; // Published first block: 第一章天亮继续阅读。
         let mut spans = Vec::new();
         for part in bytes.chunks(8192).chain(std::iter::once(&[][..])) {
             let result = advance_text_import(

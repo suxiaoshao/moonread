@@ -79,6 +79,23 @@ public enum ReaderChapterRead {
         return try row.map(heading)
     }
 
+    /// A directory jump targets the chapter token, while a page turn targets
+    /// the physical line start. Both must select the same chapter. Keep raw
+    /// offsets for edits, synchronization, and the actual reading position.
+    static func readingPoint(_ db: Database, body: IndexedBookBody, offset: UInt64, bound: Bound = .atOrBefore) throws -> ChapterInfo? {
+        let result = try point(db, body: body, offset: offset, bound: bound)
+        guard let volume = result, volume.level == 0,
+            let child = try point(db, body: body, offset: volume.startUtf8, bound: .after),
+            child.level == 1, child.startUtf8 - volume.startUtf8 <= 4096
+        else { return result }
+        let line = try chapterCorrectionLine(db, body: body, offset: volume.startUtf8)
+        guard child.startUtf8 - volume.startUtf8 < UInt64(line.bytes.count) else { return result }
+        if case .before = bound {
+            return try point(db, body: body, offset: volume.startUtf8, bound: .before)
+        }
+        return child
+    }
+
     private static func heading(_ row: Row) throws -> ChapterInfo {
         guard let start = UInt64(exactly: row["start"] as Int64),
             let level = UInt32(exactly: row["level"] as Int64)
@@ -146,10 +163,14 @@ public enum ReaderChapterRead {
         var parent: ChapterInfo?
         var bounds: [SourceSpan] = []
         let items: [Entry] = try headings.enumerated().map { index, value in
-            let (info, _, bodyStart) = value
+            let (info, start, titleEnd) = value
             let hasNext = index + 1 < headings.count
             let end = hasNext ? headings[index + 1].1 : total
-            guard end >= bodyStart else { throw DataError.invalidRange }
+            // A synced inline correction can precede a local rebuild of an older,
+            // one-heading-per-line cache. Never count either title as body text.
+            guard end >= start, titleEnd <= end || (hasNext && titleEnd == headings[index + 1].2)
+            else { throw DataError.invalidRange }
+            let bodyStart = min(titleEnd, end)
             bounds.append(.init(startUtf8: bodyStart, endUtf8: end))
             if info.level == 0 { parent = nil }
             let result = Entry(
@@ -186,15 +207,32 @@ extension ReaderChapterRead {
         guard offset < body.bytes else { throw DataError.invalidRange }
         let text = try IndexedBookBody.chunk(db, id: body.id, at: offset)
         let bytes = text.text.utf8, relative = Int(offset - text.startUtf8)
+        guard relative < bytes.count else { throw DataError.invalidRange }
         let start = bytes.index(bytes.startIndex, offsetBy: relative)
+        let atLineStart: Bool
         if relative == 0 {
             if text.index > 0 {
                 guard let previous = try IndexedBookBody.chunks(db, id: body.id, from: text.index - 1, limit: 1).first,
-                    previous.index == text.index - 1, previous.text.utf8.last == 10
+                    previous.index == text.index - 1
                 else { throw DataError.invalidRange }
+                atLineStart = previous.text.utf8.last == 10
+            } else {
+                atLineStart = true
             }
         } else {
-            guard bytes[bytes.index(before: start)] == 10 else { throw DataError.invalidRange }
+            atLineStart = bytes[bytes.index(before: start)] == 10
+        }
+        if !atLineStart {
+            // Only an existing inline heading can be edited here. Manual additions
+            // still require a line start, including on devices with an older cache.
+            guard bytes[start] & 0xc0 != 0x80,
+                try Bool.fetchOne(
+                    db,
+                    sql: """
+                        SELECT EXISTS(SELECT 1 FROM main.import_chapters WHERE book_id=? AND start_utf8=?)
+                            OR EXISTS(SELECT 1 FROM usr.chapter_override_current WHERE book_key=? AND offset=printf('%020lld',?))
+                        """, arguments: [body.id, offset, body.sha, offset]) == true
+            else { throw DataError.invalidRange }
         }
         let tail = bytes[start...]
         var line = Data(tail.prefix { $0 != 10 })
@@ -237,9 +275,9 @@ extension ReaderIndex {
     public func readerChapter(_ id: String, offset: UInt64, adjacent: Bool? = nil) throws -> ChapterInfo? {
         try session.readUsers(lease) { db in
             let body = try IndexedBookBody.fetch(db, id: id, scope: self.lease.scope.key)
-            let current = try ReaderChapterRead.point(db, body: body, offset: offset)
+            let current = try ReaderChapterRead.readingPoint(db, body: body, offset: offset)
             guard let adjacent else { return current }
-            return try ReaderChapterRead.point(
+            return try ReaderChapterRead.readingPoint(
                 db, body: body, offset: current?.startUtf8 ?? 0,
                 bound: adjacent ? .after : .before)
         }

@@ -21,6 +21,7 @@ struct LibraryScanSnapshot: Sendable {
     var failedPaths: [String] = []
     var failures: [String] = []
     var staleCloudPaths: Set<Data> = []
+    var incompletePaths: Set<Data> = []
 }
 
 func catalogueScope(_ location: LibraryLocation?, recursive: Bool) -> CatalogueScope {

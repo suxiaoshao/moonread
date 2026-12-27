@@ -30,10 +30,10 @@
 - [Read aloud](https://suxiaoshao.github.io/moonread/en/features/#listening) · Follow the highlighted text, replay a sentence from the player, or keep listening with the screen locked.
 - [Highlights & Notes](https://suxiaoshao.github.io/moonread/en/features/#notes) · Highlight passages and add notes, export notes as Markdown or plain text, or share a cited excerpt.
 - [Continue reading](https://suxiaoshao.github.io/moonread/en/#continue) · Sync your position with iCloud and return from a widget, Control Center, Spotlight, Shortcuts, or Siri. If you left while reading, reopening Moonread takes you back to that book.
-- [Import](https://suxiaoshao.github.io/moonread/en/#import) · Open TXT files from Files or the share sheet, or add an entire folder as a shelf.
-- [Library](https://suxiaoshao.github.io/moonread/en/features/#library) · Browse by cover or list, and save tag and reading-status filters as virtual shelves.
+- [Import](https://suxiaoshao.github.io/moonread/en/#import) · Open TXT files from Files or the share sheet, or add an entire folder as a shelf. Moonread can recognize volume and chapter titles even when they share a line.
+- [Library](https://suxiaoshao.github.io/moonread/en/features/#library) · Browse by cover or list, and save tag and reading-status filters as virtual shelves. [Edit or clear details](https://suxiaoshao.github.io/moonread/en/support/#book-information) for books no longer on a shelf without losing your reading records.
 
-Where available, you can connect your own service to the optional AI reading assistant. It’s off by default.
+Where available, connect your own service to the optional AI reading assistant. It’s off by default. Depending on your question and model, you can explore a character map or check a linked passage in the book. Choose a supported service for Web Search to see cited pages and other results.
 
 ## Development and contributions
 

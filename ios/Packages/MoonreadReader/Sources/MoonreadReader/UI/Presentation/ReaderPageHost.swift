@@ -59,6 +59,7 @@ public struct ReaderPassageContext {
     public let close: () -> Void
     public let openingIsActive: () -> Bool
     public let isOpenBook: (LibraryEntry) -> Bool
+    public let preview: (String, UInt64, UInt64?) -> Bool
 }
 
 @MainActor public struct ReaderQuickPaletteChoices {

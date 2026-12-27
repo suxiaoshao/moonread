@@ -37,9 +37,18 @@ extension ReaderIndex {
     }
 
     public func commitBookMetadata(
-        _ writes: [UserValueRows.MetadataWrite], admission: DataSessionLease? = nil, device: String, now: () -> Int64
+        _ writes: [UserValueRows.MetadataWrite], admission: DataSessionLease? = nil, expected: ManagedBookMetadata? = nil, device: String,
+        now: () -> Int64
     ) throws -> [UserValueRows.CoverCopy] {
         let token = admission ?? lease
-        return try session.writeUsers(token) { try UserValueRows.putMetadata($0, writes, device: device, now: now(), scope: token.scope) }
+        return try session.writeUsers(token) { db in
+            if let expected {
+                guard writes.count == 1, writes.first?.plan.sha == expected.id, token == expected.lease else {
+                    throw ReadingDataError.changed
+                }
+                try validateManagedMetadata(db, [expected])
+            }
+            return try UserValueRows.putMetadata(db, writes, device: device, now: now(), scope: token.scope)
+        }
     }
 }

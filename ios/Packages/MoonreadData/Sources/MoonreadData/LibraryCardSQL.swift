@@ -37,6 +37,7 @@ enum LibraryCardSQL {
             LEFT JOIN main.valid_indexed_identities i ON i.file_id=f.id
             LEFT JOIN main.import_jobs j ON j.book_id=f.book_id
             LEFT JOIN main.books b ON b.id=coalesce(j.canonical_id,f.book_id)
+                AND (f.index_recheck=0 OR b.content_sha256 LIKE 'pending:%')
                 AND (b.content_sha256 NOT LIKE 'pending:%' OR j.pending_owner=\(scopeParameter))
         ), identity_keys AS MATERIALIZED (
             SELECT DISTINCT book_key FROM files WHERE book_key IS NOT NULL

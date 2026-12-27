@@ -231,6 +231,7 @@ struct AIProcessRow: View {
 }
 
 struct AIToolDetailView: View {
+    @Environment(AIService.self) private var ai
     let item: AIProcessItem
     let result: AIToolResultDetails
     let conversationID: String?
@@ -242,6 +243,13 @@ struct AIToolDetailView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: LayoutTokens.section) {
+                    if item.name == "web_search", let output = item.output, item.resultID != nil,
+                        output.object["status"]?.string == "ok", let data = output.object["data"]?.object,
+                        let model = data["modelID"]?.string
+                    {
+                        let connection = ai.providers.connections.first { $0.id == data["connectionID"]?.string }
+                        Label([connection?.name, model].compactMap { $0 }.joined(separator: " · "), systemImage: "globe").font(.subheadline)
+                    }
                     if let filter = result.requestedFilter {
                         filterCards(filter, title: "筛选条件")
                     }
@@ -485,6 +493,7 @@ private struct AIProcessToggle: View {
 /// One hosting cell is one presentation block. Navigation and previews remain SwiftUI.
 struct AIMessageRowView: View {
     let row: AIMessageRow
+    let presentation: AIMessagePresentation
     let conversationID: String
     let taskObject: AITaskObject?
     let preview: (AIReadingAttachment) -> Void
@@ -538,6 +547,19 @@ struct AIMessageRowView: View {
                 }.padding(LayoutTokens.content)
                     .background(Color(uiColor: theme.surface), in: .rect(cornerRadius: LayoutTokens.inputRadius))
             case .image(let image): AIGeneratedImageView(owner: conversationID, attachment: image)
+            case .webSources(let cited, let matches):
+                Menu {
+                    if !cited.isEmpty { Section("搜索回答引用") { webLinks(cited) } }
+                    if !matches.isEmpty { Section("检索结果") { webLinks(matches) } }
+                } label: {
+                    Label("\(cited.count + matches.count) 个网页来源", systemImage: "globe").font(.subheadline).frame(
+                        minHeight: LayoutTokens.hit)
+                }.accessibilityIdentifier("aiWebSources")
+            case .books(let refs):
+                AIBookListCard(refs: refs, host: host, perform: onHostAction).id(refs)
+            case .interactive(let block):
+                AIInteractiveAnswer(block: block, session: presentation.session(for: row.id))
+                    .environment(\.interactiveLinks, AIInteractiveLinks(host: host, returnToRow: { presentation.remember(row.id) }))
             case .result(let result, _):
                 switch result.body {
                 case .bookFilter(let suggestion, let summary):
@@ -572,6 +594,16 @@ struct AIMessageRowView: View {
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
             .foregroundStyle(Color(uiColor: theme.ink)).tint(Color(uiColor: theme.accent))
+    }
+    private func webLinks(_ sources: [AIWebSource]) -> some View {
+        ForEach(sources) { source in
+            if let url = URL(string: source.url), let host = url.host {
+                Link(destination: url) {
+                    Text(verbatim: source.title)
+                    if host != source.title { Text(verbatim: host) }
+                }
+            }
+        }
     }
     @ViewBuilder private func confirmationActions(_ confirmation: AIAgentConfirmation) -> some View {
         Button("暂不准备") { ai.answer(conversationID, confirmationID: confirmation.id, approved: false) }.buttonStyle(.bordered)

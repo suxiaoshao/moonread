@@ -100,7 +100,7 @@ extension ReaderIndex {
     // Use the current version's verified identity first, then a cached association.
     static let indexedSourceSHA = """
         COALESCE((SELECT v.content_sha256 FROM main.valid_indexed_identities v WHERE v.file_id=f.id),
-                 (SELECT b.content_sha256 FROM main.books b WHERE b.id=COALESCE(
+                 (SELECT b.content_sha256 FROM main.books b WHERE f.index_recheck=0 AND b.id=COALESCE(
                      (SELECT canonical_id FROM main.import_jobs WHERE book_id=f.book_id),f.book_id)))
         """
 

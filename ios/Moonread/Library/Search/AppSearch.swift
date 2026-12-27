@@ -30,17 +30,18 @@ struct AppSearchField: ViewModifier {
     var quickEntry = false
     @FocusState private var focused: Bool
     func body(content: Content) -> some View {
-        let text = Binding(get: { search.query }, set: { search.query = $0 })
+        @Bindable var shell = model.shell
+        @Bindable var search = self.search
         return Group {
             if quickEntry {
                 content.searchable(
-                    text: text,
-                    isPresented: Binding(get: { model.shell.searchPresented }, set: { model.shell.setSearchPresented($0) }),
+                    text: $shell.searchFieldText,
+                    isPresented: Binding(get: { shell.searchPresented }, set: { shell.setSearchPresented($0) }),
                     prompt: searchPrompt)
             } else {
                 // A contextual search retains its condition tree while editing text.
                 content.searchable(
-                    text: text, placement: .navigationBarDrawer(displayMode: .always),
+                    text: $search.query, placement: .navigationBarDrawer(displayMode: .always),
                     prompt: searchPrompt)
             }
         }

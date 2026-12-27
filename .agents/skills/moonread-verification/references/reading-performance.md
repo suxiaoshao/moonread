@@ -41,7 +41,7 @@ display-link、onAppear、layout completion 都是程序代理，不能声称光
 ## 隔离开书诊断
 - Release 测量用显式的 `READER_OPEN_DIAGNOSTICS` 编译条件。测量页使用正式开书路径，等待变更唤醒，按既有门槛显示准备页并过渡到阅读，统计异步启动。测量页按小书、长书计数，日志记录测量模式与样本类型。诊断构建启动时使用 `--reader-open-benchmark --reader-open-session <有效 UUID>`（可另加 `--reader-open-mode resume/first/import` 等测量选项），不要添加 `--ui-testing` 或任何 `--ui-test-*` 参数。缺失/非法 session 会显示错误，不使用正式书库作为回退。
 - `LaunchEnvironment` 的开书测量参数解析、benchmark 界面及独立 AppDataService 的创建只在 `READER_OPEN_DIAGNOSTICS` 下编译；隔离正文缓存、用户库阅读数据、source defaults 和临时小说根，同一 UUID 重启复用隔离数据，新 UUID 开新测量。普通 Release 不识别 UI 测试参数，也不含这些诊断启动开关；带诊断条件的专用构建不可用于 TestFlight 上传。
-- 示例（固定已有模拟器，无需新建）：用 `-configuration Release 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) READER_OPEN_DIAGNOSTICS'` 编译并安装后，`xcrun simctl launch FFA6F448-E09C-4885-B59C-53C5E07185F5 dev.moonread.Moonread --reader-open-benchmark --reader-open-session "$(uuidgen)" --reader-open-mode resume`。进入“开书测量”且“小书／长书”出现，说明已走过“准备隔离快开缓存”；只看到该提示不能算准备成功。
+- 从 `xcrun simctl list devices available` 取得目标设备的 `<SIMULATOR_UUID>`。用 `-configuration Release 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) READER_OPEN_DIAGNOSTICS'` 编译并安装后，`xcrun simctl launch "<SIMULATOR_UUID>" dev.moonread.Moonread --reader-open-benchmark --reader-open-session "$(uuidgen)" --reader-open-mode resume`。进入“开书测量”且“小书／长书”出现，说明已走过“准备隔离快开缓存”；只看到该提示不能算准备成功。
 
 ## 针对待优化路径的采样
 
@@ -49,7 +49,7 @@ display-link、onAppear、layout completion 都是程序代理，不能声称光
 | --- | --- |
 | **P1-2 AI 启动与会话列表** | 1/100/500 会话，消息 0.8/20KB，分开测普通冷启动与首次进入 AI 的可交互时间、actor／主线程等待及 RSS。会话数量与历史消息大小单独控制 |
 | **统计与章节事实** | 在同一数据规模与日期范围下测固定查询耗时、内存和废弃请求数 |
-| **P1-4 AI 长会话内存与长帧** | 缓存项/RSS、流结束/队列换 turn/胶囊消失/拖动结束复合时序。保留历史坏样本，未复现不算修复 |
+| **P1-4 AI 长会话内存与长帧** | 缓存项/RSS、流结束/队列换 turn/胶囊消失/拖动结束复合时序。记录触发条件，按相同条件复测。未复现不算修复 |
 | **P2-5 搜索规模** | 高频单字/无命中/regex/1MiB 长行/连续改词，首批、全搜、取消、结果数与 RSS。分批等待的估计不当实测 |
 | **P2-6 云刷新与其他文件操作** | 393 本含未下载占位、后台变更/下载叠加开书，通知/扫描次数与入队等待；不为摘要/封面下载原书 |
 | **P2-7 翻页选字与窗口交接** | 连续阅读、边缘选区拖动、数千批注、调字号/转屏/导入完成；P95/P99/最大帧、CPU、块数/RSS和录屏位置联合判断 |

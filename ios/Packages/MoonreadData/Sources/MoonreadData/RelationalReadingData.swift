@@ -386,12 +386,16 @@ public enum RelationalReadingData {
                 LEFT JOIN usr.position_candidate p ON p.partition=r.position_partition AND p.record_id=r.position_id
                 LEFT JOIN usr.metadata_current md ON md.book_key=k.book_key
                 LEFT JOIN usr.metadata_text_candidate a ON a.partition=md.source_partition AND a.record_id=md.author_id
+                LEFT JOIN usr.metadata_text_candidate synopsis ON synopsis.partition=md.source_partition AND synopsis.record_id=md.synopsis_id
+                LEFT JOIN usr.metadata_text_candidate status ON status.partition=md.source_partition AND status.record_id=md.status_id
                 LEFT JOIN usr.cover_candidate c ON c.partition=md.source_partition AND c.record_id=md.cover_id
                 LEFT JOIN marks ON marks.book_key=k.book_key LEFT JOIN history ON history.book_key=k.book_key
                 WHERE length(k.book_key)=64 AND k.book_key NOT GLOB '*[^0-9a-f]*'
                   AND (r.book_key IS NOT NULL OR marks.book_key IS NOT NULL OR history.book_key IS NOT NULL
-                    OR md.author_id IS NOT NULL OR md.synopsis_id IS NOT NULL OR md.status_id IS NOT NULL OR c.is_empty=0
-                    OR EXISTS(SELECT 1 FROM usr.tag_current t WHERE t.book_key=k.book_key)
+                    OR a.value_text<>'' OR synopsis.value_text<>'' OR status.value_text<>'Unread' OR c.is_empty=0
+                    OR EXISTS(SELECT 1 FROM usr.tag_current t JOIN usr.tag_candidate candidate
+                        ON candidate.partition=t.source_partition AND candidate.record_id=t.candidate_id
+                        WHERE t.book_key=k.book_key AND candidate.is_deleted=0)
                     OR EXISTS(SELECT 1 FROM usr.chapter_override_current o WHERE o.book_key=k.book_key))
                 """)
         let tags = try Row.fetchAll(

@@ -27,6 +27,7 @@ final class LibraryIdentityAdapterTests: ReaderIntegrationFixture {
         let moved = local.appendingPathComponent("moved.txt")
         try Data("第一章 合成\n原始正文甲。".utf8).write(to: source)
         let core = try makeReaderIndexFixture(at: root.appendingPathComponent("db"))
+        defer { try? core.session.close() }
         let service = AppDataService(core: core, libraryDirectory: local, sourceDefaultsSuite: suite)
         try await service.shelf.prepareLibrary()
         try await service.shelf.scanLibraryShelf("builtin")
@@ -56,12 +57,16 @@ final class LibraryIdentityAdapterTests: ReaderIntegrationFixture {
         XCTAssertEqual(same.fixtureSHA256, original.fixtureSHA256)
         XCTAssertEqual(same.positionUtf8, 9)
         try Data("第一章 合成\n替换正文乙。".utf8).write(to: moved)
+        // The replacement has the same length. Give the scan an unambiguous version change.
+        try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_750_000_000)], ofItemAtPath: moved.path)
         try await service.shelf.refreshLibraryShelf("builtin")
         let stale = try await service.scopedReads.libraryEntry(renamed.id)
-        XCTAssertEqual(stale.bookId, original.id)
+        XCTAssertNil(stale.bookId, "A changed file must not expose its old book while awaiting recheck")
         let replacement = try await service.aiPreparation.aiPrepare(stale.source)
         let changed = try await service.reader.snapshot(replacement.id).book
         XCTAssertNotEqual(changed.fixtureSHA256, original.fixtureSHA256)
+        let verified = try await service.scopedReads.libraryEntry(renamed.id)
+        XCTAssertEqual(verified.bookId, changed.id)
         let old = try await service.reader.snapshot(original.id)
         XCTAssertEqual(old.book.positionUtf8, 9)
         let kept = try await service.reader.hasBookmark(original.id, at: 9)
@@ -76,7 +81,10 @@ final class LibraryIdentityAdapterTests: ReaderIntegrationFixture {
                 try FileManager.default.moveItem(
                     at: url, to: trash.appendingPathComponent(url.lastPathComponent))
             })
-            defer { try? FileManager.default.removeItem(at: temporary) }
+            defer {
+                try? core.session.close()
+                try? fm.removeItem(at: temporary)
+            }
             let original = entries[0]
             let lease = try await service.reader.openSourceFile(original.source)
             try await service.importer.waitForImportFinish(lease.id)

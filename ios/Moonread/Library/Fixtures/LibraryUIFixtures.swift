@@ -134,7 +134,14 @@ import MoonreadLibrary
             let root = try await self.shelf.builtinLibraryURL(), core = try indexStore()
             try FileManager.default.createDirectory(at: root.appendingPathComponent("目标"), withIntermediateDirectories: true)
             let text: String
-            if launchEnvironment.has(.chapterVolumes) {
+            if launchEnvironment.has(.inlineChapters) {
+                text =
+                    "卷一 起程\n第一章 黎明\n" + ReaderSmokeFixture.paragraph
+                    + "第二章 泊岸\n" + String(repeating: ReaderSmokeFixture.paragraph, count: 3)
+                    + "卷二 第一章 归途\n" + String(repeating: ReaderSmokeFixture.paragraph, count: 4)
+                    + "卷二 第二章 灯塔\n" + String(repeating: ReaderSmokeFixture.paragraph, count: 80)
+                    + "卷三 Harbor\n" + String(repeating: ReaderSmokeFixture.paragraph, count: 4)
+            } else if launchEnvironment.has(.chapterVolumes) {
                 text = ReaderSmokeFixture.volumes
             } else {
                 text = launchEnvironment.readerSettingsFixture == nil ? ReaderSmokeFixture.text : ReaderSmokeFixture.pageTurnText
@@ -157,6 +164,18 @@ import MoonreadLibrary
                 var edited = base
                 edited.tags = ["星灯"]
                 try await metadata.saveMetadata(base: base, edited: edited)
+                if launchEnvironment.has(.managedMetadata) {
+                    for (letter, author) in [("a", "示例甲"), ("b", "示例乙")] {
+                        let orphan = BookMetadata(
+                            sha: String(repeating: letter, count: 64), author: "", synopsis: "", tags: [], cover: nil, status: .unread)
+                        var data = orphan
+                        data.author = author
+                        data.synopsis = "未关联书架文件的合成样例。"
+                        data.tags = ["示例"]
+                        data.status = .paused
+                        try await metadata.saveMetadata(base: orphan, edited: data)
+                    }
+                }
                 if launchEnvironment.has(.dataManagement) {
                     let chapter = ChapterValue(content_key: identity.contentSha256, offset: 0, title: "备份目录", level: 1, excluded: false)
                     try writeFixtureValue(

@@ -223,16 +223,13 @@ extension LibraryModel {
     func coordinatePendingIndexes(all: Bool = false) async {
         if all { pendingIndexScans.formUnion(shelves.map(\.id)) }
         guard initialized, canAcceptFileWork, indexPrompt == nil, deferredIndexPrompt == nil,
-            sheet == nil, !filePickerPresented, fullIndex.automatic
+            sheet == nil, !filePickerPresented
         else { return }
         let ids = pendingIndexScans
         pendingIndexScans.removeAll()
         for id in ids {
-            guard fullIndex.automatic else {
-                pendingIndexScans.insert(id)
-                continue
-            }
-            guard let inventory = try? await service.shelf.identityInventory(id, scannedOnly: true), !inventory.local.isEmpty,
+            guard let inventory = try? await service.shelf.identityInventory(id, scannedOnly: true, rechecksOnly: !fullIndex.automatic),
+                !inventory.local.isEmpty,
                 fullIndex.canContinue(inventory, includeCloud: false)
             else { continue }
             guard canAcceptFileWork, indexPrompt == nil, deferredIndexPrompt == nil, sheet == nil, !filePickerPresented else {

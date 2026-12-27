@@ -74,8 +74,29 @@ final class AIReadingToolsTests: AIReadingToolsFixture {
         XCTAssertTrue(details.opensDetail)
         XCTAssertEqual(details.bookResult?.rows.map(\.text), [search.entries[0].title])
         XCTAssertNotNil(details.requestedFilter?.root)
-        let shown = try await invoke(tools, "show_books", ["refs": .array(refs)])
-        XCTAssertEqual(shown.object["data"]?.object["items"]?.array?.compactMap { $0.object["ref"] }, refs)
+        XCTAssertFalse(tools.definitions().contains { $0.name == "show_books" })
+        var turn = AIConversationTurn(id: "verified")
+        turn.outcome = .completed
+        let requested = refs.compactMap(\.string)
+        let marker = "[[books:\(requested.joined(separator: " "))]]"
+        turn.process = [
+            .init(id: "find", kind: .tool, name: "find_books", output: everything, resultID: "found"),
+            .init(id: "list", kind: .tool, name: "list_shelf", output: contents, resultID: "shelf"),
+            .init(id: "reply", kind: .text, text: "清单\n\(marker)"),
+        ]
+        var evidence = AIAnswerBooks(turn)
+        for target in requested { XCTAssertNotNil(evidence.identities[target]) }
+        XCTAssertEqual(
+            evidence.take(requested), [requested[0], requested[2]], "File and content name one book, the unindexed file stays available")
+        XCTAssertEqual(evidence.take([requested[1]]), [])
+        let rows = AIMessageRow.project(turn, active: false, confirmations: [], expanded: false)
+        XCTAssertTrue(rows.contains { $0.content == .books([requested[0], requested[2]]) })
+        let current = try await reader.scopedReads.aiBookListEntries(requested, modelRead: true)
+        XCTAssertEqual(current.entries.count, 3)
+        XCTAssertNil(current.entries[requested[2]]?.readingIdentity?.formalSHA256)
+        XCTAssertEqual(AIAnswerBooks.marker(turn.answer)?.text, "清单")
+        XCTAssertNil(AIAnswerBooks.marker("~~~\n" + marker))
+        XCTAssertNil(AIAnswerBooks.marker("引用 " + marker))
         for rejected in [[refs[0], refs[0]], Array(repeating: refs[0], count: 6)] {
             let args = try JSONDecoder().decode(AIShowBookListInput.self, from: JSONEncoder().encode(["refs": JSONValue.array(rejected)]))
             XCTAssertThrowsError(try args.validate()) { XCTAssertEqual(($0 as? AIToolError)?.code, "invalid_argument") }
@@ -83,9 +104,14 @@ final class AIReadingToolsTests: AIReadingToolsFixture {
         let entries = try await reader.scopedReads.libraryEntries(.init(shelfID: shelfID))
         let folderID = try XCTUnwrap(entries.first(where: \.directory)?.id)
         let folderRef = JSONValue.string(AIReference.make("f", folderID))
-        let invalid = try await invoke(tools, "show_books", ["refs": .array([folderRef])])
-        XCTAssertEqual(invalid.object["error"]?.object["field"], .string("refs[0]"))
-        XCTAssertEqual(invalid.object["error"]?.object["code"], .string("invalid_argument"))
+        let shelves = try await invoke(tools, "list_shelf", ["parentRef": .string(AIReference.make("s", shelfID))])
+        turn.process[1].output = shelves
+        var dirs = AIAnswerBooks(turn)
+        XCTAssertNil(dirs.take([requested[1], try XCTUnwrap(folderRef.string)]))
+        let folderResult = try await reader.scopedReads.aiBookListEntries([try XCTUnwrap(folderRef.string)], modelRead: true)
+        XCTAssertTrue(folderResult.folders.contains(try XCTUnwrap(folderRef.string)))
+        turn.process.removeFirst(2)
+        XCTAssertTrue(AIMessageRow.project(turn, active: false, confirmations: [], expanded: false).contains { $0.content == .books([]) })
 
         try FileManager.default.removeItem(at: root.appendingPathComponent(search.entries[1].relativePath))
         try await reader.shelf.refreshLibraryShelf(shelfID)
@@ -407,5 +433,230 @@ final class AIReadingToolsTests: AIReadingToolsFixture {
         let changed = try await invoke(
             tools, "search_text", ["bookRefs": .array([ref]), "query": .string("乙"), "cursor": .string(cursor)])
         XCTAssertEqual(changed.object["error"]?.object["code"], .string("stale_cursor"))
+    }
+}
+extension AIReadingToolsTests {
+    func testInteractiveReferencesUseThisTurnsCommittedPassagesAndStatisticsUseRecordedDays() async throws {
+        let (root, reader, book, store, tools) = try await fixture()
+        defer {
+            try? store.index.session.close()
+            try? FileManager.default.removeItem(at: root)
+        }
+        let ref = JSONValue.string(AIReadingTools.bookRef(book.fixtureSHA256))
+        let read = try await invoke(tools, "read_text", ["bookRef": ref, "maxBytes": .number(32)])
+        let handle = try XCTUnwrap(read.object["data"]?.object["sourceRef"]?.string)
+        let source = try XCTUnwrap(read.object["data"]?.object["text"]?.string)
+        var turn = AIConversationTurn(id: "test")
+        turn.process = [
+            .init(
+                id: "guide", kind: .tool, name: AIInteractiveGuide.name, output: .object(["version": .string(AIInteractiveGuide.version)]),
+                resultID: "one"),
+            .init(id: "read", kind: .tool, name: "read_text", output: read, resultID: "two"),
+            .init(id: "answer", kind: .text, text: "回顾\n```moonui\n<VStack/>\n```"),
+        ]
+        let answer = try XCTUnwrap(AIInteractiveBlock.split(turn, active: true))
+        XCTAssertEqual(answer.block.excerpts[handle]?.text, source)
+        XCTAssertNil(answer.block.excerpts["fabricated"])
+        turn.process[1].resultID = nil
+        XCTAssertTrue(try XCTUnwrap(AIInteractiveBlock.split(turn, active: true)).block.excerpts.isEmpty)
+
+        try await reader.reader.saveReading(
+            [
+                .init(
+                    id: "ai-fact", sessionId: "s", visitId: "v", bookId: book.id, startedMs: 1_728_000_000_000, endedMs: 1_728_001_020_000,
+                    localDay: 20000, utcOffsetSeconds: 0, preview: false, exposures: [.init(startUtf8: 0, endUtf8: 8, durationMs: 1020000)])
+            ], generation: 0)
+        let stats = try await invoke(
+            tools, "get_reading_statistics", ["view": .string("days"), "fromDate": .string("2024-10-04"), "toDate": .string("2024-10-04")])
+        let item = try XCTUnwrap(stats.object["data"]?.object["items"]?.array?.first)
+        XCTAssertEqual(item.object["durationMs"], .number(1020000))
+        XCTAssertEqual(item.object["date"], .string("2024-10-04"))
+        let make = try XCTUnwrap(AIInteractiveHost.make)
+        let day = try JSONDecoder().decode(AIStatisticsRow.self, from: JSONEncoder().encode(item))
+        let date = try XCTUnwrap(day.date)
+        for tag in ["Chart kind=\"bar\" unit=\"分钟\"", "Table"] {
+            let code = """
+                function update(state,event){return state||{i:0};}
+                <VStack><\(tag) id="pick" label="每日阅读" columns={["日期","分钟"]} rows={[["\(date)",\(day.durationMs)/60000]]} initial={s.i}/></VStack>
+                """
+            let raw = try await Task.detached { try make().run(code, "{}", false) }.value
+            let response = try JSONDecoder().decode(JSONValue.self, from: raw)
+            let view = response.object["view"]?.object["children"]?.array?.first
+            XCTAssertEqual(view?.object["props"]?.object["rows"], .array([.array([.string(date), .number(17)])]))
+        }
+        let after = try await reader.reader.book(book.id)
+        XCTAssertEqual(after.positionUtf8, 0)
+    }
+}
+
+extension AIReadingToolsTests {
+    private func projected(_ page: JSONValue, tool: String = "list_chapters") throws -> JSONValue {
+        let message: JSONValue = [
+            "role": "tool",
+            "content": [
+                ["type": "tool-result", "toolName": .string(tool), "toolCallId": "one", "output": ["type": "json", "value": page]]
+            ],
+        ]
+        let entry = AIAgentEntry(sequence: 0, turn: "test", provider: "p", model: "m", message: message)
+        let wire = try AIAgentEntry.json(entry.project(provider: "p", model: "m", tools: true))
+        XCTAssertEqual(entry.message, message)
+        return try XCTUnwrap(wire.object["content"]?.array?.first?.object["output"]?.object["value"])
+    }
+
+    func testPartialSearchKeepsVerifiedGraphSourcesDuringStreaming() async throws {
+        let (root, _, book, storage, tools) = try await fixture()
+        defer {
+            try? storage.index.session.close()
+            try? FileManager.default.removeItem(at: root)
+        }
+        let result = try await invoke(
+            tools, "search_text", ["bookRefs": [.string(AIReadingTools.bookRef(book.fixtureSHA256))], "query": "甲", "maxHits": 2])
+        XCTAssertEqual(result.object["status"], "partial")
+        let hits = try XCTUnwrap(result.object["data"]?.object["hits"]?.array)
+        let compact = try projected(result, tool: "search_text")
+        let modelHits = try XCTUnwrap(compact.object["data"]?.object["hits"]?.array)
+        XCTAssertEqual(compact.object["data"]?.object["bookRef"], hits.first?.object["bookRef"])
+        XCTAssertNil(modelHits.first?.object["bookRef"])
+        XCTAssertEqual(modelHits.map { $0.object["sourceRef"] }, hits.map { $0.object["sourceRef"] })
+        XCTAssertEqual(compact.object["page"], result.object["page"])
+        XCTAssertEqual(compact.object["status"], "partial")
+        let hit = try XCTUnwrap(hits.first).object
+        let ref = try XCTUnwrap(hit["sourceRef"]?.string)
+        var turn = AIConversationTurn(id: "test")
+        turn.process = [
+            .init(
+                id: "guide", kind: .tool, name: AIInteractiveGuide.name, output: ["version": .string(AIInteractiveGuide.version)],
+                resultID: "a"),
+            .init(id: "search", kind: .tool, name: "search_text", output: result, resultID: "b"),
+            .init(
+                id: "answer", kind: .text,
+                text: """
+                    回顾
+                    ```moonui
+                    function update(state,event){const s=state||{i:0}; if(event.id==="pick"){s.i=event.value;}return s;}
+                    <VStack><Graph id="pick" label="关系" nodes={[["a","甲"],["b","乙"]]} edges={[["a","b","同行","\(ref)"]]} initial={s.i}/>
+                    """),
+        ]
+        let first = try XCTUnwrap(AIInteractiveBlock.split(turn, active: true)).block
+        XCTAssertEqual(first.excerpts[ref]?.text, hit["excerpt"]?.string)
+        XCTAssertFalse(first.complete)
+        _ = try XCTUnwrap(AIInteractiveHost.make)
+        let session = AIInteractiveSession()
+        func settle() async {
+            let done = XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in MainActor.assumeIsolated { !session.evaluating } }, object: nil)
+            await fulfillment(of: [done], timeout: 5)
+        }
+        session.receive(first)
+        await settle()
+        XCTAssertEqual(session.element?.children.first?.tag, "Graph")
+        session.move("pick", 2)
+        turn.process[2].text += "\n<Text text=\"补充\"/></VStack>\n```"
+        turn.outcome = .completed
+        let complete = try XCTUnwrap(AIInteractiveBlock.split(turn, active: false)).block
+        session.receive(complete)
+        await settle()
+        XCTAssertEqual(session.element?.children.first?.initial, 2)
+        XCTAssertEqual(complete.excerpts[ref], first.excerpts[ref])
+        var forged = hit
+        forged["sourceRef"] = "fabricated"
+        var conflict = hit
+        conflict["excerpt"] = "冲突"
+        turn.process[1].output = ["status": "partial", "data": ["hits": [.object(forged), .object(hit), .object(conflict)]]]
+        XCTAssertTrue(try XCTUnwrap(AIInteractiveBlock.split(turn, active: false)).block.excerpts.isEmpty)
+        turn.process[1].output = result
+        turn.process[1].resultID = nil
+        XCTAssertTrue(try XCTUnwrap(AIInteractiveBlock.split(turn, active: false)).block.excerpts.isEmpty)
+    }
+
+    func testChapterPageModelProjectionPreservesLocalDetailsAndCursor() async throws {
+        let sample = (1...260).map { "第\($0)章 合成\n\n正文段落。\n" }.joined()
+        let (root, _, book, storage, tools) = try await fixture(text: sample)
+        defer {
+            try? storage.index.session.close()
+            try? FileManager.default.removeItem(at: root)
+        }
+        let ref = JSONValue.string(AIReadingTools.bookRef(book.fixtureSHA256))
+        let page = try await invoke(tools, "list_chapters", ["bookRef": ref])
+        let reduced = try projected(page)
+        let items = try XCTUnwrap(page.object["data"]?.object["items"]?.array)
+        let brief = try XCTUnwrap(reduced.object["data"]?.object["items"]?.array)
+        let localBytes = try JSONEncoder().encode(items).count
+        let modelBytes = try JSONEncoder().encode(brief).count
+        print("Synthetic directory rows=\(items.count) localBytes=\(localBytes) modelBytes=\(modelBytes)")
+        XCTAssertLessThan(modelBytes, localBytes)
+        XCTAssertEqual(items.count, 12)
+        XCTAssertEqual(brief.count, 12)
+        XCTAssertEqual(brief.first?.object["positionRef"], items.first?.object["positionRef"])
+        XCTAssertNotNil(items.first?.object["range"])
+        XCTAssertNil(brief.first?.object["range"])
+        XCTAssertEqual(reduced.object["page"], page.object["page"])
+        let detailed = try await invoke(tools, "list_chapters", ["bookRef": ref, "includeDetails": true, "limit": 260])
+        let rows = try XCTUnwrap(detailed.object["data"]?.object["items"]?.array)
+        XCTAssertLessThan(try JSONEncoder().encode(rows).count, 51201)
+        XCTAssertEqual(try projected(detailed).object["data"]?.object["items"]?.array, rows)
+        let cursor = try XCTUnwrap(detailed.object["page"]?.object["nextCursor"])
+        let next = try await invoke(tools, "list_chapters", ["bookRef": ref, "cursor": cursor, "limit": 1])
+        let nextRow = try XCTUnwrap(next.object["data"]?.object["items"]?.array?.first)
+        XCTAssertEqual(nextRow.object["title"]?.string, "第\(rows.count + 1)章 合成")
+        XCTAssertGreaterThan(try JSONEncoder().encode(rows + [nextRow]).count, 51200)
+        let filtered = try await invoke(tools, "list_chapters", ["bookRef": ref, "query": "第260章"])
+        XCTAssertEqual(filtered.object["data"]?.object["items"]?.array?.first?.object["title"]?.string, "第260章 合成")
+    }
+}
+
+extension AIReadingToolsTests {
+    func testDrawingDestinationsRequireCommittedReferencesAndRevalidateCurrentBookAndRange() async throws {
+        let (root, reader, book, store, tools) = try await fixture()
+        defer {
+            try? store.index.session.close()
+            try? FileManager.default.removeItem(at: root)
+        }
+        let access = reader.aiReadingAccess
+        let ref = AIReadingTools.bookRef(book.fixtureSHA256)
+        let outline = try await invoke(tools, "list_chapters", ["bookRef": .string(ref)])
+        let chapter = try XCTUnwrap(outline.object["data"]?.object["items"]?.array?.last?.object["chapterRef"]?.string)
+        let read = try await invoke(tools, "read_text", ["bookRef": .string(ref), "chapterRef": .string(chapter), "maxBytes": .number(32)])
+        let handle = try XCTUnwrap(read.object["data"]?.object["sourceRef"]?.string)
+        var turn = AIConversationTurn(id: "test")
+        turn.process = [
+            .init(
+                id: "guide", kind: .tool, name: AIInteractiveGuide.name, output: .object(["version": .string(AIInteractiveGuide.version)]),
+                resultID: "one"),
+            .init(id: "chapters", kind: .tool, name: "list_chapters", output: outline, resultID: "two"),
+            .init(id: "read", kind: .tool, name: "read_text", output: read, resultID: "three"),
+            .init(id: "answer", kind: .text, text: "\u{60}\u{60}\u{60}moonui\n<VStack/>\n\u{60}\u{60}\u{60}"),
+        ]
+        let block = try XCTUnwrap(AIInteractiveBlock.split(turn, active: true)?.block)
+        let item = try XCTUnwrap(block.excerpts[handle])
+        let target = try XCTUnwrap(item.target)
+        let destination = try await target.resolve(access, excerpt: item.text)
+        XCTAssertGreaterThan(destination.start, 0)
+        XCTAssertEqual(destination.end, destination.start + UInt64(item.text.utf8.count))
+        let chapterRef = try XCTUnwrap(block.destinations[chapter]?.target)
+        let section = try await chapterRef.resolve(access, excerpt: "")
+        XCTAssertEqual(section.start, destination.start)
+        XCTAssertNil(section.end)
+        let entry = try await XCTUnwrap(block.destinations[ref]?.target).entry(access)
+        XCTAssertEqual(entry.id, destination.entry.id)
+        for invalid in [target, .chapter(book: ref, id: chapter, title: "已更名"), .passage(book: ref, start: 0, end: .max, exact: true)] {
+            do {
+                _ = try await invalid.resolve(access, excerpt: "更改后的文字")
+                XCTFail("Stale reference accepted")
+            } catch is AIToolError {}
+        }
+        turn.process[1].resultID = nil
+        turn.process[2].resultID = nil
+        let uncommitted = try XCTUnwrap(AIInteractiveBlock.split(turn, active: true)?.block)
+        XCTAssertTrue(uncommitted.destinations.isEmpty)
+        XCTAssertTrue(uncommitted.excerpts.isEmpty)
+        let shelf = try await reader.scopedReads.shelves().first { !$0.builtin }
+        try FileManager.default.removeItem(at: root.appendingPathComponent("book.txt"))
+        try await reader.shelf.refreshLibraryShelf(XCTUnwrap(shelf?.id))
+        do {
+            _ = try await target.resolve(access, excerpt: item.text)
+            XCTFail("Removed source still available")
+        } catch is AIToolError {}
+        XCTAssertFalse(item.text.isEmpty)
     }
 }

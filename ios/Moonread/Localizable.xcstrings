@@ -1,6 +1,65 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
+    "搜索回答引用": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Cited by the search model"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"搜索回答引用"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"搜尋回答引用"}}}},
+    "检索结果": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Search results"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"检索结果"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"檢索結果"}}}},
+    "请刷新官方连接的模型列表。当前服务、套餐或型号可能不支持联网搜索。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Refresh the model list for an official connection. The service, plan, or model may not support web search."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"请刷新官方连接的模型列表。当前服务、套餐或型号可能不支持联网搜索。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"請重新整理官方連線的模型列表。目前的服務、方案或型號可能不支援網路搜尋。"}}}},
+    "需开通联网插件，另按关键词计费。仅搜索，不用于查找封面。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Enable the web search plug-in first. Additional per-keyword fees apply. Unavailable for cover lookup."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"需开通联网插件，另按关键词计费。仅搜索，不用于查找封面。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"需開通聯網外掛，另按關鍵字計費。僅搜尋，不用於尋找封面。"}}}},
+    "国际服务 · 搜索通过 Responses 另行计费，不用于查找封面。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"International · Responses search is billed separately. Unavailable for cover lookup."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"国际服务 · 搜索通过 Responses 另行计费，不用于查找封面。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"國際服務 · 搜尋透過 Responses 另行計費，不用於尋找封面。"}}}},
+    "中国服务 · 搜索通过 Responses 另行计费，不用于查找封面。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"China · Responses search is billed separately. Unavailable for cover lookup."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"中国服务 · 搜索通过 Responses 另行计费，不用于查找封面。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"中國服務 · 搜尋透過 Responses 另行計費，不用於尋找封面。"}}}},
+    "模型没有执行联网搜索。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"The model did not search the web."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"模型没有执行联网搜索。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"模型沒有執行網路搜尋。"}}}},
+    "没有可核实的网页来源。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"No verifiable web sources were found."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"没有可核实的网页来源。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"沒有可核實的網頁來源。"}}}},
+    "搜索服务未能完成查询。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"The search service could not complete the query."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"搜索服务未能完成查询。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"搜尋服務未能完成查詢。"}}}},
+    "搜索回答未完成。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"The search answer is incomplete."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"搜索回答未完成。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"搜尋回答未完成。"}}}},
+    "请检查连接密钥和服务权限。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Check the API key and service permissions."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"请检查连接密钥和服务权限。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"請檢查連線金鑰和服務權限。"}}}},
+    "服务额度不足。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Insufficient service credit."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"服务额度不足。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"服務額度不足。"}}}},
+    "已达到服务调用限制。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"The service request limit has been reached."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"已达到服务调用限制。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"已達到服務呼叫限制。"}}}},
+    "其他检索结果": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Other Search Results"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"其他检索结果"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"其他檢索結果"}}}},
+    "查询可能含书名或摘句，搜索结果将交给当前对话模型。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"The query may include book titles or excerpts. The current chat model receives the search results."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"查询可能含书名或摘句，搜索结果将交给当前对话模型。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"查詢可能含書名或摘句，搜尋結果將交給目前的對話模型。"}}}},
+    "按搜索次数和模型用量计费。仅搜索，不用于查找封面。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Billed per search plus model usage. Unavailable for cover lookup."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"按搜索次数和模型用量计费。仅搜索，不用于查找封面。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"按搜尋次數和模型用量計費。僅搜尋，不用於尋找封面。"}}}},
+    "仅按模型用量计费。仅搜索，不用于查找封面。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Billed for model usage only. Unavailable for cover lookup."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"仅按模型用量计费。仅搜索，不用于查找封面。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"僅按模型用量計費。僅搜尋，不用於尋找封面。"}}}},
+    "查证": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Check Source"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"查证"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"查證"}}}},
+    "放大查看": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Expand Diagram"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"放大查看"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"放大檢視"}}}},
+    "缩小": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Zoom Out"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"缩小"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"縮小"}}}},
+    "复位": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Reset Zoom"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"复位"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"重置"}}}},
+    "放大": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Zoom In"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"放大"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"放大"}}}},
+    "选择要查看的项目": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Choose an Item"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"选择要查看的项目"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"選擇要檢視的項目"}}}},
+    "隐藏标注": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Hide Labels"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"隐藏标注"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"隱藏標註"}}}},
+    "显示标注": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Show Labels"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"显示标注"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"顯示標註"}}}},
+    "全部项目（%lld）": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"All Items (%lld)"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"全部项目（%lld）"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"全部項目（%lld）"}}}},
+    "定位到原文": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Go to Passage"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"定位到原文"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"定位到原文"}}}},
+    "来源已失效": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Source No Longer Available"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"来源已失效"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"來源已失效"}}}},
+    "问题": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Question"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"问题"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"問題"}}}},
+    "答案": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Answer"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"答案"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"答案"}}}},
+    "轻点翻面": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Tap to flip"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"轻点翻面"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"輕點翻面"}}}},
+    "再练": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Practice again"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"再练"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"再練"}}}},
+    "掌握": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Got it"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"掌握"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"掌握"}}}},
+    "交互回答未完成，可查看文字回答。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Interactive answer incomplete. You can still read the text."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"交互回答未完成，可查看文字回答。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"互動回答未完成，可查看文字回答。"}}}},
+    "交互内容无法安全显示，可查看文字回答。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"This interaction could not be displayed safely. You can still read the text."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"交互内容无法安全显示，可查看文字回答。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"互動內容無法安全顯示，可查看文字回答。"}}}},
+    "准备交互回答": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Prepare an interactive answer"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"准备交互回答"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"準備互動回答"}}}},
+    "本地交互 · 操作不会发送给模型": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Local interaction · Your actions stay on this device"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"本地交互 · 操作不会发送给模型"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"本機互動 · 操作不會傳送給模型"}}}},
+    "正在准备交互回答": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Preparing interactive answer"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"正在准备交互回答"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"正在準備互動回答"}}}},
+    "打开交互": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Open interaction"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"打开交互"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"開啟互動"}}}},
+    "原文片段": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Original passage"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"原文片段"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"原文片段"}}}},
+    "查看原文": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"View passage"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"查看原文"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"查看原文"}}}},
+    "本次回答中没有对应的原文片段。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"No matching passage in this answer."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"本次回答中没有对应的原文片段。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"本次回答中沒有對應的原文片段。"}}}},
+    "操作过快，请稍后再试。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Too many actions. Try again shortly."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"操作过快，请稍后再试。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"操作過快，請稍後再試。"}}}},
+    "这次操作未生效，已保留原状态。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Couldn’t complete the action. Your previous state is unchanged."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"这次操作未生效，已保留原状态。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"這次操作未生效，已保留原狀態。"}}}},
+    "暂无数据": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"No data"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"暂无数据"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"暫無資料"}}}},
+    "总量缺失、无效或与明细不符，仅列出该图的明细。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Only details are shown because the total is missing, invalid, or inconsistent."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"总量缺失、无效或与明细不符，仅列出该图的明细。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"總量缺失、無效或與明細不符，僅列出該圖的明細。"}}}},
+    "分类较多，按行查看更清楚。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Categories are listed for readability."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"分类较多，按行查看更清楚。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"分類較多，按列查看更清楚。"}}}},
+    "没有可绘制的数值": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"No values to plot"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"没有可绘制的数值"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"沒有可繪製的數值"}}}},
+    "— 表示未提供，未计作零。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"A dash means a value was not provided. It is excluded from calculations."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"— 表示未提供，未计作零。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"— 表示未提供，未計作零。"}}}},
+    "占比": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Share"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"占比"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"占比"}}}},
+    "原始顺序": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Original order"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"原始顺序"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"原始順序"}}}},
+    "— 表示未提供": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"A dash means a value was not provided"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"— 表示未提供"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"— 表示未提供"}}}},
+    "暂无事件": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"No events"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"暂无事件"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"暫無事件"}}}},
+    "从小到大": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Ascending"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"从小到大"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"從小到大"}}}},
+    "从大到小": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Descending"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"从大到小"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"從大到小"}}}},
+    "超出": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Over by"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"超出"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"超出"}}}},
+    "目标未设定": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"No target set"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"目标未设定"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"目標未設定"}}}},
+    "选择%@": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Select %@"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"选择%@"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"選擇%@"}}}},
+    "按%@排序": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Sort by %@"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"按%@排序"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"依%@排序"}}}},
     "API Key 已安全保存在本机钥匙串中。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Your API key is stored securely in this device’s keychain."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"API Key 已安全保存在本机钥匙串中。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"API Key 已安全儲存在這部裝置的鑰匙圈中。"}}}},
     "你没有允许月读使用 ChatGPT 套餐，请重新授权以继续使用。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Authorize Moonread to use your ChatGPT plan to continue."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"你没有允许月读使用 ChatGPT 套餐，请重新授权以继续使用。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"你未允許月讀使用 ChatGPT 方案，請重新授權以繼續。"}}}},
     "在登录页完成授权后，将页面提供的授权码粘贴到下方。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Finish authorization on the sign-in page, then paste the code below."}},"zh-Hans":{"stringUnit":{"state":"translated","value":"在登录页完成授权后，将页面提供的授权码粘贴到下方。"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"在登入頁完成授權後，將頁面提供的授權碼貼到下方。"}}}},
@@ -1000,18 +1059,18 @@
     "导入第一本书": {"localizations": {"en": {"stringUnit": {"state": "translated","value": "Import Your First Book"}},"zh-Hans": {"stringUnit": {"state": "translated","value": "导入第一本书"}},"zh-Hant": {"stringUnit": {"state": "translated","value": "匯入第一本書"}}}},
     "先读示例故事": {"localizations": {"en": {"stringUnit": {"state": "translated","value": "Read the Sample Story"}},"zh-Hans": {"stringUnit": {"state": "translated","value": "先读示例故事"}},"zh-Hant": {"stringUnit": {"state": "translated","value": "先讀範例故事"}}}},
     "打开书架": {"localizations": {"en": {"stringUnit": {"state": "translated","value": "Open Library"}},"zh-Hans": {"stringUnit": {"state": "translated","value": "打开书架"}},"zh-Hant": {"stringUnit": {"state": "translated","value": "開啟書架"}}}},
-    "在书架、统计等主页面点右上角的齿轮，即可进入设置。阅读、外观、书架与同步都在这里调整。" : {
+    "打开“设置”标签，可以调整阅读、外观、书架与同步。" : {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap the gear at the top right of a home page, such as Library or Statistics, to open Settings. Adjust reading, appearance, shelves, and sync there."
+            "value": "Open the Settings tab to adjust reading, appearance, library and sync preferences."
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在書架、統計等主頁面點右上角的齒輪，即可進入設定。閱讀、外觀、書架與同步都在這裡調整。"
+            "value": "打開「設定」標籤，可以調整閱讀、外觀、書架與同步。"
           }
         }
       }
@@ -3857,7 +3916,6 @@
     "联网搜索": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Web Search"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "聯網搜尋"}}}},
     "工具调用": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Tool calling"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "工具呼叫"}}}},
     "结构化输出": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Structured output"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "結構化輸出"}}}},
-    "以上为官方 API 能力，尚未在此连接中接入。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"These official API capabilities are not integrated in this connection."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "以上為官方 API 能力，尚未在此連線中接入。"}}}},
     "音频、视频：不支持": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Audio and video: not supported"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "音訊、影片：不支援"}}}},
     "最大输出 · tokens": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Maximum output · tokens"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "最大輸出 · tokens"}}}},
     "正在使用": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"In Use"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在使用"}}}},
@@ -3902,21 +3960,13 @@
     "默认连接": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Default Connection"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "預設連線"}}}},
     "修改连接名称": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Rename Connection"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "修改連線名稱"}}}},
     "更多连接操作": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"More Connection Actions"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "更多連線操作"}}}},
-    "Codex · 订阅账户": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Codex · Subscription Account"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "Codex · 訂閱帳戶"}}}},
-    "连接你的 Codex 订阅": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Connect Your Codex Subscription"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "連線你的 Codex 訂閱"}}}},
     "使用自己的账户登录，在月读中讨论小说。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Sign in with your account to discuss books in Moonread."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "使用自己的帳戶登入，在月讀中討論小說。"}}}},
     "重新连接你的账户": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Reconnect Your Account"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "重新連線你的帳戶"}}}},
     "登录已失效，请重新授权。已有对话会保留。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Your sign-in has expired. Authorize again to reconnect. Your conversations are kept."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "登入已失效，請重新授權。已有對話會保留。"}}}},
-    "正在获取登录码…": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Getting a sign-in code…"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在獲取登入碼…"}}}},
-    "在 OpenAI 完成授权": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Authorize with OpenAI"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "在 OpenAI 完成授權"}}}},
-    "输入下方登录码，再回到月读。授权完成后会自动载入模型，无需重复登录。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Enter the code below, then return to Moonread. Models will load automatically after authorization; no need to sign in again."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "輸入下方登入碼，再回到月讀。授權完成後會自動載入模型，無需重複登入。"}}}},
     "已复制": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Copied"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "已複製"}}}},
     "等待授权": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Waiting for Authorization"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "等待授權"}}}},
     "正在载入模型…": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Loading models…"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在載入模型…"}}}},
     "已连接": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Connected"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "已連線"}}}},
-    "登录码已过期": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Sign-in Code Expired"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "登入碼已過期"}}}},
-    "重新获取一个登录码，再完成授权即可。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Get a new code and complete authorization."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "重新獲取一個登入碼，再完成授權即可。"}}}},
-    "获取新登录码": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Get a New Code"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "獲取新登入碼"}}}},
     "连接暂时失败": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Unable to Connect"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "連線暫時失敗"}}}},
     "重试登录": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Try Signing In Again"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "重試登入"}}}},
     "暂时无法载入模型": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Unable to Load Models"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "暫時無法載入模型"}}}},
@@ -3927,7 +3977,6 @@
     "模型目录尚未就绪。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"The model directory is not ready yet."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "模型目錄尚未就緒。"}}}},
     "模型详情": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Model Details"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "模型詳情"}}}},
     "登录在 OpenAI 页面完成。月读不会获取你的密码；只有发起提问时才会发送问题与相关阅读上下文。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Sign-in takes place on OpenAI. Moonread does not receive your password. Questions and related reading context are sent only when you ask."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "登入在 OpenAI 頁面完成。月讀不會獲取你的密碼；只有發起提問時才會傳送問題與相關閱讀上下文。"}}}},
-    "登录码已过期，请获取新登录码。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Your sign-in code has expired. Get a new code."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "登入碼已過期，請獲取新登入碼。"}}}},
     "对话": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Conversations"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "對話"}}}},
     "新对话": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"New Conversation"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "新對話"}}}},
     "还没有对话": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"No Conversations Yet"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "還沒有對話"}}}},
@@ -3946,18 +3995,12 @@
     "等待回复": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Waiting for Response"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "等待回覆"}}}},
     "正在生成": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Generating"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在生成"}}}},
     "回复已中断，可继续提问。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"This reply was interrupted. You can continue the conversation."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "回覆已中斷，可繼續提問。"}}}},
-    "添加 Codex 连接": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Add Codex Connection"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "新增 Codex 連線"}}}},
-    "问题与有限阅读上下文发送给所选服务。Codex 使用你登录账户的权限；月读不提供额度，也不自动切换计费连接。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Your question and limited reading context are sent to the selected service. Codex uses your signed-in account permissions. Moonread provides no quota and never switches billing connections automatically."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "問題與有限閱讀上下文傳送給所選服務。Codex 使用你登入帳戶的權限；月讀不提供額度，也不自動切換計費連線。"}}}},
     "默认文本模型": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Default Text Model"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "預設文字模型"}}}},
     "连接": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Connections"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "連線"}}}},
     "服务": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Service"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "服務"}}}},
     "额度来源": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Billing"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "額度來源"}}}},
     "订阅账户": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Subscription Account"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "訂閱帳戶"}}}},
     "退出登录": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Sign Out"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "退出登入"}}}},
-    "登录 Codex": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Sign In to Codex"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "登入 Codex"}}}},
-    "复制登录码": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Copy Login Code"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "複製登入碼"}}}},
-    "打开 OpenAI 登录页": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Open OpenAI Sign-In"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "開啟 OpenAI 登入頁"}}}},
-    "请本人在 OpenAI 页面输入登录码并完成授权，月读会继续等待。": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Enter the code and authorize on the OpenAI page yourself. Moonread will keep waiting."}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "請本人在 OpenAI 頁面輸入登入碼並完成授權，月讀會繼續等待。"}}}},
     "正在连接": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Connecting"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在連線"}}}},
     "取消登录": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Cancel Sign-In"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "取消登入"}}}},
     "模型": {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Models"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "模型"}}}},
@@ -6538,25 +6581,25 @@
         }
       }
     },
-    "在设置的“AI 助手”中添加连接并选择模型后，可以针对当前页面或选中的文字提问。只有你主动使用 AI 时，才会发送相应上下文。": {
+    "在“设置 → AI 助手”中添加连接并选择模型。轻点正文，再点月亮气泡提问。有原文链接时，可点开核对。联网搜索需单独选择支持的服务，授权后会向该服务发送查询。回答旁的网页来源区分引用页面和其他搜索结果。": {
     "extractionState": "manual",
     "localizations": {
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "在设置的“AI 助手”中添加连接并选择模型后，可以针对当前页面或选中的文字提问。只有你主动使用 AI 时，才会发送相应上下文。"
+          "value": "在“设置 → AI 助手”中添加连接并选择模型。轻点正文，再点月亮气泡提问。有原文链接时，可点开核对。联网搜索需单独选择支持的服务，授权后会向该服务发送查询。回答旁的网页来源区分引用页面和其他搜索结果。"
         }
       },
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Add a connection in AI assistant settings and choose a model to ask about the current page or selected text. Relevant context is sent only when you actively use AI."
+          "value": "Add a connection and choose a model in Settings → AI Assistant. Tap the page, then the moon bubble to ask a question. Open a linked passage to check it in the book. Choose a supported service separately for Web Search. With your permission it receives the query. The sources beside a reply distinguish cited pages from other results."
         }
       },
       "zh-Hant": {
         "stringUnit": {
           "state": "translated",
-          "value": "在設定的“AI 助手”中新增連線並選擇模型後，可以針對目前頁面或選中的文字提問。只有你主動使用 AI 時，才會傳送相應上下文。"
+          "value": "在「設定 → AI 助手」中新增連線並選擇模型。輕點內文，再點月亮氣泡提問。有原文連結時，可點開核對。聯網搜尋須另選支援的服務，授權後會向該服務傳送查詢。回答旁的網頁來源會區分引用的頁面與其他搜尋結果。"
         }
       }
     }
@@ -6722,25 +6765,26 @@
       }
     }
   },
-    "在阅读工具中打开目录或搜索全文。轻点卷名可收起或展开章节。书签、标注与批注在“更多”中。退出阅读时会自动保存位置。" : {
+    "在“设置 → 数据管理 → 小说信息”中，选“不在书架上”可查看和编辑离架小说的信息。点“选择”可批量清除。相同正文的多份文件共用这份信息。清除后，文件、进度、书签、标注、批注、人工目录和统计都会保留。" : {"localizations":{"en":{"stringUnit":{"state":"translated","value":"Go to Settings → Data Management → Book Information. Choose Not on Any Shelf to view or edit details for books you’ve removed. Tap Select to clear details for several books. Files with the same text share these details. Clearing them keeps the files, reading positions, bookmarks, highlights, notes, edits to the table of contents and statistics."}},"zh-Hant":{"stringUnit":{"state":"translated","value":"在「設定 → 資料管理 → 小說資訊」中，選「不在書架上」可查看和編輯已移出書架的小說資訊。點「選取」可一次清除多本。內文相同的檔案共用這份資訊。清除後仍會保留檔案、進度、書籤、標註、批註、手動編輯的目錄和統計。"}}}},
+    "在阅读工具中打开目录或搜索全文。轻点卷名可展开或收起章节。没有子章节时，轻点卷名直接跳到卷首。书签、标注与批注在“更多”中。退出阅读时会自动保存位置。" : {
       "extractionState": "manual",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在阅读工具中打开目录或搜索全文。轻点卷名可收起或展开章节。书签、标注与批注在“更多”中。退出阅读时会自动保存位置。"
+            "value": "在阅读工具中打开目录或搜索全文。轻点卷名可展开或收起章节。没有子章节时，轻点卷名直接跳到卷首。书签、标注与批注在“更多”中。退出阅读时会自动保存位置。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Contents or search the book from the reading controls. Tap a volume title to collapse or expand its chapters. Find bookmarks, highlights and notes under More. Your position is saved when you leave the reader."
+            "value": "Open Contents or search the book from the reading controls. Tap a volume to show or hide its chapters. If it has no chapters, tap it to jump to the start of the volume. Find bookmarks, highlights and notes under More. Moonread saves your place when you leave."
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在閱讀工具中開啟目錄或搜尋全文。輕點卷名可收合或展開章節。書籤、標註與批註在「更多」中。退出閱讀時會自動儲存位置。"
+            "value": "在閱讀工具中打開目錄或搜尋全文。輕點卷名可展開或收合章節。沒有子章節時，輕點卷名會直接跳到卷首。書籤、標註與批註在「更多」中。離開閱讀時會自動儲存位置。"
           }
         }
       }

@@ -30,6 +30,18 @@
         system:
         let
           pkgs = pkgsFor system;
+          # Remove the override when the channel includes Swift 6.4.4.
+          swiftFormat =
+            if pkgs.lib.versionOlder pkgs.swift-format.version "6.4.4" then
+              pkgs.swift-format.override {
+                swift_release = "6.4.4";
+                swift_sources.swift-format = {
+                  hash = "sha256-TKF21lOHp1ZzKVmVR38Pc15SIw0G/eGcXvV6oWopK0E=";
+                  swiftpmDeps.hash = "sha256-p4YCMFzNL43AE36YJyRVwrx6z06HCUH0BRQ4dJsneic=";
+                };
+              }
+            else
+              pkgs.swift-format;
           rust =
             (pkgs.rust-bin.stable.latest.minimal.override {
               extensions = [
@@ -54,18 +66,18 @@
           # Xcode owns the Apple SDK and linker. Do not shadow them with
           # Nix's macOS-only SDK or compiler wrappers in the iOS environment.
           mkShell = if pkgs.stdenv.hostPlatform.isDarwin then pkgs.mkShellNoCC else pkgs.mkShell;
+          checks = [
+            rust
+            pkgs.nixfmt
+            pkgs.actionlint
+            pkgs.gitleaks
+            pkgs.zola
+          ];
         in
         {
-          default = mkShell {
-            packages = [
-              rust
-              pkgs.nixfmt
-              pkgs.actionlint
-              pkgs.gitleaks
-              pkgs.swift-format
-              pkgs.zola
-            ];
-          };
+          default = mkShell { packages = checks ++ [ swiftFormat ]; };
+          # Non-Swift jobs should not compile the formatter on a cold runner.
+          checks = mkShell { packages = checks; };
         }
       );
 

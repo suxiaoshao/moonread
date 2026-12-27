@@ -31,6 +31,10 @@ struct ReaderTaskContent: View {
                     isOpenBook: { entry in
                         if let sha = session.book?.readingKey.formalSHA256 { return entry.readingKey == sha }
                         return session.readingID.map { entry.bookId == $0 } ?? false
+                    },
+                    preview: { sha, start, end in
+                        guard openingIsActive(), let visit else { return false }
+                        return toolSession.previewReference(visit: visit.id, sha: sha, start: start, end: end)
                     }))
         case .note(let model), .library(.note(_, let model)):
             NoteEditor(model: model, close: closeTask)

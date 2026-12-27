@@ -3,6 +3,7 @@ import XCTest
 /// Small, isolated user paths. Rules and state-machine permutations live below UI.
 @MainActor final class MoonreadUITests: XCTestCase {
     private let app = XCUIApplication()
+    private let testData = UITestDataCleanup()
     private let sample = "月读 · 排版示例.txt"
     override func setUp() {
         continueAfterFailure = false
@@ -10,23 +11,36 @@ import XCTest
     }
     override func tearDown() {
         if (testRun?.failureCount ?? 0) > 0 {
-            let hierarchy = XCTAttachment(string: app.debugDescription)
+            let (description, png) = MainActor.assumeIsolated { [app] in
+                (app.debugDescription, app.screenshot().pngRepresentation)
+            }
+            let hierarchy = XCTAttachment(string: description)
             hierarchy.name = "Failure UI hierarchy"
             hierarchy.lifetime = .keepAlways
             add(hierarchy)
-            let attachment = XCTAttachment(screenshot: app.screenshot())
+            let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+            attachment.name = "Failure screenshot"
             attachment.lifetime = .keepAlways
             add(attachment)
         }
-        app.terminate()
+        MainActor.assumeIsolated { [app, testData] in
+            app.terminate()
+            do { try testData.finish(in: app) } catch {
+                XCTFail("Could not clean isolated UI test data (\(UITestDataCleanup.diagnostic(error)))")
+            }
+        }
     }
-    private func launch(_ extra: [String] = []) {
+    private func launch(_ extra: [String] = [], smoke: Bool = true) {
+        let session: String
+        do { session = try testData.prepare(in: app) } catch {
+            XCTFail("Could not reserve isolated UI test data (\(UITestDataCleanup.diagnostic(error)))")
+            return
+        }
         app.launchArguments =
             [
-                "--ui-testing", "--ui-test-session", UUID().uuidString,
-                "--ui-test-smoke", "--ui-test-library-trash", "--disable-tips",
+                "--ui-testing", "--ui-test-session", session, "--disable-tips",
                 "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
-            ] + extra
+            ] + (smoke ? ["--ui-test-smoke", "--ui-test-library-trash"] : []) + extra
         app.launchEnvironment["MOONREAD_TEST_CREDENTIALS"] = "memory"
         app.launch()
     }
@@ -141,7 +155,9 @@ import XCTest
         ready(app.buttons[effect].firstMatch).tap()
     }
 
-    private func launchPageTurnReader(effect: String, mode: String = "Pages", restored: Bool = false, hideInfo: Bool = false) {
+    private func launchPageTurnReader(
+        effect: String, mode: String = "Pages", restored: Bool = false, hideInfo: Bool = false, extra: [String] = []
+    ) {
         app.launchEnvironment["MOONREAD_READER_EVENTS"] = "1"
         let settings = [
             hideInfo ? #"{"show_reading_info":false,"# : "{",
@@ -149,7 +165,7 @@ import XCTest
             #""paragraph_spacing":7,"indent":"Smart","horizontal_margin":16,"maximum_line_width":680,"keep_awake":false,"#,
             #""brightness":null,"orientation":"System"}"#,
         ].joined()
-        launch(["--ui-test-reader-settings", settings] + (restored ? ["--ui-test-smoke-restored"] : []))
+        launch(["--ui-test-reader-settings", settings] + (restored ? ["--ui-test-smoke-restored"] : []) + extra)
         shelf()
         ready(file(sample)).tap()
     }
@@ -847,6 +863,136 @@ import XCTest
         waitUntil { spread().map(\.label) == before }
     }
 
+    func testChildlessVolumePreviewsFromDirectoryAndSearch() {
+        launchPageTurnReader(effect: "None", extra: ["--ui-test-inline-chapters"])
+        ready(app.buttons["coverBookDetails"])
+        let next = app.coordinate(withNormalizedOffset: .init(dx: 0.86, dy: 0.39))
+        next.tap()
+        let page = ready(app.textViews["pageText"].firstMatch)
+        waitUntil { page.label.contains("黎明") }
+        next.tap()
+        waitUntil { page.label.contains("泊岸") }
+        let original = anchor()
+        XCTAssertGreaterThan(original, 0)
+        XCTAssertNotEqual(original, UInt64.max)
+
+        func openDirectory() {
+            if !app.buttons["showChapters"].exists {
+                app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.41)).tap()
+            }
+            ready(app.buttons["showChapters"]).tap()
+        }
+        let leaf = app.buttons.matching(NSPredicate(format: "label == %@", "卷三 Harbor")).firstMatch
+        openDirectory()
+        let parent = ready(app.buttons.matching(NSPredicate(format: "label == %@", "卷二")).firstMatch)
+        parent.tap()
+        waitUntil { parent.value as? String == "已收起" }
+        XCTAssertFalse(app.buttons["第一章 归途"].exists)
+        XCTAssertTrue(ready(leaf).identifier.hasPrefix("volume-"))
+        XCTAssertTrue((leaf.value as? String ?? "").isEmpty)
+        snapshot("leaf-folded")
+        parent.tap()
+        waitUntil { parent.value as? String == "已展开" && self.app.buttons["第一章 归途"].exists }
+        snapshot("leaf-outline")
+        leaf.coordinate(withNormalizedOffset: .init(dx: 0.9, dy: 0.5)).tap()
+        ready(app.buttons["returnFromBrowse"])
+        waitUntil { page.label.hasPrefix("卷三 Harbor") }
+        let destination = anchor()
+        XCTAssertGreaterThan(destination, original)
+        XCTAssertNotEqual(destination, UInt64.max)
+        let back = app.buttons["returnFromBrowse"]
+        waitUntil { back.isHittable && !self.app.buttons["showChapters"].exists }
+        snapshot("leaf-preview")
+        back.tap()
+        waitUntil { self.anchor() == original && page.label.contains("泊岸") }
+
+        openDirectory()
+        openChapterSearch().typeText("Harbor")
+        waitUntil { leaf.exists && leaf.identifier.hasPrefix("chapter-") }
+        snapshot("leaf-search")
+        leaf.tap()
+        ready(app.buttons["continueFromHere"])
+        waitUntil { self.anchor() == destination && page.label.hasPrefix("卷三 Harbor") }
+        app.buttons["returnFromBrowse"].tap()
+        waitUntil { self.anchor() == original && page.label.contains("泊岸") }
+        snapshot("leaf-return")
+    }
+
+    func testChildlessVolumeCanStillBeEditedInOutline() {
+        launchPageTurnReader(effect: "None", extra: ["--ui-test-inline-chapters"])
+        ready(app.buttons["coverBookDetails"])
+        app.coordinate(withNormalizedOffset: .init(dx: 0.86, dy: 0.39)).tap()
+        let page = ready(app.textViews["pageText"].firstMatch)
+        waitUntil { page.label.contains("黎明") }
+        app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.41)).tap()
+        ready(app.buttons["showChapters"]).tap()
+        let leaf = app.buttons.matching(NSPredicate(format: "label == %@", "卷三 Harbor")).firstMatch
+        waitUntil { leaf.exists && leaf.identifier.hasPrefix("volume-") }
+        ready(app.buttons["chapterActions"]).tap()
+        ready(app.buttons["整理目录"]).tap()
+        waitUntil { leaf.exists && leaf.identifier.hasPrefix("chapter-") }
+        leaf.tap()
+        XCTAssertEqual(ready(element("chapterEditTitle")).value as? String, "卷三 Harbor")
+        XCTAssertTrue(ready(app.buttons["卷"]).isSelected)
+        snapshot("leaf-edit")
+    }
+
+    func testInlineChapterDirectoryAndCrossVolumeReturn() {
+        launchPageTurnReader(effect: "None", extra: ["--ui-test-inline-chapters"])
+        ready(app.buttons["coverBookDetails"])
+        let forward = app.coordinate(withNormalizedOffset: .init(dx: 0.86, dy: 0.39))
+        let back = app.coordinate(withNormalizedOffset: .init(dx: 0.12, dy: 0.39))
+        forward.tap()
+        let page = ready(app.textViews["pageText"].firstMatch)
+        waitUntil { page.label.contains("黎明") }
+        snapshot("S583-start")
+        app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.41)).tap()
+        ready(app.buttons["showChapters"]).tap()
+        let target = ready(app.buttons["第一章 归途"])
+        let secondVolume = ready(app.buttons.matching(NSPredicate(format: "label == %@", "卷二")).firstMatch)
+        XCTAssertTrue(app.buttons["第二章 灯塔"].exists)
+        snapshot("S583-outline")
+        secondVolume.tap()
+        waitUntil { !target.exists && self.app.buttons["第二章 泊岸"].exists }
+        secondVolume.tap()
+        ready(target).tap()
+        ready(app.buttons["continueFromHere"]).tap()
+        waitUntil { page.label.hasPrefix("卷二 第一章 归途") }
+        let landing = page.label
+        let offset = anchor()
+        XCTAssertNotEqual(offset, UInt64.max)
+        XCTAssertGreaterThan(offset, 0)
+        let chapter = ready(app.staticTexts["readingChapter"])
+        waitUntil { chapter.label == "第一章 归途" }
+        snapshot("S583-landing")
+        back.tap()
+        waitUntil { page.label.contains("第二章 泊岸") && !page.label.contains("卷二") }
+        snapshot("S583-previous")
+        forward.tap()
+        // A directory jump uses the chapter token. Turning back and forward
+        // returns to the beginning of its one shared physical heading line.
+        waitUntil { page.label == landing && self.anchor() == offset - UInt64("卷二 ".utf8.count) }
+        waitUntil { chapter.label == "第一章 归途" }
+        snapshot("S583-forward")
+        app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.41)).tap()
+        ready(app.buttons["readingSettings"]).tap()
+        ready(app.segmentedControls["quickReadingMode"].buttons["modeScroll"]).tap()
+        let text = ready(app.textViews["scrollText"].firstMatch)
+        app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.22)).tap()
+        XCTAssertTrue(app.buttons["readingSettings"].waitForNonExistence(timeout: 5))
+        text.swipeUp()
+        waitUntil { self.anchor() > offset && self.anchor() != UInt64.max }
+        snapshot("S583-scroll")
+        app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.41)).tap()
+        ready(app.buttons["readingSettings"])
+        let saved = anchor()
+        app.navigationBars.buttons.firstMatch.tap()
+        ready(file(sample)).tap()
+        ready(text)
+        waitUntil { self.anchor() == saved }
+        snapshot("S583-end")
+    }
+
     func testNewChapterStartsALeafAndTurningBackRestoresTheSameGroup() throws {
         launchPageTurnReader(effect: "None")
         ready(app.buttons["coverBookDetails"].firstMatch)
@@ -1419,11 +1565,62 @@ import XCTest
             body().label.contains("保留原来的目标内容"),
             "Declining replacement must preserve the destination bytes")
     }
-    func testU07SearchShelfAndReturnToResults() {
+    func testGlobalLiveSearchRestoresTabsAfterReaderPop() {
+        launch()
+        ready(app.buttons["shelf-builtin"])
+        ready(app.tabBars.buttons["搜索"]).tap()
+        let query = ready(app.searchFields.firstMatch)
+        if !app.keyboards.firstMatch.exists { query.tap() }
+        query.typeText("paiban")
+        waitUntil { query.value as? String == "paiban" }
+        open()
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.002, dy: 0.42))
+        let short = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.42))
+        let across = app.coordinate(withNormalizedOffset: CGVector(dx: 0.90, dy: 0.42))
+        let stats = app.tabBars.buttons["统计"].firstMatch
+        let position = anchor()
+        edge.press(forDuration: 0.05, thenDragTo: short, withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertEqual(anchor(), position)
+        XCTAssertFalse(stats.exists && stats.isHittable)
+        edge.press(forDuration: 0.05, thenDragTo: across)
+        ready(file(sample))
+        XCTAssertTrue(ready(stats).isHittable)
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+
+        // The system can collapse global search to its tab button on return.
+        if app.searchFields.firstMatch.exists {
+            app.searchFields.firstMatch.tap()
+        } else {
+            ready(app.tabBars.buttons["搜索"]).tap()
+        }
+        let editing = ready(app.searchFields.firstMatch)
+        XCTAssertEqual(editing.value as? String, "paiban")
+        editing.typeText("shi")
+        waitUntil { editing.value as? String == "paibanshi" }
+        open()
+        backFromReader()
+        ready(file(sample))
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        selectTab("统计")
+        ready(app.navigationBars["统计"])
+    }
+    func testU07SearchShelfAndReturnToResults() throws {
         launch()
         shelf()
-        app.buttons["folderActions"].tap()
-        app.buttons["搜索此书架"].tap()
+        let actions = ready(app.buttons["folderActions"])
+        waitUntil { actions.isHittable && self.app.navigationBars["我的书架"].exists }
+        if #available(iOS 27, *), UIDevice.current.userInterfaceIdiom == .phone {
+            // XCTest waits for the open menu to finish animating before a second tap.
+            // Hold and slide to the last row in one gesture. The built-in shelf has
+            // two section breaks and an extra Organize row when AI is available.
+            let rowCount: CGFloat = app.tabBars.buttons["对话"].exists ? 9 : 8
+            let center = actions.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let search = center.withOffset(CGVector(dx: -100, dy: rowCount * 42 + 2 * 15))
+            center.press(forDuration: 0.7, thenDragTo: search)
+        } else {
+            actions.tap()
+            ready(element("searchShelf")).tap()
+        }
         let query = ready(app.searchFields.firstMatch)
         query.tap()
         query.typeText("排版")
@@ -1431,7 +1628,14 @@ import XCTest
         backFromReader()
         ready(file(sample))
         XCTAssertTrue((query.value as? String)?.hasSuffix("排版") == true)
-        ready(app.buttons["searchFilters"]).tap()
+        // Before iOS 26 the system hides the toolbar while search is active.
+        // Cancel clears the text but must retain the shelf constraint.
+        if #unavailable(iOS 26), app.buttons["取消"].exists {
+            app.buttons["取消"].tap()
+        }
+        let filters = ready(app.buttons["searchFilters"])
+        let textBeforeFiltering = try XCTUnwrap(query.value as? String)
+        filters.tap()
         ready(
             app.buttons.matching(identifier: "quickSearch-shelf").matching(
                 NSPredicate(format: "label CONTAINS %@", "我的书架")
@@ -1444,7 +1648,7 @@ import XCTest
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.89)).tap()
         ready(app.buttons["applySearchFilters"]).tap()
         ready(file(sample))
-        XCTAssertTrue((query.value as? String)?.hasSuffix("排版") == true, "Applying filters keeps search text")
+        XCTAssertEqual(query.value as? String, textBeforeFiltering, "Applying filters keeps search text")
         ready(app.buttons["searchFilters"]).tap()
         let status = ready(app.buttons["quickSearchStatusMenu"])
         XCTAssertTrue((status.value as? String)?.contains("未读") == true)
@@ -1494,6 +1698,56 @@ import XCTest
         ready(app.buttons["星灯"])
         XCTAssertFalse(app.textViews["scrollText"].exists)
     }
+    func testSavedWebSearchSources() {
+        launch(["--ui-test-storefront", "USA", "--ui-test-ai-model-picker", "--ui-test-ai-tasks"])
+        selectTab("对话")
+        ready(element("aiConversation-ui-web")).tap()
+        let links = ready(element("aiWebSources"))
+        XCTAssertTrue(links.label.contains("2"))
+        snapshot("web-search-history")
+        ready(element("aiTurnProcess")).tap()
+        ready(element("aiTool-web_search")).tap()
+        ready(app.staticTexts["合成搜索摘要。"])
+        snapshot("web-search-detail")
+        ready(app.buttons["关闭"]).tap()
+        waitUntil { links.isHittable }
+        links.tap()
+        ready(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "引用页面")).firstMatch)
+        snapshot("web-search-links")
+    }
+
+    func testIndependentWebSearchModelPicker() {
+        launch(["--ui-test-storefront", "USA", "--ui-test-ai-model-picker", "--ui-test-ai-tasks"])
+        ready(app.tabBars.buttons["设置"]).tap()
+        ready(element("aiSettings")).tap()
+        let search = element("openAIModelPanel-search")
+        let chat = ready(element("openAIModelPanel")).label
+        let inactive = ready(search).label
+        ready(search).tap()
+        let deepSeek = element("aiModel-fixture-deepseek-deepseek-flash")
+        ready(element("aiModel-fixture-anthropic-claude-sonnet-4-6"))
+        ready(deepSeek)
+        snapshot("web-search-routes")
+        deepSeek.tap()
+        waitUntil { search.isHittable && search.label != inactive }
+        XCTAssertEqual(element("openAIModelPanel").label, chat)
+        let active = search.label
+        snapshot("web-search-default")
+        search.tap()
+        XCTAssertTrue(ready(deepSeek).isSelected)
+        let kimi = element("aiModel-fixture-moonshotai-cn-kimi-k3")
+        if !kimi.isHittable { app.swipeUp() }
+        ready(element("aiModel-fixture-xiaomi-mimo-v2.6-pro"))
+        ready(kimi)
+        snapshot("web-search-region")
+        kimi.tap()
+        waitUntil { search.isHittable && search.label != active && search.label != inactive }
+        XCTAssertEqual(element("openAIModelPanel").label, chat)
+        search.tap()
+        ready(element("aiPurposeNone")).tap()
+        waitUntil { search.isHittable && search.label == inactive }
+    }
+
     func testU12ChinaHasNoAIAndKeepsSettingsAndReading() {
         launch(["--ui-test-storefront", "CHN", "--ui-test-ai-model-picker", "--ui-test-ai-tasks"])
         ready(app.buttons["shelf-builtin"])
@@ -1598,14 +1852,11 @@ import XCTest
     }
 
     func testV2StatisticsReadsRecordedHistoryAndBookDetails() {
-        app.launchArguments = [
-            "--ui-testing", "--ui-test-session", UUID().uuidString, "--disable-tips",
-            "--ui-test-reader-fixture", "--ui-test-statistics-fixture",
-            "-Moonread.statisticsEnabled", "YES",
-            "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN",
-        ]
-        app.launchEnvironment["MOONREAD_TEST_CREDENTIALS"] = "memory"
-        app.launch()
+        launch(
+            [
+                "--ui-test-reader-fixture", "--ui-test-statistics-fixture",
+                "-Moonread.statisticsEnabled", "YES",
+            ], smoke: false)
         ready(app.tabBars.buttons["统计"]).tap()
         let book = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'statistics-book-'")).firstMatch
         ready(book, timeout: 20)
@@ -2212,14 +2463,38 @@ import XCTest
         }
     }
 
+    func testReaderSendDismissesKeyboardAndRetainsOfflineDraft() throws {
+        launch(["--ui-test-storefront", "USA", "--ui-test-ai-model-picker"])
+        shelf()
+        open()
+        controls()
+        ready(app.buttons["readerAIMoon"]).tap()
+        let input = ready(element("aiInput"))
+        input.tap()
+        let keyboard = app.keyboards.firstMatch
+        guard keyboard.waitForExistence(timeout: 4) else { throw XCTSkip("Requires the software keyboard") }
+        input.typeText("578")
+        ready(app.buttons["sendAI"]).tap()
+        // The isolated picker has no credentials. Completing the submission must not refocus the draft.
+        ready(app.alerts.buttons["知道了"]).tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 4))
+        XCTAssertEqual(input.value as? String, "578")
+        input.tap()
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 4))
+    }
+
     func testReaderOpensAIConversationInToolSheet() {
         launch(["--ui-test-storefront", "USA"])
         shelf()
         open()
         // Reopen in the same reader after the first task sheet has gone.
-        for _ in 0..<2 {
+        for attempt in 0..<2 {
             controls()
-            ready(app.buttons["readerAIMoon"]).tap()
+            let button = ready(app.buttons["readerAIMoon"])
+            XCTAssertEqual(button.frame.width, 56, accuracy: 1)
+            XCTAssertEqual(button.frame.height, 56, accuracy: 1)
+            if attempt == 0 { snapshot("AssistantEntry") }
+            button.tap()
             ready(element("aiInput"))
             ready(app.buttons["closeAIChat"]).tap()
             XCTAssertTrue(app.buttons["closeAIChat"].waitForNonExistence(timeout: 5))
@@ -2565,4 +2840,116 @@ import XCTest
         add(shot)
     }
 
+}
+
+extension MoonreadUITests {
+    func testManageBookMetadataWithoutFilesAndClearSelection() {
+        launch(["--ui-test-managed-metadata", "--ui-test-storefront", "CHN"])
+        ready(app.buttons["设置"]).tap()
+        ready(element("dataManagementSettings")).tap()
+        waitUntil {
+            self.element("bookMetadataList").isHittable && self.element("readingDataList").isHittable
+                && self.app.buttons["exportAllReadingData"].isHittable
+        }
+        let importButton = ready(app.buttons["importMetadata"])
+        let exportButton = ready(app.buttons["exportMetadata"])
+        if app.frame.width >= 390 {
+            let singleLineHeight = app.buttons["exportAllReadingData"].frame.height
+            XCTAssertEqual(importButton.frame.minY, exportButton.frame.minY, accuracy: 1)
+            XCTAssertEqual(importButton.frame.height, singleLineHeight, accuracy: 1)
+            XCTAssertEqual(exportButton.frame.height, singleLineHeight, accuracy: 1)
+        }
+        snapshot("S581-overview")
+        element("bookMetadataList").tap()
+        let first = element("metadataBook-" + String(repeating: "a", count: 64))
+        let second = element("metadataBook-" + String(repeating: "b", count: 64))
+        ready(first)
+        snapshot("S581-list")
+        ready(app.buttons["不在书架上 2"]).tap()
+        first.tap()
+        ready(app.buttons["editManagedMetadata"])
+        snapshot("S581-detail")
+        app.buttons["editManagedMetadata"].tap()
+        let author = ready(app.textFields["bookAuthorField"])
+        snapshot("S581-edit")
+        replace(author, with: "581")
+        ready(app.buttons["saveBookMetadata"]).tap()
+        let updated = ready(element("managedAuthor"))
+        waitUntil { updated.label.contains("581") || (updated.value as? String)?.contains("581") == true }
+        snapshot("S581-saved")
+        ready(app.buttons["clearBookMetadata"]).tap()
+        ready(app.alerts.buttons["取消"]).tap()
+        ready(app.navigationBars.buttons["BackButton"]).tap()
+        let select = ready(app.buttons["selectMetadata"])
+        XCTAssertEqual(select.label, "选择")
+        select.tap()
+        let finish = ready(app.buttons["finishMetadataSelection"])
+        XCTAssertEqual(finish.label, "完成")
+        XCTAssertFalse(ready(app.buttons["clearSelectedMetadata"]).isEnabled)
+        snapshot("S581-zero")
+        finish.tap()
+        ready(select).tap()
+        ready(first).tap()
+        let remove = ready(app.buttons["clearSelectedMetadata"])
+        waitUntil { remove.isEnabled }
+        XCTAssertEqual(remove.label, "清除 1 本")
+        ready(app.buttons["全部 3"]).tap()
+        waitUntil { !remove.isEnabled && remove.label == "清除 0 本" }
+        let search = ready(app.searchFields.firstMatch)
+        search.tap()
+        search.typeText("581\n")
+        waitUntil { first.exists && !second.exists }
+        first.tap()
+        waitUntil { remove.isEnabled }
+        search.tap()
+        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3) + "\n")
+        waitUntil { second.exists && !remove.isEnabled }
+        ready(app.buttons["不在书架上 2"]).tap()
+        let all = ready(app.buttons["selectAllMetadata"])
+        waitUntil { all.isHittable && !self.app.keyboards.firstMatch.exists }
+        all.tap()
+        waitUntil { remove.label == "清除 2 本" }
+        snapshot("S581-selected")
+        remove.tap()
+        ready(app.alerts.buttons["取消"])
+        snapshot("S581-confirm")
+        app.alerts.buttons["取消"].tap()
+        XCTAssertEqual(remove.label, "清除 2 本")
+        all.tap()
+        XCTAssertFalse(remove.isEnabled)
+        all.tap()
+        remove.tap()
+        ready(app.alerts.buttons["清除 2 本"]).tap()
+        ready(element("metadataCleared"))
+        snapshot("S581-result")
+        ready(app.buttons["closeMetadataClearTask"]).tap()
+        let summary = app.otherElements.matching(identifier: "metadataClearSummary")
+            .containing(.button, identifier: "查看结果").firstMatch
+        ready(summary.buttons["查看结果"])
+        XCTAssertFalse(first.exists)
+        XCTAssertFalse(second.exists)
+        snapshot("S581-cleared")
+        ready(app.navigationBars.buttons["BackButton"]).tap()
+        ready(summary.buttons["查看结果"])
+        snapshot("S581-overview-result")
+        summary.buttons["查看结果"].tap()
+        ready(element("metadataCleared"))
+        ready(app.buttons["closeMetadataClearTask"]).tap()
+        ready(element("bookMetadataList")).tap()
+        ready(summary.buttons["查看结果"]).tap()
+        ready(element("metadataCleared"))
+        ready(app.buttons["finishMetadataClearTask"]).tap()
+        waitUntil { !summary.exists && select.isEnabled }
+        ready(app.buttons["全部 1"]).tap()
+        let last = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "metadataBook-")).firstMatch
+        ready(last).tap()
+        ready(app.buttons["clearBookMetadata"]).tap()
+        ready(app.alerts.buttons["清除 1 本"]).tap()
+        ready(element("metadataCleared"))
+        snapshot("S581-single")
+        ready(app.buttons["finishMetadataClearTask"]).tap()
+        ready(element("emptyMetadataList"))
+        XCTAssertTrue(app.buttons["selectMetadata"].exists)
+        snapshot("S581-empty")
+    }
 }

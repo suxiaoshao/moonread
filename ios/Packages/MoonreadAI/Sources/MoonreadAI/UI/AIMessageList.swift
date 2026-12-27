@@ -7,7 +7,7 @@ import UIKit
 public typealias AIMessageRowRenderer = @MainActor (String, @escaping AIProcessExpansionHandler) -> AnyView
 
 public struct AIMessageListRequest: Equatable {
-    public enum Target: Equatable { case bottom, preserve, row(String) }
+    public enum Target: Equatable { case bottom, preserve, row(String), returning(String, CGFloat) }
     let id = UUID()
     let target: Target
 
@@ -63,6 +63,7 @@ public struct AIMessageList: UIViewControllerRepresentable {
     public func updateUIViewController(_ viewController: UIViewController, context: Context) {
         guard let controller = viewController as? AIMessageListController else { return }
         controller.presentation = presentation
+        presentation.visibleList = controller
         controller.toggleProcess = toggleProcess
         controller.replyFeedback = replyFeedback
         controller.reportBottom = { atBottom = $0 }
@@ -73,6 +74,22 @@ public struct AIMessageList: UIViewControllerRepresentable {
             request: request,
             appearance: .init(theme: theme, typeSize: typeSize, highlightedTurn: highlightedTurn, reduceMotion: reduceMotion))
     }
+}
+
+/// The offscreen host receives sizeThatFits proposals but has no reliable view bounds.
+/// Supply the same padded column to measurement and the first layout of a reused cell.
+struct AIMessageColumn: Equatable {
+    let width: CGFloat
+    let measuring: Bool
+}
+
+extension EnvironmentValues {
+    @Entry var aiMessageColumn: AIMessageColumn?
+}
+
+private struct AIResultMeasurement: Equatable {
+    let version: Int
+    let size: CGSize
 }
 
 struct AIMessageListAppearance: Equatable {
@@ -203,6 +220,11 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
     private var appearance: AIMessageListAppearance?
     private var appliedRequest: UUID?
     private var searchTarget: String?
+    // Keep the original offset through self-sizing passes while the native sheet
+    // reopens. A transient bottom clamp must not become the saved reading position.
+    private var returning: Anchor?
+    var followingBottom: Bool { following && bottomGap <= 1 }
+    func visibleOffset(_ id: String) -> CGFloat? { captureAnchor(where: { $0 == id })?.offset }
     private var stableAnchor: Anchor?
     private var expansionAnchor: Anchor?
     private var layoutAnchor: Anchor?
@@ -443,19 +465,29 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
                             cell?.processToggleLabelFrame = frame
                         }))
         }
-        // Result cards can resize without a new row version. Only the displayed
-        // content observes those changes; the offscreen sizer uses sizeThatFits.
-        guard cell != nil, let row = rows[id], case .result = row.kind else { return AnyView(content) }
+        guard let row = rows[id], case .result = row.kind else { return AnyView(content) }
+        let column = AIMessageColumn(width: max(0, tableView.bounds.width - 2 * LayoutTokens.content), measuring: cell == nil)
+        let result = content.environment(\.aiMessageColumn, column)
+        guard let cell else { return AnyView(result) }
+
+        // A final stream delta can replace the cached measurement even if the visible
+        // content did not change size. Reconcile once for that version as well.
         let version = row.version
         return AnyView(
-            content.onGeometryChange(for: CGSize.self, of: { $0.size }) { [weak self] size in
-                DispatchQueue.main.async { [weak self] in
-                    guard let self, self.rows[id]?.version == version,
+            result.onGeometryChange(for: AIResultMeasurement.self) {
+                .init(version: version, size: $0.size)
+            } action: { [weak self, weak cell] measurement in
+                let size = measurement.size
+                DispatchQueue.main.async { [weak self, weak cell] in
+                    guard let self, cell?.rowID == id, self.rows[id]?.version == measurement.version,
                         abs(size.width - self.tableView.bounds.width) < 0.5
                     else { return }
                     self.hostedContentResized(id, height: size.height)
                 }
-            })
+            }
+            // UIKit applies the final row height before a disclosure animation finishes.
+            // Measure the intrinsic content above, and keep its top edge fixed meanwhile.
+            .frame(minHeight: 0, maxHeight: .infinity, alignment: .top))
     }
     private func measureHosted(_ content: AnyView) -> CGFloat {
         if rowSizer == nil {
@@ -504,6 +536,7 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
         }
     }
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        returning = nil
         // Interactive cell contents keep taps, links, text selection and their own menus.
         let point = touch.location(in: tableView)
         return tableView.indexPathForRow(at: point) == nil || processToggleOverflow(at: point) != nil
@@ -597,6 +630,7 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
             appliedRequest = request.id
             expansionAnchor = nil
             userScrollOffset = nil
+            returning = nil
             switch request.target {
             case .bottom:
                 following = true
@@ -607,6 +641,10 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
                 following = false
                 scrollVelocity = 0
                 searchTarget = nil
+            case .returning(let id, let offset):
+                following = false
+                searchTarget = id
+                returning = .init(id: id, offset: offset)
             case .row(let id):
                 following = false
                 searchTarget = id
@@ -845,6 +883,7 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
     }
 
     private func pinExpansion(to anchor: Anchor) {
+        returning = nil
         following = false
         scrollVelocity = 0
         searchTarget = nil
@@ -891,6 +930,9 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
                 tableView.scrollToRow(at: path, at: .middle, animated: false)
                 tableView.layoutIfNeeded()
                 searchTarget = nil
+                if let returning { move(to: returning) }
+            } else if let returning, rows[returning.id] != nil {
+                move(to: returning)
             } else if following {
                 // Restore the same visible prose once after an insertion above it.
                 // Trailing growth and the final bottom gap still use the stream clock.
@@ -923,6 +965,7 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
         }
     }
     override func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        returning = nil
         expansionAnchor = nil
         following = false
         scrollVelocity = 0
@@ -962,6 +1005,7 @@ final class AIMessageListController: UITableViewController, UIGestureRecognizerD
         let offset = tableView.contentOffset.y
         let target = min(bottomOffset, max(minimumOffset, offset + (edge == .earlier ? -viewport : viewport)))
         guard boundary != nil || (viewport > 0 && abs(target - offset) > 0.25) else { return false }
+        returning = nil
         expansionAnchor = nil
         following = false
         scrollVelocity = 0

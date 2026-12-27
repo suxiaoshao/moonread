@@ -26,6 +26,6 @@ Thirteen monochrome marks come from `@lobehub/icons-static-svg` **1.107.0**: `ba
 
 Source: https://www.npmjs.com/package/@lobehub/icons-static-svg/v/1.107.0 ; upstream https://github.com/lobehub/lobe-icons . MIT license is retained in [LOBE-ICONS-LICENSE.txt](../../Packages/MoonreadAI/Sources/MoonreadAI/Resources/LOBE-ICONS-LICENSE.txt). Brand trademarks remain their owners' property.
 
-The paths/viewBox are retained. SVG `currentColor` becomes black and `1em` becomes 24 for asset-catalog compatibility; web-only style attributes are removed. Xcode template rendering applies the current theme. Assets are bundled and never fetched while displaying a screen. Region and plan variants share their brand mapping in `Providers/AIConnection.swift`.
+The paths and viewBox are retained. SVG `currentColor` becomes black and `1em` becomes 24 for asset-catalog compatibility. Only Gemini retains the source's web style and uses expanded spacing in the path data. Xcode template rendering applies the current theme. Assets are bundled and never fetched while displaying a screen. Region and plan variants share their brand mapping in [AIConnection.swift](../../Packages/MoonreadAI/Sources/MoonreadAI/Providers/Connections/AIConnection.swift).
 
 The full license is also distributed in `Resources/ThirdPartyNotices.txt`. Provider marks identify services and do not imply endorsement or transfer trademark rights. Unknown providers use SF Symbols Sparkles.

@@ -277,7 +277,11 @@ private struct AIModelPickerContent: View {
                 ContentUnavailableView {
                     Label("还没有可用模型", systemImage: "sparkles")
                 } description: {
-                    Text("先连接一个 AI 账户并加载模型。")
+                    if destination.purpose == .search && !ai.providers.connections.isEmpty {
+                        Text("请刷新官方连接的模型列表。当前服务、套餐或型号可能不支持联网搜索。")
+                    } else {
+                        Text("先连接一个 AI 账户并加载模型。")
+                    }
                 } actions: {
                     Button("添加连接", systemImage: "plus") { adding = true }.accessibilityIdentifier("aiModelPickerSettings")
                 }
@@ -304,6 +308,10 @@ private struct AIModelPickerContent: View {
                                 }
                             } header: {
                                 AIConnectionHeader(connection: connection)
+                            } footer: {
+                                if destination.purpose == .search, let note = searchNote(connection) {
+                                    Text(note)
+                                }
                             }
                             .listRowBackground(Color(uiColor: theme.surface)).listRowSeparatorTint(Color(uiColor: theme.separator))
                         }
@@ -347,6 +355,16 @@ private struct AIModelPickerContent: View {
                     }
                 }
             }
+    }
+    private func searchNote(_ connection: AIConnection) -> LocalizedStringKey? {
+        switch connection.catalogID {
+        case "xiaomi": "需开通联网插件，另按关键词计费。仅搜索，不用于查找封面。"
+        case "moonshotai": "国际服务 · 搜索通过 Responses 另行计费，不用于查找封面。"
+        case "moonshotai-cn": "中国服务 · 搜索通过 Responses 另行计费，不用于查找封面。"
+        case "anthropic": "按搜索次数和模型用量计费。仅搜索，不用于查找封面。"
+        case "deepseek": "仅按模型用量计费。仅搜索，不用于查找封面。"
+        default: nil
+        }
     }
     private func modelRow(_ model: AIModelOption, connection: AIConnection, duplicate: Bool) -> some View {
         let reason = AIModelAvailability.reason(model, purpose: destination.purpose, connection: connection, providers: ai.providers)

@@ -4,7 +4,7 @@ import Foundation
 /// One mapping for process rows, details and the reading moon. Model text never supplies icons.
 public enum AIToolPresentation {
     /// Tools the reader does not need to see as their own process rows.
-    public static func isHidden(_ name: String) -> Bool { name == "get_current_time" }
+    public static func isHidden(_ name: String) -> Bool { name == "get_current_time" || name == AIToolCatalog.name }
     public static func groupTitle(_ names: [String]) -> String {
         let books: Set<String> = ["find_books", "get_book_info", "list_chapters", "read_text", "search_text", "list_marks"]
         let kinds = Set(names)
@@ -15,6 +15,7 @@ public enum AIToolPresentation {
     }
     public static func title(_ name: String, output: JSONValue? = nil) -> String {
         switch name {
+        case AIInteractiveGuide.name: String(localized: "准备交互回答")
         case "web_search": String(localized: "搜索网页")
         case "generate_image": String(localized: "生成图片")
         case "list_shelf": String(localized: "浏览书架")
@@ -40,6 +41,7 @@ public enum AIToolPresentation {
     }
     public static func symbol(_ name: String, input: JSONValue = .null, output: JSONValue? = nil) -> String {
         switch name {
+        case AIInteractiveGuide.name: "rectangle.and.hand.point.up.left"
         case "web_search": "globe"
         case "generate_image": "photo.badge.plus"
         case "list_shelf": "folder"

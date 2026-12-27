@@ -62,6 +62,18 @@ final class AIAgentPersistenceBookAITests: BookAIFixture {
 }
 
 final class AIAgentPersistenceConversationTests: AppConversationFixture {
+    // The mock transport is shared. A late reply or title must never enter the next fixture.
+    private func waitForReply(
+        _ conversation: AIConversation, service: AIService, until condition: @escaping @MainActor () -> Bool
+    ) async throws {
+        await awaitState(timeout: 30) { !conversation.running && condition() }
+        guard !conversation.running && condition() else {
+            // awaitState already recorded the timeout. Drain submission and runtime before returning.
+            try await service.deleteSession(conversation.id)
+            throw CancellationError()
+        }
+    }
+
     func testDeepSeekFirstTitleUsesLowWhileRepliesKeepHigh() async throws {
         let preset = try XCTUnwrap(AIProviderPreset.all.first { $0.id == "deepseek" }).connection()
         let directory =
@@ -84,14 +96,14 @@ final class AIAgentPersistenceConversationTests: AppConversationFixture {
             XCTAssertTrue(selected)
             service.updateDraft(conversation.id, text: "阅读批注如何按主题归类？")
             service.send(conversation.id)
-            await wait { conversation.title == "阅读笔记归类" && !conversation.running }
+            try await waitForReply(conversation, service: service) { conversation.title == "阅读笔记归类" }
             let stored = try await repository.session(conversation.id)
             XCTAssertEqual(stored.title, "阅读笔记归类")
             XCTAssertEqual(conversation.head.selection?.thinking, "high")
 
             service.updateDraft(conversation.id, text: "能举一个合成例子吗？")
             service.send(conversation.id, mode: .followUp)
-            await wait { conversation.turns.count == 2 && !conversation.running }
+            try await waitForReply(conversation, service: service) { conversation.turns.count == 2 }
             XCTAssertEqual(conversation.title, "阅读笔记归类")
 
             let requests = try AITestURLProtocol.state.requestBodies.map {
@@ -118,7 +130,7 @@ final class AIAgentPersistenceConversationTests: AppConversationFixture {
         let question = "离线首问"
         service.updateDraft(conversation.id, text: question)
         service.send(conversation.id)
-        await wait { conversation.hasSentMessage && !conversation.allowsAutomaticTitle && !conversation.running }
+        try await waitForReply(conversation, service: service) { conversation.hasSentMessage && !conversation.allowsAutomaticTitle }
         let stored = try await repository.session(conversation.id)
         let answer = try XCTUnwrap(conversation.turns.last?.answer)
         XCTAssertEqual(stored.title, AIConversationTitle.generated(answer))
@@ -127,10 +139,14 @@ final class AIAgentPersistenceConversationTests: AppConversationFixture {
         let data = try XCTUnwrap(AITestURLProtocol.state.requestBody)
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let input = try XCTUnwrap(body["input"] as? [[String: Any]])
-        XCTAssertEqual(input.count, 1)
-        XCTAssertEqual(input.first?["role"] as? String, "user")
+        XCTAssertNil(body["instructions"])
+        XCTAssertEqual(input.map { $0["role"] as? String }, ["developer", "user"])
+        let instruction = try XCTUnwrap(input.first?["content"] as? String)
+        XCTAssertTrue(instruction.hasPrefix("为读者日后在列表中找到这段对话拟一个主题名"))
+        XCTAssertFalse(instruction.contains("关联书名夹具"))
         XCTAssertTrue((body["tools"] as? [Any] ?? []).isEmpty)
-        let content = try XCTUnwrap(input.first?["content"] as? [[String: Any]])
+        let content = try XCTUnwrap(input.last?["content"] as? [[String: Any]])
+        XCTAssertEqual(content.count, 1)
         let text = try XCTUnwrap(content.first?["text"] as? String)
         let fields = try JSONDecoder().decode([String: String].self, from: Data(text.utf8))
         XCTAssertEqual(fields, ["question": question, "answer": answer])

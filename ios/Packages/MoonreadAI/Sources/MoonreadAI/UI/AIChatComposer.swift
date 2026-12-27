@@ -4,6 +4,8 @@ import SwiftUI
 /// Input shared by conversations and quick tasks.
 public struct AIChatComposer<ModelPicker: View>: View {
     @Environment(\.theme) private var theme
+    private let showLatest: (@MainActor () async -> Void)?
+    @State private var controlsWidth: CGFloat?
     let placement: AIChatPlacement
     let prompt: LocalizedStringKey
     @Binding var draft: String
@@ -23,6 +25,7 @@ public struct AIChatComposer<ModelPicker: View>: View {
         placement: AIChatPlacement, prompt: LocalizedStringKey, draft: Binding<String>, attachments: [AIReadingAttachment],
         running: Bool, submitting: Bool, deleting: Bool, pickingKind: Binding<AIReadingAttachment.Kind?>?,
         attachmentPreview: Binding<AIReadingAttachment?>, inputFocused: FocusState<Bool>.Binding,
+        showLatest: (@MainActor () async -> Void)? = nil,
         send: @escaping (AIAgentQueueMode) -> Void, stop: @escaping () -> Void, removeAttachment: @escaping (String) -> Void,
         @ViewBuilder modelPicker: @escaping () -> ModelPicker
     ) {
@@ -36,6 +39,7 @@ public struct AIChatComposer<ModelPicker: View>: View {
         self.pickingKind = pickingKind
         _attachmentPreview = attachmentPreview
         self.inputFocused = inputFocused
+        self.showLatest = showLatest
         self.send = send
         self.stop = stop
         self.removeAttachment = removeAttachment
@@ -44,13 +48,16 @@ public struct AIChatComposer<ModelPicker: View>: View {
 
     public var body: some View {
         let hasText = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let disabled = submitting || deleting
+        let count = 3 + (pickingKind == nil ? 0 : 1) + (running && hasText ? 1 : 0)
+        let toolbarFallback = (controlsWidth ?? .infinity) < CGFloat(count) * (LayoutTokens.hit + 4)
         return VStack(alignment: .leading, spacing: LayoutTokens.compact) {
             if !attachments.isEmpty {
                 // Chip targets are 44pt tall; the drawn pill is inset, so rows need no extra gap.
-                FlowLayout(spacing: 6, lineSpacing: 0) { attachmentChips }
+                FlowLayout(spacing: 6, lineSpacing: 0) { attachmentChips }.disabled(disabled)
             }
             TextField(prompt, text: $draft, prompt: Text(prompt).foregroundStyle(Color(uiColor: theme.secondary)), axis: .vertical)
-                .lineLimit(1...6).textFieldStyle(.plain).focused(inputFocused).accessibilityIdentifier("aiInput")
+                .lineLimit(1...6).textFieldStyle(.plain).focused(inputFocused).accessibilityIdentifier("aiInput").disabled(disabled)
                 .padding(.horizontal, 4).padding(.top, attachments.isEmpty ? 6 : 0)
             HStack(alignment: .center, spacing: 4) {
                 if let pickingKind {
@@ -63,28 +70,36 @@ public struct AIChatComposer<ModelPicker: View>: View {
                             .foregroundStyle(Color(uiColor: theme.ink))
                             .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit)
                     }
-                    .accessibilityLabel("添加阅读对象").accessibilityIdentifier("addReadingAttachment")
+                    .disabled(disabled).accessibilityLabel("添加阅读对象").accessibilityIdentifier("addReadingAttachment")
                 }
+                if !toolbarFallback { returnButton }
                 Spacer(minLength: 0)
-                modelPicker()
-                if running && !hasText {
-                    Button("停止", systemImage: "stop.fill") { stop() }
-                        .buttonStyle(AIComposerActionStyle()).accessibilityIdentifier("stopAI")
-                } else {
-                    Button("发送", systemImage: "arrow.up") { send(.steering) }
-                        .buttonStyle(AIComposerActionStyle()).disabled(!hasText || submitting).accessibilityIdentifier("sendAI")
-                }
-                if running && hasText {
-                    Menu {
-                        Button("完成后发送") { send(.followUp) }.disabled(submitting)
+                Group {
+                    modelPicker().lineLimit(1).frame(minWidth: LayoutTokens.hit)
+                    if running && !hasText {
                         Button("停止", systemImage: "stop.fill") { stop() }
-                    } label: {
-                        Image(systemName: "chevron.down").font(.footnote.weight(.semibold))
-                            .foregroundStyle(Color(uiColor: theme.ink))
-                            .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit)
+                            .buttonStyle(AIComposerActionStyle()).accessibilityIdentifier("stopAI")
+                    } else {
+                        Button("发送", systemImage: "arrow.up") { send(.steering) }
+                            .buttonStyle(AIComposerActionStyle()).disabled(!hasText || submitting).accessibilityIdentifier("sendAI")
                     }
-                    .accessibilityLabel("发送方式")
-                }
+                    if running && hasText {
+                        Menu {
+                            Button("完成后发送") { send(.followUp) }.disabled(submitting)
+                            Button("停止", systemImage: "stop.fill") { stop() }
+                        } label: {
+                            Image(systemName: "chevron.down").font(.footnote.weight(.semibold))
+                                .foregroundStyle(Color(uiColor: theme.ink))
+                                .frame(minWidth: LayoutTokens.hit, minHeight: LayoutTokens.hit)
+                        }
+                        .accessibilityLabel("发送方式")
+                    }
+                }.disabled(disabled)
+            }
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.width
+            } action: {
+                controlsWidth = $0
             }
         }
         .padding(.horizontal, LayoutTokens.compact).padding(.top, attachments.isEmpty ? LayoutTokens.compact : 2).padding(.bottom, 4)
@@ -94,7 +109,24 @@ public struct AIChatComposer<ModelPicker: View>: View {
                 .strokeBorder(Color(uiColor: inputFocused.wrappedValue ? theme.focus : theme.border), lineWidth: LayoutTokens.border)
         }
         .padding(.horizontal, LayoutTokens.content)
-        .disabled(submitting || deleting)
+        .toolbar {
+            if toolbarFallback && showLatest != nil {
+                ToolbarItem(placement: .topBarTrailing) { returnButton }
+            }
+        }
+    }
+
+    @ViewBuilder private var returnButton: some View {
+        if let showLatest {
+            Button {
+                Task { await showLatest() }
+            } label: {
+                Label("回到底部", systemImage: "arrow.down").labelStyle(.iconOnly)
+                    .frame(width: LayoutTokens.hit, height: LayoutTokens.hit).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).foregroundStyle(Color(uiColor: theme.ink))
+            .accessibilityIdentifier("aiScrollToBottom")
+        }
     }
 
     @ViewBuilder private var attachmentChips: some View {

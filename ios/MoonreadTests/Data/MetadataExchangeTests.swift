@@ -3,6 +3,7 @@ import Foundation
 import GRDB
 import MoonreadCoreBindings
 import MoonreadDataTypes
+import MoonreadDesign
 import SwiftData
 import Synchronization
 import UIKit
@@ -851,5 +852,191 @@ extension MetadataExchangeTests {
         XCTAssertNotEqual(a1.id, b1.id)
         XCTAssertEqual(reads.load(ordering: .relaxed), 2)
         XCTAssertEqual(cache.normalizationCount, 1)
+    }
+}
+
+extension MetadataExchangeTests {
+    @MainActor func testManagedMetadataGroupsCopiesKeepsNamesSeparateAndGuardsStaleImports() async throws {
+        let (root, service, core, rows, first, second, suite) = try singleBookFixture()
+        defer {
+            try? core.session.close()
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let key = first.fixtureSHA256
+        try core.scanLibraryShelf(
+            shelfId: "builtin",
+            items: [
+                .init(relativePath: "a.txt", directory: false, size: first.byteCount, modified: 0, needsDownload: false),
+                .init(relativePath: "copy.txt", directory: false, size: first.byteCount, modified: 0, needsDownload: false),
+                .init(relativePath: "group/a.txt", directory: false, size: second.byteCount, modified: 0, needsDownload: false),
+            ])
+        for file in try core.sourceFiles(shelfId: "builtin") {
+            try core.linkLibraryFile(fileId: file.id, bookId: file.relativePath == "group/a.txt" ? second.id : first.id)
+        }
+        try rows.seedValue("metadata/\(key)/author", value: UserSyncJSON.encode("First"))
+        try rows.seedValue("metadata/\(second.fixtureSHA256)/synopsis", value: UserSyncJSON.encode("Second"))
+        let list = try await service.metadata.managedBooks()
+        XCTAssertEqual(list.map(\.title), ["a", "a"])
+        let firstItem = try XCTUnwrap(list.first { $0.id == key })
+        XCTAssertEqual(firstItem.names.count, 2)
+        XCTAssertEqual(Set(ManagedBookMetadata.identifiers(for: list).values).count, 2)
+        XCTAssertTrue(firstItem.matches("copy"))
+        XCTAssertTrue(firstItem.matches("first"))
+        let input = root.appendingPathComponent("import.jsonl")
+        let record: [String: Any] = ["v": 1, "content_sha256": key, "tags": ["Import"]]
+        try JSONSerialization.data(withJSONObject: record).write(to: input)
+        let preview = try await service.metadata.previewMetadata(input)
+        try await service.metadata.clearMetadata([firstItem])
+        let result = await service.metadata.applyMetadata(preview)
+        XCTAssertEqual(result.outcomes.first?.skippedAfterDeletion, true)
+        XCTAssertEqual(try core.sourceFilesForSha(sha: key).count, 2)
+        let remaining = try await service.metadata.managedBooks()
+        XCTAssertEqual(remaining.map(\.id), [second.fixtureSHA256])
+        XCTAssertEqual(remaining.first?.value.synopsis, "Second")
+        XCTAssertTrue(ManagedBookMetadata.identifiers(for: remaining).isEmpty)
+        try core.scanLibraryShelf(shelfId: "builtin", items: [])
+        try core.scanLibraryShelf(
+            shelfId: "builtin",
+            items: [
+                .init(relativePath: "again.txt", directory: false, size: first.byteCount, modified: 0, needsDownload: false)
+            ])
+        let file = try XCTUnwrap(core.sourceFiles(shelfId: "builtin").first)
+        try core.linkLibraryFile(fileId: file.id, bookId: first.id)
+        let reimported = try await service.metadata.details(sha: key)
+        XCTAssertEqual(reimported.metadata.author, "")
+        XCTAssertTrue(reimported.metadata.tags.isEmpty)
+    }
+}
+
+@MainActor private final class ClearExecutionProbe {
+    var kinds = [String]()
+    var results = [Bool]()
+    var expire: (@MainActor (DataExchangeExecution.PauseReason) -> Void)?
+    var attached = false
+    var progress = [Int64]()
+
+    var execution: DataExchangeExecution {
+        .init(
+            begin: { kind, _, _, canAttach, didAttach, didExpire in
+                self.kinds.append(kind)
+                self.expire = didExpire
+                if self.attached && canAttach() { didAttach() }
+            },
+            enterBackground: { if !self.attached { self.expire?(.unavailable) } },
+            finish: { success in
+                self.results.append(success)
+                self.expire = nil
+            },
+            progress: { done, total, _ in
+                XCTAssertEqual(total, 1)
+                self.progress.append(done)
+            })
+    }
+}
+
+extension MetadataExchangeTests {
+    @MainActor func testMetadataClearUsesConfirmedBatchAndRespectsBackgroundExpirationAroundCommit() async throws {
+        let (root, service, core, rows, first, _, suite) = try singleBookFixture()
+        defer {
+            try? core.session.close()
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+        try rows.seedValue("metadata/\(first.fixtureSHA256)/author", value: UserSyncJSON.encode("A"))
+        let batch = try await service.metadata.managedBooks()
+        XCTAssertEqual(batch.count, 1)
+        let probe = ClearExecutionProbe()
+        var writes = 0
+        let task = MetadataClearTask(execution: probe.execution, accountSource: service) { items in
+            XCTAssertEqual(items, batch)
+            writes += 1
+            try await service.metadata.clearMetadata(items)
+            // The write already committed when the system revoked the remaining time.
+            probe.expire?(.expired)
+        }
+        XCTAssertFalse(task.startConfirmed([]))
+        XCTAssertTrue(task.startConfirmed(batch))
+        XCTAssertFalse(task.startConfirmed(batch))
+        task.sceneDidEnterBackground()
+        await task.waitForStop()
+        XCTAssertTrue(task.canRetry)
+        XCTAssertEqual(task.error, String(localized: "系统未提供后台执行资格。", table: "DataManagement"))
+        probe.attached = true
+        task.retry()
+        task.retry()
+        task.sceneDidEnterBackground()
+        XCTAssertEqual(task.phase, .running)
+        probe.expire?(.expired)
+        await task.waitForStop()
+        XCTAssertEqual(task.error, String(localized: "系统后台执行时间已结束。", table: "MetadataExchange"))
+        XCTAssertTrue(task.canRetry)
+        XCTAssertEqual(writes, 0)
+        let unchanged = try await service.metadata.managedBooks()
+        XCTAssertEqual(unchanged, batch)
+
+        task.retry()
+        await task.waitForStop()
+        XCTAssertEqual(task.phase, .completed)
+        XCTAssertEqual(task.count, 1)
+        XCTAssertFalse(task.canRetry)
+        task.retry()
+        XCTAssertFalse(task.startConfirmed(batch))
+        XCTAssertEqual(writes, 1)
+        XCTAssertEqual(probe.kinds, Array(repeating: "metadata-clear", count: 3))
+        XCTAssertEqual(probe.results, [false, false, true])
+        XCTAssertEqual(probe.progress, [0, 0])
+        let remaining = try await service.metadata.managedBooks()
+        XCTAssertTrue(remaining.isEmpty)
+        task.finish()
+        XCTAssertTrue(task.available)
+        XCTAssertNil(task.count)
+        let allowed = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String])
+        XCTAssertTrue(allowed.contains(try XCTUnwrap(Bundle.main.bundleIdentifier) + ".metadata-clear.continued.*"))
+    }
+
+    @MainActor func testMetadataClearRetryNeverRetargetsChangedRowsOrAccount() async throws {
+        let (root, service, core, rows, first, second, suite) = try singleBookFixture()
+        defer {
+            try? core.session.close()
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+        for key in [first.fixtureSHA256, second.fixtureSHA256] {
+            try rows.seedValue("metadata/\(key)/author", value: UserSyncJSON.encode("A"))
+        }
+        let batch = try await service.metadata.managedBooks()
+        XCTAssertEqual(batch.count, 2)
+        var attempts = 0
+        let task = MetadataClearTask(execution: nil, accountSource: service) { items in
+            attempts += 1
+            if attempts == 1 { throw ReadingDataError.busy }
+            try await service.metadata.clearMetadata(items)
+        }
+        XCTAssertTrue(task.startConfirmed(batch))
+        await task.waitForStop()
+        XCTAssertTrue(task.canRetry)
+        var changed = batch[1].value
+        changed.author = "B"
+        try await service.metadata.saveMetadata(base: batch[1].value, edited: changed, expected: batch[1])
+        task.retry()
+        await task.waitForStop()
+        XCTAssertEqual(task.phase, .failed)
+        XCTAssertFalse(task.canRetry)
+        task.retry()
+        XCTAssertEqual(attempts, 2)
+        let fresh = try await service.metadata.managedBooks()
+        XCTAssertEqual(fresh.map(\.value), [batch[0].value, changed])
+        XCTAssertFalse(task.startConfirmed(fresh))
+        NotificationCenter.default.post(name: .readingContinuationInvalidated, object: service)
+        XCTAssertTrue(task.available)
+        task.retry()
+        XCTAssertTrue(task.startConfirmed(fresh))
+        NotificationCenter.default.post(name: .readingContinuationInvalidated, object: service)
+        await task.waitForStop()
+        XCTAssertEqual(task.phase, .idle)
+        XCTAssertEqual(attempts, 2)
+        let unchanged = try await service.metadata.managedBooks()
+        XCTAssertEqual(unchanged, fresh)
     }
 }

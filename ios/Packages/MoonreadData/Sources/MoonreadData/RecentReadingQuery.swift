@@ -117,6 +117,7 @@ public enum RecentReadingRead {
             LEFT JOIN main.valid_indexed_identities i ON i.file_id=f.id
             LEFT JOIN main.import_jobs j ON j.book_id=f.book_id
             LEFT JOIN main.books b ON b.id=coalesce(j.canonical_id,f.book_id)
+                AND (f.index_recheck=0 OR b.content_sha256 LIKE 'pending:%')
                 AND (b.content_sha256 NOT LIKE 'pending:%' OR j.pending_owner=?1)
             WHERE f.directory=0
         ), ranked AS (

@@ -8,17 +8,20 @@ import UniformTypeIdentifiers
 
 public struct BookMetadataEditor<Cover: View, TagPicker: View>: View {
     @Bindable var draft: BookMetadataDraft
+    let automaticStatus: BookReadingStatus?
     let cover: (BookMetadata) -> Cover
     let tagPicker: (Binding<[String]>) -> TagPicker
     let save: (BookMetadata, BookMetadata) async throws -> Void
     let describeError: (Error) -> String
 
     public init(
-        draft: BookMetadataDraft, save: @escaping (BookMetadata, BookMetadata) async throws -> Void,
+        draft: BookMetadataDraft, automaticStatus: BookReadingStatus? = nil,
+        save: @escaping (BookMetadata, BookMetadata) async throws -> Void,
         describeError: @escaping (Error) -> String, @ViewBuilder cover: @escaping (BookMetadata) -> Cover,
         @ViewBuilder tagPicker: @escaping (Binding<[String]>) -> TagPicker
     ) {
         self.draft = draft
+        self.automaticStatus = automaticStatus
         self.save = save
         self.describeError = describeError
         self.cover = cover
@@ -79,6 +82,18 @@ public struct BookMetadataEditor<Cover: View, TagPicker: View>: View {
                     }
                     .accessibilityIdentifier("editBookTags")
                 }.listRowBackground(Color(uiColor: theme.surface))
+                if let automaticStatus {
+                    Section {
+                        Picker(selection: $draft.value.status) {
+                            Text(automaticStatus == .reading ? "不指定（按进度显示阅读中）" : "不指定（显示未读）", tableName: "DataManagement")
+                                .tag(BookReadingStatus.unread)
+                            ForEach([BookReadingStatus.reading, .finished, .paused], id: \.self) { Text($0.label).tag($0) }
+                            if case .other = draft.value.status { Text(draft.value.status.label).tag(draft.value.status) }
+                        } label: {
+                            Text("手动阅读状态", tableName: "DataManagement")
+                        }.accessibilityIdentifier("editManualStatus")
+                    }.listRowBackground(Color(uiColor: theme.surface))
+                }
                 Section("简介") {
                     TextField("简介", text: $draft.value.synopsis, axis: .vertical).lineLimit(4...12)
                         .focused($focused).keyboardInputRegion().accessibilityIdentifier("bookSynopsisField")

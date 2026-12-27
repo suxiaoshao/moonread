@@ -89,7 +89,7 @@ BGTask 的 launch／expiration 回调显式非隔离且 `@Sendable`，只在切�
 
 `MoonreadDelegate` 在应用启动回调内同步注册一次固定任务。后台回调实际收到任务后才取索引控制器，沿用从本机恢复排队请求的流程。每次手动索引的持续处理任务仍由控制器按独立标识符注册。
 
-小说信息导入的 Continued Processing 许可模式由 App 的 bundle ID 派生，当前为 `dev.moonread.Moonread.metadata-import.continued.*`。任务的用户状态见[后台任务界面](../design/system/ios-integration.md#小说信息导入后台任务)。
+小说信息导入的 Continued Processing 许可模式由 App 的 bundle ID 派生，当前为 `dev.moonread.Moonread.metadata-import.continued.*`。清除小说信息使用独立的 `$(PRODUCT_BUNDLE_IDENTIFIER).metadata-clear.continued.*` 许可，沿用 `DataExchangeSystemExecution` 每次执行生成独立 UUID、申请、到期与释放的流程。任务的用户状态见[后台任务界面](../design/system/ios-integration.md#小说信息导入后台任务)。
 
 ## 可用性与验收
 

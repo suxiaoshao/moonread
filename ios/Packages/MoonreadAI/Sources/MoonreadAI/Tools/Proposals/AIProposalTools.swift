@@ -110,6 +110,20 @@ public struct AIFindCoverInput: AIReadingInput {
 public enum AIResolvedSource: Sendable, Identifiable {
     case text(bookRef: String, startUtf8: UInt64, endUtf8: UInt64, title: String)
     case web(AIWebSource)
+    static func verifiedText(_ value: JSONValue, fallbackBook: String? = nil) -> Self? {
+        let source = value.object
+        guard let book = source["bookRef"]?.string ?? fallbackBook,
+            let range = source["range"]?.object,
+            let start = range["startUtf8"]?.int, let end = range["endUtf8"]?.int, end > start,
+            range["startUtf8"] == .number(Double(start)), range["endUtf8"] == .number(Double(end)),
+            (try? AIReadingReferences.parseBookReference(book)) != nil
+        else { return nil }
+        let result = Self.text(
+            bookRef: book, startUtf8: UInt64(start), endUtf8: UInt64(end),
+            title: source["title"]?.string ?? source["chapterTitle"]?.string ?? "")
+        return result.id == source["sourceRef"]?.string ? result : nil
+    }
+
     public var id: String {
         switch self {
         case .text(let book, let start, let end, _): AIReadingTools.ref("source", "\(book):\(start):\(end)")
@@ -364,17 +378,10 @@ public enum AIResolvedSource: Sendable, Identifiable {
                     [data] + (output.object["sources"]?.array ?? []) + (data.object["sources"]?.array ?? [])
                     + (data.object["hits"]?.array ?? []) + (data.object["items"]?.array ?? [])
                 for value in values {
-                    let source = value.object
-                    guard let ref = source["sourceRef"]?.string else { continue }
-                    if let book = source["bookRef"]?.string ?? data.object["bookRef"]?.string,
-                        let start = source["range"]?.object["startUtf8"]?.int, let end = source["range"]?.object["endUtf8"]?.int,
-                        (try? AIReadingReferences.parseBookReference(book)) != nil, start >= 0, end > start,
-                        ref == AIReadingTools.ref("source", "\(book):\(start):\(end)")
-                    {
-                        produced[ref] = .text(
-                            bookRef: book, startUtf8: UInt64(start), endUtf8: UInt64(end),
-                            title: source["title"]?.string ?? source["chapterTitle"]?.string ?? "")
-                    }
+                    guard let ref = value.object["sourceRef"]?.string,
+                        let source = AIResolvedSource.verifiedText(value, fallbackBook: data.object["bookRef"]?.string)
+                    else { continue }
+                    produced[ref] = source
                 }
             }
         }
@@ -452,13 +459,13 @@ public enum AIResolvedSource: Sendable, Identifiable {
                 description:
                     "Search the web for cover images of a book with the configured search service. Returns candidates and their sources for the reader to review; no cover is applied.",
                 input: AIFindCoverInput.self,
-                enabled: { providers.purposeSelection(.search) != nil },
+                enabled: { providers.canFindCover },
                 execute: { input in
                     let sha = try await references.sha(input.bookRef)
                     let details = try await self.details(sha: sha)
                     let title = details.book?.title ?? input.bookRef
                     let native = try await AINativeTools(providers: providers, owner: owner, makeTransport: makeTransport).search(
-                        .init(query: input.query ?? (title + " " + details.metadata.author + " 小说")))
+                        .init(query: input.query ?? (title + " " + details.metadata.author + " 小说")), forCover: true)
                     let fetcher = await AICoverImageFetcher(availability: providers.availability, parsePage: parseCoverPage)
                     let request = try await providers.trackNativeRequest(
                         connectionID: native.data.connectionID, cancel: { fetcher.cancel() })

@@ -53,19 +53,20 @@ public struct FullIndexView: View {
     @Environment(\.theme) private var theme
     public struct Status {
         public let shelfID: String?
-        public let running, waitingForReader, paused: Bool
+        public let running, waitingForReader, paused, downloading: Bool
         public let failures: [IndexFailure]
         public let currentFile: SourceFileSnapshot?
         public let message: String?
 
         public init(
-            shelfID: String?, running: Bool, waitingForReader: Bool, paused: Bool, failures: [IndexFailure],
+            shelfID: String?, running: Bool, waitingForReader: Bool, paused: Bool, downloading: Bool = false, failures: [IndexFailure],
             currentFile: SourceFileSnapshot?, message: String?
         ) {
             self.shelfID = shelfID
             self.running = running
             self.waitingForReader = waitingForReader
             self.paused = paused
+            self.downloading = downloading
             self.failures = failures
             self.currentFile = currentFile
             self.message = message
@@ -125,9 +126,10 @@ public struct FullIndexView: View {
     private struct InventoryRequest: Equatable {
         let revision: Int?
         let retry: Int
+        let active: Bool
     }
     private var inventoryRequest: InventoryRequest {
-        .init(revision: checkedDirectory ? inventoryRevision : nil, retry: retryCount)
+        .init(revision: checkedDirectory ? inventoryRevision : nil, retry: retryCount, active: checkedDirectory && active)
     }
     public var body: some View {
         NavigationStack {
@@ -214,7 +216,9 @@ public struct FullIndexView: View {
     private var statusTitle: LocalizedStringKey {
         if paused { return "已暂停" }
         if waiting { return "等待当前操作完成" }
+        if active && indexStatus.downloading { return "正在等待 iCloud 下载" }
         if active { return "正在建立索引" }
+        if !failures.isEmpty { return "索引未完成" }
         if let counts, counts.total == 0 { return "书架中还没有小说" }
         if let counts, counts.total == counts.indexed { return "索引已完成" }
         return "已索引"

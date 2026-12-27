@@ -44,7 +44,7 @@
       f.querySelector('.shot-device').textContent=deviceName;link.replaceChildren(image);link.href=base+item.variants.at(-1).path;
       link.setAttribute('aria-label',(zh?'查看大图：':'View larger: ')+image.alt);
       link.hidden=false;message.hidden=true;
-      const anchor=f.closest('[data-gallery]')?.querySelector('.scene-choice') || document.querySelector('.device-choice');const before=anchor.getBoundingClientRect().top;f.classList.toggle('landscape',item.width>item.height);const delta=anchor.getBoundingClientRect().top-before;if(Math.abs(delta)>1 && before<innerHeight && before>0)scrollBy(0,delta);
+      const anchor=f.closest('[data-gallery]')?.querySelector('.scene-choice') || document.querySelector('.device-choice');const before=anchor.getBoundingClientRect().top;f.dataset.form=code;f.classList.toggle('landscape',item.width>item.height);const delta=anchor.getBoundingClientRect().top-before;if(Math.abs(delta)>1 && before<innerHeight && before>0)scrollBy(0,delta);
     } catch {if(Number(f.dataset.generation)===generation)unavailable(zh?'图片暂时无法加载，请稍后再试或切换画面。':'The image could not load. Try again later or choose another scene.');}
   }
   const refresh=()=>{reflect();figures.forEach(update);};

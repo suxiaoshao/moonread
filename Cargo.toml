@@ -10,3 +10,7 @@ version = "0.1.0"
 [profile.release]
 lto = "thin"
 strip = "debuginfo"
+
+[patch.crates-io]
+# UniFFI's Askama config parser dropped unmaintained basic-toml after 0.16.1.
+askama_derive = { git = "https://github.com/askama-rs/askama.git", rev = "3863808cf594054f7644979ed92caaafc878f378" }
