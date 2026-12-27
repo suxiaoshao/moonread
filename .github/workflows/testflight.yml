@@ -469,7 +469,7 @@ jobs:
           run_xcode() {
             local stage="$1"; shift
             set_stage "$stage"
-            if ! nix develop --no-update-lock-file -c xcodebuild "$@" > "$private/$stage.log" 2> "$private/$stage.stderr.log"; then
+            if ! nix develop .#checks --no-update-lock-file -c xcodebuild "$@" > "$private/$stage.log" 2> "$private/$stage.stderr.log"; then
               python3 "$private/asc.py" failure "$stage"
               return 1
             fi
@@ -719,7 +719,7 @@ jobs:
           # A nonzero upload stops immediately after preserving a sanitized diagnosis.
           # Its outcome may be uncertain; the user must check ASC before any retry.
           status=0
-          nix develop --no-update-lock-file -c xcodebuild -exportArchive \
+          nix develop .#checks --no-update-lock-file -c xcodebuild -exportArchive \
             -archivePath "$private/Moonread.xcarchive" -exportPath "$private/upload" \
             -exportOptionsPlist "$private/upload.plist" -allowProvisioningUpdates \
             -authenticationKeyPath "$private/AuthKey.p8" -authenticationKeyID "$ASC_KEY_ID" \
