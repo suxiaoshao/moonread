@@ -1592,7 +1592,7 @@ Rust zmij-1.0.23/LICENSE-MIT
 Source: https://crates.io/crates/zmij/1.0.23
 Text: 23f18e03dc49df91
 
-models.dev public model catalog, 2026-12-25
+models.dev public model catalog, 2026-12-28
 Source: https://github.com/anomalyco/models.dev/blob/dev/LICENSE
 Text: dc2dc41c9fea2fd3
 
@@ -1605,7 +1605,7 @@ Source: https://www.npmjs.com/package/@lobehub/icons-static-svg/v/1.107.0
 Text: add9d7531d1b2164
 
 SwiftUI Expert skill (development only)
-Source: https://github.com/AvdLee/SwiftUI-Agent-Skill/tree/62bd760f005093d1e2e4de5db156e456a5f96400
+Source: https://github.com/AvdLee/SwiftUI-Agent-Skill/tree/5d05fea14f6a570b347ff20326a874ed8e4e5c0b
 Text: 8f5fd8e5cddb015b
 
 SwiftMath font bundle / OFL.txt
