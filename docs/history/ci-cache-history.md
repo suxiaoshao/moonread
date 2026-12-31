@@ -14,8 +14,6 @@
 
 三轮 Rust target cache 都精确命中，但 Cargo 是否重新编译并不相同；DerivedData 精确或 prefix 命中也不等于自有 Swift 输入能跳过编译。基线 test 345 秒、第三轮 144 秒，同时存在用例耗时差异，因此不能据此证明后台 boot 净节省了 201 秒，或没有 CPU 争用。
 
-原始日志保留在本机 `build/Research/ci-performance/ci-cache-evidence/`；它们是上述历史测量依据，不随源码提交。GitHub 日志可能过期，run 链接不保证永久保存附件。
-
 ## 可复用的判断
 
 - 分开测量 Nix 环境、Xcode 准备、Swift/Rust 编译、模拟器启动和测试；不要只比较 job 总时长或 Actions cache 的 hit 标签。
