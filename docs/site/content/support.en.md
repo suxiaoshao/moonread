@@ -11,7 +11,13 @@ Moonread reads TXT files you provide, detecting common encodings and chapters au
 
 Contents can recognize numbered chapters and separate a volume and chapter title on the same line. Tap a volume to show or hide its chapters. If it has none, tap its title to go to the start of the volume.
 
-In the Search tab, type a title and open a result without pressing Search on the keyboard. When you return, your results are still there and the keyboard stays closed.
+## How do I filter a shelf or folder?
+
+Tap Filter and sort at the top right. If you only change the sort order, you can still browse one folder at a time. Filters such as unread status or tags include books in subfolders. Reset the filters and apply the change to return to the original folder.
+
+Save your filters or just a sort order as a virtual shelf from the same panel. A virtual shelf cannot be limited to a subfolder. If you start in one, tap View Entire Shelf, check the results and book count across the shelf, then reopen Filter and sort to save.
+
+Use the Search tab to find a title or author. The filter panel lets you limit your search to one or more shelves. You can open a result without pressing Search on the keyboard. When you return, your results are still there and the keyboard stays closed.
 
 ## Why is there space at the end of a chapter?
 

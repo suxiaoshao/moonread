@@ -680,7 +680,8 @@ struct LibraryDestination: View {
                 Task { await library.reloadBook(reader.target) }
             }.id(reader.id).themeScope(readerTheme)
         case .folder(let location): LibraryFolderView(model: library, location: location, host: host)
-        case .allBooks(let shelfID): LibraryAllBooksView(model: library, shelfID: shelfID, host: host)
+        case .allBooks(let shelfID, let configuration):
+            LibraryAllBooksView(model: library, shelfID: shelfID, host: host, configuration: configuration ?? .init())
         case .recent: RecentLibraryView(model: library)
         case .savedFilters: SavedFilterIndex(model: library)
         case .savedFilter(let id): SavedFilterDestination(model: library, id: id, host: host)

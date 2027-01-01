@@ -8,7 +8,9 @@
 
 ## 工具链分工
 
-保留 `flake.nix` 和 `flake.lock`：前者声明 Rust、iOS targets、Clippy、rustfmt、swift-format、nixfmt、actionlint、gitleaks 与 Zola，后者锁定实际版本。本机与 CI 都通过 `nix develop --no-update-lock-file` 进入同一环境，Cargo 命令使用 `--locked`。不再维护第二份 Rust 工具链配置，也不新增安装或构建脚本。Linux 上的密钥、工作流与站点检查使用同一 flake 的 `.#checks`，省去冷启动时编译 Swift 格式工具的开销。
+本机与自动化共用 `flake.nix` 和 `flake.lock` 锁定的 Rust、iOS targets、Clippy 及检查工具。Cargo 构建与测试使用 `--locked`。不再维护第二份 Rust 工具链配置，也不新增安装或构建脚本。
+
+Swift、Rust 和 Nix 的格式化与格式检查只在本地默认环境执行，见[提交前本地格式检查](../../../.agents/skills/moonread-dev-env/references/local-build.md#提交前本地格式检查)。CI、Pages、TestFlight 和 Xcode 内嵌的 Rust 构建阶段均用 `nix develop .#checks --no-update-lock-file`，避免在运行器上编译 swift-format。
 
 Nix 不替代 Xcode。Apple SDK、Swift 编译器、模拟器和签名由 Xcode 管理；iOS 全量单元测试在 GitHub 托管 macOS CI 运行，UI 与真机试用仍由本地按范围验证。
 
@@ -36,23 +38,22 @@ Nix 不替代 Xcode。Apple SDK、Swift 编译器、模拟器和签名由 Xcode 
 
 | 改动范围 | PR 检查 |
 | --- | --- |
-| `crates/**`、`.cargo/**`、根目录 `Cargo.*`、`flake.*`、`rust-toolchain*`、`.gitattributes` | 同一 macOS 作业中的 fmt／Clippy／Rust 测试及 iOS 单测 |
+| `crates/**`、`.cargo/**`、根目录 `Cargo.*`、`flake.*`、`rust-toolchain*`、`.gitattributes` | 同一 macOS 作业中的 Clippy、Rust 测试及 iOS 单测 |
 | `ios/**`、`assets/icon/**` | iOS 单测 |
-| `ios/**/*.swift`、`.swift-format`、`flake.nix`、`flake.lock` | `Swift format`，检查受版本控制的非生成 Swift 源码 |
 | `docs/site/**`、`flake.nix`、`flake.lock` | `Website checks`：Nix 环境 `zola build`，不设为必需检查 |
 | `.github/workflows/**`、`.github/scripts/**`、`.github/actionlint.yaml` | 全部检查，包括 actionlint |
-| Issue 模板、PR 模板、`.github/dependabot.yml`、其他与构建无关的文档等 | 密钥扫描 |
+| `.swift-format`、本地格式脚本、Issue 模板、PR 模板、`.github/dependabot.yml`、其他与构建无关的文档等 | 密钥扫描 |
 | push 到 `main`／`release/**`／`hotfix/**`，或手动触发 | 全部检查 |
 
-`Detect changes` 同时检查[架构文档](architecture.md)的本地链接目标是否存在。`Secret scan` 对任何改动都运行：gitleaks 扫描当前 HEAD 可达的已提交历史并遮盖密钥。已确认的误报写在根目录 `.gitleaks.toml`，按规则、文件和匹配内容限定范围，不按提交 SHA 忽略，因此格式化或改动同一行不会再次误报。`Workflow syntax`、`Swift format` 和网站生成检查均在 Linux 运行。这些轻量作业不保存 Actions 缓存。
+`Detect changes` 同时检查[架构文档](architecture.md)的本地链接目标是否存在。`Secret scan` 对任何改动都运行：gitleaks 扫描当前 HEAD 可达的已提交历史并遮盖密钥。已确认的误报写在根目录 `.gitleaks.toml`，按规则、文件和匹配内容限定范围，不按提交 SHA 忽略，因此格式化或改动同一行不会再次误报。`Workflow syntax` 和网站生成检查均在 Linux 运行。这些轻量作业不保存 Actions 缓存。
 
-`Rust and iOS tests` 是唯一 macOS 执行作业，使用 `xcode-27` arm64 镜像，固定 Xcode 27.3（27C47）与 27.3 SDK，优先选镜像已有的 iOS 27.3 iPhone 18 Pro。镜像缺少该设备时显式记录 27.2 为临时降档，这种运行未达到全面升级的运行时基准。两个版本均缺设备时失败。先要求密钥及适用的工作流检查成功，再恢复缓存、实现当前 Nix 环境、按 Rust 范围串行运行 fmt/nixfmt、工作区全 target/feature Clippy 和 Rust 测试，随后 build-for-testing 并运行六个单元测试 target（App 宿主和 Data、AI、Reader、Library、Settings）。纯 Swift PR 跳过 Rust 规则检查，Xcode 仍调用 Cargo 构建静态库。Cargo 使用 `--locked`，测试关闭并行、固定简中、ad-hoc 签名以保留真实 Keychain 接线，每项最多五分钟。
+`Rust and iOS tests` 是唯一 macOS 执行作业，使用 `xcode-27` arm64 镜像，固定 Xcode 27.3（27C47）与 27.3 SDK，优先选镜像已有的 iOS 27.3 iPhone 18 Pro。镜像缺少该设备时显式记录 27.2 为临时降档，这种运行未达到全面升级的运行时基准。两个版本均缺设备时失败。先要求密钥及适用的工作流检查成功，再恢复缓存、实现当前 Nix 环境、按 Rust 范围对工作区与独立交互运行时串行运行全 target/feature Clippy 和 Rust 测试，随后 build-for-testing 并运行六个单元测试 target（App 宿主和 Data、AI、Reader、Library、Settings）。纯 Swift PR 跳过 Rust 规则检查，Xcode 仍调用 Cargo 构建静态库。Cargo 使用 `--locked`，测试关闭并行、固定简中、ad-hoc 签名以保留真实 Keychain 接线，每项最多五分钟。
 
 范围判断失败回退全检查。PR 无相关改动时，`Rust and iOS tests` 可按范围跳过。分支 push 的 [TestFlight 来源检查](release.md)仍要求该作业明确成功。同一 PR 的新提交取消旧运行。
 
 ### 单份 macOS 缓存
 
-唯一写入 ref 在 workflow 的 `CI_CACHE_WRITE_REF` 显式声明，当前为 `refs/heads/release/1.16`；升级 release 时更新它。只有该 ref 的 push 在完整 Rust 检查和当前 iOS 构建成功后保存；精确命中不重存。PR、main、旧 release、hotfix 和手动运行只按 GitHub 正常作用域恢复，PR 不向基线回写。不使用 `pull_request_target`、PAT 或额外缓存后端。
+唯一写入 ref 在 workflow 的 `CI_CACHE_WRITE_REF` 显式声明，当前为 `refs/heads/release/1.17`；升级 release 时更新它。只有该 ref 的 push 在完整 Rust 检查和当前 iOS 构建成功后保存；精确命中不重存。PR、main、旧 release、hotfix 和手动运行只按 GitHub 正常作用域恢复，PR 不向基线回写。不使用 `pull_request_target`、PAT 或额外缓存后端。
 
 Cargo 只缓存 registry 与 Git 对象库（`~/.cargo/git/db`），排除 Askama 检出时附带的模糊测试语料。单包还保存 `target` 的 host/simulator 产物、DerivedData 及实际 Nix 用户输入缓存。CI 的 Xcode 构建启用原生编译缓存及命中诊断，CAS 路径显式设为 `build/DerivedData/CompilationCache.noindex`，随同一包恢复/保存；不另建缓存或改变本机工程设置。环境前缀包含实际 macOS/架构、Xcode build、SDK、Nix 版本和工具链/依赖锁指纹；源码、工程、scheme、xcconfig、资源和 CI 配置属于精确 key 后缀，工程小改不再隔断环境前缀恢复。Nix 输入尊重 `NIX_CACHE_HOME` / `XDG_CACHE_HOME`，不包含整个 `/nix/store`。新输入的展开体积先限 1.5 GiB，超过时不发布该代，记录证据后调整；这不冒充压缩存储量。
 
@@ -76,7 +77,7 @@ SwiftPM 的共享仓库缓存放在 `build/DerivedData/SwiftPMPackageCache`，�
 - 开启 squash 与 merge commit，关闭 rebase merge。功能 PR 对当前 `release/x.y` 使用 squash；发布后的 `release/x.y` → `main` 使用普通 merge。线上 hotfix 从 `main` 开 `hotfix/x.y.z`，在分支上修复、打包和提审，上线后才普通 merge 回 `main` 并打 tag，再把 `main` 合进当前 release。合并后自动删除普通开发分支。合并方式由维护者选择，仓库开关不会按 PR 来源自动限制。
 - PR 合入 `release/x.y` 或 `hotfix` 时，GitHub 不会根据 `Closes` 自动关闭 issue；收尾见[协作技能](../../../.agents/skills/moonread-collaboration/SKILL.md)。
 - Actions 允许范围设为全部允许；仍强制引用固定到完整 SHA，默认 token 只读，不允许其创建或批准 PR。当前工作流只使用 GitHub 官方 Actions 和 Nix 安装 action。
-- 启用 Dependabot 漏洞提醒与安全更新；Cargo 和 Actions 的常规版本更新每周向当前 `release/x.y` 提出 PR，同类兼容更新分组，不自动合并（当前两个 `target-branch` 为 `release/1.16`）。Dependabot 安全更新 PR 总是开到默认分支 `main`，不受 `target-branch` 控制。紧急漏洞走上述 hotfix 流程，在补丁上线后再普通 merge 回 main 并同步当前 release。Nix 输入由维护者显式更新锁文件并验证。
+- 启用 Dependabot 漏洞提醒与安全更新；Cargo 和 Actions 的常规版本更新每周向当前 `release/x.y` 提出 PR，同类兼容更新分组，不自动合并（当前两个 `target-branch` 为 `release/1.17`）。Dependabot 安全更新 PR 总是开到默认分支 `main`，不受 `target-branch` 控制。紧急漏洞走上述 hotfix 流程，在补丁上线后再普通 merge 回 main 并同步当前 release。Nix 输入由维护者显式更新锁文件并验证。
 
 `main` 的 App 代码始终对应 App Store 最新发布版本。开发改动（含官网和文档）进入[当前开发版本分支](../README.md)，正式发布后普通 merge 到 `main` 并打 tag（如 `v1.1`），线上 hotfix 按上述发布流程处理。[TestFlight 工作流](release.md)从待打包的受保护版本分支运行，工作流改动通过 PR 合入该分支。完整流程见[维护者协作流程](../../../.agents/skills/moonread-collaboration/SKILL.md)。
 

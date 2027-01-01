@@ -56,7 +56,7 @@ public struct SearchKey: Hashable, Sendable {
         }
     }
 
-    private func reset() {
+    func reset() {
         if let request = loading.request { loading.finish(request) }
         completedKey = nil
         error = nil

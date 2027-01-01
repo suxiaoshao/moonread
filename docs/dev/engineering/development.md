@@ -6,7 +6,7 @@
 
 环境命令和现有模拟器操作见[开发环境技能](../../../.agents/skills/moonread-dev-env/SKILL.md)。分支、保护和持续集成见[仓库文档](repository.md#仓库设置)；分发机制见[发布工作流](release.md)，触发和取证见[分发参考](../../../.agents/skills/moonread-release/references/distribution.md)。
 
-项目的 Rust、Cargo、Clippy、rustfmt、swift-format 和 iOS 标准库由 `flake.nix` 提供，输入版本固定在 `flake.lock`。新增工具的约定见[项目开发约定](../../../AGENTS.md)。
+项目的 Rust、Cargo、Clippy、rustfmt、swift-format、nixfmt 和 iOS 标准库由 `flake.nix` 提供，输入版本固定在 `flake.lock`。新增工具的约定见[项目开发约定](../../../AGENTS.md)。
 
 | 平台 | Rust target |
 | --- | --- |
@@ -29,10 +29,10 @@ Nix 管理开发依赖；本机 Xcode 提供 Apple SDK、Clang、链接器、资
 
 应用 Swift 源码的真实目录与显式 Xcode groups 对应，见[源码目录职责](architecture.md#swift-源码目录)。工程保留显式 Sources membership，资源和签名配置有固定路径。
 
-工程使用 Swift 6 及完整并发检查。主 App 使用 `Moonread` scheme；从 Finder 打开工程也会通过 `nix develop --no-update-lock-file` 使用锁定 Cargo。
+工程使用 Swift 6 及完整并发检查。主 App 使用 `Moonread` scheme；从 Finder 打开工程也会通过 `nix develop .#checks --no-update-lock-file` 使用锁定 Cargo。
 
 - 构建阶段先进入 Nix devShell，再在本机按 PATH、`$HOME/.cargo/bin/mbx` 的顺序寻找 mbx；找到时用 `mbx build`，否则用 `cargo build`。CI 始终直接用 Cargo。mbx 使用 devShell 中锁定的 Cargo/Rust（含 iOS targets），不选系统 rustup 工具链；UniFFI 绑定生成仍用 Cargo。
-- [交互回答运行时](../../../crates/moonread-ai-ui/Cargo.toml) 独立锁定依赖和优化配置。Xcode 用 Cargo 按当前 SDK 为它生成绑定并编译 release 静态库，只有主 App 链接。CI 单独执行格式、Clippy、测试与许可清单核对。
+- [交互回答运行时](../../../crates/moonread-ai-ui/Cargo.toml) 独立锁定依赖和优化配置。Xcode 用 Cargo 按当前 SDK 为它生成绑定并编译 release 静态库，只有主 App 链接。CI 单独执行 Clippy、测试与许可清单核对。
 - 构建阶段每次编译当前 Rust 库与 host bindgen 工具，再运行生成器；三段分别输出耗时。target、Debug/Release、链接路径声明在 [Rust.xcconfig](../../../ios/Rust.xcconfig)。
 - 主 App 的 `Prune unused math fonts` 阶段依赖 SwiftPM 已复制的资源 bundle，在 Release 签名前只保留 Latin Modern Math 的 OTF、metrics plist 与三份许可证；上游依赖不变。该阶段每次构建执行，防止增量复制恢复未用字体，缺少必需资源时构建失败。Debug 的 SwiftPM 资源 bundle 有独立临时签名，不做裁剪。
 - UniFFI 绑定由本地 Swift 包 `ios/Packages/MoonreadCoreBindings` 编译。包内提交 Swift 接口、C 头和 module map。Xcode 构建使用锁定生成器和 [uniffi.toml](../../../crates/moonread-core/uniffi.toml)，对当前 SDK 的 Rust 静态库用 `--no-format` 重新生成到临时目录，逐文件比对。接口缺失或内容不一致会使构建失败。只有符合[缓存复用条件](repository.md#单份-macos-缓存)的 PR CI 跳过重新生成。

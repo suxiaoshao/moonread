@@ -56,10 +56,7 @@ public enum CatalogueRead {
 
     private static let bookSQL =
         shelf + """
-            \(LibraryCardSQL.currentFiles(scopeParameter: "?2", includeCardPosition: true)), lengths AS (
-                SELECT content_sha256,max(utf8_bytes) AS bytes FROM main.source_identities
-                WHERE content_sha256 IN (SELECT book_key FROM identity_keys) GROUP BY content_sha256
-            )
+            \(LibraryCardSQL.currentFiles(scopeParameter: "?2", includeCardPosition: true)), \(LibraryCardSQL.lengths)
             SELECT c.id,c.shelf_id,s.name AS shelf_name,c.relative_path,c.parent_path,c.name,
                    c.size,c.modified,c.needs_download,f.book_key,f.body_id,
                    coalesce(p.position_updated_ms,0) AS last_read,

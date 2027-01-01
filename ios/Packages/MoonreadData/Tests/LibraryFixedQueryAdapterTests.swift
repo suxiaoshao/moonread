@@ -291,6 +291,41 @@ final class LibraryFixedQueryAdapterTests: LibraryFixedQueryAdapterFixture {
         }
     }
 
+    func testScopedSortUsesFileFactsAndKnownZeroProgressBeforeUnknown() throws {
+        try withFolder { index in
+            let a = String(repeating: "a", count: 64), b = String(repeating: "b", count: 64)
+            try index.session.writeUsers(index.lease) { db in
+                try Self.addFile(db, id: "root", path: "set")
+                try Self.addFile(db, id: "a", path: "set/one.txt", parent: "set", key: a, name: "one.txt")
+                try Self.addFile(db, id: "b", path: "set/sub/one.txt", parent: "set/sub", key: b, name: "one.txt")
+                try Self.addFile(db, id: "other", path: "set2/one.txt", parent: "set2", name: "one.txt")
+                try Self.addFile(db, id: "unknown", path: "set/x.txt", parent: "set", name: "x.txt")
+                try db.execute(
+                    sql: """
+                        UPDATE main.library_files SET directory=0 WHERE id IN ('other','unknown');
+                        UPDATE main.library_files SET size=30,modified=2 WHERE id='a';
+                        UPDATE main.library_files SET size=20,modified=6 WHERE id='b';
+                        """)
+                _ = try ReadingPositionRows.recordPosition(
+                    db, book: a, offset: 0, hint: nil, file: nil, device: "fixture", now: 10, token: "zero")
+                _ = try ReadingPositionRows.recordPosition(
+                    db, book: b, offset: 4, hint: nil, file: nil, device: "fixture", now: 20, token: "some")
+            }
+            func ids(_ field: BookSearchSortField, _ descending: Bool) throws -> [String] {
+                let configuration = BookSearchConfiguration(sorts: [.init(field: field, descending: descending)])
+                return try index.searchCatalogue(
+                    .shelf(shelfId: "builtin", parentPath: "set", recursive: true),
+                    spec: .init(profile: .library, configuration: configuration)
+                ).entries.map(\.id)
+            }
+            XCTAssertEqual(try ids(.progress, false), ["a", "b", "unknown"])
+            XCTAssertEqual(try ids(.progress, true), ["b", "a", "unknown"])
+            XCTAssertEqual(try ids(.modified, true), ["b", "a", "unknown"])
+            XCTAssertEqual(try ids(.size, true), ["a", "b", "unknown"])
+            XCTAssertEqual(try ids(.size, false), ["b", "a", "unknown"])
+        }
+    }
+
     func testFixedSearchPreservesCopyRankingUnknownsAndAIBarrier() throws {
         try withFolder { index in
             let a = String(repeating: "a", count: 64), b = String(repeating: "b", count: 64)

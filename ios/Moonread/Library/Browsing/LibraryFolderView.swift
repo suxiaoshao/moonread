@@ -40,7 +40,7 @@ struct LibraryFolderView: View {
                     model.error = ReaderMessages.error(error)
                 },
                 refresh: { await model.pullToRefresh(retryRecent: false) }),
-            folder: FolderStore(service: .shared)
+            filter: model.browseFilter(at: location, host: host), folder: FolderStore(service: .shared)
         ) { sections, folder, refresh in
             HostedLibraryCollection(model: model, host: host, sections: sections, folder: folder, onRefresh: refresh)
         } overview: {
@@ -64,7 +64,6 @@ struct LibraryFolderView: View {
         case .receive: model.chooseFiles(.novels(location))
         case .organizeFolder: model.shell.aiRequest = .folder(location, title: title)
         case .catalogue: host.navigate(.allBooks(location.shelfID), in: model)
-        case .search: host.navigate(.search(AppSearchScope(seeds: [.shelf(location.shelfID)])), in: model)
         }
     }
 

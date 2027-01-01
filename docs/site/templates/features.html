@@ -26,8 +26,8 @@
 {{ <screenshot scene="R06" lang={section.lang} label={section.extra.notes_alt} /> }}
 </section>
 <section class="section story" id="library" data-gallery>
-<div class="story-copy"><h2 class="section-title">{% if zh %}自己的书，自己整理。{% else %}Your books, your way.{% endif %}</h2>
-<p>{% if zh %}在书架的「更多」中可为文件夹建立索引。按封面浏览自己的书，书名和阅读进度就在封面下。切到列表可以查看文件来源，也可以把常用的标签和阅读状态筛选存成虚拟书架。{% else %}Build an index from More on a shelf. Browse by cover, with titles and reading progress underneath. Switch to a list to see where a file lives, or save a tag and reading-status filter as a virtual shelf.{% endif %}</p>
+<div class="story-copy"><h2 class="section-title">{% if zh %}书架随你整理。{% else %}Your books, your way.{% endif %}</h2>
+<p>{% if zh %}在书架或文件夹里打开「筛选与排序」，筛出未读小说，按修改时间从新到旧排列。可以把常用条件存成虚拟书架，也可以只保存排序。点「更多」切换网格和列表，或为书架建立索引。{% else %}Open Filter and sort on a shelf or in a folder to find unread books and sort by date modified, newest first. Save your filters or just the sort order as a virtual shelf. Use More to switch between grid and list views or build an index.{% endif %}</p>
 <p>{% if zh %}首页区块可以重新排序或隐藏。点小说详情里的作者名，就能找到书架中同一位作者的其他作品。{% else %}Reorder or hide sections on Home. Tap an author’s name in a book’s details to find their other works in your library.{% endif %}</p>
 <p class="story-note">{% if zh %}书从书架上移走了？到「设置 → 数据管理 → 小说信息」，仍能编辑作者、标签和封面。{% else %}Removed a book from your shelves? You can still edit its author, tags and cover in Settings → Data Management → Book Information.{% endif %}</p>
 <div class="scene-choice" hidden role="group" aria-label="{% if zh %}书架画面{% else %}Library screenshots{% endif %}"><button type="button" data-scene="R05" aria-pressed="true">{% if zh %}书架网格{% else %}Shelf grid{% endif %}</button><button type="button" data-scene="R16" aria-pressed="false">{% if zh %}继续阅读{% else %}Continue Reading{% endif %}</button><button type="button" data-scene="R17" aria-pressed="false">{% if zh %}找书{% else %}Find Books{% endif %}</button></div></div>

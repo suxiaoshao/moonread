@@ -1572,14 +1572,18 @@ import XCTest
         let query = ready(app.searchFields.firstMatch)
         if !app.keyboards.firstMatch.exists { query.tap() }
         query.typeText("paiban")
+        if #available(iOS 26, *) {
+            checkBookTools("libraryDisplayOptions")
+        }
         waitUntil { query.value as? String == "paiban" }
         open()
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.002, dy: 0.42))
-        let short = app.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.42))
+        // A quick release can finish the pop even after a short drag. Pause near the edge to cancel.
+        let short = edge.withOffset(CGVector(dx: 40, dy: 0))
         let across = app.coordinate(withNormalizedOffset: CGVector(dx: 0.90, dy: 0.42))
         let stats = app.tabBars.buttons["统计"].firstMatch
         let position = anchor()
-        edge.press(forDuration: 0.05, thenDragTo: short, withVelocity: .slow, thenHoldForDuration: 0.3)
+        edge.press(forDuration: 0.05, thenDragTo: short, withVelocity: 80, thenHoldForDuration: 0.6)
         XCTAssertEqual(anchor(), position)
         XCTAssertFalse(stats.exists && stats.isHittable)
         edge.press(forDuration: 0.05, thenDragTo: across)
@@ -1604,55 +1608,146 @@ import XCTest
         selectTab("统计")
         ready(app.navigationBars["统计"])
     }
+    private func checkBookTools(_ more: String = "folderActions") {
+        let filter = ready(app.buttons["searchFilters"])
+        let actions = ready(app.buttons[more])
+        XCTAssertLessThan(filter.frame.midX, actions.frame.midX)
+    }
+
     func testU07SearchShelfAndReturnToResults() throws {
         launch()
         shelf()
-        let actions = ready(app.buttons["folderActions"])
-        waitUntil { actions.isHittable && self.app.navigationBars["我的书架"].exists }
-        if #available(iOS 27, *), UIDevice.current.userInterfaceIdiom == .phone {
-            // XCTest waits for the open menu to finish animating before a second tap.
-            // Hold and slide to the last row in one gesture. The built-in shelf has
-            // two section breaks and an extra Organize row when AI is available.
-            let rowCount: CGFloat = app.tabBars.buttons["对话"].exists ? 9 : 8
-            let center = actions.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            let search = center.withOffset(CGVector(dx: -100, dy: rowCount * 42 + 2 * 15))
-            center.press(forDuration: 0.7, thenDragTo: search)
-        } else {
-            actions.tap()
-            ready(element("searchShelf")).tap()
-        }
-        let query = ready(app.searchFields.firstMatch)
-        query.tap()
-        query.typeText("排版")
-        open()
-        backFromReader()
-        ready(file(sample))
-        XCTAssertTrue((query.value as? String)?.hasSuffix("排版") == true)
-        // Before iOS 26 the system hides the toolbar while search is active.
-        // Cancel clears the text but must retain the shelf constraint.
-        if #unavailable(iOS 26), app.buttons["取消"].exists {
-            app.buttons["取消"].tap()
-        }
-        let filters = ready(app.buttons["searchFilters"])
-        let textBeforeFiltering = try XCTUnwrap(query.value as? String)
-        filters.tap()
-        ready(
-            app.buttons.matching(identifier: "quickSearch-shelf").matching(
-                NSPredicate(format: "label CONTAINS %@", "我的书架")
-            ).firstMatch)
-        // Closing a just-opened book can publish its first reading position here.
-        // Exercise multi-select without assuming whether that async projection has arrived.
-        ready(app.buttons["quickSearchStatusMenu"]).tap()
+        checkBookTools()
+        ready(app.buttons["searchFilters"]).tap()
+        ready(app.buttons["quickSearchStatusMenu"])
+        XCTAssertFalse(app.buttons["quickSearch-shelf"].exists)
+        app.buttons["quickSearchStatusMenu"].tap()
         ready(element("quickSearchStatus-reading")).tap()
         ready(element("quickSearchStatus-unread")).tap()
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.89)).tap()
         ready(app.buttons["applySearchFilters"]).tap()
         ready(file(sample))
-        XCTAssertEqual(query.value as? String, textBeforeFiltering, "Applying filters keeps search text")
+        XCTAssertFalse(app.buttons["saveVirtualShelf"].exists)
+        let more = ready(app.buttons["folderActions"])
+        if #available(iOS 27, *), UIDevice.current.userInterfaceIdiom == .phone {
+            // Keep one gesture through the native menu on this runtime. XCTest can wait
+            // for a missing animation-completion notification between two menu taps.
+            let start = more.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.7, thenDragTo: start.withOffset(CGVector(dx: -100, dy: 52)))
+        } else {
+            more.tap()
+            ready(app.buttons["选择项目"]).tap()
+        }
+        ready(app.buttons["librarySelectionDone"])
+        file(sample).tap()
+        waitUntil { self.app.buttons["移动"].isEnabled }
+        app.buttons["librarySelectionDone"].tap()
+        ready(app.buttons["searchFilters"])
+        open()
+        backFromReader()
+        ready(file(sample))
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
         ready(app.buttons["searchFilters"]).tap()
         let status = ready(app.buttons["quickSearchStatusMenu"])
         XCTAssertTrue((status.value as? String)?.contains("未读") == true)
+        XCTAssertTrue((status.value as? String)?.contains("阅读中") == true)
+        ready(element("重置筛选与排序")).tap()
+        ready(app.buttons["applySearchFilters"]).tap()
+        ready(app.buttons["library-all-books"]).tap()
+        ready(app.navigationBars["全部小说"])
+        checkBookTools()
+        ready(file(sample))
     }
+
+    func testSubfolderRequiresWholeShelfPreviewBeforeSaving() {
+        launch()
+        shelf()
+        ready(file("目标")).tap()
+        ready(app.navigationBars["目标"])
+        checkBookTools()
+        app.buttons["searchFilters"].tap()
+        ready(app.buttons["quickSearchStatusMenu"]).tap()
+        ready(element("quickSearchStatus-unread")).tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.90)).tap()
+        ready(app.buttons["applySearchFilters"]).tap()
+        ready(app.staticTexts["没有符合条件的小说"])
+        XCTAssertFalse(app.buttons["viewWholeShelf"].exists)
+        app.buttons["searchFilters"].tap()
+        ready(app.buttons["viewWholeShelf"])
+        XCTAssertFalse(app.buttons["saveVirtualShelf"].exists)
+        app.buttons["viewWholeShelf"].tap()
+        ready(app.navigationBars["全部小说"])
+        ready(file(sample))
+        app.buttons["searchFilters"].tap()
+        ready(app.buttons["saveVirtualShelf"]).tap()
+        XCTAssertEqual(ready(element("savedFilterRuleCount")).label, "当前 1 本")
+        app.buttons["cancelSavedFilter"].tap()
+        ready(app.buttons["applySearchFilters"]).tap()
+        ready(app.navigationBars["全部小说"]).buttons.firstMatch.tap()
+        ready(app.staticTexts["没有符合条件的小说"])
+        XCTAssertFalse(file(sample).exists)
+    }
+
+    func testFolderSortSaveAndReopen() {
+        launch()
+        shelf()
+        let originalTop = file(sample).frame.minY
+        ready(app.buttons["searchFilters"]).tap()
+        ready(element("addSearchSort")).tap()
+        ready(element("修改时间")).tap()
+        ready(app.buttons["applySearchFilters"]).tap()
+        ready(file("目标"))
+        waitUntil { self.app.buttons["searchFilters"].isHittable && !self.app.buttons["applySearchFilters"].exists }
+        XCTAssertFalse(app.staticTexts["修改时间降序"].exists)
+        XCTAssertFalse(app.buttons["saveVirtualShelf"].exists)
+        XCTAssertEqual(file(sample).frame.minY, originalTop, accuracy: 1)
+        app.buttons["searchFilters"].tap()
+        ready(app.staticTexts["排序 1，修改时间"])
+        ready(app.buttons["saveVirtualShelf"]).tap()
+        XCTAssertEqual(ready(element("savedFilterRuleCount")).label, "当前 2 本")
+        ready(app.textFields["savedFilterName"]).tap()
+        app.textFields["savedFilterName"].typeText("Updates")
+        ready(app.buttons["commitSavedFilter"]).tap()
+        ready(app.navigationBars["Updates"])
+        checkBookTools("libraryDisplayOptions")
+        ready(file(sample))
+        app.buttons["searchFilters"].tap()
+        ready(app.staticTexts["排序 1，修改时间"])
+        XCTAssertFalse(app.buttons["savedFilterSaveOptions"].exists)
+        ready(app.buttons["quickSearchStatusMenu"]).tap()
+        ready(element("quickSearchStatus-unread")).tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.90)).tap()
+        ready(app.buttons["savedFilterSaveOptions"]).tap()
+        ready(element("updateVirtualShelf")).tap()
+        ready(element("structuredSearchCount"))
+        waitUntil { self.element("structuredSearchCount").label.contains("1 本") }
+        app.buttons["searchFilters"].tap()
+        XCTAssertTrue((ready(app.buttons["quickSearchStatusMenu"]).value as? String)?.contains("未读") == true)
+        XCTAssertFalse(app.buttons["savedFilterSaveOptions"].exists)
+    }
+
+    func testSearchSavesUnappliedDraftAndCancellingPreservesIt() {
+        launch()
+        ready(app.buttons["shelf-builtin"])
+        ready(app.tabBars.buttons["搜索"]).tap()
+        let query = ready(app.searchFields.firstMatch)
+        if !app.keyboards.firstMatch.exists { query.tap() }
+        query.typeText("paiban")
+        ready(file(sample))
+        ready(app.buttons["searchFilters"]).tap()
+        ready(element("addSearchSort")).tap()
+        ready(element("文件大小")).tap()
+        ready(app.buttons["saveVirtualShelf"]).tap()
+        // Global search spans both physical shelves, including both same-name copies.
+        XCTAssertEqual(ready(element("savedFilterRuleCount")).label, "当前 4 本")
+        ready(app.staticTexts["本次搜索匹配 1 本。搜索文字不会保存到书架。"])
+        app.buttons["cancelSavedFilter"].tap()
+        ready(app.staticTexts["排序 1，文件大小"])
+        ready(app.buttons["applySearchFilters"]).tap()
+        ready(file(sample))
+        XCTAssertFalse(app.buttons["saveVirtualShelf"].exists)
+    }
+
     func testU08BrowseTagAndUnindexedGroup() {
         launch()
         shelf()

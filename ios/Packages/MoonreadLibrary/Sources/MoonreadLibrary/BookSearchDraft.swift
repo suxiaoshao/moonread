@@ -17,6 +17,13 @@ import SwiftUI
         original = value
         self.value = value
     }
+    // Apply and save always use the same snapshot, including edits made since opening.
+    var configuration: BookSearchConfiguration {
+        var result = value
+        if result.root.children.isEmpty { result.root = BookSearchNode(id: result.root.id) }
+        return result
+    }
+
     public var changed: Bool { value != original || pendingRuleChanged }
     public func node(_ id: UUID) -> BookSearchNode? {
         pendingGroups[id]?.node ?? find(value.root, id)

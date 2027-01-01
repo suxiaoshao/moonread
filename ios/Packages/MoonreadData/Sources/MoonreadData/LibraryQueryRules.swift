@@ -125,6 +125,73 @@ extension LibraryQueryRules {
     private static func literalContains(_ value: String, _ query: String) -> Bool {
         Data(value.utf8).range(of: Data(query.utf8)) != nil
     }
+    /// Direct folder cards already contain descendant activity, authors and positions.
+    /// Use the same natural ordinals and tie breakers as search without loading descendants.
+    public static func sortedDirectory(_ entries: [LibraryEntry], sorts: [BookSearchSort]) -> [LibraryEntry] {
+        guard let first = sorts.first else { return entries }
+        let cards = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
+        let candidates = searchFileOrdinals(
+            rows: entries.map {
+                .init(id: $0.id, name: $0.name, relativePath: $0.relativePath, folderDescendants: nil, lastRead: 0, modified: 0)
+            }
+        ).compactMap { rank -> LibrarySearchCandidate? in
+            guard let entry = cards[rank.id] else { return nil }
+            return .init(
+                entry: entry, naturalNameOrdinal: rank.name, naturalOrderOrdinal: rank.order,
+                resolvedMetadata: nil, matchFields: nil)
+        }
+        return candidates.sorted { a, b in
+            let left = a.entry, right = b.entry
+            if first.field == .modified || first.field == .recent {
+                let empty = left.folderRow?.childBookCount == 0
+                if empty != (right.folderRow?.childBookCount == 0) { return !empty }
+            } else {
+                if left.directory != right.directory { return left.directory }
+                if left.directory && first.field != .name { return a.naturalOrderOrdinal < b.naturalOrderOrdinal }
+            }
+            return precedes(a, b, sorts: sorts, ranks: nil)
+        }.map(\.entry)
+    }
+
+    private static func progress(_ entry: LibraryEntry) -> Double? {
+        guard entry.readingIdentity?.formalSHA256 != nil, entry.lastRead > 0 || entry.positionUtf8 > 0, entry.byteCount > 0 else {
+            return nil
+        }
+        return ReadingProgress.fraction(entry.positionUtf8, of: entry.byteCount)
+    }
+
+    private static func precedes(
+        _ a: LibrarySearchCandidate, _ b: LibrarySearchCandidate,
+        sorts: [BookSearchSort], ranks: (Int, Int)?
+    ) -> Bool {
+        let left = a.entry, right = b.entry
+        for key in sorts {
+            // Missing data stays last in either direction. Ties fall through to the next key.
+            func compare<T: Comparable>(_ x: T?, _ y: T?) -> Bool? {
+                guard let x, let y else { return (x == nil) == (y == nil) ? nil : x != nil }
+                if x == y { return nil }
+                return key.descending ? x > y : x < y
+            }
+            let result: Bool?
+            switch key.field {
+            case .rank: result = compare(ranks?.0, ranks?.1)
+            case .name: result = compare(a.naturalNameOrdinal, b.naturalNameOrdinal)
+            case .recent: result = compare(left.lastRead == 0 ? nil : left.lastRead, right.lastRead == 0 ? nil : right.lastRead)
+            case .modified: result = compare(left.modified == 0 ? nil : left.modified, right.modified == 0 ? nil : right.modified)
+            case .size: result = compare(left.size == 0 ? nil : left.size, right.size == 0 ? nil : right.size)
+            case .progress: result = compare(progress(left), progress(right))
+            case .author:
+                let x = a.resolvedSearchMetadata?.author ?? left.displayMetadata?.author ?? ""
+                let y = b.resolvedSearchMetadata?.author ?? right.displayMetadata?.author ?? ""
+                if x.isEmpty != y.isEmpty { return !x.isEmpty }
+                result = compare(compareAuthors(x, y).rawValue, 0)
+            }
+            if let result { return result }
+        }
+        if a.naturalOrderOrdinal != b.naturalOrderOrdinal { return a.naturalOrderOrdinal < b.naturalOrderOrdinal }
+        return left.id < right.id
+    }
+
     static func filterAndRank(_ candidates: [LibrarySearchCandidate], spec: SearchSpec) -> [LibraryEntry] {
         searchOutcome(candidates, spec: spec).entries
     }
@@ -229,27 +296,7 @@ extension LibraryQueryRules {
         }
         let entries = ranked.sorted { a, b in
             if !spec.configuration.sorts.isEmpty {
-                for key in spec.configuration.sorts {
-                    var order: ComparisonResult = .orderedSame
-                    switch key.field {
-                    case .rank:
-                        if !query.isEmpty { order = a.2 == b.2 ? .orderedSame : a.2 < b.2 ? .orderedAscending : .orderedDescending }
-                    case .name:
-                        let av = a.0.naturalNameOrdinal, bv = b.0.naturalNameOrdinal
-                        order = av == bv ? .orderedSame : av < bv ? .orderedAscending : .orderedDescending
-                    case .recent:
-                        let av = a.1.lastRead, bv = b.1.lastRead
-                        if (av == 0) != (bv == 0) { return av != 0 }
-                        order = av == bv ? .orderedSame : av < bv ? .orderedAscending : .orderedDescending
-                    case .author:
-                        let av = a.0.resolvedSearchMetadata?.author ?? "", bv = b.0.resolvedSearchMetadata?.author ?? ""
-                        if av.isEmpty != bv.isEmpty { return !av.isEmpty }
-                        order = compareAuthors(av, bv)
-                    }
-                    if order != .orderedSame { return key.descending ? order == .orderedDescending : order == .orderedAscending }
-                }
-                if a.0.naturalOrderOrdinal != b.0.naturalOrderOrdinal { return a.0.naturalOrderOrdinal < b.0.naturalOrderOrdinal }
-                return a.1.id < b.1.id
+                return precedes(a.0, b.0, sorts: spec.configuration.sorts, ranks: query.isEmpty ? nil : (a.2, b.2))
             }
             if literal {
                 if a.1.directory != b.1.directory { return !a.1.directory }

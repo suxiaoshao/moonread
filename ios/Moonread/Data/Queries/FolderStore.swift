@@ -17,10 +17,10 @@ extension ScopedReads {
         return try await run { try $0.folderDestinations(location) }
     }
 
-    func folderUpdates(_ location: LibraryLocation, sort: LibrarySort) async throws -> AsyncThrowingStream<[LibraryEntry], Error> {
+    func folderUpdates(_ location: LibraryLocation, sorts: [BookSearchSort]) async throws -> AsyncThrowingStream<[LibraryEntry], Error> {
         try Task.checkCancellation()
         try validateFolderRead(location)
-        return try await run { try $0.folderUpdates(location, sort: sort) }
+        return try await run { try $0.folderUpdates(location, sorts: sorts) }
     }
 
     private func validateFolderRead(_ location: LibraryLocation) throws {
@@ -36,7 +36,7 @@ extension ScopedReads {
 extension FolderStore {
     convenience init(service: AppDataService) {
         self.init(
-            updates: { try await service.scopedReads.folderUpdates($0, sort: $1) }, beforeRead: service.libraryTestLatency,
+            updates: { try await service.scopedReads.folderUpdates($0, sorts: $1) }, beforeRead: service.libraryTestLatency,
             observeAccount: { MainActorNotifications.observe(.readingContinuationInvalidated, object: service, using: $0) })
     }
 }

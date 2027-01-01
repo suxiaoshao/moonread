@@ -4,6 +4,12 @@
 
 Starting with 1.0.1, entries use the finalized App Store “What’s New” notes.
 
+## 1.16
+
+- Open Filter and sort on a shelf or in a folder to find unread books or sort by reading progress. Filters include subfolders.
+- Save a virtual shelf with just a sort order. Sort by date modified to see your most recently updated books first.
+- Use the Search tab to find a title or author across one or more shelves. Switch between grid and list views in the More menu.
+
 ## 1.15
 
 - You can now edit book details even after removing a book from your shelves. Go to Settings → Data Management → Book Information. Clear details for several books at once without losing files or reading records.

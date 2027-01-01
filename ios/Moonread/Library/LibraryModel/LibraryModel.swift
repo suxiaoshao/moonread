@@ -13,6 +13,7 @@ final class LibraryModel {
     var layout: LibraryLayout {
         didSet { defaults.set(layout.rawValue, forKey: layoutKey) }
     }
+    let directoryOrders: LibraryDirectoryOrders
     var grouping: LibraryGrouping {
         didSet { defaults.set(grouping.rawValue, forKey: groupingKey) }
     }
@@ -221,6 +222,7 @@ final class LibraryModel {
             hidden: homePreference?["hidden"] as? [String] ?? [])
         layoutKey = "Moonread.libraryLayout.\(session ?? "device")"
         layout = defaults.string(forKey: layoutKey).flatMap(LibraryLayout.init(rawValue:)) ?? .grid
+        directoryOrders = LibraryDirectoryOrders(defaults: defaults, session: session)
         groupingKey = "Moonread.libraryGrouping.\(session ?? "device")"
         grouping = defaults.string(forKey: groupingKey).flatMap(LibraryGrouping.init(rawValue:)) ?? .name
     }
